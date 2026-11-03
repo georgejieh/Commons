@@ -88,3 +88,45 @@ Each hook takes one typed context:
 `Scorer` scores a play as Grain × Zeal from the `ScoreParams` Resource, then hooks apply additive Grain, additive Zeal and multiplicative Zeal, in that order. Each bomb or rocket doubles Zeal. `ScoreBreakdown` holds the ordered steps for the UI in one flat array. `HandLevels` tracks each hand type's level, and `ScoreFormat` writes short-scale numbers. `Banking` converts scores to whole pool units, rounding down, and splits the pool by need.
 
 Card enhancements, seals and stamps change only through `CardModifiers`, and the layer check rejects their setters anywhere else in `core/` or `data/`.
+
+## Run
+
+`core/run/` holds the run. `RunState` is everything a run needs to resume: the seed and stream states, the Year, Set and round, the debuff ladder, both meters, the roster as `RosterEntry` rows, the player's `RunInventory` (Cadres in slot order, consumables, the private plot), coupons, the Commons pool, the landlord seat, and one `SetSummary` per finished Set. It serializes to a Dictionary of JSON-safe values, with numbers that can pass 2^53 as text.
+
+`RunFlow` holds the run's states and the one table of moves between them; any other move returns a reason code and changes nothing. `RunState.phase` records where the run stands. A test checks this diagram against the table.
+
+```mermaid
+stateDiagram-v2
+    [*] --> RUN_START
+    RUN_START --> SET_INTRO
+    SET_INTRO --> BIDDING
+    BIDDING --> BIDDING
+    BIDDING --> ROUND_PLAY
+    ROUND_PLAY --> ROUND_END
+    ROUND_END --> BIDDING
+    ROUND_END --> ROUND_PLAY
+    ROUND_END --> SET_END
+    ROUND_END --> RUN_END
+    SET_END --> SHOP
+    SET_END --> REEDUCATION
+    SET_END --> RUN_END
+    SHOP --> EVENT
+    SHOP --> SET_INTRO
+    SHOP --> YEAR_END
+    SHOP --> RUN_END
+    EVENT --> SET_INTRO
+    EVENT --> YEAR_END
+    EVENT --> RUN_END
+    YEAR_END --> SET_INTRO
+    YEAR_END --> RUN_END
+    REEDUCATION --> SET_INTRO
+    REEDUCATION --> YEAR_END
+    REEDUCATION --> RUN_END
+    RUN_END --> [*]
+```
+
+Bidding loops on itself for a redeal. A round goes back to bidding when the landlord lost, and straight to play when the seat is kept. Reeducation (P4.1) replaces a Set's shop visit, and the run can end wherever a meter moves.
+
+`SetConfig` reads the run's shape from the `SetParams` Resource in `data/run/`: the number of Years, rounds per Set, coupons per Set type, and the target curve, one target per Set in play order. `validate()` rejects a curve that falls anywhere, across Years too.
+
+`DebuffLadder` draws a Set's ladder at Set intro on the debuff stream, in O(rounds × pool size). Round 0 is clean, and a later round's tier is capped at its round number and at `ModifierDef.MAX_TIER`. The tier is drawn by the weights in `LadderParams`, 60/30/10 for the cap, one below and two below, with tiers under 1 dropped. A debuff never repeats or shares a lever with another in the same Set. Each round keeps one severity point of the Set's budget for every round after it, and a draw that would spend more is redrawn a tier lower, down to tier 1. A round with nothing left to draw stays clean. With the Plan's pool that happens only in the last round of a small or large Set (5.4% and 2.6% of 100,000 ladders), because the only tier-1 debuffs pull the scoring and economy levers.
