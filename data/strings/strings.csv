@@ -104,13 +104,14 @@ table.say.pass,Pass.
 table.say.cards_left,{count} left.
 table.status,Year {year} · {set} · Round {round} of {rounds} · {progress} / {target}
 table.coupons,{count} coupons
+table.coupons.one,1 coupon
 set.type.0,Small Quota
 set.type.1,Large Quota
 set.type.2,Boss Quota
 meter.famine,Famine
 meter.denunciation,Denunciation
 ledger.title,Work-Point Ledger
-ledger.row,{who} · {type} · {total}
+ledger.row,{who} · {total}
 action.play,Play
 action.pass,Pass
 action.hint,Hint
@@ -141,10 +142,12 @@ cheat.example.bomb,7 7 7 7
 cheat.example.rocket,Small + Big
 intro.where,Year {year} · Quota {set} of 3
 intro.target,Score {target} in up to {rounds} rounds.
-intro.ladder,Each round after the first adds a debuff. They stack.
+intro.ladder,Later rounds add debuffs. They stack.
 intro.round,Round {round}
 intro.clean,Clean
 intro.clean_text,No debuff.
+intro.none_new,No new debuff
+intro.none_new_text,Earlier debuffs still apply.
 intro.begin,Begin
 summary.met,Quota met
 summary.missed,Quota missed
@@ -155,6 +158,7 @@ summary.to_store,To the Store
 summary.to_year,End the Year
 store.title,State Store
 store.coupons,{count} coupons
+store.coupons.one,1 coupon
 store.reroll,Reroll · {price} coupons
 store.owned,Your Cadres: {names}
 store.none,none
@@ -224,4 +228,5 @@ table.card_left,{count} card
 table.say.no_call,No call.
 table.bid_prompt,Call the landlord seat?
 summary.paid,The Quota paid {count} coupons.
+summary.paid.one,The Quota paid 1 coupon.
 summary.cost,"Famine rose by {rise}, to {famine}. At 100, the village starves."
