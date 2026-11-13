@@ -2,10 +2,12 @@ class_name Ledger
 extends VBoxContainer
 ## The round's work points, as a scoreboard: the landlord's running total, then the
 ## Commons pool with each peasant's part of it, then the last few plays written out as
-## Grain × Zeal. Rows are made once and reused, so scoring a play instances nothing. A
+## Grain × Rate × Zeal. Rows are made once and reused, so scoring a play instances nothing. A
 ## seat's total counts up as its play is stamped in (P3B.6).
 
 const MAX_PLAYS: int = 5
+## A play's Grain × Rate × Zeal line is smaller than its heading, to fit on one line.
+const SUM_SIZE: int = 15
 ## Rows wrap inside the ledger's paper.
 const ROW_WIDTH: float = 270.0
 const INK: Color = Color("1e1a16")
@@ -113,16 +115,24 @@ func set_pending(type_text: String) -> void:
 
 
 ## Adds a scored play: its seat's total counts up, and the play is written under Plays.
-func add_play(seat: int, grain: float, zeal: float, total: float) -> void:
+func add_play(seat: int, grain: float, rate: float, zeal: float, total: float) -> void:
 	var before: float = _totals[seat]
 	_totals[seat] += total
 	var head: String = tr("ledger.play").format(
-		{"who": _names.get(seat, ""), "type": _pending_type}
+		{"who": _names.get(seat, ""), "type": _pending_type, "total": Strings.score(total)}
 	)
-	var sum: String = tr("ledger.sum").format(
-		{"grain": Strings.score(grain), "zeal": Strings.score(zeal), "total": Strings.score(total)}
+	var sum: String = (
+		tr("ledger.sum")
+		. format(
+			{
+				"grain": Strings.score(grain),
+				"rate": Strings.factor(rate),
+				"zeal": Strings.factor(zeal),
+			}
+		)
 	)
-	_texts.append("[b]%s[/b]\n  %s" % [head.replace("[", "[lb]"), Keywords.mark(sum)])
+	var line: String = "[font_size=%d]%s[/font_size]" % [SUM_SIZE, Keywords.mark(sum)]
+	_texts.append("[b]%s[/b]\n%s" % [head.replace("[", "[lb]"), line])
 	if _texts.size() > MAX_PLAYS:
 		_texts.remove_at(0)
 	_show()
