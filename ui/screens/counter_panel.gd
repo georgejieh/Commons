@@ -1,18 +1,23 @@
 class_name CounterPanel
 extends PanelContainer
-## One offer "On the counter" in a shop (ADR 0021): a compact sheet of village paper,
-## a Campaign's leaflet or a Reform's decree, with the item's kind as an eyebrow, its name
-## and its Buy button. Its full rules are in the screen's DetailSlip, which it asks for
-## while it is hovered or its button holds focus. Every panel on the counter is one size.
+## One offer "On the counter" in a shop (ADR 0021): a compact sheet of village paper, a
+## Campaign's leaflet, a Reform's decree or a sealed envelope, with the item's kind as an
+## eyebrow, its name and its Buy button, all in dark type over the grime. Its full rules
+## are in the screen's DetailSlip, which it asks for while it is hovered or its button
+## holds focus. Every panel on the counter is one size.
 
 ## Hovered or focused: the slip should explain this panel. Left: it may stop.
 signal described(panel: CounterPanel)
 signal left(panel: CounterPanel)
 
-enum Look { LEAFLET, DECREE }
+enum Look { LEAFLET, DECREE, ENVELOPE }
 
 const SIZE: Vector2 = Vector2(195, 122)
 const NAME_SIZE: int = 21
+## A name shrinks this far to stay on one line, then wraps between words.
+const LEAST_NAME: int = 16
+## The name's width: the panel less its side margins.
+const NAME_WIDTH: float = 171.0
 const BUY_SIZE: int = 18
 const KIND_SIZE: int = 13
 ## How much less padding the compact Buy ticket has above and below its label.
@@ -26,6 +31,8 @@ var rule: String = ""
 
 var _look: Look = Look.LEAFLET
 var _private: bool = false
+## An envelope's wrapping, one of EnvelopePaper's.
+var _wrapping: int = EnvelopePaper.STRING_TIE
 var _which: int = 0
 var _kind: Label = Label.new()
 var _name: Label = Label.new()
@@ -49,8 +56,8 @@ func _init() -> void:
 	_kind.add_theme_font_size_override("font_size", KIND_SIZE)
 	_name.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
 	_name.add_theme_font_size_override("font_size", NAME_SIZE)
-	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_name.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_name.custom_minimum_size = Vector2(NAME_WIDTH, 0)
 	_sold.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
 	_sold.add_theme_font_size_override("font_size", NAME_SIZE + 4)
 	_sold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -61,6 +68,7 @@ func _init() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.clip_text = true
 		column.add_child(label)
+	_name.clip_text = false
 	buy.custom_minimum_size = Vector2.ZERO
 	buy.size_flags_horizontal = Control.SIZE_FILL
 	buy.add_theme_font_size_override("font_size", BUY_SIZE)
@@ -93,7 +101,7 @@ func offer(
 	rule = rule_text
 	_which = id.hash() & 0xFF
 	_kind.text = kind.to_upper()
-	_name.text = name_text
+	_fit_name(name_text)
 	buy.text = price
 	_kind.visible = true
 	_name.visible = true
@@ -118,6 +126,16 @@ func sold(look: Look, word: String) -> void:
 	queue_redraw()
 
 
+## How an envelope is wrapped, one of EnvelopePaper's wrappings.
+func set_wrapping(wrapping: int) -> void:
+	_wrapping = wrapping
+	queue_redraw()
+
+
+func wrapping() -> int:
+	return _wrapping
+
+
 ## A private Campaign's leaflet has a black band, as its leaflet in the tray does.
 func set_private(on: bool) -> void:
 	_private = on
@@ -132,15 +150,35 @@ func look() -> Look:
 	return _look
 
 
+## The name as set, for tests.
+func name_label() -> Label:
+	return _name
+
+
+## The name on one line, smaller as far as LEAST_NAME, then wrapped between words.
+func _fit_name(name_text: String) -> void:
+	var font: Font = ScreenKit.DISPLAY_BOLD
+	var font_size: int = NAME_SIZE
+	while (
+		font_size > LEAST_NAME
+		and font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > NAME_WIDTH
+	):
+		font_size -= 1
+	NameFit.apply(_name, name_text, NAME_WIDTH, font_size, LEAST_NAME)
+
+
 func shown_name() -> String:
 	return _name.text
 
 
+## Dark ink with a paper halo, over any grime and at any stage.
 func _ink() -> void:
-	var ink: Color = CampaignPaper.ink(ScreenKit.INK, BowlGrime.wear())
-	for label: Label in [_kind, _name]:
-		label.add_theme_color_override("font_color", ink)
-	_sold.add_theme_color_override("font_color", CampaignPaper.ink(ScreenKit.RED, BowlGrime.wear()))
+	var halo: Color = CampaignPaper.paper(BowlGrime.wear())
+	for label: Label in [_kind, _name, _sold]:
+		label.add_theme_color_override("font_color", ScreenKit.INK)
+		label.add_theme_color_override("font_outline_color", halo)
+		label.add_theme_constant_override("outline_size", CampaignLeaflet.HALO)
+	_sold.add_theme_color_override("font_color", ScreenKit.RED)
 
 
 func _draw() -> void:
@@ -148,5 +186,7 @@ func _draw() -> void:
 	var sheet: Rect2 = Rect2(Vector2.ZERO, size)
 	if _look == Look.DECREE:
 		DecreePaper.poster(self, sheet, worn, _which)
+	elif _look == Look.ENVELOPE:
+		EnvelopePaper.draw(self, sheet, _wrapping, worn, _which)
 	else:
 		CampaignPaper.leaflet(self, sheet, _private, worn, _which)
