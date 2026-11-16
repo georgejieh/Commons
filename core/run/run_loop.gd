@@ -46,6 +46,8 @@ const DEFAULT_BOSSES: BossPool = preload("res://data/run/boss_pool.tres")
 var state: RunState
 var flow: RunFlow
 var record: RunRecord = RunRecord.new()
+## How searching villagers decide, and their plays written to the record (ADR 0030).
+var decisions: SearchedDecisions = SearchedDecisions.new(record)
 ## Called with the loop after every state move, for autosaves.
 var on_boundary: Callable = Callable()
 var set_log: SetLog = SetLog.new()
@@ -260,9 +262,9 @@ func _start_round() -> void:
 	advance()
 
 
-## Runs bots until the player must act or the Set is over.
+## Runs bots until the player must act or the Set is over, or a replayed decision fails.
 func advance() -> void:
-	while _awaiting == Awaiting.NOTHING:
+	while _awaiting == Awaiting.NOTHING and not decisions.failed():
 		if _bidding != null:
 			_bot_bid()
 		elif _round != null:
@@ -693,10 +695,14 @@ func _bot_play() -> void:
 		_round.apply(RoundAction.new(seat))
 		_after_action()
 		return
+	var config: BotConfig = _configs[seat]
+	if decisions.replays(config):
+		# A written play that no longer fits fails the resume, not the fallback below.
+		if decisions.replay(_round, seat):
+			_after_action()
+		return
 	var legal: Array[Pattern] = _round.legal_moves()
-	var play: BotPlay = Bot.decide_play(
-		_round.view_for(seat), legal, seat_table(seat), _configs[seat], BotBudget.unlimited()
-	)
+	var play: BotPlay = decisions.decide(_round.view_for(seat), legal, seat_table(seat), config)
 	var action: RoundAction = RoundAction.new(seat)
 	if not play.is_pass():
 		action = _round.action_for(play.pattern)
@@ -706,7 +712,9 @@ func _bot_play() -> void:
 	if not offered or _round.apply(action) != RoundState.Reason.OK:
 		refused_bot_actions += 1
 		assert(false, "A bot chose an illegal action")
-		_round.apply(_round.action_for(legal[0]))
+		action = _round.action_for(legal[0])
+		_round.apply(action)
+	decisions.write(seat, config, action.card_ids)
 	_after_action()
 
 
@@ -871,6 +879,7 @@ func _end_set() -> void:
 	_reeducate_villagers()
 	state.memory.record(state.summaries[-1])
 	_record_style_and_risen()
+	_count_standing_by()
 	CorruptionEvents.close_quota(state, set_log.events(), _params.base_need)
 	var held: int = Resentment.private_cadres(state.inventory.cadres, all_cadres())
 	_resent(held * DEFAULT_RESENTMENT.private_cadre, Resentment.PRIVATE_CADRE)
@@ -951,6 +960,28 @@ func _record_style_and_risen() -> void:
 	var holder: String = Bosses.full_set_holder(set_log.events(), state.table, PLAYER)
 	if holder != Bosses.NO_FAMILY and not state.risen.has(holder):
 		state.risen.append(holder)
+
+
+## A Set the player never held the landlord's seat in lengthens a run of them, and past
+## the grace each one costs Famine, more for each Set until the most (ADR 0031). The last
+## free Set and every one that costs are logged, so the summary can say which it was.
+func _count_standing_by() -> void:
+	if YearClass.held_seat(set_log.events(), PLAYER):
+		state.seatless_sets = 0
+		return
+	state.seatless_sets += 1
+	var steps: int = mini(state.seatless_sets - _params.seat_grace_sets, _params.seat_max_steps)
+	# Before the last free Set, or past it with no steps to pay (a most of 0).
+	if steps < 0 or (steps == 0 and state.seatless_sets > _params.seat_grace_sets):
+		return
+	var before: int = state.famine
+	if steps > 0:
+		var each: int = _meters.source(RunMeters.STOOD_BY).amount
+		var logged: Array[RunEvent] = set_log.events()
+		RunMeters.apply_amount(
+			state, RunMeters.STOOD_BY, steps * each, _meters, _stack, _params, PLAYER, logged
+		)
+	set_log.add(RunEvent.new(RunEvent.Type.STOOD_BY, PLAYER, steps, float(state.famine - before)))
 
 
 func _seat_seed(seat: int) -> int:
