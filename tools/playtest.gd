@@ -68,6 +68,7 @@ var _envelope_shot: bool = false
 var _parcel_shot: bool = false
 var _debuffs_shot: bool = false
 var _wild_store_shot: bool = false
+var _file_store_shot: bool = false
 ## No window to photograph: frames are named, not saved.
 var _headless: bool = false
 ## True for the arrival's own short run (--tutorial).
@@ -166,6 +167,7 @@ func _step() -> void:
 			await _click_first_button()
 		"store":
 			await _shot("store")
+			await _file_store_frames()
 			await _wild_store_frames()
 			await _reform_frames()
 			await _buy_one()
@@ -215,6 +217,7 @@ func _table_step() -> void:
 				_debuffs_shot = true
 				await _debuff_frames()
 				await _wild_table_frames()
+				await _file_table_frames()
 				return
 			var bid_bar: Object = table.call("actions")
 			await _press(bid_bar.get("decline"))
@@ -339,6 +342,8 @@ func _market_frames() -> void:
 	var offered: Array[String] = ["rehabilitation", "hidden_reserves", "last_sheaf"]
 	market.set("_stock", offered)
 	state.coupons = maxi(coupons, 40)
+	# The coupons are a frame's, put back before any command; the second book is told.
+	controller.call("reseal_book")
 	screen.call("_refresh")
 	await _frames(10)
 	await _shot("black_market_cadre_rules")
@@ -368,6 +373,7 @@ func _market_frames() -> void:
 	state.inventory.cadres.assign(held)
 	state.cadre_memos = CadreMemos.from_dict(memos)
 	state.coupons = coupons
+	controller.call("reseal_book")
 	market.set("_stock", stock)
 	screen.call("_refresh")
 	await _frames(10)
@@ -519,6 +525,8 @@ func _parcel_frames() -> void:
 	var snapshot: Dictionary = loop.record.to_dict()
 	loop.state.coupons += 12
 	loop.state.inventory.plot.clear()
+	# Handed over by this tool for the frame, so the second book is told (ADR 0022).
+	controller.call("reseal_book")
 	screen.call("_refresh")
 	await _frames(10)
 	var offer: Control = stall.call("panel", 0)
@@ -640,6 +648,36 @@ func _wild_collection_frame() -> void:
 	var walk: Object = _wild_walk()
 	await walk.call("collection", locked)
 	_took(walk)
+
+
+## ADR 0022's notice and dark figures at the table, in a sandbox put back after
+## (tools/playtest_file.gd).
+func _file_table_frames() -> void:
+	var walk: Object = _file_walk()
+	await walk.call("table")
+	_took(walk)
+
+
+## The shops with raised prices, a dark meter and the small ledger, once a run.
+func _file_store_frames() -> void:
+	if _file_store_shot:
+		return
+	_file_store_shot = true
+	var walk: Object = _file_walk()
+	await walk.call("store")
+	_took(walk)
+
+
+## The title's stamp and the history's page of the file, for a profile with entries.
+func _file_meta_frames(profile: SaveService) -> void:
+	var walk: Object = _file_walk()
+	await walk.call("meta", profile)
+	_took(walk)
+
+
+func _file_walk() -> Object:
+	var script: GDScript = load("res://tools/playtest_file.gd")
+	return script.new(self, _app, _out, _headless, _shots)
 
 
 func _wild_walk() -> Object:
@@ -874,6 +912,7 @@ func _full_run_frames() -> void:
 	await _history_frames(profile)
 	await _card_back_frames(profile)
 	await _corruption_frames(profile)
+	await _file_meta_frames(profile)
 	Profile.write(profile, ProfileData.new())
 	_app.call("show_screen", "title", true)
 	await _frames(20)
@@ -1195,6 +1234,8 @@ func _grant_coupons(amount: int) -> void:
 	var loop: RunLoop = controller.get("_loop")
 	loop.state.coupons += amount
 	loop.record.checkpoint["coupons"] = int(loop.record.checkpoint["coupons"]) + amount
+	# Handed over by this tool, so the second book is told (ADR 0022).
+	controller.call("reseal_book")
 
 
 ## On the first turn after a Campaign was bought, in a sandbox put back after: the tray
