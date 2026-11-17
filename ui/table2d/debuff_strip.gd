@@ -1,15 +1,20 @@
 class_name DebuffStrip
 extends PanelContainer
 ## The rules in force this round, on a paper slip under the Cadre board, so a rule
-## that changes play is always in view, not only on the rules sheet: first the debuffs
-## that bind only the player, then anything, debuff or Cadre, that changes play for the
-## whole table. Hidden while neither applies.
+## that changes play is always in view, not only on the rules sheet: first the round's
+## wild ranks on one line (ADR 0029), where the trick never covers them, then the debuffs
+## that bind only the player, then anything that changes play for the whole table: a
+## Reform's table rule, a debuff or a Cadre. Hidden while none applies.
 
 const NAME_HEX: String = "9e1b16"
 const FONT_SIZE: int = 20
 const HEAD_SIZE: int = 14
 ## Room inside the paper's printed border.
 const PADDING: int = 22
+
+## The round's wild ranks as the table's events have named them (ADR 0029), the strip's
+## first line.
+var wild_ranks: Array[int] = []
 
 var _lines: KeywordText = KeywordText.new()
 
@@ -31,7 +36,7 @@ func _init() -> void:
 
 func show_debuffs(controller: RunController) -> void:
 	var yours: PackedStringArray = []
-	var everyone: PackedStringArray = []
+	var everyone: PackedStringArray = _table_rules(controller)
 	var ids: Array[String] = controller.active_debuff_ids()
 	for cadre_id: String in controller.state_copy().inventory.cadres:
 		if controller.is_table_wide(cadre_id):
@@ -47,11 +52,32 @@ func show_debuffs(controller: RunController) -> void:
 			everyone.append(row)
 		else:
 			yours.append(row)
-	var rows: PackedStringArray = []
+	var rows: PackedStringArray = _wild_row()
 	_add_group(rows, "table.debuffs", yours)
 	_add_group(rows, "table.rules_everyone", everyone)
 	_lines.text = "\n".join(rows)
 	visible = not rows.is_empty()
+
+
+## The round's wild ranks on one line, "Sevens and Queens are wild", or no row with none.
+## What a wild card may do is on the Rules sheet.
+func _wild_row() -> PackedStringArray:
+	var rows: PackedStringArray = []
+	if not wild_ranks.is_empty():
+		var named: String = _escape(ReadingText.wild_line(wild_ranks))
+		var whose: String = _escape(tr("wild.strip"))
+		rows.append("[b][color=#%s]%s[/color][/b]  %s" % [NAME_HEX, named, whose])
+	return rows
+
+
+## Each held Reform that changes play for every seat, such as Industrialization.
+func _table_rules(controller: RunController) -> PackedStringArray:
+	var rows: PackedStringArray = []
+	for reform_id: String in controller.table_rule_reforms():
+		var name: String = _escape(controller.reform_name(reform_id))
+		var text: String = Keywords.mark(controller.reform_text(reform_id))
+		rows.append("[b][color=#%s]%s[/color][/b]  %s" % [NAME_HEX, name, text])
+	return rows
 
 
 func _add_group(rows: PackedStringArray, head_key: String, group: PackedStringArray) -> void:
