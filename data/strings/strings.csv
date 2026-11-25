@@ -1216,3 +1216,15 @@ credits.built.line,"{name} {version}. {licence}."
 credits.engine,Godot Engine
 credits.engine.line,"Commons is built with Godot Engine. Its licence follows, then the notices of the components inside it and the licences they use."
 credits.engine.licence_of,Licence: {licence}
+deck.open,Deck
+deck.open_tip,"The deck and your plot, card by card, with their marks"
+deck.eyebrow,Brigade records
+deck.title,The deck
+deck.plot,Your plot
+deck.plot_card,{card} (your plot)
+deck.how,"Every card the deal shares out, then the cards in your plot. A mark stays on its card for the run, whoever is dealt it."
+deck.close,Close
+deck.marks,Marks: {marks}
+deck.marks.none,No marks
+deck.legend.none,No card is marked yet
+deck.legend.entry,{mark} ×{count}
