@@ -29,22 +29,12 @@ enum Reason { OK, NOT_AWAITED, ILLEGAL }
 
 const PLAYER: int = 0
 const DEFAULT_PARAMS: RunParams = preload("res://data/run/default_run.tres")
-const DEFAULT_POOL: DebuffPool = preload("res://data/run/debuff_pool.tres")
-const DEFAULT_CADRES: CadrePool = preload("res://data/run/cadre_pool.tres")
-## Private items the black market sells.
-const DEFAULT_MARKET: CadrePool = preload("res://data/run/market_pool.tres")
-const DEFAULT_SHOP: ShopParams = preload("res://data/run/default_shop.tres")
-const DEFAULT_BLACK_MARKET: ShopParams = preload("res://data/run/black_market.tres")
-## The Directives the state store sells (ADR 0021).
-const DEFAULT_DIRECTIVES: DirectivePool = preload("res://data/run/directive_pool.tres")
 const DEFAULT_PLOT_UPGRADES: PlotUpgradeParams = preload("res://data/run/plot_upgrades.tres")
 const DEFAULT_METERS: MeterTable = preload("res://data/run/meters.tres")
 const DEFAULT_RESENTMENT: ResentmentParams = preload("res://data/run/resentment.tres")
-const DEFAULT_AUDIT: AuditParams = preload("res://data/run/audit.tres")
 const DEFAULT_FREE_RIDE: FreeRideParams = preload("res://data/run/free_ride.tres")
 const DEFAULT_VILLAGE: VillageBook = preload("res://data/villagers/village.tres")
 const DEFAULT_MEMORY: MemoryParams = preload("res://data/villagers/memory.tres")
-const DEFAULT_BOSSES: BossPool = preload("res://data/run/boss_pool.tres")
 ## What the loop waits on when a books command may come: the player is to act.
 const BOOKS_AWAITING: Array[Awaiting] = [
 	Awaiting.PLAYER_BID,
@@ -90,7 +80,6 @@ var _sets: SetConfig
 var _params: RunParams
 var _meters: MeterTable
 var _pool: Array[ModifierDef]
-var _pool_by_id: Dictionary[String, ModifierDef] = {}
 var _stack: ModifierStack = ModifierStack.new()
 var _table: SeatRules
 var _seat: LandlordSeat = LandlordSeat.new()
@@ -113,7 +102,7 @@ func _init(
 	configs: Array[BotConfig],
 	sets: SetConfig = SetConfig.new(),
 	params: RunParams = DEFAULT_PARAMS,
-	pool: Array[ModifierDef] = DEFAULT_POOL.debuffs,
+	pool: Array[ModifierDef] = RunPools.DEBUFFS.debuffs,
 	meters: MeterTable = DEFAULT_METERS
 ) -> void:
 	state = run_state
@@ -124,9 +113,6 @@ func _init(
 	_params = params
 	_meters = meters
 	_pool = pool
-	var known: Array[ModifierDef] = pool + all_cadres()
-	for definition: ModifierDef in known + DEFAULT_BOSSES.all():
-		_pool_by_id[definition.id] = definition
 	shop = RunShop.new(
 		state,
 		pools.store,
@@ -163,7 +149,7 @@ func _init(
 
 ## Every Cadre either shop sells: the collective ones and the private ones.
 static func all_cadres() -> Array[ModifierDef]:
-	return DEFAULT_CADRES.cadres + DEFAULT_MARKET.cadres
+	return RunPools.STORE_CADRES.cadres + RunPools.MARKET_CADRES.cadres
 
 
 func awaiting() -> Awaiting:
@@ -225,7 +211,7 @@ func bid_info() -> InfoView:
 func _info_flags() -> int:
 	var held: Array[ModifierDef] = []
 	for cadre_id: String in state.inventory.cadres:
-		held.append(_pool_by_id[cadre_id])
+		held.append(RunDefinitions.modifiers[cadre_id])
 	return InfoReveal.flags(held)
 
 
@@ -248,7 +234,7 @@ func seat_table(seat: int) -> BotTable:
 func target() -> float:
 	var base: float = _sets.target(state.year, state.set_type)
 	if state.boss_id != RunState.NO_BOSS:
-		var boss: ModifierDef = _pool_by_id[state.boss_id]
+		var boss: ModifierDef = RunDefinitions.modifiers[state.boss_id]
 		var percent: int = boss.parameters.get(GreatLeapEffect.QUOTA_PERCENT, 100)
 		base = base * percent / 100.0
 	var steps: int = state.norm_steps - state.over_steps - state.reported_steps
@@ -265,7 +251,7 @@ func start_set() -> Reason:
 	RunBooks.start_quota(state)
 	record.mark(state)
 	_seat_roster()
-	set_log.start_set(state, set_number())
+	set_log.start_set(state, state.set_number())
 	_move(RunFlow.State.SET_INTRO)
 	state.round_index = 0
 	state.set_progress = 0.0
@@ -280,7 +266,9 @@ func start_set() -> Reason:
 	state.slogan_type = RunDebuffs.draw_slogan(state.debuff_ladder, ladder_stream)
 	var ladder_text: String = ",".join(state.debuff_ladder.slice(1))
 	set_log.add(
-		RunEvent.new(RunEvent.Type.SET_STARTED, Seats.NONE, set_number(), target(), ladder_text)
+		RunEvent.new(
+			RunEvent.Type.SET_STARTED, Seats.NONE, state.set_number(), target(), ladder_text
+		)
 	)
 	_start_round()
 	return Reason.OK
@@ -430,12 +418,12 @@ func player_begin() -> Reason:
 ## Buys the state store's Campaign, or the black market's, which adds Resentment as any
 ## purchase there does.
 func player_campaign_buy(slot: int) -> Reason:
-	var act: Callable = shop.campaigns.buy.bind(slot)
+	var act: Callable = _done(shop.campaigns.buy.bind(slot))
 	return _shop_command({"type": "campaign_buy", "slot": slot}, act)
 
 
 func player_market_campaign(slot: int) -> Reason:
-	var act: Callable = market.campaigns.buy.bind(slot)
+	var act: Callable = _done(market.campaigns.buy.bind(slot))
 	var reason: Reason = _shop_command({"type": "market_campaign", "slot": slot}, act)
 	if reason == Reason.OK:
 		_market_bought()
@@ -444,19 +432,19 @@ func player_market_campaign(slot: int) -> Reason:
 
 ## Enacts the state store's Reform: it lasts the rest of the run (ADR 0021).
 func player_reform(slot: int) -> Reason:
-	return _shop_command({"type": "reform", "slot": slot}, shop.reforms.buy.bind(slot))
+	return _shop_command({"type": "reform", "slot": slot}, _done(shop.reforms.buy.bind(slot)))
 
 
 ## Buys the state store's envelope, which opens it at once (ADR 0021). Until the player
 ## keeps one of its items or nothing, every other shop command is refused.
 func player_envelope_buy(slot: int) -> Reason:
-	var act: Callable = shop.envelopes.buy.bind(slot)
+	var act: Callable = _done(shop.envelopes.buy.bind(slot))
 	return _shop_command({"type": "envelope_buy", "slot": slot}, act)
 
 
 ## Buys the black market's Parcel: a private purchase, resented when it is bought.
 func player_market_envelope(slot: int) -> Reason:
-	var act: Callable = market.envelopes.buy.bind(slot)
+	var act: Callable = _done(market.envelopes.buy.bind(slot))
 	var reason: Reason = _shop_command({"type": "market_envelope", "slot": slot}, act)
 	if reason == Reason.OK:
 		_market_bought()
@@ -536,7 +524,7 @@ func open_shop() -> Reason:
 		_reeducate()
 		return Reason.OK
 	_move(RunFlow.State.SHOP)
-	shop.short_cut = RunDebuffs.store_cut(state, _pool_by_id, PLAYER)
+	shop.short_cut = RunDebuffs.store_cut(state, RunDefinitions.modifiers, PLAYER)
 	shop.open()
 	market.open()
 	_read_shop_rules()
@@ -561,7 +549,7 @@ func open_shop() -> Reason:
 
 func player_buy(slot: int) -> Reason:
 	var bought: ModifierDef = _stocked(shop, slot)
-	var reason: Reason = _shop_command({"type": "buy", "slot": slot}, shop.buy.bind(slot))
+	var reason: Reason = _shop_command({"type": "buy", "slot": slot}, _done(shop.buy.bind(slot)))
 	if reason == Reason.OK:
 		RunCadres.bought(state, bought, Ranks.INVALID)
 		_read_shop_rules()
@@ -569,12 +557,12 @@ func player_buy(slot: int) -> Reason:
 
 
 func player_reroll() -> Reason:
-	return _shop_command({"type": "reroll"}, shop.reroll)
+	return _shop_command({"type": "reroll"}, _done(shop.reroll))
 
 
 ## Issues a Directive from the state store: its hand types rise a level at once.
 func player_directive(slot: int) -> Reason:
-	return _shop_command({"type": "directive", "slot": slot}, shop.buy_directive.bind(slot))
+	return _shop_command({"type": "directive", "slot": slot}, _done(shop.buy_directive.bind(slot)))
 
 
 ## Buys from the black market. Every purchase there is a private one, and adds
@@ -586,7 +574,7 @@ func player_market_buy(slot: int, rank: int = Ranks.INVALID) -> Reason:
 	var command: Dictionary = {"type": "market_buy", "slot": slot}
 	if rank != Ranks.INVALID:
 		command["rank"] = rank
-	var reason: Reason = _shop_command(command, market.buy.bind(slot))
+	var reason: Reason = _shop_command(command, _done(market.buy.bind(slot)))
 	if reason == Reason.OK:
 		RunCadres.bought(state, bought, rank)
 		_read_shop_rules()
@@ -602,9 +590,9 @@ func player_sell_cadre(index: int, at_market: bool = false) -> Reason:
 	var counter: RunShop = market if at_market else shop
 	var held: Array[String] = state.inventory.cadres
 	var cadre_id: String = held[index] if index >= 0 and index < held.size() else ""
-	var definition: ModifierDef = _pool_by_id.get(cadre_id)
+	var definition: ModifierDef = RunDefinitions.modifiers.get(cadre_id)
 	var paid: int = 0 if definition == null else counter.sale_price(definition.cost)
-	var act: Callable = counter.sell.bind(index, definition, debuffs.confiscated_ids())
+	var act: Callable = _done(counter.sell.bind(index, definition, debuffs.confiscated_ids()))
 	var command: Dictionary = {"type": "sell_cadre", "index": index, "market": at_market}
 	var reason: Reason = _shop_command(command, act)
 	if reason == Reason.OK:
@@ -621,10 +609,10 @@ func player_sell_campaign(index: int, at_market: bool = false) -> Reason:
 	var counter: CampaignCounter = market.campaigns if at_market else shop.campaigns
 	var held: Array[String] = state.inventory.consumables
 	var campaign_id: String = held[index] if index >= 0 and index < held.size() else ""
-	var definition: CampaignDef = campaigns.definition(campaign_id)
+	var definition: CampaignDef = RunDefinitions.campaigns.get(campaign_id)
 	var paid: int = 0 if definition == null else counter.sale_price(definition)
 	var command: Dictionary = {"type": "sell_campaign", "index": index, "market": at_market}
-	var reason: Reason = _shop_command(command, counter.sell.bind(index, definition))
+	var reason: Reason = _shop_command(command, _done(counter.sell.bind(index, definition)))
 	if reason == Reason.OK:
 		shop.campaigns.withheld.append(campaign_id)
 		market.campaigns.withheld.append(campaign_id)
@@ -638,9 +626,7 @@ func player_sell_campaign(index: int, at_market: bool = false) -> Reason:
 func player_mark_card(card_id: int, at_market: bool = false) -> Reason:
 	var desk: MarkDesk = (market if at_market else shop).desk
 	var paid: int = desk.price()
-	var act: Callable = func() -> RunShop.Reason:
-		var marked: bool = desk.mark(card_id, PLAYER) == MarkDesk.Reason.OK
-		return RunShop.Reason.OK if marked else RunShop.Reason.TOO_POOR
+	var act: Callable = func() -> bool: return desk.mark(card_id, PLAYER) == MarkDesk.Reason.OK
 	var command: Dictionary = {"type": "mark_card", "card": card_id, "market": at_market}
 	var reason: Reason = _shop_command(command, act)
 	if reason == Reason.OK:
@@ -656,13 +642,13 @@ func player_mark_card(card_id: int, at_market: bool = false) -> Reason:
 ## in out, for the rest of the run (ADR 0042).
 func player_deck_card(slot: int, out: int) -> Reason:
 	var command: Dictionary = {"type": "deck_card", "slot": slot, "out": out}
-	return _shop_command(command, deck_stall.buy.bind(slot, out))
+	return _shop_command(command, _done(deck_stall.buy.bind(slot, out)))
 
 
 ## What the held Cadres change about this visit's counters, read as it opens and again
 ## after a Cadre is bought, so one bought now works at once (Back Door, ADR 0032).
 func _read_shop_rules() -> void:
-	var rules: ShopContext = RunCadres.shop_rules(state, _pool_by_id, PLAYER)
+	var rules: ShopContext = RunCadres.shop_rules(state, RunDefinitions.modifiers, PLAYER)
 	market.free_rerolls = rules.free_market_rerolls
 
 
@@ -671,18 +657,16 @@ func _stocked(counter: RunShop, slot: int) -> ModifierDef:
 	var stock: Array[String] = counter.stock()
 	if slot < 0 or slot >= stock.size() or stock[slot] == RunShop.SOLD:
 		return null
-	return _pool_by_id[stock[slot]]
+	return RunDefinitions.modifiers[stock[slot]]
 
 
 func player_market_reroll() -> Reason:
-	return _shop_command({"type": "market_reroll"}, market.reroll)
+	return _shop_command({"type": "market_reroll"}, _done(market.reroll))
 
 
 ## Buys a card for the private plot at the black market: a private purchase too.
 func player_plot_card(slot: int) -> Reason:
-	var act: Callable = func() -> RunShop.Reason:
-		var bought: bool = stall.buy(slot) == PlotStall.Reason.OK
-		return RunShop.Reason.OK if bought else RunShop.Reason.TOO_POOR
+	var act: Callable = func() -> bool: return stall.buy(slot) == PlotStall.Reason.OK
 	var reason: Reason = _shop_command({"type": "plot_card", "slot": slot}, act)
 	if reason == Reason.OK:
 		_market_bought()
@@ -691,9 +675,7 @@ func player_plot_card(slot: int) -> Reason:
 
 ## Buys a private-plot upgrade at the black market: a private purchase like any other.
 func player_upgrade(kind: String) -> Reason:
-	var act: Callable = func() -> RunShop.Reason:
-		var bought: bool = PlotUpgrades.buy(state, kind, DEFAULT_PLOT_UPGRADES)
-		return RunShop.Reason.OK if bought else RunShop.Reason.TOO_POOR
+	var act: Callable = func() -> bool: return PlotUpgrades.buy(state, kind, DEFAULT_PLOT_UPGRADES)
 	var reason: Reason = _shop_command({"type": "upgrade", "kind": kind}, act)
 	if reason == Reason.OK:
 		_market_bought()
@@ -730,16 +712,11 @@ func sets() -> SetConfig:
 	return _sets
 
 
-## Counts Sets across the run from 0.
-func set_number() -> int:
-	return (state.year - 1) * SetConfig.SETS_PER_YEAR + state.set_index
-
-
 ## Cadres in slot order, then the ladder's debuffs so far, as the hook order says.
 func _rebuild_modifiers() -> void:
 	_stack.clear()
 	for cadre_id: String in state.inventory.cadres:
-		_stack.add(_pool_by_id[cadre_id], PLAYER, state.cadre_memos.entry(cadre_id))
+		_stack.add(RunDefinitions.modifiers[cadre_id], PLAYER, state.cadre_memos.entry(cadre_id))
 	# A Reform's rule for the player's seat, such as Industrialization's bigger bombs
 	# (ADR 0029, ADR 0039).
 	for rule: ActiveModifier in RunReforms.table_rules(state, PLAYER):
@@ -748,12 +725,12 @@ func _rebuild_modifiers() -> void:
 		var id: String = state.debuff_ladder[round_index]
 		if id == RunState.NO_DEBUFF:
 			continue
-		var entry: ActiveModifier = _stack.add(_pool_by_id[id], PLAYER)
+		var entry: ActiveModifier = _stack.add(RunDefinitions.modifiers[id], PLAYER)
 		if round_index == state.round_index:
 			campaigns.flags.round_debuff = entry
 			set_log.add(RunEvent.new(RunEvent.Type.DEBUFF_ADDED, PLAYER, round_index, 0.0, id))
 	if state.boss_id != RunState.NO_BOSS:
-		_stack.add(_pool_by_id[state.boss_id], PLAYER)
+		_stack.add(RunDefinitions.modifiers[state.boss_id], PLAYER)
 	debuffs.rebuilt()
 
 
@@ -1174,7 +1151,7 @@ func _end_set() -> void:
 	# A family that starves is dead before reeducation could take it (ADR 0025).
 	VillageFates.starve(state, _meters.famine, DEFAULT_VILLAGE.starvations_per_year, set_log)
 	if met:
-		VillageFates.depose(state, DEFAULT_BOSSES.risen.id, set_log)
+		VillageFates.depose(state, RunPools.BOSSES.risen.id, set_log)
 	_reeducate_villagers()
 	state.memory.record(state.summaries[-1])
 	_record_style_and_risen()
@@ -1225,14 +1202,14 @@ func _choose_boss() -> void:
 	if state.set_type != RunState.SetType.BOSS:
 		return
 	var stream: RandomStream = state.streams.stream(RandomStreams.EVENTS)
-	var boss: ModifierDef = Bosses.choose(state, DEFAULT_BOSSES, _sets.years(), stream)
+	var boss: ModifierDef = Bosses.choose(state, RunPools.BOSSES, _sets.years(), stream)
 	state.boss_id = boss.id
 	set_log.add(RunEvent.new(RunEvent.Type.BOSS_CHOSEN, Seats.NONE, 0, 0.0, boss.id))
-	var purge: int = boss.parameters.get("purge", 0)
+	var purge: int = boss.parameters.get(BossMarkerEffect.PURGE, 0)
 	for cadre_id: String in Bosses.purge(state.inventory, purge, stream):
 		set_log.add(RunEvent.new(RunEvent.Type.CADRE_PURGED, PLAYER, 0, 0.0, cadre_id))
 	state.cadre_memos.keep_only(state.inventory.cadres)
-	if boss == DEFAULT_BOSSES.risen:
+	if boss == RunPools.BOSSES.risen:
 		# The risen family takes seat 1; if the roster already sat it in seat 2, the two
 		# seats trade so no family sits twice.
 		if state.table[2] == state.boss_family:
@@ -1245,15 +1222,15 @@ func _choose_boss() -> void:
 		if entry != null:
 			_configs[1] = Roster.config_for(DEFAULT_VILLAGE, entry, _seat_seed(1), state.drift)
 		state.landlord_seat = 1
-	elif boss == DEFAULT_BOSSES.new_landlord:
-		PlayerStyle.mirror(_configs[1], state.styles, DEFAULT_BOSSES)
+	elif boss == RunPools.BOSSES.new_landlord:
+		PlayerStyle.mirror(_configs[1], state.styles, RunPools.BOSSES)
 
 
 ## Keeps the player's last few Sets of play, and marks a villager who held the landlord
 ## seat all Set as risen.
 func _record_style_and_risen() -> void:
 	state.styles.append(PlayerStyle.from_events(set_log.events(), PLAYER))
-	while state.styles.size() > DEFAULT_BOSSES.style_sets:
+	while state.styles.size() > RunPools.BOSSES.style_sets:
 		state.styles.pop_front()
 	var holder: String = Bosses.full_set_holder(set_log.events(), state.table, PLAYER)
 	if holder != Bosses.NO_FAMILY and not state.risen.has(holder):
@@ -1283,7 +1260,7 @@ func _count_standing_by() -> void:
 
 
 func _seat_seed(seat: int) -> int:
-	return RandomStreams.derive_seed(state.run_seed, "seat:%d:%d" % [set_number(), seat])
+	return RandomStreams.derive_seed(state.run_seed, "seat:%d:%d" % [state.set_number(), seat])
 
 
 ## Seats two families from the roster and plays them by their personalities. A run
@@ -1296,7 +1273,7 @@ func _seat_roster() -> void:
 		var entry: RosterEntry = Roster.entry(state, state.table[seat])
 		_configs[seat] = Roster.config_for(DEFAULT_VILLAGE, entry, _seat_seed(seat), state.drift)
 		if Roster.definition(DEFAULT_VILLAGE, entry).mirrors_player:
-			PlayerStyle.mirror(_configs[seat], state.styles, DEFAULT_BOSSES)
+			PlayerStyle.mirror(_configs[seat], state.styles, RunPools.BOSSES)
 
 
 ## A family whose own Denunciation reached mid is sent to reeducation, and its count
@@ -1408,13 +1385,21 @@ func _reeducate() -> void:
 	_awaiting = Awaiting.REEDUCATION
 
 
+## Runs a shop command while the shops wait on the player and no envelope is open, and
+## records it when act, which returns whether it was done, did it.
 func _shop_command(command: Dictionary, act: Callable) -> Reason:
 	if _awaiting != Awaiting.SHOP or open_envelope() != null:
 		return Reason.NOT_AWAITED
-	if act.call() != RunShop.Reason.OK:
+	if not act.call():
 		return Reason.ILLEGAL
 	record.add(command)
 	return Reason.OK
+
+
+## A shop command for _shop_command(): act returns a RunShop.Reason, and it was done when
+## that is OK.
+static func _done(act: Callable) -> Callable:
+	return func() -> bool: return act.call() == RunShop.Reason.OK
 
 
 ## Every move the loop makes is in the table, so a refusal is a bug. A checkpoint move
