@@ -220,7 +220,7 @@ func test_a_save_keeps_the_pools_it_started_with() -> void:
 	Profile.write(_profile, data)
 	var resumed: RunController = auto_free(RunController.new())
 	assert_bool(resumed.continue_saved(_saves, _profile)).is_true()
-	var loop: RunLoop = resumed.get("_loop")
+	var loop: RunLoop = resumed.run_loop()
 	assert_int(loop.state.identity.finished_runs).is_equal(1)
 	var open: int = (
 		RunPools
@@ -373,7 +373,7 @@ func test_an_all_open_request_opens_everything_without_a_profile() -> void:
 	assert_int(envelopes).is_equal(
 		RunPools.STORE.envelopes.size() + RunPools.MARKET.envelopes.size()
 	)
-	assert_int(state.roster.size()).is_equal(RunLoop.DEFAULT_VILLAGE.families.size())
+	assert_int(state.roster.size()).is_equal(RunDefaults.VILLAGE.families.size())
 	assert_int(state.identity.generation).is_equal(0)
 	# The same request without the option is held to a new profile's limits.
 	var limited: RunRequest = RunRequest.new(RunRequest.FULL, 6800, 1)
