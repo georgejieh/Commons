@@ -1,6 +1,6 @@
 class_name RoundClose
 extends Node
-## A finished round is played out and put away before the next hand is dealt (P5.2a). The
+## A finished round is played out and put away before the next hand is dealt. The
 ## run deals the next hand the moment the round is settled, so the table must not read the
 ## hand from the run while the old round's events are still being shown: the player's last
 ## play leaves the fan, and the fan stays empty until the deal plays. Before the deal, the
@@ -46,11 +46,6 @@ func own_play(event: RoundEvent) -> void:
 	_hand_view.show_cards()
 
 
-## True while the finished round is still on the table, waiting to be put away.
-func is_closing() -> bool:
-	return _beat != null and _beat.is_valid() and _beat.is_running()
-
-
 func _on_played(event: RunEvent) -> void:
 	if event.type == RunEvent.Type.ROUND and event.round_event.type == RoundEvent.Type.ROUND_ENDED:
 		_winner = event.round_event.seat
@@ -62,7 +57,7 @@ func _on_played(event: RunEvent) -> void:
 ## for both.
 func _on_closing() -> void:
 	_stop()
-	var presets: MotionPresets = TableMotion.PRESETS
+	var presets: MotionPresets = UiMotion.PRESETS
 	var read: float = presets.round_close_steps * _player.step
 	var sweep: float = presets.sweep if not UiMotion.reduced() else 0.0
 	_player.hold(read + sweep)
@@ -82,6 +77,5 @@ func _put_away() -> void:
 
 
 func _stop() -> void:
-	if _beat != null and _beat.is_valid():
-		_beat.kill()
+	UiMotion.end(_beat)
 	_beat = null
