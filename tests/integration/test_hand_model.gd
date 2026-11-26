@@ -63,15 +63,6 @@ func test_a_legal_selection_plays_and_scores_its_preview() -> void:
 	assert_float(scored[0]).is_equal(preview)
 
 
-func test_hints_cover_every_legal_move() -> void:
-	_to_player_play(false)
-	_hand.refresh()
-	var hinted: Array[int] = _hand.hint_ids()
-	for move: Pattern in _controller.table.legal_moves():
-		for card_id: int in _controller.table.card_ids_for(move):
-			assert_array(hinted).contains([card_id])
-
-
 func test_selection_drops_cards_no_longer_held() -> void:
 	_to_player_play(false)
 	_hand.refresh()

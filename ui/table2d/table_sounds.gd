@@ -29,4 +29,4 @@ static func play(event: RunEvent, landlord: int, controller: RunController) -> v
 ## value after it.
 static func _rose(event: RunEvent, state: RunView) -> bool:
 	var after: int = state.famine() if event.text == FAMINE else state.denunciation()
-	return AudioEvents.meter_rose(after - event.value, after, SfxPlayer.BANK.meter_marks)
+	return AudioEvents.meter_rose(after - event.value, after, METERS.bands(event.text).marks())
