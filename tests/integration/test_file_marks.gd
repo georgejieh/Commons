@@ -15,20 +15,14 @@ const VISIT: WorkTeamTalk = preload("res://data/ui/work_team_talk.tres")
 ## Lines a seat is asked for in the villagers' test: enough that a 4% chance shows.
 const SAID: int = 600
 
-static var _save_path: String = TestFolder.of("test_file_marks") + "run.json"
-
 var _app: DemoApp
 var _was_size: Vector2i
 
 
 func before_test() -> void:
 	_was_size = get_tree().root.size
-	Saves.use_run_path(_save_path)
-	Saves.run_service().delete()
-	Saves.profile_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 
 
 func after_test() -> void:
@@ -210,10 +204,7 @@ func test_at_the_stage_past_the_last_the_table_reads_as_success() -> void:
 func test_at_the_stage_past_the_last_both_shops_keep_the_small_ledger() -> void:
 	_app.new_run(SEED)
 	var driver: ControllerScript = ControllerScript.new()
-	var guard: int = 0
-	while _app.controller.awaiting() != RunController.AWAIT_SET_OVER and guard < 2000:
-		guard += 1
-		driver.act(_app.controller)
+	driver.play_to(self, _app.controller, RunController.AWAIT_SET_OVER)
 	_app.controller.finish_set()
 	_figures()
 	ArtStages.stage_override = ArtStages.FILED_STAGE

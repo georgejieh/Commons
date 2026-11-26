@@ -12,8 +12,6 @@ const OPENING_SEEDS: int = 8
 const WAIT_SECONDS: float = 6.0
 const SCREEN: Vector2i = Vector2i(1920, 1080)
 
-static var _save_path: String = TestFolder.of("test_campaign_ui") + "run.json"
-
 var _app: DemoApp
 var _was_size: Vector2i
 
@@ -21,11 +19,8 @@ var _was_size: Vector2i
 func before_test() -> void:
 	_was_size = get_tree().root.size
 	get_tree().root.size = SCREEN
-	Saves.use_run_path(_save_path)
-	Saves.run_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 	_app.new_run(SEED)
 
 
@@ -277,8 +272,7 @@ func test_campaign_paper_is_aged_and_wears_with_the_stage() -> void:
 
 func test_the_shops_offer_a_campaign_and_its_tray_within_1080() -> void:
 	var driver: ControllerScript = ControllerScript.new()
-	while _app.controller.awaiting() != RunController.AWAIT_SET_OVER:
-		driver.act(_app.controller)
+	driver.play_to(self, _app.controller, RunController.AWAIT_SET_OVER)
 	_app.controller.finish_set()
 	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.coupons = 60

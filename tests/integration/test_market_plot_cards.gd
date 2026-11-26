@@ -7,19 +7,14 @@ extends GdUnitTestSuite
 const SEED: int = 4301
 const SIZES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
 
-static var _save_path: String = TestFolder.of("test_market_plot_cards") + "run.json"
-
 var _app: DemoApp
 var _was_size: Vector2i
 
 
 func before_test() -> void:
 	_was_size = get_tree().root.size
-	Saves.use_run_path(_save_path)
-	Saves.run_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 	_app.new_run(SEED)
 
 
@@ -31,8 +26,7 @@ func after_test() -> void:
 
 func test_the_black_markets_plot_cards_keep_a_cards_proportions() -> void:
 	var driver: ControllerScript = ControllerScript.new()
-	while _app.controller.awaiting() != RunController.AWAIT_SET_OVER:
-		driver.act(_app.controller)
+	driver.play_to(self, _app.controller, RunController.AWAIT_SET_OVER)
 	_app.controller.finish_set()
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
@@ -57,8 +51,7 @@ func test_the_black_markets_plot_cards_keep_a_cards_proportions() -> void:
 ## is, with the card's name over the stall's rule, and carries no tooltip of its own.
 func test_a_plot_cards_ticket_is_explained_in_the_slip() -> void:
 	var driver: ControllerScript = ControllerScript.new()
-	while _app.controller.awaiting() != RunController.AWAIT_SET_OVER:
-		driver.act(_app.controller)
+	driver.play_to(self, _app.controller, RunController.AWAIT_SET_OVER)
 	_app.controller.finish_set()
 	var market: StoreScreen = _app.show_screen("black_market", true)
 	await await_idle_frame()
