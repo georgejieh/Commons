@@ -143,10 +143,7 @@ func player_name() -> String:
 func _page() -> VBoxContainer:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(ScreenKit.cover(ScreenKit.ART.title_night))
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, PAGE_MARGIN)
+	var margin: MarginContainer = ScreenKit.margins(PAGE_MARGIN, PAGE_MARGIN)
 	add_child(margin)
 	var sheet: PanelContainer = PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", ScreenKit.paper_style(SHEET_PADDING))
@@ -264,7 +261,7 @@ func _open_demo(app: DemoApp) -> void:
 	base.toggle_mode = true
 	base.button_pressed = true
 	sheet.add_child(base)
-	sheet.add_child(ScreenKit.label(tr("setup.stake_base_text"), 22))
+	sheet.add_child(ScreenKit.label(tr("setup.stake_base_text"), LINE_SIZE))
 	sheet.add_child(ScreenKit.styled(tr("setup.locked"), CommonsTheme.CAPTION))
 	_start = ScreenKit.button(tr("setup.start"), CommonsTheme.PRIMARY)
 	_start.pressed.connect(
