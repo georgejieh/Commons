@@ -86,7 +86,7 @@ func _ready() -> void:
 ## that width; a taller column grows upward from the foot.
 func hold(box: Rect2) -> void:
 	var wide: float = maxf(box.size.x, ceilf(_toggles_width(TextSize.least(TOGGLE_SIZE))))
-	var fits: Callable = func(font_size: int) -> bool: return _toggles_width(font_size) <= wide
+	var fits: Callable = func(tried: int) -> bool: return _toggles_width(tried) <= wide
 	var font_size: int = TextSize.fit(TOGGLE_SIZE, TOGGLE_SIZE, fits)
 	for button: Button in [hint, sort, rules]:
 		button.add_theme_font_size_override("font_size", font_size)
@@ -120,7 +120,9 @@ func say(text: String, tip: String = "") -> void:
 ## How tall the column stands with the prompt's box over the play set, or over Call and
 ## Pass when bidding.
 func tallest(bidding: bool) -> float:
-	var row: Control = _bid_row if bidding else _turn_row
+	var row: Control = _turn_row
+	if bidding:
+		row = _bid_row
 	return _prompt_room + get_theme_constant("separation") + row.get_combined_minimum_size().y
 
 
@@ -141,8 +143,8 @@ func held() -> Rect2:
 
 func _fit_prompt() -> void:
 	var text: String = reading.text
-	var fits: Callable = func(font_size: int) -> bool:
-		return _prompt_height(text, font_size) <= _prompt_room
+	var fits: Callable = func(tried: int) -> bool:
+		return _prompt_height(text, tried) <= _prompt_room
 	var font_size: int = TextSize.fit(PROMPT_SIZE, PROMPT_SIZE, fits)
 	reading.add_theme_font_size_override("font_size", font_size)
 
