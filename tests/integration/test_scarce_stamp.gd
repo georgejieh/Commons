@@ -35,8 +35,9 @@ func _store() -> StoreScreen:
 	var loop: RunLoop = _app.controller.run_loop()
 	var pool: Array[ModifierDef] = POOL.cadres.duplicate()
 	var stock: Array[String] = [RARE, COMMON]
-	loop.visit.shop.set("_pool", pool)
-	loop.visit.shop.set("_stock", stock)
+	# A store of the whole pool, built as the run builds one, so both Cadres are open.
+	loop.visit.shop = RunShop.new(loop.state, loop.pools.store, pool)
+	loop.visit.shop.stock_with(stock, [])
 	var store: StoreScreen = _app.show_screen("store", true)
 	await await_idle_frame()
 	return store
@@ -61,7 +62,7 @@ func test_only_the_top_rarity_is_rare() -> void:
 	var shop: RunShop = RunShop.new(RunState.new(1), PARAMS, POOL.cadres)
 	shop.open()
 	var stock: Array[String] = [RARE, COMMON, RunShop.SOLD]
-	shop.set("_stock", stock)
+	shop.stock_with(stock, shop.directive_stock())
 	assert_bool(shop.is_rare(0)).is_true()
 	assert_bool(shop.is_rare(1)).is_false()
 	assert_bool(shop.is_rare(2)).is_false()
@@ -83,8 +84,9 @@ func test_a_scarce_cadre_is_stamped_and_a_routine_one_is_not() -> void:
 	assert_str(stamp.word()).is_equal(tr("store.scarce").to_upper())
 	# The cards are still arriving: the stamp has not landed.
 	assert_float(stamp.modulate.a).is_equal(0.0)
-	var presets: MotionPresets = UiMotion.PRESETS
-	await await_millis(int((presets.scarce_wait + presets.stamp_time) * 1000.0) + 250)
+	var landed: Callable = func() -> bool:
+		return stamp.modulate.a == 1.0 and stamp.scale == Vector2.ONE and stamp.rotation == 0.0
+	await TestWait.until(self, landed, "the stamp to land")
 	assert_float(stamp.modulate.a).is_equal(1.0)
 	assert_vector(stamp.scale).is_equal(Vector2.ONE)
 	assert_float(stamp.rotation).is_equal(0.0)
