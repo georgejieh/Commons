@@ -38,7 +38,7 @@ func test_no_card_covers_a_group_name() -> void:
 			for choosing: bool in [false, true]:
 				var store: StoreScreen = _app.show_screen("store", true)
 				await await_idle_frame()
-				var sheet: DeckSheet = store.get("_deck")
+				var sheet: DeckSheet = store.deck
 				if choosing:
 					var card: CardInstance = _app.controller.store.deck_stall().card(0)
 					var refuse: Callable = func(_out: int) -> String: return ""
@@ -59,14 +59,6 @@ func _check(board: DeckBoard, where: String) -> void:
 		if node is Label and node.is_in_group(SlipPlacer.KEEP_CLEAR):
 			names.append(node as Control)
 	assert_int(names.size()).is_greater(0)
-	for card_id: int in board.card_ids():
-		var v: CardView = board.view_of(card_id)
-		print(
-			(
-				"DBG CARD %s pos %s scale %s pivot %s size %s"
-				% [CardName.of(board.card_of(card_id)), v.position, v.scale, v.pivot_offset, v.size]
-			)
-		)
 	for card_id: int in board.card_ids():
 		var card: Rect2 = EnvelopeOverlay.shown_rect(board.view_of(card_id)).grow(-ClipCheck.SLACK)
 		for name: Control in names:

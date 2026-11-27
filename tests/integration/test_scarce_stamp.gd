@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## A Cadre that seldom reaches a counter is stamped Scarce (P5.2a), so a rare one cannot
+## A Cadre that seldom reaches a counter is stamped Scarce, so a rare one cannot
 ## be taken for a routine one: the stamp is on the rare card and no other, it is pressed
 ## a beat after the cards arrive, and with motion off it is simply there. The tooltip
 ## says what the word means.
@@ -99,7 +99,7 @@ func test_a_scarce_cadre_is_stamped_and_a_routine_one_is_not() -> void:
 	assert_str(_buy_button(cards[0]).tooltip_text).contains(note)
 	assert_str(_buy_button(cards[1]).tooltip_text).not_contains(note)
 	# A page refreshed, as after a purchase, shows it at rest: it is pressed once.
-	store.call("_refresh")
+	store.refresh()
 	await await_idle_frame()
 	var after: Array[ScarceStamp] = _stamps(store.blocks()["counter"].get_child(0))
 	assert_int(after.size()).is_equal(1)

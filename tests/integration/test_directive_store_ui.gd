@@ -42,7 +42,7 @@ func _open_store() -> StoreScreen:
 
 
 func _row(store: StoreScreen) -> DirectiveRow:
-	return store.get("_directives")
+	return store.directives
 
 
 func _documents(row: DirectiveRow) -> Array[Control]:
@@ -125,7 +125,7 @@ func test_issuing_seals_ticks_holds_rerolls_and_files_the_document() -> void:
 	_check_seal_clear(row, ticket)
 	# A reroll waits for the issue: the counter keeps its stock and its coupons.
 	var coupons: int = _app.controller.state_copy().coupons
-	store.call("_on_reroll")
+	store.reroll.pressed.emit()
 	assert_int(_app.controller.state_copy().coupons).is_equal(coupons)
 	var issued_out: Callable = func() -> bool: return not row.is_busy()
 	await TestWait.until(self, issued_out, "the Directive's issue", ISSUE_SECONDS)
@@ -205,16 +205,16 @@ func test_a_card_view_shows_each_mark_clear_of_the_note_and_edge() -> void:
 	var plain: CardInstance = Deck.new().card(20)
 	view.bind(plain)
 	assert_bool(view.shows_stamp()).is_false()
-	assert_bool(view.shown_enhancement() == CardInstance.MODEL).is_false()
+	assert_that(view.shown_enhancement()).is_not_equal(CardInstance.MODEL)
 	var marked: CardInstance = Deck.new().card(20)
 	CardModifiers.stamp(marked, 0)
 	view.bind(marked)
 	assert_bool(view.shows_stamp()).is_true()
-	assert_bool(view.shown_enhancement() == CardInstance.MODEL).is_false()
+	assert_that(view.shown_enhancement()).is_not_equal(CardInstance.MODEL)
 	CardModifiers.enhance(marked, CardInstance.MODEL)
 	view.bind(marked)
 	assert_bool(view.shows_stamp()).is_true()
-	assert_bool(view.shown_enhancement() == CardInstance.MODEL).is_true()
+	assert_that(view.shown_enhancement()).is_equal(CardInstance.MODEL)
 	# The generic enhancement bar is not drawn under a rosette.
 	var bar: Control = view.get_node("Frame/Enhancement")
 	assert_bool(bar.visible).is_false()
