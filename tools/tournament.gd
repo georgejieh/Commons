@@ -34,9 +34,9 @@ func _initialize() -> void:
 	run.play_duplicate(games)
 	if options.has("bidding"):
 		run.play_bidding(games)
-	var saved: bool = ToolFiles.write(out, run.tally.csv())
+	var saved: bool = ToolFiles.write(out, run.tally.csv()) == OK
 	if not log_path.is_empty():
-		saved = ToolFiles.write(log_path, "\n".join(run.log_lines) + "\n") and saved
+		saved = ToolFiles.write(log_path, "\n".join(run.log_lines) + "\n") == OK and saved
 	var rate: float = run.tally.win_rate(TournamentRun.DUPLICATE, first)
 	var illegal: int = run.tally.illegal_actions
 	var rules: String = ""

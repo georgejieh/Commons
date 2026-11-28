@@ -7,17 +7,18 @@ extends RefCounted
 ## data, growing with corruption as every act does. Nothing here ever takes one out.
 
 
-## Files the entry and adds its corruption, in one write. Returns true when it was new and
-## the write held; false when the file already had it, or the profile could not be written.
+## Files the entry and adds its corruption, in one write. Returns OK when it was new and
+## the write held, ERR_ALREADY_EXISTS when the file already had it and nothing was
+## written, or the write's error, which the save service has logged.
 static func add(
 	profile: SaveService, entry: FileEntry, params: BooksParams = RunBooks.DEFAULT_PARAMS
-) -> bool:
+) -> Error:
 	var data: ProfileData = Profile.read(profile)
 	if data.has_entry(entry.key):
-		return false
+		return ERR_ALREADY_EXISTS
 	data.file.append(entry)
 	data.corruption = corrupted(data.corruption, params)
-	return Profile.write(profile, data) == OK
+	return Profile.write(profile, data)
 
 
 ## The corruption after one entry: its amount times (1 + growth * corruption / 100), as

@@ -85,10 +85,12 @@ func _recorded() -> int:
 
 func test_an_entry_that_could_not_be_written_is_not_reported_as_filed() -> void:
 	_block(_path)
-	assert_bool(ProfileFile.add(_profile, FileWatchKit.entry("a"))).is_false()
+	var blocked: Error = ProfileFile.add(_profile, FileWatchKit.entry("a"))
+	assert_int(blocked).is_not_equal(OK)
+	assert_int(blocked).is_not_equal(ERR_ALREADY_EXISTS)
 	assert_array(ProfileFile.entries(_profile)).is_empty()
 	_unblock(_path)
-	assert_bool(ProfileFile.add(_profile, FileWatchKit.entry("a"))).is_true()
+	assert_int(ProfileFile.add(_profile, FileWatchKit.entry("a"))).is_equal(OK)
 	assert_int(ProfileFile.entries(_profile).size()).is_equal(1)
 
 

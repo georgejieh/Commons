@@ -31,18 +31,19 @@ func _corruption() -> float:
 
 
 func test_an_entry_is_written_once_with_its_corruption() -> void:
-	assert_bool(ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))).is_true()
+	assert_int(ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))).is_equal(OK)
 	assert_float(_corruption()).is_equal(BOOKS.entry_corruption)
-	assert_bool(ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))).is_false()
+	var again: Error = ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))
+	assert_int(again).is_equal(ERR_ALREADY_EXISTS)
 	assert_int(_kit.entries().size()).is_equal(1)
 	assert_float(_corruption()).is_equal(BOOKS.entry_corruption)
-	assert_bool(ProfileFile.add(_kit.profile, FileWatchKit.entry("b"))).is_true()
+	assert_int(ProfileFile.add(_kit.profile, FileWatchKit.entry("b"))).is_equal(OK)
 	assert_float(_corruption()).is_equal(ProfileFile.corrupted(BOOKS.entry_corruption))
 	assert_float(ProfileFile.corrupted(100.0)).is_equal(100.0)
 
 
 func test_the_file_outlives_the_collective_ending_and_every_new_run() -> void:
-	ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))
+	assert_int(ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))).is_equal(OK)
 	var state: RunState = RunState.new(FileWatchKit.SEED)
 	state.identity.id = RunIdentity.make_id(FileWatchKit.SEED, 7)
 	state.identity.kind = RunIdentity.Kind.FULL
@@ -71,7 +72,8 @@ func test_each_entry_raises_the_next_runs_targets_up_to_double() -> void:
 	for count: int in [1, 3, 12]:
 		_kit.reset()
 		for index: int in count:
-			ProfileFile.add(_kit.profile, FileWatchKit.entry("k%d" % index))
+			var filed: Error = ProfileFile.add(_kit.profile, FileWatchKit.entry("k%d" % index))
+			assert_int(filed).is_equal(OK)
 		var controller: RunController = _started(FileWatchKit.full())
 		var percent: int = mini(count * BOOKS.entry_percent, BOOKS.entry_cap_percent)
 		var raise: float = 1.0 + percent / 100.0

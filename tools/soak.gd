@@ -49,7 +49,7 @@ func _initialize() -> void:
 	WorkerPool.run(_work, jobs)
 	OS.remove_logger(_log)
 	var seconds: float = (Time.get_ticks_msec() - began) / 1000.0
-	var saved: bool = ToolFiles.write(out.path_join("soak.md"), _report(seconds, jobs))
+	var saved: bool = ToolFiles.write(out.path_join("soak.md"), _report(seconds, jobs)) == OK
 	for result: BalanceResult in _failed:
 		printerr("Failed: seed %d, %s: %s" % [result.seed_value, result.strategy, result.failure])
 	print("%d runs, %d failed, %d faults." % [_done, _failed.size(), _totals.total()])
