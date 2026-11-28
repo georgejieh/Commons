@@ -37,7 +37,7 @@ func _initialize() -> void:
 		for round_index: int in ROUNDS:
 			var tier: int = tiers.get(ladder[round_index], 0)
 			counts[(set_type * ROUNDS + round_index) * (max_tier + 1) + tier] += 1
-	var saved: bool = ToolFiles.write(out, _csv(counts, ladders, max_tier))
+	var saved: bool = ToolFiles.write(out, _csv(counts, ladders, max_tier)) == OK
 	print("%d ladders, CSV at %s" % [ladders, out])
 	quit(0 if saved else 1)
 

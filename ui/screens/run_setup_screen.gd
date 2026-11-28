@@ -57,7 +57,7 @@ func open(app: App) -> void:
 	if app.demo:
 		_open_demo(app)
 		return
-	_seed = int(Time.get_unix_time_from_system())
+	_seed = _drawn_seed()
 	_view = SetupView.of(Saves.profile_service(), _seed)
 	_household = _view.default_household()
 	_stake = _view.top_stake
@@ -278,6 +278,11 @@ func _begin() -> void:
 		_app.show_screen(ScreenId.SET_INTRO, true)
 
 
+## The app's fixed seed when a tool set one, or else the clock's.
+func _drawn_seed() -> int:
+	return _app.fixed_seed if _app.fixed_seed != 0 else int(Time.get_unix_time_from_system())
+
+
 ## The demo's page: one ticket for the base stake, and Start begins the demo.
 func _open_demo(app: App) -> void:
 	var sheet: VBoxContainer = ScreenKit.centered_sheet(self, ScreenKit.ART.title_night)
@@ -291,7 +296,7 @@ func _open_demo(app: App) -> void:
 	_start = ScreenKit.button(tr("setup.start"), CommonsTheme.PRIMARY)
 	_start.pressed.connect(
 		func() -> void:
-			app.new_run(int(Time.get_unix_time_from_system()))
+			app.new_run(_drawn_seed())
 			app.show_screen(ScreenId.SET_INTRO, true)
 	)
 	_back = ScreenKit.button(tr("setup.back"), CommonsTheme.GHOST)

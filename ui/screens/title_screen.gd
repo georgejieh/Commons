@@ -3,9 +3,11 @@ extends Control
 ## The title: start a new run through run setup, continue a saved one, or open the
 ## collection, village history, settings or credits, or, once the profile has finished or
 ## skipped the arrival, play it again (ADR 0026). While the family's file holds an entry,
-## its stamp stands in the top right corner (ADR 0022). After a session that did not close,
-## a notice over the page says where its files were copied (ADR 0037); after a finished run
-## the profile could not record, one says its save was kept.
+## its stamp stands in the top right corner (ADR 0022). Notices over the page say what the
+## player must know of their files (ADR 0037): where the files of a session that did not
+## close were copied, that a finished run the profile could not record kept its save, and
+## that the run save or the family's history was restored from its backup or could not be
+## loaded.
 ## The page arrives in order and is whole in about a second and a half: the poster is
 ## laid down, the eyebrow fades in, the name is pressed letter by letter (TitleWord, the
 ## page's one moment), then the line under it, the buttons that start a run, and last
@@ -93,25 +95,39 @@ func _minors(app: App) -> HBoxContainer:
 	return ScreenKit.row(minors)
 
 
-## The family's file's stamp while it holds an entry, and the notice of a session that did
-## not close, or else of a finished run kept unrecorded, after which New Run takes the
-## focus back. Each is said once, over the page; one waiting behind the other is said
-## the next time the title opens.
+## The family's file's stamp while it holds an entry, and the notices the app holds for
+## the player, each said once and taken from the app as it is.
 func _notices(app: App, new_run: Button) -> void:
 	var filed: int = ProfileFile.entries(Saves.profile_service()).size()
 	if filed > 0:
 		_stamp = FileStamp.new(filed)
 		add_child(_stamp)
-	var shown: SessionNotice = null
+	var waiting: Array[SessionNotice] = []
 	if not app.kept_crash.is_empty():
-		shown = SessionNotice.kept(app.kept_crash)
+		waiting.append(SessionNotice.kept(app.kept_crash))
 		app.kept_crash = ""
-	elif app.kept_run:
-		shown = SessionNotice.run_kept()
+	if app.kept_run:
+		waiting.append(SessionNotice.run_kept())
 		app.kept_run = false
-	if shown != null:
-		add_child(shown)
-		shown.buttons()[0].pressed.connect(new_run.grab_focus)
+	if app.run_read != null:
+		waiting.append(SessionNotice.run_read(app.run_read))
+		app.run_read = null
+	if app.profile_read != null:
+		waiting.append(SessionNotice.profile_read(app.profile_read))
+		app.profile_read = null
+	if not waiting.is_empty():
+		_say(waiting, new_run)
+
+
+## Shows the first notice waiting over the page, and the next when its OK closes it, so
+## each is read before the page; New Run takes the focus after the last.
+func _say(waiting: Array[SessionNotice], new_run: Button) -> void:
+	if waiting.is_empty():
+		new_run.grab_focus()
+		return
+	var shown: SessionNotice = waiting.pop_front()
+	add_child(shown)
+	shown.buttons()[0].pressed.connect(_say.bind(waiting, new_run))
 
 
 ## The arrival again (ADR 0026). It is never saved and ends at the title, so a saved run

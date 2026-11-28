@@ -24,4 +24,4 @@ func _initialize() -> void:
 	for license_name: String in licenses:
 		text += "\n\n%s\n\n%s" % [license_name, licenses[license_name]]
 
-	quit(0 if ToolFiles.write(out, text) else 1)
+	quit(0 if ToolFiles.write(out, text) == OK else 1)

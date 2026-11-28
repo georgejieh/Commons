@@ -16,7 +16,10 @@ extends RefCounted
 ## A save a newer build wrote is not damaged, only beyond this build (ADR 0037). It is
 ## never deleted or written over: before this build writes over its path, its backup or
 ## its temporary file, or deletes it, it is moved aside beside it, under NEWER_SUFFIX, and
-## a write whose move fails is refused.
+## a write whose move fails is refused. A save file this build cannot read, cut off or
+## failing the validator, is kept the same way under UNREADABLE_SUFFIX, so a person or a
+## later build can still recover it; a whole backup is replaced as before. Each file has
+## one fate: whole (sealed or not, tampered or not), newer, or unreadable, in that order.
 
 ## The run save's current schema version.
 const SCHEMA_VERSION: int = 20
@@ -38,6 +41,9 @@ const UNREADABLE_KEY: String = "save.unreadable"
 const NEWER_KEY: String = "save.newer_version"
 ## What a save from a newer version is renamed to, beside it: one a path, the latest.
 const NEWER_SUFFIX: String = ".newer_version"
+## What a save file this build cannot read is renamed to, beside it: one a path, the
+## latest.
+const UNREADABLE_SUFFIX: String = ".unreadable"
 ## The key a save holds its seal under, beside schema_version.
 const SEAL_KEY: String = "seal"
 ## The key a save holds its extras under.
@@ -133,15 +139,10 @@ func _replace(data: Dictionary, extras: Dictionary) -> Error:
 	var written: Error = _write(temp, data, extras)
 	if written != OK:
 		return written
-	var main: Variant = _parse(_path)
-	if _is_newer(main):
-		var aside: Error = _set_aside(_path)
-		if aside != OK:
-			return aside
-	elif _data_of(main) != null:
+	if _data_of(_parse(_path)) != null:
 		# The backup is replaced only by a whole main file, never by a damaged one, which
 		# leaves it the only good save.
-		var kept: Error = _keep_if_newer(backup_path())
+		var kept: Error = _keep_unless_whole(backup_path())
 		if kept != OK:
 			return kept
 		if FileAccess.file_exists(backup_path()):
@@ -149,8 +150,10 @@ func _replace(data: Dictionary, extras: Dictionary) -> Error:
 		kept = DirAccess.rename_absolute(_path, backup_path())
 		if kept != OK:
 			return kept
-	elif FileAccess.file_exists(_path):
-		DirAccess.remove_absolute(_path)
+	else:
+		var aside: Error = _keep_unless_whole(_path)
+		if aside != OK:
+			return aside
 	return DirAccess.rename_absolute(temp, _path)
 
 
@@ -197,12 +200,16 @@ func kept_extras() -> Dictionary:
 	return extras if extras is Dictionary else {}
 
 
-## Removes the save, its backup and its companions. A file from a newer version is moved
-## aside instead, or left where it is when it cannot be.
+## Removes the save, its backup and its companions. A file from a newer version, or a
+## save or backup this build cannot read, is moved aside instead, or left where it is when
+## it cannot be.
 func delete() -> void:
-	for file_path: String in [_path, backup_path(), _path + TEMP_SUFFIX]:
-		if _keep_if_newer(file_path) == OK and FileAccess.file_exists(file_path):
+	for file_path: String in [_path, backup_path()]:
+		if _keep_unless_whole(file_path) == OK and FileAccess.file_exists(file_path):
 			DirAccess.remove_absolute(file_path)
+	var temp: String = _path + TEMP_SUFFIX
+	if _keep_if_newer(temp) == OK and FileAccess.file_exists(temp):
+		DirAccess.remove_absolute(temp)
 	for companion: String in companions:
 		if FileAccess.file_exists(companion):
 			DirAccess.remove_absolute(companion)
@@ -293,16 +300,32 @@ func _is_newer(whole: Variant) -> bool:
 ## Moves a file from a newer version aside, so nothing this build does can touch it, and
 ## logs the move. Any other file is left as it is.
 func _keep_if_newer(file_path: String) -> Error:
-	return _set_aside(file_path) if _is_newer(_parse(file_path)) else OK
+	return _set_aside(file_path, NEWER_SUFFIX) if _is_newer(_parse(file_path)) else OK
 
 
-## Renames the file to its aside name, over an older aside of the same path.
-func _set_aside(file_path: String) -> Error:
-	var aside: String = file_path + NEWER_SUFFIX
+## Moves a file that is there and is not a whole save aside: a newer version's, or one
+## this build cannot read. A whole file, or none, is left as it is.
+func _keep_unless_whole(file_path: String) -> Error:
+	var parsed: Variant = _parse(file_path)
+	if _is_newer(parsed):
+		return _set_aside(file_path, NEWER_SUFFIX)
+	if FileAccess.file_exists(file_path) and _data_of(parsed) == null:
+		return _set_aside(file_path, UNREADABLE_SUFFIX)
+	return OK
+
+
+## Renames the file to its aside name under suffix, over an older aside of the same name,
+## and logs the move.
+func _set_aside(file_path: String, suffix: String) -> Error:
+	var aside: String = file_path + suffix
 	var moved: Error = DirAccess.rename_absolute(file_path, aside)
-	if moved == OK:
+	if moved != OK:
+		return moved
+	if suffix == NEWER_SUFFIX:
 		GameLog.save_set_aside(file_path, aside)
-	return moved
+	else:
+		GameLog.save_kept_unreadable(file_path, aside)
+	return OK
 
 
 ## The migrated data of a parsed save, or null when there is none or it is damaged or

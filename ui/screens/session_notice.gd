@@ -2,8 +2,9 @@ class_name SessionNotice
 extends Control
 ## A notice about the game's own session (ADR 0037), over everything: that another copy
 ## is already open, that the last session did not close and where its files were copied,
-## that a finished run could not be recorded and its save was kept, or whether to keep a
-## new window mode (DisplayWindow). A sheet of paper on a dim, with
+## that a finished run could not be recorded and its save was kept, that the run save or
+## the family's history was restored from its backup or could not be loaded, or whether
+## to keep a new window mode (DisplayWindow). A sheet of paper on a dim, with
 ## its buttons in a row; the first has the focus and the focus stays among them by
 ## keyboard and gamepad, and the dim stops the mouse short of anything under it.
 
@@ -13,6 +14,18 @@ const DRAW_ORDER: int = BooksNotice.DRAW_ORDER
 const BODY_SIZE: int = 24
 ## The font size of the smaller line under the body, at Standard.
 const LINE_SIZE: int = 22
+## The body of the notice that the family's history was restored, by the load's notice:
+## damaged, or from a newer version, with the save before it loaded in either case.
+const PROFILE_RESTORED: Dictionary[String, String] = {
+	SaveService.RESTORED_KEY: "session.profile_read.restored_body",
+	SaveService.NEWER_KEY: "session.profile_read.newer_restored",
+}
+## The body of the notice that the family's history could not be loaded, by the load's
+## notice: damaged, or from a newer version, kept either way.
+const PROFILE_LOST: Dictionary[String, String] = {
+	SaveService.UNREADABLE_KEY: "session.profile_read.unreadable",
+	SaveService.NEWER_KEY: "session.profile_read.newer",
+}
 
 var _eyebrow: String
 var _title: String
@@ -76,17 +89,39 @@ static func kept(folder: String) -> SessionNotice:
 ## The notice on the title after a finished run whose record the profile could not take:
 ## OK, which closes it. The run's save was kept, so Continue opens its ending again.
 static func run_kept() -> SessionNotice:
-	var ok: Button = ScreenKit.button(
-		TranslationServer.translate("session.run_kept.ok"), CommonsTheme.PRIMARY
+	return _with_ok(
+		"session.run_kept.eyebrow",
+		"session.run_kept.title",
+		"session.run_kept.body",
+		"session.run_kept.ok"
 	)
-	var notice: SessionNotice = SessionNotice.new(
-		TranslationServer.translate("session.run_kept.eyebrow"),
-		TranslationServer.translate("session.run_kept.title"),
-		TranslationServer.translate("session.run_kept.body"),
-		[ok]
+
+
+## The notice on the title after the run save was restored from its backup, or could not
+## be loaded, damaged or from a newer version: OK, which closes it. Its body is the load's
+## own notice.
+static func run_read(loaded: SaveLoad) -> SessionNotice:
+	var restored: bool = loaded.status == SaveLoad.Status.RESTORED_FROM_BACKUP
+	return _with_ok(
+		"session.run_read.eyebrow",
+		"session.run_read.restored" if restored else "session.run_read.lost",
+		loaded.notice_key,
+		"session.run_read.ok"
 	)
-	ok.pressed.connect(notice.close)
-	return notice
+
+
+## The notice on the title after the family's history was restored from its backup, or
+## could not be loaded, damaged or from a newer version: OK, which closes it.
+static func profile_read(loaded: SaveLoad) -> SessionNotice:
+	var restored: bool = loaded.status == SaveLoad.Status.RESTORED_FROM_BACKUP
+	var bodies: Dictionary[String, String] = PROFILE_RESTORED if restored else PROFILE_LOST
+	var body: String = bodies[loaded.notice_key]
+	return _with_ok(
+		"session.profile_read.eyebrow",
+		"session.profile_read.restored" if restored else "session.profile_read.lost",
+		body,
+		"session.profile_read.ok"
+	)
 
 
 ## The question after a new window mode or size: Keep, with the focus, and Go back, which
@@ -107,6 +142,19 @@ static func display_check(seconds: int, keep: Callable, restore: Callable) -> Se
 		[keep_button, back]
 	)
 	notice._cancel = restore
+	return notice
+
+
+## A notice of the strings under the keys given, with one button that closes it.
+static func _with_ok(eyebrow: String, title: String, body: String, ok: String) -> SessionNotice:
+	var button: Button = ScreenKit.button(TranslationServer.translate(ok), CommonsTheme.PRIMARY)
+	var notice: SessionNotice = SessionNotice.new(
+		TranslationServer.translate(eyebrow),
+		TranslationServer.translate(title),
+		TranslationServer.translate(body),
+		[button]
+	)
+	button.pressed.connect(notice.close)
 	return notice
 
 

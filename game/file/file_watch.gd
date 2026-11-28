@@ -193,7 +193,7 @@ func _file(loop: RunLoop, detector: String, found: Dictionary, detail: String) -
 			RunState.float_from_text(value) if value is String else float(value)
 		)
 	entry.key = "%s:%s:%s" % [detector, state.identity.id, detail]
-	if not ProfileFile.add(_profile, entry):
+	if ProfileFile.add(_profile, entry) != OK:
 		return false
 	notices.append(entry)
 	return true

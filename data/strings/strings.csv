@@ -27,7 +27,7 @@ score.suffix.million,M
 score.suffix.billion,B
 score.suffix.trillion,T
 save.restored_from_backup,"The latest save was damaged, so the save before it was loaded."
-save.unreadable,"Neither save could be read, so this run can't continue."
+save.unreadable,"Neither save could be read, so this run can't continue. Nothing was deleted."
 save.newer_version,"The latest save is from a newer version of the game. This version can't open it, so it was kept as it is."
 pattern.pass,Pass
 pattern.single,Single
@@ -1190,6 +1190,18 @@ session.run_kept.eyebrow,History
 session.run_kept.title,This run could not be recorded
 session.run_kept.body,"The game could not write your family's history to disk, so this run's save was kept. Continue opens its ending again, and leaving it tries once more."
 session.run_kept.ok,OK
+session.run_read.eyebrow,Saved run
+session.run_read.restored,Your run was restored
+session.run_read.lost,Your saved run could not be loaded
+session.run_read.ok,OK
+session.profile_read.eyebrow,History
+session.profile_read.restored,Your family's history was restored
+session.profile_read.lost,Your family's history could not be loaded
+session.profile_read.restored_body,"The latest save of your family's history was damaged, so the save before it was loaded."
+session.profile_read.newer_restored,"The latest save of your family's history is from a newer version of the game. This version can't open it, so it was kept as it is, and the save before it was loaded."
+session.profile_read.newer,"Your family's history was saved by a newer version of the game. This version can't open it, so it was kept as it is. Runs played here start a new history."
+session.profile_read.unreadable,"Your family's history could not be read. The file was kept as it is, and runs played here start a new history."
+session.profile_read.ok,OK
 settings.window_mode,Mode
 settings.window_mode.windowed,Windowed
 settings.window_mode.borderless,Borderless full screen
