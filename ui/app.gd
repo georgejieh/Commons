@@ -53,6 +53,9 @@ const MENU_SCREENS: Array[String] = [
 
 ## True when New Run starts the demo. Tools set it before the app enters the tree.
 var demo: bool = OS.get_cmdline_user_args().has(DEMO_FLAG)
+## The seed every run begun from run setup takes, so a tool can play a run again; 0 takes
+## it from the clock. Tools set it before the app enters the tree.
+var fixed_seed: int = 0
 ## The run controller, the one way the screens touch a run.
 var controller: RunController = null
 ## The player's hand as both table views see it.
@@ -250,7 +253,6 @@ func new_run(seed_value: int, full: bool = false, household: String = "", stake:
 func continue_run() -> bool:
 	if not controller.continue_saved(Saves.run_service(), Saves.profile_service()):
 		return false
-	# Its round was dealt before the run was left, not as the table opens on it.
 	DealMoments.resumed(controller.set_events())
 	GameLog.run_resumed(controller.run.run_seed())
 	return true

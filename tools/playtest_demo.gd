@@ -64,14 +64,16 @@ var _deal: Deal = Deal.new()
 var _swap: Swap = Swap.new()
 
 
-## Starts the demo in the walk's own save folder and walks it; folder is that folder.
-func run(folder: String, rounds: int) -> void:
+## Starts the demo in the walk's own save folder and walks it; folder is that folder, and
+## every run begun from run setup takes seed_value.
+func run(folder: String, rounds: int, seed_value: int) -> void:
 	_rounds_wanted = rounds
 	var saves: Node = tree.root.get_node("Saves")
 	saves.call("use_run_path", folder + WalkProfile.RUN_FILE)
 	# Loaded at run time: the demo names autoloads, which a --script tool can't see.
 	app = (load("res://ui/main.tscn") as PackedScene).instantiate()
 	app.set("demo", true)
+	app.set("fixed_seed", seed_value)
 	tree.root.add_child(app)
 	var script: GDScript = load("res://tests/support/controller_script.gd")
 	_driver = script.new()

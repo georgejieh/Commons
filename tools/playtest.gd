@@ -11,12 +11,15 @@ extends SceneTree
 ## window. Either walk takes --grayscale, --reduced-motion and --text-size N (ADR 0035,
 ## tools/display_flags.gd), for this run only and saved to the tool's own settings file,
 ## never the player's, and --profile NAME, which gives its saves a sandbox folder of their
-## own (tools/walk_profile.gd) so two walks at once never share one. It prints a MISS line
+## own (tools/walk_profile.gd) so two walks at once never share one. The demo walk takes
+## --seed N, the seed every run it begins from run setup takes, so a walk that found
+## something can be played again; without it the seed is the clock's, and either way the
+## walk's first line names it. It prints a MISS line
 ## for each step that went wrong and a MISCLICK line for each click that did nothing, and
 ## exits 1 on any, 2 on bad options. Development only; tools/ never ships.
 
 const USAGE: String = (
-	"playtest.gd -- (--demo [--rounds N] | --tutorial) [--out DIR] [--profile NAME]"
+	"playtest.gd -- (--demo [--rounds N] [--seed N] | --tutorial) [--out DIR] [--profile NAME]"
 	+ " [--grayscale] [--reduced-motion] [--text-size N]"
 )
 const DEFAULT_OUT: String = "reports/playtest"
@@ -29,6 +32,7 @@ const HEADLESS_FPS: int = 60
 
 var _options: ToolOptions
 var _rounds: int
+var _seed: int
 
 
 func _initialize() -> void:
@@ -36,11 +40,16 @@ func _initialize() -> void:
 	if _options.has("demo") == _options.has("tutorial"):
 		_options.refuse("Needs --demo or --tutorial, and not both.")
 	_rounds = _options.integer("rounds", DEFAULT_ROUNDS, 1)
+	if _options.has("seed") and _options.has("tutorial"):
+		_options.refuse("--seed plays the demo again; the arrival deals its own decks.")
+	_seed = _options.integer("seed", int(Time.get_unix_time_from_system()), 1)
 	DisplayFlags.text_size(_options)
 	var out: String = _options.path("out", DEFAULT_OUT)
 	if _options.failed():
 		quit(2)
 		return
+	if _options.has("demo"):
+		print("seed %d" % _seed)
 	if DisplayServer.get_name() == "headless":
 		# Paced like a window, so the step guard lasts as long as the moments it waits on.
 		Engine.max_fps = HEADLESS_FPS
@@ -61,6 +70,6 @@ func _run() -> void:
 	else:
 		var script: GDScript = load("res://tools/playtest_demo.gd")
 		var demo: Object = script.new()
-		await demo.call("run", WalkProfile.folder(DEMO_BASE, _options), _rounds)
+		await demo.call("run", WalkProfile.folder(DEMO_BASE, _options), _rounds, _seed)
 	print("layout findings=%d" % WalkBase.layout_found)
 	quit(1 if WalkBase.misses > 0 else 0)
