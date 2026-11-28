@@ -19,15 +19,14 @@ static func write(path: String, text: String) -> Error:
 
 
 ## Saves image as a PNG at path, res:// or user:// or absolute, making its folder first.
-## False, said on stderr, when it could not.
-static func save_png(image: Image, path: String) -> bool:
+## Returns OK, or the error, said once on stderr, when it could not.
+static func save_png(image: Image, path: String) -> Error:
 	var target: String = ProjectSettings.globalize_path(path)
 	DirAccess.make_dir_recursive_absolute(target.get_base_dir())
 	var error: Error = image.save_png(target)
 	if error != OK:
 		printerr("Can't save %s: %s" % [path, error_string(error)])
-		return false
-	return true
+	return error
 
 
 ## Every file under root and its folders, a folder's own files before its subfolders',

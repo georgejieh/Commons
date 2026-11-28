@@ -55,4 +55,5 @@ func _run() -> void:
 func _shot(name: String) -> bool:
 	print("FRAME %s" % name)
 	await RenderingServer.frame_post_draw
-	return ToolFiles.save_png(root.get_texture().get_image(), _out.path_join(name + ".png"))
+	var image: Image = root.get_texture().get_image()
+	return ToolFiles.save_png(image, _out.path_join(name + ".png")) == OK

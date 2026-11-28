@@ -342,5 +342,5 @@ func _picture(name: String) -> void:
 		return
 	await RenderingServer.frame_post_draw
 	var image: Image = tree.root.get_texture().get_image()
-	if not ToolFiles.save_png(image, out.path_join(named + ".png")):
+	if ToolFiles.save_png(image, out.path_join(named + ".png")) != OK:
 		_fail("FRAME %s NOT SAVED" % named)
