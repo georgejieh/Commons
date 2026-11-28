@@ -55,10 +55,10 @@ func test_a_ledger_that_cannot_be_written_says_so() -> void:
 	var ledger: BaitLedger = BaitLedger.new(_dir + "blocked.json")
 	var path: String = BaitLedger.path_for(_dir + "blocked.json")
 	# A folder where the temporary file would go: no write can open it.
-	DirAccess.make_dir_recursive_absolute(path + BaitLedger.TEMP_SUFFIX)
+	DirAccess.make_dir_recursive_absolute(path + SaveService.TEMP_SUFFIX)
 	assert_int(ledger.write(5, BaitLedger.NONE)).is_not_equal(OK)
 	assert_bool(FileAccess.file_exists(path)).is_false()
-	DirAccess.remove_absolute(path + BaitLedger.TEMP_SUFFIX)
+	DirAccess.remove_absolute(path + SaveService.TEMP_SUFFIX)
 	assert_int(ledger.write(6, BaitLedger.NONE)).is_equal(OK)
 	assert_str(FileAccess.get_file_as_string(path).strip_edges()).is_equal("6")
 	DirAccess.remove_absolute(path)

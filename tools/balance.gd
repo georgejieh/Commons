@@ -60,10 +60,12 @@ func _initialize() -> void:
 	setup.expert_samples = _expert_samples
 	print(_wild_line())
 	print(_wave_line())
-	var saved: bool = ToolFiles.write(out.path_join("balance_runs.csv"), _tally.csv())
-	saved = ToolFiles.write(out.path_join("balance_quotas.csv"), _tally.quotas_csv()) and saved
+	var saved: bool = ToolFiles.write(out.path_join("balance_runs.csv"), _tally.csv()) == OK
+	saved = (
+		ToolFiles.write(out.path_join("balance_quotas.csv"), _tally.quotas_csv()) == OK and saved
+	)
 	var report: String = BalanceReport.markdown(_tally, setup)
-	saved = ToolFiles.write(out.path_join("balance.md"), report) and saved
+	saved = ToolFiles.write(out.path_join("balance.md"), report) == OK and saved
 	quit(_exit_code(saved, options.has("check")))
 
 

@@ -83,7 +83,7 @@ func _finish(out: String, first_seed: int, reps: int) -> void:
 	)
 	var run_line: String = "seed %d, %d save repetitions, %s" % [first_seed, reps, asked]
 	var text: String = PerfReport.markdown(_rows, PerfReport.machine_facts(), run_line)
-	var saved: bool = ToolFiles.write(out, text)
+	var saved: bool = ToolFiles.write(out, text) == OK
 	print(PerfReport.summary(_rows))
 	print("Report at %s" % out)
 	quit(0 if PerfReport.missed(_rows) == 0 and saved else 1)

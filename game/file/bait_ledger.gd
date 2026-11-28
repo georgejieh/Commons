@@ -12,8 +12,6 @@ extends RefCounted
 
 ## The ledger's file name beside the game's own run save.
 const FILE_NAME: String = "private_ledger.txt"
-## The suffix of the temporary file the ledger is written in before it is renamed into place.
-const TEMP_SUFFIX: String = ".tmp"
 ## The save's extras key for the number the ledger was written with.
 const NUMBER_KEY: String = "ledger"
 ## The save's extras key for the number the ledger held just before that write.
@@ -116,7 +114,8 @@ func write(coupons: int, before: int) -> Error:
 
 
 func _replace(coupons: int) -> Error:
-	var temp: String = _path + TEMP_SUFFIX
+	# Written whole and renamed into place, as every saved file is.
+	var temp: String = _path + SaveService.TEMP_SUFFIX
 	DirAccess.make_dir_recursive_absolute(_path.get_base_dir())
 	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:

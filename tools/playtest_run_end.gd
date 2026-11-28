@@ -276,7 +276,7 @@ func _put_back_files(kept: Dictionary[String, String]) -> void:
 	for file: String in kept:
 		if kept[file].is_empty():
 			DirAccess.remove_absolute(file)
-		elif not ToolFiles.write(file, kept[file]):
+		elif ToolFiles.write(file, kept[file]) != OK:
 			_fail("PROFILE FILE %s NOT PUT BACK" % file)
 
 

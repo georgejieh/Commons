@@ -43,7 +43,7 @@ func rows() -> Array[PerfRow]:
 	_play()
 	var rows_made: Array[PerfRow] = []
 	var big_path: String = _folder + "largest.json"
-	if not ToolFiles.write(big_path, _largest):
+	if ToolFiles.write(big_path, _largest) != OK:
 		_clear()
 		return _unmeasured("the largest save could not be written")
 	var service: SaveService = SaveService.for_run(big_path)
