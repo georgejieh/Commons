@@ -111,4 +111,4 @@ func _shot(name: String) -> void:
 		return
 	await RenderingServer.frame_post_draw
 	var image: Image = root.get_texture().get_image()
-	_saved = ToolFiles.save_png(image, _out.path_join(name + ".png")) and _saved
+	_saved = ToolFiles.save_png(image, _out.path_join(name + ".png")) == OK and _saved
