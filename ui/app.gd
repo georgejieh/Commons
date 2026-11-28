@@ -105,7 +105,8 @@ func _ready() -> void:
 func _open(kept: String = "") -> void:
 	kept_crash = kept
 	# Read before anything can write a save, so the title tells what was on disk.
-	_note_run_read(Saves.run_service().load_save())
+	var run_save: SaveLoad = Saves.run_service().load_save()
+	run_read = null if run_save.notice_key.is_empty() else run_save
 	var profile: SaveLoad = Saves.profile_service().load_save()
 	if profile.status in [SaveLoad.Status.RESTORED_FROM_BACKUP, SaveLoad.Status.NEWER_VERSION]:
 		profile_read = profile
@@ -239,6 +240,7 @@ func new_run(seed_value: int, full: bool = false, household: String = "", stake:
 		request.household = household
 		request.stake = stake
 	KeptSeat.forget()
+	DealMoments.forget()
 	if not controller.start(request, Saves.run_service(), Saves.profile_service()):
 		return false
 	GameLog.run_started("full" if full else "demo", seed_value)
@@ -249,6 +251,8 @@ func new_run(seed_value: int, full: bool = false, household: String = "", stake:
 func continue_run() -> bool:
 	if not controller.continue_saved(Saves.run_service(), Saves.profile_service()):
 		return false
+	# Its round was dealt before the run was left, not as the table opens on it.
+	DealMoments.resumed(controller.set_events())
 	GameLog.run_resumed(controller.run.run_seed())
 	return true
 
@@ -260,6 +264,7 @@ func continue_run() -> bool:
 ## tries again, and the title says so.
 func leave_run() -> void:
 	KeptSeat.forget()
+	DealMoments.forget()
 	# The arrival is never saved: leaving it must not touch a real run's save.
 	if not arrival.is_running():
 		var keep: bool = false
@@ -281,16 +286,11 @@ func leave_run() -> void:
 ## which says why and offers no Continue.
 func resume_to_screen() -> void:
 	if not continue_run():
-		_note_run_read(Saves.run_service().load_save())
+		var loaded: SaveLoad = Saves.run_service().load_save()
+		run_read = null if loaded.notice_key.is_empty() else loaded
 		show_screen(ScreenId.TITLE, true)
 		return
 	show_screen(screen_for(controller.awaiting()), true)
-
-
-## Keeps a read of the run save for the title to tell the player of, when it has a notice.
-func _note_run_read(loaded: SaveLoad) -> void:
-	if not loaded.notice_key.is_empty():
-		run_read = loaded
 
 
 ## The screen that shows what the run waits on.

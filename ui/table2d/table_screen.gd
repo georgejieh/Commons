@@ -287,7 +287,8 @@ func _wire_menus(app: App) -> void:
 	_setup_dread(app)
 
 
-## Joining mid-Set replays what already happened silently, without banners.
+## Joining mid-Set replays what already happened silently, without banners; a deal made
+## before the table opened may then play what it sets aside (DealMoments).
 func _replay_set() -> void:
 	_replaying = true
 	_still(true)
@@ -296,6 +297,7 @@ func _replay_set() -> void:
 	player.flush()
 	_still(false)
 	_replaying = false
+	deal_beats.after_replay()
 	_kept.after_replay(_controller.awaiting() == RunController.AWAIT_SWAP)
 	hud.sync(_controller.run, _controller.figures.target())
 
