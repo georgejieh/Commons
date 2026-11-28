@@ -88,7 +88,7 @@ func test_a_save_whose_commands_no_longer_apply_resumes_to_null() -> void:
 func test_a_damaged_save_falls_back_to_the_backup_with_a_notice() -> void:
 	_service.save(_record(1))
 	_service.save(_record(2))
-	_damage(_service.path())
+	SaveDamage.cut(_service.path())
 	var loaded: SaveLoad = _service.load_save()
 	assert_int(loaded.status).is_equal(SaveLoad.Status.RESTORED_FROM_BACKUP)
 	assert_int(_turn(loaded.data)).is_equal(1)
@@ -99,8 +99,8 @@ func test_a_damaged_save_falls_back_to_the_backup_with_a_notice() -> void:
 func test_two_damaged_saves_are_unreadable_with_a_notice() -> void:
 	_service.save(_record(1))
 	_service.save(_record(2))
-	_damage(_service.path())
-	_damage(_service.backup_path())
+	SaveDamage.cut(_service.path())
+	SaveDamage.cut(_service.backup_path())
 	var loaded: SaveLoad = _service.load_save()
 	assert_int(loaded.status).is_equal(SaveLoad.Status.UNREADABLE)
 	assert_bool(_string_keys().has(loaded.notice_key)).is_true()
@@ -113,7 +113,7 @@ func test_no_save_is_missing_not_damaged() -> void:
 func test_a_save_after_recovery_keeps_the_good_backup() -> void:
 	_service.save(_record(1))
 	_service.save(_record(2))
-	_damage(_service.path())
+	SaveDamage.cut(_service.path())
 	assert_int(_service.load_save().status).is_equal(SaveLoad.Status.RESTORED_FROM_BACKUP)
 	_service.save(_record(3))
 	var loaded: SaveLoad = _service.load_save()
@@ -284,12 +284,6 @@ func _record(turn: int) -> Dictionary:
 
 func _turn(data: Dictionary) -> int:
 	return int(data["checkpoint"]["coupons"])
-
-
-func _damage(file_path: String) -> void:
-	var file: FileAccess = FileAccess.open(file_path, FileAccess.WRITE)
-	file.store_string('{"schema_version": 1, "data": {')
-	file.close()
 
 
 func _string_keys() -> Dictionary[String, bool]:

@@ -72,6 +72,12 @@ var kept_crash: String = ""
 ## True when the run last left had ended but its record could not be written to the
 ## profile, so its save was kept, until the title has told the player.
 var kept_run: bool = false
+## A read of the run save the player must be told of, until the title has: restored from
+## its backup, or not loaded because it is damaged or from a newer version; else null.
+var run_read: SaveLoad = null
+## A read of the profile the player must be told of, until the title has: restored from
+## its backup, or not loaded because a newer version wrote it; else null.
+var profile_read: SaveLoad = null
 ## The menu over every screen but the table's.
 var menu: PauseMenu = null
 var _wipe: ColorRect = null
@@ -98,7 +104,11 @@ func _ready() -> void:
 ## not close, which the title tells the player of, or empty.
 func _open(kept: String = "") -> void:
 	kept_crash = kept
-	# Read before anything can write a profile save.
+	# Read before anything can write a save, so the title tells what was on disk.
+	_note_run_read(Saves.run_service().load_save())
+	var profile: SaveLoad = Saves.profile_service().load_save()
+	if profile.status in [SaveLoad.Status.RESTORED_FROM_BACKUP, SaveLoad.Status.NEWER_VERSION]:
+		profile_read = profile
 	arrival = Arrival.new(self, not ProfileSeen.exists(Saves.profile_service()))
 	# Made here, not before: an app that never opens, as after Quit on the "already open"
 	# notice, leaves nothing outside the tree.
@@ -266,11 +276,21 @@ func leave_run() -> void:
 	show_screen(ScreenId.TITLE, true)
 
 
-## Continues the saved run on the screen it stopped at.
+## Continues the saved run on the screen it stopped at. A save that no longer loads, as
+## when it changed on disk since the title offered it, sends the player to the title,
+## which says why and offers no Continue.
 func resume_to_screen() -> void:
 	if not continue_run():
+		_note_run_read(Saves.run_service().load_save())
+		show_screen(ScreenId.TITLE, true)
 		return
 	show_screen(screen_for(controller.awaiting()), true)
+
+
+## Keeps a read of the run save for the title to tell the player of, when it has a notice.
+func _note_run_read(loaded: SaveLoad) -> void:
+	if not loaded.notice_key.is_empty():
+		run_read = loaded
 
 
 ## The screen that shows what the run waits on.
