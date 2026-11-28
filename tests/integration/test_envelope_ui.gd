@@ -58,13 +58,14 @@ func _sealed(overlay: EnvelopeOverlay) -> void:
 	await TestWait.until(self, func() -> bool: return overlay.seal().visible, "the seal")
 
 
+## Waits for the overlay to settle, or to close: a kept item closes it, so the wait holds
+## it only weakly and never reads it once it is freed.
 func _wait(overlay: EnvelopeOverlay) -> void:
-	await TestWait.until(
-		self,
-		func() -> bool: return not (is_instance_valid(overlay) and overlay.is_busy()),
-		"the envelope to settle",
-		WAIT_SECONDS
-	)
+	var held: WeakRef = weakref(overlay)
+	var settled: Callable = func() -> bool:
+		var left: Object = held.get_ref()
+		return not left is EnvelopeOverlay or not (left as EnvelopeOverlay).is_busy()
+	await TestWait.until(self, settled, "the envelope to settle", WAIT_SECONDS)
 
 
 func _bought(store: StoreScreen) -> EnvelopeOverlay:
