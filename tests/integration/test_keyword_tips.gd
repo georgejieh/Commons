@@ -137,3 +137,36 @@ func test_real_pointer_motion_over_a_word_asks_for_its_slip() -> void:
 		Input.flush_buffered_events()
 		await await_idle_frame()
 	assert_array(asked).contains(["zeal"])
+
+
+## A slip opened from a word on a paper may lie over that paper's row, which it explains,
+## and keeps off text beside the row when a spot as close allows: an offer of another
+## stall, as a Directive's beside a Campaign's in the store.
+func test_a_slip_keeps_off_text_beyond_its_words_row() -> void:
+	var page: Control = auto_free(Control.new())
+	add_child(page)
+	var row: Control = Control.new()
+	page.add_child(row)
+	var paper: PanelContainer = PanelContainer.new()
+	paper.add_theme_stylebox_override("panel", StyleBoxFlat.new())
+	paper.position = Vector2(200, 400)
+	row.add_child(paper)
+	var text: KeywordText = KeywordText.new()
+	text.custom_minimum_size = Vector2(500, 0)
+	text.fit_content = true
+	paper.add_child(text)
+	text.set_rule("Your plays gain 1 Zeal.")
+	var other: Label = Label.new()
+	other.text = "On Deep Ploughing"
+	other.position = Vector2(700, 440)
+	other.size = Vector2(240, 40)
+	page.add_child(other)
+	await await_idle_frame()
+	var slip: KeywordSlip = await _hover(text, "zeal", Vector2(650, 410))
+	assert_bool(slip.placed).is_true()
+	var box: Rect2 = SlipPlacer.on_screen(slip)
+	(
+		assert_bool(box.intersects(SlipPlacer.on_screen(other)))
+		. override_failure_message("slip %s on %s" % [box, SlipPlacer.on_screen(other)])
+		. is_false()
+	)

@@ -7,8 +7,9 @@ extends RefCounted
 ## side, never past the thing's end, to keep off another button when a spot as close
 ## does so. Other papers and text it may cover, but for a control in the KEEP_CLEAR
 ## group, such as the deck sheet's rank names, which it keeps off on any side within
-## reach before it keeps off a button: a slip is gone as soon as the pointer leaves, so it
-## stays where the eye already is rather than jumping to a far edge.
+## reach before it keeps off a button, and for the text a caller names as not its own,
+## which it keeps off as it keeps off a button: a slip is gone as soon as the pointer
+## leaves, so it stays where the eye already is rather than jumping to a far edge.
 
 ## The sides a slip may stand on, in the order tried when the first one asked for fails.
 enum Beside { ABOVE, BELOW, RIGHT, LEFT }
@@ -27,6 +28,8 @@ const TOO_FAR: float = 1.0e7
 const ON_KEPT: float = 1.0e6
 ## The cost of each pixel of area the slip covers on another button.
 const ON_BUTTON: float = 1.0e3
+## The cost of each pixel of area the slip covers on text it was not opened for.
+const ON_TEXT: float = ON_BUTTON
 ## The cost of each place down the order of sides; a pixel slid along a side costs one.
 const SIDE_STEP: float = 1.0e5
 ## Kept clear around a button, so a slip's edge never lies on one.
@@ -36,8 +39,9 @@ const KEEP_CLEAR: StringName = &"slip_keep_clear"
 
 
 ## The top-left corner for a slip of size beside keep, gap away from it on side first
-## where that works. Buttons visible under root, but for own and what it holds, are kept
-## off when a spot as close allows.
+## where that works. Buttons visible under root, but for own and what it holds, and the
+## rectangles of others, text the slip does not explain, are kept off when a spot as close
+## allows.
 static func place(
 	size: Vector2,
 	keep: Rect2,
@@ -45,7 +49,8 @@ static func place(
 	screen: Rect2,
 	root: Node,
 	own: Node,
-	first: Beside = Beside.ABOVE
+	first: Beside = Beside.ABOVE,
+	others: Array[Rect2] = []
 ) -> Vector2:
 	var buttons: Array[Rect2] = []
 	var kept: Array[Rect2] = []
@@ -62,6 +67,8 @@ static func place(
 			var score: float = _cost(rect, keep, buttons, rank, spot.distance_to(at))
 			for box: Rect2 in kept:
 				score += ON_KEPT * rect.intersection(box).get_area()
+			for box: Rect2 in others:
+				score += ON_TEXT * rect.intersection(box).get_area()
 			score += (spot - _aligned(side, size, keep, gap)).length()
 			if score < best_score:
 				best_score = score
