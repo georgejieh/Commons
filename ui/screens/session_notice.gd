@@ -20,6 +20,12 @@ const PROFILE_RESTORED: Dictionary[String, String] = {
 	SaveService.RESTORED_KEY: "session.profile_read.restored_body",
 	SaveService.NEWER_KEY: "session.profile_read.newer_restored",
 }
+## The body of the notice that the family's history could not be loaded, by the load's
+## notice: damaged, or from a newer version, kept either way.
+const PROFILE_LOST: Dictionary[String, String] = {
+	SaveService.UNREADABLE_KEY: "session.profile_read.unreadable",
+	SaveService.NEWER_KEY: "session.profile_read.newer",
+}
 
 var _eyebrow: String
 var _title: String
@@ -105,13 +111,15 @@ static func run_read(loaded: SaveLoad) -> SessionNotice:
 
 
 ## The notice on the title after the family's history was restored from its backup, or
-## could not be loaded because a newer version wrote it: OK, which closes it.
+## could not be loaded, damaged or from a newer version: OK, which closes it.
 static func profile_read(loaded: SaveLoad) -> SessionNotice:
 	var restored: bool = loaded.status == SaveLoad.Status.RESTORED_FROM_BACKUP
+	var bodies: Dictionary[String, String] = PROFILE_RESTORED if restored else PROFILE_LOST
+	var body: String = bodies[loaded.notice_key]
 	return _with_ok(
 		"session.profile_read.eyebrow",
 		"session.profile_read.restored" if restored else "session.profile_read.lost",
-		PROFILE_RESTORED[loaded.notice_key] if restored else "session.profile_read.newer",
+		body,
 		"session.profile_read.ok"
 	)
 

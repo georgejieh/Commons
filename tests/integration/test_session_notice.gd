@@ -70,6 +70,7 @@ func test_every_notice_stands_whole_at_every_size() -> void:
 				SessionNotice.profile_read(_read(SaveLoad.Status.RESTORED_FROM_BACKUP, RESTORED)),
 				SessionNotice.profile_read(_read(SaveLoad.Status.RESTORED_FROM_BACKUP, NEWER)),
 				SessionNotice.profile_read(_read(SaveLoad.Status.NEWER_VERSION, NEWER)),
+				SessionNotice.profile_read(_read(SaveLoad.Status.UNREADABLE, UNREADABLE)),
 				SessionNotice.display_check(10, func() -> void: pass, func() -> void: pass),
 			]
 			for notice: SessionNotice in notices:
