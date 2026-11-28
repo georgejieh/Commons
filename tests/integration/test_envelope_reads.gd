@@ -136,9 +136,7 @@ func test_a_kept_seal_lies_off_its_caption_and_take_nothing_goes() -> void:
 			0.05
 		)
 		assert_bool(overlay.nothing_button().disabled).is_true()
-		await TestWait.until(
-			self,
-			func() -> bool: return not is_instance_valid(overlay),
-			"the envelope to close",
-			WAIT_SECONDS
-		)
+		# Held weakly: the wait is for the overlay to be freed, and never reads it after.
+		var held: WeakRef = weakref(overlay)
+		var closed: Callable = func() -> bool: return held.get_ref() == null
+		await TestWait.until(self, closed, "the envelope to close", WAIT_SECONDS)
