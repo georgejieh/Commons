@@ -73,6 +73,17 @@ static func load_found_newer(file_path: String) -> void:
 	_line("load of %s found a save from a newer version, which is kept" % file_path.get_file())
 
 
+## A save file this build cannot read was moved aside before a write or a delete would
+## have removed it.
+static func save_kept_unreadable(file_path: String, aside_path: String) -> void:
+	_line(
+		(
+			"%s could not be read and was moved aside to %s"
+			% [file_path.get_file(), aside_path.get_file()]
+		)
+	)
+
+
 ## A save from a newer version was moved aside before this build wrote over its path.
 static func save_set_aside(file_path: String, aside_path: String) -> void:
 	_line(

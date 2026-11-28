@@ -1,12 +1,15 @@
 extends GdUnitTestSuite
 ## The names SaveService gives the files beside a save, its temporary file, its backup and
-## a newer version's file set aside, are spelled once, on SaveService: every other script
+## a newer or unreadable file set aside, are spelled once, on SaveService: every other script
 ## of the game, the screens and the tools that writes such a file reads them from there.
 
 const FOLDERS: Array[String] = ["res://core", "res://game", "res://ui", "res://tools"]
 const OWNER: String = "res://game/save/save_service.gd"
 const SUFFIXES: Array[String] = [
-	SaveService.TEMP_SUFFIX, SaveService.BACKUP_SUFFIX, SaveService.NEWER_SUFFIX
+	SaveService.TEMP_SUFFIX,
+	SaveService.BACKUP_SUFFIX,
+	SaveService.NEWER_SUFFIX,
+	SaveService.UNREADABLE_SUFFIX,
 ]
 
 

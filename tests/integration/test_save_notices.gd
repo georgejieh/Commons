@@ -4,8 +4,9 @@ extends GdUnitTestSuite
 ## and continues; a run neither save of which can be read, or one a newer version wrote,
 ## is said, offers no Continue and stays on disk as it was. A Continue that finds the save
 ## gone bad since the title offered it says so in the same way. A family's history
-## restored from its backup, or from a newer version, is said in its own words, and the
-## title goes on with what loaded. Two notices are said one after the other.
+## restored from its backup, or not loaded, damaged or from a newer version, is said in
+## its own words, the title goes on with what loaded, and a damaged one is kept. Two
+## notices are said one after the other.
 
 const SEED: int = 7713
 
@@ -24,6 +25,7 @@ func after_test() -> void:
 	for path: String in _files():
 		DirAccess.remove_absolute(path)
 		DirAccess.remove_absolute(path + SaveService.NEWER_SUFFIX)
+		DirAccess.remove_absolute(path + SaveService.UNREADABLE_SUFFIX)
 	Saves.run_service().delete()
 	Saves.profile_service().delete()
 
@@ -185,6 +187,26 @@ func test_a_history_only_a_newer_version_can_read_is_said_once_and_kept() -> voi
 	await _assert_said("session.profile_read.lost", "session.profile_read.newer")
 	await _assert_said_once()
 	assert_str(FileAccess.get_file_as_string(Saves.profile_service().path())).is_equal(text)
+
+
+## Neither save of the history reads: the title says so, and the writes that follow keep
+## both files beside the new history as they were.
+func test_a_history_neither_save_of_which_reads_is_said_once_and_kept() -> void:
+	_save_profile()
+	var service: SaveService = Saves.profile_service()
+	SaveDamage.cut(service.path())
+	SaveDamage.cut(service.backup_path())
+	var main_text: String = FileAccess.get_file_as_string(service.path())
+	var backup_text: String = FileAccess.get_file_as_string(service.backup_path())
+	await _open()
+	await _assert_said("session.profile_read.lost", "session.profile_read.unreadable")
+	await _assert_said_once()
+	assert_int(ProfileSeen.mark(service, ProfileSeen.TIPS[0])).is_equal(OK)
+	assert_int(ProfileSeen.mark(service, ProfileSeen.TIPS[1])).is_equal(OK)
+	var unreadable: String = SaveService.UNREADABLE_SUFFIX
+	assert_str(FileAccess.get_file_as_string(service.path() + unreadable)).is_equal(main_text)
+	var kept: String = FileAccess.get_file_as_string(service.backup_path() + unreadable)
+	assert_str(kept).is_equal(backup_text)
 
 
 func test_the_run_and_the_history_are_said_one_after_the_other() -> void:

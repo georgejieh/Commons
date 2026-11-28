@@ -76,7 +76,7 @@ var kept_run: bool = false
 ## its backup, or not loaded because it is damaged or from a newer version; else null.
 var run_read: SaveLoad = null
 ## A read of the profile the player must be told of, until the title has: restored from
-## its backup, or not loaded because a newer version wrote it; else null.
+## its backup, or not loaded because it is damaged or from a newer version; else null.
 var profile_read: SaveLoad = null
 ## The menu over every screen but the table's.
 var menu: PauseMenu = null
@@ -108,8 +108,7 @@ func _open(kept: String = "") -> void:
 	var run_save: SaveLoad = Saves.run_service().load_save()
 	run_read = null if run_save.notice_key.is_empty() else run_save
 	var profile: SaveLoad = Saves.profile_service().load_save()
-	if profile.status in [SaveLoad.Status.RESTORED_FROM_BACKUP, SaveLoad.Status.NEWER_VERSION]:
-		profile_read = profile
+	profile_read = null if profile.notice_key.is_empty() else profile
 	arrival = Arrival.new(self, not ProfileSeen.exists(Saves.profile_service()))
 	# Made here, not before: an app that never opens, as after Quit on the "already open"
 	# notice, leaves nothing outside the tree.
