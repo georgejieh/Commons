@@ -6,8 +6,12 @@ extends Control
 ## and the rules slip names them from then on. The kitty an information Cadre shows lies
 ## face up where the kitty is revealed, under a note that only the player sees it, until
 ## the seat is chosen and the kitty's own reveal takes the pile.
-## Reduced motion, a replay or a skip drop the set-aside beat, whose cards the slip still
-## names, and lay the kitty there still.
+## A boss Set's first deal is made before the table opens, which replays it without motion;
+## once the replay is over, the set-aside beat plays for it then, over the kitty if one
+## lies there, which is laid back after the sweep. Each round's set-aside is played once: a
+## rebuilt table does not play it again, and a run continued from its save does not play
+## the round it resumes in. Reduced motion, a replay of a round already shown or a skip
+## drop the set-aside beat, whose cards the slip still names, and lay the kitty there still.
 
 ## The stamped word's type at Standard.
 const WORD_SIZE: int = 34
@@ -29,6 +33,10 @@ const OFF_TABLE: Vector2 = Vector2(790, -240)
 ## Seconds the queue is held after the sweep, so the next beat does not start on it.
 const MARGIN: float = 0.12
 
+## The round whose set-aside a table last played or passed over, by Quota and round, so a
+## rebuilt table never plays it twice. A run starting or being left forgets it (forget).
+static var shown: String = ""
+
 var _controller: RunController
 var _pile: TrickPile
 var _hand_view: HandView
@@ -39,6 +47,40 @@ var _note_text: Label = Label.new()
 var _beat: Tween = null
 ## True while the kitty the player alone sees lies on the pile.
 var _kitty_shown: bool = false
+## True while set-aside cards lie on the pile, until they are swept.
+var _laid: bool = false
+## The kitty last laid on the pile in the round, to lay back after a set-aside beat.
+var _kitty: Array[CardInstance] = []
+## The Quota and the round in progress, as the events name them.
+var _quota: int = 0
+var _round: int = 0
+## The round's set-aside cards while the table replays the Set on opening, for
+## after_replay to play.
+var _owed: Array[CardInstance] = []
+## True once the opening replay is over.
+var _joined: bool = false
+
+
+## Forgets the round last played, as a run starts or is left.
+static func forget() -> void:
+	shown = ""
+
+
+## Takes the round in progress of a run continued from its save as played: its deal was
+## made before the run was left, so its set-aside is not played as the table opens.
+static func resumed(events: Array[RunEvent]) -> void:
+	var quota: int = 0
+	var round_index: int = 0
+	for event: RunEvent in events:
+		if event.type == RunEvent.Type.SET_STARTED:
+			quota = event.value
+		elif event.type == RunEvent.Type.DEALT:
+			round_index = event.value
+	shown = _key_of(quota, round_index)
+
+
+static func _key_of(quota: int, round_index: int) -> String:
+	return "%d:%d" % [quota, round_index]
 
 
 func _ready() -> void:
@@ -84,16 +126,41 @@ func on_event(event: RunEvent, quiet: bool) -> void:
 	match event.type:
 		RunEvent.Type.SET_STARTED, RunEvent.Type.DEALT, RunEvent.Type.REDEALT:
 			_put_away()
+			_kitty.clear()
+			_owed.clear()
+			if event.type == RunEvent.Type.SET_STARTED:
+				_quota = event.value
+			elif event.type == RunEvent.Type.DEALT:
+				_round = event.value
 		RunEvent.Type.LANDLORD_CHOSEN:
-			# The kitty's own reveal follows at once and takes the pile.
-			if _kitty_shown:
+			# The kitty's own reveal follows at once and takes the pile, and so do set-aside
+			# cards still lying there, as when the bid was hurried through the beat.
+			if _kitty_shown or _laid:
 				_pile.clear()
 			_put_away()
+			_kitty.clear()
 		RunEvent.Type.CARDS_SET_ASIDE:
-			if not quiet and not UiMotion.reduced() and _player.step > 0.0:
+			if not _joined:
+				_owed = _cards(event)
+				return
+			shown = _key_of(_quota, _round)
+			if not quiet and _moves():
 				_set_aside(_cards(event))
 		RunEvent.Type.KITTY_SEEN:
 			_see_kitty(_cards(event))
+
+
+## The table has replayed the Set so far. A set-aside of the round in progress that no
+## table has played, as a boss Set's first deal's, plays now.
+func after_replay() -> void:
+	_joined = true
+	var cards: Array[CardInstance] = _owed
+	_owed = []
+	if cards.is_empty() or shown == _key_of(_quota, _round):
+		return
+	shown = _key_of(_quota, _round)
+	if _moves():
+		_set_aside(cards)
 
 
 ## The note's words while it shows, for tests.
@@ -106,9 +173,18 @@ func kitty_shown() -> bool:
 	return _kitty_shown
 
 
+## True when the set-aside beat may play: motion is on and the table is paced.
+func _moves() -> bool:
+	return not UiMotion.reduced() and _player.step > 0.0
+
+
 func _set_aside(cards: Array[CardInstance]) -> void:
 	if cards.is_empty():
 		return
+	# A kitty already laid, as after the opening replay, comes back once the beat is over.
+	var kitty: Array[CardInstance] = []
+	if _kitty_shown:
+		kitty = _kitty.duplicate()
 	_put_away()
 	_pile.clear()
 	_pile.show_play(cards, _hand_view.global_position + _hand_view.size / 2.0)
@@ -122,8 +198,12 @@ func _set_aside(cards: Array[CardInstance]) -> void:
 	)
 	_beat = create_tween()
 	_beat.tween_interval(ASIDE_SHOW)
-	_beat.tween_callback(_pile.sweep.bind(OFF_TABLE))
-	_beat.tween_callback(_put_away)
+	_laid = true
+	_beat.tween_callback(_sweep)
+	_beat.tween_callback(_hide_words)
+	if not kitty.is_empty():
+		_beat.tween_interval(UiMotion.PRESETS.sweep + MARGIN)
+		_beat.tween_callback(_see_kitty.bind(kitty))
 	_player.hold(ASIDE_SHOW + UiMotion.PRESETS.sweep + MARGIN)
 
 
@@ -135,6 +215,7 @@ func _see_kitty(cards: Array[CardInstance]) -> void:
 	_pile.show_play(cards, KittyShow.FROM)
 	_show_words(tr("keyword.kitty.name"), tr("table.kitty_seen"))
 	_kitty_shown = true
+	_kitty = cards
 
 
 func _show_words(word: String, note: String) -> void:
@@ -150,12 +231,22 @@ func _show_words(word: String, note: String) -> void:
 	_note.visible = true
 
 
+func _sweep() -> void:
+	_laid = false
+	_pile.sweep(OFF_TABLE)
+
+
 func _put_away() -> void:
 	UiMotion.end(_beat)
 	_beat = null
+	_hide_words()
+	_kitty_shown = false
+	_laid = false
+
+
+func _hide_words() -> void:
 	_word.visible = false
 	_note.visible = false
-	_kitty_shown = false
 
 
 ## The deck cards an event names by ID, as the deal made them.
