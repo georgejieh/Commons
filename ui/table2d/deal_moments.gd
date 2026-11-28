@@ -126,8 +126,8 @@ func on_event(event: RunEvent, quiet: bool) -> void:
 	match event.type:
 		RunEvent.Type.SET_STARTED, RunEvent.Type.DEALT, RunEvent.Type.REDEALT:
 			_put_away()
-			_kitty.clear()
-			_owed.clear()
+			_kitty = []
+			_owed = []
 			if event.type == RunEvent.Type.SET_STARTED:
 				_quota = event.value
 			elif event.type == RunEvent.Type.DEALT:
@@ -138,7 +138,7 @@ func on_event(event: RunEvent, quiet: bool) -> void:
 			if _kitty_shown or _laid:
 				_pile.clear()
 			_put_away()
-			_kitty.clear()
+			_kitty = []
 		RunEvent.Type.CARDS_SET_ASIDE:
 			if not _joined:
 				_owed = _cards(event)
