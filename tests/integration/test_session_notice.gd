@@ -1,13 +1,20 @@
 extends GdUnitTestSuite
 ## ADR 0037's notices: "already open"; on the title after a session that did not close,
-## where its files were copied, and after a finished run the profile could not record,
-## that its save was kept; and the question after a new window mode. Each
+## where its files were copied, after a finished run the profile could not record, that
+## its save was kept, and after the run save or the family's history was restored or could
+## not be loaded, which; and the question after a new window mode. Each
 ## stands whole inside the window at both sizes
 ## and every text size, with its buttons on the sheet; the title's is said once, with OK
 ## focused, taken by keyboard, and a button that opens the folder.
 
 ## A folder named as the game names one, under the deepest user folder a player may have.
 const KEPT: String = "user://crashes/2000-01-01T00.00.00"
+## The notices a load of a save gives, which the title's notices of the saves are made from.
+const RESTORED: String = SaveService.RESTORED_KEY
+## The notice of a save from a newer version.
+const NEWER: String = SaveService.NEWER_KEY
+## The notice of a save neither of whose files reads.
+const UNREADABLE: String = SaveService.UNREADABLE_KEY
 
 static var _save_path: String = TestFolder.of("test_session_notice") + "run.json"
 
@@ -28,6 +35,11 @@ func after_test() -> void:
 	get_tree().root.size = _was_size
 	Saves.run_service().delete()
 	Saves.profile_service().delete()
+
+
+## What a load of a save found, as the title's notices are given it.
+func _read(status: SaveLoad.Status, key: String) -> SaveLoad:
+	return SaveLoad.new(status, {}, key)
 
 
 func _assert_whole(notice: SessionNotice, where: String) -> void:
@@ -52,6 +64,12 @@ func test_every_notice_stands_whole_at_every_size() -> void:
 				SessionNotice.already_open(20, func() -> void: pass, func() -> void: pass),
 				SessionNotice.kept(KEPT),
 				SessionNotice.run_kept(),
+				SessionNotice.run_read(_read(SaveLoad.Status.RESTORED_FROM_BACKUP, RESTORED)),
+				SessionNotice.run_read(_read(SaveLoad.Status.NEWER_VERSION, NEWER)),
+				SessionNotice.run_read(_read(SaveLoad.Status.UNREADABLE, UNREADABLE)),
+				SessionNotice.profile_read(_read(SaveLoad.Status.RESTORED_FROM_BACKUP, RESTORED)),
+				SessionNotice.profile_read(_read(SaveLoad.Status.RESTORED_FROM_BACKUP, NEWER)),
+				SessionNotice.profile_read(_read(SaveLoad.Status.NEWER_VERSION, NEWER)),
 				SessionNotice.display_check(10, func() -> void: pass, func() -> void: pass),
 			]
 			for notice: SessionNotice in notices:
