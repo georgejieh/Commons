@@ -282,7 +282,7 @@ func test_a_thing_that_is_off_shows_a_spent_label_and_stays_shut() -> void:
 	var store: StoreScreen = await _open()
 	for prop: PropButton in [store.shelf.reroll, store.desk_stall.ticket]:
 		assert_bool(prop.shows_spent()).override_failure_message(prop.text).is_true()
-		prop.mouse_entered.emit()
+		await TestInput.point_at(self, prop)
 		assert_float(prop.openness()).override_failure_message(prop.text).is_equal(0.0)
 	assert_bool(store.shelf.deck.shows_spent()).is_false()
 	var buy: Button = store.cadres.row.get_child(0).find_children("*", "Button", true, false)[0]
@@ -292,6 +292,23 @@ func test_a_thing_that_is_off_shows_a_spent_label_and_stays_shut() -> void:
 		. is_true()
 	)
 	assert_bool((buy.get_theme_stylebox("normal") as RoomBox).shows(RoomParts.TAG)).is_true()
+
+
+## A thing that goes off with the page open shows its spent label at once, and shuts though
+## it has the focus; back on, it shows its own label and opens again.
+func test_a_thing_that_goes_off_on_the_open_page_shows_it_at_once() -> void:
+	Settings.set_value("reduced_motion", true)
+	var store: StoreScreen = await _open()
+	var pad: PropButton = store.desk_stall.ticket
+	pad.grab_focus()
+	assert_float(pad.openness()).is_equal(1.0)
+	for off: bool in [true, false]:
+		_coupons(0 if off else 60)
+		store.refresh()
+		var drawn: Callable = func() -> bool: return pad.shows_spent() == off
+		await TestWait.until(self, drawn, "the pad's label to show it is %s" % off)
+		assert_bool(store.shelf.reroll.shows_spent()).is_equal(off)
+		assert_float(pad.openness()).is_equal(0.0 if off else 1.0)
 
 
 func test_the_door_is_the_way_on_and_takes_the_focus_first() -> void:
