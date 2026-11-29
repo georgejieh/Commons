@@ -150,6 +150,32 @@ func test_each_thing_opens_to_the_hand_and_the_focus_and_comes_back() -> void:
 	assert_float(door.openness()).is_equal(1.0)
 
 
+## A frame tips toward the hand and lies back; a clipboard swings on its nail and comes to
+## rest upright; neither moves under reduced motion.
+func test_a_frame_tips_and_a_clipboard_swings_and_both_come_to_rest() -> void:
+	var store: StoreScreen = await _open()
+	var frame: Control = store.cadres.row.get_child(0)
+	var board: Control = store.directives.find_children("*", "PanelContainer", false, false)[0]
+	frame.mouse_entered.emit()
+	board.mouse_entered.emit()
+	var tipped: Callable = func() -> bool:
+		return is_equal_approx(frame.scale.x, RoomKit.ROOM.tip_scale)
+	await TestWait.until(self, tipped, "the frame to tip")
+	var swung: Callable = func() -> bool: return absf(board.rotation) > 0.0
+	await TestWait.until(self, swung, "the clipboard to swing")
+	frame.mouse_exited.emit()
+	var rested: Callable = func() -> bool:
+		return is_equal_approx(frame.scale.x, 1.0) and is_zero_approx(board.rotation)
+	await TestWait.until(self, rested, "both to come to rest")
+	Settings.set_value("reduced_motion", true)
+	frame.mouse_entered.emit()
+	board.mouse_entered.emit()
+	await await_idle_frame()
+	await await_idle_frame()
+	assert_float(frame.scale.x).is_equal(1.0)
+	assert_float(board.rotation).is_equal(0.0)
+
+
 func test_the_bell_goes_down_only_while_it_is_pressed() -> void:
 	Settings.set_value("reduced_motion", true)
 	var store: StoreScreen = await _open()

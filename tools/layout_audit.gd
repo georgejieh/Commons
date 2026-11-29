@@ -217,7 +217,8 @@ func _is_sheet(box: Rect2) -> bool:
 
 
 ## A slip that explains a piece, and says which through anchor(), stands beside it and
-## may lie over the row the piece stands in: the cards beside the one it explains.
+## may lie over the row the piece stands in: the cards beside the one it explains. A slip
+## that names its row, as one in a row at the screen's foot does, may lie over that.
 static func _follows_row(sheet: Control, control: Control) -> bool:
 	if not sheet.has_method("anchor"):
 		return false
@@ -226,6 +227,10 @@ static func _follows_row(sheet: Control, control: Control) -> bool:
 		return false
 	var piece: Control = found
 	var row: Node = piece.get_parent()
+	if sheet.has_method("row"):
+		var named: Variant = sheet.call("row")
+		if named is Node:
+			row = named
 	return row != null and row.is_ancestor_of(control)
 
 

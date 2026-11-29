@@ -83,6 +83,17 @@ func seal() -> InkSeal:
 	return _seal
 
 
+## Keeps the documents in the room column leaves over the shelf, from gap past the Cadres
+## in beside to the doorway.
+func fit_beside(beside: Control, gap: float, column: RoomColumn) -> void:
+	var room: StoreRoom = RoomKit.ROOM
+	var fit: Callable = func(tall: float) -> void:
+		var wall: float = RoomBackdrop.doorway(column.size).position.x - room.door_gap
+		var taken: float = room.side + beside.get_combined_minimum_size().x + gap
+		fit_into(Vector2(wall - taken, tall - room.clip_rise))
+	column.shelf_room_changed.connect(fit)
+
+
 ## Sets the documents down as far as it takes to stand in room, across and down: the Rate
 ## lines first, then the price tags, then the names, none ever under its Standard size (ADR
 ## 0034, rule 5).
@@ -90,23 +101,17 @@ func fit_into(room: Vector2) -> void:
 	_room = room
 	if room == Vector2.ZERO:
 		return
-	_set_type(_titles, TextSize.px(NAME_SIZE))
-	_set_type(_tags, TextSize.px(TAG_SIZE))
-	TextSize.fit(LINE_SIZE, LINE_SIZE, _fits.bind(_rates))
-	TextSize.fit(TAG_SIZE, TAG_SIZE, _fits.bind(_tags))
-	TextSize.fit(NAME_SIZE, NAME_SIZE, _fits.bind(_titles))
+	RoomKit.set_words(_titles, NAME_SIZE)
+	RoomKit.set_words(_tags, TAG_SIZE)
+	RoomKit.fit_words(_rates, LINE_SIZE, _stands)
+	RoomKit.fit_words(_tags, TAG_SIZE, _stands)
+	RoomKit.fit_words(_titles, NAME_SIZE, _stands)
 
 
-## True when the documents stand in their room with labels set at px.
-func _fits(px: int, words: Array[Control]) -> bool:
-	_set_type(words, px)
+## True when the documents stand in their room.
+func _stands() -> bool:
 	var need: Vector2 = get_combined_minimum_size()
 	return need.x <= _room.x and need.y <= _room.y
-
-
-func _set_type(words: Array[Control], px: int) -> void:
-	for printed: Control in words:
-		printed.add_theme_font_size_override("font_size", px)
 
 
 ## Rebuilds the documents from the counter.
@@ -125,12 +130,7 @@ func show_offers() -> void:
 
 
 func _document(slot: int, directive_id: String) -> Control:
-	var board: RoomBox = RoomBox.new(
-		RoomParts.CLIPBOARD, RoomShadow.Kind.HANGS, RoomKit.ROOM.clipboard_inset
-	)
-	board.clipped = true
-	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", board)
+	var panel: PanelContainer = RoomKit.clipboard()
 	panel.custom_minimum_size = Vector2(WIDTH, 0)
 	var sheet: VBoxContainer = VBoxContainer.new()
 	sheet.add_theme_constant_override("separation", 6)

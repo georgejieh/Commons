@@ -25,6 +25,7 @@ var shelf: MarginContainer = MarginContainer.new()
 
 ## Stands board with tray on the cork, and offers at the right.
 func _init(board: NoticeBoard, tray: CampaignTray, offers: Array[Control]) -> void:
+	add_to_group(SlipPlacer.LOW_ROW)
 	add_theme_constant_override("separation", SPLIT)
 	var held: VBoxContainer = VBoxContainer.new()
 	held.add_theme_constant_override("separation", HEAD_GAP)
@@ -35,7 +36,9 @@ func _init(board: NoticeBoard, tray: CampaignTray, offers: Array[Control]) -> vo
 	add_child(own)
 	var on_counter: VBoxContainer = VBoxContainer.new()
 	on_counter.add_theme_constant_override("separation", HEAD_GAP)
-	on_counter.add_child(RoomKit.on_scrap(ScreenKit.eyebrow(tr("store.counter"))))
+	var head: Label = RoomKit.on_scrap(ScreenKit.eyebrow(tr("store.counter")))
+	head.add_to_group(SlipPlacer.KEEP_CLEAR)
+	on_counter.add_child(head)
 	on_counter.add_child(ScreenKit.row(offers, GAP))
 	shelf.add_theme_constant_override("margin_right", END)
 	shelf.add_child(on_counter)

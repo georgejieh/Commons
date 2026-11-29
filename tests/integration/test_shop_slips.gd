@@ -4,7 +4,8 @@ extends GdUnitTestSuite
 ## size, the slip for a Cadre on the counter, for each offer on the counter (the Campaign,
 ## the Reform and the envelope), for a Reform in force and for a keyword in a Cadre's
 ## rules lies wholly on the screen, within SlipPlacer.REACH of the thing it explains, and
-## off that thing and its own button. It may lie on other papers.
+## off that thing and its own button. It may lie on other papers, but one for what is on
+## the counter keeps off the words in the cubbyholes over it.
 
 const SEED: int = 4242
 const FAR: Vector2 = Vector2(-500, -500)
@@ -74,6 +75,15 @@ func _check_details(store: StoreScreen, where: String) -> void:
 			continue
 		panel.described.emit(panel)
 		await _check_slip(store, slip, panel.get_global_rect(), where + " " + panel.title)
+		var over: Rect2 = slip.get_global_rect().grow(-ClipCheck.SLACK)
+		# The cubbyholes' words, over their lower board and their label's own border.
+		var holes: Rect2 = store.shelf.row.get_global_rect()
+		holes.size.y -= RoomKit.ROOM.cubby_inset.w + RoomKit.ROOM.label_inset.w
+		(
+			assert_bool(over.intersects(holes))
+			. override_failure_message("%s %s: %s over %s" % [where, panel.title, over, holes])
+			. is_false()
+		)
 		panel.left.emit(panel)
 	var reforms: ReformStall = store.reform_stall
 	var tag: Control = reforms.strip.tag(0)

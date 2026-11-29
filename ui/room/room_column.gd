@@ -29,11 +29,6 @@ func _get_minimum_size() -> Vector2:
 	return least
 
 
-## The room over the shelf for what stands on it, in pixels.
-func shelf_room() -> float:
-	return _shelf_room
-
-
 func _rows() -> Array[Control]:
 	var rows: Array[Control] = []
 	for child: Node in get_children():

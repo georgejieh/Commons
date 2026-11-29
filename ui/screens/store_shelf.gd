@@ -27,7 +27,7 @@ func _init(market: bool) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	door = RoomDoor.new(tr("market.back" if market else "store.leave"), market)
 	add_child(door)
-	row.add_theme_constant_override("separation", roundi(-RoomKit.ROOM.cubby_share))
+	row.add_theme_constant_override("separation", 0)
 	add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.minimum_size_changed.connect(_on_need_changed)
@@ -56,6 +56,7 @@ func add_stalls(desk: PropButton, cards: HBoxContainer) -> void:
 	var hole: PanelContainer = RoomKit.panel(
 		RoomParts.CUBBY, RoomShadow.Kind.NONE, RoomKit.ROOM.rack_inset
 	)
+	hole.add_to_group(SlipPlacer.KEEP_CLEAR)
 	hole.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	cards.visibility_changed.connect(func() -> void: hole.visible = cards.visible)
@@ -70,18 +71,23 @@ func add_upgrades(goods: MarketGoods) -> void:
 	goods.shown.connect(fit)
 
 
-## Sets the labels at the chosen text size, or as far down as it takes for the row to
-## stand between the wall's end and the doorway, never under Standard.
+## Sets the labels at the chosen text size, then the deck cards' price tags, or as far down
+## as it takes for the row to stand between the wall's end and the doorway, never under
+## Standard.
 func fit() -> void:
 	if size.x <= 0.0:
 		return
-	TextSize.fit(PropButton.WORDS_SIZE, PropButton.WORDS_SIZE, _fits)
+	var labels: Array[Control] = []
+	var tags: Array[Control] = []
+	for button: Node in row.find_children("*", "Button", true, false):
+		(labels if button is PropButton else tags).append(button as Control)
+	RoomKit.set_words(tags, CounterPanel.BUY_SIZE)
+	RoomKit.fit_words(labels, PropButton.WORDS_SIZE, _stands)
+	RoomKit.fit_words(tags, CounterPanel.BUY_SIZE, _stands)
 
 
-func _fits(px: int) -> bool:
-	for label: Node in row.find_children("*", "Button", true, false):
-		if label is PropButton:
-			(label as PropButton).set_words_px(px)
+## True when the row stands between the wall's end and the doorway.
+func _stands() -> bool:
 	return row.get_combined_minimum_size().x <= size.x
 
 

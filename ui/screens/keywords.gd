@@ -125,10 +125,10 @@ static func wrapped(text: String) -> String:
 
 ## A tooltip's contents: an optional title, the text with its keywords marked, then
 ## what each keyword means in smaller type. It wraps, so a long rule never runs off
-## the screen.
-static func slip(text: String, title: String = "") -> Control:
+## the screen; wide is the width it wraps at.
+static func slip(text: String, title: String = "", wide: float = SLIP_WIDTH) -> Control:
 	var box: VBoxContainer = VBoxContainer.new()
-	box.custom_minimum_size = Vector2(SLIP_WIDTH, 0)
+	box.custom_minimum_size = Vector2(wide, 0)
 	box.add_theme_constant_override("separation", 6)
 	if not title.is_empty():
 		var head: Label = Label.new()
@@ -136,21 +136,22 @@ static func slip(text: String, title: String = "") -> Control:
 		head.add_theme_font_size_override("font_size", TextSize.px(SLIP_SIZE + 4))
 		head.add_theme_color_override("font_color", ScreenKit.INK)
 		box.add_child(head)
-	box.add_child(_slip_text(mark(text), SLIP_SIZE, ScreenKit.INK))
+	box.add_child(_slip_text(mark(text), SLIP_SIZE, ScreenKit.INK, wide))
 	var words: PackedStringArray = found(text)
 	if not words.is_empty():
 		box.add_child(HSeparator.new())
 	for id: String in words:
-		box.add_child(_slip_text(Keywords.escape(meaning(id)), SLIP_SIZE - 4, ScreenKit.FAINT_INK))
+		var said: String = Keywords.escape(meaning(id))
+		box.add_child(_slip_text(said, SLIP_SIZE - 4, ScreenKit.FAINT_INK, wide))
 	return box
 
 
-static func _slip_text(bbcode: String, font_size: int, color: Color) -> RichTextLabel:
+static func _slip_text(bbcode: String, font_size: int, color: Color, wide: float) -> RichTextLabel:
 	var made: RichTextLabel = RichTextLabel.new()
 	made.bbcode_enabled = true
 	made.fit_content = true
 	made.scroll_active = false
-	made.custom_minimum_size = Vector2(SLIP_WIDTH, 0)
+	made.custom_minimum_size = Vector2(wide, 0)
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	made.meta_underlined = false
 	made.add_theme_font_size_override("normal_font_size", TextSize.px(font_size))
