@@ -1,0 +1,122 @@
+"""Proves the store's cutter: no fringe, one size for both versions, calm grounds, no drift."""
+
+import filecmp
+import json
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+import cut_store_parts as cutter
+
+ROOT = Path(cutter.__file__).resolve().parent.parent
+KEY = (250, 2, 251)
+ROSE = (190, 92, 104)
+PLUM = (96, 50, 92)
+# A visible pixel this magenta would read as a pink fringe. A faded rose is under 20.
+FRINGE = 70
+
+
+def _sheet(shift: int = 0) -> Image.Image:
+    """A rose disc with a plum middle on the key, its edge mixed with the key."""
+    big = Image.new("RGB", (400, 400), KEY)
+    pixels = big.load()
+    for y in range(400):
+        for x in range(400):
+            far = ((x - 200) ** 2 + (y - 200) ** 2) ** 0.5
+            if far < 60:
+                pixels[x, y] = PLUM
+            elif far < 120 + shift:
+                pixels[x, y] = ROSE
+    return big.resize((100, 100), Image.Resampling.LANCZOS)
+
+
+def _data() -> dict:
+    part = {"sheet": "a", "box": [10, 10, 90, 90], "scale": 0.5, "edge": True}
+    return {
+        "rooms": {"crop": [10, 10, 90, 80], "from": {"room.png": "a.png"}},
+        "sheets": {
+            "parts/stages": {"suffix": "_s0", "a": "a.png"},
+            "parts": {"suffix": "", "a": "b.png"},
+        },
+        "parts": {"disc": part},
+    }
+
+
+def _cut(tmp_path: Path, name: str) -> Path:
+    sheets = tmp_path / "sheets"
+    sheets.mkdir(exist_ok=True)
+    _sheet().save(sheets / "a.png")
+    _sheet(8).save(sheets / "b.png")
+    cutter.run(_data(), sheets, tmp_path / name)
+    return tmp_path / name
+
+
+def _fringe(path: Path) -> list[tuple[int, int, int, int]]:
+    with Image.open(path) as image:
+        pixels = image.convert("RGBA").getdata()
+    return [pixel for pixel in pixels if pixel[3] > 0 and cutter.magenta(*pixel[:3]) > FRINGE]
+
+
+def test_the_key_leaves_no_fringe_and_a_rose_and_a_plum_stay() -> None:
+    made = cutter.key_out(_sheet())
+    assert made.getpixel((2, 2))[3] == 0
+    assert made.getpixel((50, 50)) == (*PLUM, 255)
+    assert made.getpixel((50, 28)) == (*ROSE, 255)
+    for red, green, blue, alpha in made.getdata():
+        if alpha:
+            assert cutter.magenta(red, green, blue) <= FRINGE
+
+
+def test_both_versions_of_a_part_are_one_size_with_clear_edges(tmp_path: Path) -> None:
+    out = _cut(tmp_path, "out")
+    clean = Image.open(out / "parts/stages/ui_store_disc_s0.png")
+    worn = Image.open(out / "parts/ui_store_disc.png")
+    assert clean.size == worn.size
+    for image in (clean, worn):
+        box = image.getchannel("A").point(lambda value: 255 if value > 127 else 0).getbbox()
+        assert box[0] >= cutter.CLEAR and box[1] >= cutter.CLEAR
+        assert box[2] <= image.width - cutter.CLEAR and box[3] <= image.height - cutter.CLEAR
+    ring = Image.open(out / "parts/ui_store_disc_edge.png")
+    assert ring.size == (worn.width + 2 * cutter.EDGE, worn.height + 2 * cutter.EDGE)
+    assert ring.getpixel((ring.width // 2, ring.height // 2))[3] == 0
+
+
+def test_the_same_sheets_give_identical_files(tmp_path: Path) -> None:
+    first, second = _cut(tmp_path, "first"), _cut(tmp_path, "second")
+    names = [path.relative_to(first).as_posix() for path in sorted(first.rglob("*.png"))]
+    assert len(names) == 5
+    _, mismatch, errors = filecmp.cmpfiles(first, second, names, shallow=False)
+    assert not mismatch
+    assert not errors
+
+
+def test_a_calmed_ground_keeps_its_colour_and_loses_its_blotches() -> None:
+    image = Image.new("RGBA", (80, 80), (110, 130, 60, 255))
+    for x in range(30, 44):
+        for y in range(30, 44):
+            image.putpixel((x, y), (220, 180, 120, 255))
+    cutter.calm(image, (10, 10, 70, 70), 0.2, 6)
+    blot = image.getpixel((37, 37))
+    assert blot[0] < 140
+    assert image.getpixel((20, 60))[:3] == (110, 130, 60)
+
+
+def test_a_box_of_nothing_but_the_key_is_refused() -> None:
+    sheet = cutter.key_out(Image.new("RGB", (40, 40), KEY))
+    with pytest.raises(ValueError):
+        cutter.cut([sheet], {"box": [0, 0, 40, 40], "scale": 1.0})
+
+
+def test_every_committed_part_is_declared_and_has_no_fringe() -> None:
+    data = json.loads(cutter.DATA_PATH.read_text(encoding="utf-8"))
+    for folder, version in data["sheets"].items():
+        wanted = set()
+        for part, spec in data["parts"].items():
+            names = [part, f"{part}_edge"] if spec.get("edge", False) else [part]
+            wanted.update(f"{cutter.PREFIX}{name}{version['suffix']}.png" for name in names)
+        paths = {path.name: path for path in (ROOT / folder).glob("*.png")}
+        assert set(paths) == wanted
+        for path in paths.values():
+            if not path.stem.removesuffix(version["suffix"]).endswith("_edge"):
+                assert not _fringe(path), path
