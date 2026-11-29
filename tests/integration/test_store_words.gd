@@ -24,6 +24,8 @@ const RIVET: float = 16.0
 const RIVET_CLEAR: float = 8.0
 ## The least gap before "None yet" on the head plate, plainly wider than a word space.
 const NONE_GAP: float = 14.0
+## The least air between the deck's cards in their rack and the rack's boards, in pixels.
+const RACK_AIR: float = 8.0
 
 var _app: App
 var _was_size: Vector2i
@@ -326,4 +328,30 @@ func test_the_rails_plate_keeps_its_words_off_its_rivets() -> void:
 					assert_float(none.position.x - head.end.x)
 					. override_failure_message(where)
 					. is_greater_equal(NONE_GAP)
+				)
+
+
+## The deck's cards stand in their cubbyhole with air over them and their tags clear of its
+## posts, at every text size and both screen shapes.
+func test_the_racks_cards_keep_clear_of_its_boards() -> void:
+	var boards: Vector4 = RoomKit.ROOM.cubby_inset
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			var store: StoreScreen = await _open()
+			var strip: HBoxContainer = store.deck_goods.strip
+			var hole: Rect2 = (strip.get_parent() as Control).get_global_rect()
+			var inner: Rect2 = hole.grow_individual(-boards.x, -boards.y, -boards.z, -boards.w)
+			var where: String = "%s text %d" % [screen_size, level]
+			for item: Node in strip.get_children():
+				var stands: Rect2 = (item as Control).get_global_rect()
+				var air: float = minf(
+					stands.position.y - inner.position.y, inner.end.x - stands.end.x
+				)
+				air = minf(air, stands.position.x - inner.position.x)
+				(
+					assert_float(air)
+					. override_failure_message("%s: %s in %s" % [where, stands, inner])
+					. is_greater_equal(RACK_AIR)
 				)
