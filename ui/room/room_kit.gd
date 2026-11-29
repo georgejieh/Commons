@@ -1,0 +1,87 @@
+class_name RoomKit
+extends RefCounted
+## What every piece of a page built as a room is made with (ADR 0044): the painted parts
+## at the stage the art shows, the numbers of the room, and the price tag that hangs from
+## whatever is for sale.
+
+## Where things are in the store's room, and how they move.
+const ROOM: StoreRoom = preload("res://data/ui/store_room.tres")
+## The states of a button, each with a style of its own.
+const STATES: PackedStringArray = ["normal", "hover", "pressed", "hover_pressed", "disabled"]
+
+
+## A part by its name, one of RoomParts' constants.
+static func part(part_name: String) -> RoomPart:
+	return ScreenKit.ART.room.parts[part_name]
+
+
+## A part's sprite at the corruption stage the art shows.
+static func art(part_name: String) -> Texture2D:
+	return ArtStages.picture(part(part_name).path)
+
+
+## A panel made of a part, with inset clear inside it: left, top, right and bottom.
+static func panel(part_name: String, shade: RoomShadow.Kind, inset: Vector4) -> PanelContainer:
+	var made: PanelContainer = PanelContainer.new()
+	made.add_theme_stylebox_override("panel", RoomBox.new(part_name, shade, inset))
+	return made
+
+
+## An inset the same at every side.
+static func even(inset: float) -> Vector4:
+	return Vector4(inset, inset, inset, inset)
+
+
+## A price tag on its string: green while it buys, a spent one while it is off, its words
+## in dark ink, and its own shape edged in gold while it has the focus. It swings when the
+## hand comes to it. inset is clear inside it: left (past its eyelet), top, right and
+## bottom. BuyTicket writes what it says.
+static func tag_button(inset: Vector4 = ROOM.tag_inset) -> Button:
+	var button: Button = Button.new()
+	button.theme_type_variation = CommonsTheme.COUPON
+	for state: String in STATES:
+		var spent: bool = state == "disabled"
+		var shown: String = RoomParts.TAG_SPENT if spent else RoomParts.TAG
+		var box: RoomBox = RoomBox.new(shown, RoomShadow.Kind.HANGS, inset)
+		if state == "pressed" or state == "hover_pressed":
+			box.ink = Color.WHITE.darkened(CommonsTheme.PRESS_DARKEN)
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_stylebox_override("focus", RoomEdge.new(RoomParts.TAG))
+	dark_words(button)
+	BuyTicket.readable(button)
+	RoomAnswer.swings_tag(button, button)
+	return button
+
+
+## Letters label on a scrap of village paper under a pin, for a heading on cork or on the
+## wall over the counter.
+static func on_scrap(label: Label) -> Label:
+	var paper: StyleBoxFlat = StyleBoxFlat.new()
+	paper.bg_color = CampaignPaper.paper(BowlGrime.wear())
+	paper.border_color = Color(ScreenKit.PAPER_EDGE, 0.5)
+	paper.set_border_width_all(1)
+	paper.content_margin_left = ROOM.scrap_inset.x
+	paper.content_margin_right = ROOM.scrap_inset.x
+	paper.content_margin_top = ROOM.scrap_inset.y
+	paper.content_margin_bottom = ROOM.scrap_inset.y
+	label.add_theme_stylebox_override("normal", paper)
+	label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var pinned: Callable = func() -> void:
+		pin(label.get_canvas_item(), Vector2(label.size.x / 2.0, 0.0))
+	label.draw.connect(pinned)
+	return label
+
+
+## Draws a drawing pin's head on the canvas item to, its middle at a point, wide pixels
+## across.
+static func pin(to: RID, at: Vector2, wide: float = ROOM.pin_width) -> void:
+	var head: Texture2D = art(RoomParts.PIN)
+	var extent: Vector2 = Vector2(wide, 0.0)
+	extent.y = extent.x * head.get_height() / head.get_width()
+	head.draw_rect(to, Rect2(at - extent / 2.0, extent), false)
+
+
+## A button's words in dark ink in every state but off, for words on a paper part.
+static func dark_words(button: Button) -> void:
+	for state: String in ["", "_hover", "_pressed", "_hover_pressed", "_focus"]:
+		button.add_theme_color_override("font%s_color" % state, ScreenKit.INK)
