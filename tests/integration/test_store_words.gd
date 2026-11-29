@@ -227,3 +227,24 @@ func _contrast(first: Color, second: Color) -> float:
 	var a: float = first.srgb_to_linear().get_luminance()
 	var b: float = second.srgb_to_linear().get_luminance()
 	return (maxf(a, b) + 0.05) / (minf(a, b) + 0.05)
+
+
+## At the stage past the last the household's true figures hang from the booklet's foot,
+## and end over the frames on the shelf at every text size on both screens.
+func test_the_true_figures_end_over_the_shelf() -> void:
+	ArtStages.stage_override = ArtStages.FILED_STAGE
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = await _open(screen_id)
+				var books: Rect2 = store.books.get_global_rect()
+				var frames: Rect2 = store.blocks()["counter"].get_global_rect()
+				var where: String = "%s %s text %d" % [screen_id, screen_size, level]
+				assert_bool(store.books.visible).override_failure_message(where).is_true()
+				(
+					assert_float(books.end.y)
+					. override_failure_message("%s: %s over %s" % [where, books, frames])
+					. is_less_equal(frames.position.y + ClipCheck.SLACK)
+				)

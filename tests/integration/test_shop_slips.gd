@@ -157,3 +157,32 @@ func _gap(a: Rect2, b: Rect2) -> float:
 	var dx: float = maxf(0.0, maxf(b.position.x - a.end.x, a.position.x - b.end.x))
 	var dy: float = maxf(0.0, maxf(b.position.y - a.end.y, a.position.y - b.end.y))
 	return Vector2(dx, dy).length()
+
+
+## The longest rule on the counter, Unplanned Economy's, at Standard: its slip stands in
+## the counter's row and keeps off the cubbyholes' words. At the larger sizes the row is
+## not tall enough for it, and it lies on their foot while the pointer is on its piece.
+func test_the_longest_rule_on_the_counter_keeps_off_the_cubbyholes() -> void:
+	Settings.set_value("reduced_motion", true)
+	var reform: String = "unplanned_economy"
+	for screen_size: Vector2i in ClipCheck.SIZES:
+		get_tree().root.size = screen_size
+		var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
+		await await_idle_frame()
+		var panel: CounterPanel = null
+		for stall: Object in [store.reform_stall, store.envelope_stall, store.campaign_stall]:
+			if panel == null:
+				panel = stall.call("panel", 0)
+		assert_object(panel).override_failure_message("nothing on the counter").is_not_null()
+		var texts: RunTexts = _app.controller.texts
+		store.slip.show_for(panel, texts.reform_name(reform), texts.reform_text(reform))
+		await _check_slip(store, store.slip, panel.get_global_rect(), str(screen_size))
+		var holes: Rect2 = store.shelf.row.get_global_rect()
+		holes.size.y -= RoomKit.ROOM.cubby_inset.w + RoomKit.ROOM.label_inset.w
+		var over: Rect2 = store.slip.get_global_rect().grow(-ClipCheck.SLACK)
+		(
+			assert_bool(over.intersects(holes))
+			. override_failure_message("%s: %s over %s" % [screen_size, over, holes])
+			. is_false()
+		)
+		store.slip.hide_slip()

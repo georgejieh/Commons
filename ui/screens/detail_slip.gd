@@ -16,8 +16,12 @@ const MARGIN: float = 16.0
 ## The padding inside the slip's paper, in pixels.
 const PADDING: int = 20
 ## The width of what is written on a low slip at Standard, in pixels: it grows with the
-## text, so a larger size makes the slip longer and not taller.
-const LOW_WIDTH: float = 800.0
+## text, so a larger size makes the slip longer and not taller. At 900 the longest rule on
+## a counter, Unplanned Economy's, stands in the counter's row at Standard.
+const LOW_WIDTH: float = 900.0
+## The widest a low slip is written: wider, it has no room beside the first piece on the
+## counter at Largest.
+const LOW_MOST: float = 1000.0
 ## Marks a piece whose leaving the tree already hides the slip.
 const WATCHED: StringName = &"detail_slip_watched"
 
@@ -53,7 +57,9 @@ func show_for(piece: Control, title: String, rule: String, above: bool = true) -
 	_rule = rule
 	ScreenKit.clear(self)
 	_row = _low_row(piece)
-	var wide: float = Keywords.SLIP_WIDTH if _row == null else LOW_WIDTH * TextSize.factor()
+	var wide: float = Keywords.SLIP_WIDTH
+	if _row != null:
+		wide = minf(LOW_WIDTH * TextSize.factor(), LOW_MOST)
 	var content: Control = Keywords.slip(rule, title, wide)
 	add_child(content)
 	# It only explains: a click goes through it to whatever lies under.

@@ -49,6 +49,8 @@ func _fill() -> void:
 	state.inventory.cadres.assign(SIX)
 	state.inventory.consumables.assign(["grain_loan", "seizure_notice", "mutual_aid"])
 	state.rationed = true
+	# Short Supply with rationing: both of the state store's notes on its rail.
+	_loop().visit.shop.short_cut = 1
 	state.coupons = 999
 	state.resentment = 88
 	_app.controller.reseal_book()

@@ -235,8 +235,12 @@ func _legend_entry(mark: String, count: int) -> Control:
 	var kind: CardMark.Kind = CardMark.Kind.STAMP if mark == STAMP else CardMark.KINDS[mark]
 	var drawn: CardMark = CardMark.new(kind)
 	drawn.visible = true
-	var words: String = tr("deck.legend.entry").format({"mark": mark_name(mark), "count": count})
-	var entry: HBoxContainer = ScreenKit.row([drawn, ScreenKit.label(words, LEGEND_SIZE)], 6)
+	var words: Label = ScreenKit.label(
+		tr("deck.legend.entry").format({"mark": mark_name(mark), "count": count}), LEGEND_SIZE
+	)
+	# A wrapping label in a row is given the width of one letter.
+	words.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var entry: HBoxContainer = ScreenKit.row([drawn, words], 6)
 	_slip.follow(entry, "", Keywords.meaning(mark))
 	return entry
 
