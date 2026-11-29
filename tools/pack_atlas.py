@@ -1,9 +1,10 @@
 """Packs a folder of sprites into one atlas and writes a Godot AtlasTexture per sprite.
 
-Sprites are placed on shelves in name order, so the same input always gives the same
-atlas and regions. The atlas is named `atlas_<category>.png`, and each AtlasTexture is
-named after its sprite, following the `category_name_variant` convention in
-art/STYLE.md. Atlases are at most 4096 x 4096.
+Sprites are placed on shelves, the tallest first and those of one height in name order, so
+the same input always gives the same atlas and regions and little of it is empty. The
+atlas is named `atlas_<category>.png`, and each AtlasTexture is named after its sprite,
+following the `category_name_variant` convention in art/STYLE.md. Atlases are at most
+4096 x 4096.
 
     python tools/pack_atlas.py art/icons art/atlases/atlas_icons.png data/ui/atlas
 """
@@ -24,8 +25,9 @@ def pack(
 ) -> tuple[int, int, dict[str, tuple[int, int, int, int]]]:
     """Shelf packing; returns (width, height, {name: (x, y, w, h)})."""
     # The narrowest shelf width that fits, in steps of 64, keeps the atlas near square.
+    ordered = sorted(sprites, key=lambda sprite: (-sprite[1][1], sprite[0]))
     for side in range(64, MAX_SIDE + 1, 64):
-        placed = _try(sprites, side)
+        placed = _try(ordered, side)
         if placed is None:
             continue
         width = max(x + w for x, y, w, h in placed.values()) + PADDING

@@ -1,0 +1,64 @@
+{
+  "rooms": {
+    "crop": [20, 20, 1652, 905],
+    "from": {
+      "art/backdrops/stages/store_s0.png": "room.png",
+      "art/backdrops/stages/store_s4.png": "room_s4.png",
+      "art/backdrops/store.png": "room_s7.png"
+    }
+  },
+  "sheets": {
+    "art/ui/store/stages": {"suffix": "_s0", "a": "parts_a.png", "b": "parts_b.png", "c": "parts_c.png"},
+    "art/ui/store": {"suffix": "", "a": "parts_a_s6.png", "b": "parts_b_s6.png", "c": "parts_c_s6.png"}
+  },
+  "parts": {
+    "frame": {"sheet": "a", "box": [48, 48, 420, 540], "scale": 0.85},
+    "clipboard": {
+      "sheet": "a", "box": [482, 150, 938, 490], "scale": 0.7,
+      "copies": [
+        {"from": [524, 150], "to": [640, 150, 712, 200]},
+        {"from": [524, 150], "to": [712, 150, 784, 200]}
+      ]
+    },
+    "sign": {"sheet": "a", "box": [976, 90, 1490, 426], "scale": 0.85},
+    "board": {"sheet": "a", "box": [48, 578, 662, 974], "scale": 0.65},
+    "rail": {"sheet": "a", "box": [724, 580, 1490, 672], "scale": 0.45},
+    "cubby": {"sheet": "a", "box": [748, 726, 1462, 970], "scale": 0.5},
+    "tag": {
+      "sheet": "b", "box": [16, 48, 378, 196], "scale": 0.55,
+      "calm": {"box": [116, 62, 360, 162], "keep": 0.2, "feather": 12}
+    },
+    "tag_spent": {
+      "sheet": "b", "box": [400, 48, 758, 196], "scale": 0.55,
+      "calm": {"box": [500, 62, 696, 162], "keep": 0.2, "feather": 12}
+    },
+    "label": {
+      "sheet": "b", "box": [796, 52, 1134, 180], "scale": 0.6,
+      "calm": {"box": [836, 72, 1094, 162], "keep": 0.4, "feather": 12}
+    },
+    "label_spent": {
+      "sheet": "b", "box": [1168, 52, 1506, 180], "scale": 0.6,
+      "calm": {"box": [1208, 72, 1466, 162], "keep": 0.4, "feather": 12}
+    },
+    "bell": {"sheet": "b", "box": [56, 226, 310, 452], "scale": 0.36, "edge": true},
+    "bell_pressed": {"sheet": "b", "box": [382, 226, 632, 452], "scale": 0.36},
+    "curtain": {"sheet": "b", "box": [694, 238, 1058, 452], "scale": 0.36},
+    "curtain_open": {"sheet": "b", "box": [1126, 238, 1502, 452], "scale": 0.36, "edge": true},
+    "box": {"sheet": "b", "box": [32, 546, 336, 726], "scale": 0.36},
+    "box_open": {"sheet": "b", "box": [404, 488, 676, 734], "scale": 0.36, "edge": true},
+    "pad": {"sheet": "b", "box": [758, 522, 1056, 730], "scale": 0.36},
+    "pad_lifted": {"sheet": "b", "box": [1134, 486, 1510, 730], "scale": 0.36, "edge": true},
+    "booklet": {
+      "sheet": "b", "box": [40, 756, 236, 992], "scale": 0.8,
+      "calm": {"box": [88, 806, 212, 946], "keep": 0.3, "feather": 14}
+    },
+    "clip": {"sheet": "b", "box": [272, 800, 464, 960], "scale": 0.3},
+    "pin": {"sheet": "b", "box": [500, 820, 602, 876], "scale": 0.24},
+    "rack": {"sheet": "b", "box": [630, 830, 922, 960], "scale": 0.55},
+    "stand": {"sheet": "b", "box": [954, 800, 1210, 978], "scale": 0.9},
+    "easel": {"sheet": "b", "box": [1242, 796, 1512, 984], "scale": 0.9},
+    "door_half": {"sheet": "c", "box": [164, 24, 456, 994], "scale": 0.68},
+    "door_wide": {"sheet": "c", "box": [684, 24, 812, 994], "scale": 0.68},
+    "door_closed": {"sheet": "c", "box": [1016, 50, 1414, 972], "scale": 0.7}
+  }
+}

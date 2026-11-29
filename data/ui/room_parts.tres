@@ -1,0 +1,201 @@
+[gd_resource type="Resource" script_class="RoomParts" format=3]
+
+[ext_resource type="Script" path="res://data/ui/room_parts.gd" id="1"]
+[ext_resource type="Script" path="res://data/ui/room_part.gd" id="2"]
+
+[sub_resource type="Resource" id="bell"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_bell.tres"
+
+[sub_resource type="Resource" id="bell_edge"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_bell_edge.tres"
+bleed = Vector4(5, 5, 5, 5)
+
+[sub_resource type="Resource" id="bell_pressed"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_bell_pressed.tres"
+
+[sub_resource type="Resource" id="board"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_board.tres"
+slice = Vector4(22, 22, 22, 22)
+tiled = true
+
+[sub_resource type="Resource" id="booklet"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_booklet.tres"
+slice = Vector4(42, 42, 20, 26)
+bleed = Vector4(2, 19, 2, 2)
+
+[sub_resource type="Resource" id="box"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_box.tres"
+
+[sub_resource type="Resource" id="box_open"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_box_open.tres"
+
+[sub_resource type="Resource" id="box_open_edge"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_box_open_edge.tres"
+bleed = Vector4(5, 5, 5, 5)
+
+[sub_resource type="Resource" id="clip"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_clip.tres"
+
+[sub_resource type="Resource" id="clipboard"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_clipboard.tres"
+slice = Vector4(24, 24, 24, 24)
+
+[sub_resource type="Resource" id="cubby"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_cubby.tres"
+slice = Vector4(26, 15, 26, 17)
+
+[sub_resource type="Resource" id="curtain"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_curtain.tres"
+
+[sub_resource type="Resource" id="curtain_open"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_curtain_open.tres"
+
+[sub_resource type="Resource" id="curtain_open_edge"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_curtain_open_edge.tres"
+bleed = Vector4(5, 5, 5, 5)
+
+[sub_resource type="Resource" id="door_closed"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_door_closed.tres"
+outline = PackedVector2Array(0.015, 0.002, 1, 0.002, 1, 0.998, 0.015, 0.998, 0.015, 0.002)
+
+[sub_resource type="Resource" id="door_half"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_door_half.tres"
+outline = PackedVector2Array(0.01, 0.005, 0.14, 0, 1, 0.117, 1, 0.892, 0.13, 0.998, 0.01, 0.99, 0.01, 0.005)
+
+[sub_resource type="Resource" id="door_wide"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_door_wide.tres"
+outline = PackedVector2Array(0.02, 0.002, 0.25, 0, 0.86, 0.14, 0.86, 0.845, 0.25, 0.998, 0.02, 0.995, 0.02, 0.002)
+
+[sub_resource type="Resource" id="easel"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_easel.tres"
+slice = Vector4(60, 0, 90, 0)
+by_height = true
+
+[sub_resource type="Resource" id="frame"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_frame.tres"
+slice = Vector4(26, 26, 26, 26)
+
+[sub_resource type="Resource" id="label"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_label.tres"
+slice = Vector4(26, 24, 26, 24)
+drawn = 0.8
+
+[sub_resource type="Resource" id="label_spent"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_label_spent.tres"
+slice = Vector4(26, 24, 26, 24)
+drawn = 0.8
+
+[sub_resource type="Resource" id="pad"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_pad.tres"
+
+[sub_resource type="Resource" id="pad_lifted"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_pad_lifted.tres"
+
+[sub_resource type="Resource" id="pad_lifted_edge"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_pad_lifted_edge.tres"
+bleed = Vector4(5, 5, 5, 5)
+
+[sub_resource type="Resource" id="pin"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_pin.tres"
+
+[sub_resource type="Resource" id="rack"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_rack.tres"
+slice = Vector4(40, 0, 40, 0)
+by_height = true
+
+[sub_resource type="Resource" id="rail"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_rail.tres"
+slice = Vector4(32, 0, 32, 0)
+by_height = true
+tiled = true
+
+[sub_resource type="Resource" id="sign"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_sign.tres"
+slice = Vector4(106, 142, 104, 40)
+bleed = Vector4(2, 119, 2, 2)
+
+[sub_resource type="Resource" id="stand"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_stand.tres"
+slice = Vector4(60, 0, 60, 0)
+by_height = true
+
+[sub_resource type="Resource" id="tag"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_tag.tres"
+slice = Vector4(58, 0, 10, 0)
+bleed = Vector4(25, 2, 2, 12)
+by_height = true
+outline = PackedVector2Array(0, 0.28, 0.12, 0, 1, 0, 1, 1, 0.12, 1, 0, 0.72, 0, 0.28)
+
+[sub_resource type="Resource" id="tag_spent"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_tag_spent.tres"
+slice = Vector4(58, 0, 40, 0)
+bleed = Vector4(25, 2, 2, 12)
+by_height = true
+outline = PackedVector2Array(0, 0.28, 0.12, 0, 1, 0, 1, 1, 0.12, 1, 0, 0.72, 0, 0.28)
+
+[resource]
+script = ExtResource("1")
+parts = Dictionary[String, ExtResource("2")]({
+"bell": SubResource("bell"),
+"bell_edge": SubResource("bell_edge"),
+"bell_pressed": SubResource("bell_pressed"),
+"board": SubResource("board"),
+"booklet": SubResource("booklet"),
+"box": SubResource("box"),
+"box_open": SubResource("box_open"),
+"box_open_edge": SubResource("box_open_edge"),
+"clip": SubResource("clip"),
+"clipboard": SubResource("clipboard"),
+"cubby": SubResource("cubby"),
+"curtain": SubResource("curtain"),
+"curtain_open": SubResource("curtain_open"),
+"curtain_open_edge": SubResource("curtain_open_edge"),
+"door_closed": SubResource("door_closed"),
+"door_half": SubResource("door_half"),
+"door_wide": SubResource("door_wide"),
+"easel": SubResource("easel"),
+"frame": SubResource("frame"),
+"label": SubResource("label"),
+"label_spent": SubResource("label_spent"),
+"pad": SubResource("pad"),
+"pad_lifted": SubResource("pad_lifted"),
+"pad_lifted_edge": SubResource("pad_lifted_edge"),
+"pin": SubResource("pin"),
+"rack": SubResource("rack"),
+"rail": SubResource("rail"),
+"sign": SubResource("sign"),
+"stand": SubResource("stand"),
+"tag": SubResource("tag"),
+"tag_spent": SubResource("tag_spent")
+})
