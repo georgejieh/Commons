@@ -25,30 +25,39 @@ extends Resource
 @export var door_gap: float = 6.0
 ## How far up from the counter's near edge the things on it stand.
 @export var counter_foot: float = 4.0
-## Over the sign: the least, and what it has with room to spare.
-@export var top_gap: Vector2 = Vector2(6.0, 26.0)
+## Over the sign, the booklet and the rail, whatever the page holds.
+@export var top_gap: float = 14.0
 ## Under the sign and the rail: the least, and the most.
 @export var header_gap: Vector2 = Vector2(6.0, 16.0)
 ## Between the cubbyholes and the board's top: the least, and the most.
 @export var shelf_gap: Vector2 = Vector2(4.0, 16.0)
 ## The heading row's pieces, apart.
 @export var header_split: float = 26.0
-## A thing standing in a cubbyhole: how tall it may be.
-@export var prop_height: float = 52.0
+## A thing in a cubbyhole: the least it is drawn down to, and the tallest it stands.
+@export var prop_height: Vector2 = Vector2(48.0, 80.0)
+## How tall a thing that stands on the shelf itself is drawn.
+@export var shelf_thing: float = 70.0
+## The shelf's cubbyholes: the height they take before the gaps do, and the tallest they
+## grow to with room to spare.
+@export var shelf_height: Vector2 = Vector2(95.0, 120.0)
+## How far under the sign's top the state store's first rail hangs, at Standard and at
+## Largest: lower while there is room, so the mural's sun is seen over it.
+@export var rail_drop: Vector2 = Vector2(64.0, 28.0)
 ## Inside a cubbyhole, left, top, right and bottom: clear of its boards.
 @export var cubby_inset: Vector4 = Vector4(9.0, 14.0, 9.0, 12.0)
 ## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom.
-@export var rack_inset: Vector4 = Vector4(17.0, 14.0, 11.0, 14.0)
+@export var rack_inset: Vector4 = Vector4(17.0, 14.0, 9.0, 14.0)
 ## Between a thing in a cubbyhole and its label.
-@export var label_gap: float = 6.0
+@export var label_gap: float = 4.0
 ## Inside a label, left, top, right and bottom.
-@export var label_inset: Vector4 = Vector4(13.0, 6.0, 13.0, 6.0)
-## Inside a price tag, left (past its eyelet), top, right and bottom.
-@export var tag_inset: Vector4 = Vector4(36.0, 9.0, 12.0, 9.0)
+@export var label_inset: Vector4 = Vector4(21.0, 6.0, 21.0, 6.0)
+## Inside a price tag, left (past its eyelet), top, right and bottom: as clear of the
+## eyelet as of the right edge, so the words stand in the middle of the paper between them.
+@export var tag_inset: Vector4 = Vector4(45.0, 9.0, 17.0, 9.0)
 ## Inside a tag on a paper that stands on the counter, left, top, right and bottom.
-@export var small_tag_inset: Vector4 = Vector4(24.0, 2.0, 10.0, 2.0)
+@export var small_tag_inset: Vector4 = Vector4(30.0, 2.0, 14.0, 2.0)
 ## Inside a tag beside or under a card, left, top, right and bottom.
-@export var card_tag_inset: Vector4 = Vector4(28.0, 6.0, 10.0, 6.0)
+@export var card_tag_inset: Vector4 = Vector4(33.0, 6.0, 14.0, 6.0)
 ## Inside a scrap of paper a heading is lettered on, across and down.
 @export var scrap_inset: Vector2 = Vector2(10.0, 0.0)
 ## Inside the sign's frame, left, top, right and bottom.
@@ -76,7 +85,7 @@ extends Resource
 @export var notice_inset: Vector2 = Vector2(18.0, 20.0)
 ## How much of the doorway, from its head, takes the press: its foot is behind what stands
 ## at the counter's end.
-@export var door_reach: float = 0.83
+@export var door_reach: float = 0.8
 ## How far down the door its notice hangs, as a share of the doorway.
 @export var notice_at: float = 0.42
 ## The share of its painted width a half-open door is drawn at: the rest is turned away.
@@ -93,6 +102,15 @@ extends Resource
 @export var nail_width: float = 27.0
 
 @export_group("Light and shade")
+## The paper of everything drawn in code in the room, as the painted papers are: the shelf
+## label's ground at stage 0.
+@export var paper_clean: Color = Color("fdd18d")
+## The same at the most wear: the decayed label's ground.
+@export var paper_worn: Color = Color("e0ae66")
+## What is laid over the wall where a print stood, clean.
+@export var bare_wall: Color = Color(1.0, 0.72, 0.55, 0.2)
+## The same at the most wear.
+@export var bare_wall_worn: Color = Color(0.8, 0.5, 0.38, 0.14)
 ## The colour of a shadow in the room.
 @export var shadow: Color = Color(0.07, 0.03, 0.02, 0.5)
 ## How far down a hanging thing's shadow falls, and how much further as it tips.

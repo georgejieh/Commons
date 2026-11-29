@@ -40,7 +40,7 @@ func _init(count: Label, books: SmallLedger) -> void:
 
 ## The calm ground the balance is lettered on, as the stage has aged it.
 static func ground() -> Color:
-	return CampaignPaper.paper(BowlGrime.wear())
+	return RoomKit.paper()
 
 
 ## How many torn leaves are falling, for tests.

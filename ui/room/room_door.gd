@@ -20,6 +20,11 @@ const NOTICE: int = 29
 ## runs past the sill toward the eye.
 const LIGHT: Vector2 = Vector2(18.0, 118.0)
 
+## The light, the leaf and the leaf's own edge; for tests.
+var leaf_layer: Control = Control.new()
+## The notice with its pins and its own edge, over everything of the leaf's; for tests.
+var notice_layer: Control = Control.new()
+
 var _rest: String
 var _opened: String
 var _hovered: bool = false
@@ -28,7 +33,6 @@ var _open: float = 0.0
 ## The doorway and the notice, in this button's own pixels.
 var _doorway: Rect2
 var _notice: Rect2
-var _behind: Control = Control.new()
 
 
 ## The door with words on its notice; shut at rest, and only half open in answer, when
@@ -40,11 +44,14 @@ func _init(words: String, shut: bool) -> void:
 	_opened = RoomParts.DOOR_HALF if shut else RoomParts.DOOR_WIDE
 	RoomKit.dark_words(self)
 	autowrap_mode = TextServer.AUTOWRAP_WORD
-	_behind.show_behind_parent = true
-	_behind.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_behind.draw.connect(_draw_behind)
-	add_child(_behind)
-	_behind.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	leaf_layer.draw.connect(_draw_leaf)
+	notice_layer.draw.connect(_draw_notice)
+	# In the order they are drawn: the notice, with its words, over the leaf and its edge.
+	for layer: Control in [leaf_layer, notice_layer]:
+		layer.show_behind_parent = true
+		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(layer)
+		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
 	focus_entered.connect(_show_state)
@@ -64,7 +71,7 @@ func stand(screen: Vector2, from: Vector2) -> void:
 		add_theme_stylebox_override(state, _margins(whole.size))
 	position = whole.position - from
 	size = whole.size
-	_behind.queue_redraw()
+	_redraw()
 
 
 ## Where the way out is on the screen: the middle of the doorway.
@@ -132,7 +139,7 @@ func _on_hover(on: bool) -> void:
 
 func _show_state() -> void:
 	var to: float = 1.0 if shows_open() else 0.0
-	_behind.queue_redraw()
+	_redraw()
 	if UiMotion.reduced():
 		_set_open(to)
 		return
@@ -143,21 +150,32 @@ func _show_state() -> void:
 
 func _set_open(share: float) -> void:
 	_open = share
-	_behind.queue_redraw()
+	_redraw()
 
 
-func _draw_behind() -> void:
+func _redraw() -> void:
+	leaf_layer.queue_redraw()
+	notice_layer.queue_redraw()
+
+
+func _draw_leaf() -> void:
 	_draw_light()
-	var to: RID = _behind.get_canvas_item()
+	var to: RID = leaf_layer.get_canvas_item()
 	var shown: String = _opened if _open > 0.5 else _rest
 	var leaf: Rect2 = _leaf()
 	RoomShadow.draw(to, leaf, RoomShadow.Kind.STANDS)
 	RoomKit.art(shown).draw_rect(to, leaf, false)
-	RoomShadow.draw(to, _notice, RoomShadow.Kind.HANGS)
-	CampaignPaper.leaflet(_behind, _notice, false, BowlGrime.wear(), NOTICE)
-	_draw_pins(to)
 	if has_focus():
 		RoomEdge.trace(to, leaf, RoomKit.part(shown).outline)
+
+
+func _draw_notice() -> void:
+	var to: RID = notice_layer.get_canvas_item()
+	var worn: float = BowlGrime.wear()
+	RoomShadow.draw(to, _notice, RoomShadow.Kind.HANGS)
+	CampaignPaper.leaflet(notice_layer, _notice, false, worn, NOTICE, RoomKit.paper())
+	_draw_pins(to)
+	if has_focus():
 		RoomEdge.trace(to, _notice)
 
 
@@ -195,7 +213,7 @@ func _draw_light() -> void:
 		Vector2(_doorway.end.x, sill + LIGHT.y),
 		Vector2(_doorway.position.x + LIGHT.x, sill + LIGHT.y),
 	]
-	_behind.draw_polygon(floor_light, [light, light, gone, gone])
+	leaf_layer.draw_polygon(floor_light, [light, light, gone, gone])
 
 
 ## The two pins the notice hangs by.

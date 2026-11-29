@@ -38,6 +38,13 @@ static func clipboard() -> PanelContainer:
 	return made
 
 
+## The paper of what is drawn in code in the room, as the stage has aged it: the painted
+## papers' own cream, so drawn and painted read as one.
+static func paper() -> Color:
+	var worn: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
+	return ROOM.paper_clean.lerp(ROOM.paper_worn, worn)
+
+
 ## An inset the same at every side.
 static func even(inset: float) -> Vector4:
 	return Vector4(inset, inset, inset, inset)
@@ -67,15 +74,15 @@ static func tag_button(inset: Vector4 = ROOM.tag_inset) -> Button:
 ## Letters label on a scrap of village paper under a pin, for a heading on cork or on the
 ## wall over the counter.
 static func on_scrap(label: Label) -> Label:
-	var paper: StyleBoxFlat = StyleBoxFlat.new()
-	paper.bg_color = CampaignPaper.paper(BowlGrime.wear())
-	paper.border_color = Color(ScreenKit.PAPER_EDGE, 0.5)
-	paper.set_border_width_all(1)
-	paper.content_margin_left = ROOM.scrap_inset.x
-	paper.content_margin_right = ROOM.scrap_inset.x
-	paper.content_margin_top = ROOM.scrap_inset.y
-	paper.content_margin_bottom = ROOM.scrap_inset.y
-	label.add_theme_stylebox_override("normal", paper)
+	var ground: StyleBoxFlat = StyleBoxFlat.new()
+	ground.bg_color = paper()
+	ground.border_color = Color(ScreenKit.PAPER_EDGE, 0.5)
+	ground.set_border_width_all(1)
+	ground.content_margin_left = ROOM.scrap_inset.x
+	ground.content_margin_right = ROOM.scrap_inset.x
+	ground.content_margin_top = ROOM.scrap_inset.y
+	ground.content_margin_bottom = ROOM.scrap_inset.y
+	label.add_theme_stylebox_override("normal", ground)
 	label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var pinned: Callable = func() -> void:
 		pin(label.get_canvas_item(), Vector2(label.size.x / 2.0, 0.0))
@@ -96,17 +103,35 @@ static func pin(to: RID, at: Vector2, wide: float = ROOM.pin_width) -> void:
 static func set_words(words: Array[Control], base: int) -> void:
 	for printed: Control in words:
 		printed.add_theme_font_size_override("font_size", TextSize.px(base))
+		# A label tells its holders its new size only on the next frame, and what is being
+		# fitted measures them now.
+		printed.update_minimum_size()
 
 
 ## Sets words at the chosen size of base, or as far down as it takes for fits to say yes,
 ## never under Standard (ADR 0034).
 static func fit_words(words: Array[Control], base: int, fits: Callable) -> void:
 	set_words(words, base)
-	var font_size: int = TextSize.px(base)
-	while font_size > TextSize.least(base) and not bool(fits.call()):
-		font_size -= 1
-		for printed: Control in words:
-			printed.add_theme_font_size_override("font_size", font_size)
+	shrink_words(words, base, fits)
+
+
+## Sets words down from where they are, a pixel at a time together, as far as it takes for
+## fits to say yes, and none under Standard.
+static func shrink_words(words: Array[Control], base: int, fits: Callable) -> void:
+	while not bool(fits.call()) and step_down(words, base):
+		pass
+
+
+## Sets words down a pixel, none under Standard; false when all of them stand at it.
+static func step_down(words: Array[Control], base: int) -> bool:
+	var stepped: bool = false
+	for printed: Control in words:
+		var was: int = printed.get_theme_font_size("font_size")
+		var smaller: int = maxi(was - 1, TextSize.least(base))
+		stepped = stepped or smaller < was
+		printed.add_theme_font_size_override("font_size", smaller)
+		printed.update_minimum_size()
+	return stepped
 
 
 ## A face with the bare top and foot of its line left out, in pixels, for a big word that

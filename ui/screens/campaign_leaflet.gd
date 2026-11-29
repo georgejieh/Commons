@@ -47,6 +47,8 @@ var cursor: bool = false
 
 ## Why the leaflet cannot be used now, or nothing.
 var status: Label = Label.new()
+## True on a page built as a room, whose paper it is printed on (ADR 0044).
+var in_room: bool = false
 var _private: bool = false
 var _eyebrow: Label = Label.new()
 var _name: Label = Label.new()
@@ -101,7 +103,7 @@ func show_campaign(
 	_eyebrow.text = tr("campaign.eyebrow.private" if private else "campaign.eyebrow.collective")
 	_eyebrow.text = _eyebrow.text.to_upper()
 	_fit_name(title)
-	var paper: Color = CampaignPaper.paper(BowlGrime.wear())
+	var paper: Color = _ground()
 	for label: Label in [_eyebrow, _name, status]:
 		label.add_theme_color_override("font_color", ScreenKit.INK)
 		label.add_theme_color_override("font_outline_color", paper)
@@ -192,9 +194,15 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## The paper it is printed on: the village's, or the painted room's.
+func _ground() -> Color:
+	return RoomKit.paper() if in_room else CampaignPaper.paper(BowlGrime.wear())
+
+
 func _draw() -> void:
 	var worn: float = BowlGrime.wear()
-	CampaignPaper.leaflet(self, Rect2(Vector2.ZERO, size), _private, worn, slot + 1)
+	var sheet: Rect2 = Rect2(Vector2.ZERO, size)
+	CampaignPaper.leaflet(self, sheet, _private, worn, slot + 1, _ground())
 	if armed or cursor:
 		var edge: Color = CampaignPaper.ink(ScreenKit.HINT, worn * 0.5)
 		draw_rect(Rect2(Vector2.ZERO, size).grow(RING), edge, false, RING)

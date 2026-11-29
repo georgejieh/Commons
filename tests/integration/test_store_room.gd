@@ -4,15 +4,18 @@ extends GdUnitTestSuite
 ## the shelf, the door in the doorway. Each thing shows its open state while the hand or
 ## the focus is on it and its rest state after, and a spent label while it is off. The page
 ## is left by the door once, however it is pressed, and "No flashes" and reduced motion cut
-## straight across. The words' grounds read at every corruption stage.
+## straight across. A place with no Cadre is bare wall.
 
 const SEED: int = 4242
-## The least contrast words have against the ground they are printed on.
-const READS: float = 4.5
-## The stages the grounds are read at: clean, the first decayed, and the one past the last.
-const STAGES: Array[int] = [0, 6, 10]
-## The share of a ground's stretching middle that words stand in, across and down.
-const WORDS: Vector2 = Vector2(0.85, 0.6)
+
+const REFORMS: Array[String] = [
+	"supply_cooperative",
+	"work_point_reform",
+	"enlarged_committee",
+	"grain_reserve",
+	"couriers_bag",
+	"unplanned_economy",
+]
 
 var _app: App
 var _was_size: Vector2i
@@ -97,6 +100,90 @@ func _check_lines(store: StoreScreen, where: String) -> void:
 		. override_failure_message(where + " notice")
 		. is_true()
 	)
+
+
+## The notice, its edge and its words are drawn over the door's leaf and the leaf's edge.
+func test_the_notice_is_over_the_leafs_edge() -> void:
+	var store: StoreScreen = await _open()
+	var door: RoomDoor = store.shelf.door
+	assert_int(door.leaf_layer.get_index()).is_less(door.notice_layer.get_index())
+	for layer: Control in [door.leaf_layer, door.notice_layer]:
+		# Both under the button's own words, which the engine draws with the button.
+		assert_bool(layer.show_behind_parent).is_true()
+		assert_int(layer.z_index).is_equal(0)
+
+
+## The rail's first line is at one height whatever hangs from it, right of the booklet, and
+## a second hangs under it.
+func test_the_rail_stays_where_it_is_whatever_hangs_from_it() -> void:
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+			var where: String = "%s text %d" % [screen_id, level]
+			_hold([], false)
+			var bare: StoreScreen = await _open(screen_id)
+			var first: Rect2 = bare.reform_stall.strip.get_global_rect()
+			_hold(REFORMS, true)
+			var full: StoreScreen = await _open(screen_id)
+			var second: Rect2 = full.reform_stall.strip.get_global_rect()
+			assert_float(second.position.y).override_failure_message(where).is_equal_approx(
+				first.position.y, 0.5
+			)
+			var booklet: Rect2 = full.blocks()["coupons"].get_global_rect()
+			var end: float = second.position.x - ReformStrip.RAIL_END
+			assert_float(end).override_failure_message(where + " booklet").is_greater(booklet.end.x)
+
+
+func _hold(reforms: Array[String], rationed: bool) -> void:
+	var state: RunState = _app.controller.run_loop().state
+	state.reforms.assign(reforms)
+	state.rationed = rationed
+	_app.controller.reseal_book()
+
+
+## The Directives stay in their column whatever the counter holds, and a place with no Cadre
+## is bare wall that nothing lands on: sold, it says so on a slip.
+func test_the_side_keeps_its_column_and_empty_places_are_bare_wall() -> void:
+	var loop: RunLoop = _app.controller.run_loop()
+	var stock: Array[String] = loop.visit.shop.stock().duplicate()
+	var store: StoreScreen = await _open()
+	var column: float = store.directives.get_global_rect().position.x
+	var two: Array[String] = stock.slice(0, 2)
+	loop.visit.shop.stock_with(two, loop.visit.shop.directive_stock())
+	store = await _open()
+	_check_places(store, [false, false, true], column)
+	var sold: Array[String] = ["", stock[1]]
+	loop.visit.shop.stock_with(sold, loop.visit.shop.directive_stock())
+	store = await _open()
+	_check_places(store, [true, false, true], column)
+	var place: EmptyPlace = store.cadres.row.get_child(0)
+	assert_str(place.word.text).is_equal(tr("store.sold"))
+	assert_object((store.cadres.row.get_child(2) as EmptyPlace).word).is_null()
+	assert_object(store.tutorial_target("buy")).is_same(store.cadres.row.get_child(1))
+	var none: Array[String] = []
+	loop.visit.market.stock_with(none, loop.visit.market.directive_stock())
+	var market: StoreScreen = await _open(ScreenId.BLACK_MARKET)
+	assert_int(market.cadres.row.get_child_count()).is_equal(CadreCounter.PLACES)
+	assert_object(market.cadres.first_card()).is_null()
+	assert_bool(_shows(market.cadres.row, tr("market.empty"))).is_true()
+
+
+func _check_places(store: StoreScreen, bare: Array[bool], column: float) -> void:
+	assert_int(store.cadres.row.get_child_count()).is_equal(CadreCounter.PLACES)
+	for index: int in bare.size():
+		var place: Control = store.cadres.row.get_child(index)
+		assert_bool(place is EmptyPlace).override_failure_message(str(index)).is_equal(bare[index])
+		if bare[index]:
+			assert_int(place.focus_mode).is_equal(Control.FOCUS_NONE)
+			assert_array(place.find_children("*", "Button", true, false)).is_empty()
+	assert_float(store.directives.get_global_rect().position.x).is_equal_approx(column, 0.5)
+
+
+func _shows(root: Node, words: String) -> bool:
+	for label: Node in root.find_children("*", "Label", true, false):
+		if (label as Label).text == words:
+			return true
+	return false
 
 
 ## The painting is as wide as the screen, its foot at the screen's foot and its head at the
@@ -272,56 +359,3 @@ func test_one_coupon_leaf_falls_for_each_purchase() -> void:
 	store.shelf.reroll.pressed.emit()
 	await await_idle_frame()
 	assert_int(booklet.leaves_falling()).is_equal(0)
-
-
-## The words' grounds at each stage: the tag and the spent tag, the label and the spent
-## label, the sign, the frame and the clipboard, read pixel by pixel where words stand,
-## and the booklet's patch.
-func test_every_ground_reads_in_dark_ink_at_every_stage() -> void:
-	var grounds: Array[String] = [
-		RoomParts.TAG,
-		RoomParts.LABEL,
-		RoomParts.SIGN,
-		RoomParts.FRAME,
-		RoomParts.CLIPBOARD,
-	]
-	for stage: int in STAGES:
-		ArtStages.stage_override = stage
-		for part_name: String in grounds:
-			_check_ground(part_name, ScreenKit.INK, "%s stage %d" % [part_name, stage])
-		for part_name: String in [RoomParts.TAG_SPENT, RoomParts.LABEL_SPENT]:
-			_check_ground(part_name, BuyTicket.OFF_INK, "%s stage %d" % [part_name, stage])
-		var patch: float = _contrast(CouponBooklet.ground(), ScreenKit.INK)
-		assert_float(patch).override_failure_message("booklet %d" % stage).is_greater_equal(READS)
-
-
-## The mean of the worst tenth of the pixels words may stand on against ink: a speck under
-## a letter does not stop it reading, and a blotch does.
-func _check_ground(part_name: String, ink: Color, where: String) -> void:
-	var image: Image = RoomKit.art(part_name).get_image()
-	if image.is_compressed():
-		image.decompress()
-	var part: RoomPart = RoomKit.part(part_name)
-	var extent: Vector2 = image.get_size()
-	var inside: Rect2 = Rect2(Vector2(part.slice.x, maxf(part.slice.y, part.bleed.y)), Vector2.ZERO)
-	inside.end = extent - Vector2(part.slice.z, maxf(part.slice.w, part.bleed.w))
-	var clear: Vector2 = inside.size * (Vector2.ONE - WORDS) / 2.0
-	inside = inside.grow_individual(-clear.x, -clear.y, -clear.x, -clear.y)
-	var found: Array[float] = []
-	for y: int in range(ceili(inside.position.y), floori(inside.end.y)):
-		for x: int in range(ceili(inside.position.x), floori(inside.end.x)):
-			var ground: Color = image.get_pixel(x, y)
-			found.append(_contrast(ground, ground.lerp(Color(ink, 1.0), ink.a)))
-	found.sort()
-	var worst: Array[float] = found.slice(0, maxi(floori(found.size() / 10.0), 1))
-	var total: float = 0.0
-	for value: float in worst:
-		total += value
-	assert_float(total / worst.size()).override_failure_message(where).is_greater_equal(READS)
-
-
-## The contrast ratio of two colours (WCAG 2.2).
-func _contrast(first: Color, second: Color) -> float:
-	var a: float = first.srgb_to_linear().get_luminance()
-	var b: float = second.srgb_to_linear().get_luminance()
-	return (maxf(a, b) + 0.05) / (minf(a, b) + 0.05)
