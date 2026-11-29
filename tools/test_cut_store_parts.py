@@ -15,6 +15,11 @@ ROSE = (190, 92, 104)
 PLUM = (96, 50, 92)
 # A visible pixel this magenta would read as a pink fringe. A faded rose is under 20.
 FRINGE = 70
+# A dark pixel this magenta, or a dark dull red with blue this near its green, reads as a
+# mauve cast; a few pixels of a resized edge do not.
+CAST = 12
+MAUVE = 0.85
+FEW = 12
 
 
 def _sheet(shift: int = 0) -> Image.Image:
@@ -32,7 +37,7 @@ def _sheet(shift: int = 0) -> Image.Image:
 
 
 def _data() -> dict:
-    part = {"sheet": "a", "box": [10, 10, 90, 90], "scale": 0.5, "edge": True}
+    part = {"sheet": "a", "box": [10, 10, 90, 90], "scale": 0.5, "edge": True, "rose": True}
     return {
         "rooms": {"crop": [10, 10, 90, 80], "from": {"room.png": "a.png"}},
         "sheets": {
@@ -56,6 +61,21 @@ def _fringe(path: Path) -> list[tuple[int, int, int, int]]:
     with Image.open(path) as image:
         pixels = image.convert("RGBA").getdata()
     return [pixel for pixel in pixels if pixel[3] > 0 and cutter.magenta(*pixel[:3]) > FRINGE]
+
+
+def _cast(path: Path) -> list[tuple[int, int, int, int]]:
+    """The dark pixels of a part that lean magenta or mauve."""
+    with Image.open(path) as image:
+        pixels = image.convert("RGBA").getdata()
+    return [
+        pixel
+        for pixel in pixels
+        if pixel[3] > 127
+        and (
+            (max(pixel[:3]) < 130 and cutter.magenta(*pixel[:3]) > CAST)
+            or (cutter.is_maroon(*pixel[:3]) and pixel[2] > pixel[1] * MAUVE and pixel[1] > 20)
+        )
+    ]
 
 
 def test_the_key_leaves_no_fringe_and_a_rose_and_a_plum_stay() -> None:
@@ -110,6 +130,19 @@ def test_a_ground_too_dark_for_ink_is_tinted_and_its_edge_is_not() -> None:
     assert image.getpixel((0, 40))[0] < 64
 
 
+def test_the_bleed_in_the_dark_is_warmed_and_a_meant_rose_is_not() -> None:
+    sheet = cutter.key_out(_sheet())
+    spec = {"box": [10, 10, 90, 90], "scale": 1.0}
+    red, green, blue, _ = cutter.cut([sheet], spec)[0].getpixel((31, 31))
+    assert red >= green > blue
+    kept = cutter.cut([sheet], {**spec, "rose": True})[0]
+    assert kept.getpixel((31, 31)) == (*PLUM, 255)
+    assert cutter.warmed((190, 40, 30, 255)) == (190, 40, 30, 255)
+    assert cutter.warmed((100, 100, 104, 255)) == (100, 100, 104, 255)
+    maroon = cutter.warmed((118, 61, 55, 255))
+    assert maroon[2] < maroon[1] * 0.7
+
+
 def test_a_box_of_nothing_but_the_key_is_refused() -> None:
     sheet = cutter.key_out(Image.new("RGB", (40, 40), KEY))
     with pytest.raises(ValueError):
@@ -126,5 +159,9 @@ def test_every_committed_part_is_declared_and_has_no_fringe() -> None:
         paths = {path.name: path for path in (ROOT / folder).glob("*.png")}
         assert set(paths) == wanted
         for path in paths.values():
-            if not path.stem.removesuffix(version["suffix"]).endswith("_edge"):
+            name = path.stem.removesuffix(version["suffix"]).removeprefix(cutter.PREFIX)
+            if not name.endswith("_edge"):
                 assert not _fringe(path), path
+                if not data["parts"][name].get("rose", False):
+                    cast = _cast(path)
+                    assert len(cast) <= FEW, (path, len(cast), cast[:3])
