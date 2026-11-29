@@ -248,3 +248,45 @@ func test_the_true_figures_end_over_the_shelf() -> void:
 					. override_failure_message("%s: %s over %s" % [where, books, frames])
 					. is_less_equal(frames.position.y + ClipCheck.SLACK)
 				)
+
+
+## The sign carries the shop's name alone, in the middle of its plank across and inside its
+## inset, in both shops at every text size and both screen shapes.
+func test_the_signs_words_are_centred_in_its_plank() -> void:
+	var inset: Vector4 = RoomKit.ROOM.sign_inset
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = await _open(screen_id)
+				var heading: Control = store.blocks()["heading"]
+				var plank: Rect2 = heading.get_global_rect()
+				var inside: Rect2 = plank.grow_individual(-inset.x, -inset.y, -inset.z, -inset.w)
+				var where: String = "%s %s text %d" % [screen_id, screen_size, level]
+				var words: Rect2 = _printed(heading.get_child(0) as Label)
+				(
+					assert_float(words.get_center().x)
+					. override_failure_message("%s: %s in %s" % [where, words, plank])
+					. is_equal_approx(plank.get_center().x, 1.0)
+				)
+				(
+					assert_bool(inside.grow(ClipCheck.SLACK).encloses(words))
+					. override_failure_message("%s: %s out of %s" % [where, words, inside])
+					. is_true()
+				)
+
+
+## Where a one-line label's words are printed on the screen.
+func _printed(label: Label) -> Rect2:
+	var font: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	var wide: float = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var box: Rect2 = label.get_global_rect()
+	var shares: Dictionary[HorizontalAlignment, float] = {
+		HORIZONTAL_ALIGNMENT_LEFT: 0.0,
+		HORIZONTAL_ALIGNMENT_CENTER: 0.5,
+		HORIZONTAL_ALIGNMENT_RIGHT: 1.0,
+	}
+	var left: float = box.position.x + (box.size.x - wide) * shares[label.horizontal_alignment]
+	return Rect2(left, box.position.y, wide, box.size.y)

@@ -182,7 +182,6 @@ table.you.landlord,"You are the landlord. You bank everything you score."
 table.you.peasant,"You are a peasant. Your score goes into the Commons."
 settings.post_process,Print grain and film effects
 title.eyebrow,A Fight the Landlord roguelike
-store.eyebrow,Between Quotas
 store.balance,Your coupons
 summary.coupons_label,Coupons
 summary.famine_label,Famine
@@ -295,7 +294,6 @@ round.share,Your Commons share
 round.progress,Toward the Quota
 round.back,Back to the table
 pause.last_round,Last round
-market.eyebrow,Behind the store
 market.title,Black market
 market.empty,Nothing for sale today.
 market.open,Black market
