@@ -74,6 +74,9 @@ func test_the_sheet_shows_every_deck_card_with_its_marks() -> void:
 	# The legend names at least the stamp, Model and Surplus.
 	var legend: HBoxContainer = sheet.legend
 	assert_int(legend.get_child_count()).is_greater_equal(3)
+	# Each on one line: a wrapping label here is one letter wide.
+	for words: Node in legend.find_children("*", "Label", true, false):
+		assert_int((words as Label).get_line_count()).is_equal(1)
 	# A hover names the card's marks in the slip beside it.
 	board.point_at(MODEL_CARD)
 	assert_str(sheet.slip().shown_rule()).is_equal(DeckSheet.marks_text(board.card_of(MODEL_CARD)))
