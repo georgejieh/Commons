@@ -64,7 +64,9 @@ func open(app: App) -> void:
 	var first: String = Surnames.of_profile(Saves.profile_service())
 	_put(first if _renaming else Surnames.pick(_next_seed()))
 	ScreenKit.reveal(sheet)
+	# Focus alone leaves the field waiting for Enter to begin editing when a direction is held.
 	_field.grab_focus()
+	_field.edit()
 	_field.caret_column = _field.text.length()
 
 
