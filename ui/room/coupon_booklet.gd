@@ -19,7 +19,7 @@ var _cover: PanelContainer = RoomKit.panel(
 func _init(count: Label, books: SmallLedger) -> void:
 	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_count = count
-	add_theme_constant_override("separation", 6)
+	add_theme_constant_override("separation", -roundi(_room.books_tuck))
 	var lines: VBoxContainer = VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 0)
 	lines.add_child(ScreenKit.eyebrow(tr("store.balance")))
