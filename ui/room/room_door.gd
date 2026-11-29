@@ -148,9 +148,10 @@ func _show_state() -> void:
 	tween.tween_method(_set_open, _open, to, RoomKit.ROOM.open_time)
 
 
+# The notice changes only with the focus, which _show_state redraws it for.
 func _set_open(share: float) -> void:
 	_open = share
-	_redraw()
+	leaf_layer.queue_redraw()
 
 
 func _redraw() -> void:
