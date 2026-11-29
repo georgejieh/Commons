@@ -1,7 +1,7 @@
 class_name ArtStages
 extends RefCounted
 ## Picks every key asset's art for the hidden corruption stage (ADR 0018, ADR 0025).
-## Screens ask for an asset by its base texture, or a Cadre or ending picture by
+## Screens ask for an asset by its base texture, or a Cadre or ending picture or a room's part by
 ## its file, and get that stage's variant, so the art itself changes across a profile,
 ## under the meter layers' effects. Variant files load only when shown.
 ##
@@ -47,6 +47,9 @@ static var _latched: int = 0
 ## comes back mid-play is not read from disk again. Dropped when the stage changes.
 static var _loaded: Dictionary[String, Texture2D] = {}
 static var _loaded_stage: int = -1
+## A page's painted parts by the file asked for, held with the stage files: parts are small
+## and many are drawn every frame, so they keep out of the picture cache.
+static var _parts: Dictionary[String, Texture2D] = {}
 ## Cadre and ending pictures, loaded by file when shown.
 static var _pictures: ArtCache = ArtCache.new(ART.picture_cache)
 
@@ -131,9 +134,7 @@ static func resolve(texture: Texture2D, at_stage: int = -1) -> Texture2D:
 	var path: String = variant.path_at(shown_stage)
 	if path.is_empty():
 		return variant.base if variant.base != null else _pictures.picture(variant.base_path)
-	if _loaded_stage != shown_stage:
-		_loaded.clear()
-		_loaded_stage = shown_stage
+	_hold_stage(shown_stage)
 	if not _loaded.has(path):
 		_loaded[path] = load(path)
 	return _loaded[path]
@@ -151,10 +152,22 @@ static func picture(path: String, at_stage: int = -1) -> Texture2D:
 	return _pictures.picture(variant.base_file() if shown.is_empty() else shown)
 
 
+## A painted part of a page by its file (ADR 0044), at the stage the art shows: found once
+## for the stage and held until the stage changes.
+static func part(path: String) -> Texture2D:
+	_hold_stage(_shown(-1))
+	if not _parts.has(path):
+		var variant: ArtVariant = _variant_by_path(path)
+		var shown: String = "" if variant == null else variant.path_at(_loaded_stage)
+		_parts[path] = load(path if shown.is_empty() else shown)
+	return _parts[path]
+
+
 ## Lets go of every picture and stage file held, as the app closes, so none outlives it.
 static func release() -> void:
 	_pictures.clear()
 	_loaded.clear()
+	_parts.clear()
 	_loaded_stage = -1
 
 
@@ -169,6 +182,14 @@ static func base_of(texture: Texture2D) -> Texture2D:
 	if variant == null or variant.base == null:
 		return texture
 	return variant.base
+
+
+## Drops the files held for another stage than shown_stage.
+static func _hold_stage(shown_stage: int) -> void:
+	if _loaded_stage != shown_stage:
+		_loaded.clear()
+		_parts.clear()
+		_loaded_stage = shown_stage
 
 
 static func _shown(at_stage: int) -> int:

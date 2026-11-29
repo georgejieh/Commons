@@ -17,7 +17,7 @@ static func part(part_name: String) -> RoomPart:
 
 ## A part's sprite at the corruption stage the art shows.
 static func art(part_name: String) -> Texture2D:
-	return ArtStages.picture(part(part_name).path)
+	return ArtStages.part(part(part_name).path)
 
 
 ## A panel made of a part, with inset clear inside it: left, top, right and bottom.
