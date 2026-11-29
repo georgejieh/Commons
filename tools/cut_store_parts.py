@@ -118,19 +118,29 @@ def copy_patch(image: Image.Image, source: tuple[int, int], target: Box) -> None
     image.paste(image.crop((*source, *end)), (left, top))
 
 
-def calm(image: Image.Image, box: Box, keep: float, feather: int) -> None:
-    """Quiets the ground inside box to its own middle colour, keeping a little of its grain.
+def calm(image: Image.Image, quiet: dict[str, Any]) -> None:
+    """Quiets the ground inside a box to its own middle colour, for words to be read on.
 
-    keep is the share of the grain kept, and feather how far the quiet fades in, in pixels.
+    quiet holds the box, the share of the grain kept, how far the quiet fades in, in pixels
+    (feather), and for a ground too dark for ink the colour it is tinted to and how far.
     """
+    box: Box = tuple(quiet["box"])
+    feather: int = quiet["feather"]
     patch = image.crop(box)
     alpha = patch.getchannel("A")
-    ground = Image.new("RGBA", patch.size, (*middle_colour(patch.convert("RGB"), alpha), 255))
-    quiet = Image.blend(ground, patch, keep)
-    quiet.putalpha(alpha)
+    middle = middle_colour(patch.convert("RGB"), alpha)
+    if "tint" in quiet:
+        tint = bytes.fromhex(quiet["tint"])
+        middle = tuple(
+            round(own + (other - own) * quiet["share"])
+            for own, other in zip(middle, tint, strict=True)
+        )
+    ground = Image.new("RGBA", patch.size, (*middle, 255))
+    made = Image.blend(ground, patch, quiet["keep"])
+    made.putalpha(alpha)
     mask = Image.new("L", patch.size, 0)
     mask.paste(255, (feather, feather, patch.width - feather, patch.height - feather))
-    image.paste(quiet, box[:2], mask.filter(ImageFilter.GaussianBlur(feather / 2)))
+    image.paste(made, box[:2], mask.filter(ImageFilter.GaussianBlur(feather / 2)))
 
 
 def ring(part: Image.Image) -> Image.Image:
@@ -151,8 +161,7 @@ def cut(sheets: list[Image.Image], spec: dict[str, Any]) -> list[Image.Image]:
         for copied in spec.get("copies", []):
             copy_patch(whole, tuple(copied["from"]), tuple(copied["to"]))
         if "calm" in spec:
-            quiet = spec["calm"]
-            calm(whole, tuple(quiet["box"]), quiet["keep"], quiet["feather"])
+            calm(whole, spec["calm"])
         pieces.append(whole.crop(tuple(spec["box"])))
     held = pieces[0].getchannel("A")
     for piece in pieces[1:]:
