@@ -1,11 +1,11 @@
 extends WalkBase
 ## The playtest's frames of the store as a room (ADR 0044), each taken once a run: the
 ## state store at rest, its door, bell and curtain with the focus, then staged in a sandbox
-## put back after the most a run holds, a fresh counter of three Cadres and a short one with
-## a sold place, the black market, and the page being left by the door, its clock held at
-## three points. The walk's way through the curtain
-## and the doors goes by here too, since the page takes a moment to leave. Development
-## only; tools/ never ships.
+## put back after the most a run holds, a fresh counter of three Cadres, a short one with a
+## sold place and the fresh counter again at corruption stages 4 and 9, the black market,
+## and the page being left by the door, its clock held at three points. The walk's way
+## through the curtain and the doors goes by here too, since the page takes a moment to
+## leave. Development only; tools/ never ships.
 
 const REFORMS: Array[String] = [
 	"supply_cooperative",
@@ -24,6 +24,8 @@ const COUPONS: int = 999
 ## What a fresh counter is staged with: three Cadres, and the coupons to buy from it.
 const FRESH: Array[String] = ["night_school", "tractor_station", "canteen"]
 const FRESH_COUPONS: int = 12
+## The corruption stages the fresh counter is shown at again, as the art decays.
+const STAGES: Array[int] = [4, 9]
 ## Where the leaving's clock is held for its frames: near its start, part way and nearly over.
 const HELD: Array[float] = [0.35, 0.7, 0.95]
 
@@ -86,8 +88,8 @@ func _leaving_frames() -> void:
 
 
 ## The store with the most a run holds, then with a fresh counter, then with two places of
-## three empty, one of them sold, staged through the run's state, which only a tool does,
-## and put back after.
+## three empty, one of them sold, then fresh at each of STAGES, staged through the run's
+## state, which only a tool does, and put back after.
 func _staged() -> void:
 	var loop: RunLoop = _loop()
 	var snapshot: Dictionary = loop.record.to_dict()
@@ -108,6 +110,12 @@ func _staged() -> void:
 	var short: Array[String] = ["", FRESH[1]]
 	loop.visit.shop.stock_with(short, DIRECTIVES)
 	await _show("store_room_short")
+	loop.visit.shop.stock_with(FRESH, DIRECTIVES)
+	var was: int = ArtStages.stage_override
+	for stage: int in STAGES:
+		ArtStages.stage_override = stage
+		await _show("store_room_stage_%d" % stage)
+	ArtStages.stage_override = was
 	await _restore(snapshot)
 
 

@@ -150,7 +150,8 @@ func is_issuing() -> bool:
 	return stalls or directing or deck.is_open() or _leaving
 
 
-## Shows the run as it is now: the coupons, every stall's offers and the board.
+## Shows the run as it is now: the coupons, every stall's offers and the board. What had
+## the focus may be made again, so the door takes it when nothing has it.
 func refresh() -> void:
 	var controller: RunController = _app.controller
 	var state: RunView = controller.run
@@ -171,6 +172,8 @@ func refresh() -> void:
 	envelope_stall.show_offer()
 	desk_stall.show_offer()
 	sale.refresh()
+	if get_viewport().gui_get_focus_owner() == null:
+		shelf.door.grab_focus()
 
 
 ## The painted room, dark in the black market, and the rows that stand in it.
@@ -303,12 +306,10 @@ func _on_spent() -> void:
 
 ## Something held was sold back: the coupons count up, and the freed place swells.
 func _on_sold(campaign: bool) -> void:
-	_on_spent()
 	refresh()
+	UiMotion.pulse(coupons)
 	if not campaign:
 		board.pulse_slot(_app.controller.run.held_cadres().size())
-	if get_viewport().gui_get_focus_owner() == null:
-		shelf.door.grab_focus()
 
 
 func _on_reroll() -> void:
@@ -353,8 +354,8 @@ func _on_chosen(_card_id: int) -> void:
 	# A deck card kept from an envelope sounds as the envelope acts it out.
 	if not envelope_stall.is_busy():
 		Audio.play(AudioEvents.STORE_BUY)
-	_on_spent()
 	refresh()
+	UiMotion.pulse(coupons)
 
 
 ## An envelope was answered: the page shows what it gave, wherever that went.

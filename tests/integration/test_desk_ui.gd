@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## The desks in the shops (ADR 0041): the state store's ticket names the mark it gives this
 ## visit and its price, the black market's names the stamp; the ticket opens the deck
 ## sheet to choose, a picked card shows what will change on it, the mark it
-## loses included, or why the desk refuses it; the confirm marks it through the controller
-## and the ticket says the desk is done until the next visit.
+## loses included, or why the desk refuses it; the confirm marks it through the controller,
+## the coupons roll down, and the ticket says the desk is done until the next visit.
 
 const SEED: int = 4242
 const CARD: int = 20
@@ -54,8 +54,13 @@ func test_the_store_desk_marks_the_chosen_card() -> void:
 	assert_str(sheet.status_text()).contains(tr("keyword.%s.name" % offer))
 	assert_bool(sheet.confirm_button().disabled).is_false()
 	var coupons: int = _app.controller.state_copy().coupons
+	var was: String = store.coupons.text
 	sheet.confirm_button().pressed.emit()
-	await await_idle_frame()
+	# The booklet's count rolls down to what is left rather than jumping there.
+	assert_str(store.coupons.text).is_equal(was)
+	var rolled: Callable = func() -> bool:
+		return store.coupons.text == StoreNotes.coupon_text(_app.controller.run.coupons())
+	await TestWait.until(self, rolled, "the coupons to roll down")
 	assert_bool(sheet.is_open()).is_false()
 	assert_str(_loop().state.card_marks.enhancements[CARD]).is_equal(offer)
 	assert_int(_app.controller.state_copy().coupons).is_equal(

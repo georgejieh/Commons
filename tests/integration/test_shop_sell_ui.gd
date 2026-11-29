@@ -105,6 +105,22 @@ func test_a_cadre_sells_in_two_presses_at_either_shop() -> void:
 		tile.mouse_exited.emit()
 
 
+## The coupons a sale pays count up on the booklet rather than jumping to what they come to.
+func test_a_sale_counts_the_coupons_up() -> void:
+	Settings.set_value("reduced_motion", false)
+	_hold(2)
+	var store: StoreScreen = await _open(ScreenId.STORE)
+	var coupons: int = _app.controller.run.coupons()
+	_tiles(store)[0].grab_focus()
+	await TestInput.tap_key(self, KEY_SPACE)
+	await TestInput.tap_key(self, KEY_SPACE)
+	var paid: String = StoreNotes.coupon_text(_app.controller.run.coupons())
+	assert_int(_app.controller.run.coupons()).is_greater(coupons)
+	assert_str(store.coupons.text).is_not_equal(paid)
+	var rolled: Callable = func() -> bool: return store.coupons.text == paid
+	await TestWait.until(self, rolled, "the coupons to count up")
+
+
 func test_selling_clears_no_room_on_the_counter_in_the_same_visit() -> void:
 	_hold(RunReforms.cadre_slots(_loop().state))
 	var store: StoreScreen = await _open(ScreenId.STORE)
