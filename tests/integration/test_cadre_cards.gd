@@ -182,7 +182,7 @@ func test_a_reroll_waits_for_a_purchase_being_acted_out() -> void:
 	assert_bool(store.cadres.is_buying()).is_true()
 	var stock: Array[String] = _app.controller.store.store_stock()
 	var coupons: int = _app.controller.state_copy().coupons
-	var reroll: Button = store.reroll
+	var reroll: Button = store.shelf.reroll
 	reroll.pressed.emit()
 	assert_array(_app.controller.store.store_stock()).is_equal(stock)
 	assert_int(_app.controller.state_copy().coupons).is_equal(coupons)

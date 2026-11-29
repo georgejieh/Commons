@@ -141,9 +141,9 @@ func test_buying_opens_it_and_holds_every_other_purchase() -> void:
 	var counter: HBoxContainer = counter_stall.row
 	var cadre_buy: Button = counter.get_child(0).find_children("*", "Button", true, false)[0]
 	cadre_buy.pressed.emit()
-	var reroll: Button = store.reroll
+	var reroll: Button = store.shelf.reroll
 	reroll.pressed.emit()
-	var leave: Button = store.blocks()["buttons"].get_child(0)
+	var leave: Button = store.shelf.door
 	leave.pressed.emit()
 	assert_int(_app.controller.state_copy().inventory.cadres.size()).is_equal(cadres)
 	assert_int(_loop().record.commands.size()).is_equal(commands + 1)

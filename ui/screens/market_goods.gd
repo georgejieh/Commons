@@ -1,22 +1,25 @@
 class_name MarketGoods
 extends RefCounted
 ## What only the black market sells besides Cadres and Campaigns: cards for the private
-## plot, on a paper sheet beside the Cadres with how full the plot is, each explained in
-## the page's slip, and the plot upgrades as tickets in the button row. Every purchase
+## plot, on a clipboard beside the Cadres with how full the plot is, each explained in the
+## page's slip, and the plot upgrades as labels in cubbyholes of the back shelf. Every purchase
 ## passes the arrival's gate by its action's name and slot, sounds, and is reported by
 ## spent, so the page shows what it changed.
 
 ## A card or an upgrade was bought.
 signal spent
+## The upgrades' labels were made again, for the shelf to fit.
+signal shown
 
 ## Between a plot card and its ticket.
 const ITEM_GAP: int = 8
 
-## The plot cards' sheet, for the main row.
-var sheet: VBoxContainer = ScreenKit.card(Vector2.ZERO)
-## The upgrade tickets, for the button row.
+## The plot cards' sheet, on its clipboard.
+var sheet: VBoxContainer = VBoxContainer.new()
+## The upgrades' cubbyholes, for the back shelf.
 var upgrades: HBoxContainer = HBoxContainer.new()
 
+var _board: PanelContainer = PanelContainer.new()
 var _shop: StallContext
 var _items: Array[BuyItem] = []
 
@@ -25,12 +28,19 @@ var _items: Array[BuyItem] = []
 func setup(shop: StallContext) -> void:
 	_shop = shop
 	sheet.add_theme_constant_override("separation", 10)
-	upgrades.add_theme_constant_override("separation", ScreenKit.STYLE.gap)
+	upgrades.add_theme_constant_override("separation", roundi(-RoomKit.ROOM.cubby_share))
+	upgrades.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var clipboard: RoomBox = RoomBox.new(
+		RoomParts.CLIPBOARD, RoomShadow.Kind.HANGS, RoomKit.ROOM.clipboard_inset
+	)
+	clipboard.clipped = true
+	_board.add_theme_stylebox_override("panel", clipboard)
+	_board.add_child(sheet)
 
 
-## The sheet's outer panel, for the main row.
+## The clipboard the sheet is on, for the main row.
 func panel() -> Control:
-	return ScreenKit.card_panel(sheet)
+	return _board
 
 
 ## Draws the upgrade tickets and the plot cards again from the desk, after anything changed.
@@ -57,12 +67,15 @@ func _show_upgrades() -> void:
 		var text: String = tr("market.upgrade." + kind).format({"price": desk.upgrade_price(kind)})
 		if desk.upgrades_left(kind) <= 0:
 			text = tr("market.upgrade.%s.out" % kind)
-		var ticket: Button = ScreenKit.button(text, CommonsTheme.COUPON)
+		var ticket: PropButton = PropButton.new()
+		ticket.theme_type_variation = CommonsTheme.COUPON
+		ticket.text = text
 		ticket.disabled = not desk.can_upgrade(kind)
-		BuyTicket.readable(ticket)
+		ticket.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_shop.slip.follow(ticket, "", tr("market.upgrade.%s.tip" % kind))
 		ticket.pressed.connect(_buy.bind(_shop.controller.upgrade.bind(kind), "upgrade"))
 		upgrades.add_child(ticket)
+	shown.emit()
 
 
 ## The cards for the private plot on offer: each as a card over its Buy button.

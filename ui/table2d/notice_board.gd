@@ -8,7 +8,8 @@ extends HBoxContainer
 ## There is a slot for every Cadre the player can hold; the cards shrink to keep the
 ## board inside its box when a Reform adds one. A Cadre a Confiscation leaves out of the
 ## round is struck through and stamped for that round (ADR 0023). A board given an empty
-## line, as the shops give theirs, prints it across its slots while it holds no Cadre.
+## line, as the shops give theirs, prints it across its slots while it holds no Cadre. A
+## pinned board, as on a shop's cork (ADR 0044), draws a drawing pin over each card's top.
 
 ## How faint an empty Cadre slot is.
 const EMPTY_ALPHA: float = 0.22
@@ -28,9 +29,15 @@ const SWELL_META: StringName = &"notice_board_swell"
 const EMPTY_SIZE: int = 18
 ## The width of the paper halo round the empty line, in pixels.
 const EMPTY_HALO: int = 5
+## Clear round the empty line on the scrap a pinned board letters it on, in pixels.
+const SCRAP: Vector2 = Vector2(16, 8)
+## How far down a pinned card its pin is, in pixels.
+const PIN_DOWN: float = 2.0
 
 ## Printed across the slots while no Cadre is held; empty for none, as at the table.
 var empty_line: String = ""
+## Draws a drawing pin over each card's top. Set before setup().
+var pinned: bool = false
 
 ## The papers pinned on the board, one for each held Cadre, in slot order.
 var cards: Array[TipHost] = []
@@ -76,6 +83,11 @@ func _grow(slots: int) -> void:
 		var mark: ConfiscatedMark = ConfiscatedMark.new()
 		card.add_child(mark)
 		_marks.append(mark)
+		if pinned:
+			var head: Control = Control.new()
+			head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			head.draw.connect(_draw_pin.bind(head))
+			card.add_child(head)
 		add_child(card)
 		cards.append(card)
 		pictures.append(picture)
@@ -196,5 +208,20 @@ func _draw() -> void:
 	var wide: float = font.get_string_size(empty_line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var at: Vector2 = Vector2((size.x - wide) / 2.0, size.y / 2.0 + font.get_ascent(px) * 0.4)
 	var halo: Color = CampaignPaper.paper(BowlGrime.wear())
+	if pinned:
+		var tall: float = font.get_height(px)
+		var middle: Vector2 = Vector2(size.x / 2.0, at.y - font.get_ascent(px) + tall / 2.0)
+		var scrap: Rect2 = Rect2(middle, Vector2.ZERO).grow_individual(
+			wide / 2.0 + SCRAP.x, tall / 2.0 + SCRAP.y, wide / 2.0 + SCRAP.x, tall / 2.0 + SCRAP.y
+		)
+		RoomShadow.draw(get_canvas_item(), scrap, RoomShadow.Kind.HANGS)
+		CampaignPaper.scrap(self, scrap, BowlGrime.wear())
+		RoomKit.pin(get_canvas_item(), Vector2(scrap.get_center().x, scrap.position.y + PIN_DOWN))
 	draw_string_outline(font, at, empty_line, HORIZONTAL_ALIGNMENT_LEFT, -1, px, EMPTY_HALO, halo)
 	draw_string(font, at, empty_line, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ScreenKit.INK)
+
+
+func _draw_pin(head: Control) -> void:
+	var card: Control = head.get_parent()
+	var top: Vector2 = Vector2(card.size.x / 2.0, PIN_DOWN) - head.position
+	RoomKit.pin(head.get_canvas_item(), top)

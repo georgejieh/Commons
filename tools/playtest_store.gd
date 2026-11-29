@@ -12,12 +12,14 @@ const Marks := preload("res://tools/playtest_marks.gd")
 const FileWalk := preload("res://tools/playtest_file.gd")
 const Wild := preload("res://tools/playtest_wild.gd")
 const Market := preload("res://tools/playtest_market.gd")
+const Room := preload("res://tools/playtest_room.gd")
 
 ## True once the state store's Campaign was bought, for the table's Campaign turn.
 var campaign_bought: bool = false
 ## True once the deck exchange was made at the state store, for the table's deck frame.
 var exchanged: bool = false
 
+var _room: Room = Room.new()
 var _marks_shot: bool = false
 var _file_shot: bool = false
 var _wild_shot: bool = false
@@ -34,6 +36,7 @@ var _words_rested: int = 0
 ## are the walks of those frames.
 func visit(marks: Marks, file: FileWalk, wild_ranks: Wild, market: Market) -> void:
 	await _shot(ScreenId.STORE)
+	await _room.store()
 	if not _marks_shot:
 		_marks_shot = true
 		await marks.store()
@@ -51,18 +54,19 @@ func visit(marks: Marks, file: FileWalk, wild_ranks: Wild, market: Market) -> vo
 	await _buy_campaign()
 	await _keyword_frames()
 	await _envelope_frames()
-	await _click_button_with_text(tr("market.open"))
+	await _room.go(tr("market.open"), ScreenId.BLACK_MARKET)
 	await _shot(ScreenId.BLACK_MARKET)
+	await _room.market()
 	if not _scarce_shot:
 		_scarce_shot = true
 		await wild_ranks.scarce(true)
 	await market.parcel()
 	# The Parcel's sandbox resumes the saved run, which lands in the state store.
 	if _screen_id() != ScreenId.BLACK_MARKET:
-		await _click_button_with_text(tr("market.open"))
+		await _room.go(tr("market.open"), ScreenId.BLACK_MARKET)
 	await market.counter()
-	await _click_button_with_text(tr("market.back"))
-	await _click_button_with_text(tr("store.leave"))
+	await _room.go(tr("market.back"), ScreenId.STORE)
+	await _room.go(tr("store.leave"), ScreenId.SET_INTRO, true)
 
 
 ## Buys the first Cadre the store will sell, and photographs the store after.

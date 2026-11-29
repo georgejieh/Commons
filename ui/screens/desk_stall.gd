@@ -1,20 +1,27 @@
 class_name DeskStall
 extends RefCounted
-## A shop's desk (ADR 0041): a ticket on the counter that names the mark
+## A shop's desk (ADR 0041): an ink pad with its seal (ADR 0044), labelled with the mark
 ## the desk gives this visit, the state store's enhancement or the black market's stamp,
 ## and its price, with the desk's rule in the shared slip beside it. Pressed, it opens the
 ## deck sheet to choose the card; once a card is marked it says so until the next visit,
 ## and while the coupons are short it is off. Through the arrival there is none.
 
-## The desk's ticket on the counter, naming the mark and its price; pressing it opens the deck
-## sheet.
-var ticket: Button = ScreenKit.button("", CommonsTheme.COUPON)
+## The desk's ink pad, its label naming the mark and its price; pressing it opens the deck
+## sheet. It stands in a cubbyhole in the state store and on the shelf in the black market.
+var ticket: PropButton
 
 var _desk: DeskView
 var _market: bool = false
 var _sheet: DeckSheet
 var _slip: DetailSlip
 var _screen_busy: Callable
+
+
+func _init(market: bool) -> void:
+	ticket = PropButton.new(
+		RoomParts.PAD, RoomParts.PAD_LIFTED, PropButton.Opens.ON_HOVER, not market
+	)
+	ticket.theme_type_variation = CommonsTheme.COUPON
 
 
 ## Wires the ticket to the shop's desk, deck sheet and slip, and sets the slip to follow it.
@@ -24,8 +31,6 @@ func setup(shop: StallContext) -> void:
 	_sheet = shop.deck
 	_slip = shop.slip
 	_screen_busy = shop.busy
-	BuyTicket.readable(ticket)
-	ticket.custom_minimum_size = Vector2.ZERO
 	ticket.pressed.connect(_choose)
 	var stamps: bool = _desk.stamps()
 	var title: String = tr("desk.stamp") if stamps else _mark()

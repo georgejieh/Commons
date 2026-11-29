@@ -1,10 +1,11 @@
 class_name DirectiveRow
 extends VBoxContainer
-## The state store's Directives (ADR 0021), beside its Cadres: each a typed state
-## document with its name, one line per hand type it raises giving the Rate now and after,
-## and its price. Issuing one is acted out in ink: the document is sealed "Issued", each
-## Rate ticks up to its new value, and the document is filed away. Every purchase goes
-## through the run controller.
+## The state store's Directives (ADR 0021), beside its Cadres: each a typed state document
+## on a clipboard that hangs on the wall (ADR 0044), with its name, one line per hand type
+## it raises giving the Rate now and after, and its price on a tag. The documents fit down
+## when they would not stand in the room the page has for them (ADR 0034, rule 5). Issuing
+## one is acted out in ink: the document is sealed "Issued", each Rate ticks up to its new
+## value, and the document is filed away. Every purchase goes through the run controller.
 
 ## Emitted when a Directive has been paid for, so the screen can count the coupons down.
 signal spent
@@ -17,6 +18,10 @@ const WIDTH: float = 540.0
 const NAME_SIZE: int = 26
 ## The size of a Rate line, at Standard text.
 const LINE_SIZE: int = 18
+## The size of the price tag's words, at Standard.
+const TAG_SIZE: int = CommonsTheme.STYLE.button_size
+## Between a Directive's name and its price tag, whose string reaches toward it.
+const TAG_GAP: int = 28
 ## The width the "Issued" seal is printed at, in pixels.
 const SEAL_WIDTH: float = 170.0
 ## Room the seal keeps from the name and the first Rate line.
@@ -42,9 +47,17 @@ var _seal: InkSeal = InkSeal.new()
 ## The shop's shared slip, which explains each document and its Buy button.
 var _slip: DetailSlip = null
 
+## The room the documents fit into, across and down; none until the page has said.
+var _room: Vector2 = Vector2.ZERO
+## The names, the Rate lines and the price tags shown, which fit down.
+var _titles: Array[Control] = []
+var _rates: Array[Control] = []
+var _tags: Array[Control] = []
+
 
 func _init() -> void:
-	add_theme_constant_override("separation", 16)
+	# Each clip stands over its own board, clear of the board above it.
+	add_theme_constant_override("separation", roundi(RoomKit.ROOM.clip_rise))
 
 
 ## Takes the shop whose Directives to show and builds the "Issued" seal that stands over the row.
@@ -70,8 +83,37 @@ func seal() -> InkSeal:
 	return _seal
 
 
+## Sets the documents down as far as it takes to stand in room, across and down: the Rate
+## lines first, then the price tags, then the names, none ever under its Standard size (ADR
+## 0034, rule 5).
+func fit_into(room: Vector2) -> void:
+	_room = room
+	if room == Vector2.ZERO:
+		return
+	_set_type(_titles, TextSize.px(NAME_SIZE))
+	_set_type(_tags, TextSize.px(TAG_SIZE))
+	TextSize.fit(LINE_SIZE, LINE_SIZE, _fits.bind(_rates))
+	TextSize.fit(TAG_SIZE, TAG_SIZE, _fits.bind(_tags))
+	TextSize.fit(NAME_SIZE, NAME_SIZE, _fits.bind(_titles))
+
+
+## True when the documents stand in their room with labels set at px.
+func _fits(px: int, words: Array[Control]) -> bool:
+	_set_type(words, px)
+	var need: Vector2 = get_combined_minimum_size()
+	return need.x <= _room.x and need.y <= _room.y
+
+
+func _set_type(words: Array[Control], px: int) -> void:
+	for printed: Control in words:
+		printed.add_theme_font_size_override("font_size", px)
+
+
 ## Rebuilds the documents from the counter.
 func show_offers() -> void:
+	_titles.clear()
+	_rates.clear()
+	_tags.clear()
 	for child: Node in get_children():
 		if child != _seal:
 			remove_child(child)
@@ -79,17 +121,26 @@ func show_offers() -> void:
 	var stock: Array[String] = _desk.directive_stock()
 	for slot: int in stock.size():
 		add_child(_document(slot, stock[slot]))
+	fit_into(_room)
 
 
 func _document(slot: int, directive_id: String) -> Control:
-	var sheet: VBoxContainer = ScreenKit.card(Vector2(WIDTH, 0))
+	var board: RoomBox = RoomBox.new(
+		RoomParts.CLIPBOARD, RoomShadow.Kind.HANGS, RoomKit.ROOM.clipboard_inset
+	)
+	board.clipped = true
+	var panel: PanelContainer = PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", board)
+	panel.custom_minimum_size = Vector2(WIDTH, 0)
+	var sheet: VBoxContainer = VBoxContainer.new()
 	sheet.add_theme_constant_override("separation", 6)
+	panel.add_child(sheet)
 	if directive_id.is_empty():
 		var issued: Label = ScreenKit.styled(tr("directive.issued"), CommonsTheme.HEADLINE)
 		issued.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		issued.add_theme_color_override("font_color", ScreenKit.RED)
 		sheet.add_child(issued)
-		return ScreenKit.card_panel(sheet)
+		return panel
 	var heading: VBoxContainer = VBoxContainer.new()
 	heading.add_theme_constant_override("separation", 0)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -98,12 +149,11 @@ func _document(slot: int, directive_id: String) -> Control:
 	title.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	heading.add_child(title)
-	var buy: Button = ScreenKit.button("", CommonsTheme.COUPON)
-	buy.custom_minimum_size = Vector2.ZERO
+	var buy: Button = RoomKit.tag_button()
 	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var coupons: int = _controller.run.coupons()
 	BuyTicket.dress(buy, _desk.can_buy_directive(slot), _desk.directive_price(slot), coupons)
-	sheet.add_child(ScreenKit.row([heading, buy], 12))
+	sheet.add_child(ScreenKit.row([heading, buy], TAG_GAP))
 	sheet.add_child(HSeparator.new())
 	var lines: Array[Label] = []
 	for type: int in _controller.items.directive_types(directive_id):
@@ -112,12 +162,16 @@ func _document(slot: int, directive_id: String) -> Control:
 		line.autowrap_mode = TextServer.AUTOWRAP_OFF
 		sheet.add_child(line)
 		lines.append(line)
-	var panel: Control = ScreenKit.card_panel(sheet)
+	_titles.append(title)
+	_tags.append(buy)
+	_rates.append_array(lines)
 	var named: String = _controller.texts.directive_name(directive_id)
 	var rule: String = _controller.texts.directive_text(directive_id)
 	_slip.follow(panel, named, rule)
 	_slip.follow(buy, named, rule, panel)
 	buy.pressed.connect(_issue.bind(slot, directive_id, panel, lines, buy, title))
+	for trigger: Control in [panel, buy] as Array[Control]:
+		RoomAnswer.swings(panel, trigger, RoomAnswer.NAIL, RoomKit.ROOM.swing)
 	return panel
 
 
@@ -140,7 +194,7 @@ func _issue(
 	_busy = true
 	_place_seal(buy, title, lines)
 	_seal.press()
-	panel.pivot_offset = panel.size / 2.0
+	RoomAnswer.centre(panel)
 	var tween: Tween = panel.create_tween()
 	tween.tween_interval(SEAL_HOLD)
 	DirectiveSheet.tick(tween, _controller, directive_id, lines, before, TICK_STAGGER)

@@ -70,12 +70,16 @@ func test_the_store_reaches_the_black_market_and_back() -> void:
 	await await_idle_frame()
 	var was: Dictionary = _app.controller.state_copy().to_dict()
 	_press("market.open")
-	await await_idle_frame()
-	assert_str(_app.switcher.current_id()).is_equal(ScreenId.BLACK_MARKET)
+	await _served(ScreenId.BLACK_MARKET)
 	_press("market.back")
-	await await_idle_frame()
-	assert_str(_app.switcher.current_id()).is_equal(ScreenId.STORE)
+	await _served(ScreenId.STORE)
 	assert_dict(_app.controller.state_copy().to_dict()).is_equal(was)
+
+
+## Waits for a page that is left with a moment (ADR 0044) to serve the next.
+func _served(screen_id: String) -> void:
+	var served: Callable = func() -> bool: return _app.switcher.current_id() == screen_id
+	await TestWait.until(self, served, screen_id)
 
 
 ## The reeducation screen opens over the table and goes back to it.

@@ -325,7 +325,7 @@ static func card_panel(column: VBoxContainer) -> Control:
 
 
 ## Brings a page's pieces in one after another.
-static func reveal(column: VBoxContainer) -> void:
+static func reveal(column: Container) -> void:
 	var pieces: Array[Control] = []
 	for child: Node in column.get_children():
 		var piece: Control = child as Control
