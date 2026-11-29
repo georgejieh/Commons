@@ -1,9 +1,10 @@
 class_name StoreNotes
 extends RefCounted
 ## What hangs over a shop's shelf (ADR 0044): its sign, the coupon booklet, and the slips
-## its rail holds before the Reforms in force. The black market's are the Resentment it
-## has counted and the warning of what every purchase there costs beyond coupons; the
-## state store's say why its counter is short while rationing or Short Supply holds.
+## the black market's rail holds before the Reforms in force, the Resentment it has counted
+## and the warning of what every purchase there costs beyond coupons. Also the state
+## store's notes of why its counter is short while rationing or Short Supply holds, which
+## hang where the Cadres are missing (EmptyPlace).
 
 ## The font size of the notes a shop prints, at Standard.
 const NOTE_SIZE: int = 20
@@ -13,10 +14,6 @@ const NOTE_WIDTH: float = 860.0
 const COUNT_GAP: int = 12
 ## The seed of the wear on the warning's slip.
 const WARNING: int = 3
-## The seed of the wear on the rationing note's slip.
-const RATIONED: int = 5
-## The seed of the wear on the Short Supply note's slip.
-const SHORT: int = 7
 ## The seed of the wear on the Resentment's slip.
 const RESENTED: int = 9
 
@@ -32,18 +29,20 @@ static func warning(controller: RunController) -> Control:
 	return RailSlip.new(note, WARNING)
 
 
-## The state store's note, in red on one line, of why its counter is short while rationing holds.
-static func rationing(controller: RunController) -> Control:
-	var slots: int = controller.store.store_stock().size()
-	var text: String = Strings.count("store.rationed", slots).format(
-		{"below": controller.figures.rationing_lifts_below()}
-	)
-	return _red(text, RATIONED)
-
-
-## The state store's note of the Cadres Short Supply keeps off its counter (ADR 0023).
-static func short_supply(controller: RunController) -> Control:
-	return _red(Strings.count("store.short_supply", controller.store.short_supply()), SHORT)
+## The state store's notes of why its counter is short: rationing's, then Short Supply's
+## (ADR 0023), each while it holds.
+static func shortages(controller: RunController) -> Array[String]:
+	var notes: Array[String] = []
+	if controller.figures.is_rationed():
+		var slots: int = controller.store.store_stock().size()
+		notes.append(
+			Strings.count("store.rationed", slots).format(
+				{"below": controller.figures.rationing_lifts_below()}
+			)
+		)
+	if controller.store.short_supply() > 0:
+		notes.append(Strings.count("store.short_supply", controller.store.short_supply()))
+	return notes
 
 
 ## The black market's Resentment count on a slip after its name, in red: count is the
@@ -113,24 +112,8 @@ static func rail_place(rail: ReformStrip, market: bool) -> Control:
 	return place
 
 
-## Clips the shop's slips to its rail: the black market's Resentment, counted on
-## resentment, and its warning; or the state store's notes while they hold.
-static func clip_to(
-	strip: ReformStrip, controller: RunController, resentment: Label = null
-) -> void:
-	if resentment != null:
-		strip.add_note(warning(controller))
-		strip.add_note(resentment_slip(resentment))
-		return
-	if controller.figures.is_rationed():
-		strip.add_note(rationing(controller))
-	if controller.store.short_supply() > 0:
-		strip.add_note(short_supply(controller))
-
-
-## One line of red on a slip.
-static func _red(text: String, which: int) -> Control:
-	var note: Label = ScreenKit.label(text, NOTE_SIZE)
-	note.autowrap_mode = TextServer.AUTOWRAP_OFF
-	note.add_theme_color_override("font_color", ScreenKit.RED)
-	return RailSlip.new(note, which)
+## Clips the black market's slips to its rail: its warning, and its Resentment, counted
+## on resentment.
+static func clip_to(strip: ReformStrip, controller: RunController, resentment: Label) -> void:
+	strip.add_note(warning(controller))
+	strip.add_note(resentment_slip(resentment))

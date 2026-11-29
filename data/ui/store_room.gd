@@ -41,9 +41,8 @@ extends Resource
 ## grow to with room to spare.
 @export var shelf_height: Vector2 = Vector2(95.0, 120.0)
 ## How far under the sign's top the state store's first rail hangs, at Standard and at
-## Largest: lower while there is room, so the mural's sun is seen over it. At Largest the
-## most a run holds takes three rails, which fit only from the top.
-@export var rail_drop: Vector2 = Vector2(64.0, 0.0)
+## Largest: lower while there is room, so the mural's sun is seen over it.
+@export var rail_drop: Vector2 = Vector2(64.0, 28.0)
 ## Inside a cubbyhole, left, top, right and bottom: clear of its boards.
 @export var cubby_inset: Vector4 = Vector4(9.0, 14.0, 9.0, 12.0)
 ## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom.
@@ -115,6 +114,8 @@ extends Resource
 @export var bare_wall: Color = Color(1.0, 0.72, 0.55, 0.2)
 ## The same at the most wear.
 @export var bare_wall_worn: Color = Color(0.8, 0.5, 0.38, 0.14)
+## How far the paler wall where a print stood fades out at its edge, in pixels.
+@export var bare_feather: float = 10.0
 ## The colour of a shadow in the room.
 @export var shadow: Color = Color(0.07, 0.03, 0.02, 0.5)
 ## How far down a hanging thing's shadow falls, and how much further as it tips.

@@ -61,7 +61,9 @@ func is_buying() -> bool:
 	return _busy
 
 
-## Lays out the counter's stock, or says it is empty.
+## Lays out the counter's stock, or says it is empty. The state store's notes of why it is
+## short hang on the nails of the places their Cadres are missing from, after an empty
+## counter's word.
 func show_stock() -> void:
 	ScreenKit.clear(row)
 	var stock: Array[String] = _shop.desk.stock()
@@ -71,8 +73,14 @@ func show_stock() -> void:
 			_shop.controller, _shop.desk, slot, stock[slot], _shop.slip, buy, _ink()
 		)
 		row.add_child(card)
+	var notes: Array[String] = []
+	if not _shop.market:
+		notes = StoreNotes.shortages(_shop.controller)
+	var taken: int = stock.size() + (1 if stock.is_empty() else 0)
 	for place: int in range(stock.size(), PLACES):
-		var bare: EmptyPlace = EmptyPlace.new(false)
+		var at: int = place - taken
+		var note: String = notes[at] if at >= 0 and at < notes.size() else ""
+		var bare: EmptyPlace = EmptyPlace.new(false, note)
 		row.add_child(bare)
 		if stock.is_empty() and place == 0:
 			bare.add_child(_nothing())

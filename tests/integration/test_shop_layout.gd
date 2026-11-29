@@ -2,8 +2,9 @@ extends GdUnitTestSuite
 ## Both shops fit the screen (ADR 0021): at 1920x1080 and at the Steam Deck's 1280x800,
 ## every visible control lies inside the screen and no two of the page's main blocks
 ## overlap, both with a fresh run and with the most a run can hold: six Cadres, three
-## Campaigns, all six Reforms in force, rationing's note, the two tallest Directives and a
-## set black market counter.
+## Campaigns, all six Reforms in force, rationing and Short Supply with the one Cadre they
+## leave and their notes in its bare places, the two tallest Directives and a set black
+## market counter.
 
 const SEED: int = 4242
 const SIX: Array[String] = [
@@ -49,13 +50,15 @@ func _fill() -> void:
 	state.inventory.cadres.assign(SIX)
 	state.inventory.consumables.assign(["grain_loan", "seizure_notice", "mutual_aid"])
 	state.rationed = true
-	# Short Supply with rationing: both of the state store's notes on its rail.
+	# Short Supply with rationing: both of the state store's notes.
 	_loop().visit.shop.short_cut = 1
 	state.coupons = 999
 	state.resentment = 88
 	_app.controller.reseal_book()
 	var tall: Array[String] = ["on_combined_brigades", "on_launching_satellites"]
-	_loop().visit.shop.stock_with(_loop().visit.shop.stock(), tall)
+	# As many Cadres as the cuts leave, the notes hanging in the places of the rest.
+	var cut: Array[String] = _loop().visit.shop.stock().slice(0, _loop().visit.shop.slot_count())
+	_loop().visit.shop.stock_with(cut, tall)
 	# The black market's counter is set, not drawn, so a larger pool does not change what
 	# the page is checked with; the Tally Clerk stands in its empty frame (ADR 0043).
 	var counter: Array[String] = ["the_tally_clerk", "last_sheaf", "the_bookkeeper"]

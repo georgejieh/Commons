@@ -2,9 +2,9 @@ class_name EmptyPlace
 extends Control
 ## A place on a shop's back shelf with no Cadre in it (ADR 0044): where a print stood, the
 ## wall is paler and cleaner, the size of its frame, with the nail it hung by bare at the
-## top. A place whose Cadre was sold this visit has a paper slip on the nail saying so; one
-## that never held a Cadre, as under rationing or Short Supply, has nothing. It takes no
-## input and no focus.
+## top; the paler wall fades out at its edge. A place whose Cadre was sold this visit has a
+## paper slip on the nail saying so; one that never held a Cadre, as under rationing or
+## Short Supply, may have that note on a slip in red. It takes no input and no focus.
 
 ## How far the pale ground is inside the place, in pixels: a frame's own edge.
 const INSET: float = 8.0
@@ -22,22 +22,33 @@ const SPECKS: Vector2i = Vector2i(40, 150)
 ## How far from the edge a speck may lie, in pixels.
 const STRAY: float = 7.0
 
-## The word on the slip, or null where nothing was sold.
+## The words on the slip, or null where the place has none.
 var word: Label = null
 
+## The paler wall, its edge feathered by its shadow in its own colour.
+var _ground: StyleBoxFlat = StyleBoxFlat.new()
 
-## A bare place, or one sold this visit.
-func _init(sold: bool) -> void:
+
+## A bare place, one sold this visit, or a bare one with note on its slip.
+func _init(sold: bool, note: String = "") -> void:
 	custom_minimum_size = StoreScreen.CARD
 	size_flags_vertical = Control.SIZE_SHRINK_END
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if not sold:
+	_ground.shadow_size = roundi(RoomKit.ROOM.bare_feather)
+	if sold:
+		word = ScreenKit.styled(TranslationServer.translate("store.sold"), CommonsTheme.HEADLINE)
+		var face: FontVariation = RoomKit.trimmed(CommonsTheme.BOLD, RoomKit.ROOM.sign_trim)
+		word.add_theme_font_override("font", face)
+	elif not note.is_empty():
+		word = ScreenKit.label(note, StoreNotes.NOTE_SIZE, ScreenKit.RED)
+		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		word.custom_minimum_size.x = StoreScreen.CARD.x - (INSET + SLIP.x) * 2.0
+	else:
 		return
-	word = ScreenKit.styled(TranslationServer.translate("store.sold"), CommonsTheme.HEADLINE)
-	word.add_theme_font_override("font", RoomKit.trimmed(CommonsTheme.BOLD, RoomKit.ROOM.sign_trim))
 	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(word)
-	UiMotion.stamp(word)
+	if sold:
+		UiMotion.stamp(word)
 
 
 func _ready() -> void:
@@ -52,11 +63,13 @@ func _ready() -> void:
 func _draw() -> void:
 	var worn: float = BowlGrime.wear()
 	var ground: Rect2 = Rect2(Vector2.ZERO, size).grow(-INSET)
-	draw_rect(ground, RoomKit.ROOM.bare_wall.lerp(RoomKit.ROOM.bare_wall_worn, worn))
+	# The shadow alone paints the wall, so its feather meets no hard edge of a fill.
+	_ground.shadow_color = RoomKit.ROOM.bare_wall.lerp(RoomKit.ROOM.bare_wall_worn, worn)
+	_ground.bg_color = Color(_ground.shadow_color, 0.0)
+	_ground.draw(get_canvas_item(), ground.grow(-RoomKit.ROOM.bare_feather))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = SEED
 	var dirt: Color = Color(BowlGrime.CRACK, 0.2 + 0.3 * worn)
-	draw_rect(ground, Color(dirt, dirt.a * 0.8), false, 2.0)
 	for _speck: int in roundi(lerpf(SPECKS.x, SPECKS.y, worn)):
 		draw_circle(_at_edge(ground, rng), rng.randf_range(0.6, 2.2), dirt)
 	var nail: Vector2 = Vector2(size.x / 2.0, NAIL_DOWN)
