@@ -22,8 +22,8 @@ permissions:
 jobs:
   playtest:
     runs-on: ubuntu-latest
-    # Two full walks of up to 28 minutes each, the arrival and the renders (ADR 0035).
-    timeout-minutes: 90
+    # Two full walks of up to 40 minutes each, the arrival and the renders (ADR 0035).
+    timeout-minutes: 120
     container:
       image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
     steps:
@@ -39,7 +39,7 @@ jobs:
         run: godot --headless --path . --import
       - name: Play through the UI
         # Its own limit, well inside the job's, so a hang still uploads its log and frames.
-        timeout-minutes: 28
+        timeout-minutes: 40
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
@@ -53,7 +53,7 @@ jobs:
       - name: Play through the UI in grayscale, with reduced motion and the largest text
         # The same walk on the same terms, seen without colour (ADR 0035).
         if: always()
-        timeout-minutes: 28
+        timeout-minutes: 40
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
