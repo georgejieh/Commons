@@ -27,7 +27,7 @@ const PLATE: Vector4 = Vector4(18.0, 0.0, 18.0, 0.0)
 ## Between the head and "None yet", in pixels.
 const HEAD_GAP: int = 8
 ## How far the rail runs past its slips at each end, in pixels.
-const RAIL_END: float = 14.0
+const RAIL_END: float = 6.0
 
 ## The strip's heading.
 var heading: Label = ScreenKit.eyebrow("")
@@ -43,8 +43,7 @@ var _names: Array[String] = []
 
 func _init() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# As low as the header goes, so the mural's sun is seen over it.
-	size_flags_vertical = Control.SIZE_SHRINK_END
+	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	add_theme_constant_override("h_separation", GAP.x)
 	add_theme_constant_override("v_separation", GAP.y)
 	heading.text = tr("reform.strip").to_upper()

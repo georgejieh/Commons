@@ -4,7 +4,6 @@ extends RefCounted
 ## its rail holds before the Reforms in force. The black market's are the Resentment it
 ## has counted and the warning of what every purchase there costs beyond coupons; the
 ## state store's say why its counter is short while rationing or Short Supply holds.
-## Anything else a shop says on its own goes on a clipboard through on_paper().
 
 ## The font size of the notes a shop prints, at Standard.
 const NOTE_SIZE: int = 20
@@ -45,14 +44,6 @@ static func rationing(controller: RunController) -> Control:
 ## The state store's note of the Cadres Short Supply keeps off its counter (ADR 0023).
 static func short_supply(controller: RunController) -> Control:
 	return _red(Strings.count("store.short_supply", controller.store.short_supply()), SHORT)
-
-
-## The note on a clipboard, which keeps to its own width at the right.
-static func on_paper(note: Control) -> Control:
-	var board: PanelContainer = RoomKit.clipboard()
-	board.size_flags_horizontal = Control.SIZE_SHRINK_END
-	board.add_child(note)
-	return board
 
 
 ## The black market's Resentment count on a slip after its name, in red: count is the
@@ -108,6 +99,22 @@ static func sign_board(market: bool) -> Control:
 ## Coupons as a shop shows them: ample at the stage past the last (ADR 0022).
 static func coupon_text(value: float) -> String:
 	return ShownFigures.coupons(roundi(value), "store.coupons")
+
+
+## The rail's own place on the wall, at the right of the booklet: its first line is at one
+## height whatever hangs from it, and what does not fit hangs from a line below. The state
+## store's is as low as the text size leaves room for two.
+static func rail_place(rail: ReformStrip, market: bool) -> Control:
+	var drop: Vector2 = RoomKit.ROOM.rail_drop
+	var sizes: Array[float] = TextSize.PARAMS.text_scales
+	var grown: float = inverse_lerp(sizes[0], sizes[-1], TextSize.factor())
+	var place: MarginContainer = MarginContainer.new()
+	var top: float = 0.0 if market else lerpf(drop.x, drop.y, grown)
+	place.add_theme_constant_override("margin_top", roundi(top))
+	place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	place.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	place.add_child(rail)
+	return place
 
 
 ## Clips the shop's slips to its rail: the black market's Resentment, counted on

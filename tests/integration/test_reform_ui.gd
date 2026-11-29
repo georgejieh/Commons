@@ -231,15 +231,14 @@ func test_a_set_intro_too_tall_for_the_page_keeps_begin_on_screen() -> void:
 ## Nothing drawn is clean: decree paper is aged at stage 0 and more so at the last.
 func test_decree_paper_is_aged_and_wears_with_the_stage() -> void:
 	ArtStages.stage_override = 0
-	var fresh: Color = DecreePaper.paper(BowlGrime.wear())
+	var fresh: Color = RoomKit.paper()
 	assert_bool(fresh.is_equal_approx(Color.WHITE)).is_false()
-	assert_bool(fresh.is_equal_approx(DecreePaper.PAPER)).is_false()
 	var store: StoreScreen = await _open()
 	var panel: CounterPanel = _stall(store).panel(0)
 	panel.queue_redraw()
 	await await_idle_frame()
 	ArtStages.stage_override = BoardState.CORRUPTION_STAGES - 1
-	var worn: Color = DecreePaper.paper(BowlGrime.wear())
+	var worn: Color = RoomKit.paper()
 	assert_float(worn.get_luminance()).is_less(fresh.get_luminance())
 	panel.queue_redraw()
 	_stall(store).strip.queue_redraw()

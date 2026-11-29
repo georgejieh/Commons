@@ -4,9 +4,12 @@ extends Control
 ## page's controls, and in the doorway the way on. The bell rerolls; the state store's
 ## curtain leads to the black market; the card box opens the deck; the state store's desk
 ## is an ink pad, and its cards for the deck stand in the last cubbyhole; the black market
-## has its upgrades there. The row is as wide as the wall, and its labels fit down, never
-## under Standard, when the words need more (ADR 0034). The door is first in the tree, so
-## it keeps its place in the focus order; it stands outside this row's own box.
+## has its upgrades there. The row is as wide as the wall, and its things, then its labels,
+## fit down when the words need more, no word under Standard (ADR 0034). The door is first
+## in the tree, so it keeps its place in the focus order; it stands outside this row's box.
+
+## The height the cubbyholes could use: their things' at the tallest the row has width for.
+signal wants(tall: float)
 
 ## Rerolls the Cadres on the counter, at the price it shows.
 var reroll: PropButton = PropButton.new(
@@ -71,19 +74,50 @@ func add_upgrades(goods: MarketGoods) -> void:
 	goods.shown.connect(fit)
 
 
-## Sets the labels at the chosen text size, then the deck cards' price tags, or as far down
-## as it takes for the row to stand between the wall's end and the doorway, never under
-## Standard.
+## Sets every word at the chosen text size and every thing as tall as the cubbyholes, then
+## what is too wide for the wall down as far as it takes: the things first, so they cost the
+## words nothing, then the labels, then the deck cards' price tags, no word under Standard.
+## What width is over is shared out by what each needs.
 func fit() -> void:
 	if size.x <= 0.0:
 		return
-	var labels: Array[Control] = []
+	var props: Array[Control] = []
 	var tags: Array[Control] = []
 	for button: Node in row.find_children("*", "Button", true, false):
-		(labels if button is PropButton else tags).append(button as Control)
+		(props if button is PropButton else tags).append(button as Control)
 	RoomKit.set_words(tags, CounterPanel.BUY_SIZE)
-	RoomKit.fit_words(labels, PropButton.WORDS_SIZE, _stands)
-	RoomKit.fit_words(tags, CounterPanel.BUY_SIZE, _stands)
+	RoomKit.set_words(props, PropButton.WORDS_SIZE)
+	_fit_things(props)
+	RoomKit.shrink_words(props, PropButton.WORDS_SIZE, _stands)
+	RoomKit.shrink_words(tags, CounterPanel.BUY_SIZE, _stands)
+	_share(row)
+
+
+## The things fill the cubbyholes' height, or as much of it as the row's width allows with
+## every word at its size.
+func _fit_things(props: Array[Control]) -> void:
+	var room: StoreRoom = RoomKit.ROOM
+	var boards: float = room.cubby_inset.y + room.cubby_inset.w
+	var shapes: float = 0.0
+	for prop: PropButton in props:
+		prop.set_thing_tall(room.prop_height.y)
+		shapes += prop.thing_shape()
+	var over: float = maxf(row.get_combined_minimum_size().x - size.x, 0.0)
+	var most: float = floorf(room.prop_height.y - over / maxf(shapes, 1.0))
+	most = maxf(most, room.prop_height.x)
+	wants.emit(most + boards)
+	var tall: float = clampf(size.y - boards, room.prop_height.x, most)
+	for prop: PropButton in props:
+		prop.set_thing_tall(tall)
+
+
+## Shares a row's spare width among its pieces by the width each needs.
+static func _share(holder: HBoxContainer) -> void:
+	for child: Node in holder.get_children():
+		var piece: Control = child as Control
+		piece.size_flags_stretch_ratio = maxf(piece.get_combined_minimum_size().x, 1.0)
+		if piece is HBoxContainer:
+			_share(piece as HBoxContainer)
 
 
 ## True when the row stands between the wall's end and the doorway.

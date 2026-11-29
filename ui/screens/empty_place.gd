@@ -1,0 +1,83 @@
+class_name EmptyPlace
+extends Control
+## A place on a shop's back shelf with no Cadre in it (ADR 0044): where a print stood, the
+## wall is paler and cleaner, the size of its frame, with the nail it hung by bare at the
+## top. A place whose Cadre was sold this visit has a paper slip on the nail saying so; one
+## that never held a Cadre, as under rationing or Short Supply, has nothing. It takes no
+## input and no focus.
+
+## How far the pale ground is inside the place, in pixels: a frame's own edge.
+const INSET: float = 8.0
+## How far down the place its nail is, in pixels.
+const NAIL_DOWN: float = 34.0
+## Clear round the word on the slip, across and down, in pixels.
+const SLIP: Vector2 = Vector2(22.0, 8.0)
+## How far the slip's top is over the nail, in pixels.
+const OVER: float = 10.0
+## The seed of the grime round the pale ground.
+const SEED: int = 3391
+## How many specks of grime gather along the pale ground's edge, unworn (x) and at the
+## most (y).
+const SPECKS: Vector2i = Vector2i(40, 150)
+## How far from the edge a speck may lie, in pixels.
+const STRAY: float = 7.0
+
+## The word on the slip, or null where nothing was sold.
+var word: Label = null
+
+
+## A bare place, or one sold this visit.
+func _init(sold: bool) -> void:
+	custom_minimum_size = StoreScreen.CARD
+	size_flags_vertical = Control.SIZE_SHRINK_END
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not sold:
+		return
+	word = ScreenKit.styled(TranslationServer.translate("store.sold"), CommonsTheme.HEADLINE)
+	word.add_theme_font_override("font", RoomKit.trimmed(CommonsTheme.BOLD, RoomKit.ROOM.sign_trim))
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(word)
+	UiMotion.stamp(word)
+
+
+func _ready() -> void:
+	if word != null:
+		word.reset_size()
+		word.position = Vector2(
+			(custom_minimum_size.x - word.size.x) / 2.0, NAIL_DOWN - OVER + SLIP.y
+		)
+
+
+## The pale ground, its grimed edge, the nail, and the slip on it.
+func _draw() -> void:
+	var worn: float = BowlGrime.wear()
+	var ground: Rect2 = Rect2(Vector2.ZERO, size).grow(-INSET)
+	draw_rect(ground, RoomKit.ROOM.bare_wall.lerp(RoomKit.ROOM.bare_wall_worn, worn))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = SEED
+	var dirt: Color = Color(BowlGrime.CRACK, 0.2 + 0.3 * worn)
+	draw_rect(ground, Color(dirt, dirt.a * 0.8), false, 2.0)
+	for _speck: int in roundi(lerpf(SPECKS.x, SPECKS.y, worn)):
+		draw_circle(_at_edge(ground, rng), rng.randf_range(0.6, 2.2), dirt)
+	var nail: Vector2 = Vector2(size.x / 2.0, NAIL_DOWN)
+	if word != null:
+		var slip: Rect2 = Rect2(word.position, word.size).grow_individual(
+			SLIP.x, SLIP.y, SLIP.x, SLIP.y
+		)
+		RoomShadow.draw(get_canvas_item(), slip, RoomShadow.Kind.HANGS)
+		CampaignPaper.scrap(self, slip, worn, RoomKit.paper())
+	RoomKit.pin(get_canvas_item(), nail, RoomKit.ROOM.nail_width)
+
+
+## A point along the edge of ground, a little off it either way.
+static func _at_edge(ground: Rect2, rng: RandomNumberGenerator) -> Vector2:
+	var along: float = rng.randf()
+	var off: float = rng.randf_range(-STRAY, STRAY)
+	match rng.randi_range(0, 3):
+		0:
+			return ground.position + Vector2(ground.size.x * along, off)
+		1:
+			return ground.end - Vector2(ground.size.x * along, off)
+		2:
+			return ground.position + Vector2(off, ground.size.y * along)
+	return ground.end - Vector2(off, ground.size.y * along)

@@ -16,7 +16,7 @@ signal left(panel: CounterPanel)
 enum Look { LEAFLET, DECREE, ENVELOPE }
 
 ## The size every panel on the counter has, in pixels.
-const SIZE: Vector2 = Vector2(195, 130)
+const SIZE: Vector2 = Vector2(195, 144)
 ## The size of the name before it shrinks to fit, at Standard text.
 const NAME_SIZE: int = 21
 ## A name shrinks this far to stay on one line, then wraps between words.
@@ -31,10 +31,19 @@ const KIND_SIZE: int = 13
 const STAND: Vector4 = Vector4(5.0, -34.0, 5.0, 5.0)
 ## How far an easel reaches past its paper, left, top, right and bottom.
 const EASEL: Vector4 = Vector4(6.0, 4.0, 14.0, 5.0)
-## The share of a stand's height, at its foot, that is in front of its paper.
-const STAND_LIP: float = 0.2
-## The share of an easel's height, at its foot, that is in front of its paper.
-const EASEL_LIP: float = 0.24
+## The share of a stand's height, at its foot, that is in front of its paper: its front
+## rails.
+const STAND_LIP: float = 0.47
+## The share of an easel's height, at its foot, that is in front of its paper: its ledge
+## and the feet under it.
+const EASEL_LIP: float = 0.25
+## How tall what is in front of a paper stands, in pixels: under the tag, which hangs in
+## front of it.
+const LIP: float = 38.0
+## How far over the panel's foot a paper on an easel ends, behind the ledge, in pixels.
+const ON_LEDGE: float = 18.0
+## Clear under the tag for what holds the paper, in pixels.
+const FOOT: int = 30
 ## How far down the paper the jaws of an easel's clip come, in pixels.
 const JAWS: float = 13.0
 
@@ -66,8 +75,7 @@ func _init() -> void:
 	margins.content_margin_left = 10
 	margins.content_margin_right = 10
 	margins.content_margin_top = 22
-	# The lip of what holds the paper is under its tag.
-	margins.content_margin_bottom = 16
+	margins.content_margin_bottom = FOOT
 	add_theme_stylebox_override("panel", margins)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -182,7 +190,7 @@ func shown_name() -> String:
 
 ## Dark ink with a paper halo, over any grime and at any stage.
 func _ink() -> void:
-	var halo: Color = CampaignPaper.paper(BowlGrime.wear())
+	var halo: Color = RoomKit.paper()
 	for label: Label in [_kind, _name, _sold]:
 		label.add_theme_color_override("font_color", ScreenKit.INK)
 		label.add_theme_color_override("font_outline_color", halo)
@@ -199,7 +207,8 @@ func _draw() -> void:
 	var held: Rect2 = sheet.grow_individual(past.x, past.y, past.z, past.w)
 	RoomShadow.draw(get_canvas_item(), held, RoomShadow.Kind.STANDS)
 	draw_texture_rect(RoomKit.art(holder), held, false)
-	_paper(sheet, worn)
+	var over: float = ON_LEDGE if on_easel else 0.0
+	_paper(sheet.grow_individual(0.0, 0.0, 0.0, -over), worn)
 	_lip(RoomKit.art(holder), held, EASEL_LIP if on_easel else STAND_LIP)
 	if _look == Look.DECREE:
 		var foot: Vector2 = Vector2(sheet.get_center().x, JAWS)
@@ -212,14 +221,13 @@ func _paper(sheet: Rect2, worn: float) -> void:
 	elif _look == Look.ENVELOPE:
 		EnvelopePaper.draw(self, sheet, _wrapping, worn, _which)
 	else:
-		CampaignPaper.leaflet(self, sheet, _private, worn, _which)
+		CampaignPaper.leaflet(self, sheet, _private, worn, _which, RoomKit.paper())
 
 
-## The share of what holds the paper that is in front of it, at its foot.
+## What holds the paper, over its foot: share of holder's height, drawn LIP tall.
 func _lip(holder: Texture2D, held: Rect2, share: float) -> void:
 	var extent: Vector2 = holder.get_size()
 	var from: Rect2 = Rect2(0.0, extent.y * (1.0 - share), extent.x, extent.y * share)
-	var tall: float = held.size.y * share
 	draw_texture_rect_region(
-		holder, Rect2(held.position.x, held.end.y - tall, held.size.x, tall), from
+		holder, Rect2(held.position.x, held.end.y - LIP, held.size.x, LIP), from
 	)

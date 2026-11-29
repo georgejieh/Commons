@@ -23,6 +23,8 @@ const PIN_TIME: float = 0.3
 const PIN_SCALE: float = 0.3
 ## Pixels between the cards on the counter.
 const GAP: int = 28
+## The places on the shelf: one stays bare when the counter holds fewer Cadres.
+const PLACES: int = 3
 
 ## The counter's cards, for the page to place.
 var row: HBoxContainer = HBoxContainer.new()
@@ -69,10 +71,29 @@ func show_stock() -> void:
 			_shop.controller, _shop.desk, slot, stock[slot], _shop.slip, buy, _ink()
 		)
 		row.add_child(card)
-	if stock.is_empty():
-		var empty: Label = ScreenKit.styled(tr("market.empty"), CommonsTheme.TITLE)
-		empty.autowrap_mode = TextServer.AUTOWRAP_OFF
-		row.add_child(StoreNotes.on_paper(empty))
+	for place: int in range(stock.size(), PLACES):
+		var bare: EmptyPlace = EmptyPlace.new(false)
+		row.add_child(bare)
+		if stock.is_empty() and place == 0:
+			bare.add_child(_nothing())
+
+
+## The first Cadre that can be looked at, or null when there is none.
+func first_card() -> Control:
+	for card: Node in row.get_children():
+		if not card is EmptyPlace:
+			return card as Control
+	return null
+
+
+## What an empty counter says, on a clipboard that hangs over the bare places.
+func _nothing() -> Control:
+	var said: Label = ScreenKit.styled(tr("market.empty"), CommonsTheme.TITLE)
+	said.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var board: PanelContainer = RoomKit.clipboard()
+	board.add_child(said)
+	board.position.y = EmptyPlace.NAIL_DOWN
+	return board
 
 
 ## The ink the counter seals in: the state store's red, the black market's black.

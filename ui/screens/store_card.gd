@@ -2,8 +2,8 @@ class_name StoreCard
 extends RefCounted
 ## One Cadre on a shop's back shelf: a gilt frame (ADR 0044) round the Cadre's art, or the
 ## printed empty frame it will sit in while it has none, then its name and its full rules
-## with every value filled in, then its price tag, hung across the foot; or a sold place,
-## the frame with one word in it. Each keyword in the rules explains itself on hover, and
+## with every value filled in, then its price tag, hung across the foot; or a sold place
+## (EmptyPlace). Each keyword in the rules explains itself on hover, and
 ## the screen's DetailSlip shows the rules again while the tag is hovered or has focus, so
 ## keyboard and gamepad read them too. A Cadre that seldom reaches the counter is stamped
 ## Scarce on its picture (ScarceStamp), and its slip says so.
@@ -16,8 +16,8 @@ const FACE_INSET: float = 48.0
 const NAME_SIZE: int = 27
 ## The font size of the Cadre's rules on the card, readable on a 1080 screen.
 const RULE_SIZE: int = 17
-## How far down a sold place's frame its bare nail is, in pixels.
-const NAIL_DOWN: float = 48.0
+## Where a card's rules keep the room they were fitted to.
+const FITTED: StringName = &"fitted_room"
 ## The node name of the rules under the Cadre's name.
 const RULES: String = "Rules"
 
@@ -32,6 +32,8 @@ static func make(
 	buy: Callable,
 	ink: Color = ScreenKit.RED
 ) -> Control:
+	if cadre_id.is_empty():
+		return EmptyPlace.new(true)
 	var frame: RoomBox = RoomBox.new(
 		RoomParts.FRAME, RoomShadow.Kind.STANDS, RoomKit.even(RoomKit.ROOM.frame_inset)
 	)
@@ -42,20 +44,6 @@ static func make(
 	var card: VBoxContainer = VBoxContainer.new()
 	card.add_theme_constant_override("separation", 6)
 	panel.add_child(card)
-	if cadre_id.is_empty():
-		var sold: Label = ScreenKit.styled(
-			TranslationServer.translate("store.sold"), CommonsTheme.HEADLINE
-		)
-		sold.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		sold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sold.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		card.add_child(sold)
-		var nail: Control = Control.new()
-		nail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		nail.draw.connect(_draw_nail.bind(nail))
-		panel.add_child(nail)
-		UiMotion.stamp(sold)
-		return panel
 	var title: String = TranslationServer.translate("modifier.%s.name" % cadre_id)
 	var rule: String = ScreenKit.rule_text(controller, cadre_id)
 	var picture: Control = face(cadre_id, StoreScreen.CARD.x)
@@ -81,14 +69,9 @@ static func make(
 	RoomAnswer.tips(panel, frame, button)
 	RoomAnswer.swings_tag(button, panel)
 	var rules: KeywordText = printed.get_node(RULES)
-	panel.resized.connect(_fit_rules.bind(panel, rules))
+	for piece: Control in [rules, printed, card] as Array[Control]:
+		piece.resized.connect(_fit_rules.bind(card, rules))
 	return panel
-
-
-## The nail a print hung from, left bare in a sold place.
-static func _draw_nail(nail: Control) -> void:
-	var at: Vector2 = Vector2(nail.size.x / 2.0, NAIL_DOWN)
-	RoomKit.pin(nail.get_canvas_item(), at, RoomKit.ROOM.nail_width)
 
 
 ## The Cadre's art across the card's top, or the empty frame it will fill.
@@ -126,15 +109,32 @@ static func words(title: String, rule: String) -> Control:
 	return column
 
 
-## A card's rules are print in a box of the card's fixed height (ADR 0034, rule 5): when
-## at a larger text size they would stand the card taller than CARD, they are set smaller,
-## as far as it takes and never under their Standard size.
-static func _fit_rules(panel: Control, rules: KeywordText) -> void:
-	var tall: float = panel.get_combined_minimum_size().y
-	if tall <= StoreScreen.CARD.y:
+## A card's rules are print in a box of the card's fixed height (ADR 0034, rule 5): what
+## the rest of the card leaves them. When at a larger text size they are too tall for it,
+## they are set smaller, as far as it takes and never under their Standard size. Nothing is
+## measured before they have the card's width, at which they wrap.
+static func _fit_rules(card: VBoxContainer, rules: KeywordText) -> void:
+	if rules.size.x < StoreScreen.CARD.x - FACE_INSET - 1.0:
 		return
-	var room: float = StoreScreen.CARD.y - (tall - rules.get_content_height())
+	# Setting the type resizes the rules again, and the name above them wraps to its own
+	# height only once it has its width: they are fitted once for each room they are left.
+	var room: float = rules_room(card)
+	var fitted: float = rules.get_meta(FITTED, 0.0)
+	if is_equal_approx(room, fitted):
+		return
+	rules.set_meta(FITTED, room)
 	var fits: Callable = func(px: int) -> bool:
 		rules.add_theme_font_size_override("normal_font_size", px)
 		return rules.get_content_height() <= room
 	fits.call(TextSize.fit(RULE_SIZE, RULE_SIZE, fits))
+
+
+## The height a card leaves its rules, in pixels; for tests.
+static func rules_room(card: VBoxContainer) -> float:
+	var printed: Control = card.find_child(RULES, true, false).get_parent()
+	var taken: float = card.get_theme_constant("separation") * (card.get_child_count() - 1)
+	for piece: Node in card.get_children() + printed.get_children():
+		if piece != printed and piece.name != RULES:
+			taken += (piece as Control).get_combined_minimum_size().y
+	taken += printed.get_theme_constant("separation") * (printed.get_child_count() - 1)
+	return StoreScreen.CARD.y - FACE_INSET - taken

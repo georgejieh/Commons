@@ -4,8 +4,8 @@ extends Container
 ## what stands on the back shelf, the shelf's cubbyholes, and what stands on the counter.
 ## The top row hangs from the top, the last stands at the counter's near edge, the
 ## cubbyholes are over it and the second row's things stand on them, with no gap. Room to
-## spare goes to the gaps first, then to the bare wall over the shelf. It needs its four
-## rows, and lays nothing out before it has them.
+## spare goes to the cubbyholes and the gaps first, then to the bare wall over the shelf.
+## It needs its four rows, and lays nothing out before it has them.
 
 ## The room left for what stands on the shelf changed: what fits itself down fits into it.
 signal shelf_room_changed(tall: float)
@@ -14,6 +14,8 @@ signal shelf_room_changed(tall: float)
 const ROWS: int = 4
 
 var _shelf_room: float = -1.0
+## The height the cubbyholes could use, which they do not grow past.
+var _holes_wanted: float = 0.0
 
 
 func _notification(what: int) -> void:
@@ -27,6 +29,13 @@ func _get_minimum_size() -> Vector2:
 		var need: Vector2 = row.get_combined_minimum_size()
 		least = Vector2(maxf(least.x, need.x), least.y + need.y)
 	return least
+
+
+## Lets the cubbyholes grow, with room to spare, as far as a height they could use.
+func want_holes(tall: float) -> void:
+	if not is_equal_approx(tall, _holes_wanted):
+		_holes_wanted = tall
+		queue_sort()
 
 
 func _rows() -> Array[Control]:
@@ -47,18 +56,25 @@ func _sort() -> void:
 		tall.append(row.get_combined_minimum_size().y)
 	var foot: float = RoomBackdrop.counter(size).y - room.counter_foot
 	var held: float = tall[0] + tall[2] + tall[3]
-	var least: float = room.top_gap.x + room.header_gap.x + room.shelf_gap.x
-	var most: float = room.top_gap.y + room.header_gap.y + room.shelf_gap.y
-	var spare: float = foot - held - tall[1] - least
-	var share: float = clampf(spare / maxf(most - least, 1.0), 0.0, 1.0)
-	var top: float = lerpf(room.top_gap.x, room.top_gap.y, share)
-	var shelf: float = foot - tall[3] - lerpf(room.shelf_gap.x, room.shelf_gap.y, share) - tall[2]
+	var least: float = room.top_gap + room.header_gap.x + room.shelf_gap.x
+	var loose: float = room.top_gap + room.header_gap.y + room.shelf_gap.y
+	var spare: float = maxf(foot - held - tall[1] - least, 0.0)
+	# The cubbyholes first, as far as their usual height; then the gaps; then the
+	# cubbyholes as tall as they go; what is over is bare wall.
+	var first: float = clampf(room.shelf_height.x - tall[2], 0.0, spare)
+	spare -= first
+	var share: float = clampf(spare / maxf(loose - least, 1.0), 0.0, 1.0)
+	spare -= share * (loose - least)
+	var holes: float = tall[2] + first
+	var most: float = minf(room.shelf_height.y, _holes_wanted)
+	holes += clampf(most - holes, 0.0, spare)
+	var shelf: float = foot - tall[3] - lerpf(room.shelf_gap.x, room.shelf_gap.y, share) - holes
 	var wall: float = RoomBackdrop.doorway(size).position.x - room.door_gap - room.side
 	var along: float = RoomBackdrop.counter_end(size) - room.side
 	var wide: float = size.x - room.side * 2.0
-	fit_child_in_rect(rows[0], Rect2(room.side, top, wide, tall[0]))
+	fit_child_in_rect(rows[0], Rect2(room.side, room.top_gap, wide, tall[0]))
 	fit_child_in_rect(rows[1], Rect2(room.side, shelf - tall[1], wall, tall[1]))
-	fit_child_in_rect(rows[2], Rect2(room.side, shelf, wall, tall[2]))
+	fit_child_in_rect(rows[2], Rect2(room.side, shelf, wall, holes))
 	fit_child_in_rect(rows[3], Rect2(room.side, foot - tall[3], along, tall[3]))
 	_tell_room(foot - held - least)
 

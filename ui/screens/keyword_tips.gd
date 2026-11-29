@@ -61,23 +61,6 @@ static func _is_paper(panel: Control) -> bool:
 	return style != null and not style is StyleBoxEmpty
 
 
-## The rectangles on the screen of the text shown under root but outside row and own.
-static func _texts_beyond(row: Node, root: Node, own: Node) -> Array[Rect2]:
-	var boxes: Array[Rect2] = []
-	for node: Node in root.find_children("*", "Control", true, false):
-		if not (node is Label or node is RichTextLabel):
-			continue
-		var text: Control = node as Control
-		if row.is_ancestor_of(text) or own.is_ancestor_of(text):
-			continue
-		if not text.is_visible_in_tree():
-			continue
-		var box: Rect2 = SlipPlacer.on_screen(text)
-		if box.has_area():
-			boxes.append(box)
-	return boxes
-
-
 func _init() -> void:
 	layer = LAYER
 	set_process(false)
@@ -178,7 +161,7 @@ func _place(slip: KeywordSlip) -> void:
 	var word: Rect2 = Rect2(slip.asked_at, Vector2.ZERO).grow(POINTER)
 	var below: SlipPlacer.Beside = SlipPlacer.Beside.BELOW
 	var root: Node = get_tree().root
-	var others: Array[Rect2] = _texts_beyond(_row_of(slip.source), root, slip)
+	var others: Array[Rect2] = SlipPlacer.texts_beyond(_row_of(slip.source), root, slip)
 	slip.position = SlipPlacer.place(slip.size, word, GAP.x, screen, root, slip, below, others)
 	slip.placed = true
 	if UiMotion.reduced():

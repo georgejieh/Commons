@@ -24,7 +24,8 @@ const WATCHED: StringName = &"detail_slip_watched"
 ## Returns true while the slip must stay closed; unset, it never must.
 var quiet: Callable = Callable()
 ## The part of the screen whose buttons the slip keeps off: a sheet over the page, whose
-## own buttons are the only ones that show; unset, the whole screen.
+## own buttons are the only ones that show, and whose text beyond the row of the piece it
+## explains the slip keeps off too; unset, the whole screen's buttons.
 var within: Node = null
 var _anchor: Control = null
 var _above: bool = true
@@ -121,4 +122,7 @@ func _place() -> void:
 	var around: Rect2 = SlipPlacer.on_screen(_anchor)
 	var side: SlipPlacer.Beside = SlipPlacer.Beside.ABOVE if _above else SlipPlacer.Beside.BELOW
 	var root: Node = within if within != null else get_tree().root
-	global_position = SlipPlacer.place(size, around, GAP, screen, root, self, side)
+	var others: Array[Rect2] = []
+	if within != null:
+		others = SlipPlacer.texts_beyond(_anchor.get_parent(), root, self)
+	global_position = SlipPlacer.place(size, around, GAP, screen, root, self, side, others)

@@ -26,6 +26,8 @@ var _hovered: bool = false
 var _held: bool = false
 ## How far open the thing is shown, from 0 to 1.
 var _open: float = 0.0
+## How tall the taller of the thing's two states is drawn, in pixels.
+var _thing_tall: float = RoomKit.ROOM.prop_height.x
 ## What is drawn behind the words.
 var _behind: Control = Control.new()
 
@@ -45,8 +47,7 @@ func _init(
 		_ring = RoomKit.art((rest if opens == Opens.ON_PRESS else opened) + RoomParts.EDGE)
 	if cubby:
 		_cubby = RoomBox.new(RoomParts.CUBBY, RoomShadow.Kind.NONE)
-	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
-		add_theme_stylebox_override(state, _margins())
+	_take_margins()
 	RoomKit.dark_words(self)
 	BuyTicket.readable(self)
 	_behind.show_behind_parent = true
@@ -81,6 +82,57 @@ func shows_spent() -> bool:
 	return disabled
 
 
+## How tall the thing is drawn, in pixels, the taller of its two states; for tests.
+func thing_tall() -> float:
+	return _thing_tall
+
+
+## How wide the thing at rest is for each pixel of its height: what it opens to may reach
+## over its label's edge, as a lifted seal does.
+func thing_shape() -> float:
+	if _rest == null:
+		return 0.0
+	return _rest.get_width() / maxf(_rest.get_height(), _opened.get_height())
+
+
+## Draws the thing at a height in pixels. Standing on the shelf it makes room for itself.
+func set_thing_tall(tall: float) -> void:
+	if is_equal_approx(tall, _thing_tall):
+		return
+	_thing_tall = tall
+	if _cubby == null:
+		custom_minimum_size.y = tall
+	_take_margins()
+	_behind.queue_redraw()
+
+
+## How far the words are from their label's edge at the nearer side, in pixels, for tests.
+func words_clear() -> float:
+	var plate: Rect2 = _plate()
+	var font: Font = get_theme_font("font")
+	var px: int = get_theme_font_size("font_size")
+	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return (plate.size.x - wide) / 2.0
+
+
+func _take_margins() -> void:
+	var margins: StyleBoxEmpty = _margins()
+	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
+		add_theme_stylebox_override(state, margins)
+
+
+## The label, in this button's own pixels.
+func _plate() -> Rect2:
+	var room: StoreRoom = RoomKit.ROOM
+	var boards: Vector4 = room.cubby_inset if _cubby != null else Vector4.ZERO
+	var tall: float = get_theme_font("font").get_height(get_theme_font_size("font_size"))
+	tall += room.label_inset.y + room.label_inset.w
+	var inside: float = size.y - boards.y - boards.w
+	var left: float = boards.x + _thing_wide()
+	var top: float = boards.y + maxf((inside - tall) / 2.0, 0.0)
+	return Rect2(left, top, size.x - boards.z - left, minf(tall, inside))
+
+
 ## The room the words stand in, as margins: the cubbyhole's boards, the thing, the label's
 ## own border.
 func _margins() -> StyleBoxEmpty:
@@ -94,17 +146,16 @@ func _margins() -> StyleBoxEmpty:
 	return made
 
 
-## The scale the thing is drawn at: the taller of its two states fills prop_height.
+## The scale the thing is drawn at: the taller of its two states fills its height.
 func _thing_scale() -> float:
-	return RoomKit.ROOM.prop_height / maxf(_rest.get_height(), _opened.get_height())
+	return _thing_tall / maxf(_rest.get_height(), _opened.get_height())
 
 
 ## The width the thing takes, with its gap to the label.
 func _thing_wide() -> float:
 	if _rest == null:
 		return 0.0
-	var wide: float = maxf(_rest.get_width(), _opened.get_width()) * _thing_scale()
-	return wide + RoomKit.ROOM.label_gap
+	return _thing_tall * thing_shape() + RoomKit.ROOM.label_gap
 
 
 func _on_hover(on: bool) -> void:
@@ -142,29 +193,22 @@ func _draw_behind() -> void:
 	if _cubby != null:
 		_cubby.draw(to, Rect2(Vector2.ZERO, size))
 		boards = room.cubby_inset
-	var tall: float = get_theme_font("font").get_height(get_theme_font_size("font_size"))
-	tall += room.label_inset.y + room.label_inset.w
-	var inside: float = size.y - boards.y - boards.w
-	var left: float = boards.x + _thing_wide()
-	var top: float = boards.y + maxf((inside - tall) / 2.0, 0.0)
-	var plate: Rect2 = Rect2(left, top, size.x - boards.z - left, minf(tall, inside))
+	var plate: Rect2 = _plate()
 	(_label_off if disabled else _label).draw(to, plate)
 	if _rest != null:
-		_draw_thing(
-			to, Vector2(boards.x + (_thing_wide() - room.label_gap) / 2.0, size.y - boards.w)
-		)
+		_draw_thing(to, Vector2(boards.x, size.y - boards.w))
 	if has_focus():
 		RoomEdge.trace(to, plate)
 
 
-## Draws the thing with its foot's middle at a point: shut in the first half of its way
+## Draws the thing with its foot's left end at a point: shut in the first half of its way
 ## open and opened in the second, giving a little as it changes.
 func _draw_thing(to: RID, foot: Vector2) -> void:
 	var opened: bool = _open > 0.5
 	var shown: Texture2D = _opened if opened else _rest
 	var give: float = 1.0 - RoomKit.ROOM.give * sin(_open * PI)
 	var extent: Vector2 = shown.get_size() * _thing_scale() * Vector2(2.0 - give, give)
-	var box: Rect2 = Rect2(foot - Vector2(extent.x / 2.0, extent.y), extent)
+	var box: Rect2 = Rect2(foot - Vector2(0.0, extent.y), extent)
 	RoomShadow.draw(to, box, RoomShadow.Kind.STANDS)
 	shown.draw_rect(to, box, false)
 	# The ring is of the state the thing has the focus in: opened, or for a bell at rest.

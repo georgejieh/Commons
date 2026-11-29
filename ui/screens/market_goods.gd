@@ -11,6 +11,12 @@ signal spent
 ## The upgrades' labels were made again, for the shelf to fit.
 signal shown
 
+## What stands in each upgrade's cubbyhole, by its kind: a rack for a larger plot, an open
+## box for a card more to swap.
+const THINGS: Dictionary[String, String] = {
+	"capacity": RoomParts.RACK,
+	"swaps": RoomParts.BOX_OPEN,
+}
 ## Between a plot card and its ticket.
 const ITEM_GAP: int = 8
 
@@ -62,7 +68,8 @@ func _show_upgrades() -> void:
 		var text: String = tr("market.upgrade." + kind).format({"price": desk.upgrade_price(kind)})
 		if desk.upgrades_left(kind) <= 0:
 			text = tr("market.upgrade.%s.out" % kind)
-		var ticket: PropButton = PropButton.new()
+		var thing: String = THINGS.get(kind, "")
+		var ticket: PropButton = PropButton.new(thing, thing)
 		ticket.theme_type_variation = CommonsTheme.COUPON
 		ticket.text = text
 		ticket.disabled = not desk.can_upgrade(kind)

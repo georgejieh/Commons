@@ -207,7 +207,7 @@ func _draw() -> void:
 	var px: int = TextSize.px(EMPTY_SIZE)
 	var wide: float = font.get_string_size(empty_line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var at: Vector2 = Vector2((size.x - wide) / 2.0, size.y / 2.0 + font.get_ascent(px) * 0.4)
-	var halo: Color = CampaignPaper.paper(BowlGrime.wear())
+	var halo: Color = RoomKit.paper() if pinned else CampaignPaper.paper(BowlGrime.wear())
 	if pinned:
 		var tall: float = font.get_height(px)
 		var middle: Vector2 = Vector2(size.x / 2.0, at.y - font.get_ascent(px) + tall / 2.0)
@@ -215,7 +215,7 @@ func _draw() -> void:
 			wide / 2.0 + SCRAP.x, tall / 2.0 + SCRAP.y, wide / 2.0 + SCRAP.x, tall / 2.0 + SCRAP.y
 		)
 		RoomShadow.draw(get_canvas_item(), scrap, RoomShadow.Kind.HANGS)
-		CampaignPaper.scrap(self, scrap, BowlGrime.wear())
+		CampaignPaper.scrap(self, scrap, BowlGrime.wear(), halo)
 		RoomKit.pin(get_canvas_item(), Vector2(scrap.get_center().x, scrap.position.y + PIN_DOWN))
 	draw_string_outline(font, at, empty_line, HORIZONTAL_ALIGNMENT_LEFT, -1, px, EMPTY_HALO, halo)
 	draw_string(font, at, empty_line, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ScreenKit.INK)

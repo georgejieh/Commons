@@ -13,7 +13,10 @@ extends RefCounted
 ## printed at 16 px, past the least type the page may use.
 const CARD_SCALE: float = 0.4
 ## The gap between a card and its price tag, whose string reaches toward it, in pixels.
-const GAP: int = 22
+const GAP: int = 18
+
+## The gap between one offer and the next, in pixels.
+const BETWEEN: int = 12
 
 ## The offers, for their cubbyhole.
 var strip: HBoxContainer = HBoxContainer.new()
@@ -25,7 +28,7 @@ var _items: Array[BuyItem] = []
 ## Takes the shop whose stall to show.
 func setup(shop: StallContext) -> void:
 	_shop = shop
-	strip.add_theme_constant_override("separation", ScreenKit.STYLE.gap)
+	strip.add_theme_constant_override("separation", BETWEEN)
 
 
 ## The Buy ticket under an offer, or null, for tests and the playtest.

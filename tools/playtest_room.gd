@@ -1,8 +1,9 @@
 extends WalkBase
 ## The playtest's frames of the store as a room (ADR 0044), each taken once a run: the
-## state store at rest, its door, bell and curtain with the focus, the store with the most
-## a run holds, staged in a sandbox put back after, the black market, and the page being
-## left by the door, its clock held at three points. The walk's way through the curtain
+## state store at rest, its door, bell and curtain with the focus, then staged in a sandbox
+## put back after the most a run holds, a fresh counter of three Cadres and a short one with
+## a sold place, the black market, and the page being left by the door, its clock held at
+## three points. The walk's way through the curtain
 ## and the doors goes by here too, since the page takes a moment to leave. Development
 ## only; tools/ never ships.
 
@@ -20,6 +21,9 @@ const CADRES: Array[String] = [
 const CAMPAIGNS: Array[String] = ["grain_loan", "seizure_notice", "mutual_aid"]
 const DIRECTIVES: Array[String] = ["on_combined_brigades", "on_launching_satellites"]
 const COUPONS: int = 999
+## What a fresh counter is staged with: three Cadres, and the coupons to buy from it.
+const FRESH: Array[String] = ["night_school", "tractor_station", "canteen"]
+const FRESH_COUPONS: int = 12
 ## Where the leaving's clock is held for its frames: near its start, part way and nearly over.
 const HELD: Array[float] = [0.35, 0.7, 0.95]
 
@@ -41,7 +45,7 @@ func store() -> void:
 		var control: Control = member(shelf, piece)
 		control.grab_focus()
 		await _snap("store_room_focus_%s" % ("bell" if piece == "reroll" else piece))
-	await _full()
+	await _staged()
 
 
 ## The black market's frame.
@@ -81,9 +85,10 @@ func _leaving_frames() -> void:
 		leaving.call("finish")
 
 
-## The store with the most a run holds, staged through the run's state, which only a
-## tool does, and put back after.
-func _full() -> void:
+## The store with the most a run holds, then with a fresh counter, then with two places of
+## three empty, one of them sold, staged through the run's state, which only a tool does,
+## and put back after.
+func _staged() -> void:
 	var loop: RunLoop = _loop()
 	var snapshot: Dictionary = loop.record.to_dict()
 	loop.state.reforms.assign(REFORMS)
@@ -92,9 +97,24 @@ func _full() -> void:
 	loop.state.rationed = true
 	loop.state.coupons = COUPONS
 	loop.visit.shop.stock_with(loop.visit.shop.stock(), DIRECTIVES)
+	await _show("store_room_full")
+	loop.state.reforms.clear()
+	loop.state.inventory.cadres.clear()
+	loop.state.inventory.consumables.clear()
+	loop.state.rationed = false
+	loop.state.coupons = FRESH_COUPONS
+	loop.visit.shop.stock_with(FRESH, DIRECTIVES)
+	await _show("store_room_fresh")
+	var short: Array[String] = ["", FRESH[1]]
+	loop.visit.shop.stock_with(short, DIRECTIVES)
+	await _show("store_room_short")
+	await _restore(snapshot)
+
+
+## The store as the run's state was just handed over, photographed.
+func _show(frame: String) -> void:
 	# Handed over by this tool for the frame, so the second book is told (ADR 0022).
 	_controller().call("reseal_book")
 	app.call("show_screen", ScreenId.STORE, true)
 	await _frames(20)
-	await _shot("store_room_full")
-	await _restore(snapshot)
+	await _shot(frame)

@@ -2,7 +2,8 @@ extends GdUnitTestSuite
 ## The deck sheet's group names stand clear of every card (ADR 0041): read-only and
 ## choosing for an exchange, with the card coming in beside the heading, at both screens
 ## and every text size, no card covers a rank's name, a joker's or the plot's, nor does a
-## picked card where it lifts.
+## picked card where it lifts. The slip that names a card's marks keeps off the sheet's own
+## words, which it does not explain.
 
 const SEED: int = 4242
 
@@ -58,6 +59,45 @@ func test_no_card_covers_a_group_name() -> void:
 					assert_int(board.picked).is_equal(board.card_ids()[0])
 					_check(board, where + " with a card picked")
 				sheet.close()
+
+
+## Every fourth card pointed at on the read-only sheet, at both screens and every size.
+func test_a_cards_slip_keeps_off_the_sheets_words() -> void:
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
+			await await_idle_frame()
+			var sheet: DeckSheet = store.deck
+			sheet.open_deck()
+			await await_idle_frame()
+			await await_idle_frame()
+			var ids: Array[int] = sheet.board().card_ids()
+			for index: int in range(0, ids.size(), 4):
+				sheet.board().point_at(ids[index])
+				await await_idle_frame()
+				await await_idle_frame()
+				var card: String = CardName.of(sheet.board().card_of(ids[index]))
+				_check_words(sheet, "text %d %s %s" % [level, screen_size, card])
+			sheet.close()
+
+
+func _check_words(sheet: DeckSheet, where: String) -> void:
+	var slip: Rect2 = sheet.slip().get_global_rect().grow(-ClipCheck.SLACK)
+	assert_bool(sheet.slip().visible).override_failure_message(where).is_true()
+	for node: Node in sheet.paper().find_children("*", "Label", true, false):
+		var label: Label = node as Label
+		if sheet.board().is_ancestor_of(label) or not label.is_visible_in_tree():
+			continue
+		if label.text.is_empty():
+			continue
+		var words: Rect2 = label.get_global_rect()
+		(
+			assert_bool(slip.intersects(words))
+			. override_failure_message("%s: %s over '%s' %s" % [where, slip, label.text, words])
+			. is_false()
+		)
 
 
 func _check(board: DeckBoard, where: String) -> void:

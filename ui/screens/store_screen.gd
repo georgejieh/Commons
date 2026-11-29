@@ -118,7 +118,7 @@ func blocks() -> Dictionary[String, Control]:
 func tutorial_target(key: String) -> Control:
 	match key:
 		"buy":
-			return cadres.row.get_child(0) if cadres.row.get_child_count() > 0 else null
+			return cadres.first_card()
 		"door":
 			return shelf.curtain
 		"plot_card":
@@ -211,10 +211,10 @@ func _header_row() -> Control:
 		resentment = ScreenKit.styled("", CommonsTheme.TITLE)
 	var rail: ReformStrip = reform_stall.strip
 	StoreNotes.clip_to(rail, _app.controller, resentment)
-	_blocks["heading"] = heading
-	_blocks["coupons"] = _booklet
-	_blocks["notes"] = rail
-	return ScreenKit.row([heading, _booklet, rail], roundi(RoomKit.ROOM.header_split))
+	_blocks.merge({"heading": heading, "coupons": _booklet, "notes": rail})
+	return ScreenKit.row(
+		[heading, _booklet, StoreNotes.rail_place(rail, market)], roundi(RoomKit.ROOM.header_split)
+	)
 
 
 func _main_row() -> Control:
@@ -227,6 +227,7 @@ func _main_row() -> Control:
 		# on the shelf under the plot stall.
 		side = VBoxContainer.new()
 		side.add_child(goods.panel())
+		desk_stall.ticket.set_thing_tall(RoomKit.ROOM.shelf_thing)
 		desk_stall.ticket.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 		side.add_child(desk_stall.ticket)
 	else:
@@ -243,14 +244,14 @@ func _main_row() -> Control:
 	if not market:
 		side.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	cadres.row.size_flags_vertical = Control.SIZE_SHRINK_END
-	_blocks["counter"] = cadres.row
-	_blocks["side"] = side
+	_blocks.merge({"counter": cadres.row, "side": side})
 	return ScreenKit.row([cadres.row, hung], MAIN_GAP)
 
 
 ## The cubbyholes and the door.
 func _shelf_row() -> Control:
 	shelf = StoreShelf.new(market)
+	shelf.wants.connect(_column.want_holes)
 	shelf.reroll.pressed.connect(_on_reroll)
 	slip.follow(shelf.deck, "", tr("deck.open_tip"))
 	shelf.deck.pressed.connect(_open_deck)
@@ -263,16 +264,14 @@ func _shelf_row() -> Control:
 		deck_goods = DeckGoods.new()
 		deck_goods.setup(_shop)
 		shelf.add_stalls(desk_stall.ticket, deck_goods.strip)
-	_blocks["buttons"] = shelf.row
-	_blocks["door"] = shelf.door
+	_blocks.merge({"buttons": shelf.row, "door": shelf.door})
 	return shelf
 
 
 ## Your board on the left, and what is on the counter on the right.
 func _counter_row() -> Control:
 	var counter: StoreCounter = StoreCounter.new(board, campaign_stall.tray, _offers())
-	_blocks["board"] = counter.own
-	_blocks["shelf"] = counter.shelf
+	_blocks.merge({"board": counter.own, "shelf": counter.shelf})
 	return counter
 
 

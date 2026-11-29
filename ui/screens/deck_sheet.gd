@@ -86,6 +86,8 @@ func _ready() -> void:
 	column.add_child(scroll)
 	ScrollFade.over(scroll)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# The slip under the last row of cards would lie on it.
+	_status.add_to_group(SlipPlacer.KEEP_CLEAR)
 	var buttons: HBoxContainer = ScreenKit.row([_confirm, _back])
 	column.add_child(ScreenKit.row([_status, buttons]))
 	_back.pressed.connect(close)
@@ -220,7 +222,9 @@ func _show_legend(cards: Array[CardInstance]) -> void:
 		if CardMark.draws(card.enhancement_id()):
 			counts[card.enhancement_id()] = counts.get(card.enhancement_id(), 0) + 1
 	if counts.is_empty():
-		legend.add_child(ScreenKit.label(tr("deck.legend.none"), LEGEND_SIZE))
+		var none: Label = ScreenKit.label(tr("deck.legend.none"), LEGEND_SIZE)
+		none.autowrap_mode = TextServer.AUTOWRAP_OFF
+		legend.add_child(none)
 		return
 	for mark: String in [STAMP] + CardInstance.ENHANCEMENTS:
 		if counts.has(mark):

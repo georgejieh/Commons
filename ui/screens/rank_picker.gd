@@ -173,8 +173,13 @@ func _trap_focus() -> void:
 	for chip: RankChip in _chips:
 		chip.focus_neighbor_top = chip.get_path_to(chip)
 		chip.focus_neighbor_bottom = chip.get_path_to(cancel_button)
-	_chips[0].focus_neighbor_left = _chips[0].get_path_to(_chips[0])
-	_chips[-1].focus_neighbor_right = _chips[-1].get_path_to(_chips[-1])
+	# Each to the next by name: what the strip lies over may stand nearer.
+	for index: int in _chips.size():
+		var chip: RankChip = _chips[index]
+		var before: RankChip = _chips[maxi(index - 1, 0)]
+		var after: RankChip = _chips[mini(index + 1, _chips.size() - 1)]
+		chip.focus_neighbor_left = chip.get_path_to(before)
+		chip.focus_neighbor_right = chip.get_path_to(after)
 	cancel_button.focus_neighbor_top = cancel_button.get_path_to(_chips[0])
 	cancel_button.focus_neighbor_bottom = cancel_button.get_path_to(cancel_button)
 	cancel_button.focus_neighbor_left = cancel_button.get_path_to(_chips[-1])
