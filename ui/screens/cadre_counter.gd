@@ -1,6 +1,6 @@
 class_name CadreCounter
 extends RefCounted
-## The Cadres on a shop's counter: three cards (StoreCard) bought with coupons, the state
+## The Cadres on a shop's back shelf: three framed prints (StoreCard) bought with coupons, the state
 ## store's sealed Approved in red, the black market's Paid in black. A purchase is acted
 ## out over the page: the coupons roll down, the card is sealed, then it shrinks away to
 ## its place on the board. Reduced motion skips to the result. A black market Cadre that
@@ -115,6 +115,7 @@ func _fly(panel: Control, place: int) -> void:
 	seal.position = middle - _host.global_position - seal.size / 2.0
 	_host.move_child(seal, -1)
 	seal.press()
+	RoomAnswer.centre(panel)
 	panel.z_index = ScreenKit.LAYER_LIFTED
 	var to: Vector2 = panel.position + _board.slot_center(place) - middle
 	var tween: Tween = _host.create_tween()

@@ -112,7 +112,7 @@ func _check_inside(root: Node, where: String) -> void:
 
 func _check_blocks(store: StoreScreen, where: String) -> void:
 	var blocks: Dictionary[String, Control] = store.blocks()
-	assert_int(blocks.size()).is_equal(7)
+	assert_int(blocks.size()).is_equal(9)
 	var names: Array[String] = blocks.keys()
 	for first: int in names.size():
 		for second: int in range(first + 1, names.size()):
@@ -140,9 +140,10 @@ func test_returning_from_the_black_market_shows_the_store_whole() -> void:
 			back = node
 	assert_object(back).is_not_null()
 	back.pressed.emit()
-	await await_idle_frame()
-	await await_idle_frame()
 	var switcher: SceneSwitcher = _app.get("switcher")
+	var back_in_store: Callable = func() -> bool: return switcher.current_id() == ScreenId.STORE
+	await TestWait.until(self, back_in_store, "the store to be served")
+	await await_idle_frame()
 	var store: Node = switcher.current()
 	assert_bool(store is StoreScreen).is_true()
 	var leave: int = 0

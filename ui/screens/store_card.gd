@@ -1,12 +1,12 @@
 class_name StoreCard
 extends RefCounted
-## One Cadre on a shop's counter: a card of stock showing the Cadre's art, or the
+## One Cadre on a shop's back shelf: a gilt frame (ADR 0044) round the Cadre's art, or the
 ## printed empty frame it will sit in while it has none, then its name and its full rules
-## with every value filled in, then its Buy button; or a sold place. Each keyword in the
-## rules explains itself on hover, and the screen's DetailSlip shows the rules again while
-## the button is hovered or has focus, so keyboard and gamepad read them too. A Cadre
-## that seldom reaches the counter is stamped Scarce on its picture (ScarceStamp), and its
-## slip says so.
+## with every value filled in, then its price tag, hung across the foot; or a sold place,
+## the frame with one word in it. Each keyword in the rules explains itself on hover, and
+## the screen's DetailSlip shows the rules again while the tag is hovered or has focus, so
+## keyboard and gamepad read them too. A Cadre that seldom reaches the counter is stamped
+## Scarce on its picture (ScarceStamp), and its slip says so.
 
 ## The art's height on the card, in pixels.
 const ART_HEIGHT: float = 158.0
@@ -16,6 +16,8 @@ const FACE_INSET: float = 48.0
 const NAME_SIZE: int = 27
 ## The font size of the Cadre's rules on the card, readable on a 1080 screen.
 const RULE_SIZE: int = 17
+## How far down a sold place's frame its bare nail is, in pixels.
+const NAIL_DOWN: float = 48.0
 ## The node name of the rules under the Cadre's name.
 const RULES: String = "Rules"
 
@@ -30,7 +32,16 @@ static func make(
 	buy: Callable,
 	ink: Color = ScreenKit.RED
 ) -> Control:
-	var card: VBoxContainer = ScreenKit.card(StoreScreen.CARD)
+	var frame: RoomBox = RoomBox.new(
+		RoomParts.FRAME, RoomShadow.Kind.STANDS, RoomKit.even(RoomKit.ROOM.frame_inset)
+	)
+	var panel: PanelContainer = PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", frame)
+	panel.custom_minimum_size = StoreScreen.CARD
+	panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	var card: VBoxContainer = VBoxContainer.new()
+	card.add_theme_constant_override("separation", 6)
+	panel.add_child(card)
 	if cadre_id.is_empty():
 		var sold: Label = ScreenKit.styled(
 			TranslationServer.translate("store.sold"), CommonsTheme.HEADLINE
@@ -39,9 +50,12 @@ static func make(
 		sold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sold.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		card.add_child(sold)
+		var nail: Control = Control.new()
+		nail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nail.draw.connect(_draw_nail.bind(nail))
+		panel.add_child(nail)
 		UiMotion.stamp(sold)
-		return ScreenKit.card_panel(card)
-	card.add_theme_constant_override("separation", 6)
+		return panel
 	var title: String = TranslationServer.translate("modifier.%s.name" % cadre_id)
 	var rule: String = ScreenKit.rule_text(controller, cadre_id)
 	var picture: Control = face(cadre_id, StoreScreen.CARD.x)
@@ -55,21 +69,26 @@ static func make(
 		stamp.place_on(StoreScreen.CARD.x - FACE_INSET)
 		picture.add_child(stamp)
 		told += "\n\n" + TranslationServer.translate("store.scarce.note")
-	var button: Button = ScreenKit.button("", CommonsTheme.COUPON)
-	button.size_flags_horizontal = Control.SIZE_FILL
+	var button: Button = RoomKit.tag_button()
 	var coupons: int = controller.run.coupons()
 	var why: BuyTicket.Why = BuyTicket.Why.FULL
 	if desk.sold_back.has(desk.stock()[slot]):
 		why = BuyTicket.Why.SOLD_BACK
 	BuyTicket.dress(button, desk.can_buy(slot), desk.price(slot), coupons, why)
-	var panel: Control = ScreenKit.card_panel(card)
 	slip.follow(button, title, told, panel)
 	card.add_child(button)
 	button.pressed.connect(buy.bind(panel))
-	UiMotion.hoverable(panel)
+	RoomAnswer.tips(panel, frame, button)
+	RoomAnswer.swings_tag(button, panel)
 	var rules: KeywordText = printed.get_node(RULES)
 	panel.resized.connect(_fit_rules.bind(panel, rules))
 	return panel
+
+
+## The nail a print hung from, left bare in a sold place.
+static func _draw_nail(nail: Control) -> void:
+	var at: Vector2 = Vector2(nail.size.x / 2.0, NAIL_DOWN)
+	RoomKit.pin(nail.get_canvas_item(), at, RoomKit.ROOM.nail_width)
 
 
 ## The Cadre's art across the card's top, or the empty frame it will fill.

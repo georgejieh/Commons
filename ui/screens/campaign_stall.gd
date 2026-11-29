@@ -39,6 +39,7 @@ func setup(shop: StallContext) -> void:
 	offers.add_theme_constant_override("separation", 12)
 	tray.side_buttons = true
 	tray.compact = true
+	RoomKit.on_scrap(tray.head_label)
 	tray.setup(shop.controller)
 	tray.changed.connect(_show_prompt)
 	tray.used.connect(_on_used)

@@ -105,7 +105,7 @@ func test_enacting_stamps_holds_purchases_and_pins_the_decree() -> void:
 	cadre_buy.pressed.emit()
 	var campaigns: CampaignStall = store.campaign_stall
 	campaigns.panel(0).buy.pressed.emit()
-	var reroll: Button = store.reroll
+	var reroll: Button = store.shelf.reroll
 	reroll.pressed.emit()
 	assert_int(_app.controller.state_copy().inventory.cadres.size()).is_equal(cadres)
 	assert_int(_loop().record.commands.size()).is_equal(commands + 1)
