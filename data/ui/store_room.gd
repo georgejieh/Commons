@@ -62,7 +62,7 @@ extends Resource
 ## Inside a scrap of paper a heading is lettered on, across and down.
 @export var scrap_inset: Vector2 = Vector2(10.0, 0.0)
 ## Inside the sign's frame, left, top, right and bottom.
-@export var sign_inset: Vector4 = Vector4(44.0, 21.0, 44.0, 14.0)
+@export var sign_inset: Vector4 = Vector4(44.0, 26.0, 44.0, 28.0)
 ## How much of the big name's line is bare over its letters, and how much under them: the
 ## sign's lettering leaves both out.
 @export var sign_trim: Vector2i = Vector2i(18, 14)

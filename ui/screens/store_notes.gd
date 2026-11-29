@@ -75,24 +75,20 @@ static func count_resentment(count: Label, shown: float, state: RunView) -> floa
 	return state.resentment()
 
 
-## The page's eyebrow and title, the black market's or the state store's, lettered on the
+## The page's name, the black market's or the state store's, lettered in the middle of the
 ## sign that hangs from the beam.
 static func sign_board(market: bool) -> Control:
 	var room: StoreRoom = RoomKit.ROOM
-	var lines: VBoxContainer = VBoxContainer.new()
-	lines.add_theme_constant_override("separation", 0)
-	var eyebrow: String = "market.eyebrow" if market else "store.eyebrow"
-	lines.add_child(ScreenKit.eyebrow(TranslationServer.translate(eyebrow)))
 	var title_key: String = "market.title" if market else "store.title"
 	var title: Label = ScreenKit.styled(
 		TranslationServer.translate(title_key), CommonsTheme.HEADLINE
 	)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", ScreenKit.SEAL)
 	title.add_theme_font_override("font", RoomKit.trimmed(CommonsTheme.BOLD, room.sign_trim))
-	lines.add_child(title)
 	var made: PanelContainer = RoomKit.panel(RoomParts.SIGN, RoomShadow.Kind.HANGS, room.sign_inset)
 	made.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	made.add_child(lines)
+	made.add_child(title)
 	return made
 
 
