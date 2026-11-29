@@ -13,7 +13,7 @@ const HINGE: float = 6.0
 ## How much taller than the doorway the door stands: it swings toward the eye.
 const NEAR: float = 1.03
 ## The least room between the notice and the screen's right edge, in pixels.
-const EDGE: float = 8.0
+const EDGE: float = 12.0
 ## The seed the notice's wear is drawn from.
 const NOTICE: int = 29
 ## The light on the floor, across the doorway and down from its sill, in pixels: its foot
@@ -128,9 +128,10 @@ func _take_margins(whole: Vector2) -> void:
 	# One change of the theme for the four margins, not one for each.
 	begin_bulk_theme_override()
 	_margins.content_margin_left = _notice.position.x + inset.x
-	_margins.content_margin_top = _notice.position.y + inset.y
+	var band: float = RoomKit.ROOM.notice_band
+	_margins.content_margin_top = _notice.position.y + inset.y + band
 	_margins.content_margin_right = whole.x - _notice.end.x + inset.x
-	_margins.content_margin_bottom = whole.y - _notice.end.y + inset.y
+	_margins.content_margin_bottom = whole.y - _notice.end.y + inset.y - band
 	end_bulk_theme_override()
 
 

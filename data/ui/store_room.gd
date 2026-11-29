@@ -87,6 +87,9 @@ extends Resource
 @export var patch_inset: Vector2 = Vector2(12.0, 2.0)
 ## Inside the notice on the door, across and down.
 @export var notice_inset: Vector2 = Vector2(18.0, 20.0)
+## How much lower the notice's words stand than the middle of its paper, so they are in the
+## middle of what its printed band leaves.
+@export var notice_band: float = 4.0
 ## How much of the doorway, from its head, takes the press: its foot is behind what stands
 ## at the counter's end.
 @export var door_reach: float = 0.8
