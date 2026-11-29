@@ -108,13 +108,6 @@ static func set_words(words: Array[Control], base: int) -> void:
 		printed.update_minimum_size()
 
 
-## Sets words at the chosen size of base, or as far down as it takes for fits to say yes,
-## never under Standard (ADR 0034).
-static func fit_words(words: Array[Control], base: int, fits: Callable) -> void:
-	set_words(words, base)
-	shrink_words(words, base, fits)
-
-
 ## Sets words down from where they are, a pixel at a time together, as far as it takes for
 ## fits to say yes, and none under Standard.
 static func shrink_words(words: Array[Control], base: int, fits: Callable) -> void:

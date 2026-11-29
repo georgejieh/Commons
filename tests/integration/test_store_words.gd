@@ -193,7 +193,7 @@ func test_every_ground_reads_in_dark_ink_at_every_stage() -> void:
 			_check_ground(part_name, ScreenKit.INK, "%s stage %d" % [part_name, stage])
 		for part_name: String in [RoomParts.TAG_SPENT, RoomParts.LABEL_SPENT]:
 			_check_ground(part_name, BuyTicket.OFF_INK, "%s stage %d" % [part_name, stage])
-		var patch: float = _contrast(CouponBooklet.ground(), ScreenKit.INK)
+		var patch: float = _contrast(RoomKit.paper(), ScreenKit.INK)
 		assert_float(patch).override_failure_message("booklet %d" % stage).is_greater_equal(READS)
 
 
