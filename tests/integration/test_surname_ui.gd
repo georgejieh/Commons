@@ -111,6 +111,17 @@ func test_one_press_finishes_the_step_well_inside_thirty_seconds() -> void:
 	assert_bool(ProfileSeen.exists(Saves.profile_service())).is_false()
 
 
+## The page takes Enter from its first frame whatever was held as it opened: a text field
+## focused while an arrow or the stick is down would otherwise take Enter to begin editing.
+func test_enter_confirms_with_a_direction_held_as_the_page_opens() -> void:
+	Input.action_press("ui_left")
+	await _launch()
+	Input.action_release("ui_left")
+	assert_bool(_page().field().is_editing()).is_true()
+	await TestInput.tap_key(self, KEY_ENTER)
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.ARRIVAL)
+
+
 func test_typing_keeps_only_what_the_field_accepts() -> void:
 	await _launch()
 	var page: SurnameScreen = _page()
