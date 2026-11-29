@@ -18,6 +18,12 @@ const BRASS: float = 6.0
 const TAG_CLEAR: float = 12.0
 ## The least a thing in a cubbyhole stands at Standard, in pixels.
 const FILLS: float = 64.0
+## How far in from the rail's head plate's ends its rivets reach, and the least clear
+## between them and the words, in pixels.
+const RIVET: float = 16.0
+const RIVET_CLEAR: float = 8.0
+## The least gap before "None yet" on the head plate, plainly wider than a word space.
+const NONE_GAP: float = 14.0
 
 var _app: App
 var _was_size: Vector2i
@@ -290,3 +296,34 @@ func _printed(label: Label) -> Rect2:
 	}
 	var left: float = box.position.x + (box.size.x - wide) * shares[label.horizontal_alignment]
 	return Rect2(left, box.position.y, wide, box.size.y)
+
+
+## The rail's head plate keeps its words clear of its rivets, and "None yet" stands apart
+## from the heading, in both shops at every text size and both screen shapes.
+func test_the_rails_plate_keeps_its_words_off_its_rivets() -> void:
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = await _open(screen_id)
+				var strip: ReformStrip = store.reform_stall.strip
+				var where: String = "%s %s text %d" % [screen_id, screen_size, level]
+				var plate: Rect2 = (
+					(strip.heading.get_parent().get_parent() as Control).get_global_rect()
+				)
+				var head: Rect2 = _printed(strip.heading)
+				var none: Rect2 = _printed(strip.none_line)
+				var clear: float = minf(
+					head.position.x - plate.position.x, plate.end.x - none.end.x
+				)
+				(
+					assert_float(clear - RIVET)
+					. override_failure_message("%s: %s %s in %s" % [where, head, none, plate])
+					. is_greater_equal(RIVET_CLEAR)
+				)
+				(
+					assert_float(none.position.x - head.end.x)
+					. override_failure_message(where)
+					. is_greater_equal(NONE_GAP)
+				)

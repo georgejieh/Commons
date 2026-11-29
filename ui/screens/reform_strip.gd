@@ -22,10 +22,11 @@ const NAME_SIZE: int = 16
 const HEAD_SIZE: int = 16
 ## The room, in pixels, between slips across, and between one rail's slips and the next rail.
 const GAP: Vector2i = Vector2i(10, 4)
-## Inside the head's label, left, top, right and bottom.
-const PLATE: Vector4 = Vector4(18.0, 0.0, 18.0, 0.0)
-## Between the head and "None yet", in pixels.
-const HEAD_GAP: int = 8
+## Inside the head's label, left, top, right and bottom: the words stand 8 px clear of its
+## rivets.
+const PLATE: Vector4 = Vector4(24.0, 0.0, 24.0, 0.0)
+## Between the head and "None yet", in pixels: plainly more than a word space.
+const HEAD_GAP: int = 14
 ## How far the rail runs past its slips at each end, in pixels.
 const RAIL_END: float = 6.0
 
