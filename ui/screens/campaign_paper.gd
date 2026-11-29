@@ -48,6 +48,17 @@ static func leaflet(
 	)
 
 
+## A plain scrap for a line of writing: aged paper with its edges out of true.
+static func scrap(canvas: CanvasItem, rect: Rect2, worn: float) -> void:
+	var rng: RandomNumberGenerator = _rng(17)
+	var outline: PackedVector2Array = _worn_outline(rect, rng, worn)
+	canvas.draw_colored_polygon(outline, Color(paper(worn), 1.0))
+	_wear(canvas, rect, rng, worn * 0.5)
+	canvas.draw_polyline(
+		outline + PackedVector2Array([outline[0]]), Color(ScreenKit.PAPER_EDGE, 0.55), 1.2
+	)
+
+
 ## An empty place in a tray: a faint outline where a leaflet would lie, smudged.
 static func empty_place(canvas: CanvasItem, rect: Rect2, worn: float, which: int) -> void:
 	var rng: RandomNumberGenerator = _rng(which + 50)

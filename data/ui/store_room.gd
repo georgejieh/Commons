@@ -1,0 +1,141 @@
+class_name StoreRoom
+extends Resource
+## Where things are in the store's painted room (ADR 0044), how they stand in it and how
+## they answer the hand. What lies on the painting is in the painting's own pixels, as
+## tools/cut_store_parts.py crops it; everything else is in pixels of the 1920 px canvas.
+
+@export_group("Painting")
+## The least of the painting, from its top, that the mural takes: it never stretches.
+@export var mural_foot: float = 278.0
+## Where the plain wall ends over the wainscot: from here down nothing stretches.
+@export var wall_foot: float = 616.0
+## The counter's far edge, where its top meets the wainscot.
+@export var counter_back: float = 792.0
+## The counter's near edge, over its front.
+@export var counter_front: float = 856.0
+## Where the counter ends at its near edge, across.
+@export var counter_end: float = 1500.0
+## The doorway: its frame's outer left, the painting's right edge, its head and its sill.
+@export var doorway: Rect2 = Rect2(1484.0, 238.0, 148.0, 545.0)
+
+@export_group("Layout")
+## The least margin at the left and right.
+@export var side: float = 30.0
+## How far what hangs on the wall keeps from the doorway's frame.
+@export var door_gap: float = 6.0
+## How far up from the counter's near edge the things on it stand.
+@export var counter_foot: float = 4.0
+## Over the sign: the least, and what it has with room to spare.
+@export var top_gap: Vector2 = Vector2(6.0, 26.0)
+## Under the sign and the rail: the least, and the most.
+@export var header_gap: Vector2 = Vector2(6.0, 16.0)
+## Between the cubbyholes and the board's top: the least, and the most.
+@export var shelf_gap: Vector2 = Vector2(4.0, 16.0)
+## The heading row's pieces, apart.
+@export var header_split: float = 26.0
+## A thing standing in a cubbyhole: how tall it may be.
+@export var prop_height: float = 52.0
+## Inside a cubbyhole, left, top, right and bottom: clear of its boards.
+@export var cubby_inset: Vector4 = Vector4(14.0, 14.0, 14.0, 12.0)
+## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom.
+@export var rack_inset: Vector4 = Vector4(22.0, 14.0, 16.0, 14.0)
+## How far one cubbyhole overlaps the next: they share an upright.
+@export var cubby_share: float = 11.0
+## Between a thing in a cubbyhole and its label.
+@export var label_gap: float = 6.0
+## Inside a label, left, top, right and bottom.
+@export var label_inset: Vector4 = Vector4(13.0, 6.0, 13.0, 6.0)
+## Inside a price tag, left (past its eyelet), top, right and bottom.
+@export var tag_inset: Vector4 = Vector4(36.0, 9.0, 12.0, 9.0)
+## Inside a tag on a paper that stands on the counter, left, top, right and bottom.
+@export var small_tag_inset: Vector4 = Vector4(24.0, 2.0, 10.0, 2.0)
+## Inside a tag beside or under a card, left, top, right and bottom.
+@export var card_tag_inset: Vector4 = Vector4(28.0, 6.0, 10.0, 6.0)
+## Inside a scrap of paper a heading is lettered on, across and down.
+@export var scrap_inset: Vector2 = Vector2(10.0, 0.0)
+## Inside the sign's frame, left, top, right and bottom.
+@export var sign_inset: Vector4 = Vector4(44.0, 21.0, 44.0, 14.0)
+## How much of the big name's line is bare over its letters, and how much under them: the
+## sign closes up over both.
+@export var sign_trim: Vector2 = Vector2(18.0, 14.0)
+## Inside a frame, all round.
+@export var frame_inset: float = 24.0
+## Inside a clipboard's board, left, top, right and bottom.
+@export var clipboard_inset: Vector4 = Vector4(26.0, 21.0, 26.0, 22.0)
+## How tall a clipboard's clip is.
+@export var board_clip: float = 38.0
+## How high a clipboard's clip stands over its board, the least between two boards.
+@export var clip_rise: float = 24.0
+## Inside the cork board's frame, all round.
+@export var board_inset: float = 17.0
+## Inside the booklet's cover, left (past its rings), top, right and bottom.
+@export var booklet_inset: Vector4 = Vector4(34.0, 22.0, 16.0, 16.0)
+## Inside the calm patch on the booklet's cover, across and down.
+@export var patch_inset: Vector2 = Vector2(12.0, 2.0)
+## Inside the notice on the door, across and down.
+@export var notice_inset: Vector2 = Vector2(18.0, 20.0)
+## How much of the doorway, from its head, takes the press: its foot is behind what stands
+## at the counter's end.
+@export var door_reach: float = 0.83
+## How far down the door its notice hangs, as a share of the doorway.
+@export var notice_at: float = 0.42
+## The share of its painted width a half-open door is drawn at: the rest is turned away.
+@export var half_open_wide: float = 0.68
+## How tall a clip on the rail is.
+@export var clip_height: float = 26.0
+## How far under the rail's top its slips hang.
+@export var slip_drop: float = 18.0
+## How tall the rail is.
+@export var rail_height: float = 34.0
+## A drawing pin's width on the board.
+@export var pin_width: float = 19.0
+## The width of the nail's head the booklet hangs on.
+@export var nail_width: float = 27.0
+
+@export_group("Light and shade")
+## The colour of a shadow in the room.
+@export var shadow: Color = Color(0.07, 0.03, 0.02, 0.5)
+## How far down a hanging thing's shadow falls, and how much further as it tips.
+@export var hang_drop: Vector2 = Vector2(9.0, 7.0)
+## How soft a hanging thing's shadow is, and how much softer as it tips.
+@export var hang_soft: Vector2 = Vector2(10.0, 6.0)
+## How soft the shadow a standing thing makes at its foot is.
+@export var stand_soft: float = 8.0
+## What every piece on the page is multiplied by after dark, in the black market.
+@export var night: Color = Color(0.82, 0.8, 0.92)
+## The light from the door, clean, and at the worst of the wear.
+@export var daylight: Color = Color(1.0, 0.9, 0.66)
+## The same light once the village has spoiled.
+@export var spoiled_light: Color = Color(0.86, 0.36, 0.16)
+## The dark behind the curtain.
+@export var curtain_dark: Color = Color(0.04, 0.02, 0.05)
+## How strong the light on the floor is with the door half open, and wide open.
+@export var floor_light: Vector2 = Vector2(0.14, 0.42)
+
+@export_group("Answers")
+## How far a frame tips toward the hand, as a multiple of its size.
+@export var tip_scale: float = 1.02
+## Seconds it takes to tip.
+@export var tip_time: float = 0.16
+## How far a clipboard swings on its nail, in degrees.
+@export var swing: float = 1.6
+## How far a price tag swings on its string, in degrees.
+@export var tag_swing: float = 2.2
+## Seconds a swing takes to settle.
+@export var swing_time: float = 0.7
+## Seconds a curtain, a lid, a seal or the door takes to open.
+@export var open_time: float = 0.16
+## How far a thing gives as it changes, as a share of its height.
+@export var give: float = 0.08
+## Seconds of leaving through the door or the curtain.
+@export var leave_time: float = 0.45
+## How far the page is pushed into on the way out, as a multiple of its size.
+@export var leave_scale: float = 1.5
+## Seconds a torn coupon takes to fall.
+@export var leaf_time: float = 0.8
+## How far a torn coupon falls, across and down.
+@export var leaf_fall: Vector2 = Vector2(34.0, 150.0)
+## A torn coupon's size.
+@export var leaf_size: Vector2 = Vector2(58.0, 26.0)
+## How far a torn coupon turns as it falls, in degrees.
+@export var leaf_turn: float = 38.0

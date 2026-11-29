@@ -56,8 +56,8 @@ static func poster(canvas: CanvasItem, rect: Rect2, worn: float, which: int) -> 
 	)
 
 
-## A small pinned slip for the strip of Reforms in force: the same paper and band in
-## little, its pin at the left end.
+## A small slip for the rail of Reforms in force: the same paper and band in little, with
+## no pin of its own, since a clip holds it.
 static func tag(canvas: CanvasItem, rect: Rect2, worn: float, which: int) -> void:
 	if rect.size.x < SMALLEST or rect.size.y < SMALLEST:
 		return
@@ -70,7 +70,6 @@ static func tag(canvas: CanvasItem, rect: Rect2, worn: float, which: int) -> voi
 	for _spot: int in roundi(lerpf(3, 14, worn)):
 		var at: Vector2 = rect.position + Vector2(rng.randf(), rng.randf()) * rect.size
 		canvas.draw_circle(at, rng.randf_range(0.5, 1.3), speck)
-	_pin(canvas, Vector2(rect.position.x + 7.0, rect.get_center().y + 2.0), worn)
 	canvas.draw_polyline(
 		body + PackedVector2Array([body[0]]), Color(ScreenKit.PAPER_EDGE, 0.55), 1.1
 	)
