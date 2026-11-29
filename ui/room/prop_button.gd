@@ -24,6 +24,10 @@ var _label: RoomBox = RoomBox.new(RoomParts.LABEL, RoomShadow.Kind.NONE)
 var _label_off: RoomBox = RoomBox.new(RoomParts.LABEL_SPENT, RoomShadow.Kind.NONE)
 var _hovered: bool = false
 var _held: bool = false
+## Whether the label last drawn was the spent one.
+var _drawn_spent: bool = false
+## Whether the button was off when its state was last shown.
+var _shown_off: bool = false
 ## How far open the thing is shown, from 0 to 1.
 var _open: float = 0.0
 ## How tall the taller of the thing's two states is drawn, in pixels.
@@ -63,6 +67,13 @@ func _init(
 	button_up.connect(_on_held.bind(false))
 
 
+# The engine redraws the button when it goes off or on, but not what is drawn behind it, and
+# a thing that goes off while open must shut.
+func _draw() -> void:
+	if disabled != _shown_off:
+		_show_state()
+
+
 ## True while the thing shows its open state, or is on its way to it.
 func shows_open() -> bool:
 	if disabled or _rest == null:
@@ -77,9 +88,9 @@ func openness() -> float:
 	return _open
 
 
-## True while the label is the spent one, for tests.
+## True while the label drawn is the spent one, for tests.
 func shows_spent() -> bool:
-	return disabled
+	return _drawn_spent
 
 
 ## How tall the thing is drawn, in pixels, the taller of its two states; for tests.
@@ -171,6 +182,7 @@ func _on_held(on: bool) -> void:
 
 
 func _show_state() -> void:
+	_shown_off = disabled
 	var to: float = 1.0 if shows_open() else 0.0
 	_behind.queue_redraw()
 	if UiMotion.reduced():
@@ -194,6 +206,7 @@ func _draw_behind() -> void:
 		_cubby.draw(to, Rect2(Vector2.ZERO, size))
 		boards = room.cubby_inset
 	var plate: Rect2 = _plate()
+	_drawn_spent = disabled
 	(_label_off if disabled else _label).draw(to, plate)
 	if _rest != null:
 		_draw_thing(to, Vector2(boards.x, size.y - boards.w))
