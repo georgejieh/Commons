@@ -80,6 +80,24 @@ static func place(
 	return best
 
 
+## The rectangles on the screen of the text shown under root but outside row and own: what
+## a slip that explains a piece of row keeps off.
+static func texts_beyond(row: Node, root: Node, own: Node) -> Array[Rect2]:
+	var boxes: Array[Rect2] = []
+	for node: Node in root.find_children("*", "Control", true, false):
+		if not (node is Label or node is RichTextLabel):
+			continue
+		var text: Control = node as Control
+		if row.is_ancestor_of(text) or own.is_ancestor_of(text):
+			continue
+		if not text.is_visible_in_tree():
+			continue
+		var box: Rect2 = shown_rect(text)
+		if box.has_area():
+			boxes.append(box)
+	return boxes
+
+
 ## Spot moved the least to put size inside screen, its top-left kept on when too big.
 static func inside(spot: Vector2, size: Vector2, screen: Rect2) -> Vector2:
 	return Vector2(
