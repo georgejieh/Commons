@@ -2,6 +2,8 @@
 
 The rules every image in `art/` follows. The direction is [ADR 0015](../docs/adr/0015-art-direction.md): Mao-era propaganda posters, distorted by cosmic horror until no real nation can be named. The look changes over a profile through ten hidden corruption stages ([ADR 0018](../docs/adr/0018-escalating-corruption.md)), so most key assets exist in several stage versions. The interface itself stays plain ink and paper (`design/UI_LANGUAGE.md`).
 
+Amended 2026-11-28 ([ADR 0044](../docs/adr/0044-the-store-is-a-room.md)): the state store and the black market are built as a painted room, and every control there is a thing in it. A page built that way keeps ADR 0044's five rules; every other page stays ink and paper.
+
 ## Palette
 
 [`palette.json`](palette.json) lists 27 colors as hex values. Eight have named UI roles, and nineteen are poster print inks sampled from the approved art. The cleanup script (`tools/art_cleanup.py`) quantizes every finished image to this palette, so assets from different generations still read as one print run. A color with a UI role keeps that one meaning everywhere:
