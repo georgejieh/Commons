@@ -33,11 +33,6 @@ func _init(chip_rank: int, chip_label: String) -> void:
 	mouse_exited.connect(queue_redraw)
 
 
-## The rank as the chip prints it, which the slip names.
-func label() -> String:
-	return _label
-
-
 func _draw() -> void:
 	var lifted: bool = has_focus() or is_hovered()
 	var rect: Rect2 = Rect2(Vector2(0, -LIFT if lifted else 0.0), size)

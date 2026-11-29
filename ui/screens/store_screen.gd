@@ -91,7 +91,6 @@ func open(app: App) -> void:
 	_column.add_child(_shelf_row())
 	_column.add_child(_counter_row())
 	add_child(cadres.seal)
-	cadres.picker.slip = slip
 	add_child(cadres.picker)
 	add_child(slip)
 	add_child(deck)
