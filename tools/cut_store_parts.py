@@ -12,9 +12,13 @@ For each part:
    left. Only pixels within reach of the key are touched, so a faded rose stays.
 3. Copy or calm a patch, where the part says so: a nine-slice middle that must not hold a
    clip, or a ground a price is printed on, which stays quiet however worn the part is.
-4. Trim both versions to the one box that holds either, so a part keeps its place, and its
+4. Warm what the key has bled into the dark of a part, unless the part is meant to hold a
+   rose (`rose`): where red and blue run together over green, and where a dark maroon has
+   blue beside its green, both come down to what the browns round it have. A thing of wire
+   (`iron`) has its ink brought to near black too.
+5. Trim both versions to the one box that holds either, so a part keeps its place, and its
    nine-slice margins, from stage to stage, with CLEAR pixels of clear edge.
-5. Scale to the size it is drawn at, and save. A part with `edge` also gets a white ring
+6. Scale to the size it is drawn at, and save. A part with `edge` also gets a white ring
    round its shape, `<part>_edge`, which the game inks gold round what has the focus.
 
 The output is deterministic: the same sheets always give byte-identical files.
@@ -41,6 +45,23 @@ KEY_FULL = 190
 KEY_NONE = 60
 # How far from a pixel of key a pixel may lie and still hold some of it, in sheet pixels.
 KEY_REACH = 3
+# A pixel this magenta or more, with no rose meant, holds some of the key's bleed.
+BLED = 3
+# What blue comes down to where the key has bled, as a share of green, and how much of the
+# red over green goes with it.
+WARM_BLUE, WARM_RED = 0.9, 0.5
+# A dark maroon: not brighter than this, and this many times as red as green. Past it is
+# red paint, and short of it grey iron.
+MAROON_LUMA = 135
+MAROON = (1.25, 2.4)
+# The blue and the red a brown of its green has at the most, as shares of green.
+BROWN_BLUE, BROWN_RED = 0.62, 1.6
+# Over how much more blue than a brown's, as a share of green, the whole of it is taken.
+BROWN_FADE = 0.2
+# A pixel no channel of which reaches this is ink, and ink is warm: this much redder than
+# its green at the most, and this share as blue.
+INK = 72
+INK_RED, INK_BLUE = 12, 0.8
 # An edge pixel is left no more magenta than this once the key is taken out of it.
 SPILL_LEFT = 24
 # A pixel fainter than this is dropped.
@@ -111,6 +132,34 @@ def _despilled(pixel: RGBA) -> RGBA:
     return max(red - over, 0), green, max(blue - over, 0), alpha
 
 
+def warmed(pixel: RGBA) -> RGBA:
+    """A pixel with the key's bleed out of it: a brown where it leant magenta or mauve."""
+    red, green, blue, alpha = pixel
+    over = magenta(red, green, blue)
+    if over > BLED:
+        red, blue = max(round(red - over * WARM_RED), green), round(green * WARM_BLUE)
+    if is_maroon(red, green, blue):
+        # As far as blue stands over a brown's, so a red with none of it is left as it is.
+        bled = min(max((blue / green - BROWN_BLUE) / BROWN_FADE, 0.0), 1.0)
+        red = round(red + (min(red, green * BROWN_RED) - red) * bled)
+        blue = min(blue, round(green * BROWN_BLUE))
+    return red, green, blue, alpha
+
+
+def iron(pixel: RGBA) -> RGBA:
+    """A pixel of a thing of wire, whose ink is nearly black and holds no wine."""
+    red, green, blue, alpha = pixel
+    if max(red, green, blue) >= INK:
+        return pixel
+    return min(red, green + INK_RED), green, min(blue, round(green * INK_BLUE)), alpha
+
+
+def is_maroon(red: int, green: int, blue: int) -> bool:
+    """True for a dark dull red, which reads as mauve when blue stands beside its green."""
+    dark = 0.299 * red + 0.587 * green + 0.114 * blue <= MAROON_LUMA
+    return dark and green * MAROON[0] < red < green * MAROON[1]
+
+
 def copy_patch(image: Image.Image, source: tuple[int, int], target: Box) -> None:
     """Paints target over with the patch of its size whose corner is at source."""
     left, top, right, bottom = target
@@ -169,7 +218,12 @@ def cut(sheets: list[Image.Image], spec: dict[str, Any]) -> list[Image.Image]:
     box = held.getbbox()
     if box is None:
         raise ValueError("a part's box holds nothing but the key")
-    return [_sized(piece.crop(box), spec["scale"]) for piece in pieces]
+    sized = [_sized(piece.crop(box), spec["scale"]) for piece in pieces]
+    if not spec.get("rose", False):
+        for piece in sized:
+            out = [warmed(pixel) for pixel in piece.getdata()]
+            piece.putdata([iron(pixel) for pixel in out] if spec.get("iron", False) else out)
+    return sized
 
 
 def _sized(piece: Image.Image, scale: float) -> Image.Image:

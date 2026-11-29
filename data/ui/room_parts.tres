@@ -129,6 +129,11 @@ path = "res://data/ui/atlas/store/ui_store_rack.tres"
 slice = Vector4(40, 0, 40, 0)
 by_height = true
 
+[sub_resource type="Resource" id="rack_edge"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/store/ui_store_rack_edge.tres"
+bleed = Vector4(5, 5, 5, 5)
+
 [sub_resource type="Resource" id="rail"]
 script = ExtResource("2")
 path = "res://data/ui/atlas/store/ui_store_rail.tres"
@@ -193,6 +198,7 @@ parts = Dictionary[String, ExtResource("2")]({
 "pad_lifted_edge": SubResource("pad_lifted_edge"),
 "pin": SubResource("pin"),
 "rack": SubResource("rack"),
+"rack_edge": SubResource("rack_edge"),
 "rail": SubResource("rail"),
 "sign": SubResource("sign"),
 "stand": SubResource("stand"),

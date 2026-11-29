@@ -68,7 +68,7 @@
 		},
 		{
 			"model": "tools/cut_store_parts.py",
-			"count": 8
+			"count": 10
 		},
 		{
 			"model": "tools/pack_atlas.py",

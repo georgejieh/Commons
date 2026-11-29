@@ -42,8 +42,10 @@
     },
     "bell": {"sheet": "b", "box": [56, 226, 310, 452], "scale": 0.36, "edge": true},
     "bell_pressed": {"sheet": "b", "box": [382, 226, 632, 452], "scale": 0.36},
-    "curtain": {"sheet": "b", "box": [694, 238, 1058, 452], "scale": 0.36},
-    "curtain_open": {"sheet": "b", "box": [1126, 238, 1502, 452], "scale": 0.36, "edge": true},
+    "curtain": {"sheet": "b", "box": [694, 238, 1058, 452], "scale": 0.36, "rose": true},
+    "curtain_open": {
+      "sheet": "b", "box": [1126, 238, 1502, 452], "scale": 0.36, "edge": true, "rose": true
+    },
     "box": {"sheet": "b", "box": [32, 546, 336, 726], "scale": 0.36},
     "box_open": {"sheet": "b", "box": [404, 488, 676, 734], "scale": 0.36, "edge": true},
     "pad": {"sheet": "b", "box": [758, 522, 1056, 730], "scale": 0.36},
@@ -55,8 +57,8 @@
     },
     "clip": {"sheet": "b", "box": [272, 800, 464, 960], "scale": 0.3},
     "pin": {"sheet": "b", "box": [500, 820, 602, 876], "scale": 0.24},
-    "rack": {"sheet": "b", "box": [630, 830, 922, 960], "scale": 0.55},
-    "stand": {"sheet": "b", "box": [954, 800, 1210, 978], "scale": 0.9},
+    "rack": {"sheet": "b", "box": [630, 830, 922, 960], "scale": 0.55, "edge": true},
+    "stand": {"sheet": "b", "box": [954, 800, 1210, 978], "scale": 0.9, "iron": true},
     "easel": {"sheet": "b", "box": [1242, 796, 1512, 984], "scale": 0.9},
     "door_half": {"sheet": "c", "box": [164, 24, 456, 994], "scale": 0.68},
     "door_wide": {"sheet": "c", "box": [684, 24, 812, 994], "scale": 0.68},
