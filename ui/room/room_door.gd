@@ -33,6 +33,8 @@ var _open: float = 0.0
 ## The doorway and the notice, in this button's own pixels.
 var _doorway: Rect2
 var _notice: Rect2
+## The words keep to the notice, inside its border: one box for every state.
+var _margins: StyleBoxEmpty = StyleBoxEmpty.new()
 
 
 ## The door with words on its notice; shut at rest, and only half open in answer, when
@@ -44,6 +46,8 @@ func _init(words: String, shut: bool) -> void:
 	_opened = RoomParts.DOOR_HALF if shut else RoomParts.DOOR_WIDE
 	RoomKit.dark_words(self)
 	autowrap_mode = TextServer.AUTOWRAP_WORD
+	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
+		add_theme_stylebox_override(state, _margins)
 	leaf_layer.draw.connect(_draw_leaf)
 	notice_layer.draw.connect(_draw_notice)
 	# In the order they are drawn: the notice, with its words, over the leaf and its edge.
@@ -67,8 +71,7 @@ func stand(screen: Vector2, from: Vector2) -> void:
 	var whole: Rect2 = reached.merge(notice)
 	_doorway = Rect2(doorway.position - whole.position, doorway.size)
 	_notice = Rect2(notice.position - whole.position, notice.size)
-	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
-		add_theme_stylebox_override(state, _margins(whole.size))
+	_take_margins(whole.size)
 	position = whole.position - from
 	size = whole.size
 	_redraw()
@@ -119,15 +122,16 @@ func _notice_in(doorway: Rect2, screen: Vector2) -> Rect2:
 	return Rect2((middle - extent / 2.0).floor(), extent)
 
 
-## The words keep to the notice, inside its border.
-func _margins(whole: Vector2) -> StyleBoxEmpty:
+## Keeps the words to the notice, inside its border, for a door of size whole.
+func _take_margins(whole: Vector2) -> void:
 	var inset: Vector2 = RoomKit.ROOM.notice_inset
-	var made: StyleBoxEmpty = StyleBoxEmpty.new()
-	made.content_margin_left = _notice.position.x + inset.x
-	made.content_margin_top = _notice.position.y + inset.y
-	made.content_margin_right = whole.x - _notice.end.x + inset.x
-	made.content_margin_bottom = whole.y - _notice.end.y + inset.y
-	return made
+	# One change of the theme for the four margins, not one for each.
+	begin_bulk_theme_override()
+	_margins.content_margin_left = _notice.position.x + inset.x
+	_margins.content_margin_top = _notice.position.y + inset.y
+	_margins.content_margin_right = whole.x - _notice.end.x + inset.x
+	_margins.content_margin_bottom = whole.y - _notice.end.y + inset.y
+	end_bulk_theme_override()
 
 
 func _on_hover(on: bool) -> void:

@@ -34,6 +34,9 @@ var _open: float = 0.0
 var _thing_tall: float = RoomKit.ROOM.prop_height.x
 ## What is drawn behind the words.
 var _behind: Control = Control.new()
+## The room the words stand in, as margins, one box for every state: the cubbyhole's
+## boards, the thing, the label's own border.
+var _margins: StyleBoxEmpty = StyleBoxEmpty.new()
 
 
 ## The thing is shown at rest and opened, both parts' names; an empty name is a label with
@@ -51,6 +54,8 @@ func _init(
 		_ring = RoomKit.art((rest if opens == Opens.ON_PRESS else opened) + RoomParts.EDGE)
 	if cubby:
 		_cubby = RoomBox.new(RoomParts.CUBBY, RoomShadow.Kind.NONE)
+	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
+		add_theme_stylebox_override(state, _margins)
 	_take_margins()
 	RoomKit.dark_words(self)
 	BuyTicket.readable(self)
@@ -127,9 +132,15 @@ func words_clear() -> float:
 
 
 func _take_margins() -> void:
-	var margins: StyleBoxEmpty = _margins()
-	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
-		add_theme_stylebox_override(state, margins)
+	var room: StoreRoom = RoomKit.ROOM
+	var boards: Vector4 = room.cubby_inset if _cubby != null else Vector4.ZERO
+	# One change of the theme for the four margins, not one for each.
+	begin_bulk_theme_override()
+	_margins.content_margin_left = boards.x + _thing_wide() + room.label_inset.x
+	_margins.content_margin_top = boards.y + room.label_inset.y
+	_margins.content_margin_right = boards.z + room.label_inset.z
+	_margins.content_margin_bottom = boards.w + room.label_inset.w
+	end_bulk_theme_override()
 
 
 ## The label, in this button's own pixels.
@@ -142,19 +153,6 @@ func _plate() -> Rect2:
 	var left: float = boards.x + _thing_wide()
 	var top: float = boards.y + maxf((inside - tall) / 2.0, 0.0)
 	return Rect2(left, top, size.x - boards.z - left, minf(tall, inside))
-
-
-## The room the words stand in, as margins: the cubbyhole's boards, the thing, the label's
-## own border.
-func _margins() -> StyleBoxEmpty:
-	var room: StoreRoom = RoomKit.ROOM
-	var made: StyleBoxEmpty = StyleBoxEmpty.new()
-	var boards: Vector4 = room.cubby_inset if _cubby != null else Vector4.ZERO
-	made.content_margin_left = boards.x + _thing_wide() + room.label_inset.x
-	made.content_margin_top = boards.y + room.label_inset.y
-	made.content_margin_right = boards.z + room.label_inset.z
-	made.content_margin_bottom = boards.w + room.label_inset.w
-	return made
 
 
 ## The scale the thing is drawn at: the taller of its two states fills its height.
