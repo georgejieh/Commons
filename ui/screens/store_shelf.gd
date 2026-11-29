@@ -56,6 +56,7 @@ func add_stalls(desk: PropButton, cards: HBoxContainer) -> void:
 	var hole: PanelContainer = RoomKit.panel(
 		RoomParts.CUBBY, RoomShadow.Kind.NONE, RoomKit.ROOM.rack_inset
 	)
+	hole.add_to_group(SlipPlacer.KEEP_CLEAR)
 	hole.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	cards.visibility_changed.connect(func() -> void: hole.visible = cards.visible)

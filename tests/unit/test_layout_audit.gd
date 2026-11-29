@@ -102,9 +102,10 @@ func test_a_slip_over_the_row_it_explains_is_by_design_but_over_another_is_found
 	assert_str(await _found()).contains('COVERED "audit-another page')
 
 
-## A stall's one offer stands in a holder of its own: the row is the holders' row.
-func test_a_piece_alone_in_its_holder_stands_in_the_holders_row() -> void:
+## A stall's one offer stands in a holder of its own: the slip says which row it is in.
+func test_a_slip_in_a_low_row_may_lie_over_that_row() -> void:
 	var offers: HBoxContainer = HBoxContainer.new()
+	offers.add_to_group(SlipPlacer.LOW_ROW)
 	_page.add_child(offers)
 	offers.position = Vector2(600, 600)
 	var held: Array[PanelContainer] = []

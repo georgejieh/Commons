@@ -36,6 +36,9 @@ const SIDE_STEP: float = 1.0e5
 const BUTTON_CLEAR: float = 4.0
 ## The group of controls a slip keeps off as it keeps off buttons.
 const KEEP_CLEAR: StringName = &"slip_keep_clear"
+## The group of a row at the screen's foot, whose pieces' slips are wide and low so they
+## stand in it, over its other pieces and not over the row above it.
+const LOW_ROW: StringName = &"slip_low_row"
 
 
 ## The top-left corner for a slip of size beside keep, gap away from it on side first

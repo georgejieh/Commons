@@ -217,9 +217,8 @@ func _is_sheet(box: Rect2) -> bool:
 
 
 ## A slip that explains a piece, and says which through anchor(), stands beside it and
-## may lie over the row the piece stands in: the cards beside the one it explains. A piece
-## that shows alone in its own holder, as a stall's one offer does, stands in the holder's
-## row.
+## may lie over the row the piece stands in: the cards beside the one it explains. A slip
+## that names its row, as one in a row at the screen's foot does, may lie over that.
 static func _follows_row(sheet: Control, control: Control) -> bool:
 	if not sheet.has_method("anchor"):
 		return false
@@ -228,19 +227,11 @@ static func _follows_row(sheet: Control, control: Control) -> bool:
 		return false
 	var piece: Control = found
 	var row: Node = piece.get_parent()
-	while row is Container and _shown_in(row) == 1 and row.get_parent() is Container:
-		row = row.get_parent()
+	if sheet.has_method("row"):
+		var named: Variant = sheet.call("row")
+		if named is Node:
+			row = named
 	return row != null and row.is_ancestor_of(control)
-
-
-## How many pieces a holder shows and lays out.
-static func _shown_in(holder: Node) -> int:
-	var shown: int = 0
-	for child: Node in holder.get_children():
-		var control: Control = child as Control
-		if control != null and control.visible and not control.top_level:
-			shown += 1
-	return shown
 
 
 ## A slip opened from a word, which names that text as its source, stands by the word and,

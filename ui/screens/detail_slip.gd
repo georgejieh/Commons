@@ -6,7 +6,8 @@ extends PanelContainer
 ## stands right beside that piece, above or below it first, as SlipPlacer places every
 ## slip: never over the piece or its button, kept on screen. While quiet says so,
 ## as it does through the arrival, whose slip is the only explanation on screen, it
-## stays closed.
+## stays closed. For a piece in a row at the screen's foot (SlipPlacer.LOW_ROW) it is wide
+## and low, so it stands in that row.
 
 ## The gap between the slip and the piece it explains, in pixels.
 const GAP: float = 10.0
@@ -14,6 +15,9 @@ const GAP: float = 10.0
 const MARGIN: float = 16.0
 ## The padding inside the slip's paper, in pixels.
 const PADDING: int = 20
+## The width of what is written on a low slip at Standard, in pixels: it grows with the
+## text, so a larger size makes the slip longer and not taller.
+const LOW_WIDTH: float = 800.0
 ## Marks a piece whose leaving the tree already hides the slip.
 const WATCHED: StringName = &"detail_slip_watched"
 
@@ -25,6 +29,8 @@ var within: Node = null
 var _anchor: Control = null
 var _above: bool = true
 var _rule: String = ""
+## The row at the screen's foot the piece stands in, or null.
+var _row: Node = null
 
 
 func _init() -> void:
@@ -45,7 +51,9 @@ func show_for(piece: Control, title: String, rule: String, above: bool = true) -
 	_above = above
 	_rule = rule
 	ScreenKit.clear(self)
-	var content: Control = Keywords.slip(rule, title)
+	_row = _low_row(piece)
+	var wide: float = Keywords.SLIP_WIDTH if _row == null else LOW_WIDTH * TextSize.factor()
+	var content: Control = Keywords.slip(rule, title, wide)
 	add_child(content)
 	# It only explains: a click goes through it to whatever lies under.
 	for node: Node in [content] + content.find_children("*", "Control", true, false):
@@ -87,9 +95,23 @@ func anchor() -> Control:
 	return _anchor
 
 
+## The row at the screen's foot the slip stands in, which it may lie over, or null, for
+## the walks' layout audit.
+func row() -> Node:
+	return _row
+
+
 ## The rules the slip shows now, or "" while it is hidden, for tests.
 func shown_rule() -> String:
 	return _rule if visible else ""
+
+
+## The row at the screen's foot that piece stands in, or null.
+static func _low_row(piece: Control) -> Node:
+	var node: Node = piece
+	while node != null and not node.is_in_group(SlipPlacer.LOW_ROW):
+		node = node.get_parent()
+	return node
 
 
 func _place() -> void:

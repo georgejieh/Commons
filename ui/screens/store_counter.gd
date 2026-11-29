@@ -25,6 +25,7 @@ var shelf: MarginContainer = MarginContainer.new()
 
 ## Stands board with tray on the cork, and offers at the right.
 func _init(board: NoticeBoard, tray: CampaignTray, offers: Array[Control]) -> void:
+	add_to_group(SlipPlacer.LOW_ROW)
 	add_theme_constant_override("separation", SPLIT)
 	var held: VBoxContainer = VBoxContainer.new()
 	held.add_theme_constant_override("separation", HEAD_GAP)
