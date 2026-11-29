@@ -70,19 +70,29 @@ func add_upgrades(goods: MarketGoods) -> void:
 	goods.shown.connect(fit)
 
 
-## Sets the labels at the chosen text size, or as far down as it takes for the row to
-## stand between the wall's end and the doorway, never under Standard.
+## Sets the labels at the chosen text size, then the deck cards' price tags, or as far down
+## as it takes for the row to stand between the wall's end and the doorway, never under
+## Standard.
 func fit() -> void:
 	if size.x <= 0.0:
 		return
-	TextSize.fit(PropButton.WORDS_SIZE, PropButton.WORDS_SIZE, _fits)
+	var labels: Array[Button] = []
+	var tags: Array[Button] = []
+	for button: Node in row.find_children("*", "Button", true, false):
+		(labels if button is PropButton else tags).append(button as Button)
+	_set_type(tags, TextSize.px(CounterPanel.BUY_SIZE))
+	TextSize.fit(PropButton.WORDS_SIZE, PropButton.WORDS_SIZE, _fits.bind(labels))
+	TextSize.fit(CounterPanel.BUY_SIZE, CounterPanel.BUY_SIZE, _fits.bind(tags))
 
 
-func _fits(px: int) -> bool:
-	for label: Node in row.find_children("*", "Button", true, false):
-		if label is PropButton:
-			(label as PropButton).set_words_px(px)
+func _fits(px: int, buttons: Array[Button]) -> bool:
+	_set_type(buttons, px)
 	return row.get_combined_minimum_size().x <= size.x
+
+
+func _set_type(buttons: Array[Button], px: int) -> void:
+	for button: Button in buttons:
+		button.add_theme_font_size_override("font_size", px)
 
 
 func _add(control: PropButton) -> void:

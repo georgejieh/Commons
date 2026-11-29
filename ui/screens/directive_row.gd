@@ -83,6 +83,17 @@ func seal() -> InkSeal:
 	return _seal
 
 
+## Keeps the documents in the room column leaves over the shelf, from gap past the Cadres
+## in beside to the doorway.
+func fit_beside(beside: Control, gap: float, column: RoomColumn) -> void:
+	var room: StoreRoom = RoomKit.ROOM
+	var fit: Callable = func(tall: float) -> void:
+		var wall: float = RoomBackdrop.doorway(column.size).position.x - room.door_gap
+		var taken: float = room.side + beside.get_combined_minimum_size().x + gap
+		fit_into(Vector2(wall - taken, tall - room.clip_rise))
+	column.shelf_room_changed.connect(fit)
+
+
 ## Sets the documents down as far as it takes to stand in room, across and down: the Rate
 ## lines first, then the price tags, then the names, none ever under its Standard size (ADR
 ## 0034, rule 5).

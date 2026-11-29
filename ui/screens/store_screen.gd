@@ -132,6 +132,15 @@ func tutorial_avoid() -> Array[Rect2]:
 	return [shelf.row.get_global_rect(), shelf.door.notice_on_screen()]
 
 
+## Where the arrival's way on stands here: on the counter, between the board and what is
+## for sale.
+func tutorial_begin(extent: Vector2) -> Vector2:
+	var left: float = _blocks["board"].get_global_rect().end.x
+	var right: float = _blocks["shelf"].get_global_rect().position.x
+	var foot: float = _blocks["board"].get_global_rect().end.y
+	return Vector2((left + right - extent.x) / 2.0, foot - extent.y)
+
+
 ## True while any purchase, issue or enactment is being acted out, a rank is asked, or the
 ## page is being left.
 func is_issuing() -> bool:
@@ -173,7 +182,6 @@ func _build_room() -> void:
 		_column.modulate = RoomKit.ROOM.night
 	add_child(_column)
 	_column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_column.shelf_room_changed.connect(_fit_side)
 
 
 ## The stalls every shop has, each reporting back to the page.
@@ -226,6 +234,7 @@ func _main_row() -> Control:
 		directives.setup(_shop)
 		directives.spent.connect(_on_spent)
 		directives.settled.connect(refresh)
+		directives.fit_beside(cadres.row, MAIN_GAP, _column)
 		side = directives
 	# What hangs on the wall keeps room over it for its clip.
 	var hung: MarginContainer = MarginContainer.new()
@@ -270,15 +279,6 @@ func _counter_row() -> Control:
 ## The offers "On the counter": the Campaign's, the Reform's and the envelope's.
 func _offers() -> Array[Control]:
 	return [campaign_stall.offers, reform_stall.offers, envelope_stall.offers]
-
-
-## The Directives stand in the room between the Cadres, the doorway and the shelf.
-func _fit_side(tall: float) -> void:
-	if directives == null:
-		return
-	var wall: float = RoomBackdrop.doorway(size).position.x - RoomKit.ROOM.door_gap
-	var taken: float = RoomKit.ROOM.side + cadres.row.get_combined_minimum_size().x + MAIN_GAP
-	directives.fit_into(Vector2(wall - taken, tall - RoomKit.ROOM.clip_rise))
 
 
 ## A Cadre's purchase is over: the page shows the run, and the card's place on the board

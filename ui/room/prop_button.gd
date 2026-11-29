@@ -36,6 +36,8 @@ func _init(
 	rest: String = "", opened: String = "", opens: Opens = Opens.ON_HOVER, cubby: bool = true
 ) -> void:
 	theme_type_variation = CommonsTheme.GHOST
+	# A slip over the row stands beside its piece, and not over these words.
+	add_to_group(SlipPlacer.KEEP_CLEAR)
 	_opens = opens
 	if not rest.is_empty():
 		_rest = RoomKit.art(rest)
@@ -77,11 +79,6 @@ func openness() -> float:
 ## True while the label is the spent one, for tests.
 func shows_spent() -> bool:
 	return disabled
-
-
-## Sets the words at a size in pixels, for a row that fits its labels down (ADR 0034).
-func set_words_px(px: int) -> void:
-	add_theme_font_size_override("font_size", px)
 
 
 ## The room the words stand in, as margins: the cubbyhole's boards, the thing, the label's
