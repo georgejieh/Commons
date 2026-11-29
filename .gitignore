@@ -65,3 +65,7 @@ butler_creds
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Impeccable design hook: the shared config is kept, its cache and local overrides are not.
+/.impeccable/hook.cache.json
+/.impeccable/config.local.json
