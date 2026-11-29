@@ -120,10 +120,10 @@ func test_the_rail_stays_where_it_is_whatever_hangs_from_it() -> void:
 		Settings.set_value(TextSize.SETTING, level)
 		for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
 			var where: String = "%s text %d" % [screen_id, level]
-			_hold([], false)
+			_hold([])
 			var bare: StoreScreen = await _open(screen_id)
 			var first: Rect2 = bare.reform_stall.strip.get_global_rect()
-			_hold(REFORMS, true)
+			_hold(REFORMS)
 			var full: StoreScreen = await _open(screen_id)
 			var second: Rect2 = full.reform_stall.strip.get_global_rect()
 			assert_float(second.position.y).override_failure_message(where).is_equal_approx(
@@ -134,10 +134,9 @@ func test_the_rail_stays_where_it_is_whatever_hangs_from_it() -> void:
 			assert_float(end).override_failure_message(where + " booklet").is_greater(booklet.end.x)
 
 
-func _hold(reforms: Array[String], rationed: bool) -> void:
+func _hold(reforms: Array[String]) -> void:
 	var state: RunState = _app.controller.run_loop().state
 	state.reforms.assign(reforms)
-	state.rationed = rationed
 	_app.controller.reseal_book()
 
 

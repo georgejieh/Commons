@@ -98,7 +98,9 @@ func _staged() -> void:
 	loop.state.inventory.consumables.assign(CAMPAIGNS)
 	loop.state.rationed = true
 	loop.state.coupons = COUPONS
-	loop.visit.shop.stock_with(loop.visit.shop.stock(), DIRECTIVES)
+	# As many Cadres as rationing leaves, its note hanging in the place of the rest.
+	var cut: Array[String] = loop.visit.shop.stock().slice(0, loop.visit.shop.slot_count())
+	loop.visit.shop.stock_with(cut, DIRECTIVES)
 	await _show("store_room_full")
 	loop.state.reforms.clear()
 	loop.state.inventory.cadres.clear()
