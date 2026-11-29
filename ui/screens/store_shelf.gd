@@ -27,7 +27,7 @@ func _init(market: bool) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	door = RoomDoor.new(tr("market.back" if market else "store.leave"), market)
 	add_child(door)
-	row.add_theme_constant_override("separation", roundi(-RoomKit.ROOM.cubby_share))
+	row.add_theme_constant_override("separation", 0)
 	add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.minimum_size_changed.connect(_on_need_changed)

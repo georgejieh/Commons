@@ -102,6 +102,29 @@ func test_a_slip_over_the_row_it_explains_is_by_design_but_over_another_is_found
 	assert_str(await _found()).contains('COVERED "audit-another page')
 
 
+## A stall's one offer stands in a holder of its own: the row is the holders' row.
+func test_a_piece_alone_in_its_holder_stands_in_the_holders_row() -> void:
+	var offers: HBoxContainer = HBoxContainer.new()
+	_page.add_child(offers)
+	offers.position = Vector2(600, 600)
+	var held: Array[PanelContainer] = []
+	for words: String in ["audit-explained offer", "audit-offer beside it"]:
+		var holder: HBoxContainer = HBoxContainer.new()
+		offers.add_child(holder)
+		var panel: PanelContainer = PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", StyleBoxFlat.new())
+		panel.custom_minimum_size = Vector2(240, 120)
+		holder.add_child(panel)
+		_label(words, Vector2.ZERO, panel)
+		held.append(panel)
+	var slip: DetailSlip = DetailSlip.new()
+	_page.add_child(slip)
+	slip.show_for(held[0], "slip title", "slip rule")
+	await await_idle_frame()
+	slip.global_position = held[1].global_position + Vector2(120.0, -10.0)
+	assert_str(await _found()).is_empty()
+
+
 func test_cards_of_one_fan_are_by_design_but_another_paper_over_a_card_is_found() -> void:
 	var kind: GDScript = GDScript.new()
 	kind.source_code = "extends Control\n"

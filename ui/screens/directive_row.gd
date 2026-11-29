@@ -125,12 +125,7 @@ func show_offers() -> void:
 
 
 func _document(slot: int, directive_id: String) -> Control:
-	var board: RoomBox = RoomBox.new(
-		RoomParts.CLIPBOARD, RoomShadow.Kind.HANGS, RoomKit.ROOM.clipboard_inset
-	)
-	board.clipped = true
-	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", board)
+	var panel: PanelContainer = RoomKit.clipboard()
 	panel.custom_minimum_size = Vector2(WIDTH, 0)
 	var sheet: VBoxContainer = VBoxContainer.new()
 	sheet.add_theme_constant_override("separation", 6)

@@ -27,6 +27,17 @@ static func panel(part_name: String, shade: RoomShadow.Kind, inset: Vector4) -> 
 	return made
 
 
+## A clipboard that hangs on the wall, its clip over its board, for a paper of its own.
+static func clipboard() -> PanelContainer:
+	var made: PanelContainer = PanelContainer.new()
+	var board: RoomBox = RoomBox.new(
+		RoomParts.CLIPBOARD, RoomShadow.Kind.HANGS, ROOM.clipboard_inset
+	)
+	board.clipped = true
+	made.add_theme_stylebox_override("panel", board)
+	return made
+
+
 ## An inset the same at every side.
 static func even(inset: float) -> Vector4:
 	return Vector4(inset, inset, inset, inset)
@@ -79,6 +90,15 @@ static func pin(to: RID, at: Vector2, wide: float = ROOM.pin_width) -> void:
 	var extent: Vector2 = Vector2(wide, 0.0)
 	extent.y = extent.x * head.get_height() / head.get_width()
 	head.draw_rect(to, Rect2(at - extent / 2.0, extent), false)
+
+
+## A face with the bare top and foot of its line left out, in pixels, for a big word that
+## stands close under another line or over an edge.
+static func trimmed(face: FontVariation, bare: Vector2i) -> FontVariation:
+	var made: FontVariation = face.duplicate()
+	made.spacing_top = -bare.x
+	made.spacing_bottom = -bare.y
+	return made
 
 
 ## A button's words in dark ink in every state but off, for words on a paper part.

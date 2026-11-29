@@ -12,8 +12,6 @@ const NOTE_SIZE: int = 20
 const NOTE_WIDTH: float = 860.0
 ## Between the Resentment's name and its count, in pixels.
 const COUNT_GAP: int = 12
-## How much of the Resentment's line, over and under its figures, the slip closes up over.
-const COUNT_TRIM: int = 8
 ## The seed of the wear on the warning's slip.
 const WARNING: int = 3
 ## The seed of the wear on the rationing note's slip.
@@ -51,9 +49,7 @@ static func short_supply(controller: RunController) -> Control:
 
 ## The note on a clipboard, which keeps to its own width at the right.
 static func on_paper(note: Control) -> Control:
-	var board: PanelContainer = RoomKit.panel(
-		RoomParts.CLIPBOARD, RoomShadow.Kind.HANGS, RoomKit.ROOM.clipboard_inset
-	)
+	var board: PanelContainer = RoomKit.clipboard()
 	board.size_flags_horizontal = Control.SIZE_SHRINK_END
 	board.add_child(note)
 	return board
@@ -65,11 +61,9 @@ static func resentment_slip(count: Label) -> Control:
 	count.add_theme_color_override("font_color", ScreenKit.RED)
 	count.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var named: Label = ScreenKit.eyebrow(TranslationServer.translate("keyword.resentment.name"))
-	var trimmed: MarginContainer = MarginContainer.new()
-	for side: String in ["top", "bottom"]:
-		trimmed.add_theme_constant_override("margin_" + side, -COUNT_TRIM)
-	trimmed.add_child(ScreenKit.row([named, count], COUNT_GAP))
-	return RailSlip.new(trimmed, RESENTED)
+	var trim: Vector2i = RoomKit.ROOM.count_trim
+	count.add_theme_font_override("font", RoomKit.trimmed(CommonsTheme.BOLD, trim))
+	return RailSlip.new(ScreenKit.row([named, count], COUNT_GAP), RESENTED)
 
 
 ## A rolling count's text: the nearest whole number.
@@ -95,7 +89,7 @@ static func count_resentment(count: Label, shown: float, state: RunView) -> floa
 static func sign_board(market: bool) -> Control:
 	var room: StoreRoom = RoomKit.ROOM
 	var lines: VBoxContainer = VBoxContainer.new()
-	lines.add_theme_constant_override("separation", roundi(-room.sign_trim.x))
+	lines.add_theme_constant_override("separation", 0)
 	var eyebrow: String = "market.eyebrow" if market else "store.eyebrow"
 	lines.add_child(ScreenKit.eyebrow(TranslationServer.translate(eyebrow)))
 	var title_key: String = "market.title" if market else "store.title"
@@ -103,13 +97,11 @@ static func sign_board(market: bool) -> Control:
 		TranslationServer.translate(title_key), CommonsTheme.HEADLINE
 	)
 	title.add_theme_color_override("font_color", ScreenKit.SEAL)
+	title.add_theme_font_override("font", RoomKit.trimmed(CommonsTheme.BOLD, room.sign_trim))
 	lines.add_child(title)
-	var trimmed: MarginContainer = MarginContainer.new()
-	trimmed.add_theme_constant_override("margin_bottom", roundi(-room.sign_trim.y))
-	trimmed.add_child(lines)
 	var made: PanelContainer = RoomKit.panel(RoomParts.SIGN, RoomShadow.Kind.HANGS, room.sign_inset)
 	made.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	made.add_child(trimmed)
+	made.add_child(lines)
 	return made
 
 

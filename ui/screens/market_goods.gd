@@ -19,7 +19,7 @@ var sheet: VBoxContainer = VBoxContainer.new()
 ## The upgrades' cubbyholes, for the back shelf.
 var upgrades: HBoxContainer = HBoxContainer.new()
 
-var _board: PanelContainer = PanelContainer.new()
+var _board: PanelContainer = RoomKit.clipboard()
 var _shop: StallContext
 var _items: Array[BuyItem] = []
 
@@ -28,13 +28,8 @@ var _items: Array[BuyItem] = []
 func setup(shop: StallContext) -> void:
 	_shop = shop
 	sheet.add_theme_constant_override("separation", 10)
-	upgrades.add_theme_constant_override("separation", roundi(-RoomKit.ROOM.cubby_share))
+	upgrades.add_theme_constant_override("separation", 0)
 	upgrades.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var clipboard: RoomBox = RoomBox.new(
-		RoomParts.CLIPBOARD, RoomShadow.Kind.HANGS, RoomKit.ROOM.clipboard_inset
-	)
-	clipboard.clipped = true
-	_board.add_theme_stylebox_override("panel", clipboard)
 	_board.add_child(sheet)
 
 

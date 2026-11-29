@@ -53,6 +53,7 @@ slice = Vector4(24, 24, 24, 24)
 script = ExtResource("2")
 path = "res://data/ui/atlas/store/ui_store_cubby.tres"
 slice = Vector4(26, 15, 26, 17)
+bleed = Vector4(7.5, 2, 7.5, 2)
 
 [sub_resource type="Resource" id="curtain"]
 script = ExtResource("2")

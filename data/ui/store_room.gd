@@ -36,11 +36,9 @@ extends Resource
 ## A thing standing in a cubbyhole: how tall it may be.
 @export var prop_height: float = 52.0
 ## Inside a cubbyhole, left, top, right and bottom: clear of its boards.
-@export var cubby_inset: Vector4 = Vector4(14.0, 14.0, 14.0, 12.0)
+@export var cubby_inset: Vector4 = Vector4(9.0, 14.0, 9.0, 12.0)
 ## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom.
-@export var rack_inset: Vector4 = Vector4(22.0, 14.0, 16.0, 14.0)
-## How far one cubbyhole overlaps the next: they share an upright.
-@export var cubby_share: float = 11.0
+@export var rack_inset: Vector4 = Vector4(17.0, 14.0, 11.0, 14.0)
 ## Between a thing in a cubbyhole and its label.
 @export var label_gap: float = 6.0
 ## Inside a label, left, top, right and bottom.
@@ -56,8 +54,10 @@ extends Resource
 ## Inside the sign's frame, left, top, right and bottom.
 @export var sign_inset: Vector4 = Vector4(44.0, 21.0, 44.0, 14.0)
 ## How much of the big name's line is bare over its letters, and how much under them: the
-## sign closes up over both.
-@export var sign_trim: Vector2 = Vector2(18.0, 14.0)
+## sign's lettering leaves both out.
+@export var sign_trim: Vector2i = Vector2i(18, 14)
+## The same of the Resentment's count on its slip.
+@export var count_trim: Vector2i = Vector2i(8, 8)
 ## Inside a frame, all round.
 @export var frame_inset: float = 24.0
 ## Inside a clipboard's board, left, top, right and bottom.
