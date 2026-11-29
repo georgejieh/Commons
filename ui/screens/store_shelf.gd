@@ -77,23 +77,18 @@ func add_upgrades(goods: MarketGoods) -> void:
 func fit() -> void:
 	if size.x <= 0.0:
 		return
-	var labels: Array[Button] = []
-	var tags: Array[Button] = []
+	var labels: Array[Control] = []
+	var tags: Array[Control] = []
 	for button: Node in row.find_children("*", "Button", true, false):
-		(labels if button is PropButton else tags).append(button as Button)
-	_set_type(tags, TextSize.px(CounterPanel.BUY_SIZE))
-	TextSize.fit(PropButton.WORDS_SIZE, PropButton.WORDS_SIZE, _fits.bind(labels))
-	TextSize.fit(CounterPanel.BUY_SIZE, CounterPanel.BUY_SIZE, _fits.bind(tags))
+		(labels if button is PropButton else tags).append(button as Control)
+	RoomKit.set_words(tags, CounterPanel.BUY_SIZE)
+	RoomKit.fit_words(labels, PropButton.WORDS_SIZE, _stands)
+	RoomKit.fit_words(tags, CounterPanel.BUY_SIZE, _stands)
 
 
-func _fits(px: int, buttons: Array[Button]) -> bool:
-	_set_type(buttons, px)
+## True when the row stands between the wall's end and the doorway.
+func _stands() -> bool:
 	return row.get_combined_minimum_size().x <= size.x
-
-
-func _set_type(buttons: Array[Button], px: int) -> void:
-	for button: Button in buttons:
-		button.add_theme_font_size_override("font_size", px)
 
 
 func _add(control: PropButton) -> void:

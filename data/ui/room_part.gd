@@ -6,7 +6,7 @@ extends Resource
 ## right and bottom, in the sprite's pixels.
 
 ## The sprite's file, which the art stage may stand another for.
-@export_file("*.tres") var path: String = ""
+@export var path: String = ""
 ## What is never stretched at each side: the corners and the edges of a nine-slice.
 @export var slice: Vector4 = Vector4.ZERO
 ## What lies outside the control's own box at each side: the clear pixels every part is

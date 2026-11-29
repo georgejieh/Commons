@@ -101,23 +101,17 @@ func fit_into(room: Vector2) -> void:
 	_room = room
 	if room == Vector2.ZERO:
 		return
-	_set_type(_titles, TextSize.px(NAME_SIZE))
-	_set_type(_tags, TextSize.px(TAG_SIZE))
-	TextSize.fit(LINE_SIZE, LINE_SIZE, _fits.bind(_rates))
-	TextSize.fit(TAG_SIZE, TAG_SIZE, _fits.bind(_tags))
-	TextSize.fit(NAME_SIZE, NAME_SIZE, _fits.bind(_titles))
+	RoomKit.set_words(_titles, NAME_SIZE)
+	RoomKit.set_words(_tags, TAG_SIZE)
+	RoomKit.fit_words(_rates, LINE_SIZE, _stands)
+	RoomKit.fit_words(_tags, TAG_SIZE, _stands)
+	RoomKit.fit_words(_titles, NAME_SIZE, _stands)
 
 
-## True when the documents stand in their room with labels set at px.
-func _fits(px: int, words: Array[Control]) -> bool:
-	_set_type(words, px)
+## True when the documents stand in their room.
+func _stands() -> bool:
 	var need: Vector2 = get_combined_minimum_size()
 	return need.x <= _room.x and need.y <= _room.y
-
-
-func _set_type(words: Array[Control], px: int) -> void:
-	for printed: Control in words:
-		printed.add_theme_font_size_override("font_size", px)
 
 
 ## Rebuilds the documents from the counter.

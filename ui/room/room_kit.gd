@@ -92,6 +92,23 @@ static func pin(to: RID, at: Vector2, wide: float = ROOM.pin_width) -> void:
 	head.draw_rect(to, Rect2(at - extent / 2.0, extent), false)
 
 
+## Sets words, the labels and buttons of one row or document, at the chosen size of base.
+static func set_words(words: Array[Control], base: int) -> void:
+	for printed: Control in words:
+		printed.add_theme_font_size_override("font_size", TextSize.px(base))
+
+
+## Sets words at the chosen size of base, or as far down as it takes for fits to say yes,
+## never under Standard (ADR 0034).
+static func fit_words(words: Array[Control], base: int, fits: Callable) -> void:
+	set_words(words, base)
+	var font_size: int = TextSize.px(base)
+	while font_size > TextSize.least(base) and not bool(fits.call()):
+		font_size -= 1
+		for printed: Control in words:
+			printed.add_theme_font_size_override("font_size", font_size)
+
+
 ## A face with the bare top and foot of its line left out, in pixels, for a big word that
 ## stands close under another line or over an edge.
 static func trimmed(face: FontVariation, bare: Vector2i) -> FontVariation:
