@@ -96,10 +96,18 @@ def test_a_calmed_ground_keeps_its_colour_and_loses_its_blotches() -> None:
     for x in range(30, 44):
         for y in range(30, 44):
             image.putpixel((x, y), (220, 180, 120, 255))
-    cutter.calm(image, (10, 10, 70, 70), 0.2, 6)
+    cutter.calm(image, {"box": [10, 10, 70, 70], "keep": 0.2, "feather": 6})
     blot = image.getpixel((37, 37))
     assert blot[0] < 140
     assert image.getpixel((20, 60))[:3] == (110, 130, 60)
+
+
+def test_a_ground_too_dark_for_ink_is_tinted_and_its_edge_is_not() -> None:
+    image = Image.new("RGBA", (80, 80), (60, 70, 30, 255))
+    quiet = {"box": [0, 0, 80, 80], "keep": 0.0, "feather": 10, "tint": "b4c27c", "share": 0.5}
+    cutter.calm(image, quiet)
+    assert image.getpixel((40, 40))[:3] == (120, 132, 77)
+    assert image.getpixel((0, 40))[0] < 64
 
 
 def test_a_box_of_nothing_but_the_key_is_refused() -> None:

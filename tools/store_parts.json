@@ -26,11 +26,11 @@
     "cubby": {"sheet": "a", "box": [748, 726, 1462, 970], "scale": 0.5},
     "tag": {
       "sheet": "b", "box": [16, 48, 378, 196], "scale": 0.55,
-      "calm": {"box": [116, 62, 360, 162], "keep": 0.2, "feather": 12}
+      "calm": {"box": [116, 62, 360, 162], "keep": 0.2, "feather": 12, "tint": "b4c27c", "share": 0.78}
     },
     "tag_spent": {
       "sheet": "b", "box": [400, 48, 758, 196], "scale": 0.55,
-      "calm": {"box": [500, 62, 696, 162], "keep": 0.2, "feather": 12}
+      "calm": {"box": [500, 62, 696, 162], "keep": 0.2, "feather": 12, "tint": "dcc8a0", "share": 0.6}
     },
     "label": {
       "sheet": "b", "box": [796, 52, 1134, 180], "scale": 0.6,
@@ -49,7 +49,8 @@
     "pad": {"sheet": "b", "box": [758, 522, 1056, 730], "scale": 0.36},
     "pad_lifted": {"sheet": "b", "box": [1134, 486, 1510, 730], "scale": 0.36, "edge": true},
     "booklet": {
-      "sheet": "b", "box": [40, 756, 236, 992], "scale": 0.8,
+      "sheet": "b", "box": [40, 780, 236, 992], "scale": 0.8,
+      "copies": [{"from": [164, 780], "to": [124, 780, 162, 812]}],
       "calm": {"box": [88, 806, 212, 946], "keep": 0.3, "feather": 14}
     },
     "clip": {"sheet": "b", "box": [272, 800, 464, 960], "scale": 0.3},
@@ -59,6 +60,9 @@
     "easel": {"sheet": "b", "box": [1242, 796, 1512, 984], "scale": 0.9},
     "door_half": {"sheet": "c", "box": [164, 24, 456, 994], "scale": 0.68},
     "door_wide": {"sheet": "c", "box": [684, 24, 812, 994], "scale": 0.68},
-    "door_closed": {"sheet": "c", "box": [1016, 50, 1414, 972], "scale": 0.7}
+    "door_closed": {
+      "sheet": "c", "box": [1016, 50, 1414, 972], "scale": 0.7,
+      "copies": [{"from": [1112, 648], "to": [1112, 216, 1342, 432]}]
+    }
   }
 }
