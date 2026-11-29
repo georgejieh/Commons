@@ -38,11 +38,6 @@ func _init(count: Label, books: SmallLedger) -> void:
 	add_child(books)
 
 
-## The calm ground the balance is lettered on, as the stage has aged it.
-static func ground() -> Color:
-	return RoomKit.paper()
-
-
 ## How many torn leaves are falling, for tests.
 func leaves_falling() -> int:
 	return _falling
@@ -87,7 +82,7 @@ func _tear() -> void:
 
 func _patch() -> StyleBoxFlat:
 	var made: StyleBoxFlat = StyleBoxFlat.new()
-	made.bg_color = ground()
+	made.bg_color = RoomKit.paper()
 	made.border_color = Color(ScreenKit.PAPER_EDGE, 0.5)
 	made.set_border_width_all(1)
 	made.set_content_margin_all(_room.patch_inset.y)
@@ -107,7 +102,8 @@ func _draw_leaf(leaf: Control) -> void:
 	var worn: float = BowlGrime.wear()
 	var box: Rect2 = Rect2(Vector2.ZERO, leaf.size)
 	leaf.draw_rect(box, BowlGrime.aged(ScreenKit.COUPON, worn))
-	leaf.draw_rect(box.grow(-3.0), Color(ground(), 0.55), false, 1.0)
+	var ground: Color = RoomKit.paper()
+	leaf.draw_rect(box.grow(-3.0), Color(ground, 0.55), false, 1.0)
 	var hole: float = box.size.y / 6.0
 	for step: int in 3:
-		leaf.draw_circle(Vector2(0.0, hole * (step * 2 + 1)), hole * 0.5, Color(ground(), 0.8))
+		leaf.draw_circle(Vector2(0.0, hole * (step * 2 + 1)), hole * 0.5, Color(ground, 0.8))
