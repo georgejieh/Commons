@@ -1,8 +1,10 @@
-"""Cuts the state store's room and its parts out of the painted concept sheets (ADR 0044).
+"""Cuts a painted page and its parts out of the painted concept sheets (ADR 0044).
 
 The parts are painted on sheets of one flat key colour, each sheet twice: as it looks at
-corruption stage 0, and decayed. `tools/store_parts.json` says where each part lies, how
-large the game draws it and what is done to it, and which painting becomes which backdrop.
+corruption stage 0, and decayed. A data file says where each part lies, how large the game
+draws it and what is done to it, which painting becomes which backdrop, and what the
+parts' files are named after (`prefix`): `tools/store_parts.json` for the state store,
+`tools/title_parts.json` for the title.
 
 For each part:
 
@@ -23,7 +25,7 @@ For each part:
 
 The output is deterministic: the same sheets always give byte-identical files.
 
-    python tools/cut_store_parts.py SHEETS_DIR [--root .]
+    python tools/cut_store_parts.py SHEETS_DIR [--data tools/title_parts.json] [--root .]
 """
 
 import argparse
@@ -34,6 +36,7 @@ from typing import Any
 from PIL import Image, ImageChops, ImageFilter
 
 DATA_PATH = Path(__file__).resolve().parent / "store_parts.json"
+# What a part's file is named after, unless the data says otherwise.
 PREFIX = "ui_store_"
 # Clear pixels kept round a part.
 CLEAR = 2
@@ -254,13 +257,14 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
                 with Image.open(sheets / source) as image:
                     keyed[folder, name] = key_out(image)
     folders = list(data["sheets"])
+    prefix = data.get("prefix", PREFIX)
     for part, spec in data["parts"].items():
         pieces = cut([keyed[folder, spec["sheet"]] for folder in folders], spec)
         for folder, piece in zip(folders, pieces, strict=True):
             suffix = data["sheets"][folder]["suffix"]
-            _save(piece, root / folder / f"{PREFIX}{part}{suffix}.png")
+            _save(piece, root / folder / f"{prefix}{part}{suffix}.png")
             if spec.get("edge", False):
-                _save(ring(piece), root / folder / f"{PREFIX}{part}_edge{suffix}.png")
+                _save(ring(piece), root / folder / f"{prefix}{part}_edge{suffix}.png")
 
 
 def _save(image: Image.Image, path: Path) -> None:
@@ -272,10 +276,11 @@ def main() -> None:
     """Cuts every backdrop and part into place under --root."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("sheets", type=Path)
+    parser.add_argument("--data", type=Path, default=DATA_PATH)
     parser.add_argument("--root", type=Path, default=DATA_PATH.parent.parent)
     args = parser.parse_args()
-    run(json.loads(DATA_PATH.read_text(encoding="utf-8")), args.sheets, args.root)
-    print(f"cut the store into {args.root}")
+    run(json.loads(args.data.read_text(encoding="utf-8")), args.sheets, args.root)
+    print(f"cut {args.data.name} into {args.root}")
 
 
 if __name__ == "__main__":
