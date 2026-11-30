@@ -107,7 +107,7 @@ func show_campaign(
 	for label: Label in [_eyebrow, _name, status]:
 		label.add_theme_color_override("font_color", ScreenKit.INK)
 		label.add_theme_color_override("font_outline_color", paper)
-	status.add_theme_color_override("font_color", ScreenKit.RED)
+	status.add_theme_color_override("font_color", ScreenKit.WARNING_RED)
 	set_tip(title, rule)
 	queue_redraw()
 

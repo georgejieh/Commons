@@ -203,7 +203,7 @@ func test_every_ground_reads_in_dark_ink_at_every_stage() -> void:
 			_check_ground(part_name, ScreenKit.INK, "%s stage %d" % [part_name, stage])
 		for part_name: String in [RoomParts.TAG_SPENT, RoomParts.LABEL_SPENT]:
 			_check_ground(part_name, BuyTicket.OFF_INK, "%s stage %d" % [part_name, stage])
-		var patch: float = _contrast(RoomKit.paper(), ScreenKit.INK)
+		var patch: float = Contrast.ratio(RoomKit.paper(), ScreenKit.INK)
 		assert_float(patch).override_failure_message("booklet %d" % stage).is_greater_equal(READS)
 
 
@@ -223,20 +223,13 @@ func _check_ground(part_name: String, ink: Color, where: String) -> void:
 	for y: int in range(ceili(inside.position.y), floori(inside.end.y)):
 		for x: int in range(ceili(inside.position.x), floori(inside.end.x)):
 			var ground: Color = image.get_pixel(x, y)
-			found.append(_contrast(ground, ground.lerp(Color(ink, 1.0), ink.a)))
+			found.append(Contrast.ratio(ground, ground.lerp(Color(ink, 1.0), ink.a)))
 	found.sort()
 	var worst: Array[float] = found.slice(0, maxi(floori(found.size() / 10.0), 1))
 	var total: float = 0.0
 	for value: float in worst:
 		total += value
 	assert_float(total / worst.size()).override_failure_message(where).is_greater_equal(READS)
-
-
-## The contrast ratio of two colours (WCAG 2.2).
-func _contrast(first: Color, second: Color) -> float:
-	var a: float = first.srgb_to_linear().get_luminance()
-	var b: float = second.srgb_to_linear().get_luminance()
-	return (maxf(a, b) + 0.05) / (minf(a, b) + 0.05)
 
 
 ## At the stage past the last the household's true figures hang from the booklet's foot,

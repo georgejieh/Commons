@@ -14,6 +14,8 @@ const NAIL_DOWN: float = 34.0
 const SLIP: Vector2 = Vector2(22.0, 8.0)
 ## How far the slip's top is over the nail, in pixels.
 const OVER: float = 10.0
+## Clear between the pin's foot and the words under it, in pixels.
+const UNDER_PIN: float = 10.0
 ## The seed of the grime round the pale ground.
 const SEED: int = 3391
 ## How many specks of grime gather along the pale ground's edge, unworn (x) and at the
@@ -29,6 +31,12 @@ var word: Label = null
 var _ground: StyleBoxFlat = StyleBoxFlat.new()
 
 
+## Half the height the pin's head is drawn at on the nail.
+static func pin_half() -> float:
+	var head: Texture2D = RoomKit.art(RoomParts.PIN)
+	return RoomKit.ROOM.nail_width * head.get_height() / head.get_width() / 2.0
+
+
 ## A bare place, one sold this visit, or a bare one with note on its slip.
 func _init(sold: bool, note: String = "") -> void:
 	custom_minimum_size = StoreScreen.CARD
@@ -40,7 +48,7 @@ func _init(sold: bool, note: String = "") -> void:
 		var face: FontVariation = RoomKit.trimmed(CommonsTheme.BOLD, RoomKit.ROOM.sign_trim)
 		word.add_theme_font_override("font", face)
 	elif not note.is_empty():
-		word = ScreenKit.label(note, StoreNotes.NOTE_SIZE, ScreenKit.RED)
+		word = ScreenKit.label(note, StoreNotes.NOTE_SIZE, ScreenKit.WARNING_RED)
 		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		word.custom_minimum_size.x = StoreScreen.CARD.x - (INSET + SLIP.x) * 2.0
 	else:
@@ -55,7 +63,7 @@ func _ready() -> void:
 	if word != null:
 		word.reset_size()
 		word.position = Vector2(
-			(custom_minimum_size.x - word.size.x) / 2.0, NAIL_DOWN - OVER + SLIP.y
+			(custom_minimum_size.x - word.size.x) / 2.0, NAIL_DOWN + pin_half() + UNDER_PIN
 		)
 
 
@@ -74,8 +82,10 @@ func _draw() -> void:
 		draw_circle(_at_edge(ground, rng), rng.randf_range(0.6, 2.2), dirt)
 	var nail: Vector2 = Vector2(size.x / 2.0, NAIL_DOWN)
 	if word != null:
+		# The slip's top is over the nail, so the pin goes through it above the words.
+		var over: float = word.position.y - NAIL_DOWN + OVER
 		var slip: Rect2 = Rect2(word.position, word.size).grow_individual(
-			SLIP.x, SLIP.y, SLIP.x, SLIP.y
+			SLIP.x, over, SLIP.x, SLIP.y
 		)
 		RoomShadow.draw(get_canvas_item(), slip, RoomShadow.Kind.HANGS)
 		CampaignPaper.scrap(self, slip, worn, RoomKit.paper())

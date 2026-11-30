@@ -6,6 +6,8 @@ extends GdUnitTestSuite
 ## the rail, holding no note, needs no third row at Largest with every Reform in force.
 
 const SEED: int = 4242
+## The least clear between a slip's pin and the words under it, in pixels.
+const UNDER_PIN: float = 10.0
 const REFORMS: Array[String] = [
 	"supply_cooperative",
 	"work_point_reform",
@@ -91,11 +93,13 @@ func test_a_note_hangs_inside_its_place_under_the_nail() -> void:
 						. override_failure_message("%s: %s out of %s" % [where, words, bare])
 						. is_true()
 					)
-					var nail: float = bare.position.y + EmptyPlace.NAIL_DOWN
+					var pin_foot: float = (
+						bare.position.y + EmptyPlace.NAIL_DOWN + EmptyPlace.pin_half()
+					)
 					(
-						assert_float(words.position.y)
-						. override_failure_message(where + " under the nail")
-						. is_between(nail - EmptyPlace.OVER, nail + EmptyPlace.SLIP.y)
+						assert_float(words.position.y - pin_foot)
+						. override_failure_message(where + " under the pin")
+						. is_greater_equal(UNDER_PIN)
 					)
 
 
