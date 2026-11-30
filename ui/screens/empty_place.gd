@@ -51,6 +51,8 @@ func _init(sold: bool, note: String = "") -> void:
 		word = ScreenKit.label(note, StoreNotes.NOTE_SIZE, ScreenKit.WARNING_RED)
 		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		word.custom_minimum_size.x = StoreScreen.CARD.x - (INSET + SLIP.x) * 2.0
+		# A slip from the rail over it keeps off the note, as it keeps off a heading.
+		word.add_to_group(SlipPlacer.KEEP_CLEAR)
 	else:
 		return
 	word.mouse_filter = Control.MOUSE_FILTER_IGNORE

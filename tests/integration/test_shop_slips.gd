@@ -232,3 +232,41 @@ func test_a_short_rule_on_the_counter_gets_a_short_slip() -> void:
 		store.slip.hide_slip()
 	var least: float = Keywords.SLIP_WIDTH + DetailSlip.PADDING * 2.0
 	assert_float(wide["supply_cooperative"]).is_between(least, wide["unplanned_economy"] - 200.0)
+
+
+## Under Short Supply the slip for a Reform in force keeps off the note in the bare place
+## under the rail, at every text size and both screen shapes, and the first Cadre's slip
+## still stands beside its print.
+func test_a_reforms_slip_keeps_off_the_shortage_note() -> void:
+	Settings.set_value("reduced_motion", true)
+	var loop: RunLoop = _app.controller.run_loop()
+	loop.visit.shop.short_cut = 1
+	var two: Array[String] = ["canteen", "red_banner"]
+	loop.visit.shop.stock_with(two, loop.visit.shop.directive_stock())
+	_app.controller.reseal_book()
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
+			await await_idle_frame()
+			await await_idle_frame()
+			var where: String = "%s text %d" % [screen_size, level]
+			var place: EmptyPlace = store.cadres.row.get_child(2)
+			assert_object(place.word).override_failure_message(where).is_not_null()
+			var note: Rect2 = place.word.get_global_rect()
+			var tag: Control = store.reform_stall.strip.tag(0)
+			tag.focus_entered.emit()
+			await _check_slip(store, store.slip, tag.get_global_rect(), where + " in force")
+			var slip: Rect2 = store.slip.get_global_rect().grow(-ClipCheck.SLACK)
+			(
+				assert_bool(slip.intersects(note))
+				. override_failure_message("%s: slip %s on the note %s" % [where, slip, note])
+				. is_false()
+			)
+			tag.focus_exited.emit()
+			var card: Control = store.cadres.row.get_child(0)
+			var buy: Button = card.find_children("*", "Button", true, false)[0]
+			buy.focus_entered.emit()
+			await _check_slip(store, store.slip, card.get_global_rect(), where + " cadre")
+			buy.focus_exited.emit()
