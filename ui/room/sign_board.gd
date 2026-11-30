@@ -4,11 +4,13 @@ extends Button
 ## to the height it is given and as long as its words need, its nails and its point at
 ## their own size. Its words stand in the clear wood between the nails and the point. While
 ## the pointer or the focus is on it, it stays turned on its nails toward the hand, its point
-## lifted, over the boards beside it; it darkens while pressed, and the focus inks a gold
-## edge round its own arrow shape. Under reduced motion it turns at once.
+## lifted, over the boards beside it; under the pointer it catches the light too. It darkens
+## while pressed, and the focus inks a gold edge round its own arrow shape. Under reduced motion it turns at once.
 
 ## Where the board keeps the tween that turns it.
 const TURN_META: StringName = &"sign_board_turn"
+## How much lighter the board is under the pointer, turned to the light.
+const LIT: float = 1.1
 
 ## The plank's sprite: how far along it its nails are, where its clear wood starts and how
 ## long its point is, each as a multiple of its height, and the clear wood at each end of
@@ -43,6 +45,8 @@ func _init(part_name: String, words: String, shape: Vector4, inset: float, turn:
 		var box: RoomBox = RoomBox.new(part_name, RoomShadow.Kind.NONE)
 		if state == "pressed" or state == "hover_pressed":
 			box.ink = Color.WHITE.darkened(CommonsTheme.PRESS_DARKEN)
+		elif state == "hover":
+			box.ink = Color(LIT, LIT, LIT)
 		add_theme_stylebox_override(state, box)
 		_styles.append(box)
 	add_theme_stylebox_override("focus", StyleBoxEmpty.new())

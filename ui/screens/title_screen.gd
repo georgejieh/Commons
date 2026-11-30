@@ -137,7 +137,7 @@ func _hang_lettering() -> void:
 	var middle: Vector3 = Sag.lowered((top + foot) / 2.0, -PAGE.banner_rise)
 	var fits: Callable = func(px: int) -> bool:
 		var wide: float = _line.width_at(px)
-		var line_ink: float = ScreenKit.CAPITALS * px + BannerLine.OUTLINE
+		var line_ink: float = ScreenKit.CAPITALS * px + BannerLine.OUTLINE / 2.0
 		return wide <= right - left and _stands_clear(middle, line_ink, across, wide)
 	_line.px = TextSize.fit(PAGE.line_size, PAGE.line_size, fits)
 	var hung: Array[Vector3] = _lines(middle, _line.ink_height())
