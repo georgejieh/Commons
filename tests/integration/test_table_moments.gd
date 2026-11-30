@@ -62,6 +62,9 @@ func test_a_call_takes_the_screen_and_every_bid_stays_on_its_seat() -> void:
 	assert_str(moments.bid_key(0)).is_equal("bid.pass")
 	var role: Label = wang.role
 	assert_str(role.text).is_equal(tr("bid.grab").to_upper())
+	# A new deal opens the seat again: nobody is a peasant until a landlord is chosen.
+	wang.set_open()
+	assert_str(role.text).is_empty()
 	moments.on_event(RunEvent.new(RunEvent.Type.LANDLORD_CHOSEN, 1, 0))
 	assert_str(moments.bid_key(1)).is_empty()
 	# A replayed bid is kept on the seat, but nothing is shouted.
