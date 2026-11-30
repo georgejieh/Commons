@@ -79,26 +79,28 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 
 @export_group("Lettering")
 ## The game's name on the banner: display type, which holds its size (ADR 0034).
-@export var name_size: int = 150
+@export var name_size: int = 144
 ## The line under the name.
 @export var line_size: int = 30
-## Between the name's ink and the line under it.
-@export var line_gap: float = 16.0
+## Between the name's ink and the line under it. At 16 px two readers of the cloud frames
+## of 2026-11-30 saw the line touch the name at Large and Largest: both are heavy type
+## edged in ink, and the line climbs beside the name's first letter as the cloth sags.
+@export var line_gap: float = 26.0
 ## The least clear cloth over the banner's lettering and under it, at Standard.
 @export var banner_clear: float = 12.0
 ## How far over the middle of the cloth the lettering stands: the name is mostly small
 ## letters, whose heads stand well under a capital's, and a line of type wants more room
 ## under its feet, where its tails hang, than over its head.
-@export var banner_rise: float = 12.0
+@export var banner_rise: float = 10.0
 ## The cloth's words: display type.
 @export var cloth_size: int = 64
 
 @export_group("Signpost")
 ## How tall a board on the post is.
 @export var plank_height: float = 52.0
-## Between two boards: room for the focus's edge round one, and for a board's point to lift
-## under the hand, without either reaching the board beside it.
-@export var plank_gap: float = 10.0
+## Between two boards: room for a board's point to lift under the hand without reaching
+## the board over it, and for most of a lit board's glow.
+@export var plank_gap: float = 12.0
 ## How far under the post's top the first board hangs.
 @export var plank_drop: float = 16.0
 ## The least width of a board, so a short word still has a fingerpost.
@@ -106,13 +108,14 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 ## A board's sprite: how far along it its nails are, how far its lettering starts and how
 ## long its point is, as multiples of its height.
 @export var plank_nail: float = 1.05
-@export var plank_blunt: float = 1.34
+@export var plank_blunt: float = 1.25
 @export var plank_point: float = 0.76
 ## How far over a board's middle its words stand, as a multiple of its height, so their
 ## capitals are in the middle of the wood.
 @export var plank_rise: float = 0.06
-## Clear wood at each end of a board's words, in pixels of the screen.
-@export var plank_inset: float = 18.0
+## Clear wood before a board's words and after them, in pixels of the screen: the least
+## the longest words have, between the nails and where the point begins.
+@export var plank_inset: Vector2 = Vector2(18.0, 36.0)
 
 @export_group("Answers")
 ## How far the cloth's top and foot swell toward the hand where nothing holds them, in the
@@ -123,4 +126,19 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 @export var swell_reach: Vector2 = Vector2(40.0, 190.0)
 ## How far a board turns on its nails toward the hand, in degrees: its point lifts, and
 ## stops short of the board over it.
-@export var plank_swing: float = 1.2
+@export var plank_swing: float = 1.5
+## The light a lit thing glows with (RoomGlow): the sun's on a poster, paler than the gold
+## of the store's lamp, which is lost on this page's rays and wheat.
+@export var glow_color: Color = Color("fff4d2")
+## The cloth's glow: how far it reaches, as a multiple of the room's, and how strong it is,
+## as a share of the room's. Further, since the cloth is the largest thing on the page, and
+## fainter, since at the room's strength so wide a glow reads as a white band.
+@export var cloth_glow: Vector2 = Vector2(1.5, 0.6)
+## How far a board's glow reaches, as a multiple of the room's: less, since another board
+## is close by.
+@export var plank_glow: float = 0.8
+## How near a holding hand the cloth's glow is out, and how far from one it is whole, in
+## the painting's pixels: no light lies over a fist.
+@export var glow_hand: Vector2 = Vector2(36.0, 140.0)
+## Where an arm lies along the cloth's edge without holding it: the glow is out there too.
+@export var cloth_arms: PackedVector2Array = [Vector2(454, 610)]
