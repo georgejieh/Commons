@@ -15,9 +15,12 @@ env:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
+      # The tools' tests read the committed art and sounds, which are in LFS.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
       - run: pip install -r requirements-dev.txt
       - run: bash tools/lint.sh
       - run: python -m pytest -q tools
