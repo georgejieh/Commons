@@ -87,7 +87,9 @@ func _nail_boards() -> void:
 
 ## Nails one more board to the post, lettered with a string and doing act when pressed.
 func _board(key: String, act: Callable) -> SignBoard:
-	var shape: Vector3 = Vector3(PAGE.plank_nail, PAGE.plank_blunt, PAGE.plank_point)
+	var shape: Vector4 = Vector4(
+		PAGE.plank_nail, PAGE.plank_blunt, PAGE.plank_point, PAGE.plank_rise
+	)
 	var plank: String = RoomParts.PLANKS[_boards.size() % RoomParts.PLANKS.size()]
 	var board: SignBoard = SignBoard.new(plank, tr(key), shape, PAGE.plank_inset, PAGE.plank_swing)
 	board.pressed.connect(act)
@@ -123,29 +125,53 @@ func _stand_stamp() -> void:
 	_stamp.stand(middle)
 
 
-## The name and the line under it, one over the other about the middle of the banner's
-## cloth and hanging as it sags. The line is set as large as the chosen text size asks
-## while the two stand clear inside the cloth, and never under Standard.
+## The name and the line under it, one over the other a little over the middle of the
+## banner's cloth and hanging as it sags. The line is set as large as the chosen text size
+## asks while the two stand clear inside the cloth, and never under Standard.
 func _hang_lettering() -> void:
 	var top: Vector3 = _poster.line_on_screen(PAGE.banner_top)
 	var foot: Vector3 = _poster.line_on_screen(PAGE.banner_foot)
 	var left: float = _poster.on_screen(Vector2(PAGE.banner_span.x, 0.0)).x
 	var right: float = _poster.on_screen(Vector2(PAGE.banner_span.y, 0.0)).x
 	var across: float = (left + right) / 2.0
-	var name_wide: float = _word.get_minimum_size().x
+	var middle: Vector3 = Sag.lowered((top + foot) / 2.0, -PAGE.banner_rise)
 	var fits: Callable = func(px: int) -> bool:
-		var wide: float = maxf(_line.width_at(px), name_wide)
-		var deep: float = _word.ink_height() + PAGE.line_gap + ScreenKit.CAPITALS * px
-		deep += 2.0 * PAGE.banner_clear
-		var room: float = INF
-		for x: float in [across - wide / 2.0, across + wide / 2.0] as Array[float]:
-			room = minf(room, Sag.y(foot, x) - Sag.y(top, x))
-		return wide <= right - left and deep <= room
+		var wide: float = _line.width_at(px)
+		var line_ink: float = ScreenKit.CAPITALS * px + BannerLine.OUTLINE
+		return wide <= right - left and _stands_clear(middle, line_ink, across, wide)
 	_line.px = TextSize.fit(PAGE.line_size, PAGE.line_size, fits)
-	var middle: Vector3 = (top + foot) / 2.0
-	var stack: float = _word.ink_height() + PAGE.line_gap + _line.ink_height()
-	_word.hang(Sag.lowered(middle, (_word.ink_height() - stack) / 2.0), across)
-	_line.hang(Sag.lowered(middle, (stack - _line.ink_height()) / 2.0), across)
+	var hung: Array[Vector3] = _lines(middle, _line.ink_height())
+	_word.hang(hung[0], across)
+	_line.hang(hung[1], across)
+
+
+## The line the name's letters stand on and the line the words under it stand on, for
+## words whose ink is line_ink tall: the two one over the other about middle.
+func _lines(middle: Vector3, line_ink: float) -> Array[Vector3]:
+	var stack: float = _word.ink_height() + PAGE.line_gap + line_ink
+	return [
+		Sag.lowered(middle, (_word.ink_height() - stack) / 2.0),
+		Sag.lowered(middle, (stack - line_ink) / 2.0)
+	]
+
+
+## True when the name and words under it, line_ink tall and wide across, both about across
+## and one over the other about middle, stand banner_clear inside the cloth: every letter
+## of the name under the rope, by its own head, and both ends of the words over the gold
+## band.
+func _stands_clear(middle: Vector3, line_ink: float, across: float, wide: float) -> bool:
+	var top: Vector3 = _poster.line_on_screen(PAGE.banner_top)
+	var foot: Vector3 = _poster.line_on_screen(PAGE.banner_foot)
+	var lines: Array[Vector3] = _lines(middle, line_ink)
+	var start: float = across - _word.get_minimum_size().x / 2.0
+	for letter: int in _word.text.length():
+		var x: float = start + _word.letter_middle(letter)
+		if Sag.y(lines[0], x) - _word.reach_over(letter) - Sag.y(top, x) < PAGE.banner_clear:
+			return false
+	for x: float in [across - wide / 2.0, across + wide / 2.0] as Array[float]:
+		if Sag.y(foot, x) - Sag.y(lines[1], x) - line_ink / 2.0 < PAGE.banner_clear:
+			return false
+	return true
 
 
 ## The cloth where the painting has it: each point of its outline swells away from the

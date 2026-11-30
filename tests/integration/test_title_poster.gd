@@ -59,8 +59,9 @@ func _at(pair: Array) -> String:
 	return "text size %d at %s" % [pair[0], pair[1]]
 
 
-## The name and the line under it stand inside the banner's cloth, as clear of its rope as
-## of its gold band, and clear of each other, wherever the cloth sags.
+## The name and the line under it stand inside the banner's cloth, clear of its rope and of
+## its gold band with a little more room under their feet, and clear of each other,
+## wherever the cloth sags.
 func test_the_lettering_stands_in_the_banners_calm_at_every_size() -> void:
 	for pair: Array in _each():
 		var where: String = _at(pair)
@@ -78,23 +79,32 @@ func test_the_lettering_stands_in_the_banners_calm_at_every_size() -> void:
 				- poster.on_screen(Vector2(PAGE.banner_span.x, 0.0)).x
 			)
 		)
-		for share: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
-			var at_word: float = word.position.x + word.size.x * share
-			var word_y: float = word.position.y + word.on_line(word.size.x * share).x
+		# Every letter of the name is clear under the rope by its own head, a capital's or
+		# a small letter's, and the line's two ends are clear over the gold band.
+		for letter: int in word.text.length():
+			var x: float = word.letter_middle(letter)
+			var head: float = word.position.y + word.on_line(x).x - word.reach_over(letter)
+			var over: float = head - Sag.y(top, word.position.x + x)
+			var said: String = "%s: %.1f over %s" % [where, over, word.text[letter]]
+			assert_float(over).override_failure_message(said).is_greater_equal(PAGE.banner_clear)
+		for share: float in [0.0, 0.5, 1.0]:
 			var at_line: float = line.position.x + line.size.x * share
 			var line_y: float = line.position.y + line.on_line(line.size.x * share).x
-			var over: float = word_y - word.ink_height() / 2.0 - Sag.y(top, at_word)
 			var under: float = Sag.y(foot, at_line) - line_y - line.ink_height() / 2.0
-			var said: String = "%s at %.2f: %.1f over, %.1f under" % [where, share, over, under]
-			assert_float(over).override_failure_message(said).is_greater_equal(PAGE.banner_clear)
+			var said: String = "%s at %.1f: %.1f under" % [where, share, under]
 			assert_float(under).override_failure_message(said).is_greater_equal(PAGE.banner_clear)
-		# At the banner's middle the two gaps match, and the line stands clear of the name.
+		# At the banner's middle the lettering stands over the middle of the cloth by as
+		# much as the page asks, a capital's head counted, and the line clear of the name.
 		var across: float = word.position.x + word.size.x / 2.0
 		var name_y: float = word.position.y + word.on_line(word.size.x / 2.0).x
 		var under_y: float = line.position.y + line.on_line(line.size.x / 2.0).x
 		var above: float = name_y - word.ink_height() / 2.0 - Sag.y(top, across)
 		var below: float = Sag.y(foot, across) - under_y - line.ink_height() / 2.0
-		assert_float(absf(above - below)).override_failure_message(where).is_less(EVEN)
+		var more: float = below - above
+		assert_float(more).override_failure_message(where).is_greater(0.0)
+		assert_float(absf(more - 2.0 * PAGE.banner_rise)).override_failure_message(where).is_less(
+			EVEN
+		)
 		var between: float = under_y - line.ink_height() / 2.0 - name_y - word.ink_height() / 2.0
 		assert_float(between).override_failure_message(where).is_equal_approx(PAGE.line_gap, 0.5)
 		assert_float(absf(across - line.position.x - line.size.x / 2.0)).is_less(EVEN)
@@ -188,6 +198,16 @@ func test_the_boards_hang_on_the_post_with_their_words_in_clear_wood() -> void:
 			var left: float = style.content_margin_left - wood.position.x
 			var right: float = wood.end.x - (board.size.x - style.content_margin_right)
 			assert_float(left).override_failure_message(said).is_equal_approx(right, 0.01)
+			# The words stand a little over the board's middle, their capitals in it.
+			var lift: float = (style.content_margin_bottom - style.content_margin_top) / 2.0
+			assert_float(lift).is_equal_approx(PAGE.plank_rise * box.size.y, 0.01)
+			var baseline: float = box.size.y / 2.0 - lift
+			baseline += (font.get_ascent(px) - font.get_descent(px)) / 2.0
+			var over_caps: float = baseline - ScreenKit.CAPITALS * px
+			var under_caps: float = box.size.y - baseline
+			assert_float(under_caps).override_failure_message(said).is_greater_equal(
+				over_caps - 1.0
+			)
 			var spare: float = (wood.size.x - wide) / 2.0
 			assert_float(spare).override_failure_message(said).is_greater_equal(PAGE.plank_inset)
 			assert_float(box.size.y).is_greater_equal(font.get_height(px))
@@ -267,6 +287,32 @@ func test_the_paintings_keep_their_grounds_calm_under_the_words() -> void:
 		assert_float(Contrast.ratio(ScreenKit.PAPER, ScreenKit.INK)).is_greater_equal(
 			Contrast.READS
 		)
+
+
+## Under their words the boards are calm wood at both of their stages: ink reads on all
+## but a speck of the ground the largest words can take.
+func test_the_boards_keep_calm_wood_under_their_words() -> void:
+	for stage: int in [0, 9]:
+		ArtStages.stage_override = stage
+		for plank: String in RoomParts.PLANKS:
+			var wood: Image = RoomKit.art(plank).get_image()
+			var tall: float = wood.get_height() - 4.0
+			var band: Rect2i = Rect2i(
+				int(2.0 + PAGE.plank_blunt * tall),
+				int(2.0 + tall * 0.125),
+				int(wood.get_width() - 4.0 - (PAGE.plank_blunt + PAGE.plank_point) * tall),
+				int(tall * 0.75)
+			)
+			var dim: int = 0
+			for x: int in range(band.position.x, band.end.x):
+				for y: int in range(band.position.y, band.end.y):
+					if Contrast.ratio(ScreenKit.INK, wood.get_pixel(x, y)) < Contrast.READS:
+						dim += 1
+			var share: float = float(dim) / band.get_area()
+			var said: String = (
+				"stage %d %s: %.2f%% of its ground too dark" % [stage, plank, share * 100.0]
+			)
+			assert_float(share).override_failure_message(said).is_less(0.002)
 
 
 ## The middle colour of a small patch of a painting, so one speck of print is not the ground.

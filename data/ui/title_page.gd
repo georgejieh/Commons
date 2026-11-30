@@ -79,13 +79,17 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 
 @export_group("Lettering")
 ## The game's name on the banner: display type, which holds its size (ADR 0034).
-@export var name_size: int = 156
+@export var name_size: int = 150
 ## The line under the name.
 @export var line_size: int = 30
 ## Between the name's ink and the line under it.
-@export var line_gap: float = 18.0
+@export var line_gap: float = 16.0
 ## The least clear cloth over the banner's lettering and under it, at Standard.
 @export var banner_clear: float = 12.0
+## How far over the middle of the cloth the lettering stands: the name is mostly small
+## letters, whose heads stand well under a capital's, and a line of type wants more room
+## under its feet, where its tails hang, than over its head.
+@export var banner_rise: float = 12.0
 ## The cloth's words: display type.
 @export var cloth_size: int = 64
 
@@ -103,12 +107,15 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 @export var plank_nail: float = 1.05
 @export var plank_blunt: float = 1.34
 @export var plank_point: float = 0.76
+## How far over a board's middle its words stand, as a multiple of its height, so their
+## capitals are in the middle of the wood.
+@export var plank_rise: float = 0.06
 ## Clear wood at each end of a board's words, in pixels of the screen.
 @export var plank_inset: float = 18.0
 
 @export_group("Answers")
 ## How far the cloth swells toward the hand where nothing holds it, in the painting's pixels.
-@export var swell: float = 8.0
+@export var swell: float = 12.0
 ## How near a holding hand the cloth does not move at all, and how far from one it moves
 ## freely.
 @export var swell_reach: Vector2 = Vector2(40.0, 190.0)

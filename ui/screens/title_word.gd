@@ -34,6 +34,8 @@ const SLIP_ALONG: Vector2 = Vector2(1.0, 0.6)
 const TURN: float = 0.06
 ## The seed of each letter's drop, lean and landing turn, so the word prints the same every time.
 const SEED: int = 5179
+## The small letters with nothing over their middles; every other stands a capital's height.
+const SHORT: String = "acegmnopqrsuvwxyz"
 
 ## The word it prints.
 var text: String = ""
@@ -76,6 +78,22 @@ func _get_minimum_size() -> Vector2:
 ## How tall the word's ink is: its capitals and the ink laid under them.
 func ink_height() -> float:
 	return ScreenKit.CAPITALS * px + OUTLINE
+
+
+## Where a letter's middle is across the word, from its left end.
+func letter_middle(letter: int) -> float:
+	var upto: float = (
+		_font.get_string_size(text.left(letter + 1), HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
+	)
+	var wide: float = _font.get_string_size(text[letter], HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
+	return upto - wide / 2.0
+
+
+## How far over its middle a letter's ink reaches: to the head of a capital or of a small
+## letter, with the ink laid under it. Its feet are half ink_height() under its middle.
+func reach_over(letter: int) -> float:
+	var head: float = ScreenKit.SMALLS if SHORT.contains(text[letter]) else ScreenKit.CAPITALS
+	return (head - ScreenKit.CAPITALS / 2.0) * px + OUTLINE / 2.0
 
 
 ## Hangs the word on a line of its parent's (Sag), its middle at middle across: its box

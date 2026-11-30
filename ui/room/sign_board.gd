@@ -17,6 +17,8 @@ var _nail: float
 var _blunt: float
 var _point: float
 var _inset: float
+## How far over the board's middle its words stand, as a multiple of its height.
+var _rise: float
 ## How far it turns toward the hand, in radians: its point lifts.
 var _turn: float
 var _hovered: bool = false
@@ -25,14 +27,16 @@ var _styles: Array[RoomBox] = []
 
 
 ## A board cut from part_name, one of RoomParts.PLANKS, that says words. shape is the
-## plank's nails, clear wood and point, as multiples of its height; inset is the clear wood
-## at each end of the words; turn is how far it turns toward the hand, in degrees.
-func _init(part_name: String, words: String, shape: Vector3, inset: float, turn: float) -> void:
+## plank's nails, clear wood and point and how far over its middle its words stand, as
+## multiples of its height; inset is the clear wood at each end of the words; turn is how
+## far it turns toward the hand, in degrees.
+func _init(part_name: String, words: String, shape: Vector4, inset: float, turn: float) -> void:
 	text = words
 	theme_type_variation = CommonsTheme.GHOST
 	_nail = shape.x
 	_blunt = shape.y
 	_point = shape.z
+	_rise = shape.w
 	_inset = inset
 	_turn = -deg_to_rad(turn)
 	for state: String in RoomKit.STATES:
@@ -88,6 +92,9 @@ func _on_resized() -> void:
 	for box: RoomBox in _styles:
 		box.content_margin_left = _blunt * size.y + _inset
 		box.content_margin_right = _point * size.y + _inset
+		# A line of type holds more under its letters than over them: lifted, its
+		# capitals stand in the middle of the wood.
+		box.content_margin_bottom = 2.0 * _rise * size.y
 	end_bulk_theme_override()
 	pivot_offset_ratio = Vector2(nail_at(size.y) / maxf(size.x, 1.0), 0.5)
 
@@ -115,4 +122,4 @@ func _show_state() -> void:
 
 func _draw() -> void:
 	if has_focus():
-		RoomEdge.trace(get_canvas_item(), Rect2(Vector2.ZERO, size), outline())
+		RoomEdge.trace(get_canvas_item(), Rect2(Vector2.ZERO, size), outline(), true)

@@ -150,6 +150,25 @@ func test_the_cloth_swells_under_the_hand_except_where_it_is_held() -> void:
 	assert_float(cloth.swollen()).is_equal(0.0)
 
 
+## The focus's gold edge runs along the cloth's edge in the three stretches no hand holds,
+## and comes no nearer a hand than the cloth is held still.
+func test_the_cloths_focus_edge_stops_at_the_hands() -> void:
+	var title: TitleScreen = await _show()
+	var poster: TitlePoster = title.poster()
+	var runs: Array[PackedVector2Array] = title.cloth().free_edges_on_screen()
+	assert_int(runs.size()).is_equal(PAGE.cloth_held.size())
+	var points: int = 0
+	for run: PackedVector2Array in runs:
+		assert_int(run.size()).is_greater(1)
+		points += run.size()
+		for point: Vector2 in run:
+			for held: Vector2 in PAGE.cloth_held:
+				var away: float = point.distance_to(poster.on_screen(held))
+				assert_float(away).is_greater(PAGE.swell_reach.x * poster.zoom() - 1.0)
+	# Most of the edge is free: the hands take a few points each.
+	assert_float(float(points)).is_greater(PAGE.cloth.size() * 0.5)
+
+
 func test_a_press_counts_on_the_cloth_and_not_in_the_corners_of_its_box() -> void:
 	var title: TitleScreen = await _show()
 	var cloth: ClothButton = title.cloth()
