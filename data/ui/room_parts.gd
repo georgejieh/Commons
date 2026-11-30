@@ -57,6 +57,8 @@ const DOOR_HALF: String = "door_half"
 const DOOR_WIDE: String = "door_wide"
 ## The door, closed.
 const DOOR_CLOSED: String = "door_closed"
+## The arrow boards of the title's signpost, five planks sawn by hand.
+const PLANKS: PackedStringArray = ["plank_1", "plank_2", "plank_3", "plank_4", "plank_5"]
 ## What a part's ring is named after it, the white outline inked gold for the focus.
 const EDGE: String = "_edge"
 

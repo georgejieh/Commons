@@ -1,0 +1,37 @@
+{
+  "prefix": "ui_title_",
+  "rooms": {
+    "crop": [0, 0, 1672, 941],
+    "from": {
+      "art/backdrops/stages/title_poster_s0.png": "title_plate_s0.png",
+      "art/backdrops/stages/title_poster_s4.png": "title_plate_s4.png",
+      "art/backdrops/title_poster.png": "title_plate_s7.png"
+    }
+  },
+  "sheets": {
+    "art/ui/title/stages": {"suffix": "_s0", "a": "title_boards.png"},
+    "art/ui/title": {"suffix": "", "a": "title_boards_s6.png"}
+  },
+  "parts": {
+    "plank_1": {
+      "sheet": "a", "box": [120, 34, 1420, 215], "scale": 0.55,
+      "calm": {"box": [348, 72, 1150, 183], "keep": 0.28, "feather": 16}
+    },
+    "plank_2": {
+      "sheet": "a", "box": [120, 240, 1420, 412], "scale": 0.55,
+      "calm": {"box": [348, 278, 1150, 380], "keep": 0.28, "feather": 16}
+    },
+    "plank_3": {
+      "sheet": "a", "box": [120, 430, 1420, 601], "scale": 0.55,
+      "calm": {"box": [348, 468, 1150, 569], "keep": 0.28, "feather": 16}
+    },
+    "plank_4": {
+      "sheet": "a", "box": [120, 624, 1420, 796], "scale": 0.55,
+      "calm": {"box": [348, 662, 1150, 764], "keep": 0.28, "feather": 16}
+    },
+    "plank_5": {
+      "sheet": "a", "box": [120, 818, 1420, 989], "scale": 0.55,
+      "calm": {"box": [348, 856, 1150, 957], "keep": 0.28, "feather": 16}
+    }
+  }
+}

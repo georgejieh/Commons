@@ -6,8 +6,11 @@ extends Resource
 
 ## The cloth under the table.
 @export var table_surface: Texture2D
-## The poster behind the title screen.
+## The poster behind the pages that open and close a run.
 @export var title: Texture2D
+## The title's own poster (ADR 0044): its banner, its cloth and its signpost are painted in
+## it, blank, and the page letters them.
+@export var title_poster: Texture2D
 ## The backdrop of the state store.
 @export var store: Texture2D
 ## The painted parts of a page built as a room (ADR 0044), such as the store.
