@@ -1,7 +1,7 @@
 extends WalkBase
 ## The playtest's frames of the title as its poster (ADR 0044), taken once a run from the
-## title a saved run is continued from, so its post holds every board: at rest, the focus
-## on the cloth and on each board, the pointer over the cloth and a board, each held down,
+## title a saved run is continued from, so its post holds every board: as it opens, with
+## the cloth lit, the focus on each board, the pointer over the cloth and a board, each held down,
 ## the page being left down the road with its clock held at three points, and then the
 ## title again at each window, text size and corruption stage. The walk's text size, window
 ## and stage are put back after. Development only; tools/ never ships.
@@ -28,21 +28,19 @@ func states() -> void:
 	await _sized()
 
 
-## The page at rest, then each control with the focus, under the pointer and held down.
+## The page as it opens, the cloth lit, then each board with the focus, and the cloth and
+## a board under the pointer and held down. One thing is lit in every frame, as in play.
 func _answers() -> void:
 	var title: Node = _current()
 	var cloth: Control = invoke(title, "cloth")
 	var boards: Array = invoke(title, "boards")
-	tree.root.gui_release_focus()
 	await _mouse_move(AWAY, 0)
-	await _shot("title_rest")
 	cloth.grab_focus()
-	await _snap("title_focus_cloth")
+	await _shot("title_rest")
 	for index: int in boards.size():
 		var board: Control = boards[index]
 		board.grab_focus()
 		await _snap("title_focus_board_%d" % index)
-	tree.root.gui_release_focus()
 	for pair: Array in [["cloth", cloth], ["board", boards[1]]]:
 		var control: Control = pair[1]
 		var at: Vector2 = control.get_global_transform_with_canvas() * (control.size / 2.0)
@@ -91,7 +89,6 @@ func _sized() -> void:
 				ArtStages.stage_override = stage
 				app.call("show_screen", ScreenId.TITLE, true)
 				await _frames(20)
-				tree.root.gui_release_focus()
 				var named: Array = [window.x, window.y, level, stage]
 				await _shot("title_%dx%d_size_%d_stage_%d" % named)
 	tree.root.size = was_window
