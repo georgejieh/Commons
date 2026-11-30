@@ -97,22 +97,39 @@ static func coupon_text(value: float) -> String:
 
 ## The rail's own place on the wall, at the right of the booklet: its first line is at one
 ## height whatever hangs from it, and what does not fit hangs from a line below. The state
-## store's is as low as the text size leaves room for two.
-static func rail_place(rail: ReformStrip, market: bool) -> Control:
+## store's is as low as the text size leaves room for two. The black market's notes hang
+## on a rail of their own over it, so its head starts the line its slips hang on.
+static func rail_place(rail: ReformStrip, notes: Control = null) -> Control:
 	var drop: Vector2 = RoomKit.ROOM.rail_drop
 	var sizes: Array[float] = TextSize.PARAMS.text_scales
 	var grown: float = inverse_lerp(sizes[0], sizes[-1], TextSize.factor())
 	var place: MarginContainer = MarginContainer.new()
-	var top: float = 0.0 if market else lerpf(drop.x, drop.y, grown)
+	var top: float = 0.0 if notes != null else lerpf(drop.x, drop.y, grown)
 	place.add_theme_constant_override("margin_top", roundi(top))
 	place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	place.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	place.add_child(rail)
+	if notes == null:
+		place.add_child(rail)
+		return place
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", ReformStrip.GAP.y)
+	column.add_child(notes)
+	column.add_child(rail)
+	place.add_child(column)
 	return place
 
 
-## Clips the black market's slips to its rail: its warning, and its Resentment, counted
-## on resentment.
-static func clip_to(strip: ReformStrip, controller: RunController, resentment: Label) -> void:
-	strip.add_note(warning(controller))
-	strip.add_note(resentment_slip(resentment))
+## The black market's slips on a rail of their own: its warning, and its Resentment,
+## counted on resentment.
+static func market_rail(controller: RunController, resentment: Label) -> Control:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", ReformStrip.GAP.x)
+	row.add_child(warning(controller))
+	row.add_child(resentment_slip(resentment))
+	var rail: RoomBox = RoomBox.new(RoomParts.RAIL, RoomShadow.Kind.HANGS)
+	var drawn: Callable = func() -> void:
+		var end: float = ReformStrip.RAIL_END
+		var line: Rect2 = Rect2(-end, 0.0, row.size.x + end * 2.0, RoomKit.ROOM.rail_height)
+		rail.draw(row.get_canvas_item(), line)
+	row.draw.connect(drawn)
+	return row

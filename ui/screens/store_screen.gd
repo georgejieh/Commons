@@ -212,11 +212,10 @@ func _header_row() -> Control:
 	if market:
 		resentment = ScreenKit.styled("", CommonsTheme.TITLE)
 	var rail: ReformStrip = reform_stall.strip
-	if market:
-		StoreNotes.clip_to(rail, _app.controller, resentment)
+	var notes: Control = StoreNotes.market_rail(_app.controller, resentment) if market else null
 	_blocks.merge({"heading": heading, "coupons": _booklet, "notes": rail})
 	return ScreenKit.row(
-		[heading, _booklet, StoreNotes.rail_place(rail, market)], roundi(RoomKit.ROOM.header_split)
+		[heading, _booklet, StoreNotes.rail_place(rail, notes)], roundi(RoomKit.ROOM.header_split)
 	)
 
 
