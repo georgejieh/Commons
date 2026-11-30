@@ -390,5 +390,4 @@ market = ExtResource("8")
 plot_cards = ExtResource("9")
 rounds = Array[ExtResource("2")]([SubResource("round_1"), SubResource("round_2")])
 denunciation = 10
-follow_seconds = 1.6
 steps = Array[ExtResource("4")]([SubResource("step_01"), SubResource("step_02"), SubResource("step_03"), SubResource("step_04"), SubResource("step_05"), SubResource("step_06"), SubResource("step_07"), SubResource("step_08"), SubResource("step_09"), SubResource("step_10"), SubResource("step_11"), SubResource("step_12"), SubResource("step_13"), SubResource("step_14"), SubResource("step_15"), SubResource("step_16"), SubResource("step_17"), SubResource("step_18"), SubResource("step_19"), SubResource("step_20")])

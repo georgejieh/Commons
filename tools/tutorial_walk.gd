@@ -45,7 +45,7 @@ func run(folder: String) -> void:
 	var guard: int = 0
 	while bool(arrival.call("is_running")) and guard < MOST_STEPS:
 		guard += 1
-		if not await _until(_prompting, STEP_SECONDS):
+		if not await _reach_prompt():
 			_misclick("no prompt after step %d" % _index())
 			break
 		var step: Resource = _director().call("step")
@@ -185,6 +185,22 @@ func _layer() -> Control:
 func _index() -> int:
 	var director: Object = _director()
 	return -1 if director == null else int(director.call("index"))
+
+
+## Waits for the next prompt, taking "Got it" under each follow-up as a reader would once
+## it shows: a follow-up stays until it is taken. False when none comes in time.
+func _reach_prompt() -> bool:
+	var deadline: int = Time.get_ticks_msec() + int(STEP_SECONDS * 1000.0)
+	while not _prompting():
+		if Time.get_ticks_msec() > deadline:
+			return false
+		var slip: Object = _layer().call("slip")
+		var go_on: Button = slip.get("go_on")
+		if go_on.is_visible_in_tree():
+			await _shot("tutorial_follow_up_%d" % _index())
+			await _press(go_on)
+		await _frames(1)
+	return true
 
 
 func _prompting() -> bool:

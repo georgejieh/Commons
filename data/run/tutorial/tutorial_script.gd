@@ -25,7 +25,5 @@ extends Resource
 @export var rounds: Array[TutorialRound] = []
 ## What the plot card's purchase adds to Denunciation, through its own meter table row.
 @export var denunciation: int = 10
-## Seconds a follow-up line holds before the next prompt may replace it.
-@export var follow_seconds: float = 1.6
 ## The ordered steps.
 @export var steps: Array[TutorialStep] = []

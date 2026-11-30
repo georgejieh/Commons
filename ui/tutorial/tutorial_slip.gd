@@ -2,7 +2,8 @@ class_name TutorialSlip
 extends PanelContainer
 ## Wang's slip in the arrival (ADR 0026): his face beside one or two sentences in dark
 ## ink on the village's aged paper. It stands beside what it points at, never over it nor
-## over the player's hand, and pulses once when an action is refused; under reduced
+## over the player's hand, and pulses once when an action is refused. A follow-up line
+## holds with "Got it" under it until the player takes it; under reduced
 ## motion its border goes red for a moment instead, with a cross of two strokes in its
 ## top right corner, so the refusal does not rest on colour alone (ADR 0035).
 
@@ -31,6 +32,9 @@ const CROSS_INSET: float = 12.0
 ## The width of the cross's two strokes.
 const CROSS_WIDTH: float = 4.0
 
+## "Got it" under a follow-up line, which holds the line until the player takes it.
+var go_on: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
+
 var _face: TextureRect = TextureRect.new()
 var _text: Label = Label.new()
 var _alarm: bool = false
@@ -51,8 +55,16 @@ func _init() -> void:
 	set_width(WIDTH)
 	_text.add_theme_font_size_override("font_size", TextSize.px(TEXT_SIZE))
 	_text.add_theme_color_override("font_color", ScreenKit.INK)
-	_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_text)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", FACE_GAP)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	column.add_child(_text)
+	go_on.text = tr("tip.got_it")
+	go_on.size_flags_horizontal = Control.SIZE_SHRINK_END
+	go_on.visible = false
+	column.add_child(go_on)
+	row.add_child(column)
 	add_child(row)
 	visible = false
 
@@ -73,6 +85,12 @@ func say(spoken: String) -> void:
 	_text.text = spoken
 	_text.add_theme_font_size_override("font_size", TextSize.px(TEXT_SIZE))
 	visible = not spoken.is_empty()
+	reset_size()
+
+
+## Shows "Got it" under the line, or takes it away.
+func show_go_on(on: bool) -> void:
+	go_on.visible = on
 	reset_size()
 
 
