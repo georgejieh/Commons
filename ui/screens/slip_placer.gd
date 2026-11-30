@@ -98,6 +98,28 @@ static func texts_beyond(row: Node, root: Node, own: Node) -> Array[Rect2]:
 	return boxes
 
 
+## The part of a control's box a slip keeps off: a one-line label's words, set where its
+## alignment puts them, so a heading's empty row stays free; anything else, its whole box.
+static func _printed(text: Control, box: Rect2) -> Rect2:
+	var label: Label = text as Label
+	if label == null or label.get_line_count() != 1 or label.size.x <= 0.0:
+		return box
+	var px: int = label.get_theme_font_size("font_size")
+	var line: float = (
+		label
+		. get_theme_font("font")
+		. get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+		. x
+	)
+	var wide: float = minf(line * box.size.x / label.size.x, box.size.x)
+	var share: float = 0.0
+	if label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+		share = 0.5
+	elif label.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+		share = 1.0
+	return Rect2(box.position.x + (box.size.x - wide) * share, box.position.y, wide, box.size.y)
+
+
 ## Spot moved the least to put size inside screen, its top-left kept on when too big.
 static func inside(spot: Vector2, size: Vector2, screen: Rect2) -> Vector2:
 	return Vector2(
@@ -137,7 +159,7 @@ static func _gather_kept(root: Node, kept: Array[Rect2]) -> void:
 		if root.is_ancestor_of(control) and control.is_visible_in_tree():
 			var shown: Rect2 = shown_rect(control)
 			if shown.has_area():
-				kept.append(shown)
+				kept.append(_printed(control, shown))
 
 
 ## A control's rectangle on the screen, cut to what its clipping parents let show.

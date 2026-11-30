@@ -41,6 +41,8 @@ const INKS: Dictionary[String, String] = {
 const LINK: String = "2b4a6b"
 ## The width a tooltip wraps to, in pixels.
 const SLIP_WIDTH: float = 400.0
+## Between meanings that stand side by side on a slip wider than a tooltip, in pixels.
+const MEANING_GAP: int = 28
 ## The type size of a tooltip, at Standard text.
 const SLIP_SIZE: int = 20
 ## The most characters in a line of a tooltip wrapped for the engine's own tooltips.
@@ -125,7 +127,8 @@ static func wrapped(text: String) -> String:
 
 ## A tooltip's contents: an optional title, the text with its keywords marked, then
 ## what each keyword means in smaller type. It wraps, so a long rule never runs off
-## the screen; wide is the width it wraps at.
+## the screen; wide is the width it wraps at. Wider than a tooltip, the meanings stand
+## side by side where they fit, so a wide slip is no taller than it must be.
 static func slip(text: String, title: String = "", wide: float = SLIP_WIDTH) -> Control:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.custom_minimum_size = Vector2(wide, 0)
@@ -138,11 +141,26 @@ static func slip(text: String, title: String = "", wide: float = SLIP_WIDTH) -> 
 		box.add_child(head)
 	box.add_child(_slip_text(mark(text), SLIP_SIZE, ScreenKit.INK, wide))
 	var words: PackedStringArray = found(text)
-	if not words.is_empty():
-		box.add_child(HSeparator.new())
+	if words.is_empty():
+		return box
+	box.add_child(HSeparator.new())
+	var meanings: Container = box
+	if wide > SLIP_WIDTH:
+		meanings = HFlowContainer.new()
+		meanings.add_theme_constant_override("h_separation", MEANING_GAP)
+		meanings.add_theme_constant_override("v_separation", box.get_theme_constant("separation"))
+		box.add_child(meanings)
 	for id: String in words:
-		var said: String = Keywords.escape(meaning(id))
-		box.add_child(_slip_text(said, SLIP_SIZE - 4, ScreenKit.FAINT_INK, wide))
+		var said: RichTextLabel = _slip_text(
+			Keywords.escape(meaning(id)), SLIP_SIZE - 4, ScreenKit.FAINT_INK, wide
+		)
+		if meanings != box:
+			# As wide as its words, up to the slip's width, where it wraps on a row of its own.
+			var font: Font = said.get_theme_font("normal_font")
+			var px: int = said.get_theme_font_size("normal_font_size")
+			var line: float = font.get_string_size(meaning(id), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			said.custom_minimum_size.x = minf(ceilf(line) + 1.0, wide)
+		meanings.add_child(said)
 	return box
 
 

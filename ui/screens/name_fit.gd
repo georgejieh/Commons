@@ -1,9 +1,10 @@
 class_name NameFit
 extends RefCounted
-## Sets a name so that no line ever breaks inside a word: lines break only between words,
-## and when one word is wider than the paper the type shrinks until it fits, never below
-## a floor. Every paper that prints a name goes through here: Campaign leaflets, counter
-## panels, envelope choices, shop Cadre cards, the collection and the notice board.
+## Sets a name so that no line ever breaks inside a word: lines break only between words
+## or after a hyphen, and when one word is wider than the paper the type shrinks until it
+## fits, never below a floor. Every paper that prints a name goes through here: Campaign
+## leaflets, counter panels, envelope choices, shop Cadre cards, the collection and the
+## notice board.
 ## Callers hand it sizes from TextSize: the base as TextSize.px and the floor as
 ## TextSize.least, so a name grows with the text size and never sets smaller than at
 ## Standard.
@@ -34,9 +35,11 @@ static func one_line_size(
 	return font_size
 
 
-## True when every word of text, set at font_size, is no wider than wide.
+## True when every word of text, set at font_size, is no wider than wide. A line may break
+## after a hyphen, as the engine's wrapping does, so each part of a hyphened word counts
+## on its own.
 static func words_fit(font: Font, text: String, wide: float, font_size: int) -> bool:
-	for word: String in text.split(" ", false):
+	for word: String in text.replace("-", "- ").split(" ", false):
 		if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > wide:
 			return false
 	return true

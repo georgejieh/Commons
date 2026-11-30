@@ -13,15 +13,15 @@ extends PanelContainer
 const GAP: float = 10.0
 ## The least room kept between the slip and the screen's edge, in pixels.
 const MARGIN: float = 16.0
-## The padding inside the slip's paper, in pixels.
-const PADDING: int = 20
+## The same for a low slip, which needs the height.
+const LOW_MARGIN: float = 8.0
+## Inside the paper's printed border, which ends 17 px in, as the keyword slip has it.
+const PADDING: int = KeywordSlip.PADDING
 ## The width of what is written on a low slip at Standard, in pixels: it grows with the
-## text, so a larger size makes the slip longer and not taller. At 900 the longest rule on
-## a counter, Unplanned Economy's, stands in the counter's row at Standard.
-const LOW_WIDTH: float = 900.0
-## The widest a low slip is written: wider, it has no room beside the first piece on the
-## counter at Largest.
-const LOW_MOST: float = 1000.0
+## text, so a larger size makes the slip longer and not taller, as far as the room beside
+## its piece allows. At 1000 the longest rule on a counter, Unplanned Economy's, has its
+## meanings on one line at Standard.
+const LOW_WIDTH: float = 1000.0
 ## Marks a piece whose leaving the tree already hides the slip.
 const WATCHED: StringName = &"detail_slip_watched"
 
@@ -59,7 +59,8 @@ func show_for(piece: Control, title: String, rule: String, above: bool = true) -
 	_row = _low_row(piece)
 	var wide: float = Keywords.SLIP_WIDTH
 	if _row != null:
-		wide = minf(LOW_WIDTH * TextSize.factor(), LOW_MOST)
+		var beside: float = SlipPlacer.on_screen(piece).position.x - GAP - LOW_MARGIN
+		wide = clampf(beside - PADDING * 2.0, Keywords.SLIP_WIDTH, LOW_WIDTH * TextSize.factor())
 	var content: Control = Keywords.slip(rule, title, wide)
 	add_child(content)
 	# It only explains: a click goes through it to whatever lies under.
@@ -124,7 +125,7 @@ static func _low_row(piece: Control) -> Node:
 func _place() -> void:
 	if _anchor == null or not is_instance_valid(_anchor) or not _anchor.is_inside_tree():
 		return
-	var screen: Rect2 = get_viewport_rect().grow(-MARGIN)
+	var screen: Rect2 = get_viewport_rect().grow(-(MARGIN if _row == null else LOW_MARGIN))
 	var around: Rect2 = SlipPlacer.on_screen(_anchor)
 	var side: SlipPlacer.Beside = SlipPlacer.Beside.ABOVE if _above else SlipPlacer.Beside.BELOW
 	var root: Node = within if within != null else get_tree().root

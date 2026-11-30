@@ -161,3 +161,37 @@ func test_the_table_opens_it_from_its_menu_and_waits() -> void:
 	assert_bool(player.is_processing()).is_false()
 	sheet.close()
 	assert_bool(player.is_processing()).is_true()
+
+
+## At Largest, at both screen shapes, the slip for any card keeps off the sheet's heading's
+## words.
+func test_a_cards_slip_keeps_off_the_heading_at_largest() -> void:
+	var store: StoreScreen = _to_the_store()
+	await await_idle_frame()
+	var sheet: DeckSheet = store.deck
+	Settings.set_value(TextSize.SETTING, TextSize.count() - 1)
+	for screen_size: Vector2i in ClipCheck.SIZES:
+		get_tree().root.size = screen_size
+		await await_idle_frame()
+		sheet.open_deck()
+		await await_idle_frame()
+		await await_idle_frame()
+		var title: Label = sheet.title_label
+		var px: int = title.get_theme_font_size("font_size")
+		var words: Vector2 = title.get_theme_font("font").get_string_size(
+			title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px
+		)
+		var heading: Rect2 = Rect2(title.global_position, Vector2(words.x, title.size.y))
+		heading = heading.grow(-ClipCheck.SLACK)
+		var board: DeckBoard = sheet.board()
+		for card_id: int in board.card_ids():
+			board.point_at(card_id)
+			var slip: Rect2 = sheet.slip().get_global_rect()
+			(
+				assert_bool(slip.intersects(heading))
+				. override_failure_message(
+					"%s card %d: %s on %s" % [screen_size, card_id, slip, heading]
+				)
+				. is_false()
+			)
+		sheet.close()

@@ -73,6 +73,8 @@ func _ready() -> void:
 	titles.add_theme_constant_override("separation", 0)
 	titles.add_child(_eyebrow)
 	titles.add_child(title_label)
+	# A card's slip keeps off the sheet's heading as it keeps off the rank names.
+	title_label.add_to_group(SlipPlacer.KEEP_CLEAR)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	legend.add_theme_constant_override("separation", 18)
 	legend.size_flags_vertical = Control.SIZE_SHRINK_END

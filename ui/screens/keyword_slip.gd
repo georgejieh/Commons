@@ -4,8 +4,9 @@ extends PanelContainer
 ## words inside explain themselves in turn, but never the keyword itself nor any whose
 ## slip is already open under this one, so a chain of slips always ends.
 
-## Inside the paper's printed border, which ends 17 px in.
-const PADDING: int = 22
+## Inside the paper's printed border, which ends 17 px in, with 13 px of paper clear round
+## the words.
+const PADDING: int = 30
 
 ## The id of the keyword explained.
 var id: String = ""
