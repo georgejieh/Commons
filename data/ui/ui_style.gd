@@ -14,6 +14,9 @@ extends Resource
 @export var paper_bright: Color = Color("fbf6ea")
 ## The red of a signal, with one meaning: a stamp, a refusal, the main action.
 @export var vermilion: Color = Color("b02a17")
+## Red words printed on paper, a warning: the signal's red darkened so it reads at 4.5:1 on
+## the most worn paper, a leaflet's included.
+@export var warning_red: Color = Color("6a190e")
 ## The gold of a signal, with one meaning: this is the thing.
 @export var gold: Color = Color("e0b84a")
 ## The ink that dyes the card stock of a ticket button for the main action.

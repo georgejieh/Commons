@@ -1,6 +1,6 @@
 class_name CadreCounter
 extends RefCounted
-## The Cadres on a shop's counter: three cards (StoreCard) bought with coupons, the state
+## The Cadres on a shop's back shelf: three framed prints (StoreCard) bought with coupons, the state
 ## store's sealed Approved in red, the black market's Paid in black. A purchase is acted
 ## out over the page: the coupons roll down, the card is sealed, then it shrinks away to
 ## its place on the board. Reduced motion skips to the result. A black market Cadre that
@@ -23,6 +23,8 @@ const PIN_TIME: float = 0.3
 const PIN_SCALE: float = 0.3
 ## Pixels between the cards on the counter.
 const GAP: int = 28
+## The places on the shelf: one stays bare when the counter holds fewer Cadres.
+const PLACES: int = 3
 
 ## The counter's cards, for the page to place.
 var row: HBoxContainer = HBoxContainer.new()
@@ -59,7 +61,9 @@ func is_buying() -> bool:
 	return _busy
 
 
-## Lays out the counter's stock, or says it is empty.
+## Lays out the counter's stock, or says it is empty. The state store's notes of why it is
+## short hang on the nails of the places their Cadres are missing from, after an empty
+## counter's word.
 func show_stock() -> void:
 	ScreenKit.clear(row)
 	var stock: Array[String] = _shop.desk.stock()
@@ -69,10 +73,35 @@ func show_stock() -> void:
 			_shop.controller, _shop.desk, slot, stock[slot], _shop.slip, buy, _ink()
 		)
 		row.add_child(card)
-	if stock.is_empty():
-		var empty: Label = ScreenKit.styled(tr("market.empty"), CommonsTheme.TITLE)
-		empty.autowrap_mode = TextServer.AUTOWRAP_OFF
-		row.add_child(StoreNotes.on_paper(empty))
+	var notes: Array[String] = []
+	if not _shop.market:
+		notes = StoreNotes.shortages(_shop.controller)
+	var taken: int = stock.size() + (1 if stock.is_empty() else 0)
+	for place: int in range(stock.size(), PLACES):
+		var at: int = place - taken
+		var note: String = notes[at] if at >= 0 and at < notes.size() else ""
+		var bare: EmptyPlace = EmptyPlace.new(false, note)
+		row.add_child(bare)
+		if stock.is_empty() and place == 0:
+			bare.add_child(_nothing())
+
+
+## The first Cadre that can be looked at, or null when there is none.
+func first_card() -> Control:
+	for card: Node in row.get_children():
+		if not card is EmptyPlace:
+			return card as Control
+	return null
+
+
+## What an empty counter says, on a clipboard that hangs over the bare places.
+func _nothing() -> Control:
+	var said: Label = ScreenKit.styled(tr("market.empty"), CommonsTheme.TITLE)
+	said.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var board: PanelContainer = RoomKit.clipboard()
+	board.add_child(said)
+	board.position.y = EmptyPlace.NAIL_DOWN
+	return board
 
 
 ## The ink the counter seals in: the state store's red, the black market's black.
@@ -115,6 +144,7 @@ func _fly(panel: Control, place: int) -> void:
 	seal.position = middle - _host.global_position - seal.size / 2.0
 	_host.move_child(seal, -1)
 	seal.press()
+	RoomAnswer.centre(panel)
 	panel.z_index = ScreenKit.LAYER_LIFTED
 	var to: Vector2 = panel.position + _board.slot_center(place) - middle
 	var tween: Tween = _host.create_tween()

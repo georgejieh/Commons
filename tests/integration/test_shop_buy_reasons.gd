@@ -71,7 +71,7 @@ func test_short_of_coupons_every_buy_says_what_it_needs() -> void:
 		assert_str(panel.buy.text).override_failure_message(stall).starts_with(
 			tr("store.buy.poor").split("{")[0]
 		)
-	var reroll: Button = store.reroll
+	var reroll: Button = store.shelf.reroll
 	_assert_readable(reroll, "reroll")
 
 

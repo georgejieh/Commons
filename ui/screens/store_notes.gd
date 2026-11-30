@@ -1,16 +1,19 @@
 class_name StoreNotes
 extends RefCounted
-## The notes a shop prints at the right of its heading, on the same sheet as the Reforms
-## in force: the black market's warning of what every purchase there costs beyond
-## coupons, and the state store's note of why its counter is short while rationing holds.
-## Anything else a shop says on its own goes on a slip of paper through on_paper().
+## What hangs over a shop's shelf (ADR 0044): its sign, the coupon booklet, and the slips
+## the black market's rail holds before the Reforms in force, the Resentment it has counted
+## and the warning of what every purchase there costs beyond coupons. Also the state
+## store's notes of why its counter is short while rationing or Short Supply holds, which
+## hang where the Cadres are missing (EmptyPlace).
 
 ## The font size of the notes a shop prints, at Standard.
 const NOTE_SIZE: int = 20
-## Clear of the paper's printed border, so no rule crosses a line of the note.
-const PADDING: int = 22
-## The warning's width at the right of the black market's heading.
-const NOTE_WIDTH: float = 640.0
+## Between the Resentment's name and its count, in pixels.
+const COUNT_GAP: int = 12
+## The seed of the wear on the warning's slip.
+const WARNING: int = 3
+## The seed of the wear on the Resentment's slip.
+const RESENTED: int = 9
 
 
 ## The black market's note of what each purchase there costs beyond coupons, in Resentment.
@@ -18,52 +21,38 @@ static func warning(controller: RunController) -> Control:
 	var note: KeywordText = KeywordText.new()
 	note.add_theme_font_size_override("normal_font_size", TextSize.px(NOTE_SIZE))
 	note.add_theme_color_override("default_color", ScreenKit.INK)
-	note.custom_minimum_size = Vector2(NOTE_WIDTH, 0)
+	# On one line, so its slip is as wide as its words.
+	note.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var text: String = TranslationServer.translate("market.warning")
 	note.set_rule(text.format({"rise": controller.figures.purchase_resentment()}))
-	return note
+	return RailSlip.new(note, WARNING)
 
 
-## The state store's note, in red on one line, of why its counter is short while rationing holds.
-static func rationing(controller: RunController) -> Control:
-	var slots: int = controller.store.store_stock().size()
-	var text: String = Strings.count("store.rationed", slots).format(
-		{"below": controller.figures.rationing_lifts_below()}
-	)
-	var note: Label = ScreenKit.label(text, NOTE_SIZE)
-	note.autowrap_mode = TextServer.AUTOWRAP_OFF
-	note.add_theme_color_override("font_color", ScreenKit.RED)
-	return note
+## The state store's notes of why its counter is short: rationing's, then Short Supply's
+## (ADR 0023), each while it holds.
+static func shortages(controller: RunController) -> Array[String]:
+	var notes: Array[String] = []
+	if controller.figures.is_rationed():
+		var slots: int = controller.store.store_stock().size()
+		notes.append(
+			Strings.count("store.rationed", slots).format(
+				{"below": controller.figures.rationing_lifts_below()}
+			)
+		)
+	if controller.store.short_supply() > 0:
+		notes.append(Strings.count("store.short_supply", controller.store.short_supply()))
+	return notes
 
 
-## The state store's note of the Cadres Short Supply keeps off its counter (ADR 0023).
-static func short_supply(controller: RunController) -> Control:
-	var text: String = Strings.count("store.short_supply", controller.store.short_supply())
-	var note: Label = ScreenKit.label(text, NOTE_SIZE)
-	note.autowrap_mode = TextServer.AUTOWRAP_OFF
-	note.add_theme_color_override("font_color", ScreenKit.RED)
-	return note
-
-
-## The note on a slip of aged paper, which keeps to its own width at the right.
-static func on_paper(note: Control) -> Control:
-	var slip: PanelContainer = PanelContainer.new()
-	slip.add_theme_stylebox_override("panel", ScreenKit.paper_style(PADDING))
-	slip.size_flags_horizontal = Control.SIZE_SHRINK_END
-	slip.add_child(note)
-	return slip
-
-
-## The black market's Resentment count under its name, in red: count is the label the
-## screen rolls.
-static func resentment_box(count: Label) -> Control:
-	var box: VBoxContainer = VBoxContainer.new()
-	box.add_child(ScreenKit.eyebrow(TranslationServer.translate("keyword.resentment.name")))
+## The black market's Resentment count on a slip after its name, in red: count is the
+## label the screen rolls.
+static func resentment_slip(count: Label) -> Control:
 	count.add_theme_color_override("font_color", ScreenKit.RED)
 	count.autowrap_mode = TextServer.AUTOWRAP_OFF
-	box.add_child(count)
-	box.size_flags_vertical = Control.SIZE_SHRINK_END
-	return box
+	var named: Label = ScreenKit.eyebrow(TranslationServer.translate("keyword.resentment.name"))
+	var trim: Vector2i = RoomKit.ROOM.count_trim
+	count.add_theme_font_override("font", RoomKit.trimmed(CommonsTheme.BOLD, trim))
+	return RailSlip.new(ScreenKit.row([named, count], COUNT_GAP), RESENTED)
 
 
 ## A rolling count's text: the nearest whole number.
@@ -84,43 +73,21 @@ static func count_resentment(count: Label, shown: float, state: RunView) -> floa
 	return state.resentment()
 
 
-## The page's eyebrow and title, the black market's or the state store's.
-static func heading(market: bool) -> Control:
-	var eyebrow: String = "market.eyebrow" if market else "store.eyebrow"
-	var title: String = "market.title" if market else "store.title"
-	return ScreenKit.header(
-		TranslationServer.translate(eyebrow), TranslationServer.translate(title)
+## The page's name, the black market's or the state store's, lettered in the middle of the
+## sign that hangs from the beam.
+static func sign_board(market: bool) -> Control:
+	var room: StoreRoom = RoomKit.ROOM
+	var title_key: String = "market.title" if market else "store.title"
+	var title: Label = ScreenKit.styled(
+		TranslationServer.translate(title_key), CommonsTheme.HEADLINE
 	)
-
-
-## Your coupons over the household's true figures, at the foot of the heading.
-static func balance(coupons: Label, books: SmallLedger) -> VBoxContainer:
-	var made: VBoxContainer = VBoxContainer.new()
-	made.add_child(ScreenKit.eyebrow(TranslationServer.translate("store.balance")))
-	coupons.add_theme_color_override("font_color", ScreenKit.COUPON)
-	coupons.autowrap_mode = TextServer.AUTOWRAP_OFF
-	made.add_child(coupons)
-	made.add_child(books)
-	made.size_flags_vertical = Control.SIZE_SHRINK_END
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", ScreenKit.SEAL)
+	title.add_theme_font_override("font", RoomKit.trimmed(CommonsTheme.BOLD, room.sign_trim))
+	var made: PanelContainer = RoomKit.panel(RoomParts.SIGN, RoomShadow.Kind.HANGS, room.sign_inset)
+	made.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	made.add_child(title)
 	return made
-
-
-## The notes at the right of the heading, over the Reforms in force on strip: the black
-## market's warning, or the state store's rationing and short supply while they hold.
-static func beside(controller: RunController, market: bool, strip: ReformStrip) -> VBoxContainer:
-	var notes: VBoxContainer = VBoxContainer.new()
-	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notes.alignment = BoxContainer.ALIGNMENT_END
-	notes.add_theme_constant_override("separation", 8)
-	if market:
-		strip.add_note(warning(controller))
-	else:
-		if controller.figures.is_rationed():
-			strip.add_note(rationing(controller))
-		if controller.store.short_supply() > 0:
-			strip.add_note(short_supply(controller))
-	notes.add_child(strip)
-	return notes
 
 
 ## Coupons as a shop shows them: ample at the stage past the last (ADR 0022).
@@ -128,10 +95,49 @@ static func coupon_text(value: float) -> String:
 	return ShownFigures.coupons(roundi(value), "store.coupons")
 
 
-## A sheet of paper holding content near its top, padded inside its printed border.
-static func sheet(content: Control, padding: int) -> PanelContainer:
-	var made: PanelContainer = PanelContainer.new()
-	made.add_theme_stylebox_override("panel", ScreenKit.paper_style(padding))
-	made.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	made.add_child(content)
-	return made
+## The rail's own place on the wall, at the right of the booklet: its first line is at one
+## height whatever hangs from it, and what does not fit hangs from a line below. The state
+## store's is as low as the text size leaves room for two. The black market's notes hang
+## on a rail of their own over it, so its head starts the line its slips hang on.
+static func rail_place(rail: ReformStrip, notes: Control = null) -> Control:
+	var drop: Vector2 = RoomKit.ROOM.rail_drop
+	var sizes: Array[float] = TextSize.PARAMS.text_scales
+	var grown: float = inverse_lerp(sizes[0], sizes[-1], TextSize.factor())
+	var place: MarginContainer = MarginContainer.new()
+	var top: float = 0.0 if notes != null else lerpf(drop.x, drop.y, grown)
+	place.add_theme_constant_override("margin_top", roundi(top))
+	place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	place.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	if notes == null:
+		place.add_child(rail)
+		return place
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", ReformStrip.GAP.y)
+	column.add_child(notes)
+	column.add_child(rail)
+	place.add_child(column)
+	return place
+
+
+## The black market's slips on a rail of their own: its warning, and its Resentment,
+## counted on resentment.
+static func market_rail(controller: RunController, resentment: Label) -> Control:
+	var row: HFlowContainer = HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", ReformStrip.GAP.x)
+	row.add_theme_constant_override("v_separation", ReformStrip.GAP.y)
+	row.add_child(warning(controller))
+	row.add_child(resentment_slip(resentment))
+	var rail: RoomBox = RoomBox.new(RoomParts.RAIL, RoomShadow.Kind.HANGS)
+	# A rail behind each line of slips: what does not fit the first hangs from a second.
+	var drawn: Callable = func() -> void:
+		var end: float = ReformStrip.RAIL_END
+		var tops: Array[float] = []
+		for slip: Node in row.get_children():
+			var top: float = (slip as Control).position.y
+			if tops.has(top):
+				continue
+			tops.append(top)
+			var line: Rect2 = Rect2(-end, top, row.size.x + end * 2.0, RoomKit.ROOM.rail_height)
+			rail.draw(row.get_canvas_item(), line)
+	row.draw.connect(drawn)
+	return row

@@ -73,6 +73,8 @@ func _ready() -> void:
 	titles.add_theme_constant_override("separation", 0)
 	titles.add_child(_eyebrow)
 	titles.add_child(title_label)
+	# A card's slip keeps off the sheet's heading as it keeps off the rank names.
+	title_label.add_to_group(SlipPlacer.KEEP_CLEAR)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	legend.add_theme_constant_override("separation", 18)
 	legend.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -86,6 +88,8 @@ func _ready() -> void:
 	column.add_child(scroll)
 	ScrollFade.over(scroll)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# The slip under the last row of cards would lie on it.
+	_status.add_to_group(SlipPlacer.KEEP_CLEAR)
 	var buttons: HBoxContainer = ScreenKit.row([_confirm, _back])
 	column.add_child(ScreenKit.row([_status, buttons]))
 	_back.pressed.connect(close)
@@ -220,7 +224,9 @@ func _show_legend(cards: Array[CardInstance]) -> void:
 		if CardMark.draws(card.enhancement_id()):
 			counts[card.enhancement_id()] = counts.get(card.enhancement_id(), 0) + 1
 	if counts.is_empty():
-		legend.add_child(ScreenKit.label(tr("deck.legend.none"), LEGEND_SIZE))
+		var none: Label = ScreenKit.label(tr("deck.legend.none"), LEGEND_SIZE)
+		none.autowrap_mode = TextServer.AUTOWRAP_OFF
+		legend.add_child(none)
 		return
 	for mark: String in [STAMP] + CardInstance.ENHANCEMENTS:
 		if counts.has(mark):
@@ -231,8 +237,12 @@ func _legend_entry(mark: String, count: int) -> Control:
 	var kind: CardMark.Kind = CardMark.Kind.STAMP if mark == STAMP else CardMark.KINDS[mark]
 	var drawn: CardMark = CardMark.new(kind)
 	drawn.visible = true
-	var words: String = tr("deck.legend.entry").format({"mark": mark_name(mark), "count": count})
-	var entry: HBoxContainer = ScreenKit.row([drawn, ScreenKit.label(words, LEGEND_SIZE)], 6)
+	var words: Label = ScreenKit.label(
+		tr("deck.legend.entry").format({"mark": mark_name(mark), "count": count}), LEGEND_SIZE
+	)
+	# A wrapping label in a row is given the width of one letter.
+	words.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var entry: HBoxContainer = ScreenKit.row([drawn, words], 6)
 	_slip.follow(entry, "", Keywords.meaning(mark))
 	return entry
 

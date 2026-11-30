@@ -10,6 +10,8 @@ extends Resource
 @export var title: Texture2D
 ## The backdrop of the state store.
 @export var store: Texture2D
+## The painted parts of a page built as a room (ADR 0044), such as the store.
+@export var room: RoomParts
 ## The wall of notices behind the pages that list the run's things.
 @export var notice_wall: Texture2D
 ## The village at night, for the title.

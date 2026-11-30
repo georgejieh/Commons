@@ -39,6 +39,8 @@ func _ready() -> void:
 	for child: Control in [_glow, _slip, _begin, _skip, _confirm]:
 		add_child(child)
 	_skip.text = tr("tutorial.skip")
+	# As wide as its word, so it stands clear of a page that reaches the corner.
+	_skip.custom_minimum_size = Vector2.ZERO
 	_skip.pressed.connect(_confirm.ask)
 	_begin.text = tr("tutorial.begin")
 	_begin.pressed.connect(_on_begin)
@@ -141,6 +143,8 @@ func _layout() -> void:
 		_skip.position.x - BEGIN_GAP - _begin.size.x, size_now.y - _begin.size.y - FOOT
 	)
 	var guide: Object = _guide()
+	if guide != null and guide.has_method("tutorial_begin"):
+		_begin.position = guide.call("tutorial_begin", _begin.size)
 	var menu_open: bool = _app.menu_is_open()
 	if guide != null and guide.has_method("tutorial_hidden"):
 		menu_open = menu_open or bool(guide.call("tutorial_hidden"))

@@ -34,6 +34,16 @@ static func push(suite: GdUnitTestSuite, event: InputEvent) -> void:
 	suite.get_viewport().push_input(event, true)
 
 
+## Moves the pointer onto control's middle, as the player's mouse does, and waits a frame.
+static func point_at(suite: GdUnitTestSuite, control: Control) -> void:
+	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	var middle: Vector2 = control.get_global_rect().get_center()
+	motion.position = control.get_viewport().get_canvas_transform() * middle
+	motion.global_position = motion.position
+	push(suite, motion)
+	await suite.await_idle_frame()
+
+
 ## Presses the shown button under root whose words are text, as a click does, and fails
 ## suite when there is none.
 static func press(suite: GdUnitTestSuite, root: Node, text: String) -> void:

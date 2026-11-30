@@ -126,7 +126,6 @@ func _open(kept: String = "") -> void:
 	add_child(switcher)
 	add_child(post)
 	Settings.changed.connect(_on_setting)
-	_wipe.color = CommonsTheme.STYLE.ink
 	_wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wipe.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_wipe.modulate.a = 0.0
@@ -178,9 +177,10 @@ func _opening_screen() -> String:
 	return arrival.next_screen()
 
 
-## Shows a screen and hands it the app. replace drops the way back.
-func show_screen(screen_id: String, replace: bool = false) -> Node:
-	_play_wipe()
+## Shows a screen and hands it the app. replace drops the way back. The screen comes out of
+## a wipe of ink, or of what the page before it was left through (ADR 0044).
+func show_screen(screen_id: String, replace: bool = false, veil: Color = ScreenKit.INK) -> Node:
+	_play_wipe(veil)
 	return _opened(switcher.replace(screen_id) if replace else switcher.push(screen_id))
 
 
@@ -189,11 +189,12 @@ func reopen() -> void:
 	_opened(switcher.reload())
 
 
-## Screens cut through a quick ink fade, like a page turning under a lamp.
-func _play_wipe() -> void:
+## Screens cut through a quick fade of a colour, like a page turning under a lamp.
+func _play_wipe(veil: Color) -> void:
 	if UiMotion.reduced():
 		return
 	Audio.fill(AudioEvents.MOTION_WIPE)
+	_wipe.color = veil
 	_wipe.modulate.a = 1.0
 	var tween: Tween = _wipe.create_tween()
 	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

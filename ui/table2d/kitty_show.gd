@@ -10,7 +10,8 @@ const SHOW: float = 0.9
 const MARGIN: float = 0.12
 ## Where the kitty's cards are dealt from.
 const FROM: Vector2 = Vector2(790, 200)
-## Where the kitty's name stands, its middle.
+## Where the kitty's name stands at Standard, its middle. At a larger size it grows upward
+## from the same foot, so it never comes down onto the cards under it.
 const LABEL_AT: Vector2 = Vector2(790, 420)
 ## The size of the kitty's name at Standard.
 const NAME_SIZE: int = 34
@@ -39,7 +40,7 @@ func show_cards(
 	pile.clear()
 	pile.show_play(cards, FROM, [], null, wild_shown)
 	reset_size()
-	position = LABEL_AT - size / 2.0
+	position = name_at(self)
 	visible = true
 	UiMotion.stamp(self)
 	UiMotion.end(_sweep)
@@ -48,3 +49,10 @@ func show_cards(
 	_sweep.tween_callback(pile.sweep.bind(to))
 	_sweep.tween_callback(hide)
 	return SHOW + UiMotion.PRESETS.sweep + MARGIN
+
+
+## Where a name of the kitty's size stands, its top left: centred on LABEL_AT across, its
+## foot where a name at Standard has it.
+static func name_at(label: Label) -> Vector2:
+	var foot: float = LABEL_AT.y + label.get_theme_font("font").get_height(NAME_SIZE) / 2.0
+	return Vector2(LABEL_AT.x - label.size.x / 2.0, foot - label.size.y)

@@ -21,6 +21,8 @@ const PAPER: Color = STYLE.paper
 const INK: Color = STYLE.ink
 ## The red of a signal: a stamp, a refusal, the main action.
 const RED: Color = STYLE.vermilion
+## Red words printed on paper, a warning, as dark as reading on worn paper asks.
+const WARNING_RED: Color = STYLE.warning_red
 ## The gold of a signal: this is the thing.
 const GOLD: Color = STYLE.gold
 ## The green of coupons, and of what pays them, on paper.
@@ -325,7 +327,7 @@ static func card_panel(column: VBoxContainer) -> Control:
 
 
 ## Brings a page's pieces in one after another.
-static func reveal(column: VBoxContainer) -> void:
+static func reveal(column: Container) -> void:
 	var pieces: Array[Control] = []
 	for child: Node in column.get_children():
 		var piece: Control = child as Control

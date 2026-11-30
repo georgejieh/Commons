@@ -16,7 +16,7 @@ The owner judges by playing and often cannot say what is wrong, only that someth
 3. **Build with what exists.** `UiMotion` and `MotionPresets` for motion, `ScreenKit` for sheets and text themes, `TextSize.px` for every font size, the string table for every word. A new tunable goes in a data Resource.
 4. **List the states and force them.** The default state is the least informative one. [references/states.md](references/states.md) has the list for each kind of screen.
 5. **Look at it.** Run the cloud playtest and read the frames as images. Nothing opens on the owner's screen. Motion is read as several frames held at fixed points of its clock, never judged from the tween code.
-6. **Score it** against [references/review.md](references/review.md). Write down the three weakest points and a change for each, in values and not adjectives. Change, shoot again, read again.
+6. **Score it** against [references/review.md](references/review.md), and check it against [references/taste.md](references/taste.md): one source for a set of pieces, every control with all its states, and the numbers for reading. Write down the three weakest points and a change for each, in values and not adjectives. Change, shoot again, read again.
 7. **Stop at three rounds.** If it still falls short, the idea is wrong, not the polish. Go back to step 1.
 
 A builder marks their own work kindly. When a whole screen or a moment is finished, give its frames and the rubric, and nothing else, to a fresh subagent and take its lowest marks seriously.

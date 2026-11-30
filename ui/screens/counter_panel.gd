@@ -1,10 +1,11 @@
 class_name CounterPanel
 extends PanelContainer
 ## One offer "On the counter" in a shop (ADR 0021): a compact sheet of village paper, a
-## Campaign's leaflet, a Reform's decree or a sealed envelope, with the item's kind as an
-## eyebrow, its name and its Buy button, all in dark type over the grime. Its full rules
-## are in the screen's DetailSlip, which it asks for while it is hovered or its button
-## holds focus. Every panel on the counter is one size.
+## Campaign's leaflet in a wire stand, a Reform's decree on an easel under a clip or a
+## sealed envelope leaning on one (ADR 0044), with the item's kind as an eyebrow, its name
+## and its price tag, all in dark type over the grime. Its full rules are in the screen's
+## DetailSlip, which it asks for while it is hovered or its tag holds focus. Every panel on
+## the counter is one size.
 
 ## Hovered or focused: the slip should explain this panel.
 signal described(panel: CounterPanel)
@@ -15,7 +16,7 @@ signal left(panel: CounterPanel)
 enum Look { LEAFLET, DECREE, ENVELOPE }
 
 ## The size every panel on the counter has, in pixels.
-const SIZE: Vector2 = Vector2(195, 122)
+const SIZE: Vector2 = Vector2(195, 144)
 ## The size of the name before it shrinks to fit, at Standard text.
 const NAME_SIZE: int = 21
 ## A name shrinks this far to stay on one line, then wraps between words.
@@ -26,11 +27,28 @@ const NAME_WIDTH: float = 171.0
 const BUY_SIZE: int = 18
 ## The size of the kind eyebrow, at Standard text.
 const KIND_SIZE: int = 13
-## How much less padding the compact Buy ticket has above and below its label.
-const TIGHTEN: float = 7.0
+## How far a stand reaches past its paper, left, top, right and bottom.
+const STAND: Vector4 = Vector4(5.0, -34.0, 5.0, 5.0)
+## How far an easel reaches past its paper, left, top, right and bottom.
+const EASEL: Vector4 = Vector4(6.0, 4.0, 14.0, 5.0)
+## The share of a stand's height, at its foot, that is in front of its paper: its front
+## rails.
+const STAND_LIP: float = 0.47
+## The share of an easel's height, at its foot, that is in front of its paper: its ledge
+## and the feet under it.
+const EASEL_LIP: float = 0.25
+## How tall what is in front of a paper stands, in pixels: under the tag, which hangs in
+## front of it.
+const LIP: float = 38.0
+## How far over the panel's foot a paper on an easel ends, behind the ledge, in pixels.
+const ON_LEDGE: float = 18.0
+## Clear under the tag for what holds the paper, in pixels.
+const FOOT: int = 30
+## How far down the paper the jaws of an easel's clip come, in pixels.
+const JAWS: float = 13.0
 
-## The panel's Buy ticket.
-var buy: Button = ScreenKit.button("", CommonsTheme.COUPON)
+## The panel's price tag.
+var buy: Button = RoomKit.tag_button(RoomKit.ROOM.small_tag_inset)
 ## The item's ID, for the slip.
 var item_id: String = ""
 ## The item's name, for the slip.
@@ -54,10 +72,10 @@ func _init() -> void:
 	size_flags_vertical = Control.SIZE_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var margins: StyleBoxEmpty = StyleBoxEmpty.new()
-	margins.content_margin_left = 12
-	margins.content_margin_right = 12
+	margins.content_margin_left = 10
+	margins.content_margin_right = 10
 	margins.content_margin_top = 22
-	margins.content_margin_bottom = 8
+	margins.content_margin_bottom = FOOT
 	add_theme_stylebox_override("panel", margins)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -79,8 +97,6 @@ func _init() -> void:
 		label.clip_text = true
 		column.add_child(label)
 	_name.clip_text = false
-	buy.custom_minimum_size = Vector2.ZERO
-	buy.size_flags_horizontal = Control.SIZE_FILL
 	buy.add_theme_font_size_override("font_size", TextSize.px(BUY_SIZE))
 	column.add_child(buy)
 	add_child(column)
@@ -89,16 +105,6 @@ func _init() -> void:
 	buy.mouse_entered.connect(func() -> void: described.emit(self))
 	buy.focus_entered.connect(func() -> void: described.emit(self))
 	buy.focus_exited.connect(func() -> void: left.emit(self))
-
-
-## The Buy ticket keeps its look and its sink when pressed, with less padding, so the
-## panel stays compact. Its styles are only known once it is in the tree.
-func _ready() -> void:
-	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box: StyleBox = buy.get_theme_stylebox(state).duplicate()
-		box.content_margin_top = maxf(box.content_margin_top - TIGHTEN, 0.0)
-		box.content_margin_bottom = maxf(box.content_margin_bottom - TIGHTEN, 0.0)
-		buy.add_theme_stylebox_override(state, box)
 
 
 ## Shows an item for sale: its kind, name and rules, and a Buy button at price.
@@ -184,7 +190,7 @@ func shown_name() -> String:
 
 ## Dark ink with a paper halo, over any grime and at any stage.
 func _ink() -> void:
-	var halo: Color = CampaignPaper.paper(BowlGrime.wear())
+	var halo: Color = RoomKit.paper()
 	for label: Label in [_kind, _name, _sold]:
 		label.add_theme_color_override("font_color", ScreenKit.INK)
 		label.add_theme_color_override("font_outline_color", halo)
@@ -195,9 +201,33 @@ func _ink() -> void:
 func _draw() -> void:
 	var worn: float = BowlGrime.wear()
 	var sheet: Rect2 = Rect2(Vector2.ZERO, size)
+	var on_easel: bool = _look != Look.LEAFLET
+	var holder: String = RoomParts.EASEL if on_easel else RoomParts.STAND
+	var past: Vector4 = EASEL if on_easel else STAND
+	var held: Rect2 = sheet.grow_individual(past.x, past.y, past.z, past.w)
+	RoomShadow.draw(get_canvas_item(), held, RoomShadow.Kind.STANDS)
+	draw_texture_rect(RoomKit.art(holder), held, false)
+	var over: float = ON_LEDGE if on_easel else 0.0
+	_paper(sheet.grow_individual(0.0, 0.0, 0.0, -over), worn)
+	_lip(RoomKit.art(holder), held, EASEL_LIP if on_easel else STAND_LIP)
+	if _look == Look.DECREE:
+		var foot: Vector2 = Vector2(sheet.get_center().x, JAWS)
+		RailSlip.clip(get_canvas_item(), foot, RoomKit.ROOM.clip_height)
+
+
+func _paper(sheet: Rect2, worn: float) -> void:
 	if _look == Look.DECREE:
 		DecreePaper.poster(self, sheet, worn, _which)
 	elif _look == Look.ENVELOPE:
 		EnvelopePaper.draw(self, sheet, _wrapping, worn, _which)
 	else:
-		CampaignPaper.leaflet(self, sheet, _private, worn, _which)
+		CampaignPaper.leaflet(self, sheet, _private, worn, _which, RoomKit.paper())
+
+
+## What holds the paper, over its foot: share of holder's height, drawn LIP tall.
+func _lip(holder: Texture2D, held: Rect2, share: float) -> void:
+	var extent: Vector2 = holder.get_size()
+	var from: Rect2 = Rect2(0.0, extent.y * (1.0 - share), extent.x, extent.y * share)
+	draw_texture_rect_region(
+		holder, Rect2(held.position.x, held.end.y - LIP, held.size.x, LIP), from
+	)

@@ -1,14 +1,12 @@
 class_name DecreePaper
 extends RefCounted
 ## A Reform's paper as the village has it (art/STYLE.md, "Nothing is clean"): a small
-## printed decree, pinned up, never white and never crisp. At corruption stage 0 it is
-## already yellowed, with a red head band printed a little off register, two thin rules,
-## a pin hole torn at the top, folds, foxing, a tea ring and an invented office stamp
-## faded in the corner. Every stage adds more by BowlGrime.wear(). Each sheet draws from
-## its own fixed seed, so the same decree always looks the same.
+## printed decree on the room's own paper, pinned up, never white and never crisp. At
+## corruption stage 0 it is already yellowed, with a red head band printed a little off
+## register, two thin rules, a pin hole torn at the top, folds, foxing, a tea ring and an
+## invented office stamp faded in the corner. Every stage adds more by BowlGrime.wear().
+## Each sheet draws from its own fixed seed, so the same decree always looks the same.
 
-## The decree's paper before it is aged.
-const PAPER: Color = Color("e6d5ab")
 ## The red of the head band, which is printed a little off register.
 const BAND: Color = Color("a8281a")
 ## The ink of the two thin rules.
@@ -26,18 +24,13 @@ const REGISTER: Vector2 = Vector2(1.0, 3.0)
 const SMALLEST: float = 12.0
 
 
-## The paper's colour after handling: never white, darker as the stage deepens.
-static func paper(worn: float) -> Color:
-	return BowlGrime.aged(PAPER, worn)
-
-
 ## A decree poster filling rect: band, rules, pin, folds, grime and the faded stamp.
 static func poster(canvas: CanvasItem, rect: Rect2, worn: float, which: int) -> void:
 	if rect.size.x < SMALLEST or rect.size.y < SMALLEST:
 		return
 	var rng: RandomNumberGenerator = _rng(which)
 	var body: PackedVector2Array = _outline(rect, rng, worn)
-	canvas.draw_colored_polygon(body, Color(paper(worn), 1.0))
+	canvas.draw_colored_polygon(body, Color(RoomKit.paper(), 1.0))
 	var slip: float = lerpf(REGISTER.x, REGISTER.y, worn)
 	var band: Rect2 = Rect2(
 		rect.position + Vector2(6 + slip, 6),
@@ -56,21 +49,20 @@ static func poster(canvas: CanvasItem, rect: Rect2, worn: float, which: int) -> 
 	)
 
 
-## A small pinned slip for the strip of Reforms in force: the same paper and band in
-## little, its pin at the left end.
+## A small slip for the rail of Reforms in force: the same paper and band in little, with
+## no pin of its own, since a clip holds it.
 static func tag(canvas: CanvasItem, rect: Rect2, worn: float, which: int) -> void:
 	if rect.size.x < SMALLEST or rect.size.y < SMALLEST:
 		return
 	var rng: RandomNumberGenerator = _rng(which + 70)
 	var body: PackedVector2Array = _outline(rect, rng, worn * 0.6, false)
-	canvas.draw_colored_polygon(body, Color(paper(worn), 1.0))
+	canvas.draw_colored_polygon(body, Color(RoomKit.paper(), 1.0))
 	var band: Rect2 = Rect2(rect.position + Vector2(3, 3), Vector2(rect.size.x - 6, 4))
 	canvas.draw_rect(band, Color(BowlGrime.aged(BAND, worn * 0.8), 0.9))
 	var speck: Color = Color(BowlGrime.TEA, 0.25 + 0.35 * worn)
 	for _spot: int in roundi(lerpf(3, 14, worn)):
 		var at: Vector2 = rect.position + Vector2(rng.randf(), rng.randf()) * rect.size
 		canvas.draw_circle(at, rng.randf_range(0.5, 1.3), speck)
-	_pin(canvas, Vector2(rect.position.x + 7.0, rect.get_center().y + 2.0), worn)
 	canvas.draw_polyline(
 		body + PackedVector2Array([body[0]]), Color(ScreenKit.PAPER_EDGE, 0.55), 1.1
 	)

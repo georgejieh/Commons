@@ -221,7 +221,7 @@ func _see_kitty(cards: Array[CardInstance]) -> void:
 func _show_words(word: String, note: String) -> void:
 	_word.text = word.to_upper()
 	_word.reset_size()
-	_word.position = WORD_AT - _word.size / 2.0
+	_word.position = KittyShow.name_at(_word)
 	_word.visible = true
 	UiMotion.stamp(_word)
 	_note_text.text = note

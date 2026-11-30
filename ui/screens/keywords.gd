@@ -41,6 +41,8 @@ const INKS: Dictionary[String, String] = {
 const LINK: String = "2b4a6b"
 ## The width a tooltip wraps to, in pixels.
 const SLIP_WIDTH: float = 400.0
+## Between meanings that stand side by side on a slip wider than a tooltip, in pixels.
+const MEANING_GAP: int = 28
 ## The type size of a tooltip, at Standard text.
 const SLIP_SIZE: int = 20
 ## The most characters in a line of a tooltip wrapped for the engine's own tooltips.
@@ -125,10 +127,17 @@ static func wrapped(text: String) -> String:
 
 ## A tooltip's contents: an optional title, the text with its keywords marked, then
 ## what each keyword means in smaller type. It wraps, so a long rule never runs off
-## the screen.
-static func slip(text: String, title: String = "") -> Control:
+## the screen; wide is the width it wraps at. Wider than a tooltip, the meanings stand
+## side by side where they fit, so a wide slip is no taller than it must be, and the slip
+## is no wider than its longest line, so a short rule gets a short slip.
+static func slip(text: String, title: String = "", wide: float = SLIP_WIDTH) -> Control:
+	var body: RichTextLabel = _slip_text(mark(text), SLIP_SIZE, ScreenKit.INK, wide)
+	var words: PackedStringArray = found(text)
+	if wide > SLIP_WIDTH:
+		wide = clampf(_unwrapped(body, text, words), SLIP_WIDTH, wide)
+		body.custom_minimum_size.x = wide
 	var box: VBoxContainer = VBoxContainer.new()
-	box.custom_minimum_size = Vector2(SLIP_WIDTH, 0)
+	box.custom_minimum_size = Vector2(wide, 0)
 	box.add_theme_constant_override("separation", 6)
 	if not title.is_empty():
 		var head: Label = Label.new()
@@ -136,21 +145,52 @@ static func slip(text: String, title: String = "") -> Control:
 		head.add_theme_font_size_override("font_size", TextSize.px(SLIP_SIZE + 4))
 		head.add_theme_color_override("font_color", ScreenKit.INK)
 		box.add_child(head)
-	box.add_child(_slip_text(mark(text), SLIP_SIZE, ScreenKit.INK))
-	var words: PackedStringArray = found(text)
-	if not words.is_empty():
-		box.add_child(HSeparator.new())
+	box.add_child(body)
+	if words.is_empty():
+		return box
+	box.add_child(HSeparator.new())
+	var meanings: Container = box
+	if wide > SLIP_WIDTH:
+		meanings = HFlowContainer.new()
+		meanings.add_theme_constant_override("h_separation", MEANING_GAP)
+		meanings.add_theme_constant_override("v_separation", box.get_theme_constant("separation"))
+		box.add_child(meanings)
 	for id: String in words:
-		box.add_child(_slip_text(Keywords.escape(meaning(id)), SLIP_SIZE - 4, ScreenKit.FAINT_INK))
+		var said: RichTextLabel = _slip_text(
+			Keywords.escape(meaning(id)), SLIP_SIZE - 4, ScreenKit.FAINT_INK, wide
+		)
+		if meanings != box:
+			# As wide as its words, up to the slip's width, where it wraps on a row of its own.
+			said.custom_minimum_size.x = minf(_run(said, meaning(id), SLIP_SIZE - 4), wide)
+		meanings.add_child(said)
 	return box
 
 
-static func _slip_text(bbcode: String, font_size: int, color: Color) -> RichTextLabel:
+## How wide a slip's words run unwrapped: its longest line of text, or its meanings side
+## by side.
+static func _unwrapped(body: RichTextLabel, text: String, words: PackedStringArray) -> float:
+	var longest: float = 0.0
+	for line: String in text.split("\n"):
+		longest = maxf(longest, _run(body, line, SLIP_SIZE))
+	var row: float = -float(MEANING_GAP)
+	for id: String in words:
+		row += _run(body, meaning(id), SLIP_SIZE - 4) + MEANING_GAP
+	return maxf(longest, row)
+
+
+## The width of said on one line in a slip's label at font_size, with a pixel to spare.
+static func _run(label: RichTextLabel, said: String, font_size: int) -> float:
+	var font: Font = label.get_theme_font("normal_font")
+	var px: int = TextSize.px(font_size)
+	return ceilf(font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 1.0
+
+
+static func _slip_text(bbcode: String, font_size: int, color: Color, wide: float) -> RichTextLabel:
 	var made: RichTextLabel = RichTextLabel.new()
 	made.bbcode_enabled = true
 	made.fit_content = true
 	made.scroll_active = false
-	made.custom_minimum_size = Vector2(SLIP_WIDTH, 0)
+	made.custom_minimum_size = Vector2(wide, 0)
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	made.meta_underlined = false
 	made.add_theme_font_size_override("normal_font_size", TextSize.px(font_size))

@@ -12,13 +12,13 @@ const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
 ## The card's face, which shows the card once the item is dressed.
 var view: CardView = CARD_SCENE.instantiate()
 ## The Buy ticket, disabled and saying "Sold" until the item is dressed.
-var buy: Button = ScreenKit.button("", CommonsTheme.COUPON)
+var buy: Button = RoomKit.tag_button(RoomKit.ROOM.card_tag_inset)
 
 
 ## Builds the item in row, so the face is in the tree before it shows card, which may be
 ## null for a place sold this visit. At scale 1.0 the face stands over the ticket, which is
-## as wide as the face; under it, the face stands beside the ticket, scaled from its
-## corner into a place of its scaled size, gap away.
+## as wide as the face; under it, the face stands in a rack beside the ticket,
+## scaled from its corner into a place of its scaled size, gap away.
 func _init(row: Container, card: CardInstance, scale: float, gap: int) -> void:
 	var over: bool = is_equal_approx(scale, 1.0)
 	var item: BoxContainer
@@ -36,7 +36,6 @@ func _init(row: Container, card: CardInstance, scale: float, gap: int) -> void:
 		_stand_beside(item, card, scale)
 	buy.add_theme_font_size_override("font_size", TextSize.px(CounterPanel.BUY_SIZE))
 	buy.disabled = true
-	BuyTicket.readable(buy)
 	item.add_child(buy)
 
 
@@ -55,14 +54,13 @@ func _stand_over(item: BoxContainer, card: CardInstance) -> void:
 
 ## The face fills a place of its scaled size, which keeps the room when the place is sold.
 func _stand_beside(item: BoxContainer, card: CardInstance, scale: float) -> void:
-	var holder: Control = Control.new()
+	var holder: CardRack = CardRack.new()
 	holder.custom_minimum_size = (view.custom_minimum_size * scale).floor()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	item.add_child(holder)
 	holder.add_child(view)
+	holder.add_lip()
 	view.bind(card)
 	view.pivot_offset = Vector2.ZERO
 	view.scale = Vector2.ONE * scale
-	buy.custom_minimum_size = Vector2.ZERO
 	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER

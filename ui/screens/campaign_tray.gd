@@ -45,6 +45,9 @@ var vertical: bool = false
 ## left. The table shows only what is held. Set before setup().
 var show_empty: bool = true
 
+## On a page built as a room, whose paper the leaflets are printed on. Set before setup().
+var in_room: bool = false
+
 ## The Use button, shown while a Campaign is armed.
 var use: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 ## The Cancel button, shown while a Campaign is armed; it puts the leaflet down.
@@ -95,6 +98,7 @@ func _grow() -> void:
 	while _leaflets.size() < _controller.figures.campaign_slots():
 		var made: CampaignLeaflet = CampaignLeaflet.new()
 		made.set_compact(compact)
+		made.in_room = in_room
 		made.chosen.connect(_on_chosen)
 		add_child(made)
 		_leaflets.append(made)

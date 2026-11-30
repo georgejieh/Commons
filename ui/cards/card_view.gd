@@ -23,7 +23,7 @@ signal hovered(card_id: int)
 const RED_SUITS: Array[int] = [1, 3]
 ## The edge of a selection that makes a legal play: ready to throw.
 const ARMED: Color = Color("f2c94c")
-## The color of the keyboard cursor's bar under the card.
+## The color of the keyboard cursor's bar under the card on the table's dark cloth.
 const CURSOR: Color = Color("f4ecd8")
 ## Height of the cursor's bar under the card.
 const CURSOR_BAR: float = 8.0
@@ -106,6 +106,11 @@ var tick: HintTick = HintTick.new()
 var badge: CardMark = CardMark.new(CardMark.Kind.MODEL)
 ## The owner's stamp.
 var chop: CardMark = CardMark.new(CardMark.Kind.STAMP)
+## The ink of the cursor's bar: CURSOR on the table's cloth, set darker on paper.
+var cursor_ink: Color = CURSOR:
+	set(value):
+		cursor_ink = value
+		_cursor_mark.color = value
 var _cursor_mark: ColorRect = ColorRect.new()
 var _ribbon: WildRibbon = WildRibbon.new()
 

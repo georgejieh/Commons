@@ -31,20 +31,31 @@ static func ink(clean: Color, worn: float) -> Color:
 	return BowlGrime.faded(clean, worn)
 
 
-## A leaflet sheet filling rect: aged paper with a coloured head band, a fold across the
-## middle, foxing, a tea stain and a dog-eared corner.
+## A leaflet sheet filling rect: paper of ground, with a coloured head band, a fold across
+## the middle, foxing, a tea stain and a dog-eared corner.
 static func leaflet(
-	canvas: CanvasItem, rect: Rect2, private: bool, worn: float, which: int
+	canvas: CanvasItem, rect: Rect2, private: bool, worn: float, which: int, ground: Color
 ) -> void:
 	var rng: RandomNumberGenerator = _rng(which)
 	var body: PackedVector2Array = _worn_outline(rect, rng, worn)
-	canvas.draw_colored_polygon(body, Color(paper(worn), 1.0))
+	canvas.draw_colored_polygon(body, Color(ground, 1.0))
 	var band_color: Color = PRIVATE_BAND if private else ScreenKit.PICKED
 	var band: Rect2 = Rect2(rect.position + Vector2(4, 4), Vector2(rect.size.x - 8, 9))
 	canvas.draw_rect(band, Color(ink(band_color, worn), 0.9))
 	_wear(canvas, rect, rng, worn)
 	canvas.draw_polyline(
 		body + PackedVector2Array([body[0]]), Color(ScreenKit.PAPER_EDGE, 0.55), 1.5
+	)
+
+
+## A plain scrap for a line of writing: paper of ground with its edges out of true.
+static func scrap(canvas: CanvasItem, rect: Rect2, worn: float, ground: Color) -> void:
+	var rng: RandomNumberGenerator = _rng(17)
+	var outline: PackedVector2Array = _worn_outline(rect, rng, worn)
+	canvas.draw_colored_polygon(outline, Color(ground, 1.0))
+	_wear(canvas, rect, rng, worn * 0.5)
+	canvas.draw_polyline(
+		outline + PackedVector2Array([outline[0]]), Color(ScreenKit.PAPER_EDGE, 0.55), 1.2
 	)
 
 
