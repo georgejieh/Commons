@@ -43,7 +43,7 @@ func open(app: App) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_poster = TitlePoster.new()
 	add_child(_poster)
-	_word = TitleWord.new(tr("game.title"), PAGE.name_size)
+	_word = TitleWord.new(tr("game.title"), TextSize.px(PAGE.name_size))
 	_line = BannerLine.new(tr("title.subtitle"), TextSize.px(PAGE.line_size))
 	_cloth = ClothButton.new(tr("title.new_run"), PAGE.cloth_size)
 	_cloth.pressed.connect(_show.bind(ScreenId.RUN_SETUP))

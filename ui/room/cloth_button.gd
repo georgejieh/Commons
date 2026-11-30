@@ -26,11 +26,12 @@ var _reach: PackedVector2Array = []
 var _margins: StyleBoxEmpty = StyleBoxEmpty.new()
 
 
-func _init(words: String, size_px: int) -> void:
+## A cloth lettered with words at a Standard size, which the text size sets (ADR 0034).
+func _init(words: String, base_size: int) -> void:
 	text = words
 	theme_type_variation = CommonsTheme.PRIMARY
 	add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	add_theme_font_size_override("font_size", size_px)
+	add_theme_font_size_override("font_size", TextSize.px(base_size))
 	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
 		add_theme_stylebox_override(state, _margins)
 	RoomKit.dark_words(self)

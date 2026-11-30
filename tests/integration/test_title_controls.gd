@@ -141,21 +141,43 @@ func test_the_cloth_swells_under_the_hand_except_where_it_is_held() -> void:
 			if PAGE.cloth[index].distance_to(held) <= PAGE.swell_reach.x:
 				assert_float(moved).override_failure_message("point %d" % index).is_equal(0.0)
 	assert_float(most).is_between(PAGE.swell * 0.8, PAGE.swell * poster.zoom() + 0.01)
+	# Held down it falls slack, though it has the focus still.
 	cloth.grab_focus()
-	cloth.button_down.emit()
-	assert_bool(cloth.shows_swollen()).is_equal(cloth.is_pressed() == false)
+	assert_float(cloth.swollen()).is_equal(1.0)
+	await _mouse(poster.on_screen(PAGE.cloth_middle), true)
+	assert_bool(cloth.is_pressed()).is_true()
+	assert_bool(cloth.has_focus()).is_true()
+	assert_float(cloth.swollen()).is_equal(0.0)
 
 
 func test_a_press_counts_on_the_cloth_and_not_in_the_corners_of_its_box() -> void:
 	var title: TitleScreen = await _show()
 	var cloth: ClothButton = title.cloth()
-	var calm: Vector2 = title.poster().on_screen(PAGE.cloth_middle)
-	var inverse: Transform2D = cloth.get_global_transform().affine_inverse()
-	assert_bool(cloth._has_point(inverse * calm)).is_true()
 	# Under the cloth's free corner, inside its box, there is only sky.
 	var sky: Vector2 = title.poster().on_screen(Vector2(990.0, 660.0))
 	assert_bool(cloth.get_global_rect().has_point(sky)).is_true()
-	assert_bool(cloth._has_point(inverse * sky)).is_false()
+	await _click(sky)
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TITLE)
+	await _click(title.poster().on_screen(PAGE.cloth_middle))
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.RUN_SETUP)
+
+
+## Clicks the left button at a place on the canvas, as a mouse does.
+func _click(at: Vector2) -> void:
+	await _mouse(at, true)
+	await _mouse(at, false)
+
+
+## Presses the left button at a place on the canvas, or lets it go there.
+func _mouse(at: Vector2, down: bool) -> void:
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = down
+	click.position = get_viewport().get_canvas_transform() * at
+	click.global_position = click.position
+	click.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	TestInput.push(self, click)
+	await await_idle_frame()
 
 
 func test_a_board_shows_its_focus_on_its_own_arrow_shape() -> void:
