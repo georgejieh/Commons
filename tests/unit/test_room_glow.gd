@@ -64,6 +64,30 @@ func test_an_off_button_does_not_glow() -> void:
 	assert_int(glow.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 
 
+## The arrival calls the player to a thing with the thing's own glow: it shows with no
+## hand on it and reaches further than the hand's glow, in the same shape.
+func test_a_called_glow_shows_without_the_hand_and_reaches_further() -> void:
+	var thing: Button = auto_free(Button.new())
+	add_child(thing)
+	var drawn: Array[float] = []
+	var glow: RoomGlow = RoomGlow.behind(
+		thing, func(_to: RID, at: Vector2, _s: Color) -> void: drawn.append(at.length())
+	)
+	assert_bool(glow.lit()).is_false()
+	glow.call_out(true)
+	assert_bool(glow.lit()).is_true()
+	assert_bool(glow.is_called()).is_true()
+	await await_idle_frame()
+	await await_idle_frame()
+	var room: StoreRoom = RoomKit.ROOM
+	assert_array(drawn).is_not_empty()
+	var furthest: float = drawn.max()
+	assert_float(furthest).is_greater(room.glow_reach)
+	assert_float(furthest).is_less_equal(room.glow_reach * room.glow_call_reach + 0.01)
+	glow.call_out(false)
+	assert_bool(glow.lit()).is_false()
+
+
 ## How far the first ring's strengths fall below their full strength, at most.
 func _spread(copies: Array[Vector3]) -> float:
 	var full: float = RoomKit.ROOM.glow_rings[0]

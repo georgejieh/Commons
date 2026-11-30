@@ -8,6 +8,9 @@ extends Control
 ## of DIRECTIONS copies a ring, about the thing's area each, and nothing while unlit. As
 ## the village spoils the glow grows patchy round its thing, as light through dirty glass.
 ## A card under the keyboard's or the pad's cursor glows the same way, lit by its own rule.
+## The arrival calls the player to a thing with the same glow (call_out): it reaches
+## further and breathes, drawn each frame for that one thing, and stands still under
+## reduced motion.
 
 ## The shader that keeps a shape's alpha and gives it the glow's gold.
 const SHADER: Shader = preload("res://shaders/room_glow.gdshader")
@@ -27,6 +30,10 @@ var thing: Control
 var lit_by: Callable = Callable()
 ## Whether the hand is on the thing.
 var _hovered: bool = false
+## Whether the arrival is calling the player to the thing.
+var _called: bool = false
+## Seconds the thing has been called to, which the breath is drawn from.
+var _time: float = 0.0
 
 
 ## A glow behind on, drawing its shape with draws, as on's child at index at among those
@@ -59,8 +66,29 @@ static func shared() -> ShaderMaterial:
 	return _material
 
 
-## True while the glow shows: the thing is on and the hand is on it or it has the focus.
+func _ready() -> void:
+	set_process(_called and not UiMotion.reduced())
+
+
+## Calls the player to the thing, or stops: the glow shows whatever the hand and the
+## focus are on, wider, and breathes unless motion is reduced.
+func call_out(on: bool) -> void:
+	_called = on
+	_time = 0.0
+	set_process(on and not UiMotion.reduced())
+	queue_redraw()
+
+
+## True while the player is called to the thing.
+func is_called() -> bool:
+	return _called
+
+
+## True while the glow shows: the thing is on and the hand is on it or it has the focus,
+## or the player is called to it.
 func lit() -> bool:
+	if _called:
+		return true
 	if lit_by.is_valid():
 		return bool(lit_by.call())
 	var button: BaseButton = thing as BaseButton
@@ -101,8 +129,22 @@ func _draw() -> void:
 	if not lit() or not shape.is_valid():
 		return
 	var to: RID = get_canvas_item()
+	var room: StoreRoom = RoomKit.ROOM
+	var breath: float = 1.0
+	if is_processing():
+		var swing: float = 0.5 + 0.5 * cos(_time * TAU / room.glow_call_breath)
+		breath = lerpf(room.glow_call_low, 1.0, swing)
 	for copy: Vector3 in copies():
-		shape.call(to, Vector2(copy.x, copy.y), Color(1.0, 1.0, 1.0, copy.z))
+		var at: Vector2 = Vector2(copy.x, copy.y)
+		var strength: Color = Color(1.0, 1.0, 1.0, copy.z * breath)
+		shape.call(to, at, strength)
+		if _called:
+			shape.call(to, at * room.glow_call_reach, strength)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	queue_redraw()
 
 
 func _hover(on: bool) -> void:

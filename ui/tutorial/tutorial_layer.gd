@@ -23,6 +23,10 @@ var _begin: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 var _confirm: SkipConfirm = SkipConfirm.new()
 ## The step and target focus was last put on, so it moves only when they change.
 var _focused: String = ""
+## The thing in a room the step lights, found once when it changes and not every frame.
+var _called_on: Control = null
+## That thing's own glows, called out in place of the gilt frame.
+var _called: Array[RoomGlow] = []
 
 
 func _ready() -> void:
@@ -61,6 +65,7 @@ func attach(app: App, director: TutorialDirector) -> void:
 func detach() -> void:
 	_director = null
 	_confirm.visible = false
+	_call_out(null)
 	_glow.light([])
 	_slip.say("")
 	_begin.visible = false
@@ -159,6 +164,7 @@ func _layout() -> void:
 	_slip.visible = showing and not _slip.line().is_empty()
 	var key: String = _director.highlight() if showing else ""
 	_glow.light(_targets(guide, key))
+	_call_out(_thing(guide, key))
 	# A home holds the slip whatever it says, so a taller line keeps its foot in place.
 	if guide != null and guide.has_method("tutorial_place"):
 		if bool(guide.call("tutorial_place", _slip)):
@@ -201,11 +207,36 @@ func _targets(guide: Object, key: String) -> Array[Rect2]:
 		found.append(_begin.get_global_rect())
 	elif guide.has_method("tutorial_rects"):
 		found.assign(guide.call("tutorial_rects", key))
-	elif guide.has_method("tutorial_target"):
-		var control: Control = guide.call("tutorial_target", key)
-		if control != null and control.is_visible_in_tree():
-			found.append(control.get_global_rect())
+	elif _thing(guide, key) != null:
+		found.append(_thing(guide, key).get_global_rect())
 	return found
+
+
+## The control the step lights on the screen shown, where the screen names one in view.
+func _thing(guide: Object, key: String) -> Control:
+	if key.is_empty() or guide == null or not guide.has_method("tutorial_target"):
+		return null
+	var control: Control = guide.call("tutorial_target", key)
+	return control if control != null and control.is_visible_in_tree() else null
+
+
+## Calls the player to thing by its own glows, where it has any (a thing in a room), and
+## lets go of the last thing's; the gilt frame is drawn only round a thing with none.
+func _call_out(thing: Control) -> void:
+	var held: Control = _called_on if is_instance_valid(_called_on) else null
+	if thing == held and (thing != null or _called.is_empty()):
+		return
+	for lamp: RoomGlow in _called:
+		if is_instance_valid(lamp):
+			lamp.call_out(false)
+	_called.clear()
+	_called_on = thing
+	if thing != null:
+		for found: Node in thing.find_children("*", "RoomGlow", true, false):
+			(found as RoomGlow).call_out(true)
+			_called.append(found as RoomGlow)
+	_glow.framed = _called.is_empty()
+	_glow.queue_redraw()
 
 
 ## Keyboard and gamepad start on the allowed action: the target's own button.

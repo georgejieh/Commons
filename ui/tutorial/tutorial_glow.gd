@@ -4,7 +4,9 @@ extends Control
 ## frame (GiltFrame) hugging each button or card, with a vermilion halo that breathes, so
 ## the thing itself is lit and nothing is drawn round it by hand. The frame swells once
 ## when it moves to a new thing and comes back to rest; under reduced motion it stands
-## still. At later corruption stages the lamp gutters. It takes no input.
+## still. At later corruption stages the lamp gutters. It takes no input. A thing in a
+## room is lit by its own glow in its own shape instead (RoomGlow.call_out): the light
+## then keeps the thing's place and its sound, and draws no frame (framed).
 
 ## How far the frame stands off the thing.
 const OFF: float = 6.0
@@ -25,6 +27,8 @@ const SAME: float = 3.0
 
 ## 1 when the light has just moved, falling to 0 as the frame closes in.
 var swell: float = 0.0
+## False while what is lit lights itself: nothing is drawn round it.
+var framed: bool = true
 
 var _rects: Array[Rect2] = []
 var _time: float = 0.0
@@ -105,6 +109,8 @@ func _close_in() -> void:
 
 
 func _draw() -> void:
+	if not framed:
+		return
 	var stage: int = ArtStages.art_stage()
 	var still: bool = UiMotion.reduced()
 	var breath: float = 0.5 if still else 0.5 + 0.5 * sin(_time * TAU / BREATH)
