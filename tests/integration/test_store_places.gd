@@ -130,8 +130,8 @@ func test_the_warning_is_as_wide_as_its_words() -> void:
 			var market: StoreScreen = _app.show_screen(ScreenId.BLACK_MARKET, true)
 			for _frame: int in 3:
 				await await_idle_frame()
-			var strip: ReformStrip = market.reform_stall.strip
-			var warning: KeywordText = strip.find_children("*", "KeywordText", true, false)[0]
+			var header: Node = market.reform_stall.strip.get_parent()
+			var warning: KeywordText = header.find_children("*", "KeywordText", true, false)[0]
 			var where: String = "%s text %d" % [screen_size, level]
 			assert_float(warning.size.x).override_failure_message(where).is_less_equal(
 				warning.get_content_width() + 1.0
@@ -142,3 +142,43 @@ func test_the_warning_is_as_wide_as_its_words() -> void:
 				. override_failure_message(where)
 				. is_true()
 			)
+
+
+## In both shops the rail's head starts the line its Reforms' slips hang on, and in the
+## black market its notes hang on a line over it, at every text size and both shapes.
+func test_the_rails_head_starts_the_line_of_its_slips() -> void:
+	var state: RunState = _app.controller.run_loop().state
+	state.reforms.assign(REFORMS.slice(0, 1))
+	_app.controller.reseal_book()
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = _app.show_screen(screen_id, true)
+				for _frame: int in 3:
+					await await_idle_frame()
+				var strip: ReformStrip = store.reform_stall.strip
+				var plate: Rect2 = (
+					(strip.heading.get_parent().get_parent() as Control).get_global_rect()
+				)
+				var where: String = "%s %s text %d" % [screen_id, screen_size, level]
+				assert_float(plate.position.x).override_failure_message(where).is_equal_approx(
+					strip.get_global_rect().position.x, 1.0
+				)
+				var slip: Rect2 = strip.tag(0).get_global_rect()
+				assert_float(slip.position.y).override_failure_message(where).is_equal_approx(
+					plate.position.y, 1.0
+				)
+
+
+## The rail's head reads at 4.5:1 on its plate in the black market's dark, on the most
+## worn paper.
+func test_the_rails_head_reads_in_the_dark() -> void:
+	var night: Color = RoomKit.ROOM.night
+	var strip: ReformStrip = auto_free(ReformStrip.new())
+	var ink: Color = strip.heading.get_theme_color("font_color") * night
+	var ground: Color = RoomKit.ROOM.paper_worn * night
+	assert_float(Contrast.ratio(Color(ink, 1.0), Color(ground, 1.0))).is_greater_equal(
+		Contrast.READS
+	)

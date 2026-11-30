@@ -1,8 +1,8 @@
 class_name ReformStrip
 extends HFlowContainer
 ## The rail both shops have on the wall at the right of their heading (ADR 0021, ADR 0044):
-## the shop's notes clipped first, then its head on a label screwed to it, and each Reform
-## in force a decree slip of its name under a bulldog clip, in the order enacted. What does
+## its head on a label screwed to it, then each Reform in force a decree slip of its name
+## under a bulldog clip, in the order enacted. What does
 ## not fit one rail hangs from a second under it, so the player can always see what they
 ## hold. Hovering a slip or giving it focus asks the screen's DetailSlip for its rules. A
 ## newly clipped one swells as it lands.
@@ -49,6 +49,8 @@ func _init() -> void:
 	add_theme_constant_override("v_separation", GAP.y)
 	heading.text = tr("reform.strip").to_upper()
 	heading.add_theme_font_size_override("font_size", TextSize.px(HEAD_SIZE))
+	# In full ink: the black market's dark takes a softer ink under 4.5:1 on the plate.
+	heading.add_theme_color_override("font_color", ScreenKit.INK)
 	none_line.text = tr("reform.strip.none")
 	none_line.autowrap_mode = TextServer.AUTOWRAP_OFF
 	none_line.add_theme_color_override("font_color", ScreenKit.INK)
@@ -80,12 +82,6 @@ static func baseline(label: Label) -> float:
 	var px: int = label.get_theme_font_size("font_size")
 	var ascent: float = font.get_ascent(px)
 	return (TAG_HEIGHT - ascent - font.get_descent(px)) / 2.0 + ascent
-
-
-## Clips a shop's note to the rail, after the notes already on it and before its head.
-func add_note(note: Control) -> void:
-	add_child(note)
-	move_child(note, _plate.get_index())
 
 
 ## Shows the Reforms the run holds, one slip each.
