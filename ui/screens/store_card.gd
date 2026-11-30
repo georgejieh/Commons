@@ -88,14 +88,19 @@ static func face(cadre_id: String, wide: float) -> Control:
 	return picture
 
 
-## The name in dark type, then the rules with their keywords marked.
+## The name in dark type, then the rules with their keywords marked, both clear of the
+## frame at each side while the picture over them fills it.
 static func words(title: String, rule: String) -> Control:
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var clear: StyleBoxEmpty = StyleBoxEmpty.new()
+	clear.content_margin_left = RoomKit.ROOM.print_clear
+	clear.content_margin_right = RoomKit.ROOM.print_clear
 	var name: Label = ScreenKit.label(title, NAME_SIZE)
 	name.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	var wide: float = StoreScreen.CARD.x - FACE_INSET
+	name.add_theme_stylebox_override("normal", clear)
+	var wide: float = StoreScreen.CARD.x - FACE_INSET - RoomKit.ROOM.print_clear * 2.0
 	NameFit.apply(name, title, wide, TextSize.px(NAME_SIZE), TextSize.least(NameFit.LEAST))
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(name)
@@ -104,6 +109,7 @@ static func words(title: String, rule: String) -> Control:
 	var px: int = TextSize.px(RULE_SIZE)
 	rules.add_theme_font_size_override("normal_font_size", px)
 	rules.add_theme_color_override("default_color", ScreenKit.INK)
+	rules.add_theme_stylebox_override("normal", clear)
 	rules.set_rule(rule)
 	column.add_child(rules)
 	return column

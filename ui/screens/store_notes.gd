@@ -8,8 +8,6 @@ extends RefCounted
 
 ## The font size of the notes a shop prints, at Standard.
 const NOTE_SIZE: int = 20
-## The least width of the warning at the right of the black market's heading.
-const NOTE_WIDTH: float = 860.0
 ## Between the Resentment's name and its count, in pixels.
 const COUNT_GAP: int = 12
 ## The seed of the wear on the warning's slip.
@@ -23,7 +21,8 @@ static func warning(controller: RunController) -> Control:
 	var note: KeywordText = KeywordText.new()
 	note.add_theme_font_size_override("normal_font_size", TextSize.px(NOTE_SIZE))
 	note.add_theme_color_override("default_color", ScreenKit.INK)
-	note.custom_minimum_size = Vector2(NOTE_WIDTH, 0)
+	# On one line, so its slip is as wide as its words.
+	note.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var text: String = TranslationServer.translate("market.warning")
 	note.set_rule(text.format({"rise": controller.figures.purchase_resentment()}))
 	return RailSlip.new(note, WARNING)

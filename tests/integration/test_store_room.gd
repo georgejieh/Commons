@@ -7,6 +7,8 @@ extends GdUnitTestSuite
 ## straight across. A place with no Cadre is bare wall.
 
 const SEED: int = 4242
+## The least room between the door's notice and the screen's right edge, in pixels.
+const NOTICE_EDGE: float = 12.0
 
 const REFORMS: Array[String] = [
 	"supply_cooperative",
@@ -99,6 +101,11 @@ func _check_lines(store: StoreScreen, where: String) -> void:
 		assert_bool(doorway.grow(8.0).encloses(notice))
 		. override_failure_message(where + " notice")
 		. is_true()
+	)
+	(
+		assert_float(screen.x - notice.end.x)
+		. override_failure_message(where + " notice at the edge")
+		. is_greater_equal(NOTICE_EDGE)
 	)
 
 

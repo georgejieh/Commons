@@ -114,3 +114,27 @@ func test_the_rail_takes_two_rows_at_most_at_largest() -> void:
 			if not rows.any(func(row: float) -> bool: return absf(row - top) < 1.0):
 				rows.append(top)
 		assert_int(rows.size()).override_failure_message(str(screen_size)).is_less_equal(2)
+
+
+## The black market's warning is on a slip as wide as its words, at every text size and
+## both screen shapes.
+func test_the_warning_is_as_wide_as_its_words() -> void:
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			var market: StoreScreen = _app.show_screen(ScreenId.BLACK_MARKET, true)
+			for _frame: int in 3:
+				await await_idle_frame()
+			var strip: ReformStrip = market.reform_stall.strip
+			var warning: KeywordText = strip.find_children("*", "KeywordText", true, false)[0]
+			var where: String = "%s text %d" % [screen_size, level]
+			assert_float(warning.size.x).override_failure_message(where).is_less_equal(
+				warning.get_content_width() + 1.0
+			)
+			var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
+			(
+				assert_bool(screen.encloses(warning.get_global_rect()))
+				. override_failure_message(where)
+				. is_true()
+			)

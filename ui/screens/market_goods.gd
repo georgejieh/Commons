@@ -19,6 +19,8 @@ const THINGS: Dictionary[String, String] = {
 }
 ## Between a plot card and its ticket.
 const ITEM_GAP: int = 8
+## Between the plot's cards, so their tickets hang plainly apart.
+const CARD_GAP: int = 12
 
 ## The plot cards' sheet, on its clipboard.
 var sheet: VBoxContainer = VBoxContainer.new()
@@ -90,7 +92,7 @@ func _show_stall() -> void:
 	)
 	sheet.add_child(head)
 	var cards: HBoxContainer = HBoxContainer.new()
-	cards.add_theme_constant_override("separation", ScreenKit.STYLE.gap)
+	cards.add_theme_constant_override("separation", CARD_GAP)
 	# In the tree first: a card view is only ready to show a card once it is in it.
 	sheet.add_child(cards)
 	var rule: String = tr("market.plot.tip")

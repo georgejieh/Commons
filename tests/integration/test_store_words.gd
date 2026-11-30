@@ -18,6 +18,16 @@ const BRASS: float = 6.0
 const TAG_CLEAR: float = 12.0
 ## The least a thing in a cubbyhole stands at Standard, in pixels.
 const FILLS: float = 64.0
+## How far in from the rail's head plate's ends its rivets reach, and the least clear
+## between them and the words, in pixels.
+const RIVET: float = 16.0
+const RIVET_CLEAR: float = 8.0
+## The least gap before "None yet" on the head plate, plainly wider than a word space.
+const NONE_GAP: float = 14.0
+## The least air between the deck's cards in their rack and the rack's boards, in pixels.
+const RACK_AIR: float = 8.0
+## Clear between a print's words and its frame's inner edge at each side, in pixels.
+const PRINT_CLEAR: float = 10.0
 
 var _app: App
 var _was_size: Vector2i
@@ -290,3 +300,87 @@ func _printed(label: Label) -> Rect2:
 	}
 	var left: float = box.position.x + (box.size.x - wide) * shares[label.horizontal_alignment]
 	return Rect2(left, box.position.y, wide, box.size.y)
+
+
+## The rail's head plate keeps its words clear of its rivets, and "None yet" stands apart
+## from the heading, in both shops at every text size and both screen shapes.
+func test_the_rails_plate_keeps_its_words_off_its_rivets() -> void:
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = await _open(screen_id)
+				var strip: ReformStrip = store.reform_stall.strip
+				var where: String = "%s %s text %d" % [screen_id, screen_size, level]
+				var plate: Rect2 = (
+					(strip.heading.get_parent().get_parent() as Control).get_global_rect()
+				)
+				var head: Rect2 = _printed(strip.heading)
+				var none: Rect2 = _printed(strip.none_line)
+				var clear: float = minf(
+					head.position.x - plate.position.x, plate.end.x - none.end.x
+				)
+				(
+					assert_float(clear - RIVET)
+					. override_failure_message("%s: %s %s in %s" % [where, head, none, plate])
+					. is_greater_equal(RIVET_CLEAR)
+				)
+				(
+					assert_float(none.position.x - head.end.x)
+					. override_failure_message(where)
+					. is_greater_equal(NONE_GAP)
+				)
+
+
+## The deck's cards stand in their cubbyhole with air over them and their tags clear of its
+## posts, at every text size and both screen shapes.
+func test_the_racks_cards_keep_clear_of_its_boards() -> void:
+	var boards: Vector4 = RoomKit.ROOM.cubby_inset
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			var store: StoreScreen = await _open()
+			var strip: HBoxContainer = store.deck_goods.strip
+			var hole: Rect2 = (strip.get_parent() as Control).get_global_rect()
+			var inner: Rect2 = hole.grow_individual(-boards.x, -boards.y, -boards.z, -boards.w)
+			var where: String = "%s text %d" % [screen_size, level]
+			for item: Node in strip.get_children():
+				var stands: Rect2 = (item as Control).get_global_rect()
+				var air: float = minf(
+					stands.position.y - inner.position.y, inner.end.x - stands.end.x
+				)
+				air = minf(air, stands.position.x - inner.position.x)
+				(
+					assert_float(air)
+					. override_failure_message("%s: %s in %s" % [where, stands, inner])
+					. is_greater_equal(RACK_AIR)
+				)
+
+
+## A print's name and rules keep clear of its frame's inner edge at both sides, in both
+## shops at every text size and both screen shapes, while the picture fills the frame.
+func test_a_prints_words_keep_clear_of_its_frame() -> void:
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = await _open(screen_id)
+				var where: String = "%s %s text %d" % [screen_id, screen_size, level]
+				for card: Node in store.cadres.row.get_children():
+					if not card is EmptyPlace:
+						_check_print(card as Control, where)
+
+
+func _check_print(card: Control, where: String) -> void:
+	var paper: Rect2 = card.get_global_rect().grow(-RoomKit.ROOM.frame_inset)
+	var rules: Control = card.find_child(StoreCard.RULES, true, false)
+	for words: Control in [rules, rules.get_parent().get_child(0) as Control]:
+		var box: StyleBox = words.get_theme_stylebox("normal")
+		var printed: Rect2 = words.get_global_rect().grow_individual(
+			-box.content_margin_left, 0.0, -box.content_margin_right, 0.0
+		)
+		var clear: float = minf(printed.position.x - paper.position.x, paper.end.x - printed.end.x)
+		assert_float(clear).override_failure_message(where).is_greater_equal(PRINT_CLEAR)

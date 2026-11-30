@@ -45,8 +45,9 @@ extends Resource
 @export var rail_drop: Vector2 = Vector2(64.0, 28.0)
 ## Inside a cubbyhole, left, top, right and bottom: clear of its boards.
 @export var cubby_inset: Vector4 = Vector4(9.0, 14.0, 9.0, 12.0)
-## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom.
-@export var rack_inset: Vector4 = Vector4(17.0, 14.0, 9.0, 14.0)
+## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom: 8 px
+## of air under its top board and inside its right post.
+@export var rack_inset: Vector4 = Vector4(17.0, 22.0, 17.0, 14.0)
 ## Between a thing in a cubbyhole and its label.
 @export var label_gap: float = 4.0
 ## Inside a label, left, top, right and bottom.
@@ -69,6 +70,8 @@ extends Resource
 @export var count_trim: Vector2i = Vector2i(8, 8)
 ## Inside a frame, all round.
 @export var frame_inset: float = 24.0
+## Between a print's words and its frame's inner edge at each side, past the frame's inset.
+@export var print_clear: float = 10.0
 ## Inside a clipboard's board, left, top, right and bottom.
 @export var clipboard_inset: Vector4 = Vector4(26.0, 21.0, 26.0, 22.0)
 ## How tall a clipboard's clip is.
@@ -86,6 +89,9 @@ extends Resource
 @export var patch_inset: Vector2 = Vector2(12.0, 2.0)
 ## Inside the notice on the door, across and down.
 @export var notice_inset: Vector2 = Vector2(18.0, 20.0)
+## How much lower the notice's words stand than the middle of its paper, so they are in the
+## middle of what its printed band leaves.
+@export var notice_band: float = 4.0
 ## How much of the doorway, from its head, takes the press: its foot is behind what stands
 ## at the counter's end.
 @export var door_reach: float = 0.8
