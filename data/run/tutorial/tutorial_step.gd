@@ -7,7 +7,7 @@ extends Resource
 ## or a press of a named button.
 enum Action { BID_CALL, BID_PASS, PLAY, PASS, NEED, BUTTON }
 
-## The step's number as its string keys hold it: "01" to "20".
+## The step's number as its string keys hold it: "01" to "21".
 @export var id: String = ""
 ## The action the step asks for.
 @export var action: Action = Action.BUTTON
