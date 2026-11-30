@@ -5,7 +5,8 @@ extends Button
 ## their own size. Its words stand in the clear wood between the nails and the point. While
 ## the pointer or the focus is on it, it stays turned on its nails toward the hand, its point
 ## lifted, over the boards beside it; under the pointer it catches the light too. It darkens
-## while pressed, and the focus inks a gold edge round its own arrow shape. Under reduced motion it turns at once.
+## while pressed, and the focus inks a gold edge round its own arrow shape. Under reduced
+## motion it turns at once.
 
 ## Where the board keeps the tween that turns it.
 const TURN_META: StringName = &"sign_board_turn"
