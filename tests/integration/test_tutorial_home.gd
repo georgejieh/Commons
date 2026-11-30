@@ -15,7 +15,7 @@ const SETTINGS: Array[String] = [
 ## A 1440p monitor's maximized window, under a taskbar.
 const SIZES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800), Vector2i(2560, 1377)]
 ## The first step off the table: the Quota's report.
-const LAST_TABLE_STEP: int = 16
+const LAST_TABLE_STEP: int = 17
 const WAIT_MSEC: int = 60000
 
 static var _save_path: String = TestFolder.of("test_tutorial_home") + "run.json"
