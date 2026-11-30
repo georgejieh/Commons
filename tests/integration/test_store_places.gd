@@ -182,3 +182,26 @@ func test_the_rails_head_reads_in_the_dark() -> void:
 	assert_float(Contrast.ratio(Color(ink, 1.0), Color(ground, 1.0))).is_greater_equal(
 		Contrast.READS
 	)
+
+
+## The black market's notes stay on the screen when the Resentment is no longer reported,
+## its longest reading: what does not fit the first line hangs from a second, at every
+## text size and both shapes.
+func test_the_markets_notes_stay_on_the_screen_unreported() -> void:
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			var store: StoreScreen = _app.show_screen(ScreenId.BLACK_MARKET, true)
+			store.resentment.text = ShownFigures.none_reported()
+			for _frame: int in 3:
+				await await_idle_frame()
+			var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
+			var slip: Rect2 = store.resentment.get_global_rect()
+			(
+				assert_bool(screen.encloses(slip))
+				. override_failure_message(
+					"%s text %d: %s off %s" % [screen_size, level, slip, screen]
+				)
+				. is_true()
+			)

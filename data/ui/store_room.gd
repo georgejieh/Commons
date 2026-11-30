@@ -53,8 +53,9 @@ extends Resource
 ## Inside a label, left, top, right and bottom.
 @export var label_inset: Vector4 = Vector4(21.0, 6.0, 21.0, 6.0)
 ## Inside a price tag, left (past its eyelet), top, right and bottom: as clear of the
-## eyelet as of the right edge, so the words stand in the middle of the paper between them.
-@export var tag_inset: Vector4 = Vector4(45.0, 9.0, 17.0, 9.0)
+## eyelet as of the right edge, so the words stand in the middle of the paper between them,
+## and more under than over, as the face's line holds more under its letters.
+@export var tag_inset: Vector4 = Vector4(45.0, 7.0, 17.0, 11.0)
 ## Inside a tag on a paper that stands on the counter, left, top, right and bottom.
 @export var small_tag_inset: Vector4 = Vector4(30.0, 2.0, 14.0, 2.0)
 ## Inside a tag beside or under a card, left, top, right and bottom.
@@ -67,7 +68,7 @@ extends Resource
 ## sign's lettering leaves both out.
 @export var sign_trim: Vector2i = Vector2i(18, 14)
 ## The same of the Resentment's count on its slip.
-@export var count_trim: Vector2i = Vector2i(8, 8)
+@export var count_trim: Vector2i = Vector2i(11, 5)
 ## Inside a frame, all round.
 @export var frame_inset: float = 24.0
 ## Between a print's words and its frame's inner edge at each side, past the frame's inset.

@@ -122,14 +122,22 @@ static func rail_place(rail: ReformStrip, notes: Control = null) -> Control:
 ## The black market's slips on a rail of their own: its warning, and its Resentment,
 ## counted on resentment.
 static func market_rail(controller: RunController, resentment: Label) -> Control:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", ReformStrip.GAP.x)
+	var row: HFlowContainer = HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", ReformStrip.GAP.x)
+	row.add_theme_constant_override("v_separation", ReformStrip.GAP.y)
 	row.add_child(warning(controller))
 	row.add_child(resentment_slip(resentment))
 	var rail: RoomBox = RoomBox.new(RoomParts.RAIL, RoomShadow.Kind.HANGS)
+	# A rail behind each line of slips: what does not fit the first hangs from a second.
 	var drawn: Callable = func() -> void:
 		var end: float = ReformStrip.RAIL_END
-		var line: Rect2 = Rect2(-end, 0.0, row.size.x + end * 2.0, RoomKit.ROOM.rail_height)
-		rail.draw(row.get_canvas_item(), line)
+		var tops: Array[float] = []
+		for slip: Node in row.get_children():
+			var top: float = (slip as Control).position.y
+			if tops.has(top):
+				continue
+			tops.append(top)
+			var line: Rect2 = Rect2(-end, top, row.size.x + end * 2.0, RoomKit.ROOM.rail_height)
+			rail.draw(row.get_canvas_item(), line)
 	row.draw.connect(drawn)
 	return row

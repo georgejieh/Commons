@@ -13,7 +13,7 @@ signal described(tag: Control, reform_id: String)
 signal left(tag: Control)
 
 ## The height, in pixels, of a slip's paper and of the head's row.
-const TAG_HEIGHT: float = 40.0
+const TAG_HEIGHT: float = 48.0
 ## The room, in pixels, added to a Reform's name to make its slip's width.
 const TAG_PADDING: float = 24.0
 ## The font size of a Reform's name on its slip, at Standard.
