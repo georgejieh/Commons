@@ -45,3 +45,4 @@ Five rules, for this page and any page after it.
 - The old store backdrops are replaced. Nothing else used them.
 - Other pages keep their panels until the owner has judged this one. `RoomBox`, `RoomParts`, `PropButton` and `RoomLeaving` are written to be used by them.
 - The black market gets a painting of its own later; until then it is the store's room under its night tint.
+- The title is the next page built this way ([ADR 0045](0045-the-title-is-its-poster.md)), with four particulars of its own.

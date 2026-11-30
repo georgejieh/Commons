@@ -1,8 +1,9 @@
 class_name FileStamp
 extends Control
 ## The family's file on the title (ADR 0022): while the profile's file holds an entry, a
-## file card stands in the page's top right corner, chopped in vermilion with the
-## household's file and how many entries it holds. It is drawn, so it needs no art.
+## file card stands in the page's top right corner, or where the page stands it, chopped
+## in vermilion with the household's file and how many entries it holds. It is drawn, so
+## it needs no art.
 ## Nothing in the village is clean (art/STYLE.md): at stage 0 the card is yellowed and
 ## foxed and the chop patchy and a little doubled where it slipped, and each stage
 ## darkens the card, thins and breaks the ink, turns the red toward old blood and spreads
@@ -48,6 +49,14 @@ func _init(entries: int = 0) -> void:
 	offset_right = -MARGIN
 	offset_top = MARGIN
 	offset_bottom = MARGIN + SIDE
+
+
+## Stands the stamp with its middle at a point of its parent, for a page whose corner
+## holds something else.
+func stand(middle: Vector2) -> void:
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	position = middle - Vector2(SIDE, SIDE) / 2.0
+	size = Vector2(SIDE, SIDE)
 
 
 ## The chop's two lines: the file's name and its count of entries.
