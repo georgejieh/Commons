@@ -137,3 +137,11 @@ A follow-up is held between steps and lights nothing, so off the table the layer
 
 - **A held line stands by what the next prompt will light** on the screen shown (`TutorialDirector.coming`), clear of it and of what the screen asks the slip to avoid, so the slip does not move when the player takes "Got it".
 - **Where the screen shown has no such thing,** the slip stays where it is, moved only as far as the screen's edge asks (`TutorialSlip.keep_on`).
+
+## Amendment, 2026-11-30: in a room the thing lights itself
+
+The owner's playtest found the light wrong in the store: the gilt frame is a box, and the curtain with its plate is not one. A room already has a mark for "the hand is on this", a soft gold glow in the thing's own shape ([ADR 0044](0044-the-store-is-a-room.md)).
+
+- **A thing in a room is lit by its own glow,** called out by the arrival (`RoomGlow.call_out`): the same glow as under the hand, drawn a second time further out and breathing, still under reduced motion. No frame is drawn round it.
+- **The gilt frame stays for a thing with no glow of its own:** the table's buttons and cards, the Quota report's way on and "Begin your first year", until those pages are rooms too.
+- The numbers are the room's (`StoreRoom.glow_call_reach`, `glow_call_breath`, `glow_call_low`).

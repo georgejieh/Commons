@@ -166,6 +166,13 @@ extends Resource
 @export var glow_rings: PackedFloat32Array = PackedFloat32Array([0.5, 0.26, 0.12])
 ## How uneven the glow is round the thing, clean and at the most wear: grime on the light.
 @export var glow_patchy: Vector2 = Vector2(0.12, 0.45)
+## Called to (the arrival pointing at a thing), the glow is drawn a second time this many
+## times further out, so it is found at a glance among things that are not lit.
+@export var glow_call_reach: float = 2.2
+## Seconds one breath of a called glow takes.
+@export var glow_call_breath: float = 1.5
+## The share of its strength a called glow keeps at the ebb of a breath.
+@export var glow_call_low: float = 0.55
 ## Seconds of leaving through the door or the curtain.
 @export var leave_time: float = 0.45
 ## How far the page is pushed into on the way out, as a multiple of its size.
