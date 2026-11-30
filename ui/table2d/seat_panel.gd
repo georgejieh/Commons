@@ -263,6 +263,13 @@ func intel() -> String:
 	return intel_line.text if intel_line.visible else ""
 
 
+## No landlord is chosen yet: the seat has no role, so its line says nothing until the
+## seat bids, and the tag is off. A seat is no peasant while the landlord seat is open.
+func set_open() -> void:
+	set_role(false, false)
+	_rest_role("")
+
+
 ## Says what the seat did in the bidding, in place of its role, until a landlord is
 ## chosen and every seat has a role to show.
 func set_bid(text: String) -> void:

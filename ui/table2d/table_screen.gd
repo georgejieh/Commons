@@ -445,7 +445,7 @@ func _new_deal() -> void:
 		_counts[seat] = Dealer.HAND_SIZE
 	for panel: SeatPanel in seats.values():
 		panel.set_count(Dealer.HAND_SIZE)
-		panel.set_role(false, false)
+		panel.set_open()
 		panel.say("")
 	_hand.refresh()
 	hand_view.show_cards()
@@ -580,9 +580,11 @@ func _refresh_seats() -> void:
 		var teammate: bool = Seats.teammate(Seats.PLAYER, landlord) == seat
 		panel.set_role(landlord == seat, teammate)
 		panel.set_intel(IntelText.for_seat(view.info if view != null else null, seat))
-		var bid: String = moments.bid_key(seat)
-		if landlord == Seats.NONE and not bid.is_empty():
-			panel.set_bid(tr(bid))
+		if landlord == Seats.NONE:
+			panel.set_open()
+			var bid: String = moments.bid_key(seat)
+			if not bid.is_empty():
+				panel.set_bid(tr(bid))
 	_show_you(landlord)
 
 
