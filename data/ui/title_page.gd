@@ -108,13 +108,14 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 ## A board's sprite: how far along it its nails are, how far its lettering starts and how
 ## long its point is, as multiples of its height.
 @export var plank_nail: float = 1.05
-@export var plank_blunt: float = 1.34
+@export var plank_blunt: float = 1.25
 @export var plank_point: float = 0.76
 ## How far over a board's middle its words stand, as a multiple of its height, so their
 ## capitals are in the middle of the wood.
 @export var plank_rise: float = 0.06
-## Clear wood at each end of a board's words, in pixels of the screen.
-@export var plank_inset: float = 18.0
+## Clear wood before a board's words and after them, in pixels of the screen: the least
+## the longest words have, between the nails and where the point begins.
+@export var plank_inset: Vector2 = Vector2(18.0, 36.0)
 
 @export_group("Answers")
 ## How far the cloth's top and foot swell toward the hand where nothing holds them, in the
