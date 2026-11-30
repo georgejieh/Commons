@@ -27,8 +27,6 @@ var _begin: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 var _confirm: SkipConfirm = SkipConfirm.new()
 ## The step and target focus was last put on, so it moves only when they change.
 var _focused: String = ""
-## The step whose follow-up beat is running.
-var _beat_for: int = -1
 
 
 func _ready() -> void:
@@ -45,6 +43,7 @@ func _ready() -> void:
 	_begin.text = tr("tutorial.begin")
 	_begin.pressed.connect(_on_begin)
 	_confirm.skipped.connect(func() -> void: _app.arrival.skip())
+	_slip.go_on.pressed.connect(_on_go_on)
 	_begin.visible = false
 	visible = false
 
@@ -54,7 +53,6 @@ func attach(app: App, director: TutorialDirector) -> void:
 	_app = app
 	_director = director
 	_focused = ""
-	_beat_for = -1
 	director.changed.connect(_on_changed)
 	director.refused.connect(_slip.refuse)
 	_slip.set_face(app.seat_portrait(1, TutorialSlip.FACE))
@@ -114,15 +112,17 @@ func _on_changed() -> void:
 	if _director.phase() == TutorialDirector.Phase.PROMPT and at != _focused:
 		_focused = at
 		_focus_target.call_deferred()
-	if _director.is_held() and _beat_for != _director.index():
-		_beat_for = _director.index()
-		var timer: SceneTreeTimer = get_tree().create_timer(_director.follow_seconds())
-		timer.timeout.connect(_release.bind(_beat_for))
+	# A follow-up stays until the player has read it and says so: never on a timer.
+	var held: bool = _director.is_held()
+	if held != _slip.go_on.visible:
+		_slip.show_go_on(held)
+		if held:
+			_slip.go_on.grab_focus.call_deferred()
 	_layout()
 
 
-func _release(index: int) -> void:
-	if _director != null and _director.index() == index:
+func _on_go_on() -> void:
+	if _director != null:
 		_director.release()
 
 

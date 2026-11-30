@@ -4,11 +4,11 @@ extends RefCounted
 ## settled; when the run waits on the next step's action there, that step's prompt shows
 ## and only its one action is allowed. Every other action is refused, which changes
 ## nothing and makes the prompt pulse. An accepted action shows the step's follow-up,
-## which stays for a beat and until the next prompt, or waits for the step's closing
-## button. A follow-up to an action at the table waits until the table has shown the
-## run's answer to it (answered(), or the table's next report), so Wang never speaks of a
-## villager's play before it is on the table. With no director, screens accept
-## everything.
+## which stays until the player dismisses it (release()) and then until the next prompt,
+## or waits for the step's closing button: no explanation goes on a timer. A follow-up
+## to an action at the table waits until the table has shown the run's answer to it
+## (answered(), or the table's next report), so Wang never speaks of a villager's play
+## before it is on the table. With no director, screens accept everything.
 
 ## Emitted when the step, the phase or what shows changes, so the layer redraws.
 signal changed
@@ -40,7 +40,7 @@ var _index: int = 0
 var _phase: Phase = Phase.BETWEEN
 ## The step whose follow-up shows, or null before the first.
 var _last: TutorialStep = null
-## True while a follow-up holds its beat; release() ends it.
+## True while a follow-up holds until the player dismisses it; release() ends it.
 var _held: bool = false
 ## True while a follow-up waits for the table to show the run's answer to the action.
 var _unseen: bool = false
@@ -67,14 +67,10 @@ func phase() -> Phase:
 	return _phase
 
 
-## True while a follow-up shows and holds its beat before the next prompt may show.
+## True while a follow-up shows and holds, until the player dismisses it, before the
+## next prompt may show.
 func is_held() -> bool:
 	return _held and not _unseen
-
-
-## Seconds a follow-up holds before the next prompt.
-func follow_seconds() -> float:
-	return _script.follow_seconds
 
 
 ## The screen now shown and what the run waits on, once that screen has settled.
@@ -150,7 +146,7 @@ func note(action: String) -> void:
 		_advance(false)
 
 
-## Ends the follow-up's beat, so the next prompt may show.
+## The player dismissed the follow-up, so the next prompt may show.
 func release() -> void:
 	_held = false
 	_unseen = false

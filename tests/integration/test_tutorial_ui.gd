@@ -5,7 +5,8 @@ extends GdUnitTestSuite
 ## 1280x800; finishing writes the profile's first save once, with the arrival seen, then
 ## run setup; skipping writes the same and goes to the title; quitting part-way writes
 ## nothing; a replay ends at the title and leaves the profile and a real run save as they
-## were; a refused action pulses the slip. The slip keeps
+## were; a refused action pulses the slip; a follow-up stays until the player takes "Got it",
+## never on a timer. The slip keeps
 ## clear of the brigade notice, and the store's detail slip stays closed while the
 ## arrival runs.
 
@@ -248,6 +249,37 @@ func _answer(step: TutorialStep) -> void:
 				await TestInput.tap_key(self, KEY_ENTER)
 			else:
 				await TestInput.tap_key(self, KEY_ENTER)
+
+
+## Wang's line after an action stays until the player takes "Got it", which has the focus;
+## the owner lost the Black Market's line on Resentment to a timer before reading it.
+func test_a_follow_up_stays_until_it_is_taken() -> void:
+	await _launch()
+	_app.arrival.start()
+	await _until_prompt()
+	var director: TutorialDirector = _app.arrival.director
+	var step: TutorialStep = director.step()
+	assert_str(step.then_key).is_not_empty()
+	await _answer(step)
+	var deadline: int = Time.get_ticks_msec() + WAIT_MSEC
+	while not director.is_held() and Time.get_ticks_msec() < deadline:
+		var table: TableScreen = _app.switcher.current() as TableScreen
+		if table != null:
+			table.skip_events()
+		await await_idle_frame()
+	var slip: TutorialSlip = _app.arrival.layer.slip()
+	assert_str(slip.line()).is_equal(tr(step.then_key))
+	# Longer than any beat the line was ever held for.
+	await get_tree().create_timer(3.0).timeout
+	assert_bool(director.is_held()).is_true()
+	assert_str(slip.line()).is_equal(tr(step.then_key))
+	var go_on: Button = slip.get("go_on")
+	assert_object(go_on).is_not_null()
+	assert_bool(go_on.is_visible_in_tree()).is_true()
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(go_on)
+	await TestInput.tap_key(self, KEY_ENTER)
+	assert_bool(director.is_held()).is_false()
+	assert_bool(go_on.visible).is_false()
 
 
 ## Waits until the step is done: the director moved past it, or the arrival ended.
