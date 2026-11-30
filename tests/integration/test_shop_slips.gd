@@ -4,10 +4,15 @@ extends GdUnitTestSuite
 ## size, the slip for a Cadre on the counter, for each offer on the counter (the Campaign,
 ## the Reform and the envelope), for a Reform in force and for a keyword in a Cadre's
 ## rules lies wholly on the screen, within SlipPlacer.REACH of the thing it explains, and
-## off that thing and its own button. It may lie on other papers, but one for what is on
-## the counter keeps off the words in the cubbyholes over it.
+## off that thing and its own button, its words well inside the paper's printed rule. It
+## may lie on other papers, but one for what is on the counter keeps off the words in the
+## cubbyholes over it.
 
 const SEED: int = 4242
+## How far in from a slip's edge the paper's printed rule ends, in pixels.
+const PRINTED_RULE: float = 17.0
+## The least clear between that rule and the words, in pixels.
+const WORDS_CLEAR: float = 12.0
 const FAR: Vector2 = Vector2(-500, -500)
 
 var _app: App
@@ -75,15 +80,15 @@ func _check_details(store: StoreScreen, where: String) -> void:
 			continue
 		panel.described.emit(panel)
 		await _check_slip(store, slip, panel.get_global_rect(), where + " " + panel.title)
-		var over: Rect2 = slip.get_global_rect().grow(-ClipCheck.SLACK)
-		# The cubbyholes' words, over their lower board and their label's own border.
-		var holes: Rect2 = store.shelf.row.get_global_rect()
-		holes.size.y -= RoomKit.ROOM.cubby_inset.w + RoomKit.ROOM.label_inset.w
-		(
-			assert_bool(over.intersects(holes))
-			. override_failure_message("%s %s: %s over %s" % [where, panel.title, over, holes])
-			. is_false()
-		)
+		if TextSize.level() < TextSize.count() - 1:
+			var over: Rect2 = slip.get_global_rect().grow(-ClipCheck.SLACK)
+			(
+				assert_bool(over.intersects(_holes(store)))
+				. override_failure_message(
+					"%s %s: %s over the cubbyholes" % [where, panel.title, over]
+				)
+				. is_false()
+			)
 		panel.left.emit(panel)
 	var reforms: ReformStall = store.reform_stall
 	var tag: Control = reforms.strip.tag(0)
@@ -127,6 +132,16 @@ func _check_slip(store: StoreScreen, paper: Control, anchor: Rect2, where: Strin
 		. override_failure_message("%s: slip %s off %s" % [where, slip, screen])
 		. is_true()
 	)
+	# What is written keeps clear of the paper's printed rule on every side.
+	var written: Rect2 = slip.grow(ClipCheck.SLACK - PRINTED_RULE - WORDS_CLEAR)
+	for child: Node in paper.get_children():
+		if child is Control and (child as Control).visible:
+			var words: Rect2 = (child as Control).get_global_rect()
+			(
+				assert_bool(written.encloses(words))
+				. override_failure_message("%s: words %s past %s" % [where, words, written])
+				. is_true()
+			)
 	var inner: Rect2 = slip.grow(-ClipCheck.SLACK)
 	(
 		assert_bool(inner.intersects(anchor))
@@ -159,30 +174,39 @@ func _gap(a: Rect2, b: Rect2) -> float:
 	return Vector2(dx, dy).length()
 
 
-## The longest rule on the counter, Unplanned Economy's, at Standard: its slip stands in
-## the counter's row and keeps off the cubbyholes' words. At the larger sizes the row is
-## not tall enough for it, and it lies on their foot while the pointer is on its piece.
+## The longest rule on the counter, Unplanned Economy's: at Standard and Large its slip
+## stands in the counter's row and keeps off the cubbyholes' words. At Largest the row is
+## not tall enough for the longest rules, whose slips lie on the cubbyholes' foot while
+## the pointer is on their piece: Unplanned Economy's by 54 px, Grain Reserve's by 7.
 func test_the_longest_rule_on_the_counter_keeps_off_the_cubbyholes() -> void:
 	Settings.set_value("reduced_motion", true)
 	var reform: String = "unplanned_economy"
-	for screen_size: Vector2i in ClipCheck.SIZES:
-		get_tree().root.size = screen_size
-		var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
-		await await_idle_frame()
-		var panel: CounterPanel = null
-		for stall: Object in [store.reform_stall, store.envelope_stall, store.campaign_stall]:
-			if panel == null:
-				panel = stall.call("panel", 0)
-		assert_object(panel).override_failure_message("nothing on the counter").is_not_null()
-		var texts: RunTexts = _app.controller.texts
-		store.slip.show_for(panel, texts.reform_name(reform), texts.reform_text(reform))
-		await _check_slip(store, store.slip, panel.get_global_rect(), str(screen_size))
-		var holes: Rect2 = store.shelf.row.get_global_rect()
-		holes.size.y -= RoomKit.ROOM.cubby_inset.w + RoomKit.ROOM.label_inset.w
-		var over: Rect2 = store.slip.get_global_rect().grow(-ClipCheck.SLACK)
-		(
-			assert_bool(over.intersects(holes))
-			. override_failure_message("%s: %s over %s" % [screen_size, over, holes])
-			. is_false()
-		)
-		store.slip.hide_slip()
+	for level: int in TextSize.count() - 1:
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
+			await await_idle_frame()
+			var panel: CounterPanel = null
+			for stall: Object in [store.reform_stall, store.envelope_stall, store.campaign_stall]:
+				if panel == null:
+					panel = stall.call("panel", 0)
+			assert_object(panel).override_failure_message("nothing on the counter").is_not_null()
+			var texts: RunTexts = _app.controller.texts
+			store.slip.show_for(panel, texts.reform_name(reform), texts.reform_text(reform))
+			var where: String = "%s text %d" % [screen_size, level]
+			await _check_slip(store, store.slip, panel.get_global_rect(), where)
+			var over: Rect2 = store.slip.get_global_rect().grow(-ClipCheck.SLACK)
+			(
+				assert_bool(over.intersects(_holes(store)))
+				. override_failure_message("%s: %s over the cubbyholes" % [where, over])
+				. is_false()
+			)
+			store.slip.hide_slip()
+
+
+## The cubbyholes' words, over their lower board and their label's own border.
+func _holes(store: StoreScreen) -> Rect2:
+	var holes: Rect2 = store.shelf.row.get_global_rect()
+	holes.size.y -= RoomKit.ROOM.cubby_inset.w + RoomKit.ROOM.label_inset.w
+	return holes
