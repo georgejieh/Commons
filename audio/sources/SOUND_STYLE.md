@@ -50,9 +50,7 @@ Read this before making or changing any sound for this project. Every new sound 
 | brush stroke | `callout_cut`, `motion_wipe` | `brush_stroke` (synth) | needs the owner's ear |
 | dice in a bowl | `dice_roll` | `dice_bowl` (synth) | needs the owner's ear |
 | soft tap | `motion_pulse`, `motion_hover`, `motion_wind` | `soft_tap_01`-`02` (synth) | needs the owner's ear |
-| room | under every board, taken away by the landlord seat | `ambience_room` (loop, 12 s, 11025 Hz) | needs the owner's ear |
 | hollow room | landlord seat | `ambience_hollow` (loop, 11 s, 11025 Hz) | needs the owner's ear |
-| table chatter | clean board, thins with Famine | `ambience_chatter` (loop, 12 s, 11025 Hz) | needs the owner's ear |
 | wind in the roof | Famine mid and up | `ambience_wind` (loop, 14 s, 11025 Hz) | needs the owner's ear |
 | belly drone | Famine high | `ambience_drone` (loop, 16 s, 11025 Hz) | needs the owner's ear |
 | paper and far footsteps | Denunciation mid, lower at high | `ambience_rustle` (loop, 16 s, 22050 Hz) | needs the owner's ear |
@@ -66,3 +64,4 @@ Read this before making or changing any sound for this project. Every new sound 
 - 2026-11-05 round_lost: doctor warns of 52% energy in 2-5 kHz; a pencil lives there, and it plays once per round, so it stays low-passed at 2.6 kHz rather than dulled further.
 - 2026-11-24 scoring and motion: the owner asked for a sound with every animation and a slot machine's run when a play scores (playtest of 2026-11-24). Synthesized by `tools/make_sfx.py`, since no CC0 pack is vendored in the repository and nothing was downloaded: an abacus bead per card, a small stamp for Rate and Zeal, a handbell a pentatonic step higher for each Cadre or mark that fires, a dull gong a step lower for each cut, beads for the total's roll and a stamp to land it. Motion sounds only fill a silence (`Audio.fill`). Paper flick and brush were darkened after the doctor warned of 2-5 kHz energy. 199 KB in all.
 - 2026-11-25 ambience: the board states' beds, synthesized by `tools/make_ambience.py` with nothing downloaded and heard by nobody yet. Chatter, whispers and crowd are formant babble from patches, not the voice bank, because the vendored renderer reads only 44.1 kHz WAV and the bank is 22.05 kHz; no recorded voice is in them. The loops are PCM, not QOA, so the seam the test measures is the seam that plays (3.4 MB in all; QOA would cut it about fivefold). The clock ticks once a second against the music's 84 BPM, while Denunciation has faded the percussion.
+- 2026-11-29 ambience: the room tone and the table chatter are gone, with their patches and loops. The owner heard a constant voice under the tutorial and the whole game and wants no constant synthesized sound; music will come from Suno. A clean board is now silent, and the beds left come in only as dread rises (the hollow room with the landlord seat).

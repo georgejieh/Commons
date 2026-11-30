@@ -19,9 +19,7 @@ import make_sfx
 
 # Bed patch, then the rate it ships at: 11025 Hz where nothing sounds above 4.5 kHz.
 BEDS = {
-    "ambience_room": 11025,
     "ambience_hollow": 11025,
-    "ambience_chatter": 11025,
     "ambience_wind": 11025,
     "ambience_drone": 11025,
     "ambience_crowd": 11025,

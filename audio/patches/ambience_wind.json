@@ -1,4 +1,4 @@
-{"name": "ambience_wind", "description": "Wind in the roof: a low moan through the eaves, in slow gusts. Rises with Famine as the chatter goes.",
+{"name": "ambience_wind", "description": "Wind in the roof: a low moan through the eaves, in slow gusts. Rises with Famine.",
  "duration": 14,
  "layers": [
   {"wave": "noise", "filters": [{"type": "bandpass", "cutoff": 380, "q": 1.2}, {"type": "lowpass", "cutoff": 1200}], "gain_db": -4, "env": {"attack": 7.0, "hold": 0, "release": 7.0, "curve": 1}, "at": [0.0, 3.5, 7.0, 10.5]},

@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
 ## The ambience follows the board: every board state resolves to beds whose loops
-## load, the clean board holds only the room and its chatter, beds crossfade to their
-## targets, dip under hero effects, the crowd hushes when the player plays, and the beds
-## sit on their own bus under Effects, keyed down by voices.
+## load, the clean board is silent, beds crossfade to their targets, dip under hero
+## effects, the crowd hushes when the player plays, and the beds sit on their own bus
+## under Effects, keyed down by voices.
 
 const SCORE: AmbienceScore = preload("res://data/audio/ambience_score.tres")
 const CONFIG: HorrorConfig = preload("res://data/horror/horror_config.tres")
@@ -10,22 +10,22 @@ const CONFIG: HorrorConfig = preload("res://data/horror/horror_config.tres")
 const FRAME: float = 0.05
 ## Beds each board state must sound, and beds it must leave silent.
 const HEARD: Dictionary[String, Array] = {
-	"both_low": ["room", "chatter"],
-	"famine_mid": ["room", "chatter", "wind"],
-	"famine_high": ["room", "wind", "drone"],
-	"denunciation_mid": ["room", "chatter", "rustle"],
-	"denunciation_high": ["room", "chatter", "rustle", "whispers", "clock"],
-	"both_high": ["room", "drone", "whispers", "clock", "crowd"],
-	"landlord": ["hollow", "chatter"],
+	"both_low": [],
+	"famine_mid": ["wind"],
+	"famine_high": ["wind", "drone"],
+	"denunciation_mid": ["rustle"],
+	"denunciation_high": ["rustle", "whispers", "clock"],
+	"both_high": ["drone", "whispers", "clock", "crowd"],
+	"landlord": ["hollow"],
 }
 const UNHEARD: Dictionary[String, Array] = {
 	"both_low": ["hollow", "wind", "drone", "rustle", "whispers", "clock", "crowd"],
-	"famine_mid": ["drone", "whispers", "clock", "crowd"],
-	"famine_high": ["chatter", "whispers", "clock", "crowd"],
-	"denunciation_mid": ["drone", "wind", "whispers", "clock", "crowd"],
-	"denunciation_high": ["drone", "crowd"],
-	"both_high": ["chatter", "hollow"],
-	"landlord": ["room", "drone", "crowd"],
+	"famine_mid": ["hollow", "drone", "whispers", "clock", "crowd"],
+	"famine_high": ["hollow", "whispers", "clock", "crowd"],
+	"denunciation_mid": ["hollow", "drone", "wind", "whispers", "clock", "crowd"],
+	"denunciation_high": ["hollow", "drone", "crowd"],
+	"both_high": ["hollow"],
+	"landlord": ["drone", "crowd"],
 }
 
 var _ambience: AmbiencePlayer
@@ -43,7 +43,7 @@ func after_test() -> void:
 
 
 func test_every_bed_is_a_loop_that_loads() -> void:
-	assert_int(SCORE.beds.size()).is_equal(9)
+	assert_int(SCORE.beds.size()).is_equal(7)
 	for bed: AmbienceBed in SCORE.beds:
 		var wav: AudioStreamWAV = bed.stream as AudioStreamWAV
 		assert_object(wav).override_failure_message(bed.id).is_not_null()
@@ -79,24 +79,27 @@ func test_a_fresh_player_is_silent_as_on_the_title() -> void:
 		assert_bool(_player(index).playing).is_false()
 
 
-func test_weights_at_zero_bring_in_no_dread_bed() -> void:
-	var board: BoardState = BoardState.new(CONFIG)
-	_ambience.follow(board, CONFIG.layers, 1.0)
-	_step(SCORE.fade_seconds + 0.1)
-	for bed: AmbienceBed in SCORE.beds:
-		var expected: float = 1.0 if bed.on_clean_board else 0.0
-		assert_float(_ambience.bed_gain(bed.id)).override_failure_message(bed.id).is_equal(expected)
+func test_a_clean_board_is_silent() -> void:
+	for intensity: float in [0.0, 1.0]:
+		var board: BoardState = BoardState.new(CONFIG)
+		_ambience.follow(board, CONFIG.layers, intensity)
+		_step(SCORE.fade_seconds + 0.1)
+		for bed: AmbienceBed in SCORE.beds:
+			(
+				assert_float(_ambience.bed_gain(bed.id))
+				. override_failure_message("%s on a clean board" % bed.id)
+				. is_equal(0.0)
+			)
 
 
-func test_horror_intensity_zero_keeps_every_dread_bed_silent() -> void:
+func test_horror_intensity_zero_keeps_every_bed_silent() -> void:
 	for state: String in ["famine_high", "denunciation_high", "both_high", "landlord"]:
 		_settle_on(state, 0.0)
 		for bed: AmbienceBed in SCORE.beds:
-			var expected: float = 1.0 if bed.on_clean_board else 0.0
 			(
 				assert_float(_ambience.bed_gain(bed.id))
 				. override_failure_message("%s in %s" % [bed.id, state])
-				. is_equal(expected)
+				. is_equal(0.0)
 			)
 
 
@@ -130,18 +133,19 @@ func test_the_crossfade_is_slow_and_reaches_its_target() -> void:
 
 
 func test_hero_effects_dip_every_bed_and_it_comes_back() -> void:
-	_settle_on("both_low", 1.0)
-	var full: float = _ambience.bed_level("room")
+	_settle_on("both_high", 1.0)
+	var full: float = _ambience.bed_level("drone")
+	assert_float(full).is_greater(0.25)
 	_ambience.duck_for(AudioEvents.MOTION_HOVER)
 	_step(SCORE.duck_attack_seconds)
-	assert_float(_ambience.bed_level("room")).is_equal(full)
+	assert_float(_ambience.bed_level("drone")).is_equal(full)
 	_ambience.duck_for(AudioEvents.BOMB_NAME)
 	_step(SCORE.duck_attack_seconds + FRAME)
-	assert_float(_ambience.bed_level("room")).is_equal_approx(
+	assert_float(_ambience.bed_level("drone")).is_equal_approx(
 		full * db_to_linear(SCORE.duck_db), 0.001
 	)
 	_step(SCORE.duck_hold_seconds + SCORE.duck_release_seconds + FRAME)
-	assert_float(_ambience.bed_level("room")).is_equal_approx(full, 0.0001)
+	assert_float(_ambience.bed_level("drone")).is_equal_approx(full, 0.0001)
 
 
 func test_the_crowd_hushes_when_the_player_plays_and_returns() -> void:
@@ -185,12 +189,11 @@ func test_the_table_moves_the_beds_and_leaving_it_silences_them() -> void:
 	# Stepped: one step as long as a whole fade, so the test waits on no frame of play.
 	Audio.ambience._process(SCORE.fade_seconds + 0.1)
 	assert_float(Audio.ambience.bed_level("crowd")).is_equal(1.0)
-	assert_float(Audio.ambience.bed_level("room")).is_equal(1.0)
+	assert_float(Audio.ambience.bed_level("drone")).is_equal(0.0)
 	dread.clear()
 	# Stepped: one step as long as a whole fade, so the test waits on no frame of play.
 	Audio.ambience._process(SCORE.fade_seconds + 0.1)
 	assert_float(Audio.ambience.bed_level("crowd")).is_equal(0.0)
-	assert_float(Audio.ambience.bed_level("room")).is_equal(0.0)
 	Settings.set_value("horror_intensity", intensity)
 
 
