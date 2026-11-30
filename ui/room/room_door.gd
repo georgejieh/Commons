@@ -3,8 +3,9 @@ extends Button
 ## The way on, as a door in the room's doorway (ADR 0044): its words are on a notice pinned
 ## flat to it, as large as the words need, and the doorway over the counter takes the press. Hovered
 ## or focused it swings open, and the light on the floor grows. The state store's door
-## stands half open at rest; the black market's is shut, and opens half way. The focus
-## inks a gold edge round the door and its notice.
+## stands half open at rest; the black market's is shut, and opens half way. While the
+## hand is on it or it has the focus, a soft gold glow stands behind the door's leaf and
+## behind its notice, in their own shapes (RoomGlow).
 
 ## Where the door keeps the tween that opens it.
 const OPEN_META: StringName = &"room_door_open"
@@ -20,10 +21,13 @@ const NOTICE: int = 29
 ## runs past the sill toward the eye.
 const LIGHT: Vector2 = Vector2(18.0, 118.0)
 
-## The light, the leaf and the leaf's own edge; for tests.
+## The light and the leaf; for tests.
 var leaf_layer: Control = Control.new()
-## The notice with its pins and its own edge, over everything of the leaf's; for tests.
+## The notice with its pins, over everything of the leaf's; for tests.
 var notice_layer: Control = Control.new()
+## The glow behind the leaf, and the one behind the notice over the leaf; for tests.
+var leaf_glow: RoomGlow = null
+var notice_glow: RoomGlow = null
 
 var _rest: String
 var _opened: String
@@ -50,12 +54,15 @@ func _init(words: String, shut: bool) -> void:
 		add_theme_stylebox_override(state, _margins)
 	leaf_layer.draw.connect(_draw_leaf)
 	notice_layer.draw.connect(_draw_notice)
-	# In the order they are drawn: the notice, with its words, over the leaf and its edge.
+	# In the order they are drawn: the notice, with its words, over the leaf, each over its
+	# own glow.
 	for layer: Control in [leaf_layer, notice_layer]:
 		layer.show_behind_parent = true
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(layer)
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	leaf_glow = RoomGlow.behind(self, _leaf_shape, 0)
+	notice_glow = RoomGlow.behind(self, _notice_shape, 2)
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
 	focus_entered.connect(_show_state)
@@ -157,22 +164,39 @@ func _show_state() -> void:
 func _set_open(share: float) -> void:
 	_open = share
 	leaf_layer.queue_redraw()
+	leaf_glow.queue_redraw()
 
 
 func _redraw() -> void:
-	leaf_layer.queue_redraw()
-	notice_layer.queue_redraw()
+	for layer: Control in [leaf_glow, leaf_layer, notice_glow, notice_layer]:
+		layer.queue_redraw()
 
 
 func _draw_leaf() -> void:
 	_draw_light()
 	var to: RID = leaf_layer.get_canvas_item()
-	var shown: String = _opened if _open > 0.5 else _rest
 	var leaf: Rect2 = _leaf()
 	RoomShadow.draw(to, leaf, RoomShadow.Kind.STANDS)
-	RoomKit.art(shown).draw_rect(to, leaf, false)
-	if has_focus():
-		RoomEdge.trace(to, leaf, RoomKit.part(shown).outline)
+	RoomKit.art(_shown()).draw_rect(to, leaf, false)
+
+
+## The leaf in its own shape, moved by offset, for its glow.
+func _leaf_shape(to: RID, offset: Vector2, strength: Color) -> void:
+	var leaf: Rect2 = _leaf()
+	RoomKit.art(_shown()).draw_rect(to, Rect2(leaf.position + offset, leaf.size), false, strength)
+
+
+## The notice's paper, moved by offset, for its glow.
+func _notice_shape(to: RID, offset: Vector2, strength: Color) -> void:
+	RenderingServer.canvas_item_add_rect(
+		to, Rect2(_notice.position + offset, _notice.size), strength
+	)
+
+
+## The drawing of the door as it stands now: its rest in the first half of its way open
+## and its open state in the second.
+func _shown() -> String:
+	return _opened if _open > 0.5 else _rest
 
 
 func _draw_notice() -> void:
@@ -181,8 +205,6 @@ func _draw_notice() -> void:
 	RoomShadow.draw(to, _notice, RoomShadow.Kind.HANGS)
 	CampaignPaper.leaflet(notice_layer, _notice, false, worn, NOTICE, RoomKit.paper())
 	_draw_pins(to)
-	if has_focus():
-		RoomEdge.trace(to, _notice)
 
 
 ## The door as it stands now, from its hinge: as wide as the two drawings of it give
