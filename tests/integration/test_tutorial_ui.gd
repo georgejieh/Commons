@@ -396,16 +396,19 @@ func _check_slip(where: String) -> void:
 	if store != null:
 		# Wang's slip is the only explanation on screen while the arrival runs.
 		assert_bool(store.slip.visible).override_failure_message(where + " detail").is_false()
-		# What a step lights in a room glows in its own shape, wider and with no hand on
-		# it: no frame is drawn round it (the owner's playtest of 2026-11-29).
+		# A thing standing in the room glows in its own shape, wider and with no hand on
+		# it, and no frame is drawn round it (the owner's playtest of 2026-11-29). A card or
+		# a tag lies on cream paper, where that gold does not show: it keeps the frame.
 		var lit: Control = store.tutorial_target(_app.arrival.director.highlight())
 		if lit != null:
+			var prop: bool = lit is PropButton or lit is RoomDoor
 			var glows: Array[Node] = lit.find_children("*", "RoomGlow", true, false)
 			assert_array(glows).override_failure_message(where + " glow").is_not_empty()
 			for glow: Node in glows:
 				var called: bool = (glow as RoomGlow).is_called()
-				assert_bool(called).override_failure_message(where + " called").is_true()
-			assert_bool(layer.glow().framed).override_failure_message(where + " frame").is_false()
+				assert_bool(called).override_failure_message(where + " called").is_equal(prop)
+			var framed: bool = layer.glow().framed
+			assert_bool(framed).override_failure_message(where + " frame").is_equal(not prop)
 
 
 ## The table names the brigade notice among what the slip must keep clear of.

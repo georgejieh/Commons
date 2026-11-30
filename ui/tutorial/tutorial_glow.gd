@@ -4,9 +4,10 @@ extends Control
 ## frame (GiltFrame) hugging each button or card, with a vermilion halo that breathes, so
 ## the thing itself is lit and nothing is drawn round it by hand. The frame swells once
 ## when it moves to a new thing and comes back to rest; under reduced motion it stands
-## still. At later corruption stages the lamp gutters. It takes no input. A thing in a
-## room is lit by its own glow in its own shape instead (RoomGlow.call_out): the light
-## then keeps the thing's place and its sound, and draws no frame (framed).
+## still. At later corruption stages the lamp gutters. It takes no input. A thing that
+## stands in a room (a prop on the shelf, the door) is lit by its own glow in its own
+## shape instead (RoomGlow.call_out): the light then keeps the thing's place and its
+## sound, and draws no frame (framed).
 
 ## How far the frame stands off the thing.
 const OFF: float = 6.0
