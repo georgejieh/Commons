@@ -5,8 +5,9 @@ extends Control
 ## it (Sag): each letter stands on the cloth's line and leans as it does. It takes no
 ## input and only fades in.
 
-## The width, in pixels, of the ink laid under every letter.
-const OUTLINE: int = 8
+## The size of the ink laid under every letter, as the face draws an outline: about a
+## quarter of it shows at each side of a stroke, a line of ink 3 px wide all round.
+const OUTLINE: int = 14
 
 ## The words it prints.
 var text: String = ""
@@ -33,7 +34,7 @@ func width_at(size_px: int) -> float:
 
 ## How tall the line's ink is: its capitals and the ink laid under them.
 func ink_height() -> float:
-	return ScreenKit.CAPITALS * px + OUTLINE
+	return ScreenKit.CAPITALS * px + OUTLINE / 2.0
 
 
 ## Hangs the words on a line of their parent's (Sag), their middle at middle across.
