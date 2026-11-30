@@ -67,10 +67,6 @@
 			"count": 214
 		},
 		{
-			"model": "tools/cut_store_parts.py",
-			"count": 10
-		},
-		{
 			"model": "tools/pack_atlas.py",
 			"count": 2
 		}

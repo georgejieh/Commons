@@ -57,8 +57,6 @@ const DOOR_HALF: String = "door_half"
 const DOOR_WIDE: String = "door_wide"
 ## The door, closed.
 const DOOR_CLOSED: String = "door_closed"
-## What a part's ring is named after it, the white outline inked gold for the focus.
-const EDGE: String = "_edge"
 
 ## Every part by its name.
 @export var parts: Dictionary[String, RoomPart] = {}
