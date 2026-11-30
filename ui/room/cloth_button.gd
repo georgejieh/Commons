@@ -25,6 +25,8 @@ var _outline: PackedVector2Array = []
 var _shares: PackedVector2Array = []
 ## How far each point of the outline goes at the full swell.
 var _reach: PackedVector2Array = []
+## The points of the outline a hand holds, by their place in it.
+var _held: PackedInt32Array = []
 ## The words keep to the cloth's calm: one box for every state.
 var _margins: StyleBoxEmpty = StyleBoxEmpty.new()
 
@@ -53,13 +55,15 @@ func _init(words: String, base_size: int) -> void:
 
 
 ## Hangs the button on a cloth of a painting: its outline in the parent's pixels and as
-## shares of the painting, how far each point of it goes at the full swell, the middle of
-## the calm its words stand in, and how far the cloth leans, in degrees.
+## shares of the painting, how far each point of it goes at the full swell, which points a
+## hand holds, the middle of the calm its words stand in, and how far the cloth leans, in
+## degrees.
 func hang(
 	painting: Texture2D,
 	outline: PackedVector2Array,
 	shares: PackedVector2Array,
 	reach: PackedVector2Array,
+	held: PackedInt32Array,
 	middle: Vector2,
 	lean: float
 ) -> void:
@@ -69,6 +73,7 @@ func hang(
 	_art = painting
 	_shares = shares
 	_reach = reach
+	_held = held
 	_outline = outline.duplicate()
 	for index: int in _outline.size():
 		_outline[index] -= box.position
@@ -152,30 +157,25 @@ func _drawn() -> PackedVector2Array:
 	return drawn
 
 
-## The stretches of an outline between the points a hand holds, which do not move: one
-## closed line when no point is held.
+## The stretches of an outline between the points a hand holds: one closed line when no
+## point is held.
 func _free_edges(drawn: PackedVector2Array) -> Array[PackedVector2Array]:
-	var count: int = drawn.size()
-	var held: int = -1
-	for index: int in count:
-		if _reach[index].is_zero_approx():
-			held = index
-			break
-	if held < 0:
+	if _held.is_empty():
 		var whole: PackedVector2Array = drawn.duplicate()
 		whole.append(drawn[0])
 		return [whole]
+	var count: int = drawn.size()
 	var runs: Array[PackedVector2Array] = []
 	var run: PackedVector2Array = []
+	# Round the outline once from a held point, so no stretch is cut in two at its start.
 	for step: int in range(1, count + 1):
-		var index: int = (held + step) % count
-		if not _reach[index].is_zero_approx():
+		var index: int = (_held[0] + step) % count
+		if not _held.has(index):
 			run.append(drawn[index])
-		elif run.size() > 1:
+			continue
+		if run.size() > 1:
 			runs.append(run)
-			run = []
-		else:
-			run = []
+		run = []
 	return runs
 
 

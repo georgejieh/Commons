@@ -174,24 +174,30 @@ func _stands_clear(middle: Vector3, line_ink: float, across: float, wide: float)
 	return true
 
 
-## The cloth where the painting has it: each point of its outline swells away from the
-## cloth's middle, less the nearer it is to a hand that holds the cloth.
+## The cloth where the painting has it: each point of its outline swells up or down from
+## the cloth's middle, less the nearer it is to a hand that holds the cloth.
 func _hang_cloth() -> void:
 	var zoom: float = _poster.zoom()
 	var extent: Vector2 = _poster.art.get_size()
 	var outline: PackedVector2Array = []
 	var shares: PackedVector2Array = []
 	var reach: PackedVector2Array = []
+	var held_points: PackedInt32Array = []
 	for point: Vector2 in PAGE.cloth:
 		var near: float = INF
 		for held: Vector2 in PAGE.cloth_held:
 			near = minf(near, point.distance_to(held))
 		var free: float = smoothstep(PAGE.swell_reach.x, PAGE.swell_reach.y, near)
+		if near <= PAGE.swell_reach.x:
+			held_points.append(outline.size())
 		outline.append(_poster.on_screen(point))
 		shares.append(point / extent)
-		reach.append(PAGE.cloth_middle.direction_to(point) * PAGE.swell * free * zoom)
+		# Up from the cloth's top and down from its foot, by as much as the point lies
+		# over or under its middle: its sides, where an arm is beside it, stay put.
+		var rise: float = PAGE.cloth_middle.direction_to(point).y
+		reach.append(Vector2(0.0, rise * PAGE.swell * free * zoom))
 	var calm: Vector2 = _poster.on_screen(PAGE.cloth_middle)
-	_cloth.hang(_poster.art, outline, shares, reach, calm, PAGE.cloth_lean)
+	_cloth.hang(_poster.art, outline, shares, reach, held_points, calm, PAGE.cloth_lean)
 
 
 ## The family's file's stamp while it holds an entry, and the notices the app holds for

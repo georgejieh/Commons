@@ -141,6 +141,9 @@ func test_the_cloth_swells_under_the_hand_except_where_it_is_held() -> void:
 			if PAGE.cloth[index].distance_to(held) <= PAGE.swell_reach.x:
 				assert_float(moved).override_failure_message("point %d" % index).is_equal(0.0)
 	assert_float(most).is_between(PAGE.swell * 0.8, PAGE.swell * poster.zoom() + 0.01)
+	# It swells up and down only, so its free side never laps over the arm beside it.
+	for index: int in slack.size():
+		assert_float(swollen[index].x).is_equal_approx(slack[index].x, 0.01)
 	# Held down it falls slack, though it has the focus still.
 	cloth.grab_focus()
 	assert_float(cloth.swollen()).is_equal(1.0)

@@ -114,8 +114,9 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 @export var plank_inset: float = 18.0
 
 @export_group("Answers")
-## How far the cloth swells toward the hand where nothing holds it, in the painting's pixels.
-@export var swell: float = 12.0
+## How far the cloth's top and foot swell toward the hand where nothing holds them, in the
+## painting's pixels: more than this smears the sky the cloth's edge is cut with.
+@export var swell: float = 7.0
 ## How near a holding hand the cloth does not move at all, and how far from one it moves
 ## freely.
 @export var swell_reach: Vector2 = Vector2(40.0, 190.0)
