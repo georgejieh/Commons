@@ -126,6 +126,13 @@ func place(target: Rect2, avoid: Array[Rect2], screen: Vector2) -> void:
 	global_position = TutorialSlip.spot(size, target, avoid, screen)
 
 
+## Stays where it stands, moved only as far as the screen's edge asks: a line that has
+## outlived the thing it stood by, and grown, still ends on the screen.
+func keep_on(screen: Vector2) -> void:
+	reset_size()
+	global_position = TutorialSlip._kept_on(global_position, size, screen)
+
+
 ## Where a slip of this size stands beside target, clear of it and of avoid.
 static func spot(extent: Vector2, target: Rect2, avoid: Array[Rect2], screen: Vector2) -> Vector2:
 	var middle: Vector2 = target.get_center()

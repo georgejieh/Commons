@@ -130,3 +130,10 @@ The owner's playtest asked the arrival to teach what is this game's own about th
 - **Round 2's bidding is a grab and a grab back.** Who bids first moves round the table, so Zhao bids first in round 2 and passes; the player calls (step 11); Wang, who has not passed, grabs; and the player grabs it back with the same button (step 12, a new step), which adds the grab's Resentment. Zhao cannot be the one who grabs, having passed. Wang's lines say why the seat was open and that the grab was resented, and step 17's says the seat is kept by winning, until the Quota ends.
 - **The steps from 12 on move up by one,** so the arrival has 21 and the ids keep their order in the string table and the playtest's frames. The amendments above use the numbers of their day: their steps 17 and 19 are now 18 and 20.
 - **Nothing later changes.** The grab's 3 Resentment turns into no Denunciation at the Quota's end, so Denunciation still rises once, at the plot card. The black market's count of Resentment now starts at 3 and rises to 6 with the purchase; Wang's line there names no figure.
+
+## Amendment, 2026-11-30: a held line off the table
+
+A follow-up is held between steps and lights nothing, so off the table the layer had nowhere to stand it: it stayed where the page before had put it. Entering the store, the line on Famine stood at the Quota report's corner, grown past the screen's foot with "Got it" and over the Cadre board's heading.
+
+- **A held line stands by what the next prompt will light** on the screen shown (`TutorialDirector.coming`), clear of it and of what the screen asks the slip to avoid, so the slip does not move when the player takes "Got it".
+- **Where the screen shown has no such thing,** the slip stays where it is, moved only as far as the screen's edge asks (`TutorialSlip.keep_on`).

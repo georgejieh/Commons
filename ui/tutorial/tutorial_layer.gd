@@ -164,8 +164,13 @@ func _layout() -> void:
 		if bool(guide.call("tutorial_place", _slip)):
 			return
 	_slip.set_width(TutorialSlip.WIDTH)
+	# A follow-up held between steps lights nothing: it stands by what the next prompt
+	# will light, and on a screen with no such thing it only keeps to the screen.
 	var target: Rect2 = _glow.lit_area()
+	for rect: Rect2 in _targets(guide, _director.coming() if showing else ""):
+		target = rect if not target.has_area() else target.merge(rect)
 	if not target.has_area():
+		_slip.keep_on(size_now)
 		return
 	var avoid: Array[Rect2] = []
 	if guide != null and guide.has_method("tutorial_avoid"):
