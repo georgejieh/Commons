@@ -18,7 +18,7 @@ func test_the_door_keeps_one_colour_as_it_swings() -> void:
 		ArtStages.stage_override = stage
 		for shut: bool in [false, true]:
 			var door: RoomDoor = _door(shut)
-			var where: String = "stage %d %s" % [stage, "market" if shut else "store"]
+			var where: String = "stage %d, shut %s" % [stage, shut]
 			var rest: Color = _drawn(door)
 			assert_object(door.leaf_ink()).override_failure_message(where).is_equal(Color.WHITE)
 			door.mouse_entered.emit()
@@ -35,8 +35,7 @@ func test_the_door_keeps_one_colour_as_it_swings() -> void:
 
 ## The average colour the leaf is drawn in now: its drawing's paint times its ink.
 func _drawn(door: RoomDoor) -> Color:
-	var shown: String = door.call("_shown")
-	return RoomDoor.paint(RoomKit.art(shown)) * door.leaf_ink()
+	return RoomDoor.paint(RoomKit.art(door.shown_art())) * door.leaf_ink()
 
 
 func _check_same(drawn: Color, rest: Color, where: String) -> void:

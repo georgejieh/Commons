@@ -269,7 +269,7 @@ func test_a_follow_up_stays_until_it_is_taken() -> void:
 		await await_idle_frame()
 	var slip: TutorialSlip = _app.arrival.layer.slip()
 	assert_str(slip.line()).is_equal(tr(step.then_key))
-	# Longer than any beat the line was ever held for.
+	# Timed: the line must still be there longer after it than any beat it was ever held for.
 	await get_tree().create_timer(3.0).timeout
 	assert_bool(director.is_held()).is_true()
 	assert_str(slip.line()).is_equal(tr(step.then_key))

@@ -26,9 +26,10 @@ const COUPONS_SIZE: int = 26
 const FILL_TIME: float = 0.6
 ## The key of the Quota's bar among the bars, beside the two meters' keys.
 const QUOTA: String = "quota"
-## The bar's margin at its right and left ends, and over and under its row, in pixels:
-## the Menu's corner, which every quiet corner control keeps.
+## The bar's margin at its right and left ends, in pixels: with TOP, the Menu's corner,
+## which every quiet corner control keeps.
 const SIDE: int = 32
+## The bar's margin over and under its row, in pixels.
 const TOP: int = 14
 ## Between the row's pieces, in pixels.
 const SEPARATION: int = 24
