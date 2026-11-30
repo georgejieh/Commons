@@ -51,9 +51,9 @@ static func even(inset: float) -> Vector4:
 
 
 ## A price tag on its string: green while it buys, a spent one while it is off, its words
-## in dark ink, and its own shape edged in gold while it has the focus. It swings when the
-## hand comes to it. inset is clear inside it: left (past its eyelet), top, right and
-## bottom. BuyTicket writes what it says.
+## in dark ink, and a gold glow round its own shape while the hand is on it or it has the
+## focus. It swings when the hand comes to it. inset is clear inside it: left (past its
+## eyelet), top, right and bottom. BuyTicket writes what it says.
 static func tag_button(inset: Vector4 = ROOM.tag_inset) -> Button:
 	var button: Button = Button.new()
 	button.theme_type_variation = CommonsTheme.COUPON
@@ -64,7 +64,12 @@ static func tag_button(inset: Vector4 = ROOM.tag_inset) -> Button:
 		if state == "pressed" or state == "hover_pressed":
 			box.ink = Color.WHITE.darkened(CommonsTheme.PRESS_DARKEN)
 		button.add_theme_stylebox_override(state, box)
-	button.add_theme_stylebox_override("focus", RoomEdge.new(RoomParts.TAG))
+	# The glow is the focus: the theme's ring would be a box round the tag.
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var tag: RoomBox = RoomBox.new(RoomParts.TAG, RoomShadow.Kind.NONE, inset)
+	var tag_shape: Callable = func(to: RID, offset: Vector2, strength: Color) -> void:
+		tag.draw_shape(to, Rect2(offset, button.size), strength)
+	RoomGlow.behind(button, tag_shape)
 	dark_words(button)
 	BuyTicket.readable(button)
 	RoomAnswer.swings_tag(button, button)

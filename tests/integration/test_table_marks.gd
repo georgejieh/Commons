@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## The table's smaller marks, each held by a
-## rectangle at both screen sizes and every text size: an ink frame on the sheet of the
-## villager whose turn it is, following the events; the brigade notice on worn paper with
+## rectangle at both screen sizes and every text size: a glow behind the sheet of the
+## villager whose turn it is, following the events, under the sheet so its border is the
+## same in every state; the brigade notice on worn paper with
 ## its words inside the printed border; each rule's name closed before its text on the
 ## rules slip; and the reading picker beside the cards it asks about, never on them or on
 ## a button.
@@ -69,6 +70,27 @@ func test_the_turn_mark_stands_over_the_seat_whose_turn_it_is() -> void:
 			assert_int(turn.seat).is_equal(1)
 			turn.on_event(_round(RoundEvent.Type.ROUND_ENDED, 1))
 			assert_bool(turn.visible).is_false()
+
+
+## A seat's sheet keeps one printed border whatever it shows: at rest, speaking, as the
+## landlord and while its turn is marked, since the mark lies under the sheet.
+func test_a_seats_border_is_the_same_in_every_state() -> void:
+	var table: TableScreen = await _table(0, ClipCheck.SIZES[0])
+	var turn: TurnMark = table.turn
+	for seat: int in [Seats.RIGHT, Seats.LEFT]:
+		var panel: SeatPanel = table.seats[seat]
+		var paper: StyleBox = panel.get_theme_stylebox("panel")
+		var where: String = "seat %d" % seat
+		assert_int(turn.get_index()).override_failure_message(where).is_less(panel.get_index())
+		panel.say(tr("table.card_last"))
+		panel.set_role(true, false)
+		turn.mark(seat)
+		await await_idle_frame()
+		assert_object(panel.get_theme_stylebox("panel")).override_failure_message(where).is_same(
+			paper
+		)
+		assert_object(turn.get_parent()).is_same(panel.get_parent())
+		assert_int(turn.get_child_count()).is_equal(0)
 
 
 func _assert_over(turn: TurnMark, seat: SeatPanel, where: String) -> void:

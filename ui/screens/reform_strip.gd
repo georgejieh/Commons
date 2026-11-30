@@ -101,9 +101,13 @@ func show_reforms(controller: RunController) -> void:
 		shown.focus_entered.connect(_describe.bind(index))
 		shown.mouse_exited.connect(func() -> void: left.emit(shown))
 		shown.focus_exited.connect(func() -> void: left.emit(shown))
-		shown.focus_entered.connect(shown.queue_redraw)
-		shown.focus_exited.connect(shown.queue_redraw)
 		add_child(shown)
+		var paper_shape: Callable = func(to: RID, offset: Vector2, strength: Color) -> void:
+			var paper: Rect2 = RailSlip.paper_of(Rect2(Vector2.ZERO, shown.size))
+			RenderingServer.canvas_item_add_rect(
+				to, Rect2(paper.position + offset, paper.size), strength
+			)
+		RoomGlow.behind(shown, paper_shape)
 		_tags.append(shown)
 	for index: int in _tags.size():
 		var shown: Control = _tags[index]
@@ -179,5 +183,3 @@ func _draw_tag(drawn: Control) -> void:
 	var line: float = font.get_ascent(name_px) - font.get_descent(name_px)
 	var at: Vector2 = Vector2(TAG_PADDING / 2.0, middle + line / 2.0)
 	drawn.draw_string(font, at, _names[index], HORIZONTAL_ALIGNMENT_LEFT, -1, name_px, ink)
-	if drawn.has_focus():
-		RoomEdge.trace(drawn.get_canvas_item(), paper)

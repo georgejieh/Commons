@@ -157,6 +157,15 @@ extends Resource
 @export var open_time: float = 0.16
 ## How far a thing gives as it changes, as a share of its height.
 @export var give: float = 0.08
+## The glow behind what the hand is on or what has the focus: a light gold, lighter than
+## the wall and the shelf by at least 3 to 1, so it reads in grayscale too.
+@export var glow_color: Color = Color("f2d27a")
+## How far the glow reaches past the thing's shape, in pixels.
+@export var glow_reach: float = 10.0
+## How strong each ring of the glow is, nearest first: copies of the shape that far out.
+@export var glow_rings: PackedFloat32Array = PackedFloat32Array([0.5, 0.26, 0.12])
+## How uneven the glow is round the thing, clean and at the most wear: grime on the light.
+@export var glow_patchy: Vector2 = Vector2(0.12, 0.45)
 ## Seconds of leaving through the door or the curtain.
 @export var leave_time: float = 0.45
 ## How far the page is pushed into on the way out, as a multiple of its size.

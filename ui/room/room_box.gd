@@ -40,6 +40,18 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return
 	RoomShadow.draw(to_canvas_item, rect, _shade, lift)
+	draw_shape(to_canvas_item, rect, ink)
+	if clipped:
+		var room: StoreRoom = RoomKit.ROOM
+		var foot: float = rect.position.y + room.board_clip - room.clip_rise
+		RailSlip.clip(to_canvas_item, Vector2(rect.get_center().x, foot), room.board_clip)
+
+
+## Draws the part alone for a control's box, multiplied by tint: no shadow and no clip, as
+## a glow draws its shape.
+func draw_shape(to_canvas_item: RID, rect: Rect2, tint: Color) -> void:
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return
 	var scale: float = _scale(rect)
 	var box: Rect2 = _whole(rect, scale)
 	var slice: Vector4 = _part.slice * scale
@@ -66,11 +78,7 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 				tiles.x = source.size.x * scale
 			if _part.tiled and row == 1:
 				tiles.y = source.size.y * scale
-			_fill(to_canvas_item, target, source, tiles)
-	if clipped:
-		var room: StoreRoom = RoomKit.ROOM
-		var foot: float = rect.position.y + room.board_clip - room.clip_rise
-		RailSlip.clip(to_canvas_item, Vector2(rect.get_center().x, foot), room.board_clip)
+			_fill(to_canvas_item, target, source, tiles, tint)
 
 
 func _get_draw_rect(rect: Rect2) -> Rect2:
@@ -91,7 +99,7 @@ func _scale(rect: Rect2) -> float:
 
 ## Covers target with source, repeated in tiles of a size, the last of a row or a column
 ## cut short.
-func _fill(to: RID, target: Rect2, source: Rect2, tiles: Vector2) -> void:
+func _fill(to: RID, target: Rect2, source: Rect2, tiles: Vector2, tint: Color) -> void:
 	if target.size.x <= 0.0 or target.size.y <= 0.0 or tiles.x <= 0.0 or tiles.y <= 0.0:
 		return
 	var y: float = target.position.y
@@ -102,6 +110,6 @@ func _fill(to: RID, target: Rect2, source: Rect2, tiles: Vector2) -> void:
 			var wide: float = minf(tiles.x, target.end.x - x)
 			var share: Vector2 = Vector2(wide, tall) / tiles
 			var cut: Rect2 = Rect2(source.position, source.size * share)
-			_art.draw_rect_region(to, Rect2(x, y, wide, tall), cut, ink)
+			_art.draw_rect_region(to, Rect2(x, y, wide, tall), cut, tint)
 			x += wide
 		y += tall

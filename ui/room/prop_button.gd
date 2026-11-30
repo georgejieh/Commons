@@ -3,8 +3,9 @@ extends Button
 ## A control that is a thing in a room (ADR 0044): the thing stands at its left, in a
 ## cubbyhole or on the shelf, and its words are on a riveted label at its right. Hovered or
 ## focused, the thing shows its open state, as a lid lifts or a curtain draws; a bell shows
-## it while it is pressed. The focus also inks a gold edge round the thing's own shape.
-## Off, the label is a spent one. Under reduced motion the state changes at once.
+## it while it is pressed. While the hand is on it or it has the focus, a soft gold glow
+## stands behind the thing and its label, in their own shapes (RoomGlow). Off, the label
+## is a spent one. Under reduced motion the state changes at once.
 
 ## How the thing changes: when the hand comes to it, or when it is pressed.
 enum Opens { ON_HOVER, ON_PRESS }
@@ -16,8 +17,6 @@ const OPEN_META: StringName = &"prop_button_open"
 
 var _rest: Texture2D = null
 var _opened: Texture2D = null
-## The ring round the thing's shape in the state it has the focus in.
-var _ring: Texture2D = null
 var _opens: Opens = Opens.ON_HOVER
 var _cubby: RoomBox = null
 var _label: RoomBox = RoomBox.new(RoomParts.LABEL, RoomShadow.Kind.NONE)
@@ -32,8 +31,11 @@ var _shown_off: bool = false
 var _open: float = 0.0
 ## How tall the taller of the thing's two states is drawn, in pixels.
 var _thing_tall: float = RoomKit.ROOM.prop_height.x
-## What is drawn behind the words.
+## What is drawn behind the words: the cubbyhole's boards, then the glow, then the label
+## and the thing.
+var _boards: Control = Control.new()
 var _behind: Control = Control.new()
+var _glow: RoomGlow = null
 ## The room the words stand in, as margins, one box for every state: the cubbyhole's
 ## boards, the thing, the label's own border.
 var _margins: StyleBoxEmpty = StyleBoxEmpty.new()
@@ -51,7 +53,6 @@ func _init(
 	if not rest.is_empty():
 		_rest = RoomKit.art(rest)
 		_opened = RoomKit.art(opened)
-		_ring = RoomKit.art((rest if opens == Opens.ON_PRESS else opened) + RoomParts.EDGE)
 	if cubby:
 		_cubby = RoomBox.new(RoomParts.CUBBY, RoomShadow.Kind.NONE)
 	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
@@ -59,11 +60,14 @@ func _init(
 	_take_margins()
 	RoomKit.dark_words(self)
 	BuyTicket.readable(self)
-	_behind.show_behind_parent = true
-	_behind.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boards.draw.connect(_draw_boards)
 	_behind.draw.connect(_draw_behind)
-	add_child(_behind)
-	_behind.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for layer: Control in [_boards, _behind]:
+		layer.show_behind_parent = true
+		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(layer)
+		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_glow = RoomGlow.behind(self, _draw_shape, 1)
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
 	focus_entered.connect(_show_state)
@@ -91,6 +95,11 @@ func shows_open() -> bool:
 ## How far open the thing is drawn, from 0 to 1, for tests.
 func openness() -> float:
 	return _open
+
+
+## The glow behind the thing and its label, for tests.
+func glow() -> RoomGlow:
+	return _glow
 
 
 ## True while the label drawn is the spent one, for tests.
@@ -183,6 +192,7 @@ func _show_state() -> void:
 	_shown_off = disabled
 	var to: float = 1.0 if shows_open() else 0.0
 	_behind.queue_redraw()
+	_glow.queue_redraw()
 	if UiMotion.reduced():
 		_set_open(to)
 		return
@@ -194,35 +204,44 @@ func _show_state() -> void:
 func _set_open(share: float) -> void:
 	_open = share
 	_behind.queue_redraw()
+	_glow.queue_redraw()
+
+
+func _draw_boards() -> void:
+	if _cubby != null:
+		_cubby.draw(_boards.get_canvas_item(), Rect2(Vector2.ZERO, size))
 
 
 func _draw_behind() -> void:
-	var room: StoreRoom = RoomKit.ROOM
 	var to: RID = _behind.get_canvas_item()
-	var boards: Vector4 = Vector4.ZERO
-	if _cubby != null:
-		_cubby.draw(to, Rect2(Vector2.ZERO, size))
-		boards = room.cubby_inset
-	var plate: Rect2 = _plate()
 	_drawn_spent = disabled
-	(_label_off if disabled else _label).draw(to, plate)
+	(_label_off if disabled else _label).draw(to, _plate())
 	if _rest != null:
-		_draw_thing(to, Vector2(boards.x, size.y - boards.w))
-	if has_focus():
-		RoomEdge.trace(to, plate)
+		var box: Rect2 = _thing_box()
+		RoomShadow.draw(to, box, RoomShadow.Kind.STANDS)
+		_shown().draw_rect(to, box, false)
 
 
-## Draws the thing with its foot's left end at a point: shut in the first half of its way
-## open and opened in the second, giving a little as it changes.
-func _draw_thing(to: RID, foot: Vector2) -> void:
-	var opened: bool = _open > 0.5
-	var shown: Texture2D = _opened if opened else _rest
+## The thing and its label in their own shapes, moved by offset, for the glow.
+func _draw_shape(to: RID, offset: Vector2, strength: Color) -> void:
+	var plate: Rect2 = _plate()
+	_label.draw_shape(to, Rect2(plate.position + offset, plate.size), strength)
+	if _rest != null:
+		var box: Rect2 = _thing_box()
+		_shown().draw_rect(to, Rect2(box.position + offset, box.size), false, strength)
+
+
+## The thing as it is drawn now: shut in the first half of its way open and opened in the
+## second.
+func _shown() -> Texture2D:
+	return _opened if _open > 0.5 else _rest
+
+
+## Where the thing stands, its foot's left end on the cubbyhole's floor or the shelf,
+## giving a little as it changes.
+func _thing_box() -> Rect2:
+	var boards: Vector4 = RoomKit.ROOM.cubby_inset if _cubby != null else Vector4.ZERO
+	var foot: Vector2 = Vector2(boards.x, size.y - boards.w)
 	var give: float = 1.0 - RoomKit.ROOM.give * sin(_open * PI)
-	var extent: Vector2 = shown.get_size() * _thing_scale() * Vector2(2.0 - give, give)
-	var box: Rect2 = Rect2(foot - Vector2(0.0, extent.y), extent)
-	RoomShadow.draw(to, box, RoomShadow.Kind.STANDS)
-	shown.draw_rect(to, box, false)
-	# The ring is of the state the thing has the focus in: opened, or for a bell at rest.
-	if has_focus() and opened == (_opens == Opens.ON_HOVER):
-		var grown: float = (_ring.get_width() - shown.get_width()) / 2.0 * _thing_scale()
-		_ring.draw_rect(to, box.grow(grown), false, ScreenKit.GOLD)
+	var extent: Vector2 = _shown().get_size() * _thing_scale() * Vector2(2.0 - give, give)
+	return Rect2(foot - Vector2(0.0, extent.y), extent)
