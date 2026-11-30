@@ -2,6 +2,8 @@ extends GdUnitTestSuite
 ## The Arrival page before the arrival (ADR 0026): its words and buttons keep clear of the
 ## sheet's printed border, the line stands evenly between the border's sides, and the two
 ## buttons stand together in the sheet's middle, at every text size and both window shapes.
+## The heading and the line are set on the middle too, nothing empty stands over the
+## heading, and the foot is deeper than the head, so the block does not sit low.
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion"]
 ## The least clear between anything on the sheet and the paper's edge, in pixels: the
@@ -71,4 +73,17 @@ func _check(page: ArrivalScreen, where: String) -> void:
 	assert_float(left).override_failure_message("%s line" % where).is_equal_approx(right, EVEN)
 	assert_float(row.get_center().x).override_failure_message("%s buttons" % where).is_equal_approx(
 		paper.get_center().x, EVEN
+	)
+	# The owner's build had an empty line over the heading and the words set left, so the
+	# block sat low and left of buttons that stood in the middle.
+	for label: Label in [page.title_label(), page.line_label()]:
+		var set_on: int = label.horizontal_alignment
+		assert_int(set_on).override_failure_message(where).is_equal(HORIZONTAL_ALIGNMENT_CENTER)
+	var head: float = page.title_label().get_global_rect().position.y - paper.position.y
+	var foot: float = paper.end.y - row.end.y
+	assert_float(head).override_failure_message("%s head" % where).is_equal_approx(
+		float(ArrivalScreen.PADDING), EVEN
+	)
+	assert_float(foot - head).override_failure_message("%s foot" % where).is_equal_approx(
+		float(ArrivalScreen.FOOT), EVEN
 	)
