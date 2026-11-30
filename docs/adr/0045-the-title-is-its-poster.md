@@ -33,6 +33,6 @@ The four changes:
 ## Consequences
 
 - The eyebrow over the name ("A Fight the Landlord roguelike") is not on the page: the banner holds the name and one line, and the line under the name says the same thing. The string stays in the table.
-- The title has its own painting at stages 0, 4 and 7 (`art/backdrops/title_poster.png`). The pages that open and close a run keep the older poster behind their sheets until they are rebuilt.
+- The title has its own painting at stages 0, 4 and 7 (`art/backdrops/title_poster.png`). The art library names it by its file, so it is loaded only while the title shows and the table's texture memory is as it was. The pages that open and close a run keep the older poster behind their sheets until they are rebuilt.
 - `tools/cut_store_parts.py` takes its data file, so one tool cuts both pages.
 - The family's file stamp (ADR 0022) leaves the top right corner, where the sun is and later the eye. It stands at the right edge under the sun, over the rays and above the first board (`FileStamp.stand`).

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ArtLibrary" load_steps=17 format=3]
+[gd_resource type="Resource" script_class="ArtLibrary" load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://data/ui/art_library.gd" id="1"]
 [ext_resource type="Texture2D" path="res://art/backdrops/table_surface.png" id="2"]
@@ -15,13 +15,12 @@
 [ext_resource type="Texture2D" path="res://art/backdrops/watchers.png" id="21"]
 [ext_resource type="FontFile" path="res://art/fonts/NotoSerifSC-Black-subset.ttf" id="22"]
 [ext_resource type="Resource" path="res://data/ui/room_parts.tres" id="23"]
-[ext_resource type="Texture2D" path="res://art/backdrops/title_poster.png" id="24"]
 
 [resource]
 script = ExtResource("1")
 table_surface = ExtResource("2")
 title = ExtResource("3")
-title_poster = ExtResource("24")
+title_poster = "res://art/backdrops/title_poster.png"
 store = ExtResource("4")
 notice_wall = ExtResource("5")
 title_night = ExtResource("20")

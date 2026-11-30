@@ -9,12 +9,12 @@ extends Control
 ## Where things are on the painting, and how the page is lettered.
 const PAGE: TitlePage = preload("res://data/ui/title_page.tres")
 
-## The painting at the stage the art shows.
+## The painting at the stage the art shows, held while the page is.
 var art: Texture2D
 
 
 func _init() -> void:
-	art = ArtStages.resolve(ScreenKit.ART.title_poster)
+	art = ArtStages.picture(ScreenKit.ART.title_poster)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 

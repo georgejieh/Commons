@@ -260,7 +260,7 @@ func test_the_painting_and_the_boards_are_the_stages() -> void:
 ## there is nothing but red cloth, which the letters' ink or their gold stands off.
 func test_the_paintings_keep_their_grounds_calm_under_the_words() -> void:
 	for stage: int in [0, 4, 7]:
-		var painting: Image = ArtStages.resolve(ScreenKit.ART.title_poster, stage).get_image()
+		var painting: Image = ArtStages.picture(ScreenKit.ART.title_poster, stage).get_image()
 		var worst_cloth: float = INF
 		for x: int in range(-110, 111, 10):
 			for y: int in range(-28, 29, 7):
