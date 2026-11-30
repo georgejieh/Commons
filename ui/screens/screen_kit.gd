@@ -10,6 +10,8 @@ const ART: ArtLibrary = preload("res://data/ui/art.tres")
 const STYLE: UiStyle = preload("res://data/ui/ui_style.tres")
 ## The bold poster face for titles; everything else uses the theme's medium weight.
 const DISPLAY_BOLD: FontVariation = preload("res://ui/theme/oswald_bold.tres")
+## How tall the poster face's capitals stand, as a share of its size.
+const CAPITALS: float = 0.82
 ## A typewriter face for the ledger's tallies.
 const TYPEWRITER: FontFile = preload("res://art/fonts/CourierPrime-Regular.ttf")
 ## The bold typewriter face, for a ledger's titles and bold lines.

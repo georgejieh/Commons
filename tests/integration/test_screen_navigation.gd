@@ -25,8 +25,7 @@ func test_the_title_reaches_setup_collection_and_history() -> void:
 		["title.new_run", ScreenId.RUN_SETUP],
 	]:
 		_press(pair[0])
-		await await_idle_frame()
-		assert_str(_app.switcher.current_id()).is_equal(pair[1])
+		await _served(pair[1])
 		_app.back()
 		await await_idle_frame()
 		assert_str(_app.switcher.current_id()).is_equal(ScreenId.TITLE)
@@ -36,7 +35,7 @@ func test_run_setup_starts_a_run_at_the_set_intro() -> void:
 	_app.show_screen(ScreenId.TITLE, true)
 	await await_idle_frame()
 	_press("title.new_run")
-	await await_idle_frame()
+	await _served(ScreenId.RUN_SETUP)
 	_press("setup.start")
 	await await_idle_frame()
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.SET_INTRO)

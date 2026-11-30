@@ -138,6 +138,8 @@ extends Resource
 @export var title_start: float = 0.1
 ## Seconds each piece after the name follows the one before.
 @export var title_stagger: float = 0.12
+## Seconds each board on the title's signpost follows the one over it.
+@export var title_board_stagger: float = 0.02
 ## Seconds between one letter of the name being pressed and the next.
 @export var letter_stagger: float = 0.06
 ## Seconds each letter takes to be pressed.

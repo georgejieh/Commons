@@ -1,14 +1,14 @@
 class_name TitleWord
 extends Control
-## The game's name on the title, printed the way the poster behind it was: ink for the
-## key line, a vermilion pass and the gold over it. It is the title's one moment
-## (art/STYLE.md, Motion): each letter is pressed down from large to its place, one
-## after another, and stays. Nothing is clean: at stage 0 the type sits a hair uneven and
-## the vermilion pass is a little out of register, and each corruption stage sets both
-## further off. Under reduced motion the word stands printed at once.
+## The game's name on the title, lettered on the poster's red banner the way the poster
+## was printed: ink for the key line, a vermilion pass and the gold over it. The banner
+## sags, and the word hangs with it (Sag): each letter stands on the cloth's line and leans
+## as it does. It is the title's one moment (art/STYLE.md, Motion): each letter is pressed
+## down from large to its place, one after another, and stays. Nothing is clean: at stage 0
+## the type sits a hair uneven and the vermilion pass is a little out of register, and each
+## corruption stage sets both further off. Under reduced motion the word stands printed at
+## once.
 
-## The name's font size at Standard.
-const SIZE: int = 168
 ## The width, in pixels, of the ink laid under every letter.
 const OUTLINE: int = 20
 ## The face keeps room over its capitals that this word has no use for. This share of the
@@ -37,6 +37,8 @@ const SEED: int = 5179
 
 ## The word it prints.
 var text: String = ""
+## The size it is set at: display type, which holds its size (ADR 0034).
+var px: int = 0
 ## Seconds into the pressing. Letters land as it passes them.
 var clock: float = 0.0:
 	set(value):
@@ -44,16 +46,19 @@ var clock: float = 0.0:
 		queue_redraw()
 
 var _font: Font = ScreenKit.DISPLAY_BOLD
+## The line the letters' middles stand on, down this control's parent (Sag); level through
+## the box's own middle until the word is hung.
+var _line: Vector3 = Vector3.ZERO
+var _hung: bool = false
 ## Each letter's seeded drop, lean and landing turn, as shares of DROP, LEAN and TURN.
 var _set: Array[Vector3] = []
 
 
-func _init(word: String) -> void:
+func _init(word: String, size_px: int) -> void:
 	text = word
+	px = size_px
 	accessibility_name = word
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Its box is the word and no wider, so what stands beside it is clear of it.
-	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = SEED
 	for _letter: int in text.length():
@@ -64,9 +69,25 @@ func _init(word: String) -> void:
 
 
 func _get_minimum_size() -> Vector2:
-	var px: int = TextSize.px(SIZE)
 	var wide: float = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
 	return Vector2(wide, _font.get_height(px) - (HEAD + FOOT) * px)
+
+
+## How tall the word's ink is: its capitals and the ink laid under them.
+func ink_height() -> float:
+	return ScreenKit.CAPITALS * px + OUTLINE
+
+
+## Hangs the word on a line of its parent's (Sag), its middle at middle across: its box
+## holds every letter where the line puts it.
+func hang(line: Vector3, middle: float) -> void:
+	var least: Vector2 = get_minimum_size()
+	var box: Rect2 = Sag.box(line, middle - least.x / 2.0, middle + least.x / 2.0, least.y)
+	_line = line
+	_hung = true
+	position = box.position
+	size = box.size
+	queue_redraw()
 
 
 ## How long the whole word takes to press.
@@ -110,19 +131,28 @@ static func unevenness(stage: int) -> float:
 	return 1.0 + WORSE_PER_STAGE * stage
 
 
+## How far down the box a letter's middle stands at x across it, and how far it leans there,
+## in radians.
+func on_line(x: float) -> Vector2:
+	if not _hung:
+		return Vector2(size.y / 2.0, 0.0)
+	return Vector2(Sag.y(_line, position.x + x) - position.y, Sag.lean(_line, position.x + x))
+
+
 func _draw() -> void:
-	var px: int = TextSize.px(SIZE)
 	var stage: int = ArtStages.art_stage()
+	var tall: float = get_minimum_size().y
 	# The ink under every letter first, then the vermilion, then the gold, as a label
 	# lays its outline under all of its type.
 	for layer: int in 3:
 		for letter: int in text.length():
 			if landed(letter) > 0.0:
-				_draw_letter(layer, letter, px, stage)
+				_draw_letter(layer, letter, stage, tall)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _draw_letter(layer: int, letter: int, px: int, stage: int) -> void:
+## Draws one pass of one letter of a word whose line is tall pixels deep.
+func _draw_letter(layer: int, letter: int, stage: int, tall: float) -> void:
 	var presets: MotionPresets = UiMotion.PRESETS
 	var down: float = landed(letter)
 	var pressed: float = Tween.interpolate_value(
@@ -134,11 +164,13 @@ func _draw_letter(layer: int, letter: int, px: int, stage: int) -> void:
 	var left: float = _font.get_string_size(upto, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x - wide
 	var uneven: float = unevenness(stage)
 	var rest: Vector3 = _set[letter]
-	var middle: Vector2 = Vector2(left + wide / 2.0, size.y / 2.0 + rest.x * DROP * uneven)
-	var turn: float = lerpf(rest.z * TURN, rest.y * LEAN * uneven, minf(pressed, 1.0))
+	var stands: Vector2 = on_line(left + wide / 2.0)
+	var middle: Vector2 = Vector2(left + wide / 2.0, stands.x + rest.x * DROP * uneven)
+	var turn: float = stands.y
+	turn += lerpf(rest.z * TURN, rest.y * LEAN * uneven, minf(pressed, 1.0))
 	var grown: float = lerpf(presets.letter_from_scale, 1.0, pressed)
 	draw_set_transform(middle, turn, Vector2.ONE * grown)
-	var at: Vector2 = Vector2(-wide / 2.0, _font.get_ascent(px) - HEAD * px - size.y / 2.0)
+	var at: Vector2 = Vector2(-wide / 2.0, _font.get_ascent(px) - HEAD * px - tall / 2.0)
 	var ink: float = minf(down * 2.5, 1.0)
 	match layer:
 		0:

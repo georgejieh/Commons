@@ -159,6 +159,6 @@ static func read_size(control: Control) -> int:
 
 ## Full-screen art and the offscreen card-pool parent are allowed past the edges.
 static func _is_backdrop(control: Control) -> bool:
-	if control is TextureRect or control is ColorRect:
+	if control is TextureRect or control is ColorRect or control is TitlePoster:
 		return true
 	return control.get_global_rect().position.x < -1000.0

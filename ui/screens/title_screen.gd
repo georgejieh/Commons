@@ -1,147 +1,226 @@
 class_name TitleScreen
 extends Control
-## The title: start a new run through run setup, continue a saved one, or open the
-## collection, village history, settings or credits, or, once the profile has finished or
-## skipped the arrival, play it again (ADR 0026). While the family's file holds an entry,
-## its stamp stands in the top right corner (ADR 0022). Notices over the page say what the
-## player must know of their files (ADR 0037): where the files of a session that did not
-## close were copied, that a finished run the profile could not record kept its save, and
-## that the run save or the family's history was restored from its backup or could not be
-## loaded.
-## The page arrives in order and is whole in about a second and a half: the poster is
-## laid down, the eyebrow fades in, the name is pressed letter by letter (TitleWord, the
-## page's one moment), then the line under it, the buttons that start a run, and last
-## the row of minor buttons, which only fades. Every button takes a press from the first
-## frame.
-## The column stands at the top of the page, in the poster's sky: its foot is above SKY
-## of the page's height, where the crowd's faces begin, so no button lies on a face.
-## Continue stands beside New Run, so a saved run adds no row to the column.
+## The title, built as the poster it is (ADR 0044): every control is a thing painted in the
+## picture. The game's name is lettered on the red banner the crowd carries, with the line
+## under it; New Run is the cream cloth two of them hold up; and the rest are arrow boards
+## nailed down a signpost at the roadside, pointing to the village: Continue while a run is
+## saved, the collection, the village's history, the arrival again once the profile has
+## finished or skipped it (ADR 0026), the settings, the credits and Quit. Every way on but
+## Quit is left down the road (RoomLeaving).
+## While the family's file holds an entry, its stamp stands at the right edge under the
+## sun (ADR 0022). Notices over the page say what the player must know of their files
+## (ADR 0037): where the files of a session that did not close were copied, that a finished
+## run the profile could not record kept its save, and that the run save or the family's
+## history was restored from its backup or could not be loaded.
+## The page arrives in order and is whole in about a second and a half: the poster is laid
+## down, the name is pressed letter by letter (TitleWord, the page's one moment), then the
+## line under it, the cloth, and the boards from the top down, which only fade. Every
+## control takes a press from the first frame.
 
-## The share of the page's height the poster's sky takes, down to the crowd.
-const SKY: float = 0.6
-## The faces nearest the buttons in the poster, as shares of the picture: the young man's
-## head at the left, the woman beside him, and the man at the left edge. For tests.
-const FACES: Array[Rect2] = [
-	Rect2(0.02, 0.62, 0.16, 0.21),
-	Rect2(0.21, 0.71, 0.14, 0.22),
-	Rect2(0.0, 0.77, 0.07, 0.16),
-]
-
-## The name of the Replay the arrival button, for tests.
+## Where things are on the poster, and how the page is lettered.
+const PAGE: TitlePage = TitlePoster.PAGE
+## The name of the Replay the arrival board, for tests.
 const REPLAY: String = "ReplayArrival"
-## The line under the name, at Standard.
-const SUBTITLE_SIZE: int = 30
 
+var _app: App
+var _poster: TitlePoster = null
 var _stamp: FileStamp = null
 var _word: TitleWord = null
+var _line: BannerLine = null
+var _cloth: ClothButton = null
+var _boards: Array[SignBoard] = []
 ## Seconds from opening until the last piece is in; 0 under reduced motion.
 var _arrives_in: float = 0.0
+## True once the page is being left, which happens once.
+var _leaving: bool = false
 
 
 ## Builds the title and starts its arrival; call once when the screen is served.
 func open(app: App) -> void:
+	_app = app
 	# The title reads the art's stage afresh, as a run's start does (ADR 0025).
 	ArtStages.latch(Saves.profile_service())
-	var column: VBoxContainer = ScreenKit.page(self, ScreenKit.ART.title_night)
-	column.alignment = BoxContainer.ALIGNMENT_BEGIN
-	# Paper letters edged in ink, as the line under the name is: crisp on the poster.
-	var eyebrow: Label = ScreenKit.eyebrow(tr("title.eyebrow"))
-	eyebrow.add_theme_color_override("font_color", ScreenKit.PAPER)
-	eyebrow.add_theme_color_override("font_outline_color", ScreenKit.INK)
-	eyebrow.add_theme_constant_override("outline_size", 6)
-	column.add_child(eyebrow)
-	_word = TitleWord.new(tr("game.title"))
-	column.add_child(_word)
-	var subtitle: Label = ScreenKit.styled(tr("title.subtitle"), CommonsTheme.TITLE)
-	subtitle.add_theme_font_size_override("font_size", TextSize.px(SUBTITLE_SIZE))
-	subtitle.add_theme_color_override("font_color", ScreenKit.PAPER)
-	subtitle.add_theme_color_override("font_outline_color", ScreenKit.INK)
-	column.add_child(subtitle)
-	var spacer: Control = Control.new()
-	spacer.custom_minimum_size = Vector2(0, 24)
-	column.add_child(spacer)
-	var new_run: Button = ScreenKit.button(tr("title.new_run"), CommonsTheme.PRIMARY)
-	new_run.pressed.connect(func() -> void: app.show_screen(ScreenId.RUN_SETUP))
-	var starts: HBoxContainer = ScreenKit.row([new_run])
-	if app.has_saved_run():
-		var resume: Button = ScreenKit.button(tr("title.continue"))
-		resume.pressed.connect(func() -> void: app.resume_to_screen())
-		starts.add_child(resume)
-	column.add_child(starts)
-	var minor: HBoxContainer = _minors(app)
-	column.add_child(minor)
-	_arrive(column, eyebrow, starts, minor)
-	new_run.grab_focus()
-	_notices(app, new_run)
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_poster = TitlePoster.new()
+	add_child(_poster)
+	_word = TitleWord.new(tr("game.title"), PAGE.name_size)
+	_line = BannerLine.new(tr("title.subtitle"), TextSize.px(PAGE.line_size))
+	_cloth = ClothButton.new(tr("title.new_run"), PAGE.cloth_size)
+	_cloth.pressed.connect(_show.bind(ScreenId.RUN_SETUP))
+	for piece: Control in [_word, _line, _cloth] as Array[Control]:
+		_poster.add_child(piece)
+	_nail_boards()
+	_poster.resized.connect(_place)
+	_place()
+	_arrive()
+	_cloth.grab_focus()
+	_notices()
 
 
-## The row of minor buttons: the collection, the history, the arrival again once it has
-## been played, the settings, the credits and Quit.
-func _minors(app: App) -> HBoxContainer:
-	var settings: Button = ScreenKit.button(tr("title.settings"), CommonsTheme.GHOST)
-	settings.pressed.connect(func() -> void: app.show_screen(ScreenId.SETTINGS))
-	var credits: Button = ScreenKit.button(tr("title.credits"), CommonsTheme.GHOST)
-	credits.pressed.connect(func() -> void: app.show_screen(ScreenId.CREDITS))
-	var quit: Button = ScreenKit.button(tr("title.quit"), CommonsTheme.GHOST)
-	quit.pressed.connect(func() -> void: get_tree().quit())
-	var collection: Button = ScreenKit.button(tr("title.collection"), CommonsTheme.GHOST)
-	collection.pressed.connect(func() -> void: app.show_screen(ScreenId.COLLECTION))
-	var history: Button = ScreenKit.button(tr("title.history"), CommonsTheme.GHOST)
-	history.pressed.connect(func() -> void: app.show_screen(ScreenId.VILLAGE_HISTORY))
-	var minors: Array[Control] = [collection, history]
+## The boards down the post, in order: Continue while a run is saved, the collection, the
+## history, the arrival again once it has been played, the settings, the credits and Quit.
+func _nail_boards() -> void:
+	if _app.has_saved_run():
+		_board("title.continue", func() -> void: _leave(_app.resume_to_screen))
+	_board("title.collection", _show.bind(ScreenId.COLLECTION))
+	_board("title.history", _show.bind(ScreenId.VILLAGE_HISTORY))
 	if ProfileSeen.has(Saves.profile_service(), ProfileSeen.TUTORIAL):
-		minors.append(_replay_button(app))
-	minors.append_array([settings, credits, quit])
-	return ScreenKit.row(minors)
+		# The arrival again (ADR 0026). It is never saved and ends at the title, so a
+		# saved run and the profile are left as they were.
+		var replay: SignBoard = _board(
+			"title.replay_arrival", func() -> void: _leave(_app.arrival.start.bind(true))
+		)
+		replay.name = REPLAY
+	_board("title.settings", _show.bind(ScreenId.SETTINGS))
+	_board("title.credits", _show.bind(ScreenId.CREDITS))
+	_board("title.quit", func() -> void: get_tree().quit())
+	# The keys and the pad go from the cloth to the post and down it, and back.
+	var before: Control = _cloth
+	for board: SignBoard in _boards:
+		board.focus_neighbor_left = _cloth.get_path()
+		board.focus_neighbor_top = before.get_path()
+		before.focus_neighbor_bottom = board.get_path()
+		before = board
+	_cloth.focus_neighbor_right = _boards[0].get_path()
+	_boards[-1].focus_neighbor_bottom = _boards[-1].get_path()
+
+
+## Nails one more board to the post, lettered with a string and doing act when pressed.
+func _board(key: String, act: Callable) -> SignBoard:
+	var shape: Vector3 = Vector3(PAGE.plank_nail, PAGE.plank_blunt, PAGE.plank_point)
+	var plank: String = RoomParts.PLANKS[_boards.size() % RoomParts.PLANKS.size()]
+	var board: SignBoard = SignBoard.new(plank, tr(key), shape, PAGE.plank_inset, PAGE.plank_swing)
+	board.pressed.connect(act)
+	_poster.add_child(board)
+	_boards.append(board)
+	return board
+
+
+## Sets every piece where the painting's banner, cloth and post lie on this screen.
+func _place() -> void:
+	_hang_lettering()
+	_hang_cloth()
+	var zoom: float = _poster.zoom()
+	var tall: float = roundf(PAGE.plank_height * zoom)
+	var wide: float = PAGE.plank_width * zoom
+	for board: SignBoard in _boards:
+		wide = maxf(wide, board.width_for(tall))
+	var top: Vector2 = _poster.on_screen(PAGE.post_top + Vector2(0.0, PAGE.plank_drop))
+	for index: int in _boards.size():
+		var board: SignBoard = _boards[index]
+		var down: float = index * (PAGE.plank_height + PAGE.plank_gap) * zoom
+		board.position = Vector2(top.x - board.nail_at(tall), top.y + down).round()
+		board.size = Vector2(wide, tall)
+	_stand_stamp()
+
+
+## The family's file's stamp, under the sun and inside the screen's right margin.
+func _stand_stamp() -> void:
+	if _stamp == null:
+		return
+	var middle: Vector2 = _poster.on_screen(PAGE.stamp_middle)
+	middle.x = minf(middle.x, size.x - FileStamp.MARGIN - FileStamp.SIDE / 2.0)
+	_stamp.stand(middle)
+
+
+## The name and the line under it, one over the other about the middle of the banner's
+## cloth and hanging as it sags. The line is set as large as the chosen text size asks
+## while the two stand clear inside the cloth, and never under Standard.
+func _hang_lettering() -> void:
+	var top: Vector3 = _poster.line_on_screen(PAGE.banner_top)
+	var foot: Vector3 = _poster.line_on_screen(PAGE.banner_foot)
+	var left: float = _poster.on_screen(Vector2(PAGE.banner_span.x, 0.0)).x
+	var right: float = _poster.on_screen(Vector2(PAGE.banner_span.y, 0.0)).x
+	var across: float = (left + right) / 2.0
+	var name_wide: float = _word.get_minimum_size().x
+	var fits: Callable = func(px: int) -> bool:
+		var wide: float = maxf(_line.width_at(px), name_wide)
+		var deep: float = _word.ink_height() + PAGE.line_gap + ScreenKit.CAPITALS * px
+		deep += 2.0 * PAGE.banner_clear
+		var room: float = INF
+		for x: float in [across - wide / 2.0, across + wide / 2.0] as Array[float]:
+			room = minf(room, Sag.y(foot, x) - Sag.y(top, x))
+		return wide <= right - left and deep <= room
+	_line.px = TextSize.fit(PAGE.line_size, PAGE.line_size, fits)
+	var middle: Vector3 = (top + foot) / 2.0
+	var stack: float = _word.ink_height() + PAGE.line_gap + _line.ink_height()
+	_word.hang(Sag.lowered(middle, (_word.ink_height() - stack) / 2.0), across)
+	_line.hang(Sag.lowered(middle, (stack - _line.ink_height()) / 2.0), across)
+
+
+## The cloth where the painting has it: each point of its outline swells away from the
+## cloth's middle, less the nearer it is to a hand that holds the cloth.
+func _hang_cloth() -> void:
+	var zoom: float = _poster.zoom()
+	var extent: Vector2 = _poster.art.get_size()
+	var outline: PackedVector2Array = []
+	var shares: PackedVector2Array = []
+	var reach: PackedVector2Array = []
+	for point: Vector2 in PAGE.cloth:
+		var near: float = INF
+		for held: Vector2 in PAGE.cloth_held:
+			near = minf(near, point.distance_to(held))
+		var free: float = smoothstep(PAGE.swell_reach.x, PAGE.swell_reach.y, near)
+		outline.append(_poster.on_screen(point))
+		shares.append(point / extent)
+		reach.append(PAGE.cloth_middle.direction_to(point) * PAGE.swell * free * zoom)
+	var calm: Vector2 = _poster.on_screen(PAGE.cloth_middle)
+	_cloth.hang(_poster.art, outline, shares, reach, calm, PAGE.cloth_lean)
 
 
 ## The family's file's stamp while it holds an entry, and the notices the app holds for
 ## the player, each said once and taken from the app as it is.
-func _notices(app: App, new_run: Button) -> void:
+func _notices() -> void:
 	var filed: int = ProfileFile.entries(Saves.profile_service()).size()
 	if filed > 0:
 		_stamp = FileStamp.new(filed)
 		add_child(_stamp)
+		_stand_stamp()
 	var waiting: Array[SessionNotice] = []
-	if not app.kept_crash.is_empty():
-		waiting.append(SessionNotice.kept(app.kept_crash))
-		app.kept_crash = ""
-	if app.kept_run:
+	if not _app.kept_crash.is_empty():
+		waiting.append(SessionNotice.kept(_app.kept_crash))
+		_app.kept_crash = ""
+	if _app.kept_run:
 		waiting.append(SessionNotice.run_kept())
-		app.kept_run = false
-	if app.run_read != null:
-		waiting.append(SessionNotice.run_read(app.run_read))
-		app.run_read = null
-	if app.profile_read != null:
-		waiting.append(SessionNotice.profile_read(app.profile_read))
-		app.profile_read = null
+		_app.kept_run = false
+	if _app.run_read != null:
+		waiting.append(SessionNotice.run_read(_app.run_read))
+		_app.run_read = null
+	if _app.profile_read != null:
+		waiting.append(SessionNotice.profile_read(_app.profile_read))
+		_app.profile_read = null
 	if not waiting.is_empty():
-		_say(waiting, new_run)
+		_say(waiting)
 
 
 ## Shows the first notice waiting over the page, and the next when its OK closes it, so
-## each is read before the page; New Run takes the focus after the last.
-func _say(waiting: Array[SessionNotice], new_run: Button) -> void:
+## each is read before the page; the cloth takes the focus after the last.
+func _say(waiting: Array[SessionNotice]) -> void:
 	if waiting.is_empty():
-		new_run.grab_focus()
+		_cloth.grab_focus()
 		return
 	var shown: SessionNotice = waiting.pop_front()
 	add_child(shown)
-	shown.buttons()[0].pressed.connect(_say.bind(waiting, new_run))
+	shown.buttons()[0].pressed.connect(_say.bind(waiting))
 
 
-## The arrival again (ADR 0026). It is never saved and ends at the title, so a saved run
-## and the profile are left as they were.
-func _replay_button(app: App) -> Button:
-	var replay: Button = ScreenKit.button(tr("title.replay_arrival"), CommonsTheme.GHOST)
-	replay.name = REPLAY
-	replay.pressed.connect(func() -> void: app.arrival.start(true))
-	return replay
+## Leaves down the road for another screen.
+func _show(screen_id: String) -> void:
+	var light: Color = RoomLeaving.light()
+	_leave(func() -> void: _app.show_screen(screen_id, false, light))
 
 
-## The Replay the arrival button, or null when there is no arrival to replay. For tests.
+## Leaves the page down the road, once, and then serves what comes next.
+func _leave(serve: Callable) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	RoomLeaving.go(self, _poster.on_screen(PAGE.way_out), RoomLeaving.light(), serve)
+
+
+## The Replay the arrival board, or null when there is no arrival to replay. For tests.
 func replay_button() -> Button:
-	return find_child(REPLAY, true, false) as Button
+	return _poster.find_child(REPLAY, false, false) as Button
 
 
 ## The family's file's stamp, or null while the file is empty. For tests.
@@ -154,31 +233,45 @@ func word() -> TitleWord:
 	return _word
 
 
+## The line under the name. For tests.
+func line() -> BannerLine:
+	return _line
+
+
+## The cloth that starts a run. For tests.
+func cloth() -> ClothButton:
+	return _cloth
+
+
+## The boards on the post, from the top. For tests.
+func boards() -> Array[SignBoard]:
+	return _boards
+
+
 ## Seconds from opening until the whole page is in. For tests.
 func arrives_in() -> float:
 	return _arrives_in
 
 
-## The poster under everything. For tests.
-func poster() -> Control:
-	return get_child(0) as Control
+## The poster every piece is set on. For tests.
+func poster() -> TitlePoster:
+	return _poster
 
 
-## Brings the page in, in order. The eyebrow and the minor row are small print and only
-## fade; the spacer has nothing to show.
-func _arrive(column: VBoxContainer, eyebrow: Control, starts: Control, minor: Control) -> void:
+## Brings the page in, in order: the poster is laid down, the name pressed, and the line,
+## the cloth and the boards only fade, the boards close on one another down the post.
+func _arrive() -> void:
 	if UiMotion.reduced():
 		return
 	var presets: MotionPresets = UiMotion.PRESETS
-	UiMotion.settle(poster())
-	var at: float = presets.title_start
-	for child: Node in column.get_children():
-		var piece: Control = child as Control
-		if piece == _word:
-			at += presets.title_stagger
-			at += _word.press(at)
-		elif piece is Label or piece == starts or piece == minor:
-			if piece != eyebrow:
-				at += presets.title_stagger
-			UiMotion.enter_at(piece, at, piece == eyebrow or piece == minor)
-	_arrives_in = at + presets.enter_time
+	UiMotion.settle(_poster)
+	var at: float = presets.title_start + presets.title_stagger
+	at += _word.press(at)
+	for piece: Control in [_line, _cloth] as Array[Control]:
+		at += presets.title_stagger
+		UiMotion.enter_at(piece, at, true)
+	at += presets.title_stagger
+	for board: SignBoard in _boards:
+		UiMotion.enter_at(board, at, true)
+		at += presets.title_board_stagger
+	_arrives_in = at - presets.title_board_stagger + presets.enter_time

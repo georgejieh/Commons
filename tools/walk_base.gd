@@ -287,12 +287,26 @@ func _press_text_in(node: Node, text: String) -> void:
 ## Presses the screen's button that shows text, and waits for what it opens.
 func _click_button_with_text(text: String) -> void:
 	await _frames(5)
-	var button: Button = _button_in(_current(), text)
+	var page: Node = _current()
+	var button: Button = _button_in(page, text)
 	if button == null:
 		_fail("NO BUTTON '%s'" % text)
 		return
 	await _press(button)
 	await _frames(20)
+	# A page built as a room takes a moment to leave (ADR 0044): the walk waits it out.
+	if not await _until(func() -> bool: return not _is_leaving(page)):
+		_fail("'%s' NEVER LEFT ITS PAGE" % text)
+
+
+## True while page is still the screen shown and is being left with a moment.
+func _is_leaving(page: Node) -> bool:
+	if not is_instance_valid(page) or page != _current():
+		return false
+	for child: Node in page.get_children():
+		if child.has_method("hold") and child.has_method("finish"):
+			return true
+	return false
 
 
 ## Presses the screen's first button that shows and can be pressed.

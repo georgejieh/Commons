@@ -67,6 +67,13 @@ func _open() -> TitleScreen:
 	return _app.switcher.current()
 
 
+## Waits for the title pressed on to be left down its road (ADR 0045) and another screen,
+## or the title built again, to be served.
+func _left(title: TitleScreen) -> void:
+	var gone: Callable = func() -> bool: return _app.switcher.current() != title
+	await TestWait.until(self, gone, "the title to be left")
+
+
 ## The notice the title shows over its page, or null.
 func _notice() -> SessionNotice:
 	for child: Node in _app.switcher.current().get_children():
@@ -119,7 +126,7 @@ func test_a_run_restored_from_its_backup_is_said_once_and_continues() -> void:
 	assert_bool(_has_button(title, "title.continue")).is_true()
 	title = await _assert_said_once()
 	TestInput.press(self, title, tr("title.continue"))
-	await await_idle_frame()
+	await _left(title)
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.ENDING)
 
 
@@ -154,7 +161,7 @@ func test_a_continue_that_finds_the_save_gone_bad_says_so() -> void:
 	SaveDamage.cut(Saves.run_service().path())
 	SaveDamage.cut(Saves.run_service().backup_path())
 	TestInput.press(self, title, tr("title.continue"))
-	await await_idle_frame()
+	await _left(title)
 	await await_idle_frame()
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TITLE)
 	assert_bool(_app.controller.has_run()).is_false()
