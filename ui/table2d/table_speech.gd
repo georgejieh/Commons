@@ -39,6 +39,8 @@ var dread: DreadLayers = null
 var _seats: Dictionary[int, SeatPanel] = {}
 var _said: Dictionary[int, int] = {}
 var _landlord: int = Seats.NONE
+## Who holds the landlord seat in the bidding under way, so a grab is told from a call.
+var _holder: int = Seats.NONE
 ## Each seated family's own lines, said alongside the shared book's.
 var _books: Dictionary[int, SpeechBook] = {}
 ## Each seat's voice and letter bank. A seat with none speaks silently.
@@ -81,7 +83,7 @@ func setup(seats: Dictionary[int, SeatPanel], app: App = null) -> void:
 func on_event(event: RunEvent) -> void:
 	if event.type == RunEvent.Type.BID:
 		_hush(event.seat)
-		say(event.seat, "call" if event.value == 1 else "no_call")
+		say(event.seat, _bid_word(event))
 		return
 	if event.type != RunEvent.Type.ROUND:
 		return
@@ -91,6 +93,7 @@ func on_event(event: RunEvent) -> void:
 	match played.type:
 		RoundEvent.Type.ROUND_STARTED:
 			_landlord = played.seat
+			_holder = Seats.NONE
 		RoundEvent.Type.PASSED:
 			say(played.seat, "pass")
 		RoundEvent.Type.ANNOUNCED:
@@ -103,6 +106,15 @@ func on_event(event: RunEvent) -> void:
 			for seat: int in _seats:
 				var same_side: bool = (seat == _landlord) == (played.seat == _landlord)
 				say(seat, "won" if same_side else "lost")
+
+
+## What a bid is spoken as: a pass, a call on an open seat, or a grab of a held one.
+func _bid_word(event: RunEvent) -> String:
+	if event.value != 1:
+		return "no_call"
+	var word: String = "call" if _holder == Seats.NONE else "grab"
+	_holder = event.seat
+	return word
 
 
 ## How many lines this table has said, for tests.

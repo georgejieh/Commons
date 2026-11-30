@@ -1,3 +1,6 @@
+# gdlint: disable=max-file-lines
+# One walk of the arrival checks every step's slip, its light and its held line: a second
+# suite would have to play the whole arrival again to reach the store.
 extends GdUnitTestSuite
 ## The arrival through the app (ADR 0026): offered only with no profile save,
 ## after the content note; finished with the keyboard alone, its slip beside every step's
@@ -315,6 +318,8 @@ func _until_prompt() -> void:
 		if director == null or director.phase() == TutorialDirector.Phase.PROMPT:
 			break
 		if director.is_held():
+			await await_idle_frame()
+			_check_held("follow-up %s" % director.line_key())
 			director.release()
 		var table: TableScreen = _app.switcher.current() as TableScreen
 		if table != null:
@@ -322,6 +327,27 @@ func _until_prompt() -> void:
 		await await_idle_frame()
 	await await_idle_frame()
 	await await_idle_frame()
+
+
+## A follow-up held between steps lights nothing, so it stands by what the next prompt
+## will light, clear of it, and always on the screen: in the store the owner's build left
+## it where the page before had put it, grown past the screen's foot with "Got it".
+func _check_held(where: String) -> void:
+	var layer: TutorialLayer = _app.arrival.layer
+	var slip: TutorialSlip = layer.slip()
+	if not slip.is_visible_in_tree():
+		return
+	var rect: Rect2 = slip.get_global_rect()
+	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
+	assert_bool(screen.encloses(rect)).override_failure_message(where).is_true()
+	var guide: Node = _app.switcher.current()
+	var key: String = _app.arrival.director.coming()
+	if key.is_empty() or not guide.has_method("tutorial_target"):
+		return
+	var next: Control = guide.call("tutorial_target", key)
+	if next != null and next.is_visible_in_tree():
+		var over: bool = rect.intersects(next.get_global_rect())
+		assert_bool(over).override_failure_message(where + " next target").is_false()
 
 
 ## The slip shows Wang's line clear of the lit target and of the hand, on screen, in dark

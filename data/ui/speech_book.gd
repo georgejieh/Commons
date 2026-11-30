@@ -5,7 +5,9 @@ extends Resource
 ## are never picked as ordinary lines: the board's dread says them in place of one.
 
 ## The events a line can answer.
-const EVENTS: Array[String] = ["call", "no_call", "pass", "cards_left", "bomb", "won", "lost"]
+const EVENTS: Array[String] = [
+	"call", "grab", "no_call", "pass", "cards_left", "bomb", "won", "lost"
+]
 ## The mood of a line the board's dread says in place of an ordinary one.
 const SLOGAN: String = "slogan"
 

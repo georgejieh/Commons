@@ -104,12 +104,14 @@ func line_key() -> String:
 func highlight() -> String:
 	if _phase == Phase.UNTIL:
 		return _last.until
-	if _phase != Phase.PROMPT:
-		return ""
-	var current: TutorialStep = step()
-	if not current.via.is_empty() and _screen == current.via_screen:
-		return current.via
-	return current.highlight if _screen == current.screen else ""
+	return _lit_by(step()) if _phase == Phase.PROMPT else ""
+
+
+## The target the next prompt will light on the screen now shown, or "" for none: a
+## follow-up held between steps stands by it already, so the slip does not jump when the
+## player takes it.
+func coming() -> String:
+	return _lit_by(step()) if _phase == Phase.BETWEEN and step() != null else ""
 
 
 ## The screen the slip belongs on now, or "" for none.
@@ -179,6 +181,13 @@ static func _same_cards(detail: Variant, expected: PackedInt32Array) -> bool:
 	given.sort()
 	wanted.sort()
 	return given == wanted
+
+
+## What current lights on the screen now shown: its way there, its target, or nothing.
+func _lit_by(current: TutorialStep) -> String:
+	if not current.via.is_empty() and _screen == current.via_screen:
+		return current.via
+	return current.highlight if _screen == current.screen else ""
 
 
 func _accept(current: TutorialStep) -> void:
