@@ -141,21 +141,89 @@ func test_the_cloth_swells_under_the_hand_except_where_it_is_held() -> void:
 			if PAGE.cloth[index].distance_to(held) <= PAGE.swell_reach.x:
 				assert_float(moved).override_failure_message("point %d" % index).is_equal(0.0)
 	assert_float(most).is_between(PAGE.swell * 0.8, PAGE.swell * poster.zoom() + 0.01)
+	# It swells up and down only, so its free side never laps over the arm beside it.
+	for index: int in slack.size():
+		assert_float(swollen[index].x).is_equal_approx(slack[index].x, 0.01)
+	# Held down it falls slack, though it has the focus still.
 	cloth.grab_focus()
-	cloth.button_down.emit()
-	assert_bool(cloth.shows_swollen()).is_equal(cloth.is_pressed() == false)
+	assert_float(cloth.swollen()).is_equal(1.0)
+	await _mouse(poster.on_screen(PAGE.cloth_middle), true)
+	assert_bool(cloth.is_pressed()).is_true()
+	assert_bool(cloth.has_focus()).is_true()
+	assert_float(cloth.swollen()).is_equal(0.0)
+
+
+## The focus's gold edge runs along the cloth's edge in the three stretches no hand holds,
+## and comes no nearer a hand than the cloth is held still.
+func test_the_cloths_focus_edge_stops_at_the_hands() -> void:
+	var title: TitleScreen = await _show()
+	var poster: TitlePoster = title.poster()
+	var runs: Array[PackedVector2Array] = title.cloth().free_edges_on_screen()
+	assert_int(runs.size()).is_equal(PAGE.cloth_held.size())
+	var points: int = 0
+	for run: PackedVector2Array in runs:
+		assert_int(run.size()).is_greater(1)
+		points += run.size()
+		for point: Vector2 in run:
+			for held: Vector2 in PAGE.cloth_held:
+				var away: float = point.distance_to(poster.on_screen(held))
+				assert_float(away).is_greater(PAGE.swell_reach.x * poster.zoom() - 1.0)
+	# Most of the edge is free: the hands take a few points each.
+	assert_float(float(points)).is_greater(PAGE.cloth.size() * 0.5)
 
 
 func test_a_press_counts_on_the_cloth_and_not_in_the_corners_of_its_box() -> void:
 	var title: TitleScreen = await _show()
 	var cloth: ClothButton = title.cloth()
-	var calm: Vector2 = title.poster().on_screen(PAGE.cloth_middle)
-	var inverse: Transform2D = cloth.get_global_transform().affine_inverse()
-	assert_bool(cloth._has_point(inverse * calm)).is_true()
 	# Under the cloth's free corner, inside its box, there is only sky.
 	var sky: Vector2 = title.poster().on_screen(Vector2(990.0, 660.0))
 	assert_bool(cloth.get_global_rect().has_point(sky)).is_true()
-	assert_bool(cloth._has_point(inverse * sky)).is_false()
+	await _click(sky)
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TITLE)
+	await _click(title.poster().on_screen(PAGE.cloth_middle))
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.RUN_SETUP)
+
+
+## Clicks the left button at a place on the canvas, as a mouse does.
+func _click(at: Vector2) -> void:
+	await _mouse(at, true)
+	await _mouse(at, false)
+
+
+## Presses the left button at a place on the canvas, or lets it go there.
+func _mouse(at: Vector2, down: bool) -> void:
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = down
+	click.position = get_viewport().get_canvas_transform() * at
+	click.global_position = click.position
+	click.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	TestInput.push(self, click)
+	await await_idle_frame()
+
+
+## A board turns on its nails toward the hand and stays turned while the pointer or the
+## focus is on it, its point lifted, and hangs level again when both have gone.
+func test_a_board_stays_turned_while_the_hand_is_on_it() -> void:
+	var title: TitleScreen = await _show()
+	var boards: Array[SignBoard] = title.boards()
+	var turned: float = -deg_to_rad(PAGE.plank_swing)
+	assert_float(boards[1].rotation).is_equal(0.0)
+	await TestInput.point_at(self, boards[1])
+	assert_bool(boards[1].shows_turned()).is_true()
+	assert_float(boards[1].rotation).is_equal_approx(turned, 0.0001)
+	assert_float(boards[0].rotation).is_equal(0.0)
+	# Its point has lifted, and it is drawn over the boards beside it.
+	var tip: Vector2 = boards[1].get_global_transform() * Vector2(boards[1].size.x, 0.0)
+	assert_float(tip.y).is_less(boards[1].global_position.y - 3.0)
+	assert_int(boards[1].z_index).is_greater(boards[0].z_index)
+	await TestInput.point_at(self, title.cloth())
+	assert_float(boards[1].rotation).is_equal(0.0)
+	boards[2].grab_focus()
+	assert_float(boards[2].rotation).is_equal_approx(turned, 0.0001)
+	title.cloth().grab_focus()
+	assert_float(boards[2].rotation).is_equal(0.0)
+	assert_int(boards[2].z_index).is_equal(boards[0].z_index)
 
 
 func test_a_board_shows_its_focus_on_its_own_arrow_shape() -> void:

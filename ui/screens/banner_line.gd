@@ -6,7 +6,7 @@ extends Control
 ## input and only fades in.
 
 ## The width, in pixels, of the ink laid under every letter.
-const OUTLINE: int = 6
+const OUTLINE: int = 8
 
 ## The words it prints.
 var text: String = ""
@@ -31,9 +31,9 @@ func width_at(size_px: int) -> float:
 	return _wide(_font(), text, size_px)
 
 
-## How tall the line's ink is: its capitals.
+## How tall the line's ink is: its capitals and the ink laid under them.
 func ink_height() -> float:
-	return ScreenKit.CAPITALS * px
+	return ScreenKit.CAPITALS * px + OUTLINE
 
 
 ## Hangs the words on a line of their parent's (Sag), their middle at middle across.

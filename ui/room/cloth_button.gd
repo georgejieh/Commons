@@ -2,13 +2,16 @@ class_name ClothButton
 extends Button
 ## A control that is a cloth painted in the page's own picture (ADR 0044): its words are
 ## lettered on it, leaning as it hangs. Hovered or focused, the cloth swells toward the hand
-## as a breath of wind fills it, except where a fist holds it; pressed, it falls slack and
-## darkens. The focus also inks a gold edge round the cloth's own shape. It is the
+## as a breath of wind fills it and catches the light, except where a fist holds it;
+## pressed, it falls slack and darkens. The focus also inks a gold edge along the cloth's
+## own edge wherever no hand holds it, so the edge never crosses a hand. It is the
 ## painting's own pixels drawn again inside the cloth's outline, so at rest nothing shows,
 ## and it takes a press only on the cloth. Under reduced motion the state changes at once.
 
 ## Where the button keeps the tween that swells it.
 const SWELL_META: StringName = &"cloth_button_swell"
+## How much lighter the swollen cloth is, as it catches the light.
+const LIT: float = 0.07
 
 var _hovered: bool = false
 ## How far the cloth is swollen, from 0 to 1.
@@ -22,15 +25,18 @@ var _outline: PackedVector2Array = []
 var _shares: PackedVector2Array = []
 ## How far each point of the outline goes at the full swell.
 var _reach: PackedVector2Array = []
+## The points of the outline a hand holds, by their place in it.
+var _held: PackedInt32Array = []
 ## The words keep to the cloth's calm: one box for every state.
 var _margins: StyleBoxEmpty = StyleBoxEmpty.new()
 
 
-func _init(words: String, size_px: int) -> void:
+## A cloth lettered with words at a Standard size, which the text size sets (ADR 0034).
+func _init(words: String, base_size: int) -> void:
 	text = words
 	theme_type_variation = CommonsTheme.PRIMARY
 	add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	add_theme_font_size_override("font_size", size_px)
+	add_theme_font_size_override("font_size", TextSize.px(base_size))
 	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
 		add_theme_stylebox_override(state, _margins)
 	RoomKit.dark_words(self)
@@ -49,13 +55,15 @@ func _init(words: String, size_px: int) -> void:
 
 
 ## Hangs the button on a cloth of a painting: its outline in the parent's pixels and as
-## shares of the painting, how far each point of it goes at the full swell, the middle of
-## the calm its words stand in, and how far the cloth leans, in degrees.
+## shares of the painting, how far each point of it goes at the full swell, which points a
+## hand holds, the middle of the calm its words stand in, and how far the cloth leans, in
+## degrees.
 func hang(
 	painting: Texture2D,
 	outline: PackedVector2Array,
 	shares: PackedVector2Array,
 	reach: PackedVector2Array,
+	held: PackedInt32Array,
 	middle: Vector2,
 	lean: float
 ) -> void:
@@ -65,6 +73,7 @@ func hang(
 	_art = painting
 	_shares = shares
 	_reach = reach
+	_held = held
 	_outline = outline.duplicate()
 	for index: int in _outline.size():
 		_outline[index] -= box.position
@@ -100,6 +109,15 @@ func swollen() -> float:
 ## The cloth's outline as it is drawn now, on the screen, for tests.
 func outline_on_screen() -> PackedVector2Array:
 	return _behind.get_global_transform() * _drawn()
+
+
+## The stretches of the cloth's edge that no hand holds, as they are drawn now, on the
+## screen: the focus's gold edge runs along each. For tests.
+func free_edges_on_screen() -> Array[PackedVector2Array]:
+	var shown: Array[PackedVector2Array] = []
+	for run: PackedVector2Array in _free_edges(_drawn()):
+		shown.append(_behind.get_global_transform() * run)
+	return shown
 
 
 # A press counts on the cloth, not in the corners of its box.
@@ -139,13 +157,37 @@ func _drawn() -> PackedVector2Array:
 	return drawn
 
 
+## The stretches of an outline between the points a hand holds: one closed line when no
+## point is held.
+func _free_edges(drawn: PackedVector2Array) -> Array[PackedVector2Array]:
+	if _held.is_empty():
+		var whole: PackedVector2Array = drawn.duplicate()
+		whole.append(drawn[0])
+		return [whole]
+	var count: int = drawn.size()
+	var runs: Array[PackedVector2Array] = []
+	var run: PackedVector2Array = []
+	# Round the outline once from a held point, so no stretch is cut in two at its start.
+	for step: int in range(1, count + 1):
+		var index: int = (_held[0] + step) % count
+		if not _held.has(index):
+			run.append(drawn[index])
+			continue
+		if run.size() > 1:
+			runs.append(run)
+		run = []
+	return runs
+
+
 func _draw_cloth() -> void:
 	if _outline.is_empty():
 		return
 	var drawn: PackedVector2Array = _drawn()
-	var ink: Color = Color.WHITE
+	var light: float = 1.0 + LIT * _swell
+	var ink: Color = Color(light, light, light)
 	if is_pressed():
-		ink = ink.darkened(CommonsTheme.PRESS_DARKEN)
+		ink = Color.WHITE.darkened(CommonsTheme.PRESS_DARKEN)
 	_behind.draw_colored_polygon(drawn, ink, _shares, _art)
 	if has_focus():
-		RoomEdge.trace(_behind.get_canvas_item(), Rect2(Vector2.ZERO, Vector2.ONE), drawn)
+		for run: PackedVector2Array in _free_edges(drawn):
+			RoomEdge.ink(_behind.get_canvas_item(), run, true)

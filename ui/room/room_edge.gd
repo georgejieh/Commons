@@ -8,6 +8,8 @@ extends StyleBox
 const WIDTH: float = 3.0
 ## How far off the thing's shape the edge stands, in pixels, so it never reads as a rim.
 const CLEAR: float = 3.0
+## How much wider than the edge, at each side, the ink under a keyed edge is.
+const KEYLINE: float = 2.0
 
 var _outline: PackedVector2Array
 
@@ -26,8 +28,20 @@ func _get_draw_rect(rect: Rect2) -> Rect2:
 
 ## Draws the edge of a thing of box on the canvas item to: round its outline, in shares of
 ## box, or round the box itself when it has none.
-static func trace(to: RID, box: Rect2, outline: PackedVector2Array = []) -> void:
-	RenderingServer.canvas_item_add_polyline(to, line(box, outline), [ScreenKit.GOLD], WIDTH, true)
+static func trace(
+	to: RID, box: Rect2, outline: PackedVector2Array = [], keyed: bool = false
+) -> void:
+	ink(to, line(box, outline), keyed)
+
+
+## Draws the edge along a line of points on the canvas item to. keyed lays a line of ink
+## under the gold, KEYLINE wider at each side, for an edge over a ground as bright as the
+## gold is: the title's sky and wheat, where gold alone is lost.
+static func ink(to: RID, along: PackedVector2Array, keyed: bool = false) -> void:
+	if keyed:
+		var under: float = WIDTH + 2.0 * KEYLINE
+		RenderingServer.canvas_item_add_polyline(to, along, [ScreenKit.INK], under, true)
+	RenderingServer.canvas_item_add_polyline(to, along, [ScreenKit.GOLD], WIDTH, true)
 
 
 ## The closed line the edge is drawn along: the shape grown so the edge's inner side stands

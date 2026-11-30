@@ -12,6 +12,8 @@ const STYLE: UiStyle = preload("res://data/ui/ui_style.tres")
 const DISPLAY_BOLD: FontVariation = preload("res://ui/theme/oswald_bold.tres")
 ## How tall the poster face's capitals stand, as a share of its size.
 const CAPITALS: float = 0.82
+## How tall its small letters stand: an x, an o.
+const SMALLS: float = 0.58
 ## A typewriter face for the ledger's tallies.
 const TYPEWRITER: FontFile = preload("res://art/fonts/CourierPrime-Regular.ttf")
 ## The bold typewriter face, for a ledger's titles and bold lines.

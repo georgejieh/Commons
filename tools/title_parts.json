@@ -15,23 +15,23 @@
   "parts": {
     "plank_1": {
       "sheet": "a", "box": [120, 34, 1420, 215], "scale": 0.55,
-      "calm": {"box": [348, 72, 1150, 183], "keep": 0.28, "feather": 16}
+      "calm": {"box": [322, 36, 1303, 219], "keep": 0.15, "feather": 16}
     },
     "plank_2": {
       "sheet": "a", "box": [120, 240, 1420, 412], "scale": 0.55,
-      "calm": {"box": [348, 278, 1150, 380], "keep": 0.28, "feather": 16}
+      "calm": {"box": [322, 242, 1303, 416], "keep": 0.15, "feather": 16}
     },
     "plank_3": {
       "sheet": "a", "box": [120, 430, 1420, 601], "scale": 0.55,
-      "calm": {"box": [348, 468, 1150, 569], "keep": 0.28, "feather": 16}
+      "calm": {"box": [322, 432, 1303, 605], "keep": 0.15, "feather": 16}
     },
     "plank_4": {
       "sheet": "a", "box": [120, 624, 1420, 796], "scale": 0.55,
-      "calm": {"box": [348, 662, 1150, 764], "keep": 0.28, "feather": 16}
+      "calm": {"box": [322, 626, 1303, 800], "keep": 0.15, "feather": 16}
     },
     "plank_5": {
       "sheet": "a", "box": [120, 818, 1420, 989], "scale": 0.55,
-      "calm": {"box": [348, 856, 1150, 957], "keep": 0.28, "feather": 16}
+      "calm": {"box": [322, 820, 1303, 993], "keep": 0.15, "feather": 16}
     }
   }
 }

@@ -9,7 +9,6 @@
 [ext_resource type="Texture2D" path="res://art/backdrops/title.png" id="art1"]
 [ext_resource type="Texture2D" path="res://art/backdrops/title_night.png" id="art2"]
 [ext_resource type="Texture2D" path="res://art/backdrops/store.png" id="art3"]
-[ext_resource type="Texture2D" path="res://art/backdrops/title_poster.png" id="art_poster"]
 [ext_resource type="Texture2D" path="res://art/backdrops/notice_wall.png" id="art4"]
 [ext_resource type="Texture2D" path="res://art/cards/card_back.png" id="art5"]
 [ext_resource type="Texture2D" path="res://art/portraits/portrait_wang_face.png" id="art12"]
@@ -144,7 +143,7 @@ stage_paths = Array[String](["res://art/backdrops/stages/title_night_s0.png", ""
 
 [sub_resource type="Resource" id="art_title_poster"]
 script = ExtResource("4")
-base = ExtResource("art_poster")
+base_path = "res://art/backdrops/title_poster.png"
 stage_paths = Array[String](["res://art/backdrops/stages/title_poster_s0.png", "", "", "", "res://art/backdrops/stages/title_poster_s4.png", "", "", "res://art/backdrops/title_poster.png"])
 
 [sub_resource type="Resource" id="art_title_plank_1"]
