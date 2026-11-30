@@ -9,6 +9,9 @@ const SEED: int = 5311
 const PAGE: TitlePage = TitlePoster.PAGE
 ## How far two gaps that should match may differ, in pixels.
 const EVEN: float = 1.5
+## The least room between the name's ink and the line under it, as a share of the line's
+## size.
+const LINE_ROOM: float = 0.6
 
 var _app: App
 var _was_size: Vector2i
@@ -107,6 +110,11 @@ func test_the_lettering_stands_in_the_banners_calm_at_every_size() -> void:
 		)
 		var between: float = under_y - line.ink_height() / 2.0 - name_y - word.ink_height() / 2.0
 		assert_float(between).override_failure_message(where).is_equal_approx(PAGE.line_gap, 0.5)
+		# The larger the line is set, the more room it wants under the name: both are
+		# heavy type edged in ink, and at less they read as touching.
+		var room: String = "%s: %.1f px under the name, line %d px" % [where, between, line.px]
+		assert_float(between).override_failure_message(room).is_greater_equal(LINE_ROOM * line.px)
+		assert_int(line.px).override_failure_message(where).is_equal(TextSize.px(least))
 		assert_float(absf(across - line.position.x - line.size.x / 2.0)).is_less(EVEN)
 
 

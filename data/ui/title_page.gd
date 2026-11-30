@@ -79,17 +79,19 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 
 @export_group("Lettering")
 ## The game's name on the banner: display type, which holds its size (ADR 0034).
-@export var name_size: int = 150
+@export var name_size: int = 144
 ## The line under the name.
 @export var line_size: int = 30
-## Between the name's ink and the line under it.
-@export var line_gap: float = 16.0
+## Between the name's ink and the line under it. At 16 px two readers of the cloud frames
+## of 2026-11-30 saw the line touch the name at Large and Largest: both are heavy type
+## edged in ink, and the line climbs beside the name's first letter as the cloth sags.
+@export var line_gap: float = 26.0
 ## The least clear cloth over the banner's lettering and under it, at Standard.
 @export var banner_clear: float = 12.0
 ## How far over the middle of the cloth the lettering stands: the name is mostly small
 ## letters, whose heads stand well under a capital's, and a line of type wants more room
 ## under its feet, where its tails hang, than over its head.
-@export var banner_rise: float = 12.0
+@export var banner_rise: float = 10.0
 ## The cloth's words: display type.
 @export var cloth_size: int = 64
 
