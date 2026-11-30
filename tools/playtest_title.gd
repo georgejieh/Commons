@@ -1,0 +1,101 @@
+extends WalkBase
+## The playtest's frames of the title as its poster (ADR 0044), taken once a run from the
+## title a saved run is continued from, so its post holds every board: at rest, the focus
+## on the cloth and on each board, the pointer over the cloth and a board, each held down,
+## the page being left down the road with its clock held at three points, and then the
+## title again at each window, text size and corruption stage. The walk's text size, window
+## and stage are put back after. Development only; tools/ never ships.
+
+## The corruption stages the title is photographed at: each of its three paintings.
+const STAGES: Array[int] = [0, 4, 9]
+## The windows it is photographed at: the 16:9 screen and the Steam Deck's 16:10.
+const WINDOWS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
+## Where the leaving's clock is held for its frames: near its start, part way and nearly over.
+const HELD: Array[float] = [0.35, 0.7, 0.95]
+## Away from every control, where the pointer rests between frames.
+const AWAY: Vector2 = Vector2(4.0, 4.0)
+
+var _shown: bool = false
+
+
+## Every frame of the title, from the title, which is left showing as the walk had it.
+func states() -> void:
+	if _shown or not _current().has_method("boards"):
+		return
+	_shown = true
+	await _answers()
+	await _leaving_frames()
+	await _sized()
+
+
+## The page at rest, then each control with the focus, under the pointer and held down.
+func _answers() -> void:
+	var title: Node = _current()
+	var cloth: Control = invoke(title, "cloth")
+	var boards: Array = invoke(title, "boards")
+	tree.root.gui_release_focus()
+	await _mouse_move(AWAY, 0)
+	await _shot("title_rest")
+	cloth.grab_focus()
+	await _snap("title_focus_cloth")
+	for index: int in boards.size():
+		var board: Control = boards[index]
+		board.grab_focus()
+		await _snap("title_focus_board_%d" % index)
+	tree.root.gui_release_focus()
+	for pair: Array in [["cloth", cloth], ["board", boards[1]]]:
+		var control: Control = pair[1]
+		var at: Vector2 = control.get_global_transform_with_canvas() * (control.size / 2.0)
+		await _mouse_move(at, 0)
+		await _snap("title_hover_%s" % pair[0])
+		await _mouse_button(at, true)
+		await _snap("title_pressed_%s" % pair[0])
+		# Let go away from it, so the press is shown and nothing is chosen.
+		await _mouse_move(AWAY, MOUSE_BUTTON_MASK_LEFT)
+		await _mouse_button(AWAY, false)
+	_expect(_screen_id() == ScreenId.TITLE, "A HELD PRESS LEFT THE TITLE")
+
+
+## The page left for the collection, its clock held, and the way back to the title. Under
+## reduced motion nothing plays, and the collection is simply served.
+func _leaving_frames() -> void:
+	var button: Button = _button_in(_current(), tr("title.collection"))
+	await _press(button)
+	var leaving: Object = null
+	for child: Node in _current().get_children():
+		if child.has_method("hold"):
+			leaving = child
+	if leaving != null:
+		for index: int in HELD.size():
+			leaving.call("hold", HELD[index])
+			await _snap("title_leaving_%d" % index)
+		leaving.call("finish")
+	if not await _until(func() -> bool: return _screen_id() == ScreenId.COLLECTION):
+		_fail("THE TITLE'S BOARD DID NOT LEAD TO THE COLLECTION")
+	await _click_button_with_text(tr("coll.back"))
+	if not await _until(func() -> bool: return _screen_id() == ScreenId.TITLE):
+		_fail("THE COLLECTION DID NOT LEAD BACK TO THE TITLE")
+
+
+## The title at each window, text size and stage, then all three as the walk had them.
+func _sized() -> void:
+	var settings: SettingsStore = DisplayFlags.settings(tree.root)
+	var was_size: int = int(settings.value(DisplayFlags.TEXT_SIZE_KEY))
+	var was_window: Vector2i = tree.root.size
+	var was_stage: int = ArtStages.stage_override
+	for window: Vector2i in WINDOWS:
+		tree.root.size = window
+		for level: int in TextSize.count():
+			settings.set_value(DisplayFlags.TEXT_SIZE_KEY, level)
+			for stage: int in STAGES:
+				ArtStages.stage_override = stage
+				app.call("show_screen", ScreenId.TITLE, true)
+				await _frames(20)
+				tree.root.gui_release_focus()
+				var named: Array = [window.x, window.y, level, stage]
+				await _shot("title_%dx%d_size_%d_stage_%d" % named)
+	tree.root.size = was_window
+	settings.set_value(DisplayFlags.TEXT_SIZE_KEY, was_size)
+	ArtStages.stage_override = was_stage
+	app.call("show_screen", ScreenId.TITLE, true)
+	await _frames(30)
