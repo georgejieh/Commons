@@ -215,6 +215,8 @@ func _wire_play(app: App) -> void:
 	_build_seats()
 	_cards = TableCards.new(_controller, _hand, hand_view, seats)
 	add_child(turn)
+	# Under the seats: the glow stands out round a sheet and never over its border.
+	move_child(turn, mini(seats[Seats.RIGHT].get_index(), seats[Seats.LEFT].get_index()))
 	turn.setup(seats, player, _controller)
 	# The moments layer lies over everything, seats included, so a takeover dims it all.
 	move_child(moments, -1)

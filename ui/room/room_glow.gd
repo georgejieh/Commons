@@ -7,6 +7,7 @@ extends Control
 ## alpha. It is drawn again only when the thing's state changes; while lit it is one batch
 ## of DIRECTIONS copies a ring, about the thing's area each, and nothing while unlit. As
 ## the village spoils the glow grows patchy round its thing, as light through dirty glass.
+## A card under the keyboard's or the pad's cursor glows the same way, lit by its own rule.
 
 ## The shader that keeps a shape's alpha and gives it the glow's gold.
 const SHADER: Shader = preload("res://shaders/room_glow.gdshader")
@@ -21,6 +22,9 @@ static var _material: ShaderMaterial = null
 var shape: Callable
 ## What the glow is behind and answers.
 var thing: Control
+## When set, says whether the glow shows in place of the hand and the focus: lit_by.call()
+## returns a bool. Whoever sets it redraws the glow when its answer changes.
+var lit_by: Callable = Callable()
 ## Whether the hand is on the thing.
 var _hovered: bool = false
 
@@ -57,6 +61,8 @@ static func shared() -> ShaderMaterial:
 
 ## True while the glow shows: the thing is on and the hand is on it or it has the focus.
 func lit() -> bool:
+	if lit_by.is_valid():
+		return bool(lit_by.call())
 	var button: BaseButton = thing as BaseButton
 	if button != null and button.disabled:
 		return false
@@ -66,13 +72,19 @@ func lit() -> bool:
 ## Where the copies of the shape are drawn, nearest ring first: an offset in pixels (x and
 ## y) and a strength from 0 to 1 (z).
 func copies() -> Array[Vector3]:
+	# Each thing's glow is uneven in its own way, the same each time it is drawn.
+	var button: Button = thing as Button
+	return RoomGlow.copies_for(button.text.hash() if button != null else 0)
+
+
+## The copies of a glow whose unevenness is drawn from seeded, as copies() gives them, for a
+## glow drawn by something that is not a RoomGlow.
+static func copies_for(seeded: int) -> Array[Vector3]:
 	var room: StoreRoom = RoomKit.ROOM
 	var worn: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
 	var patchy: float = lerpf(room.glow_patchy.x, room.glow_patchy.y, clampf(worn, 0.0, 1.0))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	# Each thing's glow is uneven in its own way, the same each time it is drawn.
-	var button: Button = thing as Button
-	rng.seed = button.text.hash() if button != null else 0
+	rng.seed = seeded
 	var made: Array[Vector3] = []
 	var rings: int = room.glow_rings.size()
 	for ring: int in rings:
