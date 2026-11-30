@@ -1,10 +1,12 @@
 # Commons style bible
 
-The rules every image in `art/` follows (P3C.1). The direction is [ADR 0015](../docs/adr/0015-art-direction.md): Mao-era propaganda posters, distorted by cosmic horror until no real nation can be named. The look changes over a profile through ten hidden corruption stages ([ADR 0018](../docs/adr/0018-escalating-corruption.md)), so most key assets exist in several stage versions. The interface itself stays plain ink and paper (`design/UI_LANGUAGE.md`).
+The rules every image in `art/` follows. The direction is [ADR 0015](../docs/adr/0015-art-direction.md): Mao-era propaganda posters, distorted by cosmic horror until no real nation can be named. The look changes over a profile through ten hidden corruption stages ([ADR 0018](../docs/adr/0018-escalating-corruption.md)), so most key assets exist in several stage versions. The interface itself stays plain ink and paper (`design/UI_LANGUAGE.md`).
+
+Amended 2026-11-28 ([ADR 0044](../docs/adr/0044-the-store-is-a-room.md)): the state store and the black market are built as a painted room, and every control there is a thing in it. A page built that way keeps ADR 0044's five rules; every other page stays ink and paper.
 
 ## Palette
 
-[`palette.json`](palette.json) lists 27 colors as hex values. Eight have named UI roles, and nineteen are poster print inks sampled from the approved art. The cleanup script (P3C.3) quantizes every finished image to this palette, so assets from different generations still read as one print run. A color with a UI role keeps that one meaning everywhere:
+[`palette.json`](palette.json) lists 27 colors as hex values. Eight have named UI roles, and nineteen are poster print inks sampled from the approved art. The cleanup script (`tools/art_cleanup.py`) quantizes every finished image to this palette, so assets from different generations still read as one print run. A color with a UI role keeps that one meaning everywhere:
 
 | Name | Hex | Meaning |
 | --- | --- | --- |
@@ -36,7 +38,7 @@ Every generation prompt starts with this prefix, then describes the subject and 
 
 > Aged 1960s village silkscreen propaganda poster, flat ink-outlined print with slight misregistration, red, gold and cream inks on worn paper, no text, no lettering, no flags with emblems, no stars, no real people.
 
-Edits of an existing asset attach it as the edit target and say what must stay unchanged. Every result is logged in `art/sources/manifest.csv` (P3C.2).
+Edits of an existing asset attach it as the edit target and say what must stay unchanged. Every result is logged in `art/sources/manifest.csv`.
 
 ## The ten corruption stages
 
@@ -75,12 +77,22 @@ Rules:
 - **A choice that is ready looks ready.** A playable selection rises and its edge turns gold; the Play ticket swells.
 - **Motion never carries a fact alone.** The ledger, seats and meters show the same thing at rest, and reduced motion keeps every fact.
 - **Decay comes later.** As corruption rises the same moves should smear, stutter and thin out. Build the clean version first.
+- **The slow horrors are wrong details, not events.** The Plan's four are drawn in code, with no image files, and nothing of them shows on a clean profile: an eye printed faint on the card backs that later turns, slowly, toward the pointer; a card or two in the hand whose print shivers by a fraction of a pixel, more of them and further as the run worsens; names on the brigade's typed roster fading one by one to a scraped patch of paper; villagers' talk turning into slogans, then two of them saying the same one. Each starts as one thing a player may not be sure they saw, never a jump, never a flash, and reduced motion stills the eye and the hand. The print is grimed by the stage like every drawn thing (`BowlGrime`).
+- **A page arrives in order, and can be read as it does.** Its pieces come in from the top down, each over about half a second and a tenth apart, and a long page is whole inside about a second. Nothing waits on it: every button works from the first frame.
+- **One moment a page.** A page has at most one piece that arrives its own way, and the rest only fade and settle. On the title that piece is the name, pressed letter by letter like poster type. Small print (an eyebrow, a row of minor buttons) only fades.
+- **What does not move.** Backdrops hold still once a page is in, and so does dressing. Nothing pulses, floats or shimmers to fill a quiet page; the one thing that moves is the thing to look at.
+- **How often sets how long.** A motion seen many times a minute is nearly instant, and one seen once a Set may take the screen for a second. A moment seen every round (an envelope opening, a tally) can be ended by a click.
+- **Other seats wind up; the player does not.** A villager's seat swells for a beat before its cards leave, so a play the player did not choose can be followed. The player's own play answers at once, with its weight in the landing.
+- **A routine thing and a scarce one never look alike.** What comes seldom carries a mark a routine thing never has, pressed in ink as the page settles, and the mark is there at rest. Only the top of the ladder gets one: mark everything and the mark says nothing.
+- **A hover is small and quick.** A lift of a few percent over about a sixth of a second, and a press sinks under it.
 
-Built so far: callouts, the score tally, thrown cards, seat tags, the Quota bar and its seal (`InkSeal`), meters that swell as they move, the kitty turned face up, and a purchase sealed "approved" and pinned to the board, the audit as two dice thrown into a porcelain bowl (one tinted for each villager, a red 1 means an audit), and a gold "overfulfilled" seal on the Quota report. Still to build in this language: coupons torn off as they are spent, sealed envelopes for packs, the black market, and the screens between Quotas.
+Marks on cards (ADR 0021, ADR 0041) are drawn in code at 30 by 32 card pixels on the card's left edge, each a shape of its own so they part in grayscale: the stamp is a tilted vermilion name-seal chop with gaps where the ink missed; Model a red and gold rosette with two ribbon tails, tarnished round its boss; Sheaf an upright ear of wheat in the Grain's ochre with a red band at its foot, rubbed with wear; Pennant a long vermilion pennant on a dark staff, the Zeal's ink, its fly cut deeper as it frays; Surplus a ration-green coupon wider than tall, leaning the other way from the chop, both short ends torn along the perforation and foxed with tea spots that spread with the stage.
+
+Built so far: callouts, the score tally, thrown cards, seat tags, the Quota bar and its seal (`InkSeal`), meters that swell as they move, the kitty turned face up, and a purchase sealed "approved" and pinned to the board, the audit as two dice thrown into a porcelain bowl (one tinted for each villager, a red 1 means an audit), and a gold "overfulfilled" seal on the Quota report, and the title's arrival (the poster laid down, the name pressed, the rest in order), and the wind-up before a villager's play, and the Scarce stamp pressed on a Cadre that seldom reaches a counter. Whose turn it is is a heavy hand-ruled ink frame on that villager's sheet, a shape that reads in grayscale. In the store's room (ADR 0044) a leaf tears off the booklet and drops for each purchase, frames tip, clipboards and tags swing once, and the page is left by the door. Still to build in this language: sealed envelopes for packs, the black market, and the screens between Quotas.
 
 ## Files, sizes and atlases
 
-- **Names** follow `category_name_variant`: `cadre_stakhanovite`, `portrait_wang_face`, `icon_grain`. A corruption-stage version adds `_sN`, as in `table_surface_s4`, and lives in a `stages/` folder next to its base asset.
+- **Names** follow `category_name_variant`: `cadre_stakhanovite`, `portrait_wang_face`, `icon_famine`. A corruption-stage version adds `_sN`, as in `table_surface_s4`, and lives in a `stages/` folder next to its base asset.
 - **Import sizes.** Backdrops import at full size. Cadre art, portraits, card stock and paper textures are capped at 512 px on their long side (`process/size_limit`), because nothing on screen draws them larger. A full table scene must stay under 128 MB of texture memory (`tools/texture_budget.gd`, run in the cloud playtest).
 - **Atlases.** Small UI sprites are packed by `tools/pack_atlas.py` into `art/atlases/atlas_<category>.png`, at most 4096 x 4096, with one `AtlasTexture` per sprite in `data/ui/atlas/`. The game loads the AtlasTexture, never the loose sprite. Mipmaps stay off for UI.
 

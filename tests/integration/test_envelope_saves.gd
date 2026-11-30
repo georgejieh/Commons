@@ -7,19 +7,6 @@ extends GdUnitTestSuite
 const RICH: int = 1000
 
 
-func _at_the_shops(seed_value: int, reforms: Array[String] = []) -> RunLoop:
-	var state: RunState = RunState.new(seed_value)
-	state.reforms.assign(reforms)
-	var loop: RunLoop = RunLoop.new(state, RunScript.bots(), SetConfig.new())
-	loop.start_set()
-	RunScript.new().play_until_set_over(loop)
-	# Handed over at the Set's end, where the record's checkpoint is, so a replay has them.
-	loop.state.coupons = RICH
-	loop.record.mark(loop.state)
-	assert_int(loop.open_shop()).is_equal(RunLoop.Reason.OK)
-	return loop
-
-
 func _ids(items: Array[EnvelopeItem]) -> Array[String]:
 	var ids: Array[String] = []
 	for item: EnvelopeItem in items:
@@ -41,9 +28,9 @@ func _same_state(first: RunLoop, second: RunLoop) -> void:
 ## and its index.
 func _parcel_with(kind: EnvelopeDef.Content, low: bool = false) -> Array:
 	for seed_value: int in 40:
-		var loop: RunLoop = _at_the_shops(seed_value)
+		var loop: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
 		loop.player_market_envelope(0)
-		var items: Array[EnvelopeItem] = loop.market.envelopes.items()
+		var items: Array[EnvelopeItem] = loop.visit.market.envelopes.items()
 		for index: int in items.size():
 			if items[index].content == kind and (not low or items[index].rank < Ranks.TWO):
 				return [loop, index]
@@ -58,12 +45,12 @@ func test_a_kept_plot_card_enters_the_plot_marked_and_a_full_plot_refuses() -> v
 		assert_array(found).is_not_empty()
 		var loop: RunLoop = found[0]
 		var index: int = found[1]
-		var item: EnvelopeItem = loop.market.envelopes.items()[index]
-		var room: int = PlotSwap.capacity(loop.state, RunLoop.DEFAULT_PARAMS)
+		var item: EnvelopeItem = loop.visit.market.envelopes.items()[index]
+		var room: int = PlotSwap.capacity(loop.state, RunDefaults.PARAMS)
 		var plot: Array[CardInstance] = loop.state.inventory.plot
 		while plot.size() < room:
 			plot.append(CardInstance.new(loop.state.take_plot_id(), 0, 0, CardInstance.Origin.PLOT))
-		assert_int(loop.market.envelopes.check_pick(index)).is_equal(RunShop.Reason.PLOT_FULL)
+		assert_int(loop.visit.market.envelopes.check_pick(index)).is_equal(RunShop.Reason.PLOT_FULL)
 		assert_int(loop.player_envelope_pick(index)).is_equal(RunLoop.Reason.ILLEGAL)
 		plot.pop_back()
 		assert_int(loop.player_envelope_pick(index)).is_equal(RunLoop.Reason.OK)
@@ -87,31 +74,35 @@ func test_a_kept_plot_card_enters_the_plot_marked_and_a_full_plot_refuses() -> v
 ## pick then replays, and the whole record replays to the same state.
 func test_a_save_mid_opening_loads_into_the_same_envelope() -> void:
 	for market: bool in [false, true]:
-		var loop: RunLoop = _at_the_shops(11)
+		var loop: RunLoop = RunScript.at_the_shops(self, 11, RICH)
 		loop.player_buy(0)
 		if market:
 			loop.player_market_envelope(0)
 		else:
 			loop.player_envelope_buy(0)
-		var counter: EnvelopeCounter = loop.open_envelope()
+		var counter: EnvelopeCounter = loop.visit.open_envelope()
 		var saved: Dictionary = _saved(loop)
-		assert_bool(RunRecord.is_valid(saved)).is_true()
+		assert_bool(RunRecordCheck.is_valid(saved)).is_true()
 		var resumed: RunLoop = RunRecord.resume(saved, RunScript.bots(), SetConfig.new())
 		assert_object(resumed).is_not_null()
-		assert_object(resumed.open_envelope()).is_not_null()
-		assert_str(resumed.open_envelope().opened_id()).is_equal(counter.opened_id())
-		assert_array(_ids(resumed.open_envelope().items())).is_equal(_ids(counter.items()))
+		assert_object(resumed.visit.open_envelope()).is_not_null()
+		assert_str(resumed.visit.open_envelope().opened_id()).is_equal(counter.opened_id())
+		assert_array(_ids(resumed.visit.open_envelope().items())).is_equal(_ids(counter.items()))
 		_same_state(loop, resumed)
 		assert_int(resumed.player_reroll()).is_equal(RunLoop.Reason.NOT_AWAITED)
-		var pick: int = 0 if loop.open_envelope().check_pick(0) == RunShop.Reason.OK else -1
-		assert_int(loop.player_envelope_pick(pick)).is_equal(RunLoop.Reason.OK)
-		assert_int(resumed.player_envelope_pick(pick)).is_equal(RunLoop.Reason.OK)
+		var pick: int = 0 if loop.visit.open_envelope().check_pick(0) == RunShop.Reason.OK else -1
+		# A card for the deck is kept in place of a deck card (ADR 0042).
+		var out: int = Deck.NO_SLOT
+		if pick == 0 and loop.visit.open_envelope().items()[0].is_deck_card():
+			out = 1
+		assert_int(loop.player_envelope_pick(pick, out)).is_equal(RunLoop.Reason.OK)
+		assert_int(resumed.player_envelope_pick(pick, out)).is_equal(RunLoop.Reason.OK)
 		_same_state(loop, resumed)
 		loop.player_reroll()
 		var replayed: RunLoop = RunRecord.resume(_saved(loop), RunScript.bots(), SetConfig.new())
 		assert_object(replayed).is_not_null()
 		_same_state(loop, replayed)
-		assert_array(replayed.shop.stock()).is_equal(loop.shop.stock())
+		assert_array(replayed.visit.shop.stock()).is_equal(loop.visit.shop.stock())
 
 
 ## A stamped and a Model plot card from Parcels stay marked through a save and a load, in
@@ -122,8 +113,8 @@ func test_marked_plot_cards_survive_save_load_and_a_swap() -> void:
 	assert_int(loop.player_envelope_pick(stamped[1])).is_equal(RunLoop.Reason.OK)
 	# The second mark through the same path a Parcel's Model card takes.
 	var item: EnvelopeItem = EnvelopeItem.new(EnvelopeDef.Content.MODEL_CARD, "", Ranks.FIVE, 2)
-	EnvelopeContents.take(item, loop.state, RunLoop.DEFAULT_PARAMS, RunLoop.PLAYER, [])
-	assert_int(loop.next_set()).is_equal(RunLoop.Reason.OK)
+	EnvelopeContents.take(item, loop.state, RunDefaults.PARAMS, RunLoop.PLAYER, [])
+	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.OK)
 	var resumed: RunLoop = RunRecord.resume(_saved(loop), RunScript.bots(), SetConfig.new())
 	var plot: Array[CardInstance] = resumed.state.inventory.plot
 	assert_int(plot.size()).is_equal(2)
@@ -131,8 +122,7 @@ func test_marked_plot_cards_survive_save_load_and_a_swap() -> void:
 	assert_str(plot[1].enhancement_id()).is_equal(CardInstance.MODEL)
 	assert_int(plot[1].base_rank()).is_equal(Ranks.FIVE)
 	var script: RunScript = RunScript.new()
-	while resumed.awaiting() != RunLoop.Awaiting.PLAYER_SWAP:
-		assert_bool(script.act(resumed)).is_true()
+	script.play_to(self, resumed, RunLoop.Awaiting.PLAYER_SWAP)
 	var hand: Array[CardInstance] = resumed.player_cards()
 	var given: Array[int] = [hand[0].id()]
 	var taken: Array[int] = [plot[0].id()]
@@ -190,8 +180,8 @@ func _check_class_label(stamped: CardInstance) -> void:
 		label.add(load("res://data/modifiers/class_label.tres"), RunLoop.PLAYER)
 		var table: SeatRules = SeatRules.new(label)
 		var deck: Array[CardInstance] = []
-		for deck_id: int in Deck.generate():
-			var card: CardInstance = CardInstance.from_deck_id(deck_id)
+		for deck_id: int in Deck.SIZE:
+			var card: CardInstance = Deck.new().card(deck_id)
 			if card.base_rank() == stamped.base_rank():
 				CardModifiers.stamp(card, RunLoop.PLAYER)
 			deck.append(card)

@@ -3,13 +3,15 @@ extends RefCounted
 ## Chooses a lead, by the first rule that applies. Danger rules narrow the moves that the
 ## later rules may pick from.
 
+## An opponent on one card, who goes out over any single not high enough.
 const ONE_CARD: int = 1
+## A hand of two cards, as an opponent or a teammate close to going out holds.
 const TWO_CARDS: int = 2
-const SINGLE_WIDTH: int = 1
-const PAIR_WIDTH: int = 2
+## The rank below which a card counts as low, and a lead gives up first.
 const LOW_LIMIT_RANK: int = Ranks.TEN
 
 
+## The lead, by the first rule that applies.
 static func choose(position: BotPosition, legal: Array[Pattern]) -> BotPlay:
 	var whole: Pattern = position.going_out(legal)
 	if whole != null:
@@ -48,9 +50,9 @@ static func _safe_moves(position: BotPosition, legal: Array[Pattern]) -> Array[P
 	if not position.config.reads_the_table():
 		return moves
 	if position.opponent_cards == ONE_CARD:
-		moves = _without_low(position, moves, Pattern.Type.SINGLE, SINGLE_WIDTH)
+		moves = _without_low(position, moves, Pattern.Type.SINGLE, Pattern.SINGLE_WIDTH)
 	elif position.opponent_cards == TWO_CARDS:
-		moves = _without_low(position, moves, Pattern.Type.PAIR, PAIR_WIDTH)
+		moves = _without_low(position, moves, Pattern.Type.PAIR, Pattern.PAIR_WIDTH)
 	return moves
 
 
@@ -80,7 +82,7 @@ static func _without_low(
 static func _is_top(position: BotPosition, rank: int, width: int) -> bool:
 	for other: int in Ranks.COUNT:
 		var could_answer: bool = position.could_hold(other, width)
-		if could_answer and position.rank_of(other) > position.rank_of(rank):
+		if could_answer and position.outranked(other, rank):
 			return false
 	return true
 
@@ -152,7 +154,7 @@ static func _bare(group: Pattern) -> Pattern:
 	if group.chain_length > 1:
 		type = Pattern.Type.AIRPLANE
 	var body: int = group.card_count - group.kicker_ranks.size()
-	var effective: int = group.key & ((1 << Pattern.KEY_RANK_BITS) - 1)
+	var effective: int = group.effective_rank()
 	var kickers: PackedByteArray = PackedByteArray()
 	return Pattern.new(type, group.main_rank, group.chain_length, body, kickers, effective)
 

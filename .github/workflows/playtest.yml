@@ -22,7 +22,8 @@ permissions:
 jobs:
   playtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # Two full walks of up to 40 minutes each, the arrival and the renders (ADR 0035).
+    timeout-minutes: 120
     container:
       image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
     steps:
@@ -38,7 +39,7 @@ jobs:
         run: godot --headless --path . --import
       - name: Play through the UI
         # Its own limit, well inside the job's, so a hang still uploads its log and frames.
-        timeout-minutes: 28
+        timeout-minutes: 40
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
@@ -48,7 +49,22 @@ jobs:
             --script res://tools/playtest.gd -- --demo --rounds "${{ inputs.rounds || '8' }}" \
             --out reports/playtest 2>&1 | tee reports/playtest.log
           grep -E 'rounds=' reports/playtest.log
-          ! grep -E 'MISCLICK|FAN MISMATCH|NO BUTTON|RESUME WRONG|SCRIPT ERROR|COMMONS FILE MISMATCH' reports/playtest.log
+          ! grep -E '^MISS |MISCLICK|FAN MISMATCH|NO BUTTON|RESUME WRONG|SCRIPT ERROR|COMMONS FILE MISMATCH' reports/playtest.log
+      - name: Play through the UI in grayscale, with reduced motion and the largest text
+        # The same walk on the same terms, seen without colour (ADR 0035).
+        if: always()
+        timeout-minutes: 40
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          mkdir -p reports
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            godot --path . --rendering-driver opengl3 --resolution 1920x1080 \
+            --script res://tools/playtest.gd -- --demo --rounds "${{ inputs.rounds || '8' }}" \
+            --grayscale --reduced-motion --text-size 2 \
+            --out reports/playtest_access 2>&1 | tee reports/playtest_access.log
+          grep -E 'rounds=' reports/playtest_access.log
+          ! grep -E '^MISS |MISCLICK|FAN MISMATCH|NO BUTTON|RESUME WRONG|SCRIPT ERROR|COMMONS FILE MISMATCH' reports/playtest_access.log
       - name: Play the arrival
         # Its own short run: the tutorial from a first launch with no profile to run setup.
         if: always()
@@ -62,7 +78,7 @@ jobs:
             --script res://tools/playtest.gd -- --tutorial \
             --out reports/tutorial 2>&1 | tee reports/tutorial.log
           grep -E 'tutorial shots=' reports/tutorial.log
-          ! grep -E 'MISCLICK|FAN MISMATCH|NO BUTTON|RESUME WRONG|SCRIPT ERROR|COMMONS FILE MISMATCH' reports/tutorial.log
+          ! grep -E '^MISS |MISCLICK|FAN MISMATCH|NO BUTTON|RESUME WRONG|SCRIPT ERROR|COMMONS FILE MISMATCH' reports/tutorial.log
       - name: Screens
         if: always()
         env:
@@ -71,6 +87,15 @@ jobs:
           xvfb-run -a -s "-screen 0 1920x1080x24" \
             godot --path . --rendering-driver opengl3 --resolution 1920x1080 \
             --script res://tools/demo_screenshots.gd -- --out reports/shots
+      - name: Screens at the largest text size
+        if: always()
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            godot --path . --rendering-driver opengl3 --resolution 1920x1080 \
+            --script res://tools/demo_screenshots.gd -- --text-size 2 \
+            --out reports/shots_largest
       - name: Texture budget
         if: always()
         env:
@@ -103,9 +128,12 @@ jobs:
           path: |
             reports/playtest
             reports/shots
+            reports/shots_largest
             reports/board_states
             reports/card_faces
             reports/playtest.log
+            reports/playtest_access
+            reports/playtest_access.log
             reports/tutorial
             reports/tutorial.log
             reports/texture_budget.log

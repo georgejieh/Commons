@@ -1,22 +1,23 @@
 extends GdUnitTestSuite
-## Generations (ADR 0028, P4.17): the village's drift is the same for the same profile,
+## Generations (ADR 0028): the village's drift is the same for the same profile,
 ## accumulates over the generations a step at a time within LOW..HIGH, shifts a voice's
 ## pitch no more than the limit, never changes the shared definitions, and is applied
 ## only to a full run, through the profile's once-only write at a run's start; the demo
 ## and the arrival drift nothing, youth never drift, and a schema 2 profile migrates
 ## with none.
 
-const DIR: String = "user://test_village_drift/"
-const PROFILE_PATH: String = DIR + "profile.json"
 const START_TIME: int = 1_763_200_000
 const VILLAGE: VillageBook = preload("res://data/villagers/village.tres")
 const GENERATIONS: int = 60
+
+static var _dir: String = TestFolder.of("test_village_drift")
+static var _profile_path: String = _dir + "profile.json"
 
 var _profile: SaveService
 
 
 func before_test() -> void:
-	_profile = Profile.service(PROFILE_PATH)
+	_profile = Profile.service(_profile_path)
 	_profile.delete()
 
 
@@ -76,12 +77,12 @@ func test_the_pitch_shift_is_clamped() -> void:
 
 
 func test_drift_never_changes_the_shared_definitions() -> void:
-	var before: Array = []
+	var was: Array = []
 	for family: FamilyDef in VILLAGE.families:
 		var levels: Array[int] = []
 		for trait_name: String in VillageDrift.TRAITS:
 			levels.append(int(family.personality.get(trait_name)))
-		before.append([levels, family.voice.pitch if family.voice != null else 0.0])
+		was.append([levels, family.voice.pitch if family.voice != null else 0.0])
 	var drift: VillageDrift = _through(40)
 	var state: RunState = RunState.new(3)
 	state.drift = drift
@@ -98,7 +99,7 @@ func test_drift_never_changes_the_shared_definitions() -> void:
 		for trait_name: String in VillageDrift.TRAITS:
 			levels.append(int(family.personality.get(trait_name)))
 		var pitch: float = family.voice.pitch if family.voice != null else 0.0
-		assert_array([levels, pitch]).is_equal(before[index])
+		assert_array([levels, pitch]).is_equal(was[index])
 
 
 func test_a_seated_family_plays_and_speaks_as_it_drifted() -> void:
@@ -118,8 +119,7 @@ func test_a_seated_family_plays_and_speaks_as_it_drifted() -> void:
 		state.table = ["player", entry.family_id, entry.family_id]
 		var voice: VoiceProfile = RunPeople.seat_voice(state, 1)
 		if voice != null:
-			var pitch: float = family.voice.pitch * drift.pitch_factor(family.id)
-			assert_float(voice.pitch).is_equal_approx(pitch, 1e-6)
+			assert_float(voice.pitch).is_equal(family.voice.pitch)
 			var factor: float = drift.pitch_factor(family.id)
 			assert_float(voice.playback_pitch).is_equal_approx(factor, 1e-9)
 			var plan: VoicePlan = VoiceScript.plan("Go on.", "", voice)
@@ -168,7 +168,7 @@ func test_a_schema_2_profile_migrates_with_no_drift() -> void:
 	old.erase("drift")
 	old["generation"] = 4
 	old["surname"] = "Yuan"
-	SaveService.new(PROFILE_PATH, {}, 2).save(old)
+	SaveService.new(_profile_path, {}, 2).save(old)
 	var data: ProfileData = Profile.read(_profile)
 	assert_int(data.generation).is_equal(4)
 	assert_str(data.surname).is_equal("Yuan")

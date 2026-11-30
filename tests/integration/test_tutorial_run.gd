@@ -1,27 +1,27 @@
 extends GdUnitTestSuite
-## The arrival played whole with its authored inputs (ADR 0026, P4.15): through the run
+## The arrival played whole with its authored inputs (ADR 0026): through the run
 ## controller and the director, every step takes exactly its one action and refuses a
 ## wrong one, no scripted villager move is refused, the player goes out first as a
 ## peasant and then as landlord, Famine and Denunciation each change once, and both
 ## purchases happen. A tutorial run writes no save and no profile.
 
-const SAVE_PATH: String = "user://test_tutorial_run/run.json"
+static var _save_path: String = TestFolder.of("test_tutorial_run") + "run.json"
 
 var _controller: RunController
 var _director: TutorialDirector
 ## The screen the test stands on, as the app would show it.
-var _screen: String = "table"
+var _screen: String = ScreenId.TABLE
 
 
 func before_test() -> void:
-	Saves.use_run_path(SAVE_PATH)
+	Saves.use_run_path(_save_path)
 	Saves.run_service().delete()
 	Saves.profile_service().delete()
 	_controller = auto_free(RunController.new())
 	add_child(_controller)
 	assert_bool(_controller.start(RunStarter.tutorial())).is_true()
 	_director = TutorialDirector.new()
-	_screen = "table"
+	_screen = ScreenId.TABLE
 
 
 func after_test() -> void:
@@ -30,19 +30,19 @@ func after_test() -> void:
 
 
 func _loop() -> RunLoop:
-	return _controller.get("_loop")
+	return _controller.run_loop()
 
 
 ## Reports the screen the run now shows, as a settled screen would.
 func _report() -> void:
 	match _controller.awaiting():
 		RunController.AWAIT_SET_OVER:
-			_screen = "set_summary"
+			_screen = ScreenId.SET_SUMMARY
 		RunController.AWAIT_STORE:
-			if _screen != "black_market":
-				_screen = "store"
+			if _screen != ScreenId.BLACK_MARKET:
+				_screen = ScreenId.STORE
 		_:
-			_screen = "table"
+			_screen = ScreenId.TABLE
 	_director.ready(_screen, _controller.awaiting())
 
 
@@ -121,24 +121,23 @@ func _play_through() -> Array[RunEvent]:
 	_controller.event_emitted.connect(func(event: RunEvent) -> void: events.append(event))
 	_report()
 	var guard: int = 0
-	while not _director.is_done() and guard < 100:
+	while _director.phase() != TutorialDirector.Phase.DONE and guard < 100:
 		guard += 1
 		var step: TutorialStep = _director.step()
 		assert_int(_director.phase()).override_failure_message("step %s" % step.id).is_equal(
 			TutorialDirector.Phase.PROMPT
 		)
 		var wrong: Array = _wrong(step)
-		var before: int = _controller.awaiting()
+		var was: int = _controller.awaiting()
 		assert_bool(_director.attempt(wrong[0], wrong[1])).is_false()
-		assert_int(_controller.awaiting()).is_equal(before)
+		assert_int(_controller.awaiting()).is_equal(was)
 		if not step.via.is_empty():
 			assert_bool(_director.attempt(step.via)).is_true()
-			_screen = "black_market"
+			_screen = ScreenId.BLACK_MARKET
 			_report()
 		assert_bool(_director.attempt(_action_name(step), _detail(step))).is_true()
 		_act(step)
 		_director.note(step.until)
-		_director.preview_done()
 		_director.release()
 		_report()
 	return events
@@ -146,7 +145,7 @@ func _play_through() -> Array[RunEvent]:
 
 func test_the_arrival_plays_through_with_its_authored_inputs() -> void:
 	var events: Array[RunEvent] = _play_through()
-	assert_bool(_director.is_done()).is_true()
+	assert_int(_director.phase()).is_equal(TutorialDirector.Phase.DONE)
 	assert_int(_director.index()).is_equal(20)
 	assert_int(_loop().refused_bot_actions).is_equal(0)
 	assert_int(_loop().tutorial.faults).is_equal(0)
@@ -191,10 +190,13 @@ func test_a_wrong_scripted_move_is_a_fault_and_falls_back_to_a_legal_one() -> vo
 	villager.on_fault = func() -> void: faults[0] += 1
 	villager.start(seat)
 	var none: Array[PublicPlay] = []
-	var cards: Array[CardInstance] = []
+	var no_kitty: Array[CardInstance] = []
+	var deck: Deck = Deck.new()
+	var cards: Array[CardInstance] = [deck.card(17), deck.card(18), deck.card(19)]
 	var sizes: PackedInt32Array = PackedInt32Array([17, 17, 20])
-	var leading: PublicView = PublicView.new(2, 2, sizes, none, cards, null, PackedInt32Array())
-	var view: SeatView = SeatView.new(2, leading, PackedByteArray(), cards)
+	var leading: PublicView = PublicView.new(2, 2, sizes, none, no_kitty, null, PackedInt32Array())
+	var counts: PackedByteArray = CardSelection.printed_counts(cards)
+	var view: SeatView = SeatView.new(2, leading, counts, cards, deck.rank_counts())
 	var single: Pattern = Pattern.new(Pattern.Type.SINGLE, Ranks.SEVEN, 1, 1, PackedByteArray(), 4)
 	var legal: Array[Pattern] = [single]
 	var answer: BotPlay = villager.play(view, legal)
@@ -209,6 +211,6 @@ func test_a_wrong_scripted_move_is_a_fault_and_falls_back_to_a_legal_one() -> vo
 
 func test_a_fault_counts_as_a_refused_bot_action_in_the_run() -> void:
 	var loop: RunLoop = _loop()
-	var before: int = loop.refused_bot_actions
+	var was: int = loop.refused_bot_actions
 	loop.tutorial.on_fault.call()
-	assert_int(loop.refused_bot_actions).is_equal(before + 1)
+	assert_int(loop.refused_bot_actions).is_equal(was + 1)

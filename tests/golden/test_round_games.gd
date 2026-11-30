@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
 ## Games reproduce exact event logs. Seeded games play the largest legal move, or pass
 ## every third chance. Authored games cover compound plays and every finish.
-## Set UPDATE_GOLDEN=1 to rewrite the golden file after an intended change.
 
 const GOLDEN_PATH: String = "res://tests/golden/round_games.golden"
 const SEEDS: Array[int] = [101, 202, 303, 404, 505]
@@ -11,8 +10,7 @@ const PASS_EVERY: int = 3
 func _game_log(seed_value: int) -> PackedStringArray:
 	var streams: RandomStreams = RandomStreams.new(seed_value)
 	var cards: Array[CardInstance] = []
-	for deck_id: int in Deck.generate():
-		cards.append(CardInstance.from_deck_id(deck_id))
+	cards.append_array(Deck.new().cards())
 	var deal: DealResult = Dealer.deal(cards, streams.stream(RandomStreams.DEAL))
 	var landlord: int = seed_value % Seats.COUNT
 	var round_state: RoundState = RoundState.new(
@@ -44,7 +42,7 @@ func _largest(moves: Array[Pattern]) -> Pattern:
 
 
 ## Each play is cards, or "-" for a pass.
-func _authored_log(name: String, hands: Array[String], plays: Array[String]) -> PackedStringArray:
+func _authored_log(case: String, hands: Array[String], plays: Array[String]) -> PackedStringArray:
 	var rules: RuleSet = RuleSet.default_rules()
 	var deal: DealResult = RoundScript.stacked_deal(hands, "")
 	var round_state: RoundState = RoundState.new(
@@ -56,7 +54,7 @@ func _authored_log(name: String, hands: Array[String], plays: Array[String]) -> 
 			action = RoundScript.play(round_state, play)
 		assert_int(round_state.apply(action)).is_equal(RoundState.Reason.OK)
 	assert_bool(round_state.is_over()).is_true()
-	var lines: PackedStringArray = ["game " + name]
+	var lines: PackedStringArray = ["game " + case]
 	for event: RoundEvent in round_state.events():
 		lines.append(event.describe())
 	return lines
@@ -91,9 +89,4 @@ func test_games_are_repeatable() -> void:
 
 func test_games_match_the_golden_file() -> void:
 	var text: String = _all_games()
-	if OS.get_environment("UPDATE_GOLDEN") == "1":
-		var file: FileAccess = FileAccess.open(GOLDEN_PATH, FileAccess.WRITE)
-		file.store_string(text)
-		file.close()
-	var golden: String = FileAccess.get_file_as_string(GOLDEN_PATH)
-	assert_str(golden.replace("\r", "")).is_equal(text)
+	assert_str(GoldenFile.text(GOLDEN_PATH, text)).is_equal(text)

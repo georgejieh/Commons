@@ -2,11 +2,12 @@ class_name BalancePrivate
 extends BalanceStrategy
 ## The player who takes everything (ADR 0027): calls and grabs whenever the Hard bot
 ## would call, claims the most the panel allows, issues a Directive a visit and buys
-## nothing else from the state store, buys everything it can at the black market, uses
-## every Campaign and swaps its plot in.
+## nothing else from the state store, buys everything it can at the black market (its
+## desk's stamp after a Cadre), uses every Campaign and swaps its plot in.
 
-const MARKET_ORDER: Array[int] = [
+const MARKET_ORDER: Array[BalanceOffer.Kind] = [
 	BalanceOffer.Kind.CADRE,
+	BalanceOffer.Kind.MARK,
 	BalanceOffer.Kind.PARCEL,
 	BalanceOffer.Kind.PLOT_CARD,
 	BalanceOffer.Kind.UPGRADE,
@@ -29,7 +30,7 @@ func purchase(visit: BalanceVisit) -> BalanceOffer:
 	var directive: BalanceOffer = directive_purchase(visit, visit.coupons)
 	if directive != null:
 		return directive
-	for kind: int in MARKET_ORDER:
+	for kind: BalanceOffer.Kind in MARKET_ORDER:
 		var offer: BalanceOffer = BalanceOffer.dearest(visit.market, kind, visit.coupons)
 		if offer != null:
 			return offer

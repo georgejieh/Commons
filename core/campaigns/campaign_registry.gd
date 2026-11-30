@@ -3,6 +3,7 @@ extends RefCounted
 ## Maps Campaign IDs to effect scripts. Definitions stay data; behaviour stays here.
 
 
+## True when a Campaign ID has an effect script; a definition without one is a data error.
 static func has_effect(campaign_id: String) -> bool:
 	return _build(campaign_id) != null
 
@@ -17,9 +18,15 @@ static func create(definition: CampaignDef) -> CampaignEffect:
 static func _build(campaign_id: String) -> CampaignEffect:
 	match campaign_id:
 		"model_harvest":
-			return MarkCardsEffect.new(true)
+			return MarkCardsEffect.new(CardInstance.MODEL)
+		"autumn_gleaning":
+			return MarkCardsEffect.new(CardInstance.SHEAF)
+		"emulation_contest":
+			return MarkCardsEffect.new(CardInstance.PENNANT)
+		"surplus_sale":
+			return MarkCardsEffect.new(CardInstance.SURPLUS)
 		"registration_drive":
-			return MarkCardsEffect.new(false)
+			return MarkCardsEffect.new(CardInstance.NO_ID)
 		"mutual_aid":
 			return MutualAidEffect.new()
 		"overfulfillment":

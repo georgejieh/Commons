@@ -8,8 +8,11 @@ extends RefCounted
 ## each kind plays with, so Continue rebuilds exactly the kind that was saved. The
 ## arrival (ADR 0026) plays its script's one Quota and is never saved.
 
+## The full run's numbers: starting coupons, Sets and seats.
 const FULL_RUN: FullRunParams = preload("res://data/run/full_run.tres")
+## The demo's numbers: starting coupons, Sets and seats.
 const DEMO_RUN: DemoParams = preload("res://data/run/demo.tres")
+## Every household a full run may begin as.
 const HOUSEHOLDS: HouseholdPool = preload("res://data/run/households/households.tres")
 
 
@@ -31,18 +34,18 @@ static func state(request: RunRequest, profile: SaveService = null) -> RunState:
 	if start == 0:
 		start = int(Time.get_unix_time_from_system())
 	opening.identity.id = RunIdentity.make_id(request.seed_value, start)
-	opening.identity.kind = request.kind as RunIdentity.Kind
+	opening.identity.kind = request.kind
 	opening.identity.household = request.household
 	opening.identity.stake = request.stake
 	if request.all_open:
 		opening.identity.finished_runs = data.finished_runs
 	opening.coupons = starting_coupons(request.kind)
-	var lineage: Dictionary = RunLineage.make(request.lineage_kind, request.lineage_values)
+	var lineage: Lineage = Lineage.new(request.lineage_kind, request.lineage_values)
 	if profile != null:
-		opening.memory = data.memory.carried(RunLoop.DEFAULT_MEMORY)
+		opening.memory = data.memory.carried(RunDefaults.MEMORY)
 		lineage = ProfileCommits.start_run(profile, opening)
 	if request.kind == RunRequest.FULL:
-		Roster.start(opening, RunLoop.DEFAULT_VILLAGE, unlocked_families(data))
+		Roster.start(opening, RunDefaults.VILLAGE, unlocked_families(data))
 	var generation: int = request.generation if profile == null else opening.identity.generation
 	_name(opening, request.kind, Surnames.or_fallback(surname), generation)
 	_open(opening, request, lineage)
@@ -51,11 +54,13 @@ static func state(request: RunRequest, profile: SaveService = null) -> RunState:
 
 ## A full run names the player and every family; the demo and the arrival name nobody
 ## new, and keep only the player's surname.
-static func _name(opening: RunState, kind: int, surname: String, generation: int) -> void:
+static func _name(
+	opening: RunState, kind: RunIdentity.Kind, surname: String, generation: int
+) -> void:
 	if kind != RunRequest.FULL:
 		opening.names.player_surname = surname
 		return
-	RunNames.start(opening, RunLoop.DEFAULT_VILLAGE, surname, generation, Surnames.texts())
+	RunNames.start(opening, RunDefaults.VILLAGE, surname, generation, Surnames.texts())
 
 
 ## True when the profile allows what the request asks: no household or one whose tier is
@@ -81,20 +86,14 @@ static func everything_open() -> ProfileData:
 
 ## The lineage first, so the heirloom goes into the plot before the household's cards,
 ## then the household, then the stake's starting meters (ADR 0025).
-static func _open(opening: RunState, request: RunRequest, lineage: Dictionary) -> void:
-	var run: RunParams = RunLoop.DEFAULT_PARAMS
-	RunLineage.apply(opening, str(lineage["kind"]), lineage["values"], run)
+static func _open(opening: RunState, request: RunRequest, lineage: Lineage) -> void:
+	var run: RunParams = RunDefaults.PARAMS
+	RunLineage.apply(opening, lineage.kind, lineage.values, run)
 	var chosen: HouseholdDef = HOUSEHOLDS.household(request.household)
 	if chosen != null:
-		RunOpening.household(opening, chosen, _cadre(chosen.cadre_id), run)
+		var cadre: ModifierDef = RunDefinitions.modifiers.get(chosen.cadre_id)
+		RunOpening.household(opening, chosen, cadre, run)
 	RunOpening.stake(opening, RunStakes.total(request.stake), run)
-
-
-static func _cadre(cadre_id: String) -> ModifierDef:
-	for definition: ModifierDef in RunLoop.all_cadres():
-		if definition.id == cadre_id:
-			return definition
-	return null
 
 
 ## The families the profile has unlocked beyond those every village starts with (ADR
@@ -104,7 +103,7 @@ static func _cadre(cadre_id: String) -> ModifierDef:
 static func unlocked_families(data: ProfileData) -> Array[String]:
 	var unlocked: Array[String] = []
 	var landlord: bool = data.landlord_endings > 0
-	for family: FamilyDef in RunLoop.DEFAULT_VILLAGE.families:
+	for family: FamilyDef in RunDefaults.VILLAGE.families:
 		match family.unlock:
 			FamilyDef.Unlock.RUNS:
 				if data.finished_runs >= family.unlock_runs:
@@ -115,7 +114,8 @@ static func unlocked_families(data: ProfileData) -> Array[String]:
 	return unlocked
 
 
-static func starting_coupons(kind: int) -> int:
+## The coupons a run of this kind begins with.
+static func starting_coupons(kind: RunIdentity.Kind) -> int:
 	match kind:
 		RunRequest.FULL:
 			return FULL_RUN.starting_coupons
@@ -126,7 +126,7 @@ static func starting_coupons(kind: int) -> int:
 
 ## The Sets a kind of run plays: the full run's eight Years, the demo's one, or the
 ## arrival's one Quota.
-static func sets(kind: int) -> SetConfig:
+static func sets(kind: RunIdentity.Kind) -> SetConfig:
 	match kind:
 		RunRequest.FULL:
 			return SetConfig.new(FULL_RUN.sets)
@@ -144,7 +144,7 @@ static func tutorial() -> RunRequest:
 
 ## One config per seat. A full run seats its roster each Set, which replaces the
 ## villagers' configs; the demo plays its two fixed villagers by its tiers.
-static func configs(_kind: int) -> Array[BotConfig]:
+static func configs() -> Array[BotConfig]:
 	var configs_out: Array[BotConfig] = []
 	for tier: int in DEMO_RUN.tiers:
 		configs_out.append(BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier as BotConfig.Tier))
@@ -153,7 +153,7 @@ static func configs(_kind: int) -> Array[BotConfig]:
 
 ## The kind of run a save holds, read from its checkpoint, or the demo's for a save that
 ## names none.
-static func saved_kind(data: Dictionary) -> int:
+static func saved_kind(data: Dictionary) -> RunIdentity.Kind:
 	var checkpoint: Variant = data.get("checkpoint")
 	if not checkpoint is Dictionary:
 		return RunRequest.DEMO

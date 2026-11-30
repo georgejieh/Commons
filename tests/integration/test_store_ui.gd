@@ -3,17 +3,13 @@ extends GdUnitTestSuite
 ## after leaving to the title and pressing Continue.
 
 const SEED: int = 4242
-const SAVE_PATH: String = "user://test_store_ui/run.json"
 
-var _app: DemoApp
+var _app: App
 
 
 func before_test() -> void:
-	Saves.use_run_path(SAVE_PATH)
-	Saves.run_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 	_app.new_run(SEED)
 
 
@@ -33,12 +29,12 @@ func _to_store(resume_first: bool) -> void:
 
 
 func _buy_through_the_screen() -> String:
-	var store: StoreScreen = _app.show_screen("store", true)
+	var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
 	await await_idle_frame()
 	var bought: String = ""
-	for slot: int in _app.controller.store_stock().size():
-		if _app.controller.can_buy(slot):
-			bought = _app.controller.store_stock()[slot]
+	for slot: int in _app.controller.store.store_stock().size():
+		if _app.controller.store.can_buy(slot):
+			bought = _app.controller.store.store_stock()[slot]
 			for button: Button in store.find_children("*", "Button", true, false):
 				if button.theme_type_variation == CommonsTheme.COUPON and not button.disabled:
 					button.pressed.emit()
@@ -66,3 +62,29 @@ func test_a_bought_cadre_survives_a_resume_before_the_store() -> void:
 	assert_array(_app.controller.state_copy().inventory.cadres).contains([bought])
 	assert_bool(_app.continue_run()).is_true()
 	assert_array(_app.controller.state_copy().inventory.cadres).contains([bought])
+
+
+## A Cadre bought and a Directive issued with the keyboard leave the focus on the page when
+## the counter is made again, so the keyboard and the pad can go on.
+func test_the_focus_stays_on_the_page_after_a_keyboard_purchase() -> void:
+	_to_store(false)
+	_app.controller.run_loop().state.coupons = 60
+	_app.controller.reseal_book()
+	var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
+	await await_idle_frame()
+	var tag: Button = store.cadres.row.get_child(0).find_children("*", "Button", true, false)[0]
+	for directive: bool in [false, true]:
+		if directive:
+			tag = store.directives.papers()[0].buy
+		var where: String = tag.text
+		var coupons: int = _app.controller.run.coupons()
+		tag.grab_focus()
+		await TestInput.tap_key(self, KEY_SPACE)
+		var settled: Callable = func() -> bool: return not store.is_issuing()
+		await TestWait.until(self, settled, "the purchase to play out")
+		assert_int(_app.controller.run.coupons()).override_failure_message(where).is_less(coupons)
+		(
+			assert_object(get_viewport().gui_get_focus_owner())
+			. override_failure_message(where)
+			. is_not_null()
+		)

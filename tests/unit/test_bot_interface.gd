@@ -62,21 +62,19 @@ func test_only_the_interface_is_used_outside_the_bots_folder() -> void:
 		for path: String in _script_files(folder):
 			if path.begins_with(BOT_FOLDER):
 				continue
-			var text: String = FileAccess.get_file_as_string(path)
-			for name: String in private_names:
+			var code: String = ScriptText.code_of(FileAccess.get_file_as_string(path))
+			for member: String in private_names:
+				# By whole name in code, so the Controls page (ADR 0035) and its comments do
+				# not read as the bots' Controls.
+				var named: RegEx = RegEx.create_from_string("\\b%s\\b" % member)
 				(
-					assert_bool(text.contains(name))
-					. override_failure_message("%s reaches %s" % [path, name])
-					. is_false()
+					assert_object(named.search(code))
+					. override_failure_message("%s reaches %s" % [path, member])
+					. is_null()
 				)
 
 
-func test_every_rationale_code_has_debug_text() -> void:
-	for code: int in BotRationale.Code.values():
-		assert_bool(BotRationaleText.TEXT.has(code)).is_true()
-
-
-func test_exports_leave_out_the_rationale_text() -> void:
+func test_exports_leave_out_the_tools() -> void:
 	var presets: ConfigFile = ConfigFile.new()
 	assert_int(presets.load(EXPORT_PRESETS)).is_equal(OK)
 	for section: String in presets.get_sections():

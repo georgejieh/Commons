@@ -15,15 +15,6 @@ const RICH: int = 1000
 const TRY_PERCENT: int = 35
 
 
-func _at_the_shops(seed_value: int) -> RunLoop:
-	var loop: RunLoop = RunLoop.new(RunState.new(seed_value), RunScript.bots(), SetConfig.new())
-	loop.start_set()
-	RunScript.new().play_until_set_over(loop)
-	loop.state.coupons = RICH
-	assert_int(loop.open_shop()).is_equal(RunLoop.Reason.OK)
-	return loop
-
-
 func _in_pool(pool: CampaignPool, campaign_id: String) -> bool:
 	for campaign: CampaignDef in pool.campaigns:
 		if campaign.id == campaign_id:
@@ -32,9 +23,9 @@ func _in_pool(pool: CampaignPool, campaign_id: String) -> bool:
 
 
 func test_the_pools_hold_adr_0021s_campaigns_by_tag() -> void:
-	# ADR 0021's five, ADR 0029's Model Worker and ADR 0032's two, all collective, and
-	# ADR 0021's three and ADR 0032's False Report, all private.
-	assert_int(STORE_POOL.campaigns.size()).is_equal(8)
+	# ADR 0021's five, ADR 0029's Model Worker, ADR 0032's two and ADR 0041's three, all
+	# collective, and ADR 0021's three and ADR 0032's False Report, all private.
+	assert_int(STORE_POOL.campaigns.size()).is_equal(11)
 	assert_int(MARKET_POOL.campaigns.size()).is_equal(4)
 	for campaign: CampaignDef in STORE_POOL.campaigns:
 		assert_int(campaign.tag).is_equal(ModifierDef.Tag.COLLECTIVE)
@@ -49,27 +40,31 @@ func test_the_pools_hold_adr_0021s_campaigns_by_tag() -> void:
 func test_each_shop_offers_its_campaign_the_same_for_the_same_seed() -> void:
 	var seen: Dictionary[String, bool] = {}
 	for seed_value: int in SEEDS:
-		var first: RunLoop = _at_the_shops(seed_value)
-		var second: RunLoop = _at_the_shops(seed_value)
-		var store: Array[String] = first.shop.campaigns.stock()
+		var first: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
+		var second: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
+		var store: Array[String] = first.visit.shop.campaigns.stock()
 		assert_int(store.size()).is_equal(STORE.campaign_offers)
 		assert_bool(_in_pool(STORE_POOL, store[0])).is_true()
-		assert_bool(_in_pool(MARKET_POOL, first.market.campaigns.stock()[0])).is_true()
-		assert_array(store).is_equal(second.shop.campaigns.stock())
-		assert_array(first.market.campaigns.stock()).is_equal(second.market.campaigns.stock())
+		assert_bool(_in_pool(MARKET_POOL, first.visit.market.campaigns.stock()[0])).is_true()
+		assert_array(store).is_equal(second.visit.shop.campaigns.stock())
+		assert_array(first.visit.market.campaigns.stock()).is_equal(
+			second.visit.market.campaigns.stock()
+		)
 		# A reroll redraws, as repeatably.
 		assert_int(first.player_reroll()).is_equal(RunLoop.Reason.OK)
 		assert_int(second.player_reroll()).is_equal(RunLoop.Reason.OK)
-		assert_array(first.shop.campaigns.stock()).is_equal(second.shop.campaigns.stock())
-		seen["%s>%s" % [store[0], first.shop.campaigns.stock()[0]]] = true
+		assert_array(first.visit.shop.campaigns.stock()).is_equal(
+			second.visit.shop.campaigns.stock()
+		)
+		seen["%s>%s" % [store[0], first.visit.shop.campaigns.stock()[0]]] = true
 	assert_int(seen.size()).is_greater(4)
 
 
 func test_buying_fills_the_slots_and_a_third_is_refused() -> void:
-	var loop: RunLoop = _at_the_shops(5)
+	var loop: RunLoop = RunScript.at_the_shops(self, 5, RICH)
 	var coupons: int = loop.state.coupons
-	var price: int = loop.shop.campaigns.price(0)
-	var bought: String = loop.shop.campaigns.stock()[0]
+	var price: int = loop.visit.shop.campaigns.price(0)
+	var bought: String = loop.visit.shop.campaigns.stock()[0]
 	assert_int(loop.player_campaign_buy(0)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.state.coupons).is_equal(coupons - price)
 	assert_array(loop.state.inventory.consumables).is_equal([bought])
@@ -79,19 +74,19 @@ func test_buying_fills_the_slots_and_a_third_is_refused() -> void:
 	assert_int(loop.state.resentment).is_greater(resentment)
 	assert_int(loop.state.inventory.consumables.size()).is_equal(STORE.campaign_slots)
 	assert_int(loop.player_reroll()).is_equal(RunLoop.Reason.OK)
-	assert_int(loop.shop.campaigns.check(0)).is_equal(RunShop.Reason.CAMPAIGNS_FULL)
-	var before: Dictionary = loop.state.to_dict()
+	assert_int(loop.visit.shop.campaigns.check(0)).is_equal(RunShop.Reason.CAMPAIGNS_FULL)
+	var was: Dictionary = loop.state.to_dict()
 	assert_int(loop.player_campaign_buy(0)).is_equal(RunLoop.Reason.ILLEGAL)
-	assert_dict(loop.state.to_dict()).is_equal(before)
+	assert_dict(loop.state.to_dict()).is_equal(was)
 
 
 func test_the_market_charges_its_percent_rounded_up() -> void:
-	var loop: RunLoop = _at_the_shops(9)
-	var offered: String = loop.market.campaigns.stock()[0]
-	var cost: int = loop.campaigns.definition(offered).cost
+	var loop: RunLoop = RunScript.at_the_shops(self, 9, RICH)
+	var offered: String = loop.visit.market.campaigns.stock()[0]
+	var cost: int = RunDefinitions.campaigns[offered].cost
 	assert_int(MARKET.price_percent).is_greater(100)
 	var dear: int = ceili(cost * MARKET.price_percent / 100.0)
-	assert_int(loop.market.campaigns.price(0)).is_equal(dear)
+	assert_int(loop.visit.market.campaigns.price(0)).is_equal(dear)
 
 
 ## Plays the player's seat, sometimes trying a held Campaign on random cards first. Every
@@ -121,8 +116,8 @@ func _try_campaign(loop: RunLoop, stream: RandomStream) -> bool:
 		return false
 	var slot: int = stream.next_int(0, held.size() - 1)
 	var cards: Vector2i = Vector2i(
-		loop.campaigns.definition(held[slot]).min_cards,
-		loop.campaigns.definition(held[slot]).max_cards
+		RunDefinitions.campaigns[held[slot]].min_cards,
+		RunDefinitions.campaigns[held[slot]].max_cards
 	)
 	var hand: Array[CardInstance] = loop.player_cards()
 	var ids: Array[int] = []

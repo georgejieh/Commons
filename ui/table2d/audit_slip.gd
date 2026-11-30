@@ -5,11 +5,11 @@ extends PanelContainer
 ## rolls the same die each round, so every claim waits on the dice, whether or not it
 ## was a lie.
 
+## The slip's width in pixels.
 const WIDTH: float = 520.0
+## The side of the square seal that stamps each claim's verdict, in pixels.
 const SEAL: float = 34.0
-const CLEAR: Color = Color("8a745c")
-const HONEST: Color = Color("3f6338")
-const CAUGHT: Color = Color("9e1b16")
+## How many claims the slip holds; a third claim clears it.
 const ROWS: int = 2
 
 ## Where the slip's middle sits.
@@ -33,14 +33,14 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 10)
 	box.add_child(ScreenKit.styled(tr("audit.title"), CommonsTheme.TITLE))
 	for _index: int in ROWS:
-		var claim: Label = ScreenKit.label("", 24)
-		claim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var paid: Label = ScreenKit.label("", 26, HONEST)
+		var claim_line: Label = ScreenKit.label("", 24)
+		claim_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var paid: Label = ScreenKit.label("", 26, ScreenKit.COUPON)
 		# A wrapping label in a row shrinks to one letter a line.
-		claim.autowrap_mode = TextServer.AUTOWRAP_OFF
+		claim_line.autowrap_mode = TextServer.AUTOWRAP_OFF
 		paid.autowrap_mode = TextServer.AUTOWRAP_OFF
 		var top: HBoxContainer = HBoxContainer.new()
-		top.add_child(claim)
+		top.add_child(claim_line)
 		top.add_child(paid)
 		var seal: Panel = Panel.new()
 		seal.custom_minimum_size = Vector2(SEAL, SEAL)
@@ -54,7 +54,7 @@ func _ready() -> void:
 		bottom.add_child(result)
 		box.add_child(top)
 		box.add_child(bottom)
-		_claims.append(claim)
+		_claims.append(claim_line)
 		_paid.append(paid)
 		_seals.append(seal)
 		_results.append(result)
@@ -62,6 +62,7 @@ func _ready() -> void:
 	visible = false
 
 
+## Gives the names to print against each seat's claim, by seat.
 func setup(names: Dictionary[int, String]) -> void:
 	_names = names
 
@@ -96,32 +97,32 @@ func claim_count() -> int:
 
 
 ## A seat's die missed the audit faces: its row says so quietly, before it is paid.
-func unchecked(seat: int) -> void:
+func mark_unchecked(seat: int) -> void:
 	var row: int = _seats.find(seat)
 	if row < 0 or _verdicts.has(seat):
 		return
 	_results[row].text = tr("audit.clear")
-	_results[row].add_theme_color_override("font_color", CLEAR)
-	_tint(row, CLEAR)
+	_results[row].add_theme_color_override("font_color", ScreenKit.QUIET)
+	_tint(row, ScreenKit.QUIET)
 
 
 ## A seat's claim was checked: lied is whether it was above the fair share.
-func audited(seat: int, lied: bool) -> void:
+func set_verdict(seat: int, lied: bool) -> void:
 	_verdicts[seat] = "audit.caught" if lied else "audit.honest"
 
 
 ## A seat was paid: its seal lands on the verdict, and the payment is written in.
-func paid(seat: int, amount: int) -> void:
+func pay(seat: int, amount: int) -> void:
 	var row: int = _seats.find(seat)
 	if row < 0:
 		return
 	var key: String = _verdicts.get(seat, "audit.clear")
 	_results[row].text = tr(key)
-	var color: Color = CLEAR
+	var color: Color = ScreenKit.QUIET
 	if key == "audit.caught":
-		color = CAUGHT
+		color = ScreenKit.SEAL
 	elif key == "audit.honest":
-		color = HONEST
+		color = ScreenKit.COUPON
 	_tint(row, color)
 	_results[row].add_theme_color_override("font_color", color)
 	_paid[row].text = tr("audit.paid").format({"amount": Strings.score(amount)})
@@ -129,6 +130,7 @@ func paid(seat: int, amount: int) -> void:
 	UiMotion.pulse(_paid[row])
 
 
+## Empties both rows and forgets the claims, ready for the next audit.
 func clear() -> void:
 	for row: int in ROWS:
 		_claims[row].text = ""

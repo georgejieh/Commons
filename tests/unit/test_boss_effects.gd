@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## P4.7: each official's twist, checked through the modifier stack the run uses.
+## Each official's twist, checked through the modifier stack the run uses.
 
 const REQUISITION: ModifierDef = preload("res://data/modifiers/bosses/requisition.tres")
 const GREAT_LEAP: ModifierDef = preload("res://data/modifiers/bosses/great_leap.tres")
@@ -41,8 +41,7 @@ func test_great_leap_adds_zeal_and_doubles_the_quota() -> void:
 
 func test_struggle_session_swaps_the_highest_card_into_the_kitty() -> void:
 	var cards: Array[CardInstance] = []
-	for deck_id: int in Deck.generate():
-		cards.append(CardInstance.from_deck_id(deck_id))
+	cards.append_array(Deck.new().cards())
 	var deal: DealResult = Dealer.deal(cards, RandomStream.new(7))
 	var highest: int = 0
 	for card: CardInstance in deal.hands[0].cards():
@@ -50,7 +49,7 @@ func test_struggle_session_swaps_the_highest_card_into_the_kitty() -> void:
 	var lowest: int = 99
 	for card: CardInstance in deal.kitty:
 		lowest = mini(lowest, card.base_rank())
-	_stack(STRUGGLE).run_on_deal(DealContext.new(Seats.NONE, deal))
+	_stack(STRUGGLE).run_on_deal(DealContext.new(Seats.NONE, deal, RandomStream.new(7)))
 	var after_high: int = 0
 	var total: int = deal.kitty.size()
 	for hand: Hand in deal.hands:
@@ -78,25 +77,24 @@ func test_struggle_session_swaps_the_highest_card_into_the_kitty() -> void:
 
 func test_landlords_ledger_doubles_the_kitty_as_a_later_deal_hook_left_it() -> void:
 	var cards: Array[CardInstance] = []
-	for deck_id: int in Deck.generate():
-		cards.append(CardInstance.from_deck_id(deck_id))
+	cards.append_array(Deck.new().cards())
 	var deal: DealResult = Dealer.deal(cards, RandomStream.new(7))
 	var ledger: LandlordsLedgerEffect = LandlordsLedgerEffect.new()
 	ledger.holder_seat = 0
-	ledger.on_deal(DealContext.new(Seats.NONE, deal))
+	ledger.on_deal(DealContext.new(Seats.NONE, deal, RandomStream.new(7)))
 	# Struggle Session runs after the Cadre and trades a card into the kitty.
-	var before: Array[int] = []
+	var was: Array[int] = []
 	for card: CardInstance in deal.kitty:
-		before.append(card.id())
-	_stack(STRUGGLE).run_on_deal(DealContext.new(Seats.NONE, deal))
+		was.append(card.id())
+	_stack(STRUGGLE).run_on_deal(DealContext.new(Seats.NONE, deal, RandomStream.new(7)))
 	var entered: CardInstance = null
 	for card: CardInstance in deal.kitty:
-		if not before.has(card.id()):
+		if not was.has(card.id()):
 			entered = card
 	assert_object(entered).is_not_null()
 	var left: CardInstance = null
 	for card: CardInstance in deal.hands[0].cards():
-		if before.has(card.id()):
+		if was.has(card.id()):
 			left = card
 	assert_object(left).is_not_null()
 	var in_kitty: CardContext = CardContext.new(0, true, entered, 10.0)

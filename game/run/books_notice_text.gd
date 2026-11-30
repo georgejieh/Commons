@@ -6,12 +6,18 @@ extends RefCounted
 ## file. A figure that is dark never has its true value printed: its line gives only the
 ## value reported. A broken seal, with nothing corrected, has its own short text.
 
+## The string key of a figure's name, filled with the figure's name.
 const NAME: String = "notice.name.%s"
 
+## The small line above the notice's heading.
 var eyebrow: String = ""
+## The notice's heading; a broken seal with nothing corrected has its own.
 var title: String = ""
+## The state's congratulation under the heading, or the broken seal's short text.
 var body: String = ""
+## One plain line for each figure corrected, then a line for any rise in the Norm or the prices.
 var lines: PackedStringArray = []
+## The line saying a note went into the household's file.
 var filed: String = ""
 
 
@@ -19,32 +25,36 @@ var filed: String = ""
 ## figure dark before this correction keeps its true value unprinted too.
 static func of(correction: BooksCorrection, dark: Array[String]) -> BooksNoticeText:
 	var text: BooksNoticeText = BooksNoticeText.new()
-	text.eyebrow = _t("notice.eyebrow")
-	text.filed = _t("notice.filed")
+	text.eyebrow = TranslationServer.translate("notice.eyebrow")
+	text.filed = TranslationServer.translate("notice.filed")
 	if correction == null or correction.is_empty():
-		text.title = _t("notice.seal.title")
-		text.body = _t("notice.seal.body")
+		text.title = TranslationServer.translate("notice.seal.title")
+		text.body = TranslationServer.translate("notice.seal.body")
 		return text
-	text.title = _t("notice.title")
-	text.body = _t("notice.body")
+	text.title = TranslationServer.translate("notice.title")
+	text.body = TranslationServer.translate("notice.body")
 	for index: int in correction.figures.size():
 		var figure: String = correction.figures[index]
 		var reported: float = correction.reported[index]
 		if dark.has(figure) or correction.dark.has(figure):
-			var key: String = "notice.dark.norm" if figure == ShownFigures.NORM else "notice.dark"
+			var key: String = "notice.dark.norm" if figure == RunCorrections.NORM else "notice.dark"
 			var values: Dictionary = {"name": _name(figure), "reported": _value(figure, reported)}
-			text.lines.append(_t(key).format(values))
+			text.lines.append(TranslationServer.translate(key).format(values))
 			continue
 		var line: Dictionary = {
 			"name": _name(figure),
 			"recorded": _value(figure, correction.true_values[index]),
 			"entered": _value(figure, reported),
 		}
-		text.lines.append(_t("notice.figure").format(line))
+		text.lines.append(TranslationServer.translate("notice.figure").format(line))
 	if correction.norm_added > 0:
-		text.lines.append(_t("notice.norm").format({"percent": correction.norm_added}))
+		text.lines.append(
+			TranslationServer.translate("notice.norm").format({"percent": correction.norm_added})
+		)
 	if correction.price_added > 0:
-		text.lines.append(_t("notice.prices").format({"percent": correction.price_added}))
+		text.lines.append(
+			TranslationServer.translate("notice.prices").format({"percent": correction.price_added})
+		)
 	return text
 
 
@@ -57,15 +67,11 @@ func all_lines() -> PackedStringArray:
 
 
 static func _name(figure: String) -> String:
-	return _t(NAME % figure)
+	return TranslationServer.translate(NAME % figure)
 
 
 ## Progress as a score; every other figure is a whole number.
 static func _value(figure: String, value: float) -> String:
-	if figure == ShownFigures.PROGRESS:
+	if figure == RunCorrections.PROGRESS:
 		return Strings.score(value)
 	return str(roundi(value))
-
-
-static func _t(key: String) -> String:
-	return str(TranslationServer.translate(key))

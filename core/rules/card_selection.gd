@@ -20,13 +20,6 @@ static func pick(hand: Hand, pattern: Pattern) -> Array[CardInstance]:
 	return chosen
 
 
-## Validates a player's own selection through the classifier, as printed.
-static func classify_cards(
-	cards: Array[CardInstance], rules: RuleSet, rank_map: PackedByteArray
-) -> Classification:
-	return Classifier.classify(printed_counts(cards), rules, rank_map)
-
-
 ## Every legal reading of the cards, strongest first (Readings).
 static func readings(
 	cards: Array[CardInstance], rules: RuleSet, rank_map: PackedByteArray
@@ -34,6 +27,7 @@ static func readings(
 	return Readings.of(printed_counts(cards), rules, rank_map)
 
 
+## The count of each printed rank among the cards, as a hand would count them.
 static func printed_counts(cards: Array[CardInstance]) -> PackedByteArray:
 	var counts: PackedByteArray = PackedByteArray()
 	counts.resize(Ranks.COUNT)

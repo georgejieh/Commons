@@ -18,7 +18,9 @@ const EXPERT_SAMPLES: int = 4
 
 
 func _configs(seed_value: int) -> Array[BotConfig]:
-	var configs: Array[BotConfig] = [BotConfig.new(BotConfig.DEFAULT_WEIGHTS, TIERS[1])]
+	var configs: Array[BotConfig] = [
+		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM)
+	]
 	for seat: int in [1, 2]:
 		var tier: BotConfig.Tier = TIERS[(seed_value + seat * 3) % TIERS.size()]
 		var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS
@@ -81,7 +83,7 @@ func _try_campaign(loop: RunLoop, stream: RandomStream) -> bool:
 	if held.is_empty() or stream.next_int(0, 99) >= TRY_PERCENT:
 		return false
 	var slot: int = stream.next_int(0, held.size() - 1)
-	var definition: CampaignDef = loop.campaigns.definition(held[slot])
+	var definition: CampaignDef = RunDefinitions.campaigns[held[slot]]
 	var hand: Array[CardInstance] = loop.player_cards()
 	var ids: Array[int] = []
 	var count: int = mini(stream.next_int(definition.min_cards, definition.max_cards), hand.size())
@@ -90,11 +92,11 @@ func _try_campaign(loop: RunLoop, stream: RandomStream) -> bool:
 		if not ids.has(card_id):
 			ids.append(card_id)
 	var expected: int = loop.campaign_reason(slot, ids)
-	var before: int = loop.record.commands.size()
+	var was: int = loop.record.commands.size()
 	var reason: RunLoop.Reason = loop.player_campaign(slot, ids)
 	assert_bool(reason == RunLoop.Reason.OK).is_equal(expected == CampaignEffect.Reason.OK)
 	if reason != RunLoop.Reason.OK:
-		assert_int(loop.record.commands.size()).is_equal(before)
+		assert_int(loop.record.commands.size()).is_equal(was)
 	return reason == RunLoop.Reason.OK
 
 

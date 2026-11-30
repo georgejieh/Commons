@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The music follows the board (P3C.9): the cue comes from the Famine weight and the
+## The music follows the board: the cue comes from the Famine weight and the
 ## landlord seat, the dread layers thin stems by volume only, and a new cue waits for a
 ## bar line. Real music arrives from Suno; these tests use generated tones.
 
@@ -44,9 +44,9 @@ func test_a_waiting_cue_starts_when_playback_crosses_a_bar_even_between_frames()
 	assert_str(_music.pending_id()).is_equal("tone_famine")
 	var bar: float = village.bar_seconds()
 	# Frames either side of a bar line, neither within any tolerance of it.
-	_music.call("_check_bar", bar * 0.98)
+	_music.check_bar(bar * 0.98)
 	assert_str(_music.current_id()).is_equal("tone_village")
-	_music.call("_check_bar", bar * 1.02)
+	_music.check_bar(bar * 1.02)
 	assert_str(_music.current_id()).is_equal("tone_famine")
 	_remove(village)
 	_remove(famine)
@@ -59,8 +59,8 @@ func test_asking_for_the_playing_cue_cancels_a_waiting_change() -> void:
 	_music.request("tone_village")
 	_music.request("tone_landlord")
 	assert_str(_music.pending_id()).is_empty()
-	_music.call("_check_bar", 0.0)
-	_music.call("_check_bar", landlord.bar_seconds() * 1.5)
+	_music.check_bar(0.0)
+	_music.check_bar(landlord.bar_seconds() * 1.5)
 	assert_str(_music.current_id()).is_equal("tone_landlord")
 	_remove(village)
 	_remove(landlord)
@@ -74,11 +74,11 @@ func test_a_held_down_stem_stays_down_across_a_cue_change() -> void:
 	board.set_inputs(0, 100, false, 0)
 	board.settle()
 	_music.follow(board, CONFIG.layers, 1.0)
-	_music._process(SCORE.fade_seconds + 0.1)
+	_finish_fades()
 	assert_float(_music.stem_gain("melody")).is_equal(0.0)
 	_music.request("tone_famine")
-	_music.call("_check_bar", 0.0)
-	_music.call("_check_bar", village.bar_seconds() * 1.1)
+	_music.check_bar(0.0)
+	_music.check_bar(village.bar_seconds() * 1.1)
 	assert_str(_music.current_id()).is_equal("tone_famine")
 	assert_float(_music.stem_gain("melody")).is_equal(0.0)
 	assert_float(_music.stem_gain("harmony")).is_equal(1.0)
@@ -93,20 +93,20 @@ func test_famine_fades_its_stems_by_volume_and_they_return() -> void:
 	board.set_inputs(100, 0, false, 0)
 	board.settle()
 	_music.follow(board, CONFIG.layers, 1.0)
-	_music._process(SCORE.fade_seconds + 0.1)
+	_finish_fades()
 	assert_float(_music.stem_gain("percussion")).is_equal(0.0)
 	assert_float(_music.stem_gain("harmony")).is_equal(1.0)
 	board.set_inputs(0, 0, false, 0)
 	board.settle()
 	_music.follow(board, CONFIG.layers, 1.0)
-	_music._process(SCORE.fade_seconds + 0.1)
+	_finish_fades()
 	assert_float(_music.stem_gain("percussion")).is_equal(1.0)
 
 
 func test_stems_share_one_synchronized_stream_and_fade_by_volume() -> void:
 	var cue: MusicCue = _tone_cue("test_tones", ["melody", "percussion"])
 	_music.request("test_tones")
-	var player: AudioStreamPlayer = _music.get("_player")
+	var player: AudioStreamPlayer = _music.player
 	var mix: AudioStreamSynchronized = player.stream as AudioStreamSynchronized
 	assert_object(mix).is_not_null()
 	assert_int(mix.stream_count).is_equal(2)
@@ -114,12 +114,18 @@ func test_stems_share_one_synchronized_stream_and_fade_by_volume() -> void:
 	board.set_inputs(100, 0, false, 0)
 	board.settle()
 	_music.follow(board, CONFIG.layers, 1.0)
-	_music._process(SCORE.fade_seconds + 0.1)
+	_finish_fades()
 	# Faded, not removed: the stem keeps its place in the stream at silent volume.
 	assert_int(mix.stream_count).is_equal(2)
-	assert_float(mix.get_sync_stream_volume(1)).is_equal(MusicPlayer.SILENT_DB)
+	assert_float(mix.get_sync_stream_volume(1)).is_equal(AudioMixer.SILENT_DB)
 	assert_float(mix.get_sync_stream_volume(0)).is_equal_approx(0.0, 0.001)
 	_remove(cue)
+
+
+## Runs the stems' fades to their end.
+func _finish_fades() -> void:
+	# Stepped: one step as long as a whole fade, so the test waits on no frame of play.
+	_music._process(SCORE.fade_seconds + 0.1)
 
 
 func _tone(hertz: float) -> AudioStreamWAV:

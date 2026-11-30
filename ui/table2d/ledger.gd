@@ -1,22 +1,29 @@
 class_name Ledger
 extends VBoxContainer
 ## The round's work points, as a scoreboard: the landlord's running total, then the
-## Commons pool with each peasant's part of it, then the last few plays written out as
-## Grain × Rate × Zeal. Rows are made once and reused, so scoring a play instances nothing. A
-## seat's total counts up as its play is stamped in (P3B.6). At the stage past the last
+## Commons pool with each peasant's part of it, then the last few plays: who played what,
+## and under it Grain × Rate × Zeal = its score, on one line each so a score is never left
+## alone on a line. Rows are made once and reused, so scoring a play instances nothing. A
+## seat's total counts up as its play is stamped in. At the stage past the last
 ## the household's small ledger sits at its foot, with the run's true figures (ADR 0022).
 
+## How many of the round's last plays the ledger keeps a row for.
 const MAX_PLAYS: int = 5
-## A play's Grain × Rate × Zeal line is smaller than its heading, to fit on one line.
-const SUM_SIZE: int = 15
+## A play's Grain × Rate × Zeal line is set in the condensed face at the least size a
+## player must read, so the whole sum and its score fit one line of the ledger.
+const SUM_SIZE: int = 16
+## The condensed face a play's Grain × Rate × Zeal sum is set in.
+const SUM_FACE: String = "res://ui/theme/oswald_medium.tres"
+## The bold condensed face a play's score is set in.
+const SCORE_FACE: String = "res://ui/theme/oswald_bold.tres"
 ## Rows wrap inside the ledger's paper.
 const ROW_WIDTH: float = 270.0
-const INK: Color = Color("1e1a16")
-const SOFT: Color = Color("5a4a36")
 
 ## The household's small ledger, at the panel's foot at the stage past the last.
 var books: SmallLedger = SmallLedger.new()
 
+## The round's plays, a line each.
+var plays: KeywordText = KeywordText.new()
 var _pending_type: String = ""
 var _names: Dictionary[int, String] = {}
 var _totals: PackedFloat64Array = PackedFloat64Array()
@@ -28,7 +35,6 @@ var _commons_head: HBoxContainer = HBoxContainer.new()
 var _pool: Label = Label.new()
 var _rule: HSeparator = HSeparator.new()
 var _plays_head: Label = Label.new()
-var _plays: KeywordText = KeywordText.new()
 var _texts: PackedStringArray = []
 var _counting: Tween = null
 ## The room that keeps the household's small ledger at the panel's foot.
@@ -40,9 +46,9 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(ROW_WIDTH, 0)
 	var title: Label = Label.new()
 	title.text = tr("ledger.title")
-	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_font_size_override("font_size", TextSize.px(26))
 	title.add_theme_font_override("font", ScreenKit.TYPEWRITER_BOLD)
-	title.add_theme_color_override("font_color", INK)
+	title.add_theme_color_override("font_color", ScreenKit.INK)
 	add_child(title)
 	_as_head(_landlord_head, "ledger.landlord")
 	_as_head(_plays_head, "ledger.plays")
@@ -56,6 +62,20 @@ func _ready() -> void:
 	_commons_head.add_child(commons)
 	_commons_head.add_child(_pool)
 	add_child(_commons_head)
+	_add_rows()
+	add_child(_rule)
+	add_child(_plays_head)
+	_add_plays()
+	_foot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_foot.visible = false
+	add_child(_foot)
+	add_child(books)
+	start_round(Seats.NONE)
+
+
+## One row per seat: who, and the seat's total for the round.
+func _add_rows() -> void:
 	_totals.resize(Seats.COUNT)
 	for seat: int in Seats.COUNT:
 		var row: HBoxContainer = HBoxContainer.new()
@@ -69,29 +89,25 @@ func _ready() -> void:
 		add_child(row)
 		_rows.append(row)
 		_amounts.append(amount)
-	add_child(_rule)
-	add_child(_plays_head)
-	_plays.bbcode_enabled = true
-	_plays.fit_content = true
-	_plays.scroll_active = false
-	_plays.custom_minimum_size = Vector2(ROW_WIDTH, 0)
-	_plays.add_theme_font_override("normal_font", ScreenKit.TYPEWRITER)
-	_plays.add_theme_font_override("bold_font", ScreenKit.TYPEWRITER_BOLD)
-	_plays.add_theme_font_size_override("normal_font_size", 18)
-	_plays.add_theme_font_size_override("bold_font_size", 18)
-	_plays.add_theme_color_override("default_color", INK)
-	add_child(_plays)
-	_foot.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_foot.visible = false
-	add_child(_foot)
-	add_child(books)
-	start_round(Seats.NONE)
+
+
+## The round's plays, newest last, in typewriter.
+func _add_plays() -> void:
+	plays.bbcode_enabled = true
+	plays.fit_content = true
+	plays.scroll_active = false
+	plays.custom_minimum_size = Vector2(ROW_WIDTH, 0)
+	plays.add_theme_font_override("normal_font", ScreenKit.TYPEWRITER)
+	plays.add_theme_font_override("bold_font", ScreenKit.TYPEWRITER_BOLD)
+	plays.add_theme_font_size_override("normal_font_size", TextSize.px(18))
+	plays.add_theme_font_size_override("bold_font_size", TextSize.px(18))
+	plays.add_theme_color_override("default_color", ScreenKit.INK)
+	add_child(plays)
 
 
 ## The small ledger's figures from a copy of the run, shown only at the stage past the
 ## last.
-func show_books(state: RunState, target: float) -> void:
+func show_books(state: RunView, target: float) -> void:
 	books.show_table(state, target)
 	_foot.visible = books.visible
 
@@ -140,7 +156,7 @@ func add_play(
 	var before: float = _totals[seat]
 	_totals[seat] += total
 	var head: String = tr("ledger.play").format(
-		{"who": _names.get(seat, ""), "type": _pending_type, "total": Strings.score(total)}
+		{"who": _names.get(seat, ""), "type": _pending_type}
 	)
 	var sum: String = (
 		tr("ledger.sum")
@@ -155,8 +171,11 @@ func add_play(
 	var percent: int = ScoreTally.scale_percent(grain, rate, zeal, total)
 	if percent != ScoreTally.WHOLE:
 		sum += " " + tr("ledger.scaled").format({"percent": percent})
-	var line: String = "[font_size=%d]%s[/font_size]" % [SUM_SIZE, Keywords.mark(sum)]
-	_texts.append("[b]%s[/b]\n%s" % [head.replace("[", "[lb]"), line])
+	var score: String = tr("ledger.equals").format({"total": Strings.score(total)})
+	var faces: Array[String] = [SUM_FACE, Keywords.mark(sum), SCORE_FACE, score]
+	var faced: String = "[font=%s]%s [/font][font=%s]%s[/font]" % faces
+	var line: String = "[font_size=%d]%s[/font_size]" % [TextSize.px(SUM_SIZE), faced]
+	_texts.append("[b]%s[/b]\n%s" % [Keywords.escape(head), line])
 	if _texts.size() > MAX_PLAYS:
 		_texts.remove_at(0)
 	_show()
@@ -177,12 +196,19 @@ func add_play(
 	)
 
 
+## The table hurried the scored play this total waits on: it arrives speed times sooner.
+func hurry(speed: float) -> void:
+	if _counting != null and _counting.is_valid():
+		_counting.set_speed_scale(speed)
+
+
 ## The seat's total once the round's end multipliers are in.
 func set_final(seat: int, total: float) -> void:
 	_totals[seat] = total
 	_show()
 
 
+## Empties the rows and the totals for a new round.
 func clear_rows() -> void:
 	start_round(Seats.NONE)
 
@@ -192,6 +218,7 @@ func row_texts() -> PackedStringArray:
 	return _texts
 
 
+## The work points a seat has scored this round, for tests.
 func total_of(seat: int) -> float:
 	return _totals[seat]
 
@@ -218,27 +245,26 @@ func is_counting() -> bool:
 
 func _show() -> void:
 	# A count still rolling would write over a total that has since changed.
-	if _counting != null and _counting.is_valid():
-		_counting.kill()
+	UiMotion.end(_counting)
 	_counting = null
 	for seat: int in _amounts.size():
 		_amounts[seat].text = Strings.score(_totals[seat])
 	_pool.text = Strings.score(pool())
 	_plays_head.visible = not _texts.is_empty()
 	_rule.visible = not _texts.is_empty()
-	_plays.text = "\n".join(_texts)
+	plays.text = "\n".join(_texts)
 
 
 func _as_head(label: Label, key: String) -> void:
 	label.text = tr(key).to_upper()
 	label.theme_type_variation = CommonsTheme.EYEBROW
-	label.add_theme_color_override("font_color", SOFT)
+	label.add_theme_color_override("font_color", ScreenKit.FAINT_INK)
 
 
 func _as_text(label: Label) -> void:
-	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_font_size_override("font_size", TextSize.px(22))
 	label.add_theme_font_override("font", ScreenKit.TYPEWRITER)
-	label.add_theme_color_override("font_color", INK)
+	label.add_theme_color_override("font_color", ScreenKit.INK)
 
 
 func _as_amount(label: Label) -> void:

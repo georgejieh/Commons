@@ -1,10 +1,13 @@
 class_name PlayerStyle
 extends RefCounted
-## How the player played one Set (P4.7): how often they played each hand type and how
+## How the player played one Set: how often they played each hand type and how
 ## often they called the landlord seat. The New Landlord and mirroring families copy it.
 
+## The plays of each hand type in the Set, indexed by Pattern.Type.
 var type_counts: PackedInt64Array = PackedInt64Array()
+## How many of the player's bids called the landlord seat.
 var calls: int = 0
+## How many bids the player took.
 var bid_turns: int = 0
 
 
@@ -25,6 +28,7 @@ static func from_events(events: Array[RunEvent], player: int) -> PlayerStyle:
 	return style
 
 
+## Rebuilds a style from the run save.
 static func from_dict(data: Dictionary) -> PlayerStyle:
 	var style: PlayerStyle = PlayerStyle.new()
 	var counts: Array = data["type_counts"]
@@ -35,6 +39,7 @@ static func from_dict(data: Dictionary) -> PlayerStyle:
 	return style
 
 
+## The style as a map for the run save.
 func to_dict() -> Dictionary:
 	return {"type_counts": Array(type_counts), "calls": calls, "bid_turns": bid_turns}
 
@@ -56,12 +61,12 @@ static func type_shares(styles: Array[PlayerStyle]) -> PackedFloat32Array:
 
 ## How often the player called across styles, or one half with no bids to go on.
 static func bid_rate(styles: Array[PlayerStyle]) -> float:
-	var calls: int = 0
+	var called: int = 0
 	var turns: int = 0
 	for style: PlayerStyle in styles:
-		calls += style.calls
+		called += style.calls
 		turns += style.bid_turns
-	return 0.5 if turns == 0 else float(calls) / turns
+	return 0.5 if turns == 0 else float(called) / turns
 
 
 ## Makes config play like the player in styles: a bonus toward each hand type by its

@@ -74,16 +74,6 @@ func _rate(state: RunState, type: int) -> int:
 	return Scorer.DEFAULT_PARAMS.rate_for(type, level)
 
 
-## A run that has finished its first Set and opened the shops, with coupons to spend.
-func _at_the_shops(seed_value: int, coupons: int = RICH) -> RunLoop:
-	var loop: RunLoop = RunLoop.new(RunState.new(seed_value), RunScript.bots(), SetConfig.new())
-	loop.start_set()
-	RunScript.new().play_until_set_over(loop)
-	loop.state.coupons = coupons
-	assert_int(loop.open_shop()).is_equal(RunLoop.Reason.OK)
-	return loop
-
-
 func test_the_pool_is_adr_0021s_six_directives_covering_every_type_once() -> void:
 	assert_int(POOL.directives.size()).is_equal(FAMILIES.size())
 	var covered: Dictionary[int, bool] = {}
@@ -122,14 +112,14 @@ func test_each_directive_raises_its_family_and_nothing_else() -> void:
 
 ## A raised level reaches the table: the next Set's Pairs score at level 2's Rate.
 func test_a_raised_level_scores_in_play() -> void:
-	var loop: RunLoop = _at_the_shops(31)
-	var counter: Array[String] = loop.shop.directive_stock()
+	var loop: RunLoop = RunScript.at_the_shops(self, 31, RICH)
+	var counter: Array[String] = loop.visit.shop.directive_stock()
 	var slot: int = counter.find("on_hand_tools")
 	while slot < 0:
 		assert_int(loop.player_reroll()).is_equal(RunLoop.Reason.OK)
-		slot = loop.shop.directive_stock().find("on_hand_tools")
+		slot = loop.visit.shop.directive_stock().find("on_hand_tools")
 	assert_int(loop.player_directive(slot)).is_equal(RunLoop.Reason.OK)
-	assert_int(loop.next_set()).is_equal(RunLoop.Reason.OK)
+	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.OK)
 	var script: RunScript = RunScript.new()
 	var checked: int = 0
 	while loop.awaiting() != RunLoop.Awaiting.SET_OVER and script.act(loop):
@@ -147,37 +137,41 @@ func test_a_raised_level_scores_in_play() -> void:
 
 
 func test_buying_spends_coupons_and_is_refused_without_them() -> void:
-	var loop: RunLoop = _at_the_shops(32, 0)
-	assert_int(loop.shop.directive_stock().size()).is_equal(STORE.directive_slots)
-	var before: Array[int] = loop.state.hand_levels.to_array()
+	var loop: RunLoop = RunScript.at_the_shops(self, 32, 0)
+	assert_int(loop.visit.shop.directive_stock().size()).is_equal(STORE.directive_slots)
+	var was: Array[int] = loop.state.hand_levels.to_array()
 	assert_int(loop.player_directive(0)).is_equal(RunLoop.Reason.ILLEGAL)
-	assert_array(loop.state.hand_levels.to_array()).is_equal(before)
+	assert_array(loop.state.hand_levels.to_array()).is_equal(was)
 	assert_int(loop.state.coupons).is_equal(0)
-	var price: int = loop.shop.directive_price(0)
+	var price: int = loop.visit.shop.directive_price(0)
 	loop.state.coupons = price
 	assert_int(loop.player_directive(0)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.state.coupons).is_equal(0)
-	assert_array(loop.state.hand_levels.to_array()).is_not_equal(before)
+	assert_array(loop.state.hand_levels.to_array()).is_not_equal(was)
 	# Issued once, then gone from the counter.
 	loop.state.coupons = RICH
 	assert_int(loop.player_directive(0)).is_equal(RunLoop.Reason.ILLEGAL)
 	assert_int(loop.state.coupons).is_equal(RICH)
 	# The black market issues none.
 	assert_int(MARKET.directive_slots).is_equal(0)
-	assert_array(loop.market.directive_stock()).is_empty()
+	assert_array(loop.visit.market.directive_stock()).is_empty()
 
 
 func test_the_directive_stock_is_the_same_for_the_same_seed() -> void:
 	var seen: Dictionary[String, bool] = {}
 	for seed_value: int in SEEDS:
-		var first: RunLoop = _at_the_shops(seed_value)
-		var second: RunLoop = _at_the_shops(seed_value)
-		assert_array(first.shop.directive_stock()).is_equal(second.shop.directive_stock())
-		assert_int(first.shop.directive_stock().size()).is_equal(STORE.directive_slots)
+		var first: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
+		var second: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
+		assert_array(first.visit.shop.directive_stock()).is_equal(
+			second.visit.shop.directive_stock()
+		)
+		assert_int(first.visit.shop.directive_stock().size()).is_equal(STORE.directive_slots)
 		assert_int(first.player_reroll()).is_equal(RunLoop.Reason.OK)
 		assert_int(second.player_reroll()).is_equal(RunLoop.Reason.OK)
-		assert_array(first.shop.directive_stock()).is_equal(second.shop.directive_stock())
-		seen[",".join(first.shop.directive_stock())] = true
+		assert_array(first.visit.shop.directive_stock()).is_equal(
+			second.visit.shop.directive_stock()
+		)
+		seen[",".join(first.visit.shop.directive_stock())] = true
 	assert_int(seen.size()).is_greater(10)
 
 
@@ -224,9 +218,9 @@ func test_a_capped_family_is_not_offered() -> void:
 
 
 func test_levels_survive_a_save_a_load_and_a_replay() -> void:
-	var service: SaveService = SaveService.for_run("user://test_directives/run.json")
+	var service: SaveService = SaveService.for_run(TestFolder.of("test_directives") + "run.json")
 	service.delete()
-	var loop: RunLoop = _at_the_shops(33)
+	var loop: RunLoop = RunScript.at_the_shops(self, 33, RICH)
 	assert_int(loop.player_directive(0)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.player_reroll()).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.player_directive(1)).is_equal(RunLoop.Reason.OK)
@@ -242,7 +236,7 @@ func test_levels_survive_a_save_a_load_and_a_replay() -> void:
 	var levels: Array[int] = loop.state.hand_levels.to_array()
 	assert_array(resumed.state.hand_levels.to_array()).is_equal(levels)
 	assert_int(resumed.state.coupons).is_equal(loop.state.coupons)
-	assert_array(resumed.shop.directive_stock()).is_equal(loop.shop.directive_stock())
+	assert_array(resumed.visit.shop.directive_stock()).is_equal(loop.visit.shop.directive_stock())
 	# Raised levels are part of the run, so they outlast the shop.
 	var text: String = JSON.stringify(loop.state.to_dict())
 	var copy: RunState = RunState.from_dict(JSON.parse_string(text))
@@ -276,7 +270,7 @@ func test_every_directive_in_data_is_valid_and_the_validator_catches_bad_ones() 
 	assert_str("\n".join(ModifierValidator.validate_directive(bad, keys))).contains("no hand")
 
 
-## Every Cadre carries its unlock tier from ADR 0021's table and ADR 0032's.
+## Every Cadre carries its unlock tier from ADR 0021's table, ADR 0032's and ADR 0043's.
 func test_cadres_carry_their_unlock_tiers() -> void:
 	var tiers: Dictionary[String, int] = {
 		"iron_rice_bowl": 0,
@@ -320,6 +314,8 @@ func test_cadres_carry_their_unlock_tiers() -> void:
 		"rent_book": 4,
 		"grain_speculator": 5,
 		"prize_exhibit": 5,
+		# ADR 0043's.
+		"the_tally_clerk": 0,
 	}
 	var cadres: Array[ModifierDef] = RunLoop.all_cadres()
 	cadres.append(preload("res://data/modifiers/red_ink.tres"))

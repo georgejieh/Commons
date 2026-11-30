@@ -87,7 +87,7 @@ func test_public_granarys_fall_comes_before_the_rounds_scores() -> void:
 				assert_bool(_scored_next(events, index)).is_true()
 		assert_int(loop.state.famine).is_greater_equal(0)
 		return
-	assert_bool(false).override_failure_message("no seed won a round").is_true()
+	fail("no seed won a round")
 
 
 ## True when the round's scores come after index before the round's need or seat does.
@@ -95,10 +95,10 @@ func _scored_next(events: Array[RunEvent], index: int) -> bool:
 	var later: Array[RunEvent.Type] = [
 		RunEvent.Type.NEED_DECLARED, RunEvent.Type.SEAT_KEPT, RunEvent.Type.SEAT_LOST
 	]
-	for after: int in range(index + 1, events.size()):
-		if events[after].type == RunEvent.Type.ROUND_SCORED:
+	for next: int in range(index + 1, events.size()):
+		if events[next].type == RunEvent.Type.ROUND_SCORED:
 			return true
-		if later.has(events[after].type):
+		if later.has(events[next].type):
 			return false
 	return false
 
@@ -138,7 +138,7 @@ func test_informers_reward_pays_two_coupons_for_each_villager_caught() -> void:
 		assert_int(paid).is_equal(caught.size() * 2)
 		if not caught.is_empty():
 			return
-	assert_bool(false).override_failure_message("no villager was caught").is_true()
+	fail("no villager was caught")
 
 
 ## Every deck card carries the player's stamp: without Forged Seal each one scored adds
@@ -147,8 +147,8 @@ func test_forged_seal_keeps_stamped_cards_from_adding_resentment() -> void:
 	var stamped: Array[int] = []
 	for held: Array in [[], ["forged_seal"]]:
 		var loop: RunLoop = _loop(8500, held)
-		for deck_id: int in Deck.generate():
-			CardMarks.stamp(loop.state, CardInstance.from_deck_id(deck_id), 0)
+		for deck_id: int in Deck.SIZE:
+			CardMarks.stamp(loop.state, Deck.new().card(deck_id), 0)
 		loop.start_set()
 		_play_set(loop)
 		stamped.append(_of(loop, RunEvent.Type.RESENTMENT, Resentment.STAMPED_CARD).size())
@@ -174,7 +174,7 @@ func test_grain_speculator_adds_to_what_each_step_pays_and_costs() -> void:
 	assert_int(results[1].norm_steps).is_equal(results[0].norm_steps)
 	assert_int(results[1].coupons).is_equal(results[0].coupons + steps)
 	# A private Cadre held at the Quota's end is resented as every one is.
-	var held: int = RunLoop.DEFAULT_RESENTMENT.private_cadre
+	var held: int = RunDefaults.RESENTMENT.private_cadre
 	assert_int(results[1].resentment).is_equal(results[0].resentment + steps + held)
 
 
@@ -194,7 +194,7 @@ func test_rent_book_counts_each_round_won_as_landlord_and_resents_it() -> void:
 		assert_int(resented).is_equal(kept.size() * 2)
 		if not kept.is_empty():
 			return
-	assert_bool(false).override_failure_message("the player never won as landlord").is_true()
+	fail("the player never won as landlord")
 
 
 ## Year 3: a play in the Quota's clean first round has 1 + 3 × 0.1 Zeal.
@@ -220,7 +220,7 @@ func test_the_gleaners_fire_for_each_round_the_peasants_win_with_cards_left() ->
 			assert_int(event.value).is_greater(0)
 		if not fired.is_empty():
 			return
-	assert_bool(false).override_failure_message("the peasants never won").is_true()
+	fail("the peasants never won")
 
 
 ## Bought at the black market, the first reroll that visit is free at once; the record
@@ -232,30 +232,30 @@ func test_back_door_frees_the_first_black_market_reroll_and_replays() -> void:
 	loop.state.reeducation_due = false
 	loop.state.coupons = 200
 	assert_int(loop.open_shop()).is_equal(RunLoop.Reason.OK)
-	assert_int(loop.market.reroll_price()).is_greater(0)
+	assert_int(loop.visit.market.reroll_price()).is_greater(0)
 	var rerolled: int = 0
 	for _reroll: int in 60:
-		if loop.market.stock().has("back_door"):
+		if loop.visit.market.stock().has("back_door"):
 			break
 		assert_int(loop.player_market_reroll()).is_equal(RunLoop.Reason.OK)
 		rerolled += 1
-	var slot: int = loop.market.stock().find("back_door")
+	var slot: int = loop.visit.market.stock().find("back_door")
 	assert_int(slot).is_greater_equal(0)
 	assert_int(loop.player_market_buy(slot)).is_equal(RunLoop.Reason.OK)
 	# Bought now, it works at once, unless this visit's first reroll is already spent.
-	assert_bool(loop.market.reroll_price() == 0).is_equal(rerolled == 0)
-	assert_int(loop.next_set()).is_equal(RunLoop.Reason.OK)
+	assert_bool(loop.visit.market.reroll_price() == 0).is_equal(rerolled == 0)
+	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.OK)
 	_play_set(loop)
 	loop.state.reeducation_due = false
 	assert_int(loop.open_shop()).is_equal(RunLoop.Reason.OK)
 	var coupons: int = loop.state.coupons
-	assert_int(loop.market.reroll_price()).is_equal(0)
+	assert_int(loop.visit.market.reroll_price()).is_equal(0)
 	assert_int(loop.player_market_reroll()).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.state.coupons).is_equal(coupons)
-	assert_int(loop.market.reroll_price()).is_greater(0)
+	assert_int(loop.visit.market.reroll_price()).is_greater(0)
 	var saved: Dictionary = loop.record.to_dict()
 	saved["checkpoint"]["reeducation_due"] = false
 	var resumed: RunLoop = RunRecord.resume(saved, RunScript.bots(), SetConfig.new())
 	assert_object(resumed).is_not_null()
 	assert_int(resumed.state.coupons).is_equal(coupons)
-	assert_int(resumed.market.reroll_price()).is_equal(loop.market.reroll_price())
+	assert_int(resumed.visit.market.reroll_price()).is_equal(loop.visit.market.reroll_price())

@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## P4.4: the teammate's effort falls from full at a fair share to its own cooperation at
+## The teammate's effort falls from full at a fair share to its own cooperation at
 ## a full share, and a slacking bot still plays only legal moves.
 
 const PARAMS: FreeRideParams = preload("res://data/run/free_ride.tres")
@@ -32,7 +32,7 @@ func test_the_share_counts_what_reached_the_player() -> void:
 	state.landlord_seat = 1
 	state.commons_pool = 300
 	var events: Array[RunEvent] = []
-	RoundBanking.split(state, 0, 20, RunScript.bots(), RunLoop.DEFAULT_PARAMS, events)
+	RoundBanking.split(state, 0, 20, RunScript.bots(), RunDefaults.PARAMS, events)
 	assert_int(state.commons_paid).is_equal(300)
 	assert_float(FreeRiding.share(state)).is_equal_approx(
 		float(state.commons_received) / 300.0, 1e-9
@@ -42,8 +42,7 @@ func test_the_share_counts_what_reached_the_player() -> void:
 
 func test_a_bot_with_no_effort_passes_when_following_and_leads_its_weakest() -> void:
 	var cards: Array[CardInstance] = []
-	for deck_id: int in Deck.generate():
-		cards.append(CardInstance.from_deck_id(deck_id))
+	cards.append_array(Deck.new().cards())
 	var deal: DealResult = Dealer.deal(cards, RandomStream.new(11))
 	var rules: SeatRules = SeatRules.new(ModifierStack.new())
 	var round_state: RoundState = RoundState.new(deal, 0, rules)

@@ -1,13 +1,14 @@
 extends GdUnitTestSuite
-## ADR 0022's file in the profile (P4.19): an entry is written once with its corruption,
+## ADR 0022's file in the profile: an entry is written once with its corruption,
 ## outlives the collective ending's reset and every new or abandoned run, raises each
 ## later full run's targets ten percent an entry up to double, and is strictly checked.
 ## A profile from before the file migrates with an empty one.
 
-const DIR: String = "user://test_family_file/"
 const BOOKS: BooksParams = preload("res://data/run/books.tres")
 
-var _kit: FileWatchKit = FileWatchKit.new(DIR)
+static var _dir: String = TestFolder.of("test_family_file")
+
+var _kit: FileWatchKit = FileWatchKit.new(_dir)
 
 
 func before_test() -> void:
@@ -30,18 +31,19 @@ func _corruption() -> float:
 
 
 func test_an_entry_is_written_once_with_its_corruption() -> void:
-	assert_bool(ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))).is_true()
+	assert_int(ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))).is_equal(OK)
 	assert_float(_corruption()).is_equal(BOOKS.entry_corruption)
-	assert_bool(ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))).is_false()
+	var again: Error = ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))
+	assert_int(again).is_equal(ERR_ALREADY_EXISTS)
 	assert_int(_kit.entries().size()).is_equal(1)
 	assert_float(_corruption()).is_equal(BOOKS.entry_corruption)
-	assert_bool(ProfileFile.add(_kit.profile, FileWatchKit.entry("b"))).is_true()
+	assert_int(ProfileFile.add(_kit.profile, FileWatchKit.entry("b"))).is_equal(OK)
 	assert_float(_corruption()).is_equal(ProfileFile.corrupted(BOOKS.entry_corruption))
 	assert_float(ProfileFile.corrupted(100.0)).is_equal(100.0)
 
 
 func test_the_file_outlives_the_collective_ending_and_every_new_run() -> void:
-	ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))
+	assert_int(ProfileFile.add(_kit.profile, FileWatchKit.entry("a"))).is_equal(OK)
 	var state: RunState = RunState.new(FileWatchKit.SEED)
 	state.identity.id = RunIdentity.make_id(FileWatchKit.SEED, 7)
 	state.identity.kind = RunIdentity.Kind.FULL
@@ -52,7 +54,7 @@ func test_the_file_outlives_the_collective_ending_and_every_new_run() -> void:
 	state.famine = 10
 	state.denunciation = 10
 	state.year_rounds = 4
-	assert_str(Endings.outcome(state, RunLoop.DEFAULT_METERS)).is_equal(Endings.THE_COMMONS)
+	assert_str(Endings.outcome(state, RunDefaults.METERS)).is_equal(Endings.THE_COMMONS)
 	ProfileCommits.commit(_kit.profile, state, true)
 	assert_float(_corruption()).is_equal(0.0)
 	assert_int(_kit.entries().size()).is_equal(1)
@@ -66,17 +68,20 @@ func test_the_file_outlives_the_collective_ending_and_every_new_run() -> void:
 
 
 func test_each_entry_raises_the_next_runs_targets_up_to_double() -> void:
-	var plain: float = _started(FileWatchKit.full()).target()
+	var plain: float = _started(FileWatchKit.full()).figures.target()
 	for count: int in [1, 3, 12]:
 		_kit.reset()
 		for index: int in count:
-			ProfileFile.add(_kit.profile, FileWatchKit.entry("k%d" % index))
+			var filed: Error = ProfileFile.add(_kit.profile, FileWatchKit.entry("k%d" % index))
+			assert_int(filed).is_equal(OK)
 		var controller: RunController = _started(FileWatchKit.full())
 		var percent: int = mini(count * BOOKS.entry_percent, BOOKS.entry_cap_percent)
 		var raise: float = 1.0 + percent / 100.0
 		assert_int(controller.state_copy().identity.file_entries).is_equal(count)
-		assert_float(controller.target()).override_failure_message(str(count)).is_equal_approx(
-			plain * raise, 0.001
+		(
+			assert_float(controller.figures.target())
+			. override_failure_message(str(count))
+			. is_equal_approx(plain * raise, 0.001)
 		)
 	# The demo is outside the file.
 	_kit.saves.delete()

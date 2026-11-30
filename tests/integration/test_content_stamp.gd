@@ -3,12 +3,13 @@ extends GdUnitTestSuite
 ## content, or one whose commands no longer apply, resumes at its checkpoint (ADR 0033).
 
 const SEED: int = 3701
-const PATH: String = "user://test_content_stamp/run.json"
 const OTHER: String = "0.0.0:another build"
+
+static var _path: String = TestFolder.of("test_content_stamp") + "run.json"
 
 
 func _service() -> SaveService:
-	var service: SaveService = SaveService.for_run(PATH)
+	var service: SaveService = SaveService.for_run(_path)
 	service.delete()
 	return service
 
@@ -113,6 +114,27 @@ func test_a_save_whose_commands_no_longer_apply_resumes_at_its_checkpoint() -> v
 	assert_int(resumed.awaiting()).is_equal(RunController.AWAIT_SET_OVER)
 	assert_array(resumed.state_copy().inventory.cadres).is_empty()
 	service.delete()
+
+
+## The villagers a Quota seats and the bosses it may face are drawn after the
+## checkpoint too, so both are in what the stamp reads (ADR 0033).
+func test_the_stamp_reads_the_village_and_every_boss() -> void:
+	var drawn: Array[Resource] = ContentStamp.drawn()
+	for boss: ModifierDef in RunPools.BOSSES.all():
+		assert_bool(drawn.has(boss)).override_failure_message(boss.id).is_true()
+	assert_bool(drawn.has(RunPools.BOSSES)).is_true()
+	assert_bool(drawn.has(RunDefaults.VILLAGE)).is_true()
+	for family: FamilyDef in RunDefaults.VILLAGE.families:
+		assert_bool(drawn.has(family)).override_failure_message(family.id).is_true()
+		assert_bool(drawn.has(family.personality)).override_failure_message(family.id).is_true()
+		for shift: TraitShift in family.shifts:
+			assert_bool(drawn.has(shift)).override_failure_message(family.id).is_true()
+	var family: FamilyDef = RunDefaults.VILLAGE.families[0]
+	var one: Array[Resource] = [family.personality]
+	var bolder: Personality = family.personality.duplicate()
+	var high: bool = bolder.bomb_aggression == Personality.Level.HIGH
+	bolder.bomb_aggression = Personality.Level.LOW if high else Personality.Level.HIGH
+	assert_str(ContentStamp.of([bolder], "1")).is_not_equal(ContentStamp.of(one, "1"))
 
 
 func test_the_stamp_reads_a_definitions_plain_values_and_the_version() -> void:

@@ -7,6 +7,7 @@ extends RefCounted
 ## round raises, and the Cadres Short Supply keeps off the next state store. What it holds
 ## lasts one round; a replay of the Set's commands builds it again.
 
+## The ID of the Slogan debuff, whose hand type is drawn with the ladder.
 const SLOGAN_ID: String = "slogan_of_the_week"
 
 ## The round's cap on plot swaps, or RoundContext.NO_CAP.
@@ -15,9 +16,8 @@ var swap_cap: int = RoundContext.NO_CAP
 var cut: BankCut = BankCut.new()
 ## Meter table rows the round's end raises.
 var meter_sources: Array[String] = []
-## The Cadres left out of this round, and copies of the plot cards it destroyed.
+## The Cadres left out of this round.
 var confiscated: Array[ActiveModifier] = []
-var seized: Array[CardInstance] = []
 
 var _state: RunState
 var _stack: ModifierStack
@@ -63,7 +63,6 @@ func rebuilt() -> void:
 	cut = BankCut.new()
 	meter_sources.clear()
 	confiscated.clear()
-	seized.clear()
 	var cadres: Array[ActiveModifier] = []
 	var takers: Array[ConfiscationEffect] = []
 	for entry: ActiveModifier in _stack.ordered_entries():
@@ -86,7 +85,9 @@ func rebuilt() -> void:
 func round_context(
 	round_state: RoundState, table: SeatRules, arrived: ActiveModifier
 ) -> RoundContext:
-	var context: RoundContext = RoundContext.new(round_state.landlord(), Seats.NONE, 0)
+	var context: RoundContext = RoundContext.new(
+		round_state.landlord(), Seats.NONE, RoundEvent.Finish.NORMAL
+	)
 	context.round_state = round_state
 	context.table = table
 	context.stream = _state.streams.stream(RandomStreams.DEAL)
@@ -112,7 +113,6 @@ func started(context: RoundContext) -> void:
 		if plot.is_empty():
 			return
 		var card: CardInstance = plot.pop_at(context.stream.next_int(0, plot.size() - 1))
-		seized.append(card.snapshot())
 		var named: String = "%d,%d" % [card.base_rank(), card.suit()]
 		_log.add(RunEvent.new(RunEvent.Type.PLOT_SEIZED, _player, card.id(), 0.0, named))
 

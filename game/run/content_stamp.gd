@@ -9,6 +9,7 @@ extends RefCounted
 
 ## The stamp's key in a save's extras.
 const KEY: String = "content"
+## The project setting that holds the game's version.
 const VERSION_SETTING: String = "application/config/version"
 ## Kinds of value a definition's fingerprint reads: plain ones, the same on every launch.
 const PLAIN: Array[int] = [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_STRING_NAME]
@@ -24,8 +25,9 @@ static func current() -> String:
 	return _current
 
 
-## Everything a run draws from, in a fixed order: the pools' definitions, then the numbers
-## that size each shelf and the ladder.
+## Everything a run draws from, in a fixed order: the pools' definitions, the bosses
+## and their pool's numbers (ADR 0043), the village and every family it seats with its
+## personality and trait shifts, then the numbers that size each shelf and the ladder.
 static func drawn() -> Array[Resource]:
 	var found: Array[Resource] = []
 	found.append_array(RunPools.STORE_CADRES.cadres)
@@ -34,8 +36,25 @@ static func drawn() -> Array[Resource]:
 	found.append_array(RunPools.STORE_CAMPAIGNS.campaigns)
 	found.append_array(RunPools.MARKET_CAMPAIGNS.campaigns)
 	found.append_array(RunPools.REFORMS.reforms)
-	found.append_array(RunLoop.DEFAULT_POOL.debuffs)
+	found.append_array(RunPools.DEBUFFS.debuffs)
+	found.append_array(RunPools.BOSSES.all())
+	found.append(RunPools.BOSSES)
+	found.append_array(_village(RunDefaults.VILLAGE))
 	found.append_array([RunPools.STORE, RunPools.MARKET, RunPools.LADDER, RunPools.PLOT_CARDS])
+	found.append_array([RunPools.DECK_CARDS, RunDefaults.PLOT_UPGRADES, RunDefaults.PARAMS])
+	found.append_array(RunPools.STORE.envelopes + RunPools.MARKET.envelopes)
+	return found
+
+
+## The village book and each family and sent-down youth it seats, each with its
+## personality and trait shifts, which choose and play the villagers a Quota seats.
+static func _village(village: VillageBook) -> Array[Resource]:
+	var found: Array[Resource] = [village]
+	for family: FamilyDef in village.families + village.youth_templates:
+		found.append(family)
+		if family.personality != null:
+			found.append(family.personality)
+		found.append_array(family.shifts)
 	return found
 
 
@@ -54,8 +73,8 @@ static func extras() -> Dictionary:
 
 
 ## True when a save's extras carry this build's stamp.
-static func matches(extras: Dictionary) -> bool:
-	return str(extras.get(KEY, "")) == current()
+static func matches(saved: Dictionary) -> bool:
+	return str(saved.get(KEY, "")) == current()
 
 
 ## A save's data as it stood at its checkpoint: no commands since, and no decisions written

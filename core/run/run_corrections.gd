@@ -1,6 +1,6 @@
 class_name RunCorrections
 extends RefCounted
-## The books command (ADR 0022, P4.19): figures reported from outside the game, taken as
+## The books command (ADR 0022): figures reported from outside the game, taken as
 ## official and never refused for being untrue. A figure outside what its field holds is
 ## clamped to the field; only a malformed command is refused. Against the true figures:
 ## coupons or progress reported higher become the reported ones, and every later Quota's
@@ -10,11 +10,17 @@ extends RefCounted
 ## lower, the true meter stays and keeps counting, and the meter goes dark. The norm is
 ## the same: higher is accepted, lower leaves the true norm and goes dark.
 
+## The coupons a books command reports.
 const COUPONS: String = "coupons"
+## The progress toward the Quota's target a books command reports.
 const PROGRESS: String = "progress"
+## The Famine meter a books command reports.
 const FAMINE: String = "famine"
+## The Denunciation meter a books command reports.
 const DENUNCIATION: String = "denunciation"
+## The Resentment a books command reports.
 const RESENTMENT: String = "resentment"
+## The norm a books command reports: the overfulfilment steps, as RunState.norm_steps.
 const NORM: String = "norm"
 ## Every figure the books can correct, in the order a correction applies them.
 const FIGURES: Array[String] = [COUPONS, PROGRESS, FAMINE, DENUNCIATION, RESENTMENT, NORM]
@@ -61,7 +67,7 @@ static func clamped(
 			FAMINE, DENUNCIATION:
 				most = params.meter_max
 			RESENTMENT:
-				most = resentment.max
+				most = resentment.cap
 		kept[figure] = _whole(figures[figure], most)
 	return kept
 

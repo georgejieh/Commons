@@ -3,6 +3,7 @@ extends RefCounted
 ## Plays bots against each other on the real round rules. An illegal action is counted
 ## and replaced, so one bad decision can't end a long run. Pass a clock to time decisions.
 
+## The most actions a round may take before the loop gives up; no legal round reaches it.
 const MAX_ACTIONS: int = 1000
 
 
@@ -62,12 +63,9 @@ static func bid_round(
 	return bidding
 
 
-## Deals one seeded hand from a fresh deck.
+## Deals one seeded hand from a fresh plain deck.
 static func deal_from_seed(deal_seed: int) -> DealResult:
-	var cards: Array[CardInstance] = []
-	for deck_id: int in Deck.generate():
-		cards.append(CardInstance.from_deck_id(deck_id))
-	return Dealer.deal(cards, RandomStream.new(deal_seed))
+	return Dealer.deal(Deck.new().cards(), RandomStream.new(deal_seed))
 
 
 ## True for a pass or a legal move. The round would read a play it can't find cards for
@@ -90,7 +88,7 @@ static func _take_turn(
 ) -> void:
 	var seat: int = round_state.seat_to_act()
 	var legal: Array[Pattern] = round_state.legal_moves()
-	var seat_table: BotTable = BotTable.new(table.rules_for(seat), table.map_for(seat))
+	var seat_table: BotTable = BotTable.of_seat(table, seat)
 	var started: int = clock.call() if clock.is_valid() else 0
 	var play: BotPlay = Bot.decide_play(
 		round_state.view_for(seat), legal, seat_table, configs[seat], BotBudget.unlimited()
@@ -117,7 +115,7 @@ static func _record(
 ) -> void:
 	if play.is_pass():
 		return
-	if play.pattern.type == Pattern.Type.BOMB or play.pattern.type == Pattern.Type.ROCKET:
+	if play.pattern.is_bomb():
 		result.bombs[seat] += 1
 	var owner: int = round_state.trick_owner()
 	if owner != Seats.NONE:

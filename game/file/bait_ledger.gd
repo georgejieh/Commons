@@ -10,9 +10,11 @@ extends RefCounted
 ## save is written, and any ledger beside a save that keeps no number, such as one read
 ## from its backup, which may be older than the ledger.
 
+## The ledger's file name beside the game's own run save.
 const FILE_NAME: String = "private_ledger.txt"
-const TEMP_SUFFIX: String = ".tmp"
+## The save's extras key for the number the ledger was written with.
 const NUMBER_KEY: String = "ledger"
+## The save's extras key for the number the ledger held just before that write.
 const BEFORE_KEY: String = "ledger_before"
 ## No number: nothing written yet, or nothing found.
 const NONE: int = -1
@@ -37,10 +39,6 @@ static func path_for(save_path: String) -> String:
 	return save_path.get_base_dir().path_join(name)
 
 
-func path() -> String:
-	return _path
-
-
 ## What the save about to be written keeps beside its data: the coupons the ledger will
 ## hold, and what it holds now.
 func extras(coupons: int) -> Dictionary:
@@ -53,7 +51,7 @@ func remember(loaded: SaveLoad) -> void:
 	forget()
 	if loaded == null or loaded.status != SaveLoad.Status.OK:
 		return
-	_accepted = numbers(loaded.extras)
+	_accepted = _numbers(loaded.extras)
 	_fresh = _accepted.is_empty()
 
 
@@ -73,7 +71,7 @@ func peek(saves: SaveService) -> void:
 	var number: int = _read()
 	if number == NONE or _accepted.has(number):
 		return
-	var held: Array[int] = numbers(saves.kept_extras())
+	var held: Array[int] = _numbers(saves.kept_extras())
 	if held.is_empty():
 		return
 	_accepted = held
@@ -101,33 +99,42 @@ func accepted() -> Array[int]:
 
 ## Writes the coupons into the ledger through a temporary file, so a crash never leaves
 ## half a number there, once the save that names them is written. before is what the
-## save kept as the ledger's number before.
-func write(coupons: int, before: int) -> void:
+## save kept as the ledger's number before. Returns the write's error, logged once; the
+## ledger then keeps the number before, which the save accepts, so nothing is taken.
+func write(coupons: int, before: int) -> Error:
 	_fresh = false
 	_accepted.clear()
 	_accepted.append(coupons)
 	if before != NONE and before != coupons:
 		_accepted.append(before)
-	var temp: String = _path + TEMP_SUFFIX
+	var written: Error = _replace(coupons)
+	if written != OK:
+		GameLog.save_failed(_path, written)
+	return written
+
+
+func _replace(coupons: int) -> Error:
+	# Written whole and renamed into place, as every saved file is.
+	var temp: String = _path + SaveService.TEMP_SUFFIX
 	DirAccess.make_dir_recursive_absolute(_path.get_base_dir())
 	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
-		return
+		return FileAccess.get_open_error()
 	var stored: bool = file.store_string("%d\n" % coupons)
 	file.close()
 	if not stored:
-		return
+		return ERR_FILE_CANT_WRITE
 	if FileAccess.file_exists(_path):
 		DirAccess.remove_absolute(_path)
-	DirAccess.rename_absolute(temp, _path)
+	return DirAccess.rename_absolute(temp, _path)
 
 
 ## The whole numbers a save kept for the ledger.
-static func numbers(extras: Dictionary) -> Array[int]:
+static func _numbers(saved: Dictionary) -> Array[int]:
 	var found: Array[int] = []
 	for key: String in [NUMBER_KEY, BEFORE_KEY]:
-		var number: Variant = extras.get(key)
-		if (number is int or number is float) and number >= 0 and number == floorf(number):
+		var number: Variant = saved.get(key)
+		if ProfileData.is_count(number):
 			found.append(int(number))
 	return found
 

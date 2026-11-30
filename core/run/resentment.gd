@@ -1,14 +1,19 @@
 class_name Resentment
 extends RefCounted
-## The village's Resentment of the player's private gains (P4.2). It rises from private
+## The village's Resentment of the player's private gains. It rises from private
 ## purchases, private Cadres, stamped cards scored and grabbing the landlord seat. It
 ## feeds Denunciation at each Set's end through one data curve, and sharpens every bot's
 ## grudge against the player.
 
+## The cause logged for Resentment from a black-market purchase.
 const PRIVATE_PURCHASE: String = "private_purchase"
+## The cause logged for Resentment from private Cadres held at a Set's end.
 const PRIVATE_CADRE: String = "private_cadre"
+## The cause logged for Resentment from a stamped card scored.
 const STAMPED_CARD: String = "stamped_card"
+## The cause logged for Resentment from grabbing the landlord seat.
 const GRAB: String = "grab"
+## The cause logged for Resentment from each step a Quota was beaten by.
 const OVERFULFILMENT: String = "overfulfilment"
 ## A private Campaign used (ADR 0021).
 const CAMPAIGN: String = "campaign"
@@ -16,11 +21,12 @@ const CAMPAIGN: String = "campaign"
 const CADRE: String = "cadre"
 
 
+## Raises Resentment by amount, never past the data's cap, and logs the change with its cause.
 static func add(
 	state: RunState, amount: int, cause: String, params: ResentmentParams, events: Array[RunEvent]
 ) -> void:
 	var before: int = state.resentment
-	state.resentment = clampi(before + amount, 0, params.max)
+	state.resentment = clampi(before + amount, 0, params.cap)
 	if state.resentment != before:
 		events.append(
 			RunEvent.new(
@@ -65,9 +71,9 @@ static func stamped(cards: Array[CardInstance], seat: int, pattern: Pattern = nu
 
 ## The Denunciation a Set's end adds at this Resentment.
 static func denunciation(resentment: int, params: ResentmentParams) -> int:
-	return roundi(params.denunciation.sample(float(resentment) / params.max))
+	return roundi(params.denunciation.sample(float(resentment) / params.cap))
 
 
 ## What every bot holds against the player at this Resentment.
 static func grudge(resentment: int, params: ResentmentParams) -> float:
-	return params.grudge_at_max * resentment / params.max
+	return params.grudge_at_max * resentment / params.cap

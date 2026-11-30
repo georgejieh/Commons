@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## P4.3: each declaring seat rolls the audit die once, and a face at or below the audit
+## Each declaring seat rolls the audit die once, and a face at or below the audit
 ## faces checks its claim. The faces are base + informer + the audit hook, capped below
 ## certain; a checked lie is caught and replaced by the true need, so the split is made
 ## on honest needs.
@@ -146,7 +146,6 @@ func test_the_audit_share_comes_to_the_faces_over_the_sides() -> void:
 					audited += 1
 		var share: float = float(audited) / rolled
 		var expected: float = float(faces) / PARAMS.die_sides
-		print("faces %d, audited %.4f of %d" % [faces, share, rolled])
 		assert_float(share).is_between(expected - 0.015, expected + 0.015)
 
 
@@ -156,7 +155,7 @@ func test_the_split_after_a_caught_lie_uses_honest_needs() -> void:
 	state.commons_pool = 1000
 	var events: Array[RunEvent] = []
 	var caught: Array[int] = []
-	var params: RunParams = RunLoop.DEFAULT_PARAMS
+	var params: RunParams = RunDefaults.PARAMS
 	RoundBanking.split(state, 0, 90, RunScript.bots(), params, events, PARAMS.die_sides, caught)
 	assert_array(caught).contains([0])
 	var honest: PackedInt64Array = Banking.split(
@@ -175,7 +174,7 @@ func _simulate(faces: int) -> float:
 	var configs: Array[BotConfig] = RunScript.bots()
 	for config: BotConfig in configs:
 		config.honesty = 0.0
-	var params: RunParams = RunLoop.DEFAULT_PARAMS
+	var params: RunParams = RunDefaults.PARAMS
 	var declared: int = 0
 	var checked: int = 0
 	for index: int in SPLITS:
@@ -211,7 +210,6 @@ func test_audit_rates_match_the_configuration_over_10000_splits() -> void:
 	for faces: int in [PARAMS.base_faces, PARAMS.base_faces + PARAMS.informer_faces]:
 		var rate: float = _simulate(faces)
 		var expected: float = float(faces) / PARAMS.die_sides
-		print("faces %d, audited %.4f" % [faces, rate])
 		assert_float(rate).is_between(expected - 0.015, expected + 0.015)
 
 

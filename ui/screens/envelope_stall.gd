@@ -3,8 +3,9 @@ extends RefCounted
 ## A shop's envelope (ADR 0021): its offer on the counter as a small sealed envelope or
 ## parcel whose rules the shared DetailSlip shows, and, once bought, the envelope opened
 ## over the page in an EnvelopeOverlay. While it is open the screen takes no purchase.
-## An envelope still open when the page opens, as after a load, is shown open at once.
-## Every purchase and pick goes through the run controller.
+## An envelope still open when the page opens, as after a load, is shown open at once. A
+## card for the deck is kept through the page's deck sheet (ADR 0042). Every purchase and
+## pick goes through the run controller.
 
 ## Coupons changed, so the screen can count them.
 signal spent
@@ -14,24 +15,25 @@ signal settled
 ## The offers, one CounterPanel each, for the counter row.
 var offers: HBoxContainer = HBoxContainer.new()
 
-var _app: DemoApp
+var _app: App
 var _market: bool = false
 var _shelf: EnvelopeShelf
 var _slip: DetailSlip
-var _screen_busy: Callable = Callable()
+var _screen_busy: Callable
 var _host: Control
+var _deck: DeckSheet
 var _overlay: EnvelopeOverlay = null
 
 
-func setup(
-	app: DemoApp, market: bool, slip: DetailSlip, screen_busy: Callable, host: Control
-) -> void:
-	_app = app
-	_market = market
-	_shelf = app.controller.envelope_shelf(market)
-	_slip = slip
-	_screen_busy = screen_busy
+## An envelope bought opens over host.
+func setup(shop: StallContext, host: Control) -> void:
+	_app = shop.app
+	_market = shop.market
+	_shelf = shop.controller.store.envelope_shelf(shop.market)
+	_slip = shop.slip
+	_screen_busy = shop.busy
 	_host = host
+	_deck = shop.deck
 	offers.add_theme_constant_override("separation", 12)
 
 
@@ -40,15 +42,14 @@ func is_busy() -> bool:
 	return _overlay != null and is_instance_valid(_overlay)
 
 
+## The open envelope's overlay, or null while none is open, for tests and the playtest.
 func overlay() -> EnvelopeOverlay:
 	return _overlay if is_busy() else null
 
 
 ## Rebuilds the offer from the counter.
 func show_offer() -> void:
-	for child: Node in offers.get_children():
-		offers.remove_child(child)
-		child.queue_free()
+	ScreenKit.clear(offers)
 	var stock: Array[String] = _shelf.stock()
 	for slot: int in stock.size():
 		offers.add_child(_offer(slot, stock[slot]))
@@ -63,7 +64,7 @@ func panel(slot: int) -> CounterPanel:
 
 ## Shows an envelope already open, as after a load, laid out at once.
 func resume() -> void:
-	var open: EnvelopeShelf = _app.controller.opened_envelope()
+	var open: EnvelopeShelf = _app.controller.store.opened_envelope()
 	if open != null and not is_busy():
 		_open(open, Rect2(), false)
 
@@ -73,18 +74,20 @@ func _offer(slot: int, envelope_id: String) -> CounterPanel:
 	if envelope_id.is_empty():
 		if not _shelf.bought_id().is_empty():
 			made.set_wrapping(_shelf.wrapping(_shelf.bought_id()))
-		made.sold(CounterPanel.Look.ENVELOPE, TranslationServer.translate("envelope.opened"))
+		made.sold(CounterPanel.Look.ENVELOPE, tr("envelope.opened"))
 		return made
 	made.set_wrapping(_shelf.wrapping(envelope_id))
 	made.offer(
 		CounterPanel.Look.ENVELOPE,
-		TranslationServer.translate("envelope.eyebrow"),
+		tr("envelope.eyebrow"),
 		envelope_id,
 		_shelf.envelope_name(envelope_id),
 		_shelf.envelope_text(envelope_id),
-		TranslationServer.translate("store.buy").format({"price": _shelf.price(slot)})
+		tr("store.buy").format({"price": _shelf.price(slot)})
 	)
-	made.buy.disabled = not _shelf.can_buy(slot)
+	var coupons: int = _app.controller.run.coupons()
+	var can: bool = _shelf.can_buy(slot)
+	BuyTicket.dress(made.buy, can, _shelf.price(slot), coupons, BuyTicket.Why.EMPTY)
 	made.buy.pressed.connect(_buy.bind(slot, made))
 	made.described.connect(_describe)
 	made.left.connect(_slip.hide_for)
@@ -97,7 +100,7 @@ func _describe(described: CounterPanel) -> void:
 
 ## Buys the envelope and opens it over the page, from where its offer stood.
 func _buy(slot: int, offered: CounterPanel) -> void:
-	if is_busy() or (_screen_busy.is_valid() and _screen_busy.call()):
+	if is_busy() or _screen_busy.call():
 		return
 	var from: Rect2 = offered.get_global_rect()
 	if _app.controller.envelope_buy(slot, _market) != RunController.OK:
@@ -114,7 +117,7 @@ func _open(shelf: EnvelopeShelf, from: Rect2, animate: bool) -> void:
 	_overlay = EnvelopeOverlay.new()
 	_host.add_child(_overlay)
 	_overlay.closed.connect(_on_closed)
-	_overlay.open(_app.controller, shelf, from, animate)
+	_overlay.open(_app.controller, shelf, from, animate, _deck)
 
 
 func _on_closed() -> void:

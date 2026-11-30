@@ -6,21 +6,17 @@ extends GdUnitTestSuite
 ## and where the dice bowl lands.
 
 const SEED: int = 4242
-const SAVE_PATH: String = "user://test_campaign_tray_layout/run.json"
 const SCREEN: Vector2i = Vector2i(1920, 1080)
 
-var _app: DemoApp
+var _app: App
 var _was_size: Vector2i
 
 
 func before_test() -> void:
 	_was_size = get_tree().root.size
 	get_tree().root.size = SCREEN
-	Saves.use_run_path(SAVE_PATH)
-	Saves.run_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 	_app.new_run(SEED)
 
 
@@ -30,7 +26,7 @@ func after_test() -> void:
 
 
 func _hold(held: Array[String]) -> void:
-	var loop: RunLoop = _app.controller.get("_loop")
+	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.inventory.consumables.assign(held)
 
 
@@ -45,14 +41,14 @@ func _drive_to(moment: int) -> bool:
 
 
 func _open_table() -> TableScreen:
-	var table: TableScreen = _app.show_screen("table", true)
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
 	await await_idle_frame()
 	return table
 
 
 func _campaigns(table: TableScreen) -> TableCampaigns:
-	return table.get("_campaigns")
+	return table.campaigns
 
 
 func _check_tray_clear(table: TableScreen) -> void:
@@ -61,7 +57,7 @@ func _check_tray_clear(table: TableScreen) -> void:
 
 ## With Courier's Bag the tray holds three, and armed, its buttons stay clear too.
 func test_three_held_leaflets_and_their_buttons_stay_clear() -> void:
-	var loop: RunLoop = _app.controller.get("_loop")
+	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.reforms.append("couriers_bag")
 	_hold(["model_harvest", "anonymous_letter", "grain_loan"])
 	assert_bool(_drive_to(RunController.AWAIT_PLAY)).is_true()

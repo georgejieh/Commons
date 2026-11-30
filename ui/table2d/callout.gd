@@ -8,33 +8,53 @@ extends Control
 ## clicked while events play, so it never covers a choice. Reduced motion shows the
 ## same banner without the whip, slam or turning rays.
 
+## How loud a shout is: a cut-in for a villager's call, a takeover for a bomb or a round's end. The
+## tier indexes the per-tier constants below.
 enum Tier { CUT_IN, TAKEOVER }
 
+## How many rays the poster's sun has; every other one is drawn.
 const RAYS: int = 28
+## The tilt of the band, the word and the face, in radians.
 const BAND_TILT: float = -0.06
+## The band's height in pixels, per tier.
 const BAND_HEIGHT: Array[float] = [236.0, 330.0]
+## The word's type at Standard, per tier.
 const WORD_SIZE: Array[int] = [112, 156]
+## The line under the word's type at Standard, per tier.
 const SUB_SIZE: Array[int] = [30, 36]
+## How dark the room goes behind the banner at its strongest, per tier, from 0 to 1.
 const DIM: Array[float] = [0.28, 0.62]
-const HOLD: Array[float] = [0.55, 0.85]
+## Seconds the banner is held on screen between its whip in and its whip out, per tier.
+const HOLD: Array[float] = [0.8, 1.2]
+## Seconds the cloth takes to cross the screen.
 const WHIP_IN: float = 0.14
+## Seconds the word takes to slam down onto the cloth.
 const SLAM: float = 0.2
+## Seconds the cloth takes to leave the screen.
 const WHIP_OUT: float = 0.16
+## The scale the word starts at before it slams down to full size.
 const SLAM_FROM: float = 2.6
+## The rays' opacity at full glow, from 0 to 1.
 const RAY_ALPHA: float = 0.3
-## The rays are the poster sun's own gold.
-const RAY_INK: Color = Color("e0b23c")
+## How fast the rays turn, in radians a second.
 const RAY_SPEED: float = 0.45
+## The thickness of the trim along the band's edges, in pixels.
 const EDGE: float = 6.0
+## The side of the villager's face on the cloth, in pixels.
 const FACE_SIZE: float = 190.0
-## How far from the middle a face sits, and how far the word moves over to make room.
+## How far from the middle a face sits, in pixels.
 const FACE_OFFSET: float = 520.0
+## How far the word moves over to make room for a face, in pixels.
 const WORD_SHIFT: float = 90.0
+## The cloth is art of a fixed size: the word grows with the text size only while it
+## fills no more than this share of the band's height and of the screen's width.
+const WORD_ROOM: Vector2 = Vector2(0.9, 0.8)
 
-## How far the cloth has crossed, how far it has left, and how strong the dim and rays
-## are, each from 0 to 1. Tweened; the banner is drawn from them.
+## How far the cloth has crossed, from 0 to 1. Tweened; the banner is drawn from it.
 var wipe: float = 0.0
+## How far the cloth has left, from 0 to 1. Tweened; the banner is drawn from it.
 var leave: float = 0.0
+## How strong the dim and the rays are, from 0 to 1. Tweened; the banner is drawn from it.
 var glow: float = 0.0
 
 var _tier: Tier = Tier.CUT_IN
@@ -135,6 +155,7 @@ func dismiss() -> void:
 	_rest()
 
 
+## True while a banner is up, for tests.
 func is_showing() -> bool:
 	return visible
 
@@ -144,6 +165,7 @@ func shown_word() -> String:
 	return _word.text if visible else ""
 
 
+## The line under the word now on the banner, or "" when it is down. For tests.
 func shown_sub() -> String:
 	return _sub.text if visible else ""
 
@@ -182,7 +204,7 @@ func _draw() -> void:
 func _draw_rays(middle: Vector2) -> void:
 	var reach: float = size.length()
 	var wedge: float = TAU / RAYS
-	var ink: Color = Color(RAY_INK, RAY_ALPHA * glow)
+	var ink: Color = Color(ScreenKit.GLOW, RAY_ALPHA * glow)
 	for ray: int in range(0, RAYS, 2):
 		var angle: float = _spin + wedge * ray
 		var points: PackedVector2Array = PackedVector2Array(
@@ -211,9 +233,9 @@ func _lay_out(word: String, sub: String, face: Texture2D) -> void:
 	_face.position = middle + Vector2(side * FACE_OFFSET, 0) - _face.size / 2.0
 	var shift: float = -side * WORD_SHIFT if face != null else 0.0
 	_word.text = word
-	_word.add_theme_font_size_override("font_size", WORD_SIZE[_tier])
+	_word.add_theme_font_size_override("font_size", _fitted(word, WORD_SIZE[_tier], WORD_ROOM.y))
 	_sub.text = sub
-	_sub.add_theme_font_size_override("font_size", SUB_SIZE[_tier])
+	_sub.add_theme_font_size_override("font_size", _fitted(sub, SUB_SIZE[_tier], 0.4))
 	for label: Label in [_word, _sub]:
 		label.reset_size()
 		label.pivot_offset = label.size / 2.0
@@ -222,9 +244,20 @@ func _lay_out(word: String, sub: String, face: Texture2D) -> void:
 	_sub.position = middle + Vector2(shift, tall * 0.3) - _sub.size / 2.0
 
 
+## The size text of a Standard size base is shouted at: grown with the text size while it
+## stays inside the screen's width and the given share of the band's height.
+func _fitted(text: String, base: int, share: float) -> int:
+	var font: Font = _word.get_theme_font("font")
+	var wide: float = size.x * WORD_ROOM.x
+	var tall: float = maxf(font.get_height(base), BAND_HEIGHT[_tier] * share)
+	var fits: Callable = func(font_size: int) -> bool:
+		var line: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		return line.x <= wide and font.get_height(font_size) <= tall
+	return TextSize.fit(base, base, fits)
+
+
 func _rest() -> void:
-	if _tween != null and _tween.is_valid():
-		_tween.kill()
+	UiMotion.end(_tween)
 	_tween = null
 	wipe = 0.0
 	leave = 0.0

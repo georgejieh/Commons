@@ -76,7 +76,7 @@ func test_levy_gives_your_highest_card_left_and_takes_their_lowest_each_round() 
 			var hand: Array[int] = _hand_ids(at, RunLoop.PLAYER)
 			assert_bool(hand.has(given)).is_false()
 			assert_bool(hand.has(taken)).is_true()
-			var given_rank: int = CardInstance.from_deck_id(given).base_rank()
+			var given_rank: int = Deck.new().card(given).base_rank()
 			for card: CardInstance in at.player_cards():
 				if card.id() != taken:
 					assert_int(card.base_rank()).is_less_equal(given_rank)
@@ -144,10 +144,10 @@ func test_night_shift_refuses_the_first_pass_while_a_play_beats_the_table() -> v
 				if legal.is_empty():
 					assert_int(loop.player_play([])).is_equal(RunLoop.Reason.OK)
 					continue
-				var before: String = DebuffScript.snapshot(loop)
+				var was: String = DebuffScript.snapshot(loop)
 				assert_int(round_state.pass_reason()).is_equal(RoundState.Reason.MUST_PLAY)
 				assert_int(loop.player_play([])).is_equal(RunLoop.Reason.ILLEGAL)
-				assert_str(DebuffScript.snapshot(loop)).is_equal(before)
+				assert_str(DebuffScript.snapshot(loop)).is_equal(was)
 				refused += 1
 				var ids: Array[int] = round_state.action_for(legal[0]).card_ids
 				assert_int(loop.player_play(ids)).is_equal(RunLoop.Reason.OK)
@@ -292,7 +292,7 @@ func test_glass_walls_show_your_hand_to_both_villagers_and_no_one_else() -> void
 					assert_dict(exposed).is_empty()
 				else:
 					assert_array(exposed.keys()).is_equal([RunLoop.PLAYER])
-					assert_bool(exposed[RunLoop.PLAYER] == mine).is_true()
+					assert_that(exposed[RunLoop.PLAYER]).is_equal(mine)
 			checked.append(at.state.round_index)
 			return false
 	)
@@ -326,7 +326,7 @@ func test_redistribution_passes_two_random_cards_left_from_every_hand() -> void:
 			var landlord: int = round_state.landlord()
 			var counts: PackedByteArray = round_state.view_for(landlord).own_counts
 			for played: int in _played(at, landlord):
-				counts[CardInstance.from_deck_id(played).base_rank()] += 1
+				counts[Deck.new().card(played).base_rank()] += 1
 			var kitty: PackedByteArray = round_state.public_view().kitty_counts
 			for rank: int in Ranks.COUNT:
 				assert_int(kitty[rank]).is_less_equal(counts[rank])
@@ -380,7 +380,7 @@ func test_appeal_ends_glass_walls_for_the_round_and_leaves_a_seized_card_destroy
 	_appeal_once("plot_seized", 2, seized)
 
 
-func _appeal_once(debuff_id: String, plot: int, after: Callable) -> void:
+func _appeal_once(debuff_id: String, plot: int, then: Callable) -> void:
 	for seed_value: int in range(120, 170):
 		var setup: Callable = _held([], plot, ["appeal"] as Array[String])
 		var loop: RunLoop = DebuffScript.loop_with(seed_value, debuff_id, 1, setup)
@@ -391,7 +391,7 @@ func _appeal_once(debuff_id: String, plot: int, after: Callable) -> void:
 				if at.state.round_index != 1 or at.awaiting() != RunLoop.Awaiting.PLAYER_OPENING:
 					return false
 				assert_int(at.player_campaign(0, [])).is_equal(RunLoop.Reason.OK)
-				after.call(at)
+				then.call(at)
 				used.append(1)
 				return true
 		)

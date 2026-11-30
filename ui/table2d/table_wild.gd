@@ -3,10 +3,13 @@ extends RefCounted
 ## Wild ranks at the table (ADR 0029), from the run's events alone: a WILD_RANKS event
 ## names the ranks wild now, and a new deal clears them. When a rank becomes wild a
 ## call-out on red cloth names it, the rules strip names the round's wild ranks, every
-## wild card in the hand and on the pile carries its ribbon, and a played stand-in names
-## the rank it stands for. It also holds the reading picker the table's Play opens when
-## the chosen cards can be played more than one way now.
+## wild card in the hand and every one the player plays carries its ribbon, and a played
+## stand-in names the rank it stands for. The ranks are the player's alone (ADR 0039): a
+## villager's card of one lands on the pile plain, and the words say whose they are. It
+## also holds the reading picker the table's Play opens when the chosen cards can be
+## played more than one way now.
 
+## The slip that asks which reading to play when the chosen cards can be played more than one way.
 var picker: ReadingPicker = ReadingPicker.new()
 ## The ranks wild now as the events played so far have named them, in the order drawn.
 var ranks: Array[int] = []
@@ -23,6 +26,8 @@ func place(screen: Control) -> void:
 	screen.add_child(picker)
 
 
+## Wires the wild ranks to the hand, the pile, the rules slip, the moments, the event queue, the
+## commands and the input, and gives the commands the picker.
 func setup(
 	hand_view: HandView,
 	pile: TrickPile,
@@ -48,19 +53,12 @@ func on_event(event: RunEvent, quiet: bool) -> void:
 			picker.close()
 			_show([])
 		RunEvent.Type.WILD_RANKS:
-			_show(ranks_of(event.text))
+			_show(event.listed())
 			if not quiet:
 				_shout(event.value)
 
 
 ## The ranks an event's text names.
-static func ranks_of(text: String) -> Array[int]:
-	var found: Array[int] = []
-	for part: String in text.split(",", false):
-		found.append(int(part))
-	return found
-
-
 func _show(now: Array[int]) -> void:
 	ranks = now
 	_hand_view.mark_wild(now)
@@ -72,8 +70,8 @@ func _show(now: Array[int]) -> void:
 func _shout(rank: int) -> void:
 	var one: Array[int] = [rank]
 	var word: String = ReadingText.wild_line(one)
-	var sub: String = TranslationServer.translate("callout.wild.sub")
+	var sub: String = tr("callout.wild.sub")
 	if ranks.size() > 1:
 		var both: Dictionary = {"ranks": ReadingText.wild_line(ranks)}
-		sub = TranslationServer.translate("callout.wild.sub.two").format(both)
+		sub = tr("callout.wild.sub.two").format(both)
 	_player.hold(_moments.callout.shout(word, Callout.Tier.CUT_IN, ScreenKit.RED, sub))

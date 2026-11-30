@@ -1,23 +1,25 @@
 extends GdUnitTestSuite
 ## ADR 0029's three items played through the run loop. Model Worker makes one rank wild for
-## every seat for the round it is used in, a second beside one already wild, never a third,
-## and only before the first play. Mass Line draws a rank with every deal, after it, so
-## the deal is the same with or without it, and every seat knows it before the bid. Each
+## the player's seat alone (ADR 0039) for the round it is used in, a second beside one
+## already wild, never a third, and only before the first play. Mass Line draws a rank
+## with every deal, after it, so the deal is the same with or without it, and the rank is
+## named before the bid, for the player's seat alone. Each
 ## draw replays from a save. Industrialization is test_wild_bombs.gd.
 ## The golden numbers are this seed's draws and scores; they change only with the rules.
 
 const SEED: int = 7301
 const SEEDS: int = 60
-const DIR: String = "user://test_wild_items/"
 ## Model Worker's two draws on SEED's first opening, and Mass Line's first three rounds.
 const GOLDEN_WORKER: Array[int] = [Ranks.JACK, Ranks.NINE]
 const GOLDEN_MASS_LINE: Array[int] = [Ranks.JACK, Ranks.KING, Ranks.TEN]
+
+static var _dir: String = TestFolder.of("test_wild_items")
 
 var _service: SaveService
 
 
 func before_test() -> void:
-	_service = SaveService.for_run(DIR + "run.json")
+	_service = SaveService.for_run(_dir + "run.json")
 	_service.delete()
 
 
@@ -81,10 +83,14 @@ func _through_json(loop: RunLoop) -> Dictionary:
 	return loaded.data
 
 
-func _every_seat_has_wild(loop: RunLoop, ranks: Array[int]) -> void:
+## The player's seat holds the ranks wild; a villager's cards of them are plain cards.
+func _only_the_player_has_wild(loop: RunLoop, ranks: Array[int]) -> void:
 	for seat: int in Seats.COUNT:
 		var rules: RuleSet = loop.seat_table(seat).rules
-		assert_array(rules.wild_ranks()).contains_exactly_in_any_order(ranks)
+		if seat == RunLoop.PLAYER:
+			assert_array(rules.wild_ranks()).contains_exactly_in_any_order(ranks)
+		else:
+			assert_array(rules.wild_ranks()).is_empty()
 
 
 func test_model_worker_makes_one_rank_wild_then_a_second_then_refuses() -> void:
@@ -97,7 +103,7 @@ func test_model_worker_makes_one_rank_wild_then_a_second_then_refuses() -> void:
 	assert_int(loop.state.wild_ranks.size()).is_equal(1)
 	var first: int = loop.state.wild_ranks[0]
 	assert_bool(first >= Ranks.THREE and first <= Ranks.TWO).is_true()
-	_every_seat_has_wild(loop, [first])
+	_only_the_player_has_wild(loop, [first])
 	var named: Array[RunEvent] = _events_of(loop, RunEvent.Type.WILD_RANKS)
 	assert_int(named.size()).is_equal(1)
 	assert_int(named[0].value).is_equal(first)
@@ -107,18 +113,18 @@ func test_model_worker_makes_one_rank_wild_then_a_second_then_refuses() -> void:
 	assert_int(loop.state.wild_ranks.size()).is_equal(2)
 	var second: int = loop.state.wild_ranks[1]
 	assert_int(second).is_not_equal(first)
-	_every_seat_has_wild(loop, [first, second])
+	_only_the_player_has_wild(loop, [first, second])
 	assert_str(_events_of(loop, RunEvent.Type.WILD_RANKS)[1].text).is_equal(
 		"%d,%d" % [first, second]
 	)
 	# Golden: this seed's opening draws these two ranks.
 	assert_array(loop.state.wild_ranks).is_equal(GOLDEN_WORKER)
 	# A third is refused and spends nothing.
-	var before: Dictionary = loop.state.to_dict()
+	var was: Dictionary = loop.state.to_dict()
 	var commands: int = loop.record.commands.size()
 	assert_int(loop.campaign_reason(0, none)).is_equal(CampaignEffect.Reason.WILD_FULL)
 	assert_int(loop.player_campaign(0, none)).is_equal(RunLoop.Reason.ILLEGAL)
-	assert_dict(loop.state.to_dict()).is_equal(before)
+	assert_dict(loop.state.to_dict()).is_equal(was)
 	assert_int(loop.record.commands.size()).is_equal(commands)
 	assert_array(loop.state.inventory.consumables).is_equal(["model_worker"])
 
@@ -156,7 +162,7 @@ func test_model_worker_lasts_one_round() -> void:
 		. is_true()
 	)
 	assert_array(loop.state.wild_ranks).is_empty()
-	_every_seat_has_wild(loop, [])
+	_only_the_player_has_wild(loop, [])
 
 
 func test_model_worker_replays_from_a_save_mid_round() -> void:
@@ -173,15 +179,15 @@ func test_model_worker_replays_from_a_save_mid_round() -> void:
 	assert_object(resumed).is_not_null()
 	assert_array(resumed.state.wild_ranks).is_equal(loop.state.wild_ranks)
 	assert_array(_log_lines(resumed)).is_equal(_log_lines(loop))
-	_every_seat_has_wild(resumed, loop.state.wild_ranks)
+	_only_the_player_has_wild(resumed, loop.state.wild_ranks)
 
 
 func test_mass_line_leaves_the_deal_as_it_was() -> void:
 	for seed_value: int in range(SEED, SEED + 8):
 		var plain: RunLoop = _loop(seed_value, [])
 		var massed: RunLoop = _loop(seed_value, [], ["mass_line"])
-		var plain_deal: DealResult = plain.get("_deal")
-		var massed_deal: DealResult = massed.get("_deal")
+		var plain_deal: DealResult = plain.deal()
+		var massed_deal: DealResult = massed.deal()
 		for seat: int in Seats.COUNT:
 			var ids: Array[int] = []
 			var other: Array[int] = []
@@ -204,8 +210,9 @@ func test_mass_line_names_the_rank_before_anyone_bids() -> void:
 	assert_int(named).is_equal(dealt + 1)
 	var bid: int = kinds.find(RunEvent.Type.BID)
 	assert_bool(bid == -1 or bid > named).is_true()
-	# The bots bid knowing it: every seat's rules hold it during the bidding.
-	_every_seat_has_wild(loop, loop.state.wild_ranks)
+	# Only the player's rules hold it during the bidding: a villager bids its cards of the
+	# rank as plain cards.
+	_only_the_player_has_wild(loop, loop.state.wild_ranks)
 
 
 func test_mass_line_draws_a_rank_every_round_as_the_stream_gives() -> void:
@@ -257,7 +264,7 @@ func test_mass_line_replays_from_a_save_mid_round() -> void:
 	assert_object(resumed).is_not_null()
 	assert_array(resumed.state.wild_ranks).is_equal(loop.state.wild_ranks)
 	assert_array(_log_lines(resumed)).is_equal(_log_lines(loop))
-	_every_seat_has_wild(resumed, loop.state.wild_ranks)
+	_only_the_player_has_wild(resumed, loop.state.wild_ranks)
 
 
 ## A redeal draws Mass Line's rank again with the new deal, never adding a second.
@@ -304,7 +311,7 @@ func test_the_three_items_are_tier_four_at_the_state_store() -> void:
 	assert_int(worker.when).is_equal(CampaignDef.When.OPENING)
 	var costs: Dictionary[String, int] = {"mass_line": 10, "industrialization": 8}
 	for reform_id: String in costs:
-		var reform: ReformDef = RunReforms.definition(reform_id)
+		var reform: ReformDef = RunDefinitions.reforms[reform_id]
 		assert_int(reform.cost).is_equal(costs[reform_id])
 		assert_int(reform.unlock_tier).is_equal(RunUnlocks.WILD_TIER)
 	assert_bool(RunPools.MARKET_CAMPAIGNS.campaigns.any(_is_worker)).is_false()

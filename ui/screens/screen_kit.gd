@@ -4,50 +4,133 @@ extends RefCounted
 ## or paper, an eyebrow-and-headline header, buttons by kind, paper sheets, stat tiles
 ## and a footer bar. Screens compose these and call reveal() so they arrive in motion.
 
+## The art every page draws its backdrops, paper and pictures from.
 const ART: ArtLibrary = preload("res://data/ui/art.tres")
+## The design tokens the inks, gaps and sizes below are read from.
 const STYLE: UiStyle = preload("res://data/ui/ui_style.tres")
 ## The bold poster face for titles; everything else uses the theme's medium weight.
 const DISPLAY_BOLD: FontVariation = preload("res://ui/theme/oswald_bold.tres")
 ## A typewriter face for the ledger's tallies.
 const TYPEWRITER: FontFile = preload("res://art/fonts/CourierPrime-Regular.ttf")
+## The bold typewriter face, for a ledger's titles and bold lines.
 const TYPEWRITER_BOLD: FontFile = preload("res://art/fonts/CourierPrime-Bold.ttf")
-const PAPER: Color = Color("efe3c8")
-const INK: Color = Color("1e1a16")
-const RED: Color = Color("b02a17")
-const GOLD: Color = Color("e0b84a")
-const COUPON: Color = Color("3f6338")
+## The card stock panels and cards are made of. The inks from here on are every screen's, each
+## defined once in the style data: a file reads these names and keeps no colour of its own.
+const PAPER: Color = STYLE.paper
+## The black of print and outlines.
+const INK: Color = STYLE.ink
+## The red of a signal: a stamp, a refusal, the main action.
+const RED: Color = STYLE.vermilion
+## Red words printed on paper, a warning, as dark as reading on worn paper asks.
+const WARNING_RED: Color = STYLE.warning_red
+## The gold of a signal: this is the thing.
+const GOLD: Color = STYLE.gold
+## The green of coupons, and of what pays them, on paper.
+const COUPON: Color = STYLE.coupon
+## The lighter green of coupons shown over the dark table.
+const COUPON_ON_DARK: Color = STYLE.coupon_on_dark
+## The deep red of a seal's ink: a landlord's mark, a lie caught, a total.
+const SEAL: Color = STYLE.seal
+## The faded ink of a loss counted on the table.
+const LOSS: Color = STYLE.loss
+## The quiet brown of what is settled or waiting, such as a cleared audit.
+const QUIET: Color = STYLE.quiet
+## The near-black printed on tickets, chips and the surname's slip.
+const TICKET_INK: Color = STYLE.ticket_ink
+## The red of a picked ticket and of a printed band.
+const PICKED: Color = STYLE.picked
+## The brass ring around a ticket or paper that has the focus.
+const FOCUS_RING: Color = STYLE.focus_ring
+## The worn brown of a ticket's band, a locked ticket and a perforation.
+const WORN_PRINT: Color = STYLE.worn_print
+## The dark brown edge drawn around village paper.
+const PAPER_EDGE: Color = STYLE.paper_edge
+## The faint brown of a printed frame, a ledger's band and a keyword's soft words.
+const FAINT_INK: Color = STYLE.faint_ink
+## The brown line of a fold across paper.
+const FOLD: Color = STYLE.fold
+## The gold of a hint: a hinted card's edge and a usable Campaign's mark.
+const HINT: Color = STYLE.hint
+## The cream card stock a playing card is printed on.
+const CARD_STOCK: Color = STYLE.card_stock
+## The bright red printed on a wild card's ribbon and on a file's stamp.
+const PRINT_RED: Color = STYLE.print_red
+## The red of an ending's title and frame.
+const ENDING_INK: Color = STYLE.ending_ink
+## The older, darker paper of a portrait's mount and a notice posted on the wall.
+const OLD_PAPER: Color = STYLE.old_paper
+## The wheat ochre a Quota bar and the Famine meter fill with.
+const GRAIN_BAR: Color = STYLE.grain_bar
+## The empty ground of the table's top bar and the Quota bar.
+const BAR_GROUND: Color = STYLE.bar_ground
+## The warm gold of a met Quota's bar and of a callout's rays.
+const GLOW: Color = STYLE.glow
+## The first of the layers a page draws in over its own pieces, lowest first, as z_index: a
+## piece being acted out lifts over its row.
+const LAYER_LIFTED: int = 1
+## A seal, a flying paper and the rank picker's question stand over every piece.
+const LAYER_OVER: int = 2
+## The shop's slip, which explains any of the pieces under it.
+const LAYER_SLIP: int = 3
+## An opened envelope, which covers the page and the slip.
+const LAYER_ENVELOPE: int = 4
+## The deck sheet, over the envelope whose deck card it places; a card dragged on the swap board.
+const LAYER_SHEET: int = 5
 ## How far the backdrop darkens under the content, so text on art stays readable.
 const SHADE: Color = Color(0.08, 0.06, 0.04, 0.3)
+## Deeper, under a verdict or a summary centred on one sheet.
+const VERDICT_SHADE: Color = Color(0.05, 0.03, 0.02, 0.55)
 ## How wide the paper halo around text on art is, in pixels.
 const HALO_SIZE: int = 10
 ## Page margins and the widest a content column grows.
 const PAGE_MARGIN: int = 88
+## Where a page keeps the fit it connected to its root's resized, for clear_page.
+const PAGE_FIT: StringName = &"page_fit"
+## The least width, in pixels, of a button, so a short label still makes a ticket.
 const MIN_BUTTON_WIDTH: int = 260
-## Space kept around a face in a portrait box, as a share of the head's size per side.
-const FACE_MARGIN: float = 0.12
 
 
 ## A full-screen page over a backdrop, or over paper when there is none, holding a
-## column.
-static func page(root: Control, backdrop: Texture2D = null) -> VBoxContainer:
+## column. A backdrop is tinted by tint and darkened under the column by dim.
+static func page(
+	root: Control, backdrop: Texture2D = null, dim: Color = SHADE, tint: Color = Color.WHITE
+) -> VBoxContainer:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(cover(backdrop if backdrop != null else ART.paper))
+	var art: TextureRect = cover(backdrop if backdrop != null else ART.paper)
+	art.modulate = tint
+	root.add_child(art)
 	if backdrop != null:
-		root.theme = halo_theme()
-		var shade: ColorRect = ColorRect.new()
-		shade.color = SHADE
-		shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		root.add_child(shade)
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, PAGE_MARGIN)
+		root.theme = _halo_theme()
+		root.add_child(shade(dim))
+	var margin: MarginContainer = margins(PAGE_MARGIN, PAGE_MARGIN)
 	root.add_child(margin)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", STYLE.gap + 8)
 	margin.add_child(column)
+	var make_room: Callable = PageFit.give_way.bind(root, margin, column)
+	root.resized.connect(make_room)
+	root.set_meta(PAGE_FIT, make_room)
+	column.minimum_size_changed.connect(make_room)
 	return column
+
+
+## Frees every child of node, taken out of the tree at once so what is built in its place
+## lays out without them.
+static func clear(node: Node) -> void:
+	for child: Node in node.get_children():
+		node.remove_child(child)
+		child.queue_free()
+
+
+## Takes a page built on root down, with the fit it connected to root, so the page can
+## be built on root again.
+static func clear_page(root: Control) -> void:
+	if root.has_meta(PAGE_FIT):
+		var fit: Callable = root.get_meta(PAGE_FIT)
+		if root.resized.is_connected(fit):
+			root.resized.disconnect(fit)
+		root.remove_meta(PAGE_FIT)
+	clear(root)
 
 
 ## A full-screen page over a backdrop with its content centered on one sheet, for
@@ -55,11 +138,7 @@ static func page(root: Control, backdrop: Texture2D = null) -> VBoxContainer:
 static func centered_sheet(root: Control, backdrop: Texture2D) -> VBoxContainer:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(cover(backdrop))
-	var shade: ColorRect = ColorRect.new()
-	shade.color = Color(0.05, 0.03, 0.02, 0.55)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(shade)
+	root.add_child(shade(VERDICT_SHADE))
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
@@ -76,11 +155,7 @@ static func centered_sheet(root: Control, backdrop: Texture2D) -> VBoxContainer:
 static func side_sheet(root: Control, backdrop: Texture2D, width: float) -> VBoxContainer:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(cover(backdrop))
-	var shade: ColorRect = ColorRect.new()
-	shade.color = SHADE
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(shade)
+	root.add_child(shade(SHADE))
 	var sheet: VBoxContainer = card(Vector2(width, 0))
 	sheet.add_theme_constant_override("separation", STYLE.gap + 8)
 	var panel: Control = card_panel(sheet)
@@ -90,21 +165,31 @@ static func side_sheet(root: Control, backdrop: Texture2D, width: float) -> VBox
 	panel.offset_top = PAGE_MARGIN / 2.0
 	panel.offset_bottom = -PAGE_MARGIN / 2.0
 	panel.offset_right = PAGE_MARGIN + width
-	var fit: Callable = fit_side_sheet.bind(root, panel)
+	var fit: Callable = _fit_side_sheet.bind(root, panel)
 	panel.minimum_size_changed.connect(fit)
 	panel.resized.connect(fit)
 	root.resized.connect(fit)
+	root.set_meta(PAGE_FIT, fit)
 	return sheet
 
 
 ## Draws a side sheet smaller, from its top left corner, when what is on it is taller
 ## than the page between its margins.
-static func fit_side_sheet(root: Control, panel: Control) -> void:
+static func _fit_side_sheet(root: Control, panel: Control) -> void:
 	var room: float = root.size.y - PAGE_MARGIN
 	var tall: float = panel.get_combined_minimum_size().y
 	var fit: float = 1.0 if tall <= room or room <= 0.0 else room / tall
 	panel.pivot_offset = Vector2.ZERO
 	panel.scale = Vector2(fit, fit)
+
+
+## Takes a Cancel press (Escape, or B on a pad) on a page that is showing: true when the
+## event was one, and it is then handled. Every page with a Back button goes back on it.
+static func take_cancel(shown: Control, event: InputEvent) -> bool:
+	if not shown.is_visible_in_tree() or not event.is_action_pressed("ui_cancel"):
+		return false
+	shown.get_viewport().set_input_as_handled()
+	return true
 
 
 ## A small tracked label over a big headline, the way a poster leads.
@@ -118,6 +203,7 @@ static func header(eyebrow_text: String, headline_text: String, color: Color = R
 	return block
 
 
+## A one-line label in capitals in the eyebrow type level, for the small line above a heading.
 static func eyebrow(text: String) -> Label:
 	return styled(text.to_upper(), CommonsTheme.EYEBROW)
 
@@ -133,12 +219,13 @@ static func styled(text: String, level: String) -> Label:
 	return made
 
 
+## A label of the given Standard size, set at the chosen text size.
 static func label(text: String, font_size: int, color: Color = INK) -> Label:
 	var made: Label = Label.new()
 	made.text = text
 	if font_size >= STYLE.title_size:
 		made.add_theme_font_override("font", DISPLAY_BOLD)
-	made.add_theme_font_size_override("font_size", font_size)
+	made.add_theme_font_size_override("font_size", TextSize.px(font_size))
 	made.add_theme_color_override("font_color", color)
 	made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return made
@@ -166,12 +253,41 @@ static func row(children: Array[Control], separation: int = STYLE.gap) -> HBoxCo
 
 
 ## Gives every label a paper-colored halo, so ink text reads over busy art.
-static func halo_theme() -> Theme:
+static func _halo_theme() -> Theme:
 	var theme: Theme = Theme.new()
 	for type: String in ["Label", CommonsTheme.EYEBROW, CommonsTheme.HEADLINE]:
 		theme.set_constant("outline_size", type, HALO_SIZE)
 		theme.set_color("font_outline_color", type, PAPER)
 	return theme
+
+
+## Takes the backdrop's paper halo off text that stands on a paper sheet, where it is ink
+## on paper and a halo only softens it. Set as the sheet's theme.
+static func ink_theme() -> Theme:
+	var theme: Theme = Theme.new()
+	for type: String in ["Label", CommonsTheme.EYEBROW, CommonsTheme.HEADLINE, CommonsTheme.TITLE]:
+		theme.set_constant("outline_size", type, 0)
+	return theme
+
+
+## A dim of color over a page's backdrop, which takes no input.
+static func shade(color: Color) -> ColorRect:
+	var made: ColorRect = ColorRect.new()
+	made.color = color
+	made.set_anchors_preset(Control.PRESET_FULL_RECT)
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return made
+
+
+## A margin that fills a page: side at its left and right, top above and below.
+static func margins(side: int, top: int) -> MarginContainer:
+	var made: MarginContainer = MarginContainer.new()
+	made.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for edge: String in ["left", "right"]:
+		made.add_theme_constant_override("margin_" + edge, side)
+	for edge: String in ["top", "bottom"]:
+		made.add_theme_constant_override("margin_" + edge, top)
+	return made
 
 
 ## A texture that fills its parent, cropped to keep its shape.
@@ -210,32 +326,8 @@ static func card_panel(column: VBoxContainer) -> Control:
 	return column.get_parent() as Control
 
 
-## A stat tile: a tracked caption over a big number that rolls up from from_value.
-static func stat(caption: String, value: float, from_value: float = 0.0) -> Control:
-	var tile: VBoxContainer = card(Vector2(240, 0))
-	tile.add_child(eyebrow(caption))
-	var number: Label = styled("", CommonsTheme.TITLE)
-	tile.add_child(number)
-	UiMotion.count(
-		number, from_value, value, func(shown: float) -> String: return Strings.score(shown)
-	)
-	return card_panel(tile)
-
-
-## A stat tile for one of the run's figures (ShownFigures names them), as ShownFigures
-## shows it: the rolling number, or its words ("None reported", ample, fulfilled).
-static func figure_stat(caption: String, state: RunState, figure: String, value: float) -> Control:
-	var words: String = ShownFigures.tile_text(state, figure)
-	if words.is_empty():
-		return stat(caption, value)
-	var tile: VBoxContainer = card(Vector2(240, 0))
-	tile.add_child(eyebrow(caption))
-	tile.add_child(styled(words, CommonsTheme.TITLE))
-	return card_panel(tile)
-
-
 ## Brings a page's pieces in one after another.
-static func reveal(column: VBoxContainer) -> void:
+static func reveal(column: Container) -> void:
 	var pieces: Array[Control] = []
 	for child: Node in column.get_children():
 		var piece: Control = child as Control
@@ -245,35 +337,10 @@ static func reveal(column: VBoxContainer) -> void:
 
 
 ## A paper-colored edge around text that sits straight on the table, so it stays
-## readable however dark the room behind it gets (P3B.12).
-static func paper_outline(label: Label) -> void:
-	label.add_theme_color_override("font_outline_color", STYLE.paper)
-	label.add_theme_constant_override("outline_size", 8)
-
-
-## A portrait cropped to a box of aspect (width / height), centered on the face.
-static func face_crop(picture: Texture2D, face: Rect2, aspect: float) -> Texture2D:
-	var crop: AtlasTexture = AtlasTexture.new()
-	crop.atlas = picture
-	crop.region = face_region(picture.get_size(), face, aspect)
-	return crop
-
-
-## The pixel region of an image of size that shows the whole face (fractions of the
-## image) with a margin, at the given aspect, centered on the face and kept inside the
-## image.
-static func face_region(size: Vector2, face: Rect2, aspect: float) -> Rect2:
-	var head: Rect2 = Rect2(face.position * size, face.size * size)
-	var want: Vector2 = head.size * (1.0 + 2.0 * FACE_MARGIN)
-	if want.x / want.y < aspect:
-		want.x = want.y * aspect
-	else:
-		want.y = want.x / aspect
-	var fit: float = minf(1.0, minf(size.x / want.x, size.y / want.y))
-	want *= fit
-	var corner: Vector2 = head.get_center() - want / 2.0
-	corner = corner.clamp(Vector2.ZERO, size - want)
-	return Rect2(corner, want)
+## readable however dark the room behind it gets.
+static func paper_outline(outlined: Label) -> void:
+	outlined.add_theme_color_override("font_outline_color", PAPER)
+	outlined.add_theme_constant_override("outline_size", 8)
 
 
 ## A Cadre's art for the current corruption stage.
@@ -286,19 +353,13 @@ static func ending_art(ending_id: String) -> Texture2D:
 	return ArtStages.picture(ART.ending_path(ending_id))
 
 
-## A modifier's rules, saying so when it changes the whole table and not only you.
+## A modifier's rules, saying so when a Cadre also pays on your teammate's plays.
 static func rule_text(controller: RunController, modifier_id: String) -> String:
-	var rule: String = controller.modifier_text(modifier_id)
-	if controller.is_table_wide(modifier_id):
-		rule += " " + TranslationServer.translate("modifier.table_wide")
+	var rule: String = controller.texts.modifier_text(modifier_id)
+	if controller.items.counts_for_teammate(modifier_id):
+		rule += " " + TranslationServer.translate("modifier.counts_for_teammate")
 	# A held Cadre with run state says where it stands (ADR 0021).
-	var standing: String = controller.cadre_standing(modifier_id).line
+	var standing: String = controller.items.cadre_standing(modifier_id).line
 	if not standing.is_empty():
 		rule += " " + standing
 	return rule
-
-
-## A Cadre's name over its rules, wrapped for a plain tooltip.
-static func cadre_tip(controller: RunController, cadre_id: String) -> String:
-	var name: String = TranslationServer.translate("modifier.%s.name" % cadre_id)
-	return "%s\n%s" % [name, Keywords.wrapped(rule_text(controller, cadre_id))]

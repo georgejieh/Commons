@@ -1,8 +1,10 @@
 class_name InfoReveal
 extends RefCounted
-## Fills the player's InfoView from the information flags their modifiers turn on (P4.9).
-## Bots never get one, so with no flags the player sees exactly the public view.
+## Fills the player's InfoView from the information flags their modifiers turn on.
+## Bots never get one, so with no flags the player sees exactly the public view. Each
+## opponent's hand is read under that opponent's own rules (ADR 0039), never the player's.
 
+## The key of a modifier's info flags in its parameters.
 const INFO: String = "info"
 
 
@@ -14,6 +16,7 @@ static func flags(definitions: Array[ModifierDef]) -> int:
 	return found
 
 
+## The seat's InfoView for a round under info_flags: opponents' hand types and the closest hand.
 static func build(round_state: RoundState, seat: int, info_flags: int, table: BotTable) -> InfoView:
 	var info: InfoView = InfoView.new()
 	info.flags = info_flags
@@ -22,7 +25,8 @@ static func build(round_state: RoundState, seat: int, info_flags: int, table: Bo
 		for other: int in Seats.COUNT:
 			var opponent: bool = other != seat and (other == landlord or seat == landlord)
 			if opponent:
-				info.opponent_types[other] = _types(round_state.view_for(other).own_counts, table)
+				var theirs: BotTable = table.as_seat(other, table.bombed)
+				info.opponent_types[other] = _types(round_state.view_for(other).own_counts, theirs)
 	if info_flags & InfoView.CLOSEST_HAND:
 		var fewest: int = 99
 		for other: int in Seats.COUNT:
@@ -31,6 +35,18 @@ static func build(round_state: RoundState, seat: int, info_flags: int, table: Bo
 				fewest = size
 				info.closest_seat = other
 		info.closest_counts = round_state.view_for(info.closest_seat).own_counts
+	return info
+
+
+## What the player sees while the seat is bid for (ADR 0043): the deal's kitty for the
+## KITTY flag. Null when no flag shows anything then.
+static func bid_info(deal: DealResult, info_flags: int) -> InfoView:
+	if not info_flags & InfoView.KITTY:
+		return null
+	var info: InfoView = InfoView.new()
+	info.flags = info_flags
+	for card: CardInstance in deal.kitty:
+		info.kitty.append(card.snapshot())
 	return info
 
 

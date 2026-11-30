@@ -42,12 +42,12 @@ func test_short_supply_cuts_a_cadre_from_the_next_store_and_stacks_with_rationin
 		DebuffScript.play(loop)
 		loop.state.rationed = rationed
 		assert_int(loop.open_shop()).is_equal(RunLoop.Reason.OK)
-		var ration: int = RunLoop.DEFAULT_METERS.rationing_shop_cut if rationed else 0
-		assert_int(loop.shop.short_cut).is_equal(1)
-		assert_int(loop.shop.slot_count()).is_equal(STORE.slots - 1 - ration)
-		assert_int(loop.shop.stock().size()).is_equal(STORE.slots - 1 - ration)
+		var ration: int = RunDefaults.METERS.rationing_shop_cut if rationed else 0
+		assert_int(loop.visit.shop.short_cut).is_equal(1)
+		assert_int(loop.visit.shop.slot_count()).is_equal(STORE.slots - 1 - ration)
+		assert_int(loop.visit.shop.stock().size()).is_equal(STORE.slots - 1 - ration)
 		# The black market's counter is not the state store.
-		assert_int(loop.market.short_cut).is_equal(0)
+		assert_int(loop.visit.market.short_cut).is_equal(0)
 
 
 ## A Short Supply drawn for a round the Quota never reached never came into force.
@@ -88,8 +88,12 @@ func test_the_slogan_halves_its_hand_types_rate_rounded_up_for_you_alone() -> vo
 	# Its name and rules say which hand type it named.
 	var controller: RunController = auto_free(RunController.new())
 	controller.resume(loop)
-	assert_str(controller.modifier_name("slogan_of_the_week")).is_equal("Slogan of the Week: Pairs")
-	assert_str(controller.modifier_text("slogan_of_the_week")).contains("Your Pairs score at 50%")
+	assert_str(controller.texts.modifier_name("slogan_of_the_week")).is_equal(
+		"Slogan of the Week: Pairs"
+	)
+	assert_str(controller.texts.modifier_text("slogan_of_the_week")).contains(
+		"Your Pairs score at 50%"
+	)
 
 
 ## The Rate is halved first; a cap such as Iron Rice Bowl's applies after.
@@ -103,7 +107,7 @@ func test_the_slogan_halves_before_any_rate_cap() -> void:
 	slogan.effect.parameters[SloganEffect.TYPE] = Pattern.Type.BOMB
 	var cards: Array[CardInstance] = []
 	for deck_id: int in [0, 1, 2, 3]:
-		cards.append(CardInstance.from_deck_id(deck_id))
+		cards.append(Deck.new().card(deck_id))
 	var bomb: Pattern = (
 		Classifier
 		. classify(RankText.counts("3333"), RuleSet.default_rules(), Ranks.identity_map())
@@ -134,7 +138,7 @@ func test_work_point_audit_adds_two_audit_faces_for_every_claim() -> void:
 	var loop: RunLoop = DebuffScript.loop_with(17, "work_point_audit")
 	DebuffScript.play(loop)
 	var rolls: Dictionary[int, Array] = DebuffScript.per_round(loop, RunEvent.Type.AUDIT_ROLLED)
-	var audit: AuditParams = RunLoop.DEFAULT_AUDIT
+	var audit: AuditParams = RunPools.AUDIT
 	for round_index: int in rolls:
 		var faces: int = audit.base_faces + (2 if round_index >= 1 else 0)
 		for roll: RunEvent in rolls[round_index]:
@@ -151,7 +155,7 @@ func test_work_point_audit_adds_two_audit_faces_for_every_claim() -> void:
 func test_work_point_audit_stays_under_the_audit_cap() -> void:
 	var stack: ModifierStack = ModifierStack.new()
 	stack.add(DebuffScript.definition("work_point_audit"), RunLoop.PLAYER)
-	var params: AuditParams = RunLoop.DEFAULT_AUDIT.duplicate()
+	var params: AuditParams = RunPools.AUDIT.duplicate()
 	var state: RunState = RunState.new(1)
 	state.table.assign(["player", "zhou", "seat_2"])
 	assert_int(NeedAudit.faces(state, params, stack)).is_equal(4)
@@ -170,17 +174,17 @@ func test_grain_tax_takes_a_fifth_of_what_you_bank_rounded_against_you() -> void
 		var result: Dictionary = results[round_index]
 		var landlord: bool = result["landlord"] == RunLoop.PLAYER
 		var kept: float = float(result["banked"]) if landlord else float(result["share"])
-		var before: float = kept + float(result["taxed"]) if landlord else kept
-		if round_index == 0 or before <= 0.0:
+		var was: float = kept + float(result["taxed"]) if landlord else kept
+		if round_index == 0 or was <= 0.0:
 			assert_float(float(result["taxed"])).is_equal(0.0)
 		else:
-			assert_float(float(result["taxed"])).is_equal(ceilf(before * 20 / 100.0))
+			assert_float(float(result["taxed"])).is_equal(ceilf(was * 20 / 100.0))
 			taxed += 1
 		progress += kept if landlord else kept - float(result["taxed"])
 	assert_int(taxed).is_greater(0)
 	assert_float(loop.state.set_progress).is_equal_approx(progress, 0.001)
 	# The round's result says what the tax took, on its own line.
-	var last: Dictionary = RoundSummaryScreen.last_round(loop.events())
+	var last: RoundResult = RoundResult.last(loop.events())
 	if float(results[-1]["taxed"]) > 0.0:
 		assert_array(RoundSummaryScreen.debuff_lines(last)).has_size(1)
 
@@ -216,7 +220,10 @@ func test_overtime_and_overfulfillment_together() -> void:
 		var loop: RunLoop = RunLoop.new(RunState.new(3), RunScript.bots())
 		loop.campaigns.flags.staked = true
 		loop.campaigns.flags.win_times = 2
-		var ending: RoundContext = RoundContext.new(RunLoop.PLAYER, 0 if won else 1, 0)
+		var winner: int = 0 if won else 1
+		var ending: RoundContext = RoundContext.new(
+			RunLoop.PLAYER, winner, RoundEvent.Finish.NORMAL
+		)
 		var overtime: OvertimeEffect = OvertimeEffect.new()
 		overtime.holder_seat = RunLoop.PLAYER
 		overtime.round_end(ending)
@@ -247,11 +254,11 @@ func _check_loss_meter(debuff_id: String, meter: String, seed_value: int) -> voi
 func _loss_meter_set(debuff_id: String, meter: String, seed_value: int) -> int:
 	var loop: RunLoop = DebuffScript.loop_with(seed_value, debuff_id)
 	DebuffScript.play(loop)
-	var band: int = RunLoop.DEFAULT_METERS.famine.low
+	var band: int = RunDefaults.METERS.famine.low
 	var row: String = RunMeters.DEBUFF_FAMINE
 	if meter == RunMeters.DENUNCIATION:
 		row = RunMeters.DEBUFF_DENUNCIATION
-	assert_int(RunLoop.DEFAULT_METERS.source(row).amount).is_equal(band)
+	assert_int(RunDefaults.METERS.source(row).amount).is_equal(band)
 	var results: Array[Dictionary] = _results(loop)
 	var rises: Dictionary[int, Array] = DebuffScript.per_round(loop, RunEvent.Type.METER_CHANGED)
 	var lost: int = 0

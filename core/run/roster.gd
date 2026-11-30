@@ -1,20 +1,21 @@
 class_name Roster
 extends RefCounted
-## The village's households during a run (P4.5). Before every Set, families in
+## The village's households during a run. Before every Set, families in
 ## reeducation count down and may return, sent-down youth arrive while fewer than two
 ## opponents are available, and two available families are seated. All draws are on
 ## the events stream, but an arriving youth's given name, which is on the names stream.
 
+## The start of a sent-down youth's family ID, followed by a running number.
 const YOUTH_PREFIX: String = "youth_"
 
 
 ## A new run's roster: every family that starts in the village, plus any unlocked.
 static func start(state: RunState, book: VillageBook, unlocked: Array[String]) -> void:
 	state.roster.clear()
-	for definition: FamilyDef in book.families:
-		var joins: bool = definition.unlock == FamilyDef.Unlock.START
-		if joins or unlocked.has(definition.id):
-			state.roster.append(RosterEntry.new(definition.id))
+	for family: FamilyDef in book.families:
+		var joins: bool = family.unlock == FamilyDef.Unlock.START
+		if joins or unlocked.has(family.id):
+			state.roster.append(RosterEntry.new(family.id))
 
 
 ## Readies the roster for a Set and seats its opponents.
@@ -37,12 +38,14 @@ static func prepare_set(state: RunState, book: VillageBook, stream: RandomStream
 	state.table = table
 
 
+## The roster entries that are active, so can be seated.
 static func available(state: RunState) -> Array[RosterEntry]:
 	return state.roster.filter(
 		func(found: RosterEntry) -> bool: return found.status == RosterEntry.Status.ACTIVE
 	)
 
 
+## The roster entry for the family ID, or null when the roster has none.
 static func entry(state: RunState, family_id: String) -> RosterEntry:
 	for found: RosterEntry in state.roster:
 		if found.family_id == family_id:
@@ -80,16 +83,26 @@ static func config_for(
 	book: VillageBook, found: RosterEntry, seed_value: int, drift: VillageDrift = null
 ) -> BotConfig:
 	var family: FamilyDef = definition(book, found)
-	var personality: Personality = family.personality
-	if drift != null and found.template_id.is_empty():
-		personality = drift.personality(family)
-	var config: BotConfig = BotConfig.from_personality(personality, seed_value)
+	var config: BotConfig = BotConfig.from_personality(
+		personality_for(book, found, drift), seed_value
+	)
 	if family.rising:
 		@warning_ignore("integer_division")
 		var gained: int = maxi(found.sets_seated - 1, 0) / book.rise_sets
 		var tier: int = mini(config.tier + gained, BotConfig.Tier.HARD)
 		config.tier = tier as BotConfig.Tier
 	return config
+
+
+## The personality a roster entry plays by: its family's as drift has moved it, or a youth
+## template's own, since youth never drift.
+static func personality_for(
+	book: VillageBook, found: RosterEntry, drift: VillageDrift = null
+) -> Personality:
+	var family: FamilyDef = definition(book, found)
+	if drift != null and found.template_id.is_empty():
+		return drift.personality(family)
+	return family.personality
 
 
 static func _spawn_youth(state: RunState, book: VillageBook, stream: RandomStream) -> RosterEntry:

@@ -15,16 +15,19 @@ env:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
+      # The tools' tests read the committed art and sounds, which are in LFS.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
       - run: pip install -r requirements-dev.txt
       - run: bash tools/lint.sh
       - run: python -m pytest -q tools
 
   test:
     runs-on: ubuntu-latest
-    # The suite took 6 minutes at Phase 4A and passed 12 with Phase 4B's 1,439 tests.
+    # The suite ran past 12 minutes at 1,439 tests; the limit leaves it room to grow.
     timeout-minutes: 30
     container:
       image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
@@ -60,3 +63,7 @@ jobs:
           godot --headless --path . --export-release Linux build/linux/Commons.x86_64
           test -s build/windows/Commons.exe
           bash tools/packaging/smoke.sh build/linux/Commons.x86_64
+      - name: Check nothing ships that should not
+        run: |
+          command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3)
+          python3 tools/pack_check.py build/windows/Commons.exe build/linux/Commons.pck

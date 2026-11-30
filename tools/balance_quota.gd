@@ -35,7 +35,7 @@ var resentment: int = 0
 ## The row for the Quota state has just ended, against the target it was played for.
 static func of(state: RunState, quota_target: float) -> BalanceQuota:
 	var row: BalanceQuota = BalanceQuota.new()
-	row.index = (state.year - 1) * SetConfig.SETS_PER_YEAR + state.set_index + 1
+	row.index = state.set_number() + 1
 	row.year = state.year
 	row.kind = KINDS[state.set_type]
 	row.target = quota_target
@@ -58,10 +58,12 @@ func share() -> float:
 	return progress / target if target > 0.0 else 0.0
 
 
+## The work points made a round in this Quota.
 func per_round() -> float:
 	return progress / rounds if rounds > 0 else 0.0
 
 
+## This Quota as one row of reports/balance_quotas.csv.
 func csv(seed_value: int, strategy: String) -> String:
 	var cells: Array[String] = [
 		str(seed_value),

@@ -7,34 +7,38 @@ extends GdUnitTestSuite
 ## A seed whose first Set reaches Criticism Meeting (2s rank as 3s) in round 3.
 const SEED: int = 3
 const RANK_DEBUFF: String = "criticism_meeting"
-const SAVE_PATH: String = "user://test_table_readability/run.json"
 const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
 ## How much of each card in a play must show: enough for its rank and suit.
 const SHOWN_WIDTH: float = 40.0
 
-var _app: DemoApp
+var _app: App
 
 
 func before_test() -> void:
-	Saves.use_run_path(SAVE_PATH)
-	Saves.run_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 	_app.new_run(SEED)
 
 
 func after_test() -> void:
+	Settings.set_value("reduced_motion", SettingsStore.DEFAULTS.get("reduced_motion"))
 	Saves.run_service().delete()
 
 
 func test_the_newest_play_lies_on_top_upright_with_every_rank_showing() -> void:
-	var table: TableScreen = _app.show_screen("table", true)
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
-	var pile: TrickPile = table.get("_pile")
+	var pile: TrickPile = table.pile
 	pile.show_play(_cards([0, 1]), Vector2.ZERO)
 	pile.show_play(_cards([10, 11, 12, 13, 14]), Vector2.ZERO)
-	await await_millis(int((TableMotion.PRESETS.fly_time + 0.4) * 1000.0))
+	var looks: Callable = func() -> Array:
+		var seen: Array = []
+		for child: Node in pile.get_children():
+			var view: CardView = child as CardView
+			if view != null:
+				seen.append([view.get_global_transform(), view.modulate])
+		return seen
+	await TestWait.still(self, looks, "the plays to land")
 	assert_int(pile.play_count()).is_equal(2)
 	assert_array(pile.top_ids()).is_equal([10, 11, 12, 13, 14])
 	var top: Array[CardView] = pile.top_views()
@@ -53,13 +57,14 @@ func test_the_newest_play_lies_on_top_upright_with_every_rank_showing() -> void:
 
 
 func test_every_card_of_a_fresh_deal_shows_its_face() -> void:
-	var table: TableScreen = _app.show_screen("table", true)
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
-	var hand_view: HandView = table.get("_hand_view")
+	var hand_view: HandView = table.hand_view
 	hand_view.show_cards()
 	hand_view.deal_in()
-	var settle: float = TableMotion.PRESETS.fly_time + 20 * TableMotion.PRESETS.deal_stagger
-	await await_millis(int((settle + 0.4) * 1000.0))
+	var dealt: Callable = func() -> bool:
+		return hand_view.views().all(func(view: CardView) -> bool: return view.modulate.a == 1.0)
+	await TestWait.until(self, dealt, "every card to be dealt in")
 	var shown: int = 0
 	for child: Node in hand_view.get_children():
 		var view: CardView = child as CardView
@@ -74,12 +79,12 @@ func test_every_card_of_a_fresh_deal_shows_its_face() -> void:
 
 
 func test_the_same_play_lands_the_same_way() -> void:
-	var table: TableScreen = _app.show_screen("table", true)
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
-	var pile: TrickPile = table.get("_pile")
+	var pile: TrickPile = table.pile
 	Settings.set_value("reduced_motion", true)
-	var motion: TableMotion = table.get("_motion")
-	motion.set_reduced(true)
+	var motion: TableMotion = table.motion
+	motion.set_still(true)
 	pile.show_play(_cards([5, 6, 7]), Vector2.ZERO)
 	var first: Array[Vector2] = _spots(pile.top_views())
 	pile.clear()
@@ -98,11 +103,12 @@ func test_a_second_villager_waits_until_the_first_finishes() -> void:
 	var speech: TableSpeech = TableSpeech.new()
 	var seats: Dictionary[int, SeatPanel] = {1: first, 2: second}
 	speech.setup(seats)
-	first.say("You going to play that?", "", PackedFloat32Array([0.1, 0.2, 0.3]))
+	first.say("You going to play that?", PackedFloat32Array([0.1, 0.2, 0.3]))
 	speech.say(2, "pass")
 	assert_int(speech.waiting_count()).is_equal(1)
 	assert_str(second.speech()).is_empty()
-	first._process(1.0)
+	var typed: Callable = func() -> bool: return not first.is_typing()
+	await TestWait.until(self, typed, "the first line to type out")
 	assert_bool(first.is_typing()).is_false()
 	assert_int(speech.waiting_count()).is_equal(0)
 	assert_str(second.speech()).is_not_empty()
@@ -130,26 +136,27 @@ func test_a_villagers_line_goes_when_they_act_again() -> void:
 	assert_str(second.speech()).is_not_empty()
 
 
-func test_a_rule_for_the_whole_table_says_so() -> void:
-	assert_bool(_app.controller.is_table_wide("promotion_of_the_masses")).is_true()
-	assert_bool(_app.controller.is_table_wide(RANK_DEBUFF)).is_false()
-	var rule: String = ScreenKit.rule_text(_app.controller, "promotion_of_the_masses")
-	assert_str(rule).contains(tr("modifier.table_wide"))
-	assert_str(ScreenKit.rule_text(_app.controller, RANK_DEBUFF)).not_contains(
-		tr("modifier.table_wide")
-	)
+## A Cadre works for the player's household (ADR 0039): a collective scoring one says it
+## counts for the teammate too, and a rank Cadre or a debuff says nothing of the kind.
+func test_a_cadre_that_pays_the_teammate_says_so() -> void:
+	var line: String = tr("modifier.counts_for_teammate")
+	assert_bool(_app.controller.items.counts_for_teammate("canteen")).is_true()
+	assert_str(ScreenKit.rule_text(_app.controller, "canteen")).contains(line)
+	for modifier_id: String in ["promotion_of_the_masses", RANK_DEBUFF]:
+		assert_bool(_app.controller.items.counts_for_teammate(modifier_id)).is_false()
+		assert_str(ScreenKit.rule_text(_app.controller, modifier_id)).not_contains(line)
 
 
 func test_keywords_explain_themselves() -> void:
 	var marked: String = Keywords.mark("Your plays gain 5 Grain and lose 1 Zeal.")
-	assert_str(marked).contains('[hint="Grain:')
-	assert_str(marked).contains('[hint="Zeal:')
+	assert_str(marked).contains("[url=grain]")
+	assert_str(marked).contains("[url=zeal]")
 	var zeal: String = Keywords.wrapped(tr("keyword.zeal.text"))
 	assert_str(Keywords.tip("Your plays lose 1 Zeal.")).is_equal(zeal)
 	assert_str(Keywords.tip("Pass.")).is_empty()
 	# A keyword reads as a link, in any case and in the plural, as it was written.
 	var kickers: String = Keywords.mark("Your kickers score.")
-	assert_str(kickers).contains('[hint="Kicker:')
+	assert_str(kickers).contains("[url=kicker]")
 	assert_str(kickers).contains("[u]kickers[/u]")
 	assert_array(Array(Keywords.found("While you are landlord, kitty cards count."))).is_equal(
 		["landlord", "kitty"]
@@ -173,7 +180,7 @@ func test_court_cards_and_jokers_are_picture_cards() -> void:
 	var view: CardView = auto_free(CARD_SCENE.instantiate())
 	add_child(view)
 	for rank: int in Ranks.COUNT:
-		var card: CardInstance = CardInstance.from_deck_id(_deck_id(rank))
+		var card: CardInstance = Deck.new().card(_deck_id(rank))
 		view.bind(card)
 		var picture: bool = rank >= Ranks.JACK and rank <= Ranks.KING
 		picture = picture or rank >= Ranks.SMALL_JOKER
@@ -200,17 +207,17 @@ func test_a_fold_names_the_rank_a_card_counts_as() -> void:
 
 func test_a_rank_debuff_shows_on_the_table_and_on_the_cards_it_changes() -> void:
 	# Put in force from round 2 by hand, in a Quota no one meets, so every round plays.
-	var loop: RunLoop = _app.controller.get("_loop")
+	_app.controller.start_run(SEED, RunScript.bots(), DebuffScript.hard_sets())
+	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.debuff_ladder.assign(["", RANK_DEBUFF, "", ""])
-	loop.set("_sets", DebuffScript.hard_sets())
-	assert_array(_app.controller.ladder()).contains([RANK_DEBUFF])
-	_app.show_screen("table", true)
+	assert_array(_app.controller.items.ladder()).contains([RANK_DEBUFF])
+	_app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
 	var driver: ControllerScript = ControllerScript.new()
 	var saw_note: bool = false
 	var saw_strip: bool = false
 	for _turn: int in 800:
-		if _app.switcher.current_id() != "table" or (saw_note and saw_strip):
+		if _app.switcher.current_id() != ScreenId.TABLE or (saw_note and saw_strip):
 			break
 		# The table is built afresh for each round, so look it up every turn.
 		var table: TableScreen = _app.switcher.current()
@@ -218,11 +225,11 @@ func test_a_rank_debuff_shows_on_the_table_and_on_the_cards_it_changes() -> void
 		await await_idle_frame()
 		if _app.switcher.current() != table:
 			continue
-		var strip: DebuffStrip = table.get("_debuffs")
-		var hand_view: HandView = table.get("_hand_view")
-		var active: bool = _app.controller.active_debuff_ids().has(RANK_DEBUFF)
-		var name: String = tr("modifier.%s.name" % RANK_DEBUFF)
-		assert_bool(strip.shown_text().contains(name)).is_equal(active)
+		var strip: DebuffStrip = table.debuffs
+		var hand_view: HandView = table.hand_view
+		var active: bool = _app.controller.items.active_debuff_ids().has(RANK_DEBUFF)
+		var title: String = tr("modifier.%s.name" % RANK_DEBUFF)
+		assert_bool(strip.shown_text().contains(title)).is_equal(active)
 		saw_strip = saw_strip or active
 		saw_note = saw_note or (active and _twos_marked(hand_view))
 		_press(table, driver)
@@ -234,17 +241,17 @@ func test_a_rank_debuff_shows_on_the_table_and_on_the_cards_it_changes() -> void
 func _press(table: TableScreen, driver: ControllerScript) -> void:
 	match _app.controller.awaiting():
 		RunController.AWAIT_BID:
-			table.actions().decline.pressed.emit()
+			table.actions.decline.pressed.emit()
 		RunController.AWAIT_NEED:
-			table.need_panel().declared.emit(ControllerScript.NEED)
+			table.need_panel.declared.emit(ControllerScript.NEED)
 		RunController.AWAIT_PLAY:
 			var ids: Array[int] = driver.choose_play(_app.controller)
 			if ids.is_empty():
-				table.actions().pass_turn.pressed.emit()
+				table.actions.pass_turn.pressed.emit()
 				return
 			for card_id: int in ids:
 				_app.hand.toggle(card_id)
-			table.actions().play.pressed.emit()
+			table.actions.play.pressed.emit()
 
 
 ## True when the fan holds a 2 and every 2 in it says it ranks as a 3.
@@ -275,7 +282,7 @@ func _twos_marked(hand_view: HandView) -> bool:
 func _cards(deck_ids: Array[int]) -> Array[CardInstance]:
 	var cards: Array[CardInstance] = []
 	for deck_id: int in deck_ids:
-		cards.append(CardInstance.from_deck_id(deck_id))
+		cards.append(Deck.new().card(deck_id))
 	return cards
 
 
@@ -289,6 +296,6 @@ func _spots(views: Array[CardView]) -> Array[Vector2]:
 ## The first deck ID with this rank.
 func _deck_id(rank: int) -> int:
 	for deck_id: int in 54:
-		if CardInstance.from_deck_id(deck_id).base_rank() == rank:
+		if Deck.new().card(deck_id).base_rank() == rank:
 			return deck_id
 	return -1

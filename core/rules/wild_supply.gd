@@ -6,6 +6,7 @@ extends RefCounted
 ## stand-ins: from the wild rank the hand holds fewer of, then the lower, so a larger
 ## group of a wild rank stays whole and the higher card stays for its own rank.
 
+## What fill returns for a reading these cards cannot spend.
 const NOTHING: PackedByteArray = []
 
 ## Printed counts with every wild rank at zero.
@@ -16,9 +17,10 @@ var wild: PackedByteArray = PackedByteArray()
 var total: int = 0
 ## The wild ranks the hand holds, in the order stand-ins are taken from them.
 var order: PackedByteArray = PackedByteArray()
-## For MoveGenerator: true in lean generation, and the ranks a kicker of wild cards alone
-## may read as in the kicker pool being built, in order.
+## For MoveGenerator: true in lean generation, which leaves out the plays is_lean refuses.
 var lean: bool = false
+## For MoveGenerator: the ranks a kicker of wild cards alone may read as in the kicker pool
+## being built, in order.
 var offered: PackedByteArray = PackedByteArray()
 
 
@@ -29,8 +31,7 @@ static func of(counts: PackedByteArray, rules: RuleSet) -> WildSupply:
 		return null
 	var held: int = 0
 	for rank: int in ranks:
-		if Ranks.is_valid(rank) and rank <= Ranks.TWO:
-			held += counts[rank]
+		held += counts[rank]
 	if held == 0:
 		return null
 	return WildSupply.new(counts, ranks)
@@ -40,14 +41,13 @@ func _init(counts: PackedByteArray, ranks: Array[int]) -> void:
 	natural = counts.duplicate()
 	wild.resize(Ranks.COUNT)
 	for rank: int in ranks:
-		if not Ranks.is_valid(rank) or rank > Ranks.TWO or wild[rank] > 0:
-			continue
 		wild[rank] = natural[rank]
 		natural[rank] = 0
 		total += wild[rank]
 		if wild[rank] > 0:
 			order.append(rank)
-	var sorted: Array = Array(order)
+	var sorted: Array[int] = []
+	sorted.assign(order)
 	sorted.sort_custom(_taken_first)
 	order = PackedByteArray(sorted)
 

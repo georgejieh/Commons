@@ -2,22 +2,23 @@ extends GdUnitTestSuite
 ## Saves survive a kill at every state boundary and mid-round, fall back to the backup
 ## when damaged, migrate old versions, and stay small.
 
-const DIR: String = "user://test_saves/"
 const SEED: int = 3601
 const MAX_BYTES: int = 64 * 1024
 const STRINGS: String = "res://data/strings/strings.csv"
+
+static var _dir: String = TestFolder.of("test_saves")
 
 var _service: SaveService
 
 
 func before_test() -> void:
-	_service = SaveService.for_run(DIR + "run.json")
+	_service = SaveService.for_run(_dir + "run.json")
 	_service.delete()
 
 
 func after_test() -> void:
 	_service.delete()
-	SaveService.new(DIR + "profile.json").delete()
+	SaveService.new(_dir + "profile.json").delete()
 
 
 ## One Year, so the boss, the Year's end and the run's end are all saved and resumed.
@@ -44,7 +45,7 @@ func test_a_kill_at_any_boundary_or_command_continues_exactly() -> void:
 		var inside_set: bool = resumed.awaiting() < RunLoop.Awaiting.SET_OVER
 		if _drive(resumed, PackedStringArray(), [] as Array[int]) != expected:
 			mismatches += 1
-		elif inside_set and resumed.set_number() == loop.set_number():
+		elif inside_set and resumed.state.set_number() == loop.state.set_number():
 			if _log_lines(resumed) != expected_log:
 				mismatches += 1
 	assert_int(mismatches).is_equal(0)
@@ -87,7 +88,7 @@ func test_a_save_whose_commands_no_longer_apply_resumes_to_null() -> void:
 func test_a_damaged_save_falls_back_to_the_backup_with_a_notice() -> void:
 	_service.save(_record(1))
 	_service.save(_record(2))
-	_damage(_service.path())
+	SaveDamage.cut(_service.path())
 	var loaded: SaveLoad = _service.load_save()
 	assert_int(loaded.status).is_equal(SaveLoad.Status.RESTORED_FROM_BACKUP)
 	assert_int(_turn(loaded.data)).is_equal(1)
@@ -98,8 +99,8 @@ func test_a_damaged_save_falls_back_to_the_backup_with_a_notice() -> void:
 func test_two_damaged_saves_are_unreadable_with_a_notice() -> void:
 	_service.save(_record(1))
 	_service.save(_record(2))
-	_damage(_service.path())
-	_damage(_service.backup_path())
+	SaveDamage.cut(_service.path())
+	SaveDamage.cut(_service.backup_path())
 	var loaded: SaveLoad = _service.load_save()
 	assert_int(loaded.status).is_equal(SaveLoad.Status.UNREADABLE)
 	assert_bool(_string_keys().has(loaded.notice_key)).is_true()
@@ -112,7 +113,7 @@ func test_no_save_is_missing_not_damaged() -> void:
 func test_a_save_after_recovery_keeps_the_good_backup() -> void:
 	_service.save(_record(1))
 	_service.save(_record(2))
-	_damage(_service.path())
+	SaveDamage.cut(_service.path())
 	assert_int(_service.load_save().status).is_equal(SaveLoad.Status.RESTORED_FROM_BACKUP)
 	_service.save(_record(3))
 	var loaded: SaveLoad = _service.load_save()
@@ -133,7 +134,7 @@ func test_a_save_that_parses_but_lost_its_shape_falls_back() -> void:
 	assert_int(_turn(loaded.data)).is_equal(1)
 	var broken: Dictionary = _record(3)
 	broken["commands"] = [{"type": "play"}]
-	assert_bool(RunRecord.is_valid(broken)).is_false()
+	assert_bool(RunRecordCheck.is_valid(broken)).is_false()
 
 
 ## A schema 1 run save, from before the dossier, loads with nothing observed.
@@ -155,9 +156,9 @@ func test_damaged_observations_fail_validation() -> void:
 	var data: Dictionary = _record(5)
 	var checkpoint: Dictionary = data["checkpoint"]
 	checkpoint["observations"] = []
-	assert_bool(RunRecord.is_valid(data)).is_false()
+	assert_bool(RunRecordCheck.is_valid(data)).is_false()
 	checkpoint["observations"] = {"wang": null}
-	assert_bool(RunRecord.is_valid(data)).is_false()
+	assert_bool(RunRecordCheck.is_valid(data)).is_false()
 
 
 func test_a_save_left_mid_rename_loads_the_backup() -> void:
@@ -182,13 +183,8 @@ func test_an_old_version_is_migrated_one_step_at_a_time() -> void:
 	assert_int(unregistered.load_save().status).is_equal(SaveLoad.Status.UNREADABLE)
 
 
-func test_a_save_from_a_newer_version_is_not_read() -> void:
-	SaveService.new(_service.path(), {}, SaveService.SCHEMA_VERSION + 1).save({"turn": 1})
-	assert_int(_service.load_save().status).is_equal(SaveLoad.Status.UNREADABLE)
-
-
 func test_run_and_profile_saves_are_separate_files() -> void:
-	var profile: SaveService = SaveService.new(DIR + "profile.json")
+	var profile: SaveService = SaveService.new(_dir + "profile.json")
 	profile.save({"surname": "Wang"})
 	_service.save(_record(1))
 	_service.save(_record(2))
@@ -210,7 +206,7 @@ func test_a_long_run_save_stays_under_64_kb() -> void:
 	for set_number: int in 24:
 		var summary: SetSummary = SetSummary.new(set_number)
 		for index: int in 16:
-			for kind: int in SetSummary.KIND_COUNT:
+			for kind: int in SetSummary.Kind.size():
 				summary.add("family_%d" % index, kind as SetSummary.Kind, 999)
 		state.summaries.append(summary)
 	var record: RunRecord = RunRecord.new()
@@ -227,8 +223,11 @@ func test_a_long_run_save_stays_under_64_kb() -> void:
 func _drive(loop: RunLoop, snapshots: PackedStringArray, waits: Array[int]) -> String:
 	var script: RunScript = RunScript.new()
 	while loop.awaiting() != RunLoop.Awaiting.RUN_OVER:
-		if loop.awaiting() == RunLoop.Awaiting.SET_OVER:
-			loop.next_set()
+		var between: Array[int] = [
+			RunLoop.Awaiting.SET_OVER, RunLoop.Awaiting.SHOP, RunLoop.Awaiting.REEDUCATION
+		]
+		if between.has(loop.awaiting()):
+			RunScript.next_set(loop)
 		elif script.act(loop):
 			_snapshot(loop, snapshots, waits, loop.awaiting())
 		else:
@@ -287,12 +286,6 @@ func _turn(data: Dictionary) -> int:
 	return int(data["checkpoint"]["coupons"])
 
 
-func _damage(file_path: String) -> void:
-	var file: FileAccess = FileAccess.open(file_path, FileAccess.WRITE)
-	file.store_string('{"schema_version": 1, "data": {')
-	file.close()
-
-
 func _string_keys() -> Dictionary[String, bool]:
 	var keys: Dictionary[String, bool] = {}
 	var file: FileAccess = FileAccess.open(STRINGS, FileAccess.READ)
@@ -306,7 +299,7 @@ func _string_keys() -> Dictionary[String, bool]:
 ## A field holding the wrong kind of value would crash the load, so it counts as damage
 ## and the backup is used instead.
 func test_a_save_with_a_field_of_the_wrong_kind_is_damaged() -> void:
-	assert_bool(RunRecord.is_valid(_record(2))).is_true()
+	assert_bool(RunRecordCheck.is_valid(_record(2))).is_true()
 	var wrong: Dictionary[String, Variant] = {
 		"memory": [], "styles": {}, "store_sold": [], "norm_steps": "x", "over_steps": []
 	}
@@ -314,7 +307,7 @@ func test_a_save_with_a_field_of_the_wrong_kind_is_damaged() -> void:
 		var data: Dictionary = _record(2)
 		var checkpoint: Dictionary = data["checkpoint"]
 		checkpoint[field] = wrong[field]
-		assert_bool(RunRecord.is_valid(data)).override_failure_message(field).is_false()
+		assert_bool(RunRecordCheck.is_valid(data)).override_failure_message(field).is_false()
 
 
 ## A schema 4 run save, from before overfulfilment, loads with no norm raised, and a
@@ -324,7 +317,7 @@ func test_a_schema_4_run_save_gains_the_norm_and_the_norm_is_saved() -> void:
 	var checkpoint: Dictionary = data["checkpoint"]
 	checkpoint.erase("norm_steps")
 	checkpoint.erase("over_steps")
-	assert_bool(RunRecord.is_valid(data)).is_false()
+	assert_bool(RunRecordCheck.is_valid(data)).is_false()
 	var file: FileAccess = FileAccess.open(_service.path(), FileAccess.WRITE)
 	file.store_string(JSON.stringify({"schema_version": 4, "data": data}))
 	file.close()

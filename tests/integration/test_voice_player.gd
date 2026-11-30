@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The voice player (P3B.13): every family has a 26-letter bank, a line plays one sound
+## The voice player: every family has a 26-letter bank, a line plays one sound
 ## per letter and then ends, stopping plays nothing more, the seat's text types out in
 ## step and skipping it stops the voice, and playback stays inside the frame budget.
 
@@ -52,9 +52,10 @@ func test_the_text_types_out_in_step_and_skipping_stops_the_voice() -> void:
 	panel.seat = 1
 	panel.speech_skipped.connect(_voice.stop)
 	var plan: VoicePlan = _voice.speak(1, LINE, "", ZHAO, "zhao")
-	panel.say(LINE, "", plan.reveal)
+	panel.say(LINE, plan.reveal)
 	assert_int(panel.shown_characters()).is_equal(0)
-	panel._process(plan.length / 2.0)
+	var started: Callable = func() -> bool: return panel.shown_characters() > 0
+	await TestWait.until(self, started, "the line to start typing")
 	assert_int(panel.shown_characters()).is_between(1, LINE.length() - 1)
 	assert_bool(panel.skip_speech()).is_true()
 	assert_int(panel.shown_characters()).is_equal(LINE.length())
@@ -83,5 +84,4 @@ func test_playback_stays_inside_the_frame_budget() -> void:
 			spent += Time.get_ticks_usec() - start
 			frames += 1
 	var mean: float = float(spent) / frames
-	print("voice: %.1f usec per frame over %d frames" % [mean, frames])
 	assert_float(mean).is_less(BUDGET_USEC)

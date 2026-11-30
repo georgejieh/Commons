@@ -18,6 +18,9 @@ const TERMS: PackedStringArray = [
 	"rocket",
 	"stamp",
 	"model",
+	"sheaf",
+	"pennant",
+	"surplus",
 	"quota",
 	"coupon",
 	"norm",
@@ -34,30 +37,42 @@ const INKS: Dictionary[String, String] = {
 	"zeal": "b02a17",
 	"commons": "3f6338",
 }
+## The ink, as a hex colour, of every keyword that has none in INKS.
 const LINK: String = "2b4a6b"
-## The width a tooltip wraps to, and its type size.
+## The width a tooltip wraps to, in pixels.
 const SLIP_WIDTH: float = 400.0
+## Between meanings that stand side by side on a slip wider than a tooltip, in pixels.
+const MEANING_GAP: int = 28
+## The type size of a tooltip, at Standard text.
 const SLIP_SIZE: int = 20
+## The most characters in a line of a tooltip wrapped for the engine's own tooltips.
 const WRAP_COLUMNS: int = 52
-const SOFT: Color = Color("5a4a36")
+## The scoring numbers the marks' meanings quote, so a meaning never disagrees with data.
+const SCORING: ScoreParams = preload("res://data/scoring/default_scoring.tres")
 
 static var _patterns: Dictionary[String, RegEx] = {}
 
 
-## text as BBCode with every keyword underlined, colored and explained on hover. A
-## keyword matches in any case and in the plural, and prints as it was written.
-static func mark(text: String) -> String:
-	var marked: String = text.replace("[", "[lb]")
-	# Two passes, so a word inside another keyword's explanation is never marked.
+## text with its brackets escaped, so BBCode shows it as written.
+static func escape(text: String) -> String:
+	return text.replace("[", "[lb]")
+
+
+## text as BBCode with every keyword underlined, colored and made a link named by its
+## ID, which KeywordText explains on hover. A keyword matches in any case and in the
+## plural, and prints as it was written. Keywords in skip print as plain words, so a
+## keyword's own meaning never links to itself.
+static func mark(text: String, skip: PackedStringArray = []) -> String:
+	var marked: String = Keywords.escape(text)
+	# Two passes, so a keyword's ID inside a link already made is never marked.
 	for index: int in TERMS.size():
-		marked = _pattern(TERMS[index]).sub(marked, "\u0001%d\u0002$0\u0003" % index, true)
+		if not skip.has(TERMS[index]):
+			marked = _pattern(TERMS[index]).sub(marked, "\u0001%d\u0002$0\u0003" % index, true)
 	for index: int in TERMS.size():
 		var id: String = TERMS[index]
-		# The hint is quoted, so only a quote or a bracket could end it early.
-		var tip: String = meaning(id).replace('"', "'").replace("[", "(").replace("]", ")")
-		var open: String = '[hint="%s"][color=#%s][u]' % [tip, INKS.get(id, LINK)]
+		var open: String = "[url=%s][color=#%s][u]" % [id, INKS.get(id, LINK)]
 		marked = marked.replace("\u0001%d\u0002" % index, open)
-	return marked.replace("\u0003", "[/u][/color][/hint]")
+	return marked.replace("\u0003", "[/u][/color][/url]")
 
 
 ## The keywords text names, in glossary order.
@@ -69,8 +84,15 @@ static func found(text: String) -> PackedStringArray:
 	return ids
 
 
+## The text of a keyword's meaning, with the scoring numbers it quotes filled in from data.
 static func meaning(id: String) -> String:
-	return TranslationServer.translate("keyword.%s.text" % id)
+	var values: Dictionary[String, Variant] = {
+		"sheaf_grain": SCORING.sheaf_grain,
+		"pennant_zeal": Strings.factor(SCORING.pennant_zeal),
+		"surplus_coupons": SCORING.surplus_coupons,
+		"surplus_most": SCORING.surplus_round_most,
+	}
+	return TranslationServer.translate("keyword.%s.text" % id).format(values)
 
 
 ## The meaning of every keyword text names, one per line, for a plain tooltip.
@@ -87,14 +109,14 @@ static func glossary(ids: PackedStringArray, wrap_lines: bool = true) -> String:
 	return "\n".join(lines)
 
 
-## text broken into lines of at most columns characters, for the engine's own
+## text broken into lines of at most WRAP_COLUMNS characters, for the engine's own
 ## tooltips, which never wrap.
-static func wrapped(text: String, columns: int = WRAP_COLUMNS) -> String:
+static func wrapped(text: String) -> String:
 	var lines: PackedStringArray = []
 	for paragraph: String in text.split("\n"):
 		var line: String = ""
 		for word: String in paragraph.split(" "):
-			if not line.is_empty() and line.length() + word.length() + 1 > columns:
+			if not line.is_empty() and line.length() + word.length() + 1 > WRAP_COLUMNS:
 				lines.append(line)
 				line = word
 			else:
@@ -105,34 +127,73 @@ static func wrapped(text: String, columns: int = WRAP_COLUMNS) -> String:
 
 ## A tooltip's contents: an optional title, the text with its keywords marked, then
 ## what each keyword means in smaller type. It wraps, so a long rule never runs off
-## the screen.
-static func slip(text: String, title: String = "") -> Control:
+## the screen; wide is the width it wraps at. Wider than a tooltip, the meanings stand
+## side by side where they fit, so a wide slip is no taller than it must be, and the slip
+## is no wider than its longest line, so a short rule gets a short slip.
+static func slip(text: String, title: String = "", wide: float = SLIP_WIDTH) -> Control:
+	var body: RichTextLabel = _slip_text(mark(text), SLIP_SIZE, ScreenKit.INK, wide)
+	var words: PackedStringArray = found(text)
+	if wide > SLIP_WIDTH:
+		wide = clampf(_unwrapped(body, text, words), SLIP_WIDTH, wide)
+		body.custom_minimum_size.x = wide
 	var box: VBoxContainer = VBoxContainer.new()
-	box.custom_minimum_size = Vector2(SLIP_WIDTH, 0)
+	box.custom_minimum_size = Vector2(wide, 0)
 	box.add_theme_constant_override("separation", 6)
 	if not title.is_empty():
 		var head: Label = Label.new()
 		head.text = title
-		head.add_theme_font_size_override("font_size", SLIP_SIZE + 4)
+		head.add_theme_font_size_override("font_size", TextSize.px(SLIP_SIZE + 4))
 		head.add_theme_color_override("font_color", ScreenKit.INK)
 		box.add_child(head)
-	box.add_child(_slip_text(mark(text), SLIP_SIZE, ScreenKit.INK))
-	var words: PackedStringArray = found(text)
-	if not words.is_empty():
-		box.add_child(HSeparator.new())
+	box.add_child(body)
+	if words.is_empty():
+		return box
+	box.add_child(HSeparator.new())
+	var meanings: Container = box
+	if wide > SLIP_WIDTH:
+		meanings = HFlowContainer.new()
+		meanings.add_theme_constant_override("h_separation", MEANING_GAP)
+		meanings.add_theme_constant_override("v_separation", box.get_theme_constant("separation"))
+		box.add_child(meanings)
 	for id: String in words:
-		box.add_child(_slip_text(meaning(id).replace("[", "[lb]"), SLIP_SIZE - 4, SOFT))
+		var said: RichTextLabel = _slip_text(
+			Keywords.escape(meaning(id)), SLIP_SIZE - 4, ScreenKit.FAINT_INK, wide
+		)
+		if meanings != box:
+			# As wide as its words, up to the slip's width, where it wraps on a row of its own.
+			said.custom_minimum_size.x = minf(_run(said, meaning(id), SLIP_SIZE - 4), wide)
+		meanings.add_child(said)
 	return box
 
 
-static func _slip_text(bbcode: String, font_size: int, color: Color) -> RichTextLabel:
+## How wide a slip's words run unwrapped: its longest line of text, or its meanings side
+## by side.
+static func _unwrapped(body: RichTextLabel, text: String, words: PackedStringArray) -> float:
+	var longest: float = 0.0
+	for line: String in text.split("\n"):
+		longest = maxf(longest, _run(body, line, SLIP_SIZE))
+	var row: float = -float(MEANING_GAP)
+	for id: String in words:
+		row += _run(body, meaning(id), SLIP_SIZE - 4) + MEANING_GAP
+	return maxf(longest, row)
+
+
+## The width of said on one line in a slip's label at font_size, with a pixel to spare.
+static func _run(label: RichTextLabel, said: String, font_size: int) -> float:
+	var font: Font = label.get_theme_font("normal_font")
+	var px: int = TextSize.px(font_size)
+	return ceilf(font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 1.0
+
+
+static func _slip_text(bbcode: String, font_size: int, color: Color, wide: float) -> RichTextLabel:
 	var made: RichTextLabel = RichTextLabel.new()
 	made.bbcode_enabled = true
 	made.fit_content = true
 	made.scroll_active = false
-	made.custom_minimum_size = Vector2(SLIP_WIDTH, 0)
+	made.custom_minimum_size = Vector2(wide, 0)
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	made.add_theme_font_size_override("normal_font_size", font_size)
+	made.meta_underlined = false
+	made.add_theme_font_size_override("normal_font_size", TextSize.px(font_size))
 	made.add_theme_color_override("default_color", color)
 	made.text = bbcode
 	return made

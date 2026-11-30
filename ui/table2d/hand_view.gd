@@ -3,15 +3,19 @@ extends Control
 ## The player's hand as a fan along the bottom of the table. Positions sit on an arc,
 ## computed in O(n). Click toggles a card; press and drag across cards selects or
 ## clears them all the way the first card went. Keyboard and gamepad move a cursor
-## along the fan and toggle the card under it (P3B.11). Selection lives in the
-## HandModel.
+## along the fan and toggle the card under it. Selection lives in the HandModel.
 
+## How the hand is ordered: by rank, by suit, or in groups of the same rank.
 enum Sort { RANK, SUIT, GROUPS }
 
-## Most space between card centers, and how far the arc and lift bend, in pixels.
+## Most space between card centers, in pixels.
 const MAX_SPACING: float = 64.0
+## How far the fan's arc drops at its ends: pixels down per square of the card's place from
+## the middle.
 const ARC_DROP: float = 0.6
+## How far each place from the middle tilts a card, in radians.
 const TILT_PER_CARD: float = 0.025
+## How far a selected card rises above the fan, in pixels.
 const LIFT: float = 32.0
 ## A selection that can be played rises this much more, ready to throw.
 const ARMED_LIFT: float = 12.0
@@ -26,6 +30,7 @@ const SORT_KEYS: Dictionary[Sort, String] = {
 
 ## Tweens the lift of a selected or hovered card, when set.
 var motion: TableMotion = null
+## How the hand is sorted now; set through set_sort, and kept when the table is rebuilt.
 var sort_mode: Sort = Sort.RANK
 ## The round's wild ranks as the table's events have named them (ADR 0029): their cards
 ## carry the ribbon.
@@ -39,8 +44,11 @@ var _dragging: bool = false
 var _drag_selects: bool = true
 ## The card the keyboard or gamepad points at, or -1 before either is used.
 var _cursor: int = -1
+## Where each rank counts, read when the cards are laid out and kept for the sort.
+var _rank_map: PackedByteArray = PackedByteArray()
 
 
+## Shows the model's hand with views from the pool, and redraws whenever the model changes.
 func setup(model: HandModel, pool: CardPool) -> void:
 	_model = model
 	_pool = pool
@@ -50,6 +58,7 @@ func setup(model: HandModel, pool: CardPool) -> void:
 ## Lays out the model's cards with pooled views, in the current sort order.
 func show_cards() -> void:
 	_hinted.clear()
+	_rank_map = _model.rank_map()
 	for view: CardView in _views:
 		_disconnect(view)
 		_pool.release(view)
@@ -103,6 +112,17 @@ func card_center(card_id: int) -> Vector2:
 	return global_position + size / 2.0
 
 
+## The selected cards' faces on screen, together, lifted as they are drawn; empty when
+## nothing is selected.
+func selection_rect() -> Rect2:
+	var area: Rect2 = Rect2()
+	for view: CardView in _views:
+		if _model.is_selected(view.card_id):
+			var face: Rect2 = view.get_global_rect()
+			area = face if not area.has_area() else area.merge(face)
+	return area
+
+
 ## Where a card in the fan sits on screen, its whole face, or an empty rect when the card
 ## isn't shown.
 func card_rect(card_id: int) -> Rect2:
@@ -149,9 +169,10 @@ func mark_wild(ranks: Array[int]) -> void:
 				view.set_wild(wild_ranks.has(held.base_rank()))
 
 
-## The views in the fan, left to right, for tests and playtests.
+## The views in the fan, left to right, as shown now. The array is the hand's own, so a
+## frame's tremble reads it without a copy: read it, never change it.
 func views() -> Array[CardView]:
-	return _views.duplicate()
+	return _views
 
 
 ## Lights these cards with the hint edge until the hand next changes.
@@ -160,6 +181,7 @@ func show_hint(ids: Array[int]) -> void:
 	_mark()
 
 
+## Sorts the hand by mode and lays it out again.
 func set_sort(mode: Sort) -> void:
 	sort_mode = mode
 	show_cards()
@@ -167,7 +189,7 @@ func set_sort(mode: Sort) -> void:
 
 ## A fresh deal: every card rises into the fan from below, one after another.
 func deal_in() -> void:
-	if motion == null or motion.reduced:
+	if motion == null or motion.still:
 		return
 	for index: int in _views.size():
 		var view: CardView = _views[index]
@@ -176,8 +198,8 @@ func deal_in() -> void:
 		view.modulate.a = 0.0
 		var tween: Tween = view.tween().set_parallel(true)
 		tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		var delay: float = index * TableMotion.PRESETS.deal_stagger
-		var seconds: float = TableMotion.PRESETS.fly_time
+		var delay: float = index * UiMotion.PRESETS.deal_stagger
+		var seconds: float = UiMotion.PRESETS.fly_time
 		tween.tween_property(view, "position", rest, seconds).set_delay(delay)
 		tween.tween_property(view, "modulate:a", 1.0, seconds * 0.6).set_delay(delay)
 
@@ -215,7 +237,7 @@ func _mark() -> void:
 		if motion == null:
 			view.position = to
 		else:
-			motion.move(view, to, slot.z, TableMotion.PRESETS.select)
+			motion.move(view, to, slot.z, UiMotion.PRESETS.select)
 
 
 func _sorted(cards: Array[CardInstance]) -> Array[CardInstance]:
@@ -238,8 +260,8 @@ func _by_suit(a: CardInstance, b: CardInstance) -> bool:
 ## Lowest first, by where each card ranks now: a Cadre or debuff that re-ranks a card
 ## moves it in the fan too.
 func _before(a: CardInstance, b: CardInstance) -> bool:
-	var a_value: int = _model.rank_value(a)
-	var b_value: int = _model.rank_value(b)
+	var a_value: int = _rank_map[a.base_rank()]
+	var b_value: int = _rank_map[b.base_rank()]
 	if a_value != b_value:
 		return a_value < b_value
 	if a.base_rank() != b.base_rank():
@@ -248,12 +270,14 @@ func _before(a: CardInstance, b: CardInstance) -> bool:
 
 
 func _on_pressed(card_id: int) -> void:
+	Audio.fill(AudioEvents.MOTION_PULSE)
 	_dragging = true
 	_drag_selects = not _model.is_selected(card_id)
 	_model.set_selected(card_id, _drag_selects)
 
 
 func _on_hovered(card_id: int) -> void:
+	Audio.fill(AudioEvents.MOTION_HOVER)
 	if _dragging and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_model.set_selected(card_id, _drag_selects)
 
@@ -266,9 +290,9 @@ func _input(event: InputEvent) -> void:
 
 ## Marks a card a debuff makes rank as another, such as "as 3" on a 2.
 func _note_fold(view: CardView, card: CardInstance) -> void:
-	var folded: int = _model.folded_rank(card)
+	var folded: int = HandModel.fold(card.base_rank(), _rank_map)
 	if folded >= 0:
-		view.set_rank_note(tr("card.rank_as").format({"rank": tr(CardView.RANK_KEYS[folded])}))
+		view.set_rank_as(folded)
 
 
 func _disconnect(view: CardView) -> void:

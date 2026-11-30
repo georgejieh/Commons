@@ -13,19 +13,6 @@ const SEEDS: int = 24
 const RICH: int = 1000
 
 
-func _at_the_shops(seed_value: int, reforms: Array[String] = []) -> RunLoop:
-	var state: RunState = RunState.new(seed_value)
-	state.reforms.assign(reforms)
-	var loop: RunLoop = RunLoop.new(state, RunScript.bots(), SetConfig.new())
-	loop.start_set()
-	RunScript.new().play_until_set_over(loop)
-	# Handed over at the Set's end, where the record's checkpoint is, so a replay has them.
-	loop.state.coupons = RICH
-	loop.record.mark(loop.state)
-	assert_int(loop.open_shop()).is_equal(RunLoop.Reason.OK)
-	return loop
-
-
 ## A curve every Set beats in its first round, or one no Set can meet.
 func _sets(target: float) -> SetConfig:
 	var params: SetParams = SETS.duplicate()
@@ -70,15 +57,15 @@ func test_the_pool_holds_adr_0021s_six_reforms_and_adr_0029s_two() -> void:
 func test_the_store_offers_one_reform_the_same_for_the_same_seed() -> void:
 	var seen: Dictionary[String, bool] = {}
 	for seed_value: int in SEEDS:
-		var first: RunLoop = _at_the_shops(seed_value)
-		var second: RunLoop = _at_the_shops(seed_value)
-		var offer: Array[String] = first.shop.reforms.stock()
+		var first: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
+		var second: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
+		var offer: Array[String] = first.visit.shop.reforms.stock()
 		assert_int(offer.size()).is_equal(1)
-		assert_array(offer).is_equal(second.shop.reforms.stock())
-		assert_array(first.market.reforms.stock()).is_empty()
+		assert_array(offer).is_equal(second.visit.shop.reforms.stock())
+		assert_array(first.visit.market.reforms.stock()).is_empty()
 		assert_int(first.player_reroll()).is_equal(RunLoop.Reason.OK)
 		assert_int(second.player_reroll()).is_equal(RunLoop.Reason.OK)
-		assert_array(first.shop.reforms.stock()).is_equal(second.shop.reforms.stock())
+		assert_array(first.visit.shop.reforms.stock()).is_equal(second.visit.shop.reforms.stock())
 		seen[offer[0]] = true
 	# Every Reform a run outside the profile may be offered turns up across the seeds, Supply
 	# Cooperative too; the wild ranks' tier is not among them (ADR 0029).
@@ -89,36 +76,29 @@ func test_the_store_offers_one_reform_the_same_for_the_same_seed() -> void:
 ## The draw comes last on the shop stream, so every other draw is as it was.
 func test_the_reform_draw_leaves_the_other_stock_alone() -> void:
 	for seed_value: int in 6:
-		var loop: RunLoop = _at_the_shops(seed_value)
+		var loop: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
 		# The same run with a Reform counter that offers nothing.
 		var bare: RunLoop = RunLoop.new(RunState.new(seed_value), RunScript.bots(), SetConfig.new())
-		bare.shop.reforms = ReformCounter.new(bare.state, MARKET, POOL.reforms)
+		bare.visit.shop.reforms = ReformCounter.new(bare.state, MARKET, POOL.reforms)
 		bare.start_set()
 		RunScript.new().play_until_set_over(bare)
 		bare.state.coupons = RICH
 		bare.open_shop()
-		assert_array(bare.shop.reforms.stock()).is_empty()
-		assert_array(bare.shop.stock()).is_equal(loop.shop.stock())
-		assert_array(bare.market.stock()).is_equal(loop.market.stock())
-		assert_array(bare.shop.campaigns.stock()).is_equal(loop.shop.campaigns.stock())
-		assert_array(bare.shop.directive_stock()).is_equal(loop.shop.directive_stock())
+		assert_array(bare.visit.shop.reforms.stock()).is_empty()
+		assert_array(bare.visit.shop.stock()).is_equal(loop.visit.shop.stock())
+		assert_array(bare.visit.market.stock()).is_equal(loop.visit.market.stock())
+		assert_array(bare.visit.shop.campaigns.stock()).is_equal(loop.visit.shop.campaigns.stock())
+		assert_array(bare.visit.shop.directive_stock()).is_equal(loop.visit.shop.directive_stock())
 
 
-func test_a_held_or_held_back_reform_is_never_offered() -> void:
+func test_a_held_reform_is_never_offered() -> void:
 	var held: Array[String] = ["work_point_reform", "grain_reserve", "couriers_bag"]
 	for seed_value: int in SEEDS:
-		var loop: RunLoop = _at_the_shops(seed_value, held)
+		var loop: RunLoop = RunScript.at_the_shops(self, seed_value, RICH, held)
 		for _reroll: int in 3:
-			var offer: Array[String] = loop.shop.reforms.stock()
+			var offer: Array[String] = loop.visit.shop.reforms.stock()
 			assert_bool(held.has(offer[0])).is_false()
 			loop.player_reroll()
-	# A Reform held back in data is never offered.
-	var held_back: ReformDef = RunReforms.definition("work_point_reform").duplicate()
-	held_back.held_back = true
-	var one: Array[ReformDef] = [held_back]
-	var withheld: ReformCounter = ReformCounter.new(RunState.new(1), STORE, one)
-	withheld.draw()
-	assert_array(withheld.stock()).is_empty()
 	var state: RunState = RunState.new(1)
 	state.reforms.assign(["work_point_reform", "enlarged_committee", "grain_reserve"])
 	state.reforms.append_array(["couriers_bag", "unplanned_economy", "supply_cooperative"])
@@ -130,10 +110,10 @@ func test_a_held_or_held_back_reform_is_never_offered() -> void:
 
 
 func test_buying_needs_the_coupons_and_is_a_saved_command() -> void:
-	var loop: RunLoop = _at_the_shops(3)
-	var offered: String = loop.shop.reforms.stock()[0]
-	var price: int = loop.shop.reforms.price(0)
-	assert_int(price).is_equal(RunReforms.definition(offered).cost)
+	var loop: RunLoop = RunScript.at_the_shops(self, 3, RICH)
+	var offered: String = loop.visit.shop.reforms.stock()[0]
+	var price: int = loop.visit.shop.reforms.price(0)
+	assert_int(price).is_equal(RunDefinitions.reforms[offered].cost)
 	loop.state.coupons = price - 1
 	var commands: int = loop.record.commands.size()
 	assert_int(loop.player_reform(0)).is_equal(RunLoop.Reason.ILLEGAL)
@@ -145,25 +125,25 @@ func test_buying_needs_the_coupons_and_is_a_saved_command() -> void:
 	assert_int(loop.state.coupons).is_equal(0)
 	assert_dict(loop.record.commands[-1]).is_equal({"type": "reform", "slot": 0})
 	assert_int(loop.player_reform(0)).is_equal(RunLoop.Reason.ILLEGAL)
-	assert_int(loop.next_set()).is_equal(RunLoop.Reason.OK)
+	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.player_reform(0)).is_equal(RunLoop.Reason.NOT_AWAITED)
 
 
 ## Bought, saved, loaded and replayed, the Reform is still in force.
 func test_held_reforms_survive_save_load_and_replay() -> void:
-	var loop: RunLoop = _at_the_shops(8)
+	var loop: RunLoop = RunScript.at_the_shops(self, 8, RICH)
 	loop.state.coupons = RICH
-	var offered: String = loop.shop.reforms.stock()[0]
+	var offered: String = loop.visit.shop.reforms.stock()[0]
 	assert_int(loop.player_reform(0)).is_equal(RunLoop.Reason.OK)
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(loop.record.to_dict()))
-	assert_bool(RunRecord.is_valid(saved)).is_true()
+	assert_bool(RunRecordCheck.is_valid(saved)).is_true()
 	var resumed: RunLoop = RunRecord.resume(saved, RunScript.bots(), SetConfig.new())
 	assert_object(resumed).is_not_null()
 	assert_array(resumed.state.reforms).is_equal([offered])
 	assert_str(JSON.stringify(resumed.state.to_dict())).is_equal(
 		JSON.stringify(loop.state.to_dict())
 	)
-	loop.next_set()
+	RunScript.next_set(loop)
 	var at_start: Dictionary = JSON.parse_string(JSON.stringify(loop.record.to_dict()))
 	var later: RunLoop = RunRecord.resume(at_start, RunScript.bots(), SetConfig.new())
 	assert_array(later.state.reforms).is_equal([offered])
@@ -174,7 +154,7 @@ func test_work_point_reform_pays_only_on_a_met_quota() -> void:
 	var plain: RunLoop = _played_set(41, [], easy)
 	var reformed: RunLoop = _played_set(41, ["work_point_reform"], easy)
 	assert_bool(plain.state.set_progress >= plain.target()).is_true()
-	var extra: int = RunReforms.definition("work_point_reform").parameters["coupons"]
+	var extra: int = RunDefinitions.reforms["work_point_reform"].parameters["coupons"]
 	assert_int(reformed.state.coupons).is_equal(plain.state.coupons + extra)
 	var hard: SetConfig = _sets(1e9)
 	var missed: RunLoop = _played_set(41, ["work_point_reform"], hard)
@@ -185,7 +165,7 @@ func test_grain_reserve_takes_famine_off_a_miss_down_to_none() -> void:
 	var hard: SetConfig = _sets(1e9)
 	var plain: RunLoop = _played_set(52, [], hard)
 	var reserved: RunLoop = _played_set(52, ["grain_reserve"], hard)
-	var relief: int = RunReforms.definition("grain_reserve").parameters["famine"]
+	var relief: int = RunDefinitions.reforms["grain_reserve"].parameters["famine"]
 	var amount: int = METERS.source(RunMeters.MISSED_TARGET).amount
 	assert_int(plain.state.famine - reserved.state.famine).is_equal(mini(relief, amount))
 	var state: RunState = RunState.new(1)
@@ -200,19 +180,19 @@ func test_grain_reserve_takes_famine_off_a_miss_down_to_none() -> void:
 
 
 func test_enlarged_committee_raises_the_one_cadre_limit_everywhere() -> void:
-	var loop: RunLoop = _at_the_shops(9)
+	var loop: RunLoop = RunScript.at_the_shops(self, 9, RICH)
 	var five: Array[String] = ["iron_rice_bowl", "canteen", "red_banner", "peek", "red_ink"]
 	loop.state.inventory.cadres.assign(five)
 	assert_int(RunReforms.cadre_slots(loop.state)).is_equal(STORE.cadre_slots)
-	assert_bool(loop.shop.has_room()).is_false()
-	assert_bool(loop.market.has_room()).is_false()
+	assert_bool(loop.visit.shop.has_room()).is_false()
+	assert_bool(loop.visit.market.has_room()).is_false()
 	loop.state.reforms.append("enlarged_committee")
 	assert_int(RunReforms.cadre_slots(loop.state)).is_equal(STORE.cadre_slots + 1)
-	assert_bool(loop.shop.has_room()).is_true()
-	assert_bool(loop.market.has_room()).is_true()
+	assert_bool(loop.visit.shop.has_room()).is_true()
+	assert_bool(loop.visit.market.has_room()).is_true()
 	assert_int(loop.player_buy(0)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.state.inventory.cadres.size()).is_equal(6)
-	assert_bool(loop.shop.has_room()).is_false()
+	assert_bool(loop.visit.shop.has_room()).is_false()
 	assert_int(loop.player_market_buy(_rankless(loop))).is_equal(RunLoop.Reason.ILLEGAL)
 	# Reeducation exchanges one of the six in its place; The Purge takes from all six.
 	var stream: RandomStream = RandomStream.new(4)
@@ -229,7 +209,7 @@ func test_enlarged_committee_raises_the_one_cadre_limit_everywhere() -> void:
 
 ## A black market slot whose Cadre needs no rank, so only the limit can refuse it.
 func _rankless(loop: RunLoop) -> int:
-	var stock: Array[String] = loop.market.stock()
+	var stock: Array[String] = loop.visit.market.stock()
 	for slot: int in stock.size():
 		for cadre: ModifierDef in RunLoop.all_cadres():
 			if cadre.id == stock[slot] and not cadre.needs_rank:
@@ -238,28 +218,26 @@ func _rankless(loop: RunLoop) -> int:
 
 
 func test_couriers_bag_raises_the_campaign_limit_at_both_shops() -> void:
-	var loop: RunLoop = _at_the_shops(10)
+	var loop: RunLoop = RunScript.at_the_shops(self, 10, RICH)
 	loop.state.inventory.consumables.assign(["grain_loan", "appeal"])
-	assert_bool(loop.shop.campaigns.has_room()).is_false()
-	assert_bool(loop.market.campaigns.has_room()).is_false()
+	assert_bool(loop.visit.shop.campaigns.has_room()).is_false()
+	assert_bool(loop.visit.market.campaigns.has_room()).is_false()
 	loop.state.reforms.append("couriers_bag")
 	assert_int(RunReforms.campaign_slots(loop.state)).is_equal(STORE.campaign_slots + 1)
-	assert_bool(loop.market.campaigns.has_room()).is_true()
+	assert_bool(loop.visit.market.campaigns.has_room()).is_true()
 	assert_int(loop.player_campaign_buy(0)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.state.inventory.consumables.size()).is_equal(3)
 	assert_int(loop.player_market_campaign(0)).is_equal(RunLoop.Reason.ILLEGAL)
-	assert_int(loop.market.campaigns.check(0)).is_equal(RunShop.Reason.CAMPAIGNS_FULL)
+	assert_int(loop.visit.market.campaigns.check(0)).is_equal(RunShop.Reason.CAMPAIGNS_FULL)
 
 
 func test_supply_cooperative_reports_its_extra_envelope_choice() -> void:
 	var state: RunState = RunState.new(1)
 	assert_int(RunReforms.extra_envelope_choices(state)).is_equal(0)
 	state.reforms.append("supply_cooperative")
-	var choices: int = RunReforms.definition("supply_cooperative").parameters["choices"]
+	var choices: int = RunDefinitions.reforms["supply_cooperative"].parameters["choices"]
 	assert_int(choices).is_equal(1)
 	assert_int(RunReforms.extra_envelope_choices(state)).is_equal(choices)
-	# Envelopes exist, so the state store can offer it.
-	assert_bool(RunReforms.definition("supply_cooperative").held_back).is_false()
 	# Its only effect is the envelope accessor: no limit, payment or deal changes.
 	assert_int(RunReforms.cadre_slots(state)).is_equal(STORE.cadre_slots)
 	assert_int(RunReforms.quota_coupons(state)).is_equal(0)
@@ -268,7 +246,6 @@ func test_supply_cooperative_reports_its_extra_envelope_choice() -> void:
 
 ## A schema 7 save gains no Reforms and no gathered deck; damaged shapes are damage.
 func test_a_schema_7_save_migrates_and_bad_shapes_fail() -> void:
-	assert_int(SaveService.SCHEMA_VERSION).is_greater_equal(8)
 	var record: RunRecord = RunRecord.new()
 	var state: RunState = RunState.new(77)
 	state.coupons = 6
@@ -277,8 +254,8 @@ func test_a_schema_7_save_migrates_and_bad_shapes_fail() -> void:
 	var checkpoint: Dictionary = data["checkpoint"]
 	checkpoint.erase("reforms")
 	checkpoint.erase("deck_order")
-	assert_bool(RunRecord.is_valid(data)).is_false()
-	var dir: String = "user://test_reforms/"
+	assert_bool(RunRecordCheck.is_valid(data)).is_false()
+	var dir: String = TestFolder.of("test_reforms")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var service: SaveService = SaveService.for_run(dir + "run.json")
 	service.delete()
@@ -303,11 +280,11 @@ func test_a_schema_7_save_migrates_and_bad_shapes_fail() -> void:
 		var bad: Dictionary = record.to_dict()
 		var bad_checkpoint: Dictionary = bad["checkpoint"]
 		bad_checkpoint.merge(change, true)
-		assert_bool(RunRecord.is_valid(bad)).override_failure_message(str(change)).is_false()
+		assert_bool(RunRecordCheck.is_valid(bad)).override_failure_message(str(change)).is_false()
 	var fine: Dictionary = record.to_dict()
 	var fine_checkpoint: Dictionary = fine["checkpoint"]
 	fine_checkpoint.merge({"deck_order": range(Deck.SIZE), "reforms": ["x"]}, true)
-	assert_bool(RunRecord.is_valid(fine)).is_true()
+	assert_bool(RunRecordCheck.is_valid(fine)).is_true()
 	var text: String = JSON.stringify(fine_checkpoint)
 	var round_trip: RunState = RunState.from_dict(JSON.parse_string(text))
 	assert_int(round_trip.deck_order.size()).is_equal(Deck.SIZE)

@@ -1,62 +1,185 @@
 class_name DebuffStrip
 extends PanelContainer
-## The rules in force this round, on a paper slip under the Cadre board, so a rule
-## that changes play is always in view, not only on the rules sheet: first the round's
-## wild ranks on one line (ADR 0029), where the trick never covers them, then the debuffs
-## that bind only the player, then anything that changes play for the whole table: a
-## Reform's table rule, a debuff or a Cadre. Hidden while none applies.
+## The rules in force this round, on a paper slip under the right seat (ADR 0034, rule
+## 6), so a rule that changes play is always in view, not only on the Rules sheet: first
+## the round's wild ranks on one line (ADR 0029), then the round's debuffs, then the boss
+## twist, with the cards it set aside this round (ADR 0043), then the rules of the
+## player's Reforms that change play. Those are the player's alone, as wild
+## ranks are (ADR 0039), and each line says so. A Cadre is never here: it works for the
+## player's household alone too, and its card is on the board. Hidden while none applies.
+##
+## The slip keeps to a room the table gives it and steps down one form at a time until
+## it fits (rule 7): in full; by name, with a line that points to the Rules sheet; by name
+## with the type fitted down, never under Standard; and, when the table allows it,
+## counted. It never shows some rules in full and others by name.
 
-const NAME_HEX: String = "9e1b16"
+## The rules in force were read again, so the table can lay out the slip's column.
+signal shown
+
+## How the slip is laid out: in full, by name, by name with the type fitted down, or counted. Each
+## form is a step down from the one before.
+enum Form { FULL, NAMED, FITTED, COUNTED }
+
+## The rules' type at Standard.
 const FONT_SIZE: int = 20
-const HEAD_SIZE: int = 14
+## The group heads' type at Standard.
+const HEAD_SIZE: int = 16
 ## Room inside the paper's printed border.
 const PADDING: int = 22
+## Between names in the named forms.
+const SEPARATOR: String = "  ·  "
+## Closes a rule's name before its text, so the two never read as one where a line breaks
+## between them, at any text size and without its red.
+const NAME_END: String = ":"
 
 ## The round's wild ranks as the table's events have named them (ADR 0029), the strip's
 ## first line.
 var wild_ranks: Array[int] = []
+## The most the slip may stand, paper included; the table sets it from its column.
+var room: float = INF
+## Whether the slip may count its rules when naming them does not fit.
+var allow_count: bool = true
 
-var _lines: KeywordText = KeywordText.new()
+## The rules in force, as the slip prints them.
+var lines: KeywordText = KeywordText.new()
+var _form: Form = Form.FULL
+## The rules in force by group, as the slip lists them: the debuffs, the boss, the table's
+## rules.
+var _yours: RuleGroup = RuleGroup.new("table.debuffs")
+var _boss: RuleGroup = RuleGroup.new("table.boss")
+var _reforms: RuleGroup = RuleGroup.new("table.rules_reforms")
+var _groups: Array[RuleGroup] = [_yours, _boss, _reforms]
 
 
 func _init() -> void:
 	add_theme_stylebox_override("panel", ScreenKit.paper_style(PADDING))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lines.bbcode_enabled = true
-	_lines.fit_content = true
-	_lines.scroll_active = false
-	_lines.mouse_filter = Control.MOUSE_FILTER_PASS
-	_lines.add_theme_font_size_override("normal_font_size", FONT_SIZE)
-	_lines.add_theme_font_size_override("bold_font_size", FONT_SIZE)
-	_lines.add_theme_font_override("bold_font", ScreenKit.DISPLAY_BOLD)
-	_lines.add_theme_color_override("default_color", ScreenKit.INK)
-	add_child(_lines)
+	lines.bbcode_enabled = true
+	lines.fit_content = true
+	lines.scroll_active = false
+	lines.mouse_filter = Control.MOUSE_FILTER_PASS
+	_set_type(TextSize.px(FONT_SIZE))
+	lines.add_theme_font_override("bold_font", ScreenKit.DISPLAY_BOLD)
+	lines.add_theme_color_override("default_color", ScreenKit.INK)
+	add_child(lines)
 	visible = false
 
 
+## Reads the rules in force from the run again, lays the slip out and emits shown.
 func show_debuffs(controller: RunController) -> void:
-	var yours: PackedStringArray = []
-	var everyone: PackedStringArray = _table_rules(controller)
-	var ids: Array[String] = controller.active_debuff_ids()
-	for cadre_id: String in controller.state_copy().inventory.cadres:
-		if controller.is_table_wide(cadre_id):
-			ids.append(cadre_id)
-	for modifier_id: String in ids:
-		var name: String = _escape(controller.modifier_name(modifier_id))
-		var rule: String = Keywords.mark(controller.modifier_text(modifier_id))
-		var row: String = "[b][color=#%s]%s[/color][/b]  %s" % [NAME_HEX, name, rule]
-		# Appeal lifts this round's debuff: it stays listed, struck through (ADR 0021).
-		if modifier_id == controller.lifted_debuff():
-			row = "[s]%s[/s]  %s" % [row, _escape(tr("table.debuff_lifted"))]
-		if controller.is_table_wide(modifier_id):
-			everyone.append(row)
-		else:
-			yours.append(row)
+	_yours.rules.clear()
+	_reforms.rules = _reform_rules(controller)
+	for modifier_id: String in controller.items.active_debuff_ids():
+		_yours.rules.append(_rule(controller, modifier_id))
+	_boss.rules.clear()
+	if not controller.items.boss().is_empty():
+		var twist: Rule = _rule(controller, controller.items.boss())
+		var aside: String = controller.table.set_aside_names()
+		if not aside.is_empty():
+			var line: String = tr("table.set_aside").format({"cards": aside})
+			twist.text = "%s %s" % [twist.text, Keywords.escape(line)]
+		_boss.rules.append(twist)
+	refit()
+	shown.emit()
+
+
+## Lays the rules out again in the first form that fits the room now.
+func refit() -> void:
+	_form = Form.FULL
+	_set_type(TextSize.px(FONT_SIZE))
+	lines.text = _full()
+	visible = not lines.text.is_empty()
+	if not visible:
+		size = Vector2(size.x, 0.0)
+		return
+	if _measure() > room and _named_count() > 0:
+		lines.text = _by_name()
+		_form = Form.NAMED
+		if _measure() > room:
+			_form = Form.FITTED
+			_fit_type()
+		if _measure() > room and allow_count:
+			_set_type(TextSize.px(FONT_SIZE))
+			lines.text = _counted()
+			_form = Form.COUNTED
+			_fit_type()
+	# The lines' cached minimum can still be the full form's; thrown out by hand, and the
+	# paper sorted again, so the lines' box never stands taller than the slip.
+	lines.update_minimum_size()
+	update_minimum_size()
+	size = Vector2(size.x, _measure() if visible else 0.0)
+	queue_sort()
+
+
+## True when the slip as laid out stands within its room.
+func fits() -> bool:
+	return not visible or _measure() <= room + 0.5
+
+
+## The form the slip is laid out in now, for tests.
+func form() -> Form:
+	return _form
+
+
+## True while the slip names or counts its rules rather than showing them in full.
+func is_named() -> bool:
+	return _form != Form.FULL
+
+
+## How many rules the named forms name: the debuffs, the boss and the table's rules.
+func _named_count() -> int:
+	return _yours.rules.size() + _boss.rules.size() + _reforms.rules.size()
+
+
+func _fit_type() -> void:
+	var fits_at: Callable = func(font_size: int) -> bool:
+		_set_type(font_size)
+		return _measure() <= room
+	_set_type(TextSize.fit(FONT_SIZE, FONT_SIZE, fits_at))
+
+
+## Every rule in full: the wild ranks' line, then each group under its head.
+func _full() -> String:
 	var rows: PackedStringArray = _wild_row()
-	_add_group(rows, "table.debuffs", yours)
-	_add_group(rows, "table.rules_everyone", everyone)
-	_lines.text = "\n".join(rows)
-	visible = not rows.is_empty()
+	for group: RuleGroup in _groups:
+		if group.rules.is_empty():
+			continue
+		rows.append(_head(group.head))
+		for rule: Rule in group.rules:
+			var row: String = _row(rule.name, rule.text)
+			# Appeal lifts this round's debuff: it stays listed, struck through (ADR 0021).
+			if rule.lifted:
+				row = "[s]%s[/s]  %s" % [row, Keywords.escape(tr("table.debuff_lifted"))]
+			rows.append(row)
+	return "\n".join(rows)
+
+
+## The debuffs and the table's rules by name, each group's head beside its names, a
+## lifted debuff struck through, and the line that points to the Rules sheet.
+func _by_name() -> String:
+	var rows: PackedStringArray = _wild_row()
+	for group: RuleGroup in _groups:
+		if group.rules.is_empty():
+			continue
+		var names: PackedStringArray = []
+		for rule: Rule in group.rules:
+			var rule_name: String = _name(rule.name)
+			names.append("[s]%s[/s]" % rule_name if rule.lifted else rule_name)
+		rows.append("%s  %s" % [_head(group.head), SEPARATOR.join(names)])
+	var one: bool = _named_count() == 1
+	rows.append(Keywords.escape(tr("table.rules_named.one" if one else "table.rules_named")))
+	return "\n".join(rows)
+
+
+## The wild ranks' line and how many rules are in force, with the pointer.
+func _counted() -> String:
+	var rows: PackedStringArray = _wild_row()
+	var count: int = _named_count()
+	if count == 1:
+		rows.append(Keywords.escape(tr("table.rules_counted.one")))
+	else:
+		rows.append(Keywords.escape(tr("table.rules_counted").format({"count": count})))
+	return "\n".join(rows)
 
 
 ## The round's wild ranks on one line, "Sevens and Queens are wild", or no row with none.
@@ -64,27 +187,55 @@ func show_debuffs(controller: RunController) -> void:
 func _wild_row() -> PackedStringArray:
 	var rows: PackedStringArray = []
 	if not wild_ranks.is_empty():
-		var named: String = _escape(ReadingText.wild_line(wild_ranks))
-		var whose: String = _escape(tr("wild.strip"))
-		rows.append("[b][color=#%s]%s[/color][/b]  %s" % [NAME_HEX, named, whose])
+		var named: String = Keywords.escape(ReadingText.wild_line(wild_ranks))
+		var whose: String = Keywords.escape(tr("wild.strip"))
+		rows.append(_row(named, whose))
 	return rows
 
 
-## Each held Reform that changes play for every seat, such as Industrialization.
-func _table_rules(controller: RunController) -> PackedStringArray:
-	var rows: PackedStringArray = []
-	for reform_id: String in controller.table_rule_reforms():
-		var name: String = _escape(controller.reform_name(reform_id))
-		var text: String = Keywords.mark(controller.reform_text(reform_id))
-		rows.append("[b][color=#%s]%s[/color][/b]  %s" % [NAME_HEX, name, text])
-	return rows
+## Each held Reform whose rule changes how the player's seat plays, such as
+## Industrialization.
+func _reform_rules(controller: RunController) -> Array[Rule]:
+	var rules: Array[Rule] = []
+	for reform_id: String in controller.items.table_rule_reforms():
+		var rule_name: String = Keywords.escape(controller.texts.reform_name(reform_id))
+		var text: String = Keywords.mark(controller.texts.reform_text(reform_id))
+		rules.append(Rule.new(rule_name, text, false))
+	return rules
 
 
-func _add_group(rows: PackedStringArray, head_key: String, group: PackedStringArray) -> void:
-	if group.is_empty():
-		return
-	rows.append("[font_size=%d]%s[/font_size]" % [HEAD_SIZE, tr(head_key).to_upper()])
-	rows.append_array(group)
+func _rule(controller: RunController, modifier_id: String) -> Rule:
+	return Rule.new(
+		Keywords.escape(controller.texts.modifier_name(modifier_id)),
+		Keywords.mark(controller.texts.modifier_text(modifier_id)),
+		modifier_id == controller.items.lifted_debuff()
+	)
+
+
+func _head(key: String) -> String:
+	return "[font_size=%d]%s[/font_size]" % [TextSize.px(HEAD_SIZE), tr(key).to_upper()]
+
+
+func _name(rule_name: String) -> String:
+	return "[b][color=#%s]%s[/color][/b]" % [ScreenKit.SEAL.to_html(false), rule_name]
+
+
+## A rule's name, closed by NAME_END, then its text.
+func _row(rule_name: String, text: String) -> String:
+	return "%s %s" % [_name(rule_name + NAME_END), text]
+
+
+func _set_type(font_size: int) -> void:
+	var type_px: int = maxi(font_size, TextSize.least(FONT_SIZE))
+	lines.add_theme_font_size_override("normal_font_size", type_px)
+	lines.add_theme_font_size_override("bold_font_size", type_px)
+
+
+## How tall the slip stands with its text at its width, paper included.
+func _measure() -> float:
+	var edges: Vector2 = get_theme_stylebox("panel").get_minimum_size()
+	lines.size = Vector2(maxf(size.x - edges.x, 1.0), lines.size.y)
+	return lines.get_content_height() + edges.y
 
 
 ## Strikes the lifted debuff off the strip now, pressed like ink when animate is set.
@@ -94,10 +245,44 @@ func strike(controller: RunController, animate: bool) -> void:
 		UiMotion.stamp(self)
 
 
+## How tall the slip stands now, paper included, or 0 while hidden.
+func standing() -> float:
+	return _measure() if visible else 0.0
+
+
+## The type the rules are set in now.
+func type_size() -> int:
+	return lines.get_theme_font_size("normal_font_size")
+
+
 ## The plain text shown, for tests.
 func shown_text() -> String:
-	return _lines.get_parsed_text() if visible else ""
+	return lines.get_parsed_text() if visible else ""
 
 
-static func _escape(text: String) -> String:
-	return text.replace("[", "[lb]")
+## One rule on the slip: its name and text as BBCode, and whether Appeal lifted it.
+class Rule:
+	extends RefCounted
+	## The rule's name.
+	var name: String
+	## The rule's text, as BBCode.
+	var text: String
+	## True when Appeal lifted the rule.
+	var lifted: bool
+
+	func _init(rule_name: String, rule_text: String, is_lifted: bool) -> void:
+		name = rule_name
+		text = rule_text
+		lifted = is_lifted
+
+
+## A group of rules under its head's string key.
+class RuleGroup:
+	extends RefCounted
+	## The string key of the group's head.
+	var head: String
+	## The rules of the group, in the order the slip lists them.
+	var rules: Array[Rule] = []
+
+	func _init(head_key: String) -> void:
+		head = head_key

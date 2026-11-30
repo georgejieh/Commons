@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## ADR 0021: an owner's stamp and the Model mark are saved per deck card and put back on
 ## every deal, through a whole Set, a save and a load, and a replay; a plot card keeps
-## its own marks, and a swap carries a card's marks with it either way. A Model card
+## its own marks, in the plot and in the hand it is swapped into for a round, and a deck
+## card a swap sets aside keeps its saved marks for the next deal (ADR 0038). A Model card
 ## doubles its Grain for whoever scores it, never as a kicker, and a stamped card scores
 ## Red Ink's Grain only for its owner and breeds Resentment when the owner scores it.
 
@@ -16,9 +17,9 @@ const DECK_SIZE: int = 54
 func _marked_state(seed_value: int = SEED) -> RunState:
 	var state: RunState = RunState.new(seed_value)
 	for deck_id: int in STAMPED:
-		CardMarks.stamp(state, CardInstance.from_deck_id(deck_id), RunLoop.PLAYER)
+		CardMarks.stamp(state, Deck.new().card(deck_id), RunLoop.PLAYER)
 	for deck_id: int in MODELS:
-		CardMarks.make_model(state, CardInstance.from_deck_id(deck_id))
+		CardMarks.enhance(state, Deck.new().card(deck_id), CardInstance.MODEL)
 	return state
 
 
@@ -61,8 +62,7 @@ func _check_conserved(loop: RunLoop) -> void:
 
 
 func _to_play(loop: RunLoop, script: RunScript) -> void:
-	while loop.awaiting() != RunLoop.Awaiting.PLAYER_PLAY:
-		assert_bool(script.act(loop)).is_true()
+	script.play_to(self, loop, RunLoop.Awaiting.PLAYER_PLAY)
 
 
 ## With a marked plot swapping every round: before each round's first play, the 54 cards
@@ -73,7 +73,7 @@ func test_marks_survive_every_deal_of_a_whole_set() -> void:
 		var plot_card: CardInstance = CardInstance.new(
 			state.take_plot_id(), Ranks.NINE, index, CardInstance.Origin.PLOT
 		)
-		CardMarks.make_model(state, plot_card)
+		CardMarks.enhance(state, plot_card, CardInstance.MODEL)
 		state.inventory.plot.append(plot_card)
 	var loop: RunLoop = RunLoop.new(state, RunScript.bots())
 	var script: RunScript = RunScript.new()
@@ -88,7 +88,9 @@ func test_marks_survive_every_deal_of_a_whole_set() -> void:
 		if not script.act(loop):
 			break
 	assert_int(deals).is_greater(1)
-	# A marked card the swaps put into the plot took its mark there; the rest stay.
+	# A swap moves no mark: every saved mark is still saved, and no other.
+	assert_int(loop.state.card_marks.stamps.size()).is_equal(STAMPED.size())
+	assert_int(loop.state.card_marks.enhancements.size()).is_equal(MODELS.size())
 	for card_id: int in loop.state.card_marks.stamps:
 		assert_array(STAMPED).contains([card_id])
 	for card_id: int in loop.state.card_marks.enhancements:
@@ -97,7 +99,7 @@ func test_marks_survive_every_deal_of_a_whole_set() -> void:
 
 
 func test_marks_survive_a_save_a_load_and_a_replay() -> void:
-	var service: SaveService = SaveService.for_run("user://test_card_marks/run.json")
+	var service: SaveService = SaveService.for_run(TestFolder.of("test_card_marks") + "run.json")
 	service.delete()
 	var loop: RunLoop = RunLoop.new(_marked_state(), RunScript.bots())
 	var script: RunScript = RunScript.new()
@@ -133,14 +135,14 @@ func test_a_card_marked_mid_set_keeps_its_marks_next_round() -> void:
 	loop.start_set()
 	_to_play(loop, script)
 	var card: CardInstance = loop.player_cards()[0]
-	CardMarks.make_model(state, card)
+	CardMarks.enhance(state, card, CardInstance.MODEL)
 	CardMarks.stamp(state, card, RunLoop.PLAYER)
 	assert_str(card.enhancement_id()).is_equal(CardInstance.MODEL)
 	var round_index: int = state.round_index
 	while state.round_index == round_index and loop.awaiting() != RunLoop.Awaiting.SET_OVER:
 		script.act(loop)
 	if loop.awaiting() == RunLoop.Awaiting.SET_OVER:
-		loop.next_set()
+		RunScript.next_set(loop)
 	_to_play(loop, script)
 	var dealt: CardInstance = _held(loop)[card.id()]
 	assert_str(dealt.enhancement_id()).is_equal(CardInstance.MODEL)
@@ -155,7 +157,7 @@ func test_a_plot_card_saves_its_own_marks() -> void:
 	state.inventory.plot.append(plot_card)
 	# Marked through another copy, as a view would hold: the plot's own card changes.
 	var copy: CardInstance = plot_card.snapshot()
-	CardMarks.make_model(state, copy)
+	CardMarks.enhance(state, copy, CardInstance.MODEL)
 	CardMarks.stamp(state, copy, RunLoop.PLAYER)
 	assert_str(plot_card.enhancement_id()).is_equal(CardInstance.MODEL)
 	assert_int(plot_card.owner_stamp()).is_equal(RunLoop.PLAYER)
@@ -165,53 +167,54 @@ func test_a_plot_card_saves_its_own_marks() -> void:
 	assert_int(saved.inventory.plot[0].owner_stamp()).is_equal(RunLoop.PLAYER)
 
 
-## A marked deck card swapped into the plot is reissued with its marks, and the deck's
-## copy is plain from then on; a marked plot card swapped into the hand keeps its marks.
-## No card is created, lost or repeated.
-func test_a_swap_carries_marks_both_ways() -> void:
+## A marked plot card swapped into the hand keeps its marks there and in the plot, which
+## the swap leaves as it was; the marked deck card it replaced sits the round out and is
+## dealt with its marks the next round (ADR 0038). No card is created, lost or repeated.
+func test_a_swap_keeps_marks_both_ways() -> void:
 	var state: RunState = RunState.new(SEED)
 	for deck_id: int in DECK_SIZE:
-		CardMarks.stamp(state, CardInstance.from_deck_id(deck_id), RunLoop.PLAYER)
-		CardMarks.make_model(state, CardInstance.from_deck_id(deck_id))
+		CardMarks.stamp(state, Deck.new().card(deck_id), RunLoop.PLAYER)
+		CardMarks.enhance(state, Deck.new().card(deck_id), CardInstance.MODEL)
 	var plot_card: CardInstance = CardInstance.new(
 		state.take_plot_id(), Ranks.NINE, 1, CardInstance.Origin.PLOT
 	)
 	CardMarks.stamp(state, plot_card, RunLoop.PLAYER)
-	CardMarks.make_model(state, plot_card)
+	CardMarks.enhance(state, plot_card, CardInstance.MODEL)
 	state.inventory.plot.append(plot_card)
 	var loop: RunLoop = RunLoop.new(state, RunScript.bots())
 	var script: RunScript = RunScript.new()
 	loop.start_set()
-	while loop.awaiting() != RunLoop.Awaiting.PLAYER_SWAP:
-		assert_bool(script.act(loop)).is_true()
+	script.play_to(self, loop, RunLoop.Awaiting.PLAYER_SWAP)
 	var given: CardInstance = loop.player_cards()[0]
 	var taken: int = plot_card.id()
 	assert_int(loop.player_swap([given.id()], [taken])).is_equal(RunLoop.Reason.OK)
+	assert_int(state.inventory.plot.size()).is_equal(1)
 	var stored: CardInstance = state.inventory.plot[0]
-	assert_int(stored.origin()).is_equal(CardInstance.Origin.PLOT)
+	assert_object(stored).is_same(plot_card)
 	assert_str(stored.enhancement_id()).is_equal(CardInstance.MODEL)
 	assert_int(stored.owner_stamp()).is_equal(RunLoop.PLAYER)
-	assert_bool(state.card_marks.stamps.has(given.id())).is_false()
-	assert_bool(state.card_marks.enhancements.has(given.id())).is_false()
-	var arrived: CardInstance = _held(loop)[taken]
+	assert_bool(state.card_marks.stamps.has(given.id())).is_true()
+	assert_bool(state.card_marks.enhancements.has(given.id())).is_true()
+	var arrived: CardInstance = null
+	for card: CardInstance in loop.player_cards():
+		arrived = card if card.id() == taken else arrived
 	assert_str(arrived.enhancement_id()).is_equal(CardInstance.MODEL)
 	assert_int(arrived.owner_stamp()).is_equal(RunLoop.PLAYER)
-	# The bots have played since the swap, so only what is still held is checked.
-	var held: Dictionary[int, CardInstance] = _held(loop)
-	assert_bool(held.has(given.id())).is_false()
-	assert_bool(held.has(stored.id())).is_false()
-	# The deck's next copy of the given card is dealt plain; every other keeps its marks.
+	assert_bool(_held(loop).has(given.id())).is_false()
+	# Next round the given card is dealt again with its marks, and the plot card is home.
 	var round_index: int = state.round_index
 	while state.round_index == round_index and loop.awaiting() != RunLoop.Awaiting.SET_OVER:
 		script.act(loop)
 	if loop.awaiting() == RunLoop.Awaiting.SET_OVER:
-		loop.next_set()
+		RunScript.next_set(loop)
 	while loop.round_state() == null or loop.awaiting() == RunLoop.Awaiting.PLAYER_BID:
 		assert_bool(script.act(loop)).is_true()
 	var next: Dictionary[int, CardInstance] = _held(loop)
 	assert_bool(next.has(given.id())).is_true()
-	assert_str(next[given.id()].enhancement_id()).is_equal(CardInstance.NO_ID)
-	assert_int(next[given.id()].owner_stamp()).is_equal(CardInstance.NO_OWNER)
+	assert_bool(next.has(taken)).is_false()
+	assert_str(next[given.id()].enhancement_id()).is_equal(CardInstance.MODEL)
+	assert_int(next[given.id()].owner_stamp()).is_equal(RunLoop.PLAYER)
+	assert_object(state.inventory.plot[0]).is_same(plot_card)
 	_check_marks(loop)
 
 
@@ -219,7 +222,7 @@ func test_a_swap_carries_marks_both_ways() -> void:
 func _single(deck_id: int) -> Pattern:
 	var counts: PackedByteArray = PackedByteArray()
 	counts.resize(Ranks.COUNT)
-	counts[Deck.rank_of(deck_id)] = 1
+	counts[Deck.new().rank_of(deck_id)] = 1
 	var rules: RuleSet = RuleSet.default_rules()
 	return Classifier.classify(counts, rules, Ranks.identity_map()).pattern
 
@@ -229,8 +232,8 @@ func test_a_model_card_doubles_its_grain_for_whoever_scores_it() -> void:
 	var params: ScoreParams = Scorer.DEFAULT_PARAMS
 	assert_int(params.model_grain_percent).is_equal(200)
 	var pattern: Pattern = _single(20)
-	var plain: Array[CardInstance] = [CardInstance.from_deck_id(20)]
-	var model: Array[CardInstance] = [CardInstance.from_deck_id(20)]
+	var plain: Array[CardInstance] = [Deck.new().card(20)]
+	var model: Array[CardInstance] = [Deck.new().card(20)]
 	CardModifiers.enhance(model[0], CardInstance.MODEL)
 	var base: float = Scorer.score_play(plain, pattern, 1, 0, false, stack).grain
 	for seat: int in Seats.COUNT:
@@ -243,7 +246,7 @@ func test_a_model_card_doubles_its_grain_for_whoever_scores_it() -> void:
 func test_a_model_card_dealt_to_an_opponent_doubles_for_them() -> void:
 	var state: RunState = RunState.new(SEED)
 	for deck_id: int in DECK_SIZE:
-		CardMarks.make_model(state, CardInstance.from_deck_id(deck_id))
+		CardMarks.enhance(state, Deck.new().card(deck_id), CardInstance.MODEL)
 	var loop: RunLoop = RunLoop.new(state, RunScript.bots())
 	var script: RunScript = RunScript.new()
 	loop.start_set()
@@ -258,9 +261,10 @@ func test_a_model_card_dealt_to_an_opponent_doubles_for_them() -> void:
 				continue
 			var played: RoundEvent = events[index - 1].round_event
 			var grain: float = 0.0
-			for card: CardInstance in played.cards:
-				if Scorer.is_scored(card, played.pattern):
-					grain += Scorer.DEFAULT_PARAMS.card_grain[card.base_rank()]
+			var body: Array[bool] = Scorer.body_flags(played.cards, played.pattern)
+			for at: int in played.cards.size():
+				if body[at]:
+					grain += Scorer.DEFAULT_PARAMS.card_grain[played.cards[at].base_rank()]
 			assert_float(events[index].grain).is_equal(grain * 2.0)
 			checked += 1
 		seen = events.size()
@@ -275,9 +279,10 @@ func test_a_model_kicker_still_scores_nothing() -> void:
 		Classifier.classify(counts, RuleSet.default_rules(), Ranks.identity_map()).pattern
 	)
 	var plain: float = Scorer.score_play(cards, pattern, 1, 0, false, stack).total
-	for card: CardInstance in cards:
-		if not Scorer.is_scored(card, pattern):
-			CardModifiers.enhance(card, CardInstance.MODEL)
+	var body: Array[bool] = Scorer.body_flags(cards, pattern)
+	for at: int in cards.size():
+		if not body[at]:
+			CardModifiers.enhance(cards[at], CardInstance.MODEL)
 	assert_float(Scorer.score_play(cards, pattern, 1, 0, false, stack).total).is_equal(plain)
 
 
@@ -285,8 +290,8 @@ func test_a_model_kicker_still_scores_nothing() -> void:
 ## stamped card scores its Grain for the player and is plain for anyone else.
 func test_red_ink_reads_a_saved_stamp_only_for_its_owner() -> void:
 	var state: RunState = RunState.new(SEED)
-	CardMarks.stamp(state, CardInstance.from_deck_id(20), RunLoop.PLAYER)
-	var dealt: Array[CardInstance] = [CardInstance.from_deck_id(20)]
+	CardMarks.stamp(state, Deck.new().card(20), RunLoop.PLAYER)
+	var dealt: Array[CardInstance] = [Deck.new().card(20)]
 	state.card_marks.apply(dealt)
 	assert_int(dealt[0].owner_stamp()).is_equal(RunLoop.PLAYER)
 	var stack: ModifierStack = ModifierStack.new()
@@ -304,7 +309,7 @@ func test_red_ink_reads_a_saved_stamp_only_for_its_owner() -> void:
 func test_scoring_saved_stamps_breeds_resentment() -> void:
 	var state: RunState = RunState.new(SEED)
 	for deck_id: int in DECK_SIZE:
-		CardMarks.stamp(state, CardInstance.from_deck_id(deck_id), RunLoop.PLAYER)
+		CardMarks.stamp(state, Deck.new().card(deck_id), RunLoop.PLAYER)
 	var loop: RunLoop = RunLoop.new(state, RunScript.bots())
 	loop.start_set()
 	RunScript.new().play_until_set_over(loop)

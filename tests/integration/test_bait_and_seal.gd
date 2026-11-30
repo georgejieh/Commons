@@ -1,14 +1,14 @@
 extends GdUnitTestSuite
-## ADR 0022's bait and seal (P4.19), through the controller as the game runs them, with
+## ADR 0022's bait and seal, through the controller as the game runs them, with
 ## acting turned on for a controller built here and a profile in this suite's folder.
 ## The ledger is written with every save and removed with it; a changed ledger is taken,
 ## in play and on continue, and filed once; a missing, unreadable or older ledger is
 ## nothing. A hand-edited run save or profile still loads and is filed once; a
 ## development build only logs a broken seal.
 
-const DIR: String = "user://test_bait_and_seal/"
+static var _dir: String = TestFolder.of("test_bait_and_seal")
 
-var _kit: FileWatchKit = FileWatchKit.new(DIR)
+var _kit: FileWatchKit = FileWatchKit.new(_dir)
 
 
 func before_test() -> void:
@@ -47,6 +47,21 @@ func test_the_ledger_is_written_with_every_save_and_removed_with_it() -> void:
 	assert_str(_kit.ledger_path().get_file()).is_equal(BaitLedger.FILE_NAME)
 	_kit.saves.delete()
 	assert_bool(FileAccess.file_exists(_kit.ledger_path())).is_false()
+
+
+## A ledger that cannot be written says so, and keeps the number it held; written again
+## once it can be, it holds the new one.
+func test_a_ledger_that_cannot_be_written_says_so() -> void:
+	var ledger: BaitLedger = BaitLedger.new(_dir + "blocked.json")
+	var path: String = BaitLedger.path_for(_dir + "blocked.json")
+	# A folder where the temporary file would go: no write can open it.
+	DirAccess.make_dir_recursive_absolute(path + SaveService.TEMP_SUFFIX)
+	assert_int(ledger.write(5, BaitLedger.NONE)).is_not_equal(OK)
+	assert_bool(FileAccess.file_exists(path)).is_false()
+	DirAccess.remove_absolute(path + SaveService.TEMP_SUFFIX)
+	assert_int(ledger.write(6, BaitLedger.NONE)).is_equal(OK)
+	assert_str(FileAccess.get_file_as_string(path).strip_edges()).is_equal("6")
+	DirAccess.remove_absolute(path)
 
 
 func test_a_changed_ledger_is_taken() -> void:
@@ -113,12 +128,12 @@ func test_a_save_restored_from_its_backup_holds_the_ledger_to_nothing() -> void:
 func test_a_ledger_one_write_behind_is_no_offence() -> void:
 	var controller: RunController = _started(true)
 	assert_bool(_kit.one_command(controller)).is_true()
-	var before: String = _ledger()
+	var was: String = _ledger()
 	FileWatchKit.loop_of(controller).state.coupons += 9
 	controller.reseal_book()
 	assert_bool(_kit.one_command(controller)).is_true()
-	assert_str(_ledger()).is_not_equal(before)
-	FileWatchKit.write_text(_kit.ledger_path(), before)
+	assert_str(_ledger()).is_not_equal(was)
+	FileWatchKit.write_text(_kit.ledger_path(), was)
 	_continued(true)
 	assert_array(_kit.entries()).is_empty()
 	assert_array(Array(_kit.lines)).is_empty()

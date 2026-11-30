@@ -7,18 +7,15 @@ extends GdUnitTestSuite
 ## each later one cost.
 
 const SEED: int = 7720
-const SAVE_PATH: String = "user://test_full_run_ui/run.json"
 
-var _app: DemoApp
+static var _save_path: String = TestFolder.of("test_full_run_ui") + "run.json"
+
+var _app: App
 
 
 func before_test() -> void:
-	Saves.use_run_path(SAVE_PATH)
-	Saves.run_service().delete()
-	Saves.profile_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 
 
 func after_test() -> void:
@@ -35,21 +32,21 @@ func _button(node: Node, text: String) -> Button:
 
 
 func _title_has_continue() -> bool:
-	_app.show_screen("title", true)
+	_app.show_screen(ScreenId.TITLE, true)
 	return _button(_app.switcher.current(), tr("title.continue")) != null
 
 
 func test_new_run_starts_the_full_run_and_the_demo_under_its_flag() -> void:
 	_app.demo = false
-	_app.show_screen("run_setup", true)
+	_app.show_screen(ScreenId.RUN_SETUP, true)
 	_press(tr("setup.start"))
-	assert_bool(_app.controller.has_village()).is_true()
+	assert_bool(_app.controller.seats.has_village()).is_true()
 	assert_bool(_app.controller.state_copy().identity.is_full()).is_true()
 	assert_int(_app.controller.state_copy().coupons).is_equal(4)
 	_app.demo = true
-	_app.show_screen("run_setup", true)
+	_app.show_screen(ScreenId.RUN_SETUP, true)
 	_press(tr("setup.start"))
-	assert_bool(_app.controller.has_village()).is_false()
+	assert_bool(_app.controller.seats.has_village()).is_false()
 	assert_bool(_app.controller.state_copy().identity.is_full()).is_false()
 
 
@@ -58,10 +55,10 @@ func test_continue_shows_only_for_a_run_that_loads() -> void:
 	_app.new_run(SEED, true)
 	assert_bool(_title_has_continue()).is_true()
 	_press(tr("title.continue"))
-	assert_bool(_app.controller.has_village()).is_true()
-	assert_str(_app.switcher.current_id()).is_equal(_app.table_id())
+	assert_bool(_app.controller.seats.has_village()).is_true()
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TABLE)
 	# A save and backup that are both damaged offer nothing to continue.
-	for path: String in [SAVE_PATH, SAVE_PATH + SaveService.BACKUP_SUFFIX]:
+	for path: String in [_save_path, _save_path + SaveService.BACKUP_SUFFIX]:
 		FileAccess.open(path, FileAccess.WRITE).store_string("{broken")
 	assert_bool(_title_has_continue()).is_false()
 
@@ -71,14 +68,14 @@ func test_continue_picks_up_a_demo_save_as_the_demo() -> void:
 	assert_bool(_title_has_continue()).is_true()
 	_press(tr("title.continue"))
 	assert_bool(_app.controller.has_run()).is_true()
-	assert_bool(_app.controller.has_village()).is_false()
+	assert_bool(_app.controller.seats.has_village()).is_false()
 
 
 func test_abandon_asks_first_then_clears_the_run_and_records_nothing() -> void:
 	_app.new_run(SEED, true)
-	_app.show_screen("set_intro", true)
+	_app.show_screen(ScreenId.SET_INTRO, true)
 	await await_idle_frame()
-	var menu: PauseMenu = _app.get("_menu")
+	var menu: PauseMenu = _app.menu
 	menu.open()
 	_press(tr("menu.abandon"))
 	await await_idle_frame()
@@ -97,34 +94,34 @@ func test_abandon_asks_first_then_clears_the_run_and_records_nothing() -> void:
 	await await_idle_frame()
 	menu.keep_button().pressed.emit()
 	assert_bool(menu.visible).is_false()
-	assert_bool(FileAccess.file_exists(SAVE_PATH)).is_true()
+	assert_bool(FileAccess.file_exists(_save_path)).is_true()
 	menu.open()
 	_press(tr("menu.abandon"))
 	await await_idle_frame()
-	var before: ProfileData = Profile.read(Saves.profile_service())
+	var was: ProfileData = Profile.read(Saves.profile_service())
 	menu.abandon_button().pressed.emit()
 	await await_idle_frame()
-	assert_str(_app.switcher.current_id()).is_equal("title")
-	assert_bool(FileAccess.file_exists(SAVE_PATH)).is_false()
-	var after: ProfileData = Profile.read(Saves.profile_service())
-	assert_array(after.history).is_empty()
-	assert_int(after.finished_runs).is_equal(before.finished_runs)
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TITLE)
+	assert_bool(FileAccess.file_exists(_save_path)).is_false()
+	var now: ProfileData = Profile.read(Saves.profile_service())
+	assert_array(now.history).is_empty()
+	assert_int(now.finished_runs).is_equal(was.finished_runs)
 	assert_bool(_title_has_continue()).is_false()
 
 
 func test_the_table_menu_abandons_too() -> void:
 	_app.new_run(SEED, true)
-	var table: TableScreen = _app.show_screen(_app.table_id(), true)
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
-	table.call("_open_pause")
-	var pause: PauseMenu = table.get("_pause")
+	table.hud.menu.pressed.emit()
+	var pause: PauseMenu = table.pause
 	_press(tr("menu.abandon"))
 	await await_idle_frame()
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(pause.keep_button())
 	pause.abandon_button().pressed.emit()
 	await await_idle_frame()
-	assert_str(_app.switcher.current_id()).is_equal("title")
-	assert_bool(FileAccess.file_exists(SAVE_PATH)).is_false()
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TITLE)
+	assert_bool(FileAccess.file_exists(_save_path)).is_false()
 
 
 func test_the_endings_way_home_clears_the_run_save() -> void:
@@ -133,19 +130,19 @@ func test_the_endings_way_home_clears_the_run_save() -> void:
 	state.year = 8
 	state.year_rounds = 4
 	state.identity.kind = RunIdentity.Kind.FULL
-	Roster.start(state, RunLoop.DEFAULT_VILLAGE, [])
+	Roster.start(state, RunDefaults.VILLAGE, [])
 	var record: RunRecord = RunRecord.new()
 	record.mark(state)
 	Saves.run_service().save(record.to_dict())
 	_app.resume_to_screen()
-	assert_str(_app.switcher.current_id()).is_equal("ending")
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.ENDING)
 	assert_int(Profile.read(Saves.profile_service()).history.size()).is_equal(1)
 	var screen: EndingScreen = _app.switcher.current()
 	await await_idle_frame()
 	screen.home_button().pressed.emit()
 	await await_idle_frame()
-	assert_str(_app.switcher.current_id()).is_equal("title")
-	assert_bool(FileAccess.file_exists(SAVE_PATH)).is_false()
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TITLE)
+	assert_bool(FileAccess.file_exists(_save_path)).is_false()
 	assert_int(Profile.read(Saves.profile_service()).history.size()).is_equal(1)
 
 
@@ -153,14 +150,11 @@ func test_the_endings_way_home_clears_the_run_save() -> void:
 ## one line, and the dossier shows its seat no more.
 func test_the_summary_names_the_family_that_starved() -> void:
 	_app.new_run(SEED, true)
-	var loop: RunLoop = _app.controller.get("_loop")
-	loop.state.famine = RunLoop.DEFAULT_METERS.famine.high
+	var loop: RunLoop = _app.controller.run_loop()
+	loop.state.famine = RunDefaults.METERS.famine.high
+	# The Quota met already, so it closes at its first round and no miss moves Famine.
+	loop.state.set_progress = loop.target()
 	_app.controller.reseal_book()
-	# A Quota met at its first round, so no missed Quota moves Famine before its end.
-	var params: SetParams = SetConfig.DEFAULT_PARAMS.duplicate()
-	params.targets = params.targets.duplicate()
-	params.targets.fill(1.0)
-	loop.set("_sets", SetConfig.new(params))
 	var script: ControllerScript = ControllerScript.new()
 	while script.act(_app.controller):
 		pass
@@ -172,12 +166,12 @@ func test_the_summary_names_the_family_that_starved() -> void:
 			dead = event.text
 			seat = event.seat
 	assert_str(dead).is_not_empty()
-	var summary: SetSummaryScreen = _app.show_screen("set_summary", true)
-	var name: String = tr(_app.controller.family_name_key(dead))
-	var line: String = "The %s household did not come to the Commons." % name
+	var summary: SetSummaryScreen = _app.show_screen(ScreenId.SET_SUMMARY, true)
+	var family: String = tr(_app.controller.seats.family_name_key(dead))
+	var line: String = "The %s household did not come to the Commons." % family
 	assert_array(summary.fate_lines()).contains_exactly([line])
-	assert_bool(_app.controller.seat_gone(seat)).is_true()
-	var dossier: DossierScreen = _app.show_screen("dossier", true)
+	assert_bool(_app.controller.seats.seat_gone(seat)).is_true()
+	var dossier: DossierScreen = _app.show_screen(ScreenId.DOSSIER, true)
 	assert_int(dossier.entries(seat).size()).is_equal(0)
 	assert_int(dossier.entries(3 - seat).size()).is_greater(0)
 
@@ -187,12 +181,11 @@ func test_the_summary_names_the_family_that_starved() -> void:
 ## seat after all.
 func _seatless_summary(seatless: int) -> SetSummaryScreen:
 	_app.new_run(SEED, true)
-	var loop: RunLoop = _app.controller.get("_loop")
+	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.seatless_sets = seatless
-	var params: SetParams = SetConfig.DEFAULT_PARAMS.duplicate()
-	params.targets = params.targets.duplicate()
-	params.targets.fill(1.0)
-	loop.set("_sets", SetConfig.new(params))
+	# The Quota met already, so it closes at its first round.
+	loop.state.set_progress = loop.target()
+	_app.controller.reseal_book()
 	var script: ControllerScript = ControllerScript.new()
 	while true:
 		if _app.controller.awaiting() == RunController.AWAIT_BID:
@@ -203,12 +196,12 @@ func _seatless_summary(seatless: int) -> SetSummaryScreen:
 	assert_int(_app.controller.awaiting()).is_equal(RunController.AWAIT_SET_OVER)
 	if YearClass.held_seat(_app.controller.set_events(), RunLoop.PLAYER):
 		return null
-	return _app.show_screen("set_summary", true)
+	return _app.show_screen(ScreenId.SET_SUMMARY, true)
 
 
 ## ADR 0031: the last free Quota warns that the next one without the seat costs.
 func test_the_summary_warns_on_the_last_free_quota() -> void:
-	var grace: int = RunLoop.DEFAULT_PARAMS.seat_grace_sets
+	var grace: int = RunDefaults.PARAMS.seat_grace_sets
 	var summary: SetSummaryScreen = _seatless_summary(grace - 1)
 	assert_object(summary).is_not_null()
 	if summary == null:
@@ -222,12 +215,12 @@ func test_the_summary_warns_on_the_last_free_quota() -> void:
 
 ## ADR 0031: a Quota past the grace says how many in a row, and the Famine they added.
 func test_the_summary_names_the_famine_the_unheld_seat_cost() -> void:
-	var grace: int = RunLoop.DEFAULT_PARAMS.seat_grace_sets
+	var grace: int = RunDefaults.PARAMS.seat_grace_sets
 	var summary: SetSummaryScreen = _seatless_summary(grace + 1)
 	assert_object(summary).is_not_null()
 	if summary == null:
 		return
-	var rise: int = 2 * RunLoop.DEFAULT_METERS.source(RunMeters.STOOD_BY).amount
+	var rise: int = 2 * RunDefaults.METERS.source(RunMeters.STOOD_BY).amount
 	var line: String = (
 		"Famine rose by %d for %d Quotas in a row without the landlord's seat." % [rise, grace + 2]
 	)

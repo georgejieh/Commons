@@ -16,7 +16,9 @@ extends RefCounted
 ## The start of the one line a mismatch logs where the detectors do not act. The test
 ## script fails a run whose output holds it.
 const LOG_LINE: String = "COMMONS FILE MISMATCH"
+## The name an offence found in the profile's seal is entered under in the family's file.
 const PROFILE_FILE: String = "profile"
+## The name an offence found in the run save's seal is entered under in the family's file.
 const RUN_FILE: String = "run"
 
 ## True in a release build. A test may set it for a controller it builds, with a profile
@@ -63,9 +65,14 @@ func resumed(loop: RunLoop, loaded: SaveLoad = null) -> bool:
 
 
 ## Before the controller handles a command: compares the book, reads the ledger and asks
-## the profile whether its seal held. Returns true when it changed the run.
+## the profile whether its seal held. Returns true when it changed the run. While a
+## villager's play is searched (ADR 0030) no figure can be corrected, since the books
+## command waits on the player, so the book and the ledger are left for the next check.
 func check(loop: RunLoop) -> bool:
 	var changed: bool = false
+	if loop.awaiting() == RunLoop.Awaiting.VILLAGER_SEARCH:
+		_check_profile(loop)
+		return false
 	if _book.holds(loop):
 		var found: Dictionary = _book.differences(loop.state)
 		if not found.is_empty():
@@ -178,7 +185,7 @@ func _file(loop: RunLoop, detector: String, found: Dictionary, detail: String) -
 	entry.year = state.year
 	entry.quota = ProfileCommits.quota_number(state)
 	var kept: Dictionary = RunCorrections.clamped(
-		found, RunLoop.DEFAULT_PARAMS, RunLoop.DEFAULT_RESENTMENT, RunBooks.DEFAULT_PARAMS
+		found, RunDefaults.PARAMS, RunDefaults.RESENTMENT, RunBooks.DEFAULT_PARAMS
 	)
 	for figure: String in kept:
 		var value: Variant = kept[figure]
@@ -186,7 +193,7 @@ func _file(loop: RunLoop, detector: String, found: Dictionary, detail: String) -
 			RunState.float_from_text(value) if value is String else float(value)
 		)
 	entry.key = "%s:%s:%s" % [detector, state.identity.id, detail]
-	if not ProfileFile.add(_profile, entry):
+	if ProfileFile.add(_profile, entry) != OK:
 		return false
 	notices.append(entry)
 	return true

@@ -21,7 +21,7 @@
 /tmp/
 *.log
 
-# Private UI reference board (P3B.0): third-party screenshots, never redistributed
+# Private UI reference board: third-party screenshots, never redistributed
 /design/reference/
 
 # Audio working files: Sonniss bars redistributing raw or derived sounds
@@ -65,3 +65,7 @@ butler_creds
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Impeccable design hook: the shared config is kept, its cache and local overrides are not.
+/.impeccable/hook.cache.json
+/.impeccable/config.local.json

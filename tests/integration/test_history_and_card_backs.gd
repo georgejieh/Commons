@@ -6,15 +6,12 @@ extends GdUnitTestSuite
 ## whichever back is chosen. The history page is one ink sheet across the page, and the
 ## run in progress reads as a record, one line per family a Quota touched.
 
-const SAVE_PATH: String = "user://test_history_and_card_backs/run.json"
-const SIZES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
-const SLACK: float = 1.5
 const READABLE: int = 18
 const SEED: int = 9321
 ## The darkest a page's ink may be read as light: its luminance stays under this.
 const DARK_INK: float = 0.35
 
-var _app: DemoApp
+var _app: App
 var _was_size: Vector2i
 var _was_back: String
 
@@ -22,12 +19,8 @@ var _was_back: String
 func before_test() -> void:
 	_was_size = get_tree().root.size
 	_was_back = str(Settings.value(CardBacks.SETTING))
-	Saves.use_run_path(SAVE_PATH)
-	Saves.run_service().delete()
-	Saves.profile_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 
 
 func after_test() -> void:
@@ -51,7 +44,7 @@ func _entry(generation: int, outcome: String, landlord: bool, dead: Array[String
 func _keys(count: int) -> Array[String]:
 	var keys: Array[String] = []
 	for index: int in count:
-		keys.append(RunLoop.DEFAULT_VILLAGE.families[index].name_key)
+		keys.append(RunDefaults.VILLAGE.families[index].name_key)
 	return keys
 
 
@@ -64,7 +57,7 @@ func _write_history(entries: Array[HistoryEntry]) -> void:
 
 
 func _history() -> VillageHistoryScreen:
-	var screen: VillageHistoryScreen = _app.show_screen("village_history", true)
+	var screen: VillageHistoryScreen = _app.show_screen(ScreenId.VILLAGE_HISTORY, true)
 	await await_idle_frame()
 	await await_idle_frame()
 	return screen
@@ -74,7 +67,7 @@ func test_a_generations_line_reads_exactly() -> void:
 	var names: Array[String] = _keys(3)
 	var entry: HistoryEntry = _entry(3, Endings.LEAN_YEARS, false, names.slice(0, 2))
 	var expected: String = (
-		"Generation 3. Lean Years. Peasant. Year 8. Not at roll call: %s and %s."
+		"Generation 3. Lean Years. Class: Peasant. Ended in Year 8. Not at roll call: %s and %s."
 		% [tr(names[0]), tr(names[1])]
 	)
 	assert_str(HistoryView.line(entry)).is_equal(expected)
@@ -84,7 +77,7 @@ func test_a_generations_line_reads_exactly() -> void:
 	)
 	var death: HistoryEntry = _entry(5, Endings.DEATH_FAMINE, true, [])
 	assert_str(HistoryView.line(death)).is_equal(
-		"Generation 5. The Granary Is Empty. Landlord. Year 3."
+		"Generation 5. The Granary Is Empty. Class: Landlord. Ended in Year 3."
 	)
 
 
@@ -106,7 +99,7 @@ func test_fifty_generations_scroll_by_focus_at_both_sizes() -> void:
 			dead = _keys(2)
 		entries.append(_entry(index + 1, Endings.ENDINGS[index % 7], index % 2 == 0, dead))
 	_write_history(entries)
-	for screen_size: Vector2i in SIZES:
+	for screen_size: Vector2i in ClipCheck.SIZES:
 		get_tree().root.size = screen_size
 		var screen: VillageHistoryScreen = await _history()
 		var where: String = str(screen_size)
@@ -115,7 +108,7 @@ func test_fifty_generations_scroll_by_focus_at_both_sizes() -> void:
 		assert_str(records[0].accessibility_name).is_equal(HistoryView.line(entries[-1]))
 		assert_str(records[-1].accessibility_name).is_equal(HistoryView.line(entries[0]))
 		_check_type(screen, where)
-		var visible: Rect2 = get_tree().root.get_visible_rect().grow(SLACK)
+		var visible: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 		assert_bool(visible.encloses(screen.back_button().get_global_rect())).is_true()
 		assert_bool(visible.encloses(screen.scroll().get_global_rect())).is_true()
 		# The arrows and the d-pad walk the sheets, and the scroll follows to the last.
@@ -123,7 +116,7 @@ func test_fifty_generations_scroll_by_focus_at_both_sizes() -> void:
 		records[-1].grab_focus()
 		await await_idle_frame()
 		await await_idle_frame()
-		var view: Rect2 = screen.scroll().get_global_rect().grow(SLACK)
+		var view: Rect2 = screen.scroll().get_global_rect().grow(ClipCheck.SLACK)
 		(
 			assert_bool(view.encloses(records[-1].get_global_rect()))
 			. override_failure_message(where)
@@ -161,15 +154,17 @@ func test_the_run_reads_as_a_record() -> void:
 		_summary(2, {}),
 		_summary(3, {"wang": [3, 4, 0, 1]}),
 	]
+	var state: RunState = RunState.new(1)
+	state.summaries = summaries
 	var name_of: Callable = func(family: String) -> String: return family.capitalize()
 	(
-		assert_array(Array(HistoryView.run_lines(summaries, name_of)))
+		assert_array(Array(HistoryView.run_lines(state, name_of)))
 		. is_equal(
 			[
-				"Quota 1. Wang: fed twice.",
-				"Quota 2. Zhao: bombed once, denounced once.",
+				"Quota 1. Wang was fed twice.",
+				"Quota 2. Zhao was bombed once, denounced once.",
 				"Quota 3. Nothing to record.",
-				"Quota 4. Wang: fed three times, bombed 4 times, betrayed once.",
+				"Quota 4. Wang was fed three times, bombed 4 times, betrayed once.",
 			]
 		)
 	)
@@ -192,27 +187,27 @@ func test_the_page_is_one_ink_sheet_at_both_sizes() -> void:
 		entries.append(_entry(index + 1, Endings.ENDINGS[index % 7], index % 2 == 0, _keys(2)))
 	_write_history(entries)
 	_app.new_run(SEED)
-	var loop: RunLoop = _app.controller.get("_loop")
+	var loop: RunLoop = _app.controller.run_loop()
 	var family: String = loop.state.table[1]
 	loop.state.summaries.assign([_summary(0, {family: [2, 0, 1, 0]}), _summary(1, {})])
-	for screen_size: Vector2i in SIZES:
+	for screen_size: Vector2i in ClipCheck.SIZES:
 		get_tree().root.size = screen_size
 		var screen: VillageHistoryScreen = await _history()
 		var where: String = str(screen_size)
 		assert_int(screen.run_lines().size()).is_equal(2)
 		assert_str(screen.run_lines()[1]).is_equal("Quota 2. Nothing to record.")
-		var screen_rect: Rect2 = get_tree().root.get_visible_rect().grow(SLACK)
+		var screen_rect: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 		var sheet: Rect2 = screen.sheet().get_global_rect()
 		assert_bool(screen_rect.encloses(sheet)).override_failure_message(where).is_true()
 		assert_float(sheet.size.x).is_greater(screen_rect.size.x * 0.8)
-		_check_inside(screen, sheet.grow(SLACK), where)
+		_check_inside(screen, sheet.grow(ClipCheck.SLACK), where)
 		_check_type(screen, where)
 		_check_ink(screen, where)
 		var records: Array[AgedSheet] = screen.records()
 		records[-1].grab_focus()
 		await await_idle_frame()
 		await await_idle_frame()
-		var view: Rect2 = screen.scroll().get_global_rect().grow(SLACK)
+		var view: Rect2 = screen.scroll().get_global_rect().grow(ClipCheck.SLACK)
 		assert_bool(view.encloses(records[-1].get_global_rect())).is_true()
 
 
@@ -252,7 +247,7 @@ func _check_ink(screen: VillageHistoryScreen, where: String) -> void:
 
 
 func _settings() -> SettingsScreen:
-	var screen: SettingsScreen = _app.show_screen("settings", true)
+	var screen: SettingsScreen = _app.show_screen(ScreenId.SETTINGS, true)
 	await await_idle_frame()
 	await await_idle_frame()
 	return screen
@@ -265,7 +260,7 @@ func test_the_card_back_row_at_both_sizes() -> void:
 		var data: ProfileData = ProfileData.new()
 		data.finished_runs = runs
 		Profile.write(Saves.profile_service(), data)
-		for screen_size: Vector2i in SIZES:
+		for screen_size: Vector2i in ClipCheck.SIZES:
 			get_tree().root.size = screen_size
 			var screen: SettingsScreen = await _settings()
 			var where: String = "%d %s" % [runs, screen_size]
@@ -276,7 +271,7 @@ func test_the_card_back_row_at_both_sizes() -> void:
 			assert_bool(swatches[0].selected).is_true()
 			var lines: Array[String] = ["Opens after 2 more runs", "Opens after 5 more runs"]
 			if runs == 5:
-				lines = ["Coming with its art", "Coming with its art"]
+				lines = ["Not printed yet", "Not printed yet"]
 			for index: int in [1, 2]:
 				assert_bool(swatches[index].choosable).is_false()
 				assert_str(swatches[index].accessibility_name).is_equal(lines[index - 1])
@@ -287,7 +282,7 @@ func test_the_card_back_row_at_both_sizes() -> void:
 			for sheet: AgedSheet in swatches:
 				assert_int(sheet.focus_mode).is_equal(Control.FOCUS_ALL)
 			_check_type(screen, where)
-			var visible: Rect2 = get_tree().root.get_visible_rect().grow(SLACK)
+			var visible: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 			for node: Node in screen.find_children("*", "Control", true, false):
 				var control: Control = node as Control
 				if control.is_visible_in_tree() and not control is TextureRect:
@@ -306,10 +301,10 @@ func test_a_choice_falls_back_to_the_first() -> void:
 	assert_object(CardBacks.chosen("wheat", 0)).is_same(first)
 	assert_object(CardBacks.chosen("lattice", 9)).is_same(first)
 	assert_object(CardBacks.chosen("no_such_back", 9)).is_same(first)
-	var ready: CardBackDef = CardBacks.POOL.back("wheat").duplicate()
-	ready.art_pending = false
-	assert_bool(CardBacks.is_open(ready, 1)).is_false()
-	assert_bool(CardBacks.is_open(ready, 2)).is_true()
+	var finished: CardBackDef = CardBacks.POOL.back("wheat").duplicate()
+	finished.art_pending = false
+	assert_bool(CardBacks.is_open(finished, 1)).is_false()
+	assert_bool(CardBacks.is_open(finished, 2)).is_true()
 	Settings.set_value(CardBacks.SETTING, "lattice")
 	assert_object(CardBacks.current()).is_same(first)
 	var screen: SettingsScreen = await _settings()
@@ -323,13 +318,13 @@ func test_a_choice_falls_back_to_the_first() -> void:
 ## picture.
 func test_the_table_draws_the_chosen_design() -> void:
 	_app.new_run(SEED)
-	var table: TableScreen = _app.show_screen("table", true)
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
-	var beats: DebuffMoments = table.get("_debuff_beats")
+	var beats: DebuffMoments = table.debuff_beats
 	for back: Node in beats.find_children("*", "CardBack", true, false):
 		assert_object((back as CardBack).design).is_same(CardBacks.current())
-	var seats: Dictionary[int, SeatPanel] = table.get("_seats")
-	var picture: TextureRect = seats[1].get("_back")
+	var seats: Dictionary[int, SeatPanel] = table.seats
+	var picture: TextureRect = seats[1].back
 	assert_object(picture.texture).is_same(CardBacks.picture(CardBacks.current()))
 
 
@@ -342,7 +337,7 @@ func test_play_is_the_same_with_either_back() -> void:
 		Saves.run_service().delete()
 		Saves.profile_service().delete()
 		_app.new_run(SEED)
-		_app.show_screen("table", true)
+		_app.show_screen(ScreenId.TABLE, true)
 		await await_idle_frame()
 		var script: ControllerScript = ControllerScript.new()
 		for _turn: int in 40:

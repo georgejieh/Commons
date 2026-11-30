@@ -54,10 +54,10 @@ func test_medium_has_no_seat_role() -> void:
 
 
 func test_only_expert_searches() -> void:
-	assert_bool(ExpertSearch.applies(_config(BotConfig.Tier.EASY))).is_false()
-	assert_bool(ExpertSearch.applies(_config(BotConfig.Tier.MEDIUM))).is_false()
-	assert_bool(ExpertSearch.applies(_config(BotConfig.Tier.HARD))).is_false()
-	assert_bool(ExpertSearch.applies(_config(BotConfig.Tier.EXPERT))).is_true()
+	assert_bool(_config(BotConfig.Tier.EASY).searches()).is_false()
+	assert_bool(_config(BotConfig.Tier.MEDIUM).searches()).is_false()
+	assert_bool(_config(BotConfig.Tier.HARD).searches()).is_false()
+	assert_bool(_config(BotConfig.Tier.EXPERT).searches()).is_true()
 
 
 func test_a_search_keeps_to_legal_moves_and_can_pass() -> void:
@@ -86,9 +86,13 @@ func test_an_expired_budget_falls_back_to_the_hard_decision() -> void:
 	var view: SeatView = round_state.view_for(1)
 	var legal: Array[Pattern] = round_state.legal_moves()
 	var job: BotSearchJob = Bot.search_job(view, legal, table, _config(BotConfig.Tier.EXPERT))
-	var clock: Callable = func() -> int: return Time.get_ticks_usec() * 1000
+	# A clock that moves on a microsecond each time it is read: the budget is spent by the
+	# time the search first looks at it.
+	var now: Array[int] = [0]
+	var clock: Callable = func() -> int:
+		now[0] += 1
+		return now[0]
 	var budget: BotBudget = BotBudget.new(1, clock)
-	OS.delay_msec(1)
 	assert_object(ExpertSearch.run(job, budget)).is_same(job.fallback)
 
 
@@ -143,7 +147,7 @@ func test_the_default_samples_can_reach_the_minimum() -> void:
 func test_too_few_finished_samples_leave_the_policy_play() -> void:
 	var job: BotSearchJob = _search_job(BotConfig.DEFAULT_WEIGHTS)
 	for sample: int in BotConfig.DEFAULT_WEIGHTS.expert_min_samples - 1:
-		job.run_sample(sample)
+		job.run_sample(sample, BotBudget.unlimited())
 	assert_object(job.best()).is_same(job.fallback)
 
 
@@ -152,7 +156,7 @@ func test_enough_finished_samples_decide_at_a_deadline() -> void:
 	weights.expert_margin = 0.0
 	var job: BotSearchJob = _search_job(weights)
 	for sample: int in weights.expert_min_samples:
-		job.run_sample(sample)
+		job.run_sample(sample, BotBudget.unlimited())
 	assert_int(job.best().rationale).is_equal(BotRationale.Code.SEARCHED)
 
 

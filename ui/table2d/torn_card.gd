@@ -5,11 +5,17 @@ extends Control
 ## copies of the real face make the halves; the torn edge is old paper, worn with
 ## BowlGrime.wear(). Reduced motion and quiet replays show nothing: the card is gone.
 
+## The card view scene the two halves are made from.
 const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
+## The scale the seized card is held up at.
 const SCALE: float = 1.6
+## Seconds the whole card is held before it tears.
 const SHOW_TIME: float = 0.5
+## Seconds the halves take to fall away.
 const TEAR_TIME: float = 0.6
+## How many teeth the torn edge has.
 const TEETH: int = 9
+## How far a tooth of the torn edge juts, in pixels.
 const TOOTH: float = 7.0
 
 var _halves: Array[Control] = []
@@ -54,6 +60,7 @@ func tear(card: CardInstance, middle: Vector2) -> float:
 	if UiMotion.reduced():
 		visible = false
 		return 0.0
+	Audio.fill(AudioEvents.MOTION_WIPE)
 	_face_size = _faces[0].custom_minimum_size
 	var half_width: float = _face_size.x / 2.0
 	for side: int in 2:

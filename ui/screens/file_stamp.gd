@@ -9,22 +9,31 @@ extends Control
 ## a tea ring. It takes no input, so it never blocks a button, and it keeps to the
 ## corner, clear of the title.
 
+## The side of the box the card and the chop stand in, in pixels.
 const SIDE: float = 220.0
 ## From the screen's top and right edges.
 const MARGIN: float = 48.0
+## The slant the card is pressed at, in radians.
 const TILT: float = -0.12
-## The card's and the chop's squares inside the box, so their tilted corners stay in it.
+## The share of the box the card's square takes, so its tilted corners stay in it.
 const CARD: float = 0.84
+## The share of the box the chop's square takes, so its tilted corners stay in it.
 const CHOP: float = 0.72
+## The card's stock before it is aged.
 const MANILA: Color = Color("d8bf86")
-const EDGE: Color = Color("4a3a26")
-const RED: Color = Color("b8231a")
+## The width of the chop's border, as a share of the box's side.
 const BORDER: float = 0.05
+## The seed the card's wear and the chop's slips are drawn from, so it looks the same each time.
 const SEED: int = 8317
+## The fewest foxing specks the card carries, at corruption stage 0, and the most, at the worst.
 const FOXING: Vector2i = Vector2i(10, 60)
+## The fewest specks where the chop took no ink, at corruption stage 0, and the most, at the worst.
 const THIN: Vector2i = Vector2i(20, 110)
+## The fewest breaks in the chop's border, at corruption stage 0, and the most, at the worst.
 const BREAKS: Vector2i = Vector2i(1, 6)
+## The size of the file's name on the chop, which is drawn art and keeps its size.
 const NAME_SIZE: int = 16
+## The size of the count of entries on the chop, which is drawn art and keeps its size.
 const COUNT_SIZE: int = 22
 
 var _entries: int = 0
@@ -53,7 +62,9 @@ func _draw() -> void:
 	rng.seed = SEED
 	draw_set_transform(size / 2.0, TILT)
 	_card(SIDE * CARD / 2.0, worn, rng)
-	var ink: Color = BowlGrime.faded(RED, worn).lerp(BowlGrime.DRIED, 0.5 * (worn - 0.3))
+	var ink: Color = BowlGrime.faded(ScreenKit.PRINT_RED, worn).lerp(
+		BowlGrime.DRIED, 0.5 * (worn - 0.3)
+	)
 	ink.a = 0.92 - 0.25 * worn
 	var half: float = SIDE * CHOP / 2.0
 	# The chop slipped as it was pressed: a faint second impression beside the first.
@@ -74,7 +85,7 @@ func _card(half: float, worn: float, rng: RandomNumberGenerator) -> void:
 		)
 		corners.append(corner * half + nudge)
 	draw_colored_polygon(corners, paper)
-	draw_polyline(corners + PackedVector2Array([corners[0]]), Color(EDGE, 0.7), 1.5)
+	draw_polyline(corners + PackedVector2Array([corners[0]]), Color(ScreenKit.PAPER_EDGE, 0.7), 1.5)
 	var fox: Color = Color(BowlGrime.TEA, 0.25 + 0.35 * worn)
 	for _spot: int in roundi(lerpf(FOXING.x, FOXING.y, worn)):
 		var at: Vector2 = Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half)) * 0.95

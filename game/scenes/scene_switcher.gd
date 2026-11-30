@@ -4,8 +4,6 @@ extends Node
 ## named by ID. The run lives in RunController beside the switcher, never in a screen,
 ## so changing or going back between screens keeps the run.
 
-signal screen_changed(screen_id: String)
-
 var _host: Node
 var _screens: Dictionary[String, PackedScene] = {}
 var _stack: Array[String] = []
@@ -18,10 +16,12 @@ func setup(host: Node, screens: Dictionary[String, PackedScene]) -> void:
 	_screens = screens
 
 
+## The ID of the screen on top of the stack, or empty with none.
 func current_id() -> String:
 	return "" if _stack.is_empty() else _stack[-1]
 
 
+## The screen node shown now, or null with none.
 func current() -> Node:
 	return _current
 
@@ -47,6 +47,12 @@ func back() -> bool:
 	return true
 
 
+## Builds the screen on top of the stack again, keeping the stack. Returns the new one.
+func reload() -> Node:
+	assert(not _stack.is_empty(), "No screen to reload")
+	return _show(_stack[-1])
+
+
 func _show(screen_id: String) -> Node:
 	assert(_screens.has(screen_id), "Unknown screen")
 	if _current != null:
@@ -54,5 +60,4 @@ func _show(screen_id: String) -> Node:
 		_current.queue_free()
 	_current = _screens[screen_id].instantiate()
 	_host.add_child(_current)
-	screen_changed.emit(screen_id)
 	return _current

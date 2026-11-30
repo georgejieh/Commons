@@ -2,34 +2,42 @@ class_name TableHud
 extends PanelContainer
 ## The bar across the top of the table: where you are in the run, the Quota as a bar
 ## that fills as work points reach you and is sealed when met, both meters and your
-## coupons. It reads a copy of the run state and never changes it. Each figure shows as
+## coupons. It reads the run through its view and never changes it. Each figure shows as
 ## ShownFigures says (ADR 0022): a dark meter is "None reported" in place of its bar and
 ## never pulses, a dark norm hides the Quota's target, and at the stage past the last
 ## every figure reads as a success.
 
-const INK: Color = Color("1e1a16")
-const PAPER: Color = Color("efe3c8")
-const GRAIN: Color = Color("c8952b")
+## The ink of the Denunciation meter's bar.
 const ZEAL: Color = Color("c8341e")
-const COUPON: Color = Color("6f9a62")
 
-## The sizes of the bars.
+## The Quota bar's size, in pixels.
 const QUOTA_BAR: Vector2 = Vector2(300, 30)
+## Each meter bar's size, in pixels.
 const METER_BAR: Vector2 = Vector2(150, 18)
+## The width of the seal stamped on the Quota bar when it is met, in pixels.
 const SEAL_WIDTH: float = 92.0
 ## The size of "None reported" where a meter's bar would be.
 const NONE_SIZE: int = 18
+## The status line's type at Standard; fitted down, never under Standard, to its room.
+const STATUS_SIZE: int = 26
+## The coupons' type at Standard.
+const COUPONS_SIZE: int = 26
 ## Seconds a bar takes to reach a new value.
 const FILL_TIME: float = 0.6
+## The key of the Quota's bar among the bars, beside the two meters' keys.
 const QUOTA: String = "quota"
-const FAMINE: String = "famine"
-const DENUNCIATION: String = "denunciation"
 
+## Where you are in the run, as a line across the bar's left.
 var status: Label = Label.new()
+## The coupons held, beside the coupon icon.
 var coupons: Label = Label.new()
+## The Quota as a bar that fills as work points reach you, sealed when met.
 var quota: QuotaBar = QuotaBar.new()
+## The Famine meter's bar.
 var famine: ProgressBar = ProgressBar.new()
+## The Denunciation meter's bar.
 var denunciation: ProgressBar = ProgressBar.new()
+## Opens the pause menu.
 var menu: Button = Button.new()
 
 var _target: float = 1.0
@@ -37,15 +45,17 @@ var _target: float = 1.0
 var _bars: Dictionary[String, ProgressBar] = {}
 var _none: Dictionary[String, Label] = {}
 ## The run as the last show_state() read it, or null before it.
-var _state: RunState = null
+var _state: RunView = null
 ## Where each bar is heading: the Quota's progress and both meters.
-var _goals: Dictionary[String, float] = {QUOTA: 0.0, FAMINE: 0.0, DENUNCIATION: 0.0}
+var _goals: Dictionary[String, float] = {
+	QUOTA: 0.0, RunCorrections.FAMINE: 0.0, RunCorrections.DENUNCIATION: 0.0
+}
 var _tweens: Dictionary[String, Tween] = {}
 
 
 func _ready() -> void:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = INK
+	style.bg_color = ScreenKit.INK
 	style.content_margin_left = 32
 	style.content_margin_right = 32
 	style.content_margin_top = 14
@@ -53,23 +63,28 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", style)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
-	status.add_theme_color_override("font_color", PAPER)
-	status.add_theme_font_size_override("font_size", 26)
+	status.add_theme_color_override("font_color", ScreenKit.PAPER)
+	status.add_theme_font_size_override("font_size", TextSize.px(STATUS_SIZE))
 	status.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.clip_text = true
+	status.resized.connect(_fit_status)
 	row.add_child(status)
 	row.add_child(_quota_box())
-	row.add_child(_meter(FAMINE, famine, GRAIN, ScreenKit.ART.icon_famine))
-	row.add_child(_meter(DENUNCIATION, denunciation, ZEAL, ScreenKit.ART.icon_denunciation))
+	row.add_child(
+		_meter(RunCorrections.FAMINE, famine, ScreenKit.GRAIN_BAR, ScreenKit.ART.icon_famine)
+	)
+	row.add_child(
+		_meter(RunCorrections.DENUNCIATION, denunciation, ZEAL, ScreenKit.ART.icon_denunciation)
+	)
 	row.add_child(_icon(ScreenKit.ART.icon_coupon))
-	coupons.add_theme_color_override("font_color", COUPON)
-	coupons.add_theme_font_size_override("font_size", 26)
+	coupons.add_theme_color_override("font_color", ScreenKit.COUPON_ON_DARK)
+	coupons.add_theme_font_size_override("font_size", TextSize.px(COUPONS_SIZE))
 	coupons.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
 	row.add_child(coupons)
 	menu.text = tr("pause.open")
 	menu.theme_type_variation = CommonsTheme.GHOST
-	menu.add_theme_font_size_override("font_size", 18)
+	menu.add_theme_font_size_override("font_size", TextSize.px(18))
 	menu.tooltip_text = tr("pause.open_tip")
 	UiMotion.hoverable(menu)
 	row.add_child(menu)
@@ -78,25 +93,72 @@ func _ready() -> void:
 
 ## Where the run stands and the coupons held. The bars move through sync() and the
 ## events that change them, so they fill when the points arrive, not before.
-func show_state(state: RunState, rounds: int) -> void:
+func show_state(state: RunView, rounds: int) -> void:
 	status.text = (
 		tr("table.status")
 		. format(
 			{
-				"year": state.year,
-				"set": tr("set.type.%d" % state.set_type),
-				"round": mini(state.round_index + 1, rounds),
+				"year": state.year(),
+				"set": tr("set.type.%d" % state.set_type()),
+				"round": mini(state.round_index() + 1, rounds),
 				"rounds": rounds,
 			}
 		)
 	)
-	coupons.text = ShownFigures.coupons(state.coupons, "table.coupons")
+	coupons.text = ShownFigures.coupons(state.coupons(), "table.coupons")
+	_fit_coupons(Strings.count("table.coupons", state.coupons()))
+	_fit_status()
 	_state = state
 	quota.show_as(QuotaBar.mode_for(state))
 	for meter: String in _bars:
 		var shown: bool = ShownFigures.is_true(state, meter)
 		_bars[meter].visible = shown
 		_none[meter].visible = not shown
+		if not shown:
+			_fit_none(_none[meter])
+
+
+## The bar is of a fixed size: where you are grows with the text size only while it
+## fits the room the bar leaves it (ADR 0034).
+func _fit_status() -> void:
+	var font: Font = ScreenKit.DISPLAY_BOLD
+	var room: float = status.size.x
+	var fits: Callable = func(font_size: int) -> bool:
+		var line: Vector2 = font.get_string_size(
+			status.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+		)
+		return line.x <= room
+	status.add_theme_font_size_override("font_size", TextSize.fit(STATUS_SIZE, STATUS_SIZE, fits))
+
+
+## Fits the coupons' words, as the stage past the last shows them, down, never under
+## Standard, to the width the count itself would take, so the status line keeps its room
+## at every text size (ADR 0034).
+func _fit_coupons(counted: String) -> void:
+	var font: Font = ScreenKit.DISPLAY_BOLD
+	var room: float = (
+		font.get_string_size(counted, HORIZONTAL_ALIGNMENT_LEFT, -1, TextSize.px(COUPONS_SIZE)).x
+	)
+	var fits: Callable = func(font_size: int) -> bool:
+		var line: Vector2 = font.get_string_size(
+			coupons.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+		)
+		return line.x <= room
+	coupons.add_theme_font_size_override(
+		"font_size", TextSize.fit(COUPONS_SIZE, COUPONS_SIZE, fits)
+	)
+
+
+## Fits the words shown where a meter's bar would be down, never under Standard, to the
+## bar's width, so the status line keeps its room at every text size (ADR 0034).
+static func _fit_none(none: Label) -> void:
+	var font: Font = none.get_theme_font("font")
+	var fits: Callable = func(font_size: int) -> bool:
+		var line: Vector2 = font.get_string_size(
+			none.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+		)
+		return line.x <= METER_BAR.x
+	none.add_theme_font_size_override("font_size", TextSize.fit(NONE_SIZE, NONE_SIZE, fits))
 
 
 ## True while a meter is shown as it is, so its changes may be signalled.
@@ -112,19 +174,14 @@ func end_line(progress: float, target: float) -> String:
 	return ShownFigures.quota(_state, progress, target)
 
 
-## True when the Set's end reads as met: when it was, or at the stage past the last.
-func reads_met(met: bool) -> bool:
-	return ShownFigures.reads_met(met)
-
-
 ## Puts every bar where the run says it is, at once, unless it is already heading there.
-func sync(state: RunState, target: float) -> void:
+func sync(state: RunView, target: float) -> void:
 	if not is_equal_approx(_target, maxf(target, 1.0)):
 		_target = maxf(target, 1.0)
 		quota.set_target(_target)
-	_move(QUOTA, state.set_progress, false)
-	_move(FAMINE, state.famine, false)
-	_move(DENUNCIATION, state.denunciation, false)
+	_move(QUOTA, state.set_progress(), false)
+	_move(RunCorrections.FAMINE, state.famine(), false)
+	_move(RunCorrections.DENUNCIATION, state.denunciation(), false)
 
 
 ## A new Quota: the bar empties and takes its target.
@@ -158,6 +215,7 @@ func goal(bar: String) -> float:
 	return _goals[bar]
 
 
+## True once the Quota is met and sealed, for tests.
 func is_met() -> bool:
 	return quota.is_met()
 
@@ -167,8 +225,7 @@ func _move(bar: String, value: float, animate: bool, delay: float = 0.0) -> void
 		return
 	var from: float = maxf(_goals[bar], 0.0)
 	_goals[bar] = value
-	if _tweens.has(bar) and _tweens[bar] != null and _tweens[bar].is_valid():
-		_tweens[bar].kill()
+	UiMotion.end(_tweens.get(bar))
 	if not animate or UiMotion.reduced():
 		_show(value, bar)
 		return
@@ -181,9 +238,9 @@ func _move(bar: String, value: float, animate: bool, delay: float = 0.0) -> void
 
 
 func _show(value: float, bar: String) -> void:
-	if bar == FAMINE:
+	if bar == RunCorrections.FAMINE:
 		famine.value = value
-	elif bar == DENUNCIATION:
+	elif bar == RunCorrections.DENUNCIATION:
 		denunciation.value = value
 	else:
 		quota.show_value(value)
@@ -191,9 +248,9 @@ func _show(value: float, bar: String) -> void:
 
 func _swell(bar: String) -> void:
 	var moved: Control = quota
-	if bar == FAMINE:
+	if bar == RunCorrections.FAMINE:
 		moved = famine
-	elif bar == DENUNCIATION:
+	elif bar == RunCorrections.DENUNCIATION:
 		moved = denunciation
 	UiMotion.pulse(moved.get_parent() as Control)
 
@@ -204,7 +261,7 @@ func _quota_box() -> Control:
 	var label: Label = Label.new()
 	label.theme_type_variation = CommonsTheme.EYEBROW
 	label.text = tr("keyword.quota.name").to_upper()
-	label.add_theme_color_override("font_color", PAPER)
+	label.add_theme_color_override("font_color", ScreenKit.PAPER)
 	quota.setup(QUOTA_BAR, SEAL_WIDTH, 20)
 	box.add_child(label)
 	box.add_child(quota)
@@ -217,12 +274,12 @@ func _meter(meter: String, bar: ProgressBar, color: Color, icon: Texture2D) -> H
 	var label: Label = Label.new()
 	label.theme_type_variation = CommonsTheme.EYEBROW
 	label.text = tr("meter." + meter).to_upper()
-	label.add_theme_color_override("font_color", PAPER)
+	label.add_theme_color_override("font_color", ScreenKit.PAPER)
 	bar.custom_minimum_size = METER_BAR
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.show_percentage = false
 	var ground: StyleBoxFlat = StyleBoxFlat.new()
-	ground.bg_color = Color("4a4239")
+	ground.bg_color = ScreenKit.BAR_GROUND
 	bar.add_theme_stylebox_override("background", ground)
 	bar.max_value = 100
 	var fill: StyleBoxFlat = StyleBoxFlat.new()
@@ -234,8 +291,8 @@ func _meter(meter: String, bar: ProgressBar, color: Color, icon: Texture2D) -> H
 	var none: Label = Label.new()
 	none.text = ShownFigures.none_reported()
 	none.custom_minimum_size = Vector2(METER_BAR.x, 0)
-	none.add_theme_color_override("font_color", PAPER)
-	none.add_theme_font_size_override("font_size", NONE_SIZE)
+	none.add_theme_color_override("font_color", ScreenKit.PAPER)
+	none.add_theme_font_size_override("font_size", TextSize.px(NONE_SIZE))
 	none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	none.visible = false
 	box.add_child(none)

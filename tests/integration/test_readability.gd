@@ -8,30 +8,27 @@ extends GdUnitTestSuite
 ## collection and the village history each sit on one sheet with the shops' heading colour.
 
 const SEED: int = 4242
-const SAVE_PATH: String = "user://test_readability/run.json"
 const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
 ## The least type that reads on a 1080 screen, and the least a board name may shrink to.
 const READABLE: int = 16
-const SHRUNK: int = 13
+const SHRUNK: int = 14
 ## How much of a card's left edge a fanned hand leaves showing, in card pixels.
 const FAN_STRIP: float = 57.0
 
-var _app: DemoApp
+var _app: App
 var _was_size: Vector2i
 
 
 func before_test() -> void:
 	_was_size = get_tree().root.size
 	get_tree().root.size = Vector2i(1920, 1080)
-	Saves.use_run_path(SAVE_PATH)
-	Saves.run_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 	_app.new_run(SEED)
 
 
 func after_test() -> void:
+	Settings.set_value(TextSize.SETTING, 0)
 	get_tree().root.size = _was_size
 	Saves.run_service().delete()
 	Saves.profile_service().delete()
@@ -39,8 +36,7 @@ func after_test() -> void:
 
 func _to_store() -> void:
 	var driver: ControllerScript = ControllerScript.new()
-	while _app.controller.awaiting() != RunController.AWAIT_SET_OVER:
-		driver.act(_app.controller)
+	driver.play_to(self, _app.controller, RunController.AWAIT_SET_OVER)
 	_app.controller.finish_set()
 
 
@@ -53,13 +49,16 @@ func _open(screen_id: String) -> StoreScreen:
 
 func test_shop_cadre_cards_print_their_rules_under_art_or_its_frame() -> void:
 	_to_store()
-	var loop: RunLoop = _app.controller.get("_loop")
+	var loop: RunLoop = _app.controller.run_loop()
 	var offered: Array[String] = ["rehabilitation", "hidden_reserves", "last_sheaf"]
-	loop.market.set("_stock", offered)
-	for screen_id: String in ["store", "black_market"]:
+	loop.visit.market.stock_with(offered, loop.visit.market.directive_stock())
+	for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
 		var store: StoreScreen = await _open(screen_id)
-		var counter: HBoxContainer = store.get("_counter")
-		var stock: Array[String] = _app.controller.desk(screen_id == "black_market").stock()
+		var cadres: CadreCounter = store.cadres
+		var counter: HBoxContainer = cadres.row
+		var stock: Array[String] = (
+			_app.controller.store.desk(screen_id == ScreenId.BLACK_MARKET).stock()
+		)
 		for slot: int in stock.size():
 			var card: Control = counter.get_child(slot)
 			var rules: Array[Node] = card.find_children("*", "KeywordText", true, false)
@@ -72,14 +71,14 @@ func test_shop_cadre_cards_print_their_rules_under_art_or_its_frame() -> void:
 			assert_int(framed + pictured).is_greater_equal(1)
 			if not ScreenKit.ART.has_cadre(stock[slot]):
 				assert_int(framed).is_equal(1)
-			var name: String = tr("modifier.%s.name" % stock[slot])
+			var title: String = tr("modifier.%s.name" % stock[slot])
 			var shown: bool = false
 			for node: Node in card.find_children("*", "Label", true, false):
 				var label: Label = node
-				if label.text == name:
+				if label.text == title:
 					shown = true
 					assert_int(label.get_theme_font_size("font_size")).is_greater_equal(READABLE)
-			assert_bool(shown).override_failure_message(name).is_true()
+			assert_bool(shown).override_failure_message(title).is_true()
 			assert_bool(text.get_global_rect().end.y <= card.get_global_rect().end.y).is_true()
 
 
@@ -87,7 +86,7 @@ func test_shop_cadre_cards_print_their_rules_under_art_or_its_frame() -> void:
 ## line never crosses the words on them.
 func test_shop_paper_is_never_shorter_than_its_border() -> void:
 	_to_store()
-	for screen_id: String in ["store", "black_market"]:
+	for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
 		var store: StoreScreen = await _open(screen_id)
 		for node: Node in store.find_children("*", "PanelContainer", true, false):
 			var panel: PanelContainer = node
@@ -123,19 +122,25 @@ func test_campaign_leaflets_keep_their_names_readable_and_strong() -> void:
 func test_the_reforms_strip_and_board_names_fit_without_clipping() -> void:
 	assert_int(ReformStrip.NAME_SIZE).is_greater_equal(READABLE)
 	_to_store()
-	var loop: RunLoop = _app.controller.get("_loop")
+	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.reforms.assign(["supply_cooperative", "work_point_reform", "couriers_bag"])
-	var store: StoreScreen = await _open("store")
-	var stall: ReformStall = store.get("_reform_stall")
+	var store: StoreScreen = await _open(ScreenId.STORE)
+	var stall: ReformStall = store.reform_stall
 	var strip: ReformStrip = stall.strip
 	var notes: Control = store.blocks()["notes"]
 	assert_float(strip.size.x).is_greater(notes.size.x - 2.0)
 	var font: Font = strip.get_theme_default_font()
-	for word: String in ["Rehabilitation", "Overfulfillment", "Stakhanovite"]:
-		var fitted: int = CadreBadge.name_size(font, word, 80.0)
+	# The narrowest a board's name may be set in: a card of a full board of six.
+	var board: NoticeBoard = auto_free(NoticeBoard.new())
+	add_child(board)
+	board.setup(6, StoreScreen.BOARD_BOX)
+	var tile: float = board.tile_size(6).x - CadreBadge.NAME_MARGIN * 2.0
+	# Cadre names only: the board shows nothing else ("Overfulfillment" is a Campaign).
+	for word: String in ["Rehabilitation", "Stakhanovite"]:
+		var fitted: int = CadreBadge.name_size(font, word, tile)
 		assert_int(fitted).is_greater_equal(SHRUNK)
 		var width: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fitted).x
-		assert_float(width).is_less_equal(80.0)
+		assert_float(width).override_failure_message(word).is_less_equal(tile)
 
 
 ## Both marks sit down the card's left edge, which a fanned hand leaves showing, clear of
@@ -143,7 +148,7 @@ func test_the_reforms_strip_and_board_names_fit_without_clipping() -> void:
 func test_card_marks_sit_in_the_strip_a_fan_leaves_showing() -> void:
 	var view: CardView = auto_free(CARD_SCENE.instantiate())
 	add_child(view)
-	var card: CardInstance = CardInstance.from_deck_id(41)
+	var card: CardInstance = Deck.new().card(41)
 	CardModifiers.stamp(card, 0)
 	CardModifiers.enhance(card, CardInstance.MODEL)
 	view.bind(card)
@@ -161,8 +166,9 @@ func test_card_marks_sit_in_the_strip_a_fan_leaves_showing() -> void:
 
 func test_the_rank_picker_stands_over_a_scrim() -> void:
 	_to_store()
-	var store: StoreScreen = await _open("black_market")
-	var picker: RankPicker = store.get("_picker")
+	var store: StoreScreen = await _open(ScreenId.BLACK_MARKET)
+	var cadres: CadreCounter = store.cadres
+	var picker: RankPicker = cadres.picker
 	picker.ask("Pick", store, func(_rank: int) -> void: pass)
 	await await_idle_frame()
 	var scrim: Scrim = picker.scrim()
@@ -184,7 +190,7 @@ func _open_everything() -> void:
 
 func test_the_collection_sits_on_one_sheet_with_a_red_heading() -> void:
 	_open_everything()
-	var collection: CollectionScreen = _app.show_screen("collection")
+	var collection: CollectionScreen = _app.show_screen(ScreenId.COLLECTION)
 	await await_idle_frame()
 	await await_idle_frame()
 	var scroll: ScrollContainer = collection.scroll()
@@ -204,7 +210,7 @@ func test_the_collection_sits_on_one_sheet_with_a_red_heading() -> void:
 
 
 func test_the_village_history_sits_on_one_sheet_with_a_red_heading() -> void:
-	var history: VillageHistoryScreen = _app.show_screen("village_history")
+	var history: VillageHistoryScreen = _app.show_screen(ScreenId.VILLAGE_HISTORY)
 	await await_idle_frame()
 	await await_idle_frame()
 	var sheet: PanelContainer = history.sheet()
@@ -224,33 +230,38 @@ func test_the_village_history_sits_on_one_sheet_with_a_red_heading() -> void:
 ## Every name, through every paper that prints it, breaks only between words: a word
 ## wider than its paper shrinks the name instead.
 func test_no_name_breaks_inside_a_word() -> void:
-	for campaign: CampaignDef in RunCampaigns.all():
-		var name: String = tr(campaign.name_key)
-		for compact: bool in [false, true]:
-			var leaflet: CampaignLeaflet = auto_free(CampaignLeaflet.new())
-			add_child(leaflet)
-			leaflet.set_compact(compact)
-			leaflet.show_campaign(0, campaign.id, name, "", false)
-			await await_idle_frame()
-			_assert_fits(leaflet.name_label(), "leaflet %s" % compact)
-		await _check_panel(name)
-		for count: int in [3, 4]:
-			var paper: ChoicePaper = await _choice(count)
-			paper.show_campaign(_app.controller, campaign.id)
-			await await_idle_frame()
-			_assert_fits(_named(paper, name), "campaign choice %d" % count)
-	for reform: ReformDef in RunReforms.all():
-		await _check_panel(tr(reform.name_key))
-	for params: ShopParams in [RunLoop.DEFAULT_SHOP, RunLoop.DEFAULT_BLACK_MARKET]:
-		for envelope: EnvelopeDef in params.envelopes:
-			await _check_panel(tr(envelope.name_key))
-	for directive: DirectiveDef in RunLoop.DEFAULT_DIRECTIVES.directives:
-		for count: int in [3, 4]:
-			var paper: ChoicePaper = await _choice(count)
-			paper.show_directive(_app.controller, directive.id)
-			await await_idle_frame()
-			_assert_fits(_named(paper, tr(directive.name_key)), "directive %d" % count)
-	await _check_cadres()
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for campaign: CampaignDef in RunCampaigns.all():
+			var title: String = tr(campaign.name_key)
+			for compact: bool in [false, true]:
+				var leaflet: CampaignLeaflet = auto_free(CampaignLeaflet.new())
+				add_child(leaflet)
+				leaflet.set_compact(compact)
+				leaflet.show_campaign(0, campaign.id, title, "", false)
+				await await_idle_frame()
+				_assert_fits(leaflet.name_label(), "leaflet %s" % compact)
+				_clips(leaflet, "leaflet %s %s" % [campaign.id, compact])
+			await _check_panel(title)
+			for count: int in [3, 4]:
+				var paper: ChoicePaper = await _choice(count)
+				paper.show_campaign(_app.controller, campaign.id)
+				await await_idle_frame()
+				_assert_fits(_named(paper, title), "campaign choice %d" % count)
+				_clips(paper, "campaign choice %s %d" % [campaign.id, count])
+		for reform: ReformDef in RunReforms.all():
+			await _check_panel(tr(reform.name_key))
+		for params: ShopParams in [RunPools.STORE, RunPools.MARKET]:
+			for envelope: EnvelopeDef in params.envelopes:
+				await _check_panel(tr(envelope.name_key))
+		for directive: DirectiveDef in RunPools.DIRECTIVES.directives:
+			for count: int in [3, 4]:
+				var paper: ChoicePaper = await _choice(count)
+				paper.show_directive(_app.controller, directive.id)
+				await await_idle_frame()
+				_assert_fits(_named(paper, tr(directive.name_key)), "directive %d" % count)
+				_clips(paper, "directive choice %s %d" % [directive.id, count])
+		await _check_cadres()
 
 
 func _check_cadres() -> void:
@@ -260,33 +271,36 @@ func _check_cadres() -> void:
 	var tile: float = board.tile_size(6).x - CadreBadge.NAME_MARGIN * 2.0
 	var font: Font = board.get_theme_default_font()
 	for cadre: ModifierDef in RunLoop.all_cadres():
-		var name: String = tr(cadre.name_key)
+		var title: String = tr(cadre.name_key)
 		var words: VBoxContainer = auto_free(VBoxContainer.new())
 		words.custom_minimum_size = Vector2(StoreScreen.CARD.x - 48.0, 0)
 		add_child(words)
-		words.add_child(StoreCard.words(name, "rule"))
+		words.add_child(StoreCard.words(title, "rule"))
 		await await_idle_frame()
-		_assert_fits(_named(words, name), "store card")
-		var fitted: int = CadreBadge.name_size(font, name, tile)
+		_assert_fits(_named(words, title), "store card")
+		_clips(words, "store card %s" % title)
+		var fitted: int = CadreBadge.name_size(font, title, tile)
 		(
-			assert_bool(NameFit.words_fit(font, name, tile, fitted))
-			. override_failure_message(name)
+			assert_bool(NameFit.words_fit(font, title, tile, fitted))
+			. override_failure_message(title)
 			. is_true()
 		)
 	_open_everything()
-	var collection: CollectionScreen = _app.show_screen("collection")
+	var collection: CollectionScreen = _app.show_screen(ScreenId.COLLECTION)
 	await await_idle_frame()
 	await await_idle_frame()
 	for cadre: ModifierDef in RunLoop.all_cadres():
-		_assert_fits(_named(collection, tr(cadre.name_key)), "collection")
+		_assert_fits(_named(collection, tr(cadre.name_key)), "the collection")
+	_clips(collection, "collection with everything open")
 
 
-func _check_panel(name: String) -> void:
+func _check_panel(title: String) -> void:
 	var panel: CounterPanel = auto_free(CounterPanel.new())
 	add_child(panel)
-	panel.offer(CounterPanel.Look.LEAFLET, "KIND", "id", name, "rule", "Buy")
+	panel.offer(CounterPanel.Look.LEAFLET, "KIND", "id", title, "rule", "Buy")
 	await await_idle_frame()
 	_assert_fits(panel.name_label(), "counter panel")
+	_clips(panel, "counter panel %s" % title)
 
 
 func _choice(count: int) -> ChoicePaper:
@@ -298,9 +312,9 @@ func _choice(count: int) -> ChoicePaper:
 
 
 ## The label under root that prints name.
-func _named(root: Node, name: String) -> Label:
+func _named(root: Node, wanted: String) -> Label:
 	for node: Node in root.find_children("*", "Label", true, false):
-		if (node as Label).text == name:
+		if (node as Label).text == wanted:
 			return node as Label
 	return null
 
@@ -325,9 +339,16 @@ func _assert_fits(label: Label, where: String) -> void:
 func test_whole_multiples_print_without_a_decimal() -> void:
 	assert_str(ModifierDef.multiple(2.0)).is_equal("2")
 	assert_str(ModifierDef.multiple(1.5)).is_equal("1.5")
-	var card: CardInstance = CardInstance.from_deck_id(20)
-	var caption: String = _app.controller.envelope_card_text(
+	var card: CardInstance = Deck.new().card(20)
+	var caption: String = _app.controller.texts.envelope_card_text(
 		EnvelopeShelf.KIND_MODEL, "caption", card
 	)
 	assert_str(caption).contains("2 times")
 	assert_str(caption).not_contains("2.0")
+
+
+## Nothing under root clips, as ClipCheck says (ADR 0034).
+func _clips(root: Node, where: String) -> void:
+	var problems: PackedStringArray = []
+	ClipCheck.check(root, "%s at text size %d" % [where, TextSize.level()], problems)
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()

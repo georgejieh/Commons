@@ -4,19 +4,20 @@ extends GdUnitTestSuite
 ## the shared Resources never changed, and a win at the highest stake unlocked opening the
 ## next, once.
 
-const DIR: String = "user://test_stakes/"
-const RUN_PATH: String = DIR + "run.json"
-const PROFILE_PATH: String = DIR + "profile.json"
 const START_TIME: int = 1_763_400_000
 const LADDER: LadderParams = preload("res://data/run/default_ladder.tres")
+
+static var _dir: String = TestFolder.of("test_stakes")
+static var _run_path: String = _dir + "run.json"
+static var _profile_path: String = _dir + "profile.json"
 
 var _saves: SaveService
 var _profile: SaveService
 
 
 func before_test() -> void:
-	_saves = SaveService.for_run(RUN_PATH)
-	_profile = Profile.service(PROFILE_PATH)
+	_saves = SaveService.for_run(_run_path)
+	_profile = Profile.service(_profile_path)
 	_saves.delete()
 	_profile.delete()
 
@@ -99,8 +100,8 @@ func test_each_number_reaches_the_run() -> void:
 		assert_int(budget).is_equal(LADDER.severity_budgets[type] + 1)
 	# The store shows one Cadre fewer.
 	top.state.coupons = 100
-	top.shop.open()
-	assert_int(top.shop.stock().size()).is_equal(RunPools.STORE.slots - 1)
+	top.visit.shop.open()
+	assert_int(top.visit.shop.stock().size()).is_equal(RunPools.STORE.slots - 1)
 	# The loop's first target is the raised one.
 	assert_float(top.target()).is_equal_approx(sets.target(1, RunState.SetType.SMALL) * 1.1, 0.001)
 
@@ -175,13 +176,13 @@ func test_a_stake_five_run_changes_no_shared_resource() -> void:
 	request.stake = 5
 	var controller: RunController = auto_free(RunController.new())
 	assert_bool(controller.start(request, _saves, _profile)).is_true()
-	var loop: RunLoop = controller.get("_loop")
+	var loop: RunLoop = controller.run_loop()
 	assert_int(loop.pools.store.slots).is_equal(slots - 1)
 	assert_int(loop.pools.store.envelopes.size()).is_equal(envelopes)
 	assert_int(RunPools.STORE.slots).is_equal(slots)
-	assert_int(RunLoop.DEFAULT_SHOP.slots).is_equal(slots)
+	assert_int(RunPools.STORE.slots).is_equal(slots)
 	assert_int(RunPools.AUDIT.base_faces).is_equal(faces)
-	assert_int(RunLoop.DEFAULT_AUDIT.base_faces).is_equal(faces)
+	assert_int(RunPools.AUDIT.base_faces).is_equal(faces)
 	assert_array(LADDER.severity_budgets).is_equal(budgets)
 	assert_array(SetConfig.DEFAULT_PARAMS.targets).is_equal(targets)
 	assert_array(RunStarter.FULL_RUN.sets.targets).is_equal(targets)

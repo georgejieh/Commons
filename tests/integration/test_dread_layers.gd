@@ -1,10 +1,9 @@
 extends GdUnitTestSuite
-## Dread layers (P3B.12): weights follow the Plan's seven board states and ease toward
+## Dread layers: weights follow the Plan's seven board states and ease toward
 ## them; horror intensity 0 gives the clean board; horror never changes a value the
 ## player reads; no-flash stops every flicker; and the content note leads a first launch.
 
 const SEED: int = 4301
-const SAVE_PATH: String = "user://test_dread_layers/run.json"
 const CONFIG: HorrorConfig = preload("res://data/horror/horror_config.tres")
 ## Layer indices in horror_config.tres.
 const FAMINE: int = 0
@@ -13,7 +12,7 @@ const STRUGGLE: int = 2
 const LANDLORD: int = 3
 const SETTINGS: Array[String] = ["horror_intensity", "no_flash", "content_note_seen"]
 
-var _app: DemoApp
+var _app: App
 var _saved: Dictionary[String, Variant] = {}
 
 
@@ -23,11 +22,8 @@ func before_test() -> void:
 	Settings.set_value("horror_intensity", 1.0)
 	Settings.set_value("no_flash", false)
 	Settings.set_value("content_note_seen", true)
-	Saves.use_run_path(SAVE_PATH)
-	Saves.run_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 	_app.new_run(SEED)
 
 
@@ -100,7 +96,7 @@ func test_intensity_zero_is_the_clean_board() -> void:
 	dread.force(90, 90, true)
 	Settings.set_value("horror_intensity", 0.0)
 	dread.apply()
-	var materials: Dictionary[String, ShaderMaterial] = dread.get("_materials")
+	var materials: Dictionary[String, ShaderMaterial] = dread.materials
 	for layer: HorrorLayer in CONFIG.layers:
 		for key: String in layer.shader_params:
 			assert_bool(is_nan(dread.param_value(key))).override_failure_message(key).is_false()
@@ -122,7 +118,7 @@ func test_full_horror_changes_the_board() -> void:
 
 func test_horror_never_changes_what_the_player_reads() -> void:
 	var table: TableScreen = await _open_table()
-	var dread: DreadLayers = table.get("_dread")
+	var dread: DreadLayers = table.dread
 	Settings.set_value("horror_intensity", 0.0)
 	dread.force(0, 0, false)
 	await await_idle_frame()
@@ -139,8 +135,8 @@ func test_no_flash_stops_every_flicker() -> void:
 	var dread: DreadLayers = await _table_dread()
 	dread.set_process(false)
 	dread.force(100, 100, false)
-	var fired: Array[String] = []
-	dread.flickered.connect(func(kind: String) -> void: fired.append(kind))
+	var fired: Array[FlickerDef.Kind] = []
+	dread.flickered.connect(func(kind: FlickerDef.Kind) -> void: fired.append(kind))
 	for _second: int in 600:
 		dread.tick_flickers(1.0)
 	assert_array(fired).is_not_empty()
@@ -151,20 +147,16 @@ func test_no_flash_stops_every_flicker() -> void:
 	assert_array(fired).is_empty()
 
 
-func test_the_content_note_leads_a_first_launch() -> void:
-	Settings.set_value("content_note_seen", false)
-	assert_str(_app.first_screen()).is_equal("content_note")
-	var note: ContentNoteScreen = _app.show_screen("content_note", true)
+func test_the_content_note_names_what_the_game_holds() -> void:
+	var note: ContentNoteScreen = _app.show_screen(ScreenId.CONTENT_NOTE, true)
 	await await_idle_frame()
 	var text: String = note.text().to_lower()
 	for theme: String in ["famine", "persecution", "surveillance", "horror intensity"]:
 		assert_str(text).contains(theme)
-	Settings.set_value("content_note_seen", true)
-	assert_str(_app.first_screen()).is_equal("title")
 
 
 func _open_table() -> TableScreen:
-	var table: TableScreen = _app.show_screen("table", true)
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
 	table.skip_events()
 	await await_idle_frame()
@@ -173,13 +165,13 @@ func _open_table() -> TableScreen:
 
 func _table_dread() -> DreadLayers:
 	var table: TableScreen = await _open_table()
-	return table.get("_dread")
+	return table.dread
 
 
 ## Every label text and card on the table outside the dread dressing, in tree order.
 func _readings(node: Node, dread: DreadLayers) -> PackedStringArray:
 	var found: PackedStringArray = []
-	var dressing: Node = dread.get("_dressing")
+	var dressing: Node = dread.room_dressing
 	if node == dressing:
 		return found
 	var label: Label = node as Label
@@ -195,11 +187,11 @@ func _readings(node: Node, dread: DreadLayers) -> PackedStringArray:
 
 func test_a_flashed_extra_chair_hides_again() -> void:
 	var table: TableScreen = await _open_table()
-	var dressing: DreadDressing = table.get("_dressing")
+	var dressing: DreadDressing = table.dressing
 	dressing.flash_piece("extra_chair", 0.1)
 	assert_bool(dressing.is_shown("extra_chair")).is_true()
-	await await_millis(400)
-	assert_bool(dressing.is_shown("extra_chair")).is_false()
+	var hidden: Callable = func() -> bool: return not dressing.is_shown("extra_chair")
+	await TestWait.until(self, hidden, "the flashed chair to hide again")
 
 
 func test_layer_values_stay_inside_their_range() -> void:

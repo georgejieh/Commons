@@ -1,23 +1,29 @@
 class_name RunBooks
 extends RefCounted
 ## What the run's books hold after figures reported from outside the game were taken as
-## official (ADR 0022, P4.19): the figures that went dark, how far corrections raised
+## official (ADR 0022): the figures that went dark, how far corrections raised
 ## the norm and the shops' prices, and how many corrections there were. A raised norm is
 ## kept here as a percent of each target, apart from the overfulfilment steps, and so is
 ## a raised price. Both compound: each correction multiplies what the last left.
 
+## The divisor that turns a whole-number percent into a fraction.
 const PERCENT: int = 100
+## The file's and the corrections' rates and caps, used when a caller gives none.
 const DEFAULT_PARAMS: BooksParams = preload("res://data/run/books.tres")
 ## The figures that can go dark: a lowered meter, or a lowered norm.
-const DARKENS: Array[String] = ["famine", "denunciation", "resentment", "norm"]
+const DARKENS: Array[String] = [
+	RunCorrections.FAMINE,
+	RunCorrections.DENUNCIATION,
+	RunCorrections.RESENTMENT,
+	RunCorrections.NORM,
+]
 
 ## Figures shown from now on as "None reported", in the order they went dark. The true
 ## figure goes on counting where the player cannot see it.
 var dark: Array[String] = []
-## How far corrections have raised every later Quota's target, in percent, and the part
-## of it in force for the Quota in play: corrections made during a Quota raise only the
-## Quotas after it.
+## How far corrections have raised every later Quota's target, in percent.
 var norm_percent: int = 0
+## The part of norm_percent in force for the Quota in play, as start_quota sets it.
 var norm_in_force: int = 0
 ## How far corrections have raised both shops' prices, in percent, from the moment each
 ## was made.
@@ -37,6 +43,7 @@ static func from_dict(data: Dictionary) -> RunBooks:
 	return books
 
 
+## The books as a map for the run save; from_dict reads it back.
 func to_dict() -> Dictionary:
 	return {
 		"dark": dark.duplicate(),
@@ -47,6 +54,7 @@ func to_dict() -> Dictionary:
 	}
 
 
+## True when the figure is shown as None reported.
 func is_dark(figure: String) -> bool:
 	return dark.has(figure)
 
@@ -66,7 +74,7 @@ static func is_valid(value: Variant) -> bool:
 		seen.append(figure)
 	for key: String in ["norm_percent", "norm_in_force", "price_percent", "corrections"]:
 		var number: Variant = data.get(key)
-		if not (number is int or number is float) or number < 0 or number != floorf(number):
+		if not RunState.is_count(number):
 			return false
 	return data["norm_in_force"] <= data["norm_percent"]
 
@@ -99,6 +107,7 @@ static func priced(state: RunState, price: int) -> int:
 	var raise: int = state.books.price_percent
 	if raise == 0:
 		return price
+	@warning_ignore("integer_division")
 	return (price * (PERCENT + raise) + PERCENT - 1) / PERCENT
 
 

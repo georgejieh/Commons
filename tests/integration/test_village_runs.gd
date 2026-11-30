@@ -17,7 +17,7 @@ func _easy_sets() -> SetConfig:
 
 func _roster_state(seed_value: int = SEED) -> RunState:
 	var state: RunState = RunState.new(seed_value)
-	Roster.start(state, RunLoop.DEFAULT_VILLAGE, [])
+	Roster.start(state, RunDefaults.VILLAGE, [])
 	return state
 
 
@@ -31,12 +31,12 @@ func _events_of(loop: RunLoop, type: RunEvent.Type) -> Array[RunEvent]:
 
 func test_a_quota_ended_in_high_famine_takes_a_seated_family() -> void:
 	var state: RunState = _roster_state()
-	state.famine = RunLoop.DEFAULT_METERS.famine.high
+	state.famine = RunDefaults.METERS.famine.high
 	var loop: RunLoop = RunLoop.new(state, RunScript.bots(), _easy_sets())
 	loop.start_set()
 	var seated: Array[String] = state.table.slice(1)
 	RunScript.new().play_until_set_over(loop)
-	assert_int(RunLoop.DEFAULT_METERS.famine.band(state.famine)).is_equal(MeterBands.Band.HIGH)
+	assert_int(RunDefaults.METERS.famine.band(state.famine)).is_equal(MeterBands.Band.HIGH)
 	var starved: Array[RunEvent] = _events_of(loop, RunEvent.Type.STARVED)
 	assert_int(starved.size()).is_equal(1)
 	var dead: String = starved[0].text
@@ -45,8 +45,8 @@ func test_a_quota_ended_in_high_famine_takes_a_seated_family() -> void:
 	# The dead family never sits again this run, and the Year's other high-Famine Quotas
 	# take nobody: one death a Year.
 	for set_count: int in 2:
-		state.famine = RunLoop.DEFAULT_METERS.famine.high
-		loop.next_set()
+		state.famine = RunDefaults.METERS.famine.high
+		RunScript.next_set(loop)
 		assert_bool(state.table.has(dead)).is_false()
 		RunScript.new().play_until_set_over(loop)
 		assert_int(loop.awaiting()).is_equal(RunLoop.Awaiting.SET_OVER)
@@ -54,8 +54,8 @@ func test_a_quota_ended_in_high_famine_takes_a_seated_family() -> void:
 		assert_array(_events_of(loop, RunEvent.Type.STARVED)).is_empty()
 	assert_int(state.year_starved).is_equal(1)
 	# The next Year may take another.
-	state.famine = RunLoop.DEFAULT_METERS.famine.high
-	loop.next_set()
+	state.famine = RunDefaults.METERS.famine.high
+	RunScript.next_set(loop)
 	assert_int(state.year).is_equal(2)
 	assert_int(state.year_starved).is_equal(0)
 	RunScript.new().play_until_set_over(loop)
@@ -84,7 +84,7 @@ func test_a_met_boss_quota_deposes_the_risen_villager_until_the_next_year() -> v
 	assert_int(_events_of(loop, RunEvent.Type.DEPOSED).size()).is_equal(1)
 	assert_int(Roster.entry(state, "zhao").status).is_equal(RosterEntry.Status.DEPOSED)
 	assert_bool(state.risen_used.has("zhao")).is_true()
-	loop.next_set()
+	RunScript.next_set(loop)
 	assert_int(state.year).is_equal(3)
 	assert_int(Roster.entry(state, "zhao").status).is_equal(RosterEntry.Status.ACTIVE)
 
@@ -97,7 +97,8 @@ func test_loyalty_is_for_the_players_teammate_only() -> void:
 	for entry: RosterEntry in state.roster:
 		summary.add(entry.family_id, SetSummary.Kind.FED, 20)
 	state.memory.record(summary)
-	var loop: RunLoop = RunLoop.new(state, RunScript.bots())
+	var configs: Array[BotConfig] = RunScript.bots()
+	var loop: RunLoop = RunLoop.new(state, configs)
 	loop.start_set()
 	var script: RunScript = RunScript.new()
 	var seen_teammate: bool = false
@@ -106,7 +107,6 @@ func test_loyalty_is_for_the_players_teammate_only() -> void:
 	while loop.awaiting() != RunLoop.Awaiting.SET_OVER and guard < 400:
 		guard += 1
 		if loop.awaiting() == RunLoop.Awaiting.PLAYER_PLAY:
-			var configs: Array[BotConfig] = loop.get("_configs")
 			for seat: int in range(1, Seats.COUNT):
 				var teammate: bool = state.landlord_seat != 0 and state.landlord_seat != seat
 				var expected: float = MEMORY.loyal_cooperation if teammate else 0.0

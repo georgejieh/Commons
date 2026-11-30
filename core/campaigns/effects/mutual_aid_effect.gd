@@ -5,24 +5,17 @@ extends CampaignEffect
 ## player's, through the bot interface. Both hands keep their size.
 
 
+## Refuses for the landlord, who has no teammate.
 func check(context: CampaignContext) -> Reason:
 	if context.round_state.landlord() == context.player:
 		return Reason.NOT_PEASANT
 	return Reason.OK
 
 
+## Trades the chosen cards for as many the teammate's bot chooses to give.
 func apply(context: CampaignContext) -> void:
-	var mate: int = teammate(context)
+	var mate: int = Seats.teammate(context.player, context.round_state.landlord())
 	var gift: Array[int] = Bot.choose_gift(
 		context.round_state.view_for(mate), context.seat_table(mate), context.card_ids.size()
 	)
 	context.trade(mate, context.card_ids, gift)
-
-
-## The other peasant: the seat that is neither the player nor the landlord.
-static func teammate(context: CampaignContext) -> int:
-	var landlord: int = context.round_state.landlord()
-	for seat: int in Seats.COUNT:
-		if seat != context.player and seat != landlord:
-			return seat
-	return Seats.NONE

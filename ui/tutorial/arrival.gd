@@ -5,12 +5,17 @@ extends RefCounted
 ## starts the tutorial run, follows the screens it plays on through its layer, and ends
 ## on any other screen. Finishing it, or skipping it, writes the profile's first save
 ## with the arrival seen; quitting part-way writes nothing, so it is offered again.
-## Replayed from Settings it ends at the title and leaves the profile alone. It also
+## Replayed from the title it ends at the title and leaves the profile alone. It also
 ## decides when the one-time tooltips of a full run show.
 
 ## The screens the arrival plays on, and those its menu opens over the table.
 const SCREENS: Array[String] = [
-	"table", "set_summary", "store", "black_market", "dossier", "round_summary"
+	ScreenId.TABLE,
+	ScreenId.SET_SUMMARY,
+	ScreenId.STORE,
+	ScreenId.BLACK_MARKET,
+	ScreenId.DOSSIER,
+	ScreenId.ROUND_SUMMARY
 ]
 
 ## The surname chosen on the first launch's surname page (ADR 0028), held until the
@@ -23,12 +28,12 @@ var first_launch: bool = false
 ## The overlay it plays on, which the app adds over its screens.
 var layer: TutorialLayer = TutorialLayer.new()
 
-var _app: DemoApp
-## True while the arrival plays again from Settings.
+var _app: App
+## True while the arrival plays again from the title.
 var _replay: bool = false
 
 
-func _init(app: DemoApp, first: bool) -> void:
+func _init(app: App, first: bool) -> void:
 	_app = app
 	first_launch = first
 
@@ -38,35 +43,38 @@ func _init(app: DemoApp, first: bool) -> void:
 ## profile: the arrival's end or skip writes the surname with the profile's first save.
 func next_screen() -> String:
 	if not first_launch:
-		return "title"
-	return "surname" if surname.is_empty() else "arrival"
+		return ScreenId.TITLE
+	return ScreenId.SURNAME if surname.is_empty() else ScreenId.ARRIVAL
 
 
+## True while an arrival is under way, with its director walking the steps.
 func is_running() -> bool:
 	return director != null
 
 
-## True when the action may be taken now: always, but during the arrival only the step's
-## own action, which the arrival then takes as done. A refused one changes nothing.
-func allows(action: String, detail: Variant = null) -> bool:
+## Tries the action against the arrival: true when it may be taken now, always outside the
+## arrival, and during it only the step's own action, which the arrival then takes as done.
+## A refused one changes nothing.
+func attempt(action: String, detail: Variant = null) -> bool:
 	return director == null or director.attempt(action, detail)
 
 
 ## Starts the arrival at the table. replay plays it again, ending at the title.
 func start(replay: bool = false) -> void:
 	_replay = replay
+	KeptSeat.forget()
 	_app.controller.start(RunStarter.tutorial())
 	director = TutorialDirector.new()
 	director.finished.connect(_on_finished)
 	layer.attach(_app, director)
-	_app.show_screen(_app.table_id(), true)
+	_app.show_screen(ScreenId.TABLE, true)
 
 
 ## Skips it, from its page or its corner button once asked; then the title.
 func skip() -> void:
 	end()
 	_remember()
-	_app.show_screen("title", true)
+	_app.show_screen(ScreenId.TITLE, true)
 
 
 ## The app showed a screen: the arrival follows it, or ends on one it does not play on.
@@ -92,7 +100,7 @@ func end() -> void:
 ## arrival, and only while the profile has not seen it.
 func tip_due(tip_id: String) -> bool:
 	var controller: RunController = _app.controller
-	if director != null or not controller.has_run() or not controller.is_full_run():
+	if director != null or not controller.has_run() or not controller.seats.is_full_run():
 		return false
 	return not ProfileSeen.has(Saves.profile_service(), tip_id)
 
@@ -106,7 +114,7 @@ func _on_finished() -> void:
 	var replay: bool = _replay
 	end()
 	_remember()
-	_app.show_screen("title" if replay else "run_setup", true)
+	_app.show_screen(ScreenId.TITLE if replay else ScreenId.RUN_SETUP, true)
 
 
 ## Writes the profile's first save, with the arrival seen and the surname chosen, on a

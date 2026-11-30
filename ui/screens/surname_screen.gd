@@ -9,22 +9,23 @@ extends Control
 ## Settings it writes the profile and goes back. Keyboard, gamepad and mouse all work: a
 ## gamepad player can finish with the tickets, Random and Confirm alone.
 
+## How many surname tickets stand in a row of the grid.
 const COLUMNS: int = 8
+## The font size of the name typed in the field, at Standard.
 const FIELD_SIZE: int = 40
+## The width, in pixels, of the field and the slip it is written on.
 const FIELD_WIDTH: float = 420.0
+## The font size of the note under the field, which says why a name is refused, at Standard.
 const NOTE_SIZE: int = 22
-const NOTE_INK: Color = Color("9e2a1d")
-## The field is written on a slip of the village's paper, as the tickets are: its height,
-## the ink, the band and ring the tickets use, its own seed after theirs, and how far in
-## the name starts, past the band.
+## The field is written on a slip of the village's paper, as the tickets are, with the ink,
+## the band and the ring the tickets use. This is the slip's height, in pixels.
 const FIELD_HEIGHT: float = 80.0
-const FIELD_INK: Color = Color("120d09")
-const FIELD_BAND: Color = Color("7a6446")
-const FIELD_RING: Color = Color("b98a2c")
+## The seed of the slip's wear, after the tickets' so it does not repeat theirs.
 const FIELD_SEED: int = 120
+## How far in the name starts, in pixels, as left, top, right and bottom; the left is past the band.
 const FIELD_INSET: Vector4 = Vector4(24, 6, 16, 14)
 
-var _app: DemoApp
+var _app: App
 ## True when the page changes a profile's surname from Settings.
 var _renaming: bool = false
 var _field: LineEdit = LineEdit.new()
@@ -37,7 +38,8 @@ var _confirm: Button
 var _seed: int = 0
 
 
-func open(app: DemoApp) -> void:
+## Builds the page with a surname already in the field and the field focused; call once when served.
+func open(app: App) -> void:
 	_app = app
 	_renaming = not app.arrival.first_launch
 	_seed = int(Time.get_ticks_usec())
@@ -45,12 +47,12 @@ func open(app: DemoApp) -> void:
 	sheet.add_child(ScreenKit.header(tr("surname.eyebrow"), tr("surname.title")))
 	_field.max_length = Surnames.LONGEST
 	_field.custom_minimum_size = Vector2(FIELD_WIDTH, 0)
-	_field.add_theme_font_size_override("font_size", FIELD_SIZE)
+	_field.add_theme_font_size_override("font_size", TextSize.px(FIELD_SIZE))
 	_field.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
 	_field.text_changed.connect(_on_typed)
 	_field.text_submitted.connect(func(_text: String) -> void: confirm())
 	sheet.add_child(_field_on_paper())
-	_note = ScreenKit.label("", NOTE_SIZE, NOTE_INK)
+	_note = ScreenKit.label("", NOTE_SIZE, ScreenKit.PICKED)
 	sheet.add_child(_note)
 	sheet.add_child(_ticket_grid())
 	_random = ScreenKit.button(tr("surname.random"), CommonsTheme.SECONDARY)
@@ -62,7 +64,9 @@ func open(app: DemoApp) -> void:
 	var first: String = Surnames.of_profile(Saves.profile_service())
 	_put(first if _renaming else Surnames.pick(_next_seed()))
 	ScreenKit.reveal(sheet)
+	# Focus alone leaves the field waiting for Enter to begin editing when a direction is held.
 	_field.grab_focus()
+	_field.edit()
 	_field.caret_column = _field.text.length()
 
 
@@ -91,14 +95,17 @@ func field_paper() -> Control:
 	return _paper
 
 
+## The surname tickets in the order offered, for tests.
 func tickets() -> Array[SurnameTicket]:
 	return _tickets.duplicate()
 
 
+## The Random button, which picks one of the offered surnames; for tests.
 func random_button() -> Button:
 	return _random
 
 
+## The Confirm button, which takes the name in the field; for tests and the playtest.
 func confirm_button() -> Button:
 	return _confirm
 
@@ -137,10 +144,10 @@ func _field_on_paper() -> Control:
 		bare.content_margin_right = FIELD_INSET.z
 		bare.content_margin_bottom = FIELD_INSET.w
 		_field.add_theme_stylebox_override(style, bare)
-	var ink: Color = BowlGrime.faded(FIELD_INK, BowlGrime.wear())
+	var ink: Color = BowlGrime.faded(ScreenKit.TICKET_INK, BowlGrime.wear())
 	for color: String in ["font_color", "font_selected_color", "caret_color"]:
 		_field.add_theme_color_override(color, ink)
-	_field.add_theme_color_override("selection_color", Color(NOTE_INK, 0.3))
+	_field.add_theme_color_override("selection_color", Color(ScreenKit.PICKED, 0.3))
 	_paper.add_child(_field)
 	var tall: float = maxf(FIELD_HEIGHT, _field.get_combined_minimum_size().y)
 	_paper.custom_minimum_size = Vector2(FIELD_WIDTH, tall)
@@ -153,9 +160,9 @@ func _field_on_paper() -> Control:
 func _draw_paper() -> void:
 	var worn: float = BowlGrime.wear()
 	var rect: Rect2 = Rect2(Vector2.ZERO, _paper.size)
-	PaperTicket.draw(_paper, rect, worn, FIELD_SEED, FIELD_BAND)
+	PaperTicket.draw(_paper, rect, worn, FIELD_SEED, ScreenKit.WORN_PRINT)
 	if _field.has_focus():
-		var ring: Color = Color(BowlGrime.aged(FIELD_RING, worn * 0.5), 0.9)
+		var ring: Color = Color(BowlGrime.aged(ScreenKit.FOCUS_RING, worn * 0.5), 0.9)
 		_paper.draw_rect(rect.grow(2.5), ring, false, 3.0)
 
 

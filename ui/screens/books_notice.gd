@@ -8,12 +8,20 @@ extends Control
 ## that holds its event queue here waits until it is acknowledged. A second correction
 ## waits its turn behind the first. It shows every time, the first and every one after.
 
+## Sent when the player acknowledges a notice, before the next one in line shows.
 signal acknowledged
 
+## The veil over the screen behind the notice, dark enough that nothing under it reads.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.82)
-const WIDTH: float = 900.0
+## As wide as the other dialog sheets, so its longest notice stands whole at the largest
+## text size inside the dialog padding.
+const WIDTH: float = 1040.0
+## The size of the notice's words, at Standard text.
 const BODY_SIZE: int = 24
+## The size of the filed line under the words, at Standard text.
 const LINE_SIZE: int = 22
+## A non-breaking space, put into a line's last gap so its last word is not left alone on a row.
+const NO_BREAK: String = " "
 ## Over the pause menu, which draws over the arrival's layer.
 const DRAW_ORDER: int = TutorialLayer.DRAW_ORDER + 2
 
@@ -58,6 +66,7 @@ func _ready() -> void:
 	_ok.pressed.connect(_acknowledge)
 	for piece: Control in [_eyebrow, _title, _body, _lines, _filed, _ok]:
 		_sheet.add_child(piece)
+	SheetPad.column(_sheet)
 	center.add_child(ScreenKit.card_panel(_sheet))
 	visible = false
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
@@ -82,6 +91,7 @@ func hold(node: Node) -> void:
 		node.set_process(false)
 
 
+## True while a notice is on the screen, so the table holds its events until it clears.
 func is_showing() -> bool:
 	return visible
 
@@ -91,6 +101,7 @@ func shown_lines() -> PackedStringArray:
 	return PackedStringArray() if _shown == null else _shown.all_lines()
 
 
+## The button that acknowledges the notice, for tests.
 func acknowledge_button() -> Button:
 	return _ok
 
@@ -104,8 +115,8 @@ func _on_event(event: RunEvent) -> void:
 	if event.type != RunEvent.Type.BOOKS_CORRECTED:
 		return
 	var dark: Array[String] = []
-	if _controller != null and _controller.has_run():
-		dark = _controller.state_copy().books.dark
+	if _controller.has_run():
+		dark = _controller.run.dark_figures()
 	_queue.append(BooksNoticeText.of(event.correction, dark))
 	if not visible:
 		_show_next()
@@ -115,12 +126,13 @@ func _show_next() -> void:
 	_shown = _queue.pop_front()
 	_eyebrow.text = _shown.eyebrow.to_upper()
 	_title.text = _shown.title
-	_body.text = _shown.body
-	for child: Node in _lines.get_children():
-		_lines.remove_child(child)
-		child.queue_free()
+	_body.text = _kept_together(_shown.body)
+	# The notice outlives screens, so it takes the text size chosen now.
+	_body.add_theme_font_size_override("font_size", TextSize.px(BODY_SIZE))
+	_filed.add_theme_font_size_override("font_size", TextSize.px(LINE_SIZE))
+	ScreenKit.clear(_lines)
 	for line: String in _shown.lines:
-		_lines.add_child(ScreenKit.label(line, LINE_SIZE, ScreenKit.INK))
+		_lines.add_child(ScreenKit.label(_kept_together(line), LINE_SIZE, ScreenKit.INK))
 	_lines.visible = not _shown.lines.is_empty()
 	_filed.text = _shown.filed
 	visible = true
@@ -129,6 +141,15 @@ func _show_next() -> void:
 	Audio.play(AudioEvents.STORE_BUY)
 	UiMotion.stamp(ScreenKit.card_panel(_sheet))
 	_ok.grab_focus()
+
+
+## A line with its last two words joined by a no-break space, so a wrapped line never
+## leaves one figure alone on its last line.
+static func _kept_together(line: String) -> String:
+	var last: int = line.rfind(" ")
+	if last <= 0:
+		return line
+	return line.substr(0, last) + NO_BREAK + line.substr(last + 1)
 
 
 func _acknowledge() -> void:

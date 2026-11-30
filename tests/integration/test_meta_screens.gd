@@ -5,27 +5,20 @@ extends GdUnitTestSuite
 ## a player must read is 16 px or more; and a locked sheet leaks nothing that names its
 ## item, in text, tooltip or accessible name.
 
-const SAVE_PATH: String = "user://test_meta_screens/run.json"
-const SIZES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
-const SLACK: float = 1.5
 const READABLE: int = 16
 
-var _app: DemoApp
+var _app: App
 var _was_size: Vector2i
 
 
 func before_test() -> void:
 	_was_size = get_tree().root.size
-	Saves.use_run_path(SAVE_PATH)
-	Saves.run_service().delete()
-	Saves.profile_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	_app.demo = false
-	add_child(_app)
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 
 
 func after_test() -> void:
+	Settings.set_value(TextSize.SETTING, 0)
 	get_tree().root.size = _was_size
 	Saves.run_service().delete()
 	Saves.profile_service().delete()
@@ -43,14 +36,14 @@ func _veteran() -> void:
 
 
 func _setup() -> RunSetupScreen:
-	var screen: RunSetupScreen = _app.show_screen("run_setup", true)
+	var screen: RunSetupScreen = _app.show_screen(ScreenId.RUN_SETUP, true)
 	await await_idle_frame()
 	await await_idle_frame()
 	return screen
 
 
 func _collection() -> CollectionScreen:
-	var screen: CollectionScreen = _app.show_screen("collection", true)
+	var screen: CollectionScreen = _app.show_screen(ScreenId.COLLECTION, true)
 	await await_idle_frame()
 	await await_idle_frame()
 	return screen
@@ -69,9 +62,10 @@ func test_a_fresh_profile_opens_one_household_and_one_stake() -> void:
 	assert_bool(tickets[0].open).is_true()
 	assert_bool(tickets[0].picked).is_true()
 	assert_str(tickets[1].words()).is_equal("Opens when you win at Base")
+	# Every locked stake says how it opens; past the next, without naming one not reached.
 	for ticket: StakeTicket in tickets.slice(2):
 		assert_bool(ticket.open).is_false()
-		assert_str(ticket.words()).is_empty()
+		assert_str(ticket.words()).is_equal("Opens when you win at the stake before")
 	assert_str(screen.rules_text()).is_equal("The rules as written.")
 	# The player's name for the run Start begins, then the generation (ADR 0028).
 	assert_bool(_shows(screen, screen.player_name() + ", generation 1")).is_true()
@@ -133,7 +127,7 @@ func test_picking_and_starting_take_the_choice_and_it_is_not_remembered() -> voi
 	assert_str(state.identity.household).is_equal("old_family")
 	assert_int(state.identity.stake).is_equal(1)
 	assert_array(state.inventory.cadres).contains(["landlords_ledger"])
-	assert_str(_app.switcher.current_id()).is_equal("set_intro")
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.SET_INTRO)
 	var again: RunSetupScreen = await _setup()
 	assert_str(again.household()).is_equal("poor_peasants")
 	assert_int(again.stake()).is_equal(2)
@@ -147,12 +141,14 @@ func test_an_accept_press_or_click_picks_a_household() -> void:
 	var accept: InputEventAction = InputEventAction.new()
 	accept.action = "ui_accept"
 	accept.pressed = true
-	paper.call("_gui_input", accept)
+	paper.grab_focus()
+	TestInput.push(self, accept)
 	assert_str(screen.household()).is_equal("shopkeepers")
 	var click: InputEventMouseButton = InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
-	screen.papers()[1].call("_gui_input", click)
+	click.position = screen.papers()[1].get_global_rect().get_center()
+	TestInput.push(self, click)
 	assert_str(screen.household()).is_equal("middle_peasants")
 
 
@@ -177,44 +173,52 @@ func test_run_setup_fits_both_screens() -> void:
 	for profile: bool in [false, true]:
 		if profile:
 			_veteran()
-		for screen_size: Vector2i in SIZES:
-			get_tree().root.size = screen_size
-			var screen: RunSetupScreen = await _setup()
-			var where: String = "setup %s %s" % [profile, screen_size]
-			_check_layout(screen, screen.scroll(), where)
-			_check_type(screen, where)
-			if screen_size == SIZES[0]:
-				# At 1080 the whole page shows without scrolling.
+		for level: int in TextSize.count():
+			Settings.set_value(TextSize.SETTING, level)
+			for screen_size: Vector2i in ClipCheck.SIZES:
+				get_tree().root.size = screen_size
+				var screen: RunSetupScreen = await _setup()
+				var where: String = "setup %s %s" % [profile, screen_size]
+				_check_layout(screen, screen.scroll(), where)
+				_check_type(screen, where)
+				_clips(screen, where)
+				# The whole page shows without scrolling at every text size, and the
+				# stake row stands as wide as the household row.
 				var content: Control = screen.scroll().get_child(0)
 				assert_float(content.size.y).override_failure_message(where).is_less_equal(
-					screen.scroll().size.y + SLACK
+					screen.scroll().size.y + ClipCheck.SLACK
 				)
-			# Focus on the last ticket scrolls it into view.
-			screen.tickets()[-1].grab_focus()
-			await await_idle_frame()
-			await await_idle_frame()
-			var view: Rect2 = screen.scroll().get_global_rect().grow(SLACK + 8.0)
-			(
-				assert_bool(view.encloses(screen.tickets()[-1].get_global_rect()))
-				. override_failure_message(where)
-				. is_true()
-			)
+				var stakes: Control = screen.tickets()[0].get_parent()
+				var households: Control = screen.papers()[0].get_parent()
+				assert_float(stakes.size.x).override_failure_message(where).is_equal_approx(
+					households.size.x, ClipCheck.SLACK
+				)
+				# Focus on the last ticket scrolls it into view.
+				screen.tickets()[-1].grab_focus()
+				await await_idle_frame()
+				await await_idle_frame()
+				var view: Rect2 = screen.scroll().get_global_rect().grow(ClipCheck.SLACK + 8.0)
+				(
+					assert_bool(view.encloses(screen.tickets()[-1].get_global_rect()))
+					. override_failure_message(where)
+					. is_true()
+				)
 
 
 ## Every stake ticket's words are 16 px or more, on one or two lines, never broken inside
 ## a word, on the rank picker's warm paper with its red band; a locked ticket past the
-## first stays blank. At both screen sizes, fresh and veteran.
+## first says it opens with a win at the stake before. At both screen sizes, fresh and
+## veteran.
 func test_stake_tickets_read_at_16_px_on_warm_paper() -> void:
 	for profile: bool in [false, true]:
 		if profile:
 			_veteran()
-		for screen_size: Vector2i in SIZES:
+		for screen_size: Vector2i in ClipCheck.SIZES:
 			get_tree().root.size = screen_size
 			var screen: RunSetupScreen = await _setup()
 			for ticket: StakeTicket in screen.tickets():
-				var words: Label = ticket.get("_words")
+				var words: Label = ticket.words_label
 				var where: String = "%s %s %s" % [profile, screen_size, ticket.words()]
-				assert_object(ticket.BAND).is_equal(RankChip.BAND)
 				if ticket.words().is_empty():
 					continue
 				(
@@ -226,7 +230,7 @@ func test_stake_tickets_read_at_16_px_on_warm_paper() -> void:
 				assert_bool(NameFit.label_fits(words)).override_failure_message(where).is_true()
 				var shown: float = words.get_line_count() * words.get_line_height()
 				assert_float(shown).override_failure_message(where).is_less_equal(
-					words.size.y + SLACK
+					words.size.y + ClipCheck.SLACK
 				)
 
 
@@ -234,20 +238,23 @@ func test_the_collection_fits_both_screens_and_counts_whats_open() -> void:
 	for profile: bool in [false, true]:
 		if profile:
 			_veteran()
-		for screen_size: Vector2i in SIZES:
-			get_tree().root.size = screen_size
-			var screen: CollectionScreen = await _collection()
-			var where: String = "collection %s %s" % [profile, screen_size]
-			_check_layout(screen, screen.scroll(), where)
-			_check_type(screen, where)
-			var view: CollectionView = CollectionView.for_runs(3 if profile else 0)
-			var line: String = "%d of %d open" % [view.open_count(), view.total()]
-			assert_str(screen.open_line()).is_equal(line)
-			assert_int(screen.entries().size()).is_equal(view.total())
-			if profile:
-				# Three runs open every tier but the wild ranks' three items (ADR 0029) and
-				# ADR 0032's three of tier 4 and two of tier 5.
-				assert_int(view.total() - view.open_count()).is_equal(8)
+		for level: int in TextSize.count():
+			Settings.set_value(TextSize.SETTING, level)
+			for screen_size: Vector2i in ClipCheck.SIZES:
+				get_tree().root.size = screen_size
+				var screen: CollectionScreen = await _collection()
+				var where: String = "collection %s %s" % [profile, screen_size]
+				_check_layout(screen, screen.scroll(), where)
+				_check_type(screen, where)
+				_clips(screen, where)
+				var view: CollectionView = CollectionView.for_runs(3 if profile else 0)
+				var line: String = "%d of %d open" % [view.open_count(), view.total()]
+				assert_str(screen.open_line()).is_equal(line)
+				assert_int(screen.entries().size()).is_equal(view.total())
+				if profile:
+					# Three runs open every tier but the wild ranks' three items (ADR 0029) and
+					# ADR 0032's three of tier 4 and two of tier 5.
+					assert_int(view.total() - view.open_count()).is_equal(8)
 	var fresh: CollectionView = CollectionView.for_runs(0)
 	assert_int(fresh.open_count()).is_less(fresh.total())
 
@@ -298,8 +305,8 @@ func _assert_no_leak(root: Node, names: Array) -> void:
 		if control is Label:
 			said.append((control as Label).text)
 		for text: String in said:
-			for name: Variant in names:
-				var named: String = str(name)
+			for entry: Variant in names:
+				var named: String = str(entry)
 				if named.is_empty():
 					continue
 				(
@@ -319,8 +326,8 @@ func _shows(root: Node, text: String) -> bool:
 ## Inside the scroll, nothing passes its sides; outside it, everything is on screen; and
 ## the scroll itself is on screen.
 func _check_layout(root: Control, scroll: ScrollContainer, where: String) -> void:
-	var screen: Rect2 = get_tree().root.get_visible_rect().grow(SLACK)
-	var lane: Rect2 = scroll.get_global_rect().grow(SLACK)
+	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
+	var lane: Rect2 = scroll.get_global_rect().grow(ClipCheck.SLACK)
 	assert_bool(screen.encloses(lane)).override_failure_message(where).is_true()
 	for node: Node in root.find_children("*", "Control", true, false):
 		var control: Control = node as Control
@@ -372,3 +379,10 @@ func _all_items() -> Array[Resource]:
 	items.append_array(RunReforms.all())
 	items.append_array(RunPools.STORE.envelopes + RunPools.MARKET.envelopes)
 	return items
+
+
+## Nothing under root clips, as ClipCheck says (ADR 0034).
+func _clips(root: Node, where: String) -> void:
+	var problems: PackedStringArray = []
+	ClipCheck.check(root, "%s at text size %d" % [where, TextSize.level()], problems)
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()

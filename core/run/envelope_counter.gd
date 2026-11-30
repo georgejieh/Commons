@@ -8,11 +8,13 @@ extends RefCounted
 ## commands and shift no later draw on the shop stream. While it is open the player keeps
 ## one item or none, and nothing else in the shops can be done.
 
+## The stock marker for a slot whose envelope is already bought.
 const SOLD: String = ""
-const PERCENT: int = 100
 ## The pick that keeps nothing.
 const NOTHING: int = -1
-const DEFAULT_RUN: RunParams = preload("res://data/run/default_run.tres")
+
+## The counter's Campaigns, whose sold-back ones an envelope may not hand back that visit.
+var sold_back: CampaignCounter = null
 
 var _state: RunState
 var _params: ShopParams
@@ -32,13 +34,19 @@ func _init(
 	params: ShopParams,
 	directives: Array[DirectiveDef],
 	campaigns: Array[CampaignDef],
-	run: RunParams = null
+	run: RunParams
 ) -> void:
 	_state = state
 	_params = params
 	_directives = directives
 	_campaigns = campaigns
-	_run = run if run != null else DEFAULT_RUN
+	_run = run
+
+
+## Puts these envelopes on the counter in place of what was drawn. The run never calls
+## it: it is for tests and tools, which set a counter for what they check.
+func stock_with(ids: Array[String]) -> void:
+	_stock.assign(ids)
 
 
 ## Envelope IDs per slot; SOLD marks one already bought.
@@ -46,9 +54,9 @@ func stock() -> Array[String]:
 	return _stock.duplicate()
 
 
+## What the envelope in the slot costs, with the run's price raises.
 func price(slot: int) -> int:
-	var cost: int = (definition(_stock[slot]).cost * _params.price_percent + PERCENT - 1) / PERCENT
-	return RunBooks.priced(_state, cost)
+	return RunShop.price_of(_state, _params, definition(_stock[slot]).cost)
 
 
 ## How many items an envelope of this kind shows: its own number and the Reforms'.
@@ -61,6 +69,7 @@ func reroll_changes() -> bool:
 	return _bought.is_empty() and _params.envelope_offers > 0 and _open_kinds().size() > 1
 
 
+## Why the slot cannot be bought, or OK: no slot, sold out or empty, or too poor.
 func check(slot: int) -> RunShop.Reason:
 	if slot < 0 or slot >= _stock.size():
 		return RunShop.Reason.NO_SUCH_SLOT
@@ -80,7 +89,7 @@ func buy(slot: int) -> RunShop.Reason:
 	_opened = definition(_stock[slot])
 	var stream: RandomStream = RandomStream.new(RandomStreams.derive_seed(_state.run_seed, _key()))
 	_items = EnvelopeContents.draw(
-		_opened, choices(_opened.id), _state, _directives, _campaigns, stream
+		_opened, choices(_opened.id), _state, _run, _directives, _campaigns, stream
 	)
 	_stock[slot] = SOLD
 	_bought = _opened.id
@@ -92,6 +101,7 @@ func bought_id() -> String:
 	return _bought
 
 
+## True while an envelope is open, so the player owes a pick.
 func is_open() -> bool:
 	return _opened != null
 
@@ -109,24 +119,33 @@ func items() -> Array[EnvelopeItem]:
 	return copies
 
 
-## Why the item at index cannot be kept now, or OK. NOTHING can always be picked.
-func check_pick(index: int) -> RunShop.Reason:
+## Why the item at index cannot be kept now, or OK. NOTHING can always be picked. A deck
+## card is checked against the deck card it would replace once out names one.
+func check_pick(index: int, out: int = Deck.NO_SLOT) -> RunShop.Reason:
 	if _opened == null:
 		return RunShop.Reason.NO_ENVELOPE
 	if index == NOTHING:
 		return RunShop.Reason.OK
 	if index < 0 or index >= _items.size():
 		return RunShop.Reason.NO_SUCH_SLOT
-	return EnvelopeContents.check(_items[index], _state, _run)
+	var item: EnvelopeItem = _items[index]
+	if item.content == EnvelopeDef.Content.CAMPAIGN and sold_back != null:
+		if sold_back.withheld.has(item.item_id):
+			return RunShop.Reason.SOLD_BACK
+	return EnvelopeContents.check(item, _state, _run, out)
 
 
-## Keeps the item at index for the seat, or nothing, and closes the envelope.
-func pick(index: int, seat: int) -> RunShop.Reason:
-	var reason: RunShop.Reason = check_pick(index)
+## Keeps the item at index for the seat, or nothing, and closes the envelope. A deck card
+## goes in place of the deck card in out; without one it is refused and the envelope
+## stays open.
+func pick(index: int, seat: int, out: int = Deck.NO_SLOT) -> RunShop.Reason:
+	var reason: RunShop.Reason = check_pick(index, out)
 	if reason != RunShop.Reason.OK:
 		return reason
 	if index != NOTHING:
-		EnvelopeContents.take(_items[index], _state, _run, seat, _directives)
+		reason = EnvelopeContents.take(_items[index], _state, _run, seat, _directives, out)
+		if reason != RunShop.Reason.OK:
+			return reason
 	_opened = null
 	_items.clear()
 	return RunShop.Reason.OK
@@ -157,6 +176,7 @@ func draw() -> void:
 		open.remove_at(index)
 
 
+## The envelope kind with this ID, or null when the counter sells none.
 func definition(envelope_id: String) -> EnvelopeDef:
 	for envelope: EnvelopeDef in _params.envelopes:
 		if envelope.id == envelope_id:
@@ -170,11 +190,14 @@ func _open_kinds() -> Array[EnvelopeDef]:
 
 
 func _shows_anything(envelope: EnvelopeDef) -> bool:
-	return envelope != null and EnvelopeContents.has_any(envelope, _state, _directives, _campaigns)
+	return (
+		envelope != null
+		and EnvelopeContents.has_any(envelope, _state, _run, _directives, _campaigns)
+	)
 
 
 ## One key per visit and envelope: a counter sells at most one envelope a visit, and the
 ## visit is the Set just finished.
 func _key() -> String:
-	var visit: int = (_state.year - 1) * SetConfig.SETS_PER_YEAR + _state.set_index
+	var visit: int = _state.set_number()
 	return "envelope:%d:%s" % [visit, _opened.id]

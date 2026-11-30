@@ -1,8 +1,32 @@
 extends GdUnitTestSuite
-## Sound effects (P3C.8): every sound in the bank answers an event the game names, has
+## Sound effects: every sound in the bank answers an event the game names, has
 ## takes that load, and plays them round-robin; every button clicks.
 
 const BANK: SfxBank = preload("res://data/audio/sfx_bank.tres")
+## The sounds of a scored play's beats and of motion, which every sound there must answer.
+const MOTION_NAMES: Array[String] = [
+	AudioEvents.SCORE_TICK,
+	AudioEvents.SCORE_RATE,
+	AudioEvents.SCORE_ZEAL,
+	AudioEvents.SCORE_CHIME,
+	AudioEvents.SCORE_CUT,
+	AudioEvents.SCORE_ROLL,
+	AudioEvents.SCORE_LAND,
+	AudioEvents.SCORE_LAND_HEAVY,
+	AudioEvents.MOTION_STAMP,
+	AudioEvents.MOTION_PULSE,
+	AudioEvents.MOTION_COUNT,
+	AudioEvents.MOTION_ENTER,
+	AudioEvents.MOTION_SETTLE,
+	AudioEvents.MOTION_HOVER,
+	AudioEvents.MOTION_FLY,
+	AudioEvents.MOTION_WIND,
+	AudioEvents.MOTION_WIPE,
+	AudioEvents.CALLOUT_CUT,
+	AudioEvents.DICE_ROLL,
+	AudioEvents.QUOTA_MET,
+	AudioEvents.QUOTA_MISSED,
+]
 
 var _effects: SfxPlayer
 
@@ -16,6 +40,7 @@ func test_every_sound_answers_a_named_event() -> void:
 	var names: Array[String] = []
 	names.append_array(AudioEvents.RUN_NAMES.values())
 	names.append_array(AudioEvents.ROUND_NAMES.values())
+	names.append_array(MOTION_NAMES)
 	(
 		names
 		. append_array(
@@ -56,6 +81,42 @@ func test_the_table_events_all_have_sounds() -> void:
 		for stream: AudioStream in sound.streams:
 			assert_object(stream).override_failure_message(id).is_not_null()
 			assert_float(stream.get_length()).override_failure_message(id).is_greater(0.0)
+
+
+## Every scored play's beats and every motion's own sound have takes that load.
+func test_every_motion_and_scoring_beat_has_a_sound() -> void:
+	for id: String in MOTION_NAMES:
+		var sound: SfxSound = BANK.sound(id)
+		assert_object(sound).override_failure_message(id).is_not_null()
+		if sound == null:
+			continue
+		assert_int(sound.voices).override_failure_message(id).is_between(1, 4)
+		for stream: AudioStream in sound.streams:
+			assert_object(stream).override_failure_message(id).is_not_null()
+			assert_float(stream.get_length()).override_failure_message(id).is_between(0.01, 0.7)
+
+
+## A motion's sound fills only a silence: right after an event's own sound it keeps
+## quiet, and once the moment has passed it plays.
+func test_a_motion_sound_never_lands_on_an_events_own() -> void:
+	Audio.last_filled = ""
+	Audio.play("card_played")
+	Audio.fill(AudioEvents.MOTION_STAMP)
+	# Timed: the guard counts real time, so its quiet is seen inside that time.
+	await await_millis(30)
+	assert_str(Audio.last_filled).is_empty()
+	# The guard counts real time, and a sound from elsewhere starts it again, so the fill is
+	# asked again each frame until the moment has passed.
+	var played: Callable = func() -> bool:
+		Audio.fill(AudioEvents.MOTION_STAMP)
+		return Audio.last_filled == AudioEvents.MOTION_STAMP
+	await TestWait.until(self, played, "the motion sound once its moment passed", 2.0)
+
+
+func test_a_step_up_raises_the_pitch() -> void:
+	assert_bool(_effects.play(AudioEvents.SCORE_CHIME, 7.0)).is_true()
+	var player: AudioStreamPlayer = _effects.get_child(0)
+	assert_float(player.pitch_scale).is_equal_approx(pow(2.0, 7.0 / 12.0), 0.001)
 
 
 func test_takes_play_round_robin() -> void:

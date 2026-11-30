@@ -3,10 +3,11 @@ extends RefCounted
 ## Unplanned Economy's deal (ADR 0021): between the rounds of a Quota the deck is gathered
 ## as the last round left it and cut, not shuffled. gather() takes the cards in the order
 ## they were played, then each seat's unplayed cards in seat order, then the unplayed
-## kitty, keeping deck cards only. Plot cards stay in the plot, so a deck card that went
-## into the plot is put back at the end, in ID order: the order always holds every deck
-## card exactly once. deal() cuts it once at a point drawn on the deal stream and deals
-## it in order, as Dealer deals: seat 0's hand, seat 1's, seat 2's, then the kitty.
+## kitty, keeping deck cards only. A plot card swapped into a hand is left out, and a
+## deck card a swap took out of the round is put back at the end, in ID order (ADR 0038):
+## the order always holds every deck card exactly once. deal() cuts it once at a point
+## drawn on the deal stream and deals it in order, as Dealer deals: seat 0's hand, seat
+## 1's, seat 2's, then the kitty.
 
 
 ## The deck IDs a finished round leaves, in gathering order.
@@ -46,12 +47,15 @@ static func cut(order: Array[int], at: int) -> Array[int]:
 	return order.slice(at) + order.slice(0, at)
 
 
-## Deals the gathered order after one cut drawn on stream, with the saved marks put back.
-static func deal(order: Array[int], marks: CardMarks, stream: RandomStream) -> DealResult:
+## Deals the gathered order of the deck's cards after one cut drawn on stream, with the
+## saved marks put back.
+static func deal(
+	order: Array[int], deck: Deck, marks: CardMarks, stream: RandomStream
+) -> DealResult:
 	var cut_order: Array[int] = cut(order, stream.next_int(1, order.size() - 1))
 	var cards: Array[CardInstance] = []
 	for deck_id: int in cut_order:
-		cards.append(CardInstance.from_deck_id(deck_id))
+		cards.append(deck.card(deck_id))
 	marks.apply(cards)
 	return Dealer.deal_in_order(cards)
 
@@ -67,7 +71,7 @@ static func is_valid(value: Variant) -> bool:
 		return false
 	var seen: Dictionary[int, bool] = {}
 	for entry: Variant in order:
-		if not (entry is int or entry is float):
+		if not RunState.is_whole(entry):
 			return false
 		var card_id: int = int(entry)
 		if card_id < 0 or card_id >= Deck.SIZE or seen.has(card_id):

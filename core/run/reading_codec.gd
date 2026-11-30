@@ -5,7 +5,9 @@ extends RefCounted
 ## main rank, chain length, card count and kicker ranks; the cards it spends are the
 ## command's own.
 
+## The key a play's reading is saved under in a command.
 const KEY: String = "reading"
+## The fields a saved reading holds; every one is required.
 const FIELDS: Array[String] = ["type", "main", "chain", "cards", "kickers"]
 ## At most two ranks are wild at once, each from 3 to 2.
 const MAX_WILD_RANKS: int = 2
@@ -13,6 +15,7 @@ const MAX_WILD_RANKS: int = 2
 const MAX_CARDS: int = 64
 
 
+## A reading as a map of the fields in FIELDS, for a command or a written decision.
 static func encode(reading: Pattern) -> Dictionary:
 	return {
 		"type": reading.type,
@@ -36,6 +39,8 @@ static func decode(value: Variant) -> Pattern:
 	return Pattern.new(type, main, int(data["chain"]), int(data["cards"]), kickers, main)
 
 
+## True when value is a saved reading whose fields are all present and make a play Pattern can
+## hold.
 static func is_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
@@ -46,12 +51,12 @@ static func is_valid(value: Variant) -> bool:
 		if not data.has(field):
 			return false
 	var type: Variant = data["type"]
-	if not _is_whole(type) or type <= Pattern.Type.PASS or type >= Pattern.Type.size():
+	if not RunState.is_whole(type) or type <= Pattern.Type.PASS or type >= Pattern.Type.size():
 		return false
 	if not _is_rank(data["main"]) or not data["kickers"] is Array:
 		return false
 	for whole: Variant in [data["chain"], data["cards"]]:
-		if not _is_whole(whole) or whole < 1 or whole > MAX_CARDS:
+		if not RunState.is_whole(whole) or whole < 1 or whole > MAX_CARDS:
 			return false
 	for rank: Variant in data["kickers"]:
 		if not _is_rank(rank):
@@ -80,9 +85,4 @@ static func wild_ranks_valid(value: Variant) -> bool:
 
 
 static func _is_rank(value: Variant) -> bool:
-	return _is_whole(value) and Ranks.is_valid(int(value))
-
-
-## JSON reads every number as a float.
-static func _is_whole(value: Variant) -> bool:
-	return (value is int or value is float) and value == floorf(value)
+	return RunState.is_whole(value) and Ranks.is_valid(int(value))

@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## P4.9: Planned Allocation biases the deal through the deal hook, an owner stamp scores
+## Planned Allocation biases the deal through the deal hook, an owner stamp scores
 ## only for its owner in the card-scored hook, and information upgrades add to the
 ## player's view through explicit flags, so with none it equals a bot's public view.
 
@@ -30,8 +30,7 @@ func _loop_at_play(cadres: Array[String]) -> RunLoop:
 	var loop: RunLoop = RunLoop.new(state, RunScript.bots())
 	var script: RunScript = RunScript.new()
 	loop.start_set()
-	while loop.awaiting() != RunLoop.Awaiting.PLAYER_PLAY:
-		script.act(loop)
+	script.play_to(self, loop, RunLoop.Awaiting.PLAYER_PLAY)
 	return loop
 
 
@@ -68,26 +67,21 @@ func test_planned_allocation_doubles_the_rank_through_the_deal_hook() -> void:
 	var copies: int = 0
 	for index: int in DEALS:
 		var cards: Array[CardInstance] = []
-		for deck_id: int in Deck.generate():
-			cards.append(CardInstance.from_deck_id(deck_id))
+		cards.append_array(Deck.new().cards())
 		var deal: DealResult = Dealer.deal(cards, stream)
 		stack.run_on_deal(DealContext.new(Seats.NONE, deal, stream))
-		reached += deal.hands[0].count_of(rank)
+		reached += deal.hands[0].counts()[rank]
 		copies += 4
 		assert_int(deal.hands[0].size()).is_equal(17)
 	var rate: float = float(reached) / copies
 	var target: float = 2.0 * 17.0 / 54.0
-	print("planned allocation: %.4f against %.4f" % [rate, target])
 	assert_float(rate).is_between(target - TOLERANCE, target + TOLERANCE)
 
 
-func _score_stamped(seat: int, for_anyone: int) -> float:
-	var definition: ModifierDef = RED_INK.duplicate()
-	definition.parameters = RED_INK.parameters.duplicate()
-	definition.parameters[OwnerStampEffect.FOR_ANYONE] = for_anyone
+func _score_stamped(seat: int) -> float:
 	var stack: ModifierStack = ModifierStack.new()
-	stack.add(definition, 0)
-	var card: CardInstance = CardInstance.from_deck_id(20)
+	stack.add(RED_INK, 0)
+	var card: CardInstance = Deck.new().card(20)
 	CardModifiers.stamp(card, 0)
 	var rules: RuleSet = RuleSet.default_rules()
 	var counts: PackedByteArray = PackedByteArray()
@@ -101,14 +95,10 @@ func test_a_stamped_card_scores_extra_only_for_its_owner() -> void:
 	var plain: float = (
 		Scorer
 		. score_play(
-			[CardInstance.from_deck_id(20)],
+			[Deck.new().card(20)],
 			(
 				Classifier
-				. classify(
-					_one(CardInstance.from_deck_id(20)),
-					RuleSet.default_rules(),
-					Ranks.identity_map()
-				)
+				. classify(_one(Deck.new().card(20)), RuleSet.default_rules(), Ranks.identity_map())
 				. pattern
 			),
 			1,
@@ -118,9 +108,8 @@ func test_a_stamped_card_scores_extra_only_for_its_owner() -> void:
 		)
 		. total
 	)
-	assert_float(_score_stamped(0, 0)).is_greater(plain)
-	assert_float(_score_stamped(1, 0)).is_equal(plain)
-	assert_float(_score_stamped(1, 1)).is_greater(plain)
+	assert_float(_score_stamped(0)).is_greater(plain)
+	assert_float(_score_stamped(1)).is_equal(plain)
 
 
 func _one(card: CardInstance) -> PackedByteArray:

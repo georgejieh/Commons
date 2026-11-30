@@ -2,6 +2,7 @@ class_name RunEvent
 extends RefCounted
 ## One thing that happened in a run. Round play arrives wrapped as ROUND events.
 
+## What happened; a member's comment says what seat, value, amount and text hold for it.
 enum Type {
 	SET_STARTED,
 	DEBUFF_ADDED,
@@ -44,8 +45,8 @@ enum Type {
 	OVERFULFILLED,
 	## The player used a held Campaign (ADR 0021): value is its slot, text its ID.
 	CAMPAIGN_USED,
-	## Cards in the player's hand took a mark for the run: value 1 for Model, 0 for the
-	## player's stamp; text is the card IDs, joined by commas.
+	## Cards in the player's hand took a mark for the run: value is CardInstance.mark_value()
+	## of the mark, 0 for the player's stamp; text is the card IDs, joined by commas.
 	CARDS_MARKED,
 	## Cards moved from seat to the seat in value mid-round; text is their IDs.
 	CARDS_MOVED,
@@ -86,29 +87,55 @@ enum Type {
 	## (ADR 0031): value is the steps it cost, 0 on the last free Quota, and amount the
 	## Famine it added.
 	STOOD_BY,
-	## A rank became wild for every seat this round (ADR 0029), drawn by Mass Line after the
-	## deal or by Model Worker: value is the rank, text every rank wild now, joined by
-	## commas, in the order they were drawn.
+	## A rank became wild for the player's seat this round (ADR 0029, ADR 0039), drawn by
+	## Mass Line after the deal or by Model Worker: value is the rank, text every rank wild
+	## now, joined by commas, in the order they were drawn.
 	WILD_RANKS,
 	## Figures reported from outside the game were taken as official (ADR 0022): value is
 	## the run's count of corrections, text the figures that differed, joined by commas,
 	## and correction says what each was and what followed. An offence with nothing to
 	## correct, such as a failed seal, has an empty correction.
 	BOOKS_CORRECTED,
+	## The player sold a held Cadre back at a shop (ADR 0040): value is the coupons paid,
+	## text its ID.
+	CADRE_SOLD,
+	## The player sold a held Campaign back at a shop (ADR 0040): value is the coupons
+	## paid, text its ID.
+	CAMPAIGN_SOLD,
+	## A shop's desk marked a deck card for the run (ADR 0041): value is
+	## CardInstance.mark_value() of the mark, 0 for the player's stamp, amount the coupons
+	## paid, and text the card's ID.
+	DECK_CARD_MARKED,
+	## A boss twist set the player's cards aside face up before the bid (ADR 0043): text is
+	## their IDs, joined by commas.
+	CARDS_SET_ASIDE,
+	## The player's information Cadre showed them the kitty before the bid (ADR 0043): text
+	## is its cards' IDs, joined by commas.
+	KITTY_SEEN,
 }
 
+## Which Type this is, which decides what the other fields hold.
 var type: Type
+## The seat that acted, or Seats.NONE for an event no seat caused.
 var seat: int
+## A whole number whose meaning depends on type.
 var value: int
+## A number with a fraction whose meaning depends on type, such as what was banked.
 var amount: float
+## A string whose meaning depends on type, such as an ID or a list of IDs.
 var text: String
 ## Set only for ROUND events.
 var round_event: RoundEvent
-## Set only for PLAY_SCORED: the play's Grain, Rate and Zeal. amount is their product,
+## Set only for PLAY_SCORED: the play's Grain. amount is Grain, Rate and Zeal multiplied,
 ## times any total scale a hook set.
 var grain: float = 0.0
+## Set only for PLAY_SCORED: the play's Rate.
 var rate: float = 0.0
+## Set only for PLAY_SCORED: the play's Zeal.
 var zeal: float = 0.0
+## Set only for PLAY_SCORED: every change to the play's score in the order it was made,
+## so the table can act each one out. Never saved.
+var steps: Array[ScoreStep] = []
 ## Set only for BOOKS_CORRECTED.
 var correction: BooksCorrection = null
 
@@ -127,6 +154,15 @@ func _init(
 	text = event_text
 
 
+## The whole numbers text lists, comma-separated, as an event names card IDs or ranks.
+func listed() -> Array[int]:
+	var found: Array[int] = []
+	for part: String in text.split(",", false):
+		found.append(part.to_int())
+	return found
+
+
+## Wraps a round event as a ROUND event for the seat that made it.
 static func wrap(event: RoundEvent) -> RunEvent:
 	var wrapped: RunEvent = RunEvent.new(Type.ROUND, event.seat)
 	wrapped.round_event = event

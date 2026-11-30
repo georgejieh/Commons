@@ -4,47 +4,73 @@ extends GdUnitTestSuite
 
 const FIXTURES: String = "res://tests/fixtures/ui_boundary/"
 const SEED: int = 3701
-const UI_ACTIONS: Array[String] = [
-	"bid",
-	"swap",
-	"play",
-	"pass",
-	"declare_need",
-	"finish_set",
-	"buy",
-	"reroll",
-	"market_buy",
-	"market_reroll",
-	"upgrade",
-	"plot_card",
-	"directive",
-	"campaign",
-	"begin_round",
-	"campaign_buy",
-	"reform",
-	"envelope_buy",
-	"envelope_pick",
-	"leave_store",
-	"books",
-]
+const CONTROLLER: String = "res://game/run/run_controller.gd"
+const LOOP: Script = preload("res://core/run/run_loop.gd")
+## The loop's commands that are not named player_*.
+const MOVES: Array[String] = ["open_shop", "next_set", "leave_store", "leave_reeducation"]
 
 
 func test_ui_has_no_core_mutator_references() -> void:
 	assert_array(UiBoundaryCheck.scan("res://ui")).is_empty()
 
 
+## The bad fixtures each break the boundary once: one calls a loop command, one takes the
+## loop through the controller's way in for tests and tools, and one takes it after a
+## string with a hash in it, which is not a comment.
 func test_checker_flags_a_mutator_and_ignores_comments() -> void:
-	assert_array(UiBoundaryCheck.scan(FIXTURES + "bad")).has_size(1)
+	assert_array(UiBoundaryCheck.scan(FIXTURES + "bad")).has_size(3)
 	assert_array(UiBoundaryCheck.scan(FIXTURES + "good")).is_empty()
 	assert_array(UiBoundaryCheck.scan(FIXTURES + "missing")).has_size(1)
+	# The seams tests and tools stock a shop and rebuild a run's modifiers through.
+	assert_array(UiBoundaryCheck.scan(FIXTURES + "seams")).has_size(2)
 
 
-func test_every_ui_action_is_a_controller_command() -> void:
+## Every command the loop takes from the player is sent by the controller, and only
+## through _act(), which saves the run and reports a refusal: read from both scripts, so
+## a command added to the loop is checked without a list to keep.
+func test_every_player_command_goes_through_act() -> void:
+	var commands: Array[String] = []
+	for method: Dictionary in LOOP.get_script_method_list():
+		var method_name: String = method["name"]
+		# A command answers with a reason; a query such as player_cards() does not.
+		var reason: bool = str(method["return"]["class_name"]).ends_with("Reason")
+		if reason and (method_name.begins_with("player_") or MOVES.has(method_name)):
+			commands.append(method_name)
+	assert_int(commands.size()).is_greater(MOVES.size())
+	var source: String = FileAccess.get_file_as_string(CONTROLLER)
+	var lines: PackedStringArray = source.split("\n")
+	for command: String in commands:
+		var sent: bool = false
+		for line: String in lines:
+			if not line.contains("_loop.%s" % command):
+				continue
+			var called: String = line.get_slice("_loop.%s" % command, 1)
+			if not called.is_empty() and (called[0] == "_" or called[0].is_valid_identifier()):
+				continue
+			sent = true
+			assert_bool(line.contains("_act(")).override_failure_message(line).is_true()
+		assert_bool(sent).override_failure_message(command).is_true()
+
+
+## The store is left only from the store, and reeducation only from reeducation.
+func test_each_leave_command_is_refused_outside_its_own_phase() -> void:
 	var controller: RunController = auto_free(RunController.new())
-	assert_array(RunController.COMMANDS).contains_exactly(UI_ACTIONS)
-	for command: String in RunController.COMMANDS:
-		var method: String = "pass_turn" if command == "pass" else command
-		assert_bool(controller.has_method(method)).override_failure_message(command).is_true()
+	controller.start_run(SEED, RunScript.bots())
+	var script: ControllerScript = ControllerScript.new()
+	while script.act(controller):
+		pass
+	assert_int(controller.finish_set()).is_equal(RunLoop.Reason.OK)
+	assert_int(controller.awaiting()).is_equal(RunController.AWAIT_STORE)
+	assert_int(controller.leave_reeducation()).is_equal(RunLoop.Reason.NOT_AWAITED)
+	assert_int(controller.leave_store()).is_equal(RunLoop.Reason.OK)
+	var loop: RunLoop = controller.run_loop()
+	while script.act(controller):
+		pass
+	loop.state.reeducation_due = true
+	assert_int(controller.finish_set()).is_equal(RunLoop.Reason.OK)
+	assert_int(controller.awaiting()).is_equal(RunController.AWAIT_REEDUCATION)
+	assert_int(controller.leave_store()).is_equal(RunLoop.Reason.NOT_AWAITED)
+	assert_int(controller.leave_reeducation()).is_equal(RunLoop.Reason.OK)
 
 
 func test_signals_carry_every_logged_event_through_a_set() -> void:
@@ -84,10 +110,10 @@ func test_a_refused_command_signals_and_changes_nothing() -> void:
 	controller.command_refused.connect(
 		func(command: String, _reason: int) -> void: refused.append(command)
 	)
-	var before: Dictionary = controller.state_copy().to_dict()
+	var was: Dictionary = controller.state_copy().to_dict()
 	assert_int(controller.declare_need(5)).is_equal(RunLoop.Reason.NOT_AWAITED)
 	assert_array(refused).contains_exactly(["declare_need"])
-	assert_dict(controller.state_copy().to_dict()).is_equal(before)
+	assert_dict(controller.state_copy().to_dict()).is_equal(was)
 
 
 func test_state_copy_is_not_the_run_state() -> void:
@@ -118,7 +144,7 @@ func test_a_whole_year_plays_through_the_controller() -> void:
 
 ## A save taken in the store resumes there with the same stock and the purchase kept.
 func test_a_save_in_the_store_resumes_with_the_same_stock() -> void:
-	var service: SaveService = SaveService.for_run("user://test_controller/run.json")
+	var service: SaveService = SaveService.for_run(TestFolder.of("test_controller") + "run.json")
 	service.delete()
 	var controller: RunController = auto_free(RunController.new())
 	controller.start_run(SEED, RunScript.bots(), SetConfig.new(), service, 20)
@@ -128,17 +154,17 @@ func test_a_save_in_the_store_resumes_with_the_same_stock() -> void:
 	controller.finish_set()
 	assert_int(controller.awaiting()).is_equal(RunController.AWAIT_STORE)
 	assert_int(controller.buy(0)).is_equal(RunController.OK)
-	var stock: Array[String] = controller.store_stock()
+	var stock: Array[String] = controller.store.store_stock()
 	var coupons: int = controller.state_copy().coupons
 	var resumed: RunController = auto_free(RunController.new())
 	assert_bool(resumed.resume_saved(service, RunScript.bots(), SetConfig.new())).is_true()
 	assert_int(resumed.awaiting()).is_equal(RunController.AWAIT_STORE)
-	assert_array(resumed.store_stock()).is_equal(stock)
+	assert_array(resumed.store.store_stock()).is_equal(stock)
 	assert_int(resumed.state_copy().coupons).is_equal(coupons)
 	# A purchase after the resume saves too, and a second resume keeps it.
-	var slot: int = resumed.store_stock().find(RunShop.SOLD) + 1
+	var slot: int = resumed.store.store_stock().find(RunShop.SOLD) + 1
 	var bought: Array[String] = resumed.state_copy().inventory.cadres
-	if resumed.can_buy(slot):
+	if resumed.store.can_buy(slot):
 		resumed.buy(slot)
 		bought = resumed.state_copy().inventory.cadres
 	var again: RunController = auto_free(RunController.new())
@@ -150,7 +176,7 @@ func test_a_save_in_the_store_resumes_with_the_same_stock() -> void:
 
 ## A run resumed mid-round hands the view only events it has not read from the log.
 func test_a_resumed_run_never_repeats_an_event() -> void:
-	var service: SaveService = SaveService.for_run("user://test_controller/run.json")
+	var service: SaveService = SaveService.for_run(TestFolder.of("test_controller") + "run.json")
 	service.delete()
 	var controller: RunController = auto_free(RunController.new())
 	controller.start_run(SEED, RunScript.bots(), SetConfig.new(), service)

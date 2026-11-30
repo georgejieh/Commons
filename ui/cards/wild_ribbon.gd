@@ -7,23 +7,26 @@ extends Control
 ## silk is creased, the tails fray and tea has spotted it; each stage fades and darkens it
 ## toward old blood, frays it further and at the last stages tears a hole through it.
 
-## The ribbon's box in card pixels, and where it hangs: under the suit pip, above the chop.
+## The ribbon's box, in card pixels.
 const SIZE: Vector2 = Vector2(13, 36)
+## Where the ribbon hangs on the card: under the suit pip, above the chop.
 const AT: Vector2 = Vector2(1, 90)
-const RED: Color = Color("b8231a")
+## The silk's red, before the stage darkens it.
 const FOLD: Color = Color("6e120d")
+## The gold thread down the ribbon, before the stage fades it.
 const GOLD: Color = Color("d9a93c")
-const EDGE: Color = Color("1e1a16")
-const STOCK: Color = Color("f6e6c4")
-## How deep the swallowtail cuts, and the room under the tails the frayed threads hang
-## in, so no thread reaches the chop below, in pixels.
+## How deep the swallowtail cuts, in pixels.
 const NOTCH: float = 6.0
+## The room under the tails the frayed threads hang in, so no thread reaches the chop
+## below, in pixels.
 const FRAY: float = 5.0
+## Seeds the ribbon's random wear, so it draws the same each time.
 const SEED: int = 7741
-## Frayed threads at the tails at stage 0 and at the last stage, and the stage from which a
-## hole is torn through the silk.
+## Frayed threads at the tails at stage 0 and at the last stage.
 const THREADS: Vector2i = Vector2i(2, 9)
+## Creases in the silk at stage 0 and at the last stage.
 const CREASES: Vector2i = Vector2i(1, 4)
+## The share of the last stage's wear from which a hole is torn through the silk.
 const TORN_FROM: float = 0.75
 
 ## Varies the grime from card to card, so a hand of wild cards is not one stamp repeated.
@@ -48,10 +51,12 @@ func show_on(on: bool, card_salt: int = 0) -> void:
 
 func _draw() -> void:
 	var worn: float = BowlGrime.wear()
-	var red: Color = BowlGrime.faded(RED, worn).lerp(BowlGrime.DRIED, 0.45 * (worn - 0.3))
+	var red: Color = BowlGrime.faded(ScreenKit.PRINT_RED, worn).lerp(
+		BowlGrime.DRIED, 0.45 * (worn - 0.3)
+	)
 	var outline: PackedVector2Array = _outline()
 	var edged: PackedVector2Array = _outline(1.2)
-	draw_colored_polygon(edged, Color(EDGE, 0.85))
+	draw_colored_polygon(edged, Color(ScreenKit.INK, 0.85))
 	draw_colored_polygon(outline, red)
 	# The fold where the ribbon is tucked under the card's edge.
 	draw_colored_polygon(
@@ -104,5 +109,5 @@ func _draw_grime(worn: float, red: Color) -> void:
 		# The card shows through the hole, ringed with the torn silk's dark edge.
 		var hole: Vector2 = Vector2(rng.randf_range(4.0, size.x - 4.0), rng.randf_range(14.0, 26.0))
 		var radius: float = 1.2 + 8.0 * (worn - TORN_FROM)
-		draw_circle(hole, radius + 0.8, Color(EDGE, 0.8))
-		draw_circle(hole, radius, BowlGrime.aged(STOCK, worn))
+		draw_circle(hole, radius + 0.8, Color(ScreenKit.INK, 0.8))
+		draw_circle(hole, radius, BowlGrime.aged(ScreenKit.CARD_STOCK, worn))

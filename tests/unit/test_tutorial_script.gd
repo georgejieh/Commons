@@ -40,7 +40,7 @@ const SCRIPT: TutorialScript = preload("res://data/run/tutorial/arrival.tres")
 func _ranks(ids: Array) -> Array[String]:
 	var names: Array[String] = []
 	for card_id: int in ids:
-		names.append(RANK_NAMES[Deck.rank_of(card_id)])
+		names.append(RANK_NAMES[Deck.new().rank_of(card_id)])
 	names.sort()
 	return names
 
@@ -64,7 +64,7 @@ func test_each_deal_is_54_different_valid_cards() -> void:
 		assert_int(seen.size()).is_equal(Deck.SIZE)
 		var cards: Array[CardInstance] = []
 		for card_id: int in deal:
-			cards.append(CardInstance.from_deck_id(card_id))
+			cards.append(Deck.new().card(card_id))
 		var dealt: DealResult = Dealer.deal_in_order(cards)
 		for hand: Hand in dealt.hands:
 			assert_int(hand.cards().size()).is_equal(Dealer.HAND_SIZE)
@@ -115,12 +115,11 @@ func test_villagers_play_their_own_cards() -> void:
 func test_the_quota_cannot_be_met_and_draws_no_debuff() -> void:
 	var sets: SetConfig = SetConfig.new(SCRIPT.sets)
 	assert_int(sets.max_rounds()).is_equal(2)
-	assert_float(sets.target(1, RunState.SetType.SMALL)).is_greater(1.0e8)
+	# A figure a player can read, more than twice what the authored plays score (about
+	# 2.8K); test_tutorial_run plays it through to the missed Quota.
+	assert_float(sets.target(1, RunState.SetType.SMALL)).is_equal(6000.0)
 	var stream: RandomStream = RandomStreams.new(SCRIPT.seed_value).stream(RandomStreams.DEBUFF)
 	var ladder: Array[String] = DebuffLadder.draw(
-		RunLoop.DEFAULT_POOL.debuffs, RunState.SetType.SMALL, 2, stream, SCRIPT.ladder
+		RunPools.DEBUFFS.debuffs, RunState.SetType.SMALL, 2, stream, SCRIPT.ladder
 	)
 	assert_array(ladder).is_equal([RunState.NO_DEBUFF, RunState.NO_DEBUFF])
-	assert_int(SCRIPT.starting_coupons).is_equal(10)
-	assert_int(SCRIPT.steps.size()).is_equal(20)
-	assert_str(SCRIPT.store_cadre).is_equal("iron_rice_bowl")

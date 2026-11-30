@@ -121,7 +121,7 @@ func test_a_gathered_deal_puts_the_saved_marks_back() -> void:
 	marks.enhancements[40] = CardInstance.MODEL
 	var order: Array[int] = []
 	order.assign(range(Deck.SIZE))
-	var deal: DealResult = DeckOrder.deal(order, marks, RandomStream.new(3))
+	var deal: DealResult = DeckOrder.deal(order, Deck.new(), marks, RandomStream.new(3))
 	var seen: Dictionary[int, CardInstance] = {}
 	for hand: Hand in deal.hands:
 		assert_int(hand.size()).is_equal(Dealer.HAND_SIZE)
@@ -157,12 +157,14 @@ func test_the_next_quota_starts_shuffled() -> void:
 	loop.start_set()
 	RunScript.new().play_until_set_over(loop)
 	assert_array(loop.state.deck_order).is_empty()
-	loop.next_set()
+	RunScript.next_set(loop)
 	assert_array(loop.state.deck_order).is_empty()
 
 
 func _configs(seed_value: int) -> Array[BotConfig]:
-	var configs: Array[BotConfig] = [BotConfig.new(BotConfig.DEFAULT_WEIGHTS, TIERS[1])]
+	var configs: Array[BotConfig] = [
+		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM)
+	]
 	for seat: int in [1, 2]:
 		var tier: BotConfig.Tier = TIERS[(seed_value + seat * 3) % TIERS.size()]
 		var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS

@@ -12,6 +12,7 @@ var _hands: Array[Array] = []
 var _results: Array[PackedInt32Array] = []
 
 
+## position is null for a decision with nothing to search, as when the bot slacks.
 func _init(position: BotPosition, legal: Array[Pattern], policy_play: BotPlay) -> void:
 	_position = position
 	fallback = policy_play
@@ -34,17 +35,23 @@ func is_ready() -> bool:
 	return not _hands.is_empty()
 
 
+## How many deals of the unseen cards the search plays out; 0 when there is nothing to
+## search.
 func sample_count() -> int:
 	return _hands.size()
 
 
-func run_sample(sample: int) -> void:
+## Runs one sample. If stop expires before it is done the sample is abandoned and
+## counts as not finished, so a search can be held to a ceiling.
+func run_sample(sample: int, stop: BotBudget) -> void:
 	var hands: Array[PackedByteArray] = []
 	hands.assign(_hands[sample])
 	var row: PackedInt32Array = PackedInt32Array()
 	row.resize(_candidates.size())
 	for index: int in _candidates.size():
-		row[index] = ExpertSearch.roll(_position, hands, _candidates[index])
+		row[index] = ExpertSearch.roll(_position, hands, _candidates[index], stop)
+		if stop.is_expired():
+			return
 	_results[sample] = row
 
 
@@ -69,6 +76,7 @@ func best() -> BotPlay:
 	return BotPlay.new(_candidates[top], BotRationale.Code.SEARCHED)
 
 
+## How many samples ran to the end. One the budget cut short does not count.
 func finished_samples() -> int:
 	var finished: int = 0
 	for row: PackedInt32Array in _results:

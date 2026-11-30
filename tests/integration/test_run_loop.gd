@@ -1,6 +1,5 @@
 extends GdUnitTestSuite
 ## Full scripted Sets play end to end through the run loop and match a golden log.
-## Set UPDATE_GOLDEN=1 to rewrite the golden file after an intended change.
 
 const GOLDEN_PATH: String = "res://tests/golden/run_sets.golden"
 const SEEDS: Array[int] = [3501, 3502, 3503]
@@ -58,11 +57,7 @@ func test_sets_are_repeatable() -> void:
 
 func test_sets_match_the_golden_file() -> void:
 	var text: String = _all_sets()
-	if OS.get_environment("UPDATE_GOLDEN") == "1":
-		var file: FileAccess = FileAccess.open(GOLDEN_PATH, FileAccess.WRITE)
-		file.store_string(text)
-		file.close()
-	assert_str(text).is_equal(FileAccess.get_file_as_string(GOLDEN_PATH))
+	assert_str(GoldenFile.text(GOLDEN_PATH, text)).is_equal(text)
 
 
 func test_a_set_ends_by_target_or_by_rounds() -> void:
@@ -96,7 +91,7 @@ func test_a_missed_target_plays_every_round_and_raises_famine() -> void:
 	assert_int(_count(loop, RunEvent.Type.DEBUFF_ADDED)).is_equal(ladder_debuffs)
 	assert_int(state.coupons).is_equal(0)
 	var rises: PackedInt32Array = DebuffScript.rises(loop, RunMeters.FAMINE)
-	assert_int(rises[-1]).is_equal(RunLoop.DEFAULT_METERS.source(RunMeters.MISSED_TARGET).amount)
+	assert_int(rises[-1]).is_equal(RunDefaults.METERS.source(RunMeters.MISSED_TARGET).amount)
 	assert_int(state.famine).is_equal(DebuffScript.sum(rises))
 
 
@@ -132,7 +127,7 @@ func test_plot_swaps_conserve_cards() -> void:
 	while loop.awaiting() == RunLoop.Awaiting.PLAYER_BID:
 		script.act(loop)
 	assert_int(loop.awaiting()).is_equal(RunLoop.Awaiting.PLAYER_SWAP)
-	var before: Array[int] = _ids(loop.player_cards()) + _ids(state.inventory.plot)
+	var was: Array[int] = _ids(loop.player_cards()) + _ids(state.inventory.plot)
 	var hand_ids: Array[int] = [loop.player_cards()[0].id()]
 	var plot_ids: Array[int] = [state.inventory.plot[0].id()]
 	assert_int(loop.player_swap(hand_ids, [] as Array[int])).is_equal(RunLoop.Reason.ILLEGAL)
@@ -140,25 +135,25 @@ func test_plot_swaps_conserve_cards() -> void:
 	var given: CardInstance = null
 	for card: CardInstance in loop.round_state().view_for(RunLoop.PLAYER).own_cards:
 		given = card if card.id() == plot_ids[0] else given
-	var after: Array[int] = _ids(loop.player_cards()) + _ids(state.inventory.plot)
-	# The kitty is already in the landlord's hand at the swap, so the count is unchanged.
-	assert_int(after.size()).is_equal(before.size())
-	for card_id: int in before:
+	var now: Array[int] = _ids(loop.player_cards()) + _ids(state.inventory.plot)
+	# The kitty is in the landlord's hand by the swap; the plot card is in both (ADR 0038).
+	assert_int(now.size()).is_equal(was.size())
+	for card_id: int in was:
 		if card_id != hand_ids[0]:
-			assert_bool(after.has(card_id)).is_true()
+			assert_bool(now.has(card_id)).is_true()
 	assert_object(given).is_not_null()
-	# The deck card went into the plot under a new plot ID (ADR 0014).
-	assert_bool(_ids(state.inventory.plot).has(hand_ids[0])).is_false()
-	assert_int(state.inventory.plot[0].origin()).is_equal(CardInstance.Origin.PLOT)
+	# The deck card sits the round out: it is in neither the hand nor the plot.
+	assert_bool(now.has(hand_ids[0])).is_false()
+	assert_array(_ids(state.inventory.plot)).is_equal([CardInstance.FIRST_PLOT_ID, 1001])
 
 
 func test_commands_out_of_turn_are_refused() -> void:
 	var loop: RunLoop = RunLoop.new(RunState.new(SEEDS[0]), RunScript.bots())
 	assert_int(loop.player_bid(true)).is_equal(RunLoop.Reason.NOT_AWAITED)
 	assert_int(loop.start_set()).is_equal(RunLoop.Reason.OK)
-	var before: String = JSON.stringify(loop.state.to_dict())
+	var was: String = JSON.stringify(loop.state.to_dict())
 	assert_int(loop.start_set()).is_equal(RunLoop.Reason.NOT_AWAITED)
-	assert_str(JSON.stringify(loop.state.to_dict())).is_equal(before)
+	assert_str(JSON.stringify(loop.state.to_dict())).is_equal(was)
 	var none: Array[int] = []
 	if loop.awaiting() != RunLoop.Awaiting.PLAYER_NEED:
 		assert_int(loop.player_need(1)).is_equal(RunLoop.Reason.NOT_AWAITED)
@@ -167,8 +162,8 @@ func test_commands_out_of_turn_are_refused() -> void:
 	if loop.awaiting() != RunLoop.Awaiting.PLAYER_BID:
 		assert_int(loop.player_bid(false)).is_equal(RunLoop.Reason.NOT_AWAITED)
 	assert_int(loop.player_swap(none, none)).is_equal(RunLoop.Reason.NOT_AWAITED)
-	assert_int(loop.next_set()).is_equal(RunLoop.Reason.NOT_AWAITED)
-	assert_str(JSON.stringify(loop.state.to_dict())).is_equal(before)
+	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.NOT_AWAITED)
+	assert_str(JSON.stringify(loop.state.to_dict())).is_equal(was)
 
 
 ## An all-pass bid redeals on the deal stream and bidding starts again.
@@ -235,9 +230,9 @@ func _ids(cards: Array[CardInstance]) -> Array[int]:
 ## The meter table with the missed target moved to another meter and size, so a missed
 ## Set drives that meter through the loop's real path.
 func _meters_with_miss(meter: String, amount: int) -> MeterTable:
-	var table: MeterTable = RunLoop.DEFAULT_METERS.duplicate()
+	var table: MeterTable = RunDefaults.METERS.duplicate()
 	var sources: Array[MeterSource] = []
-	for row: MeterSource in RunLoop.DEFAULT_METERS.sources:
+	for row: MeterSource in RunDefaults.METERS.sources:
 		if row.id != RunMeters.MISSED_TARGET:
 			sources.append(row)
 	var miss: MeterSource = MeterSource.new()
@@ -251,12 +246,7 @@ func _meters_with_miss(meter: String, amount: int) -> MeterTable:
 
 func _missed_set(meters: MeterTable, state: RunState) -> RunLoop:
 	var loop: RunLoop = RunLoop.new(
-		state,
-		RunScript.bots(),
-		_hard_sets(),
-		RunLoop.DEFAULT_PARAMS,
-		RunLoop.DEFAULT_POOL.debuffs,
-		meters
+		state, RunScript.bots(), _hard_sets(), RunDefaults.PARAMS, RunPools.DEBUFFS.debuffs, meters
 	)
 	loop.start_set()
 	RunScript.new().play_until_set_over(loop)
@@ -269,7 +259,7 @@ func test_famine_at_death_ends_the_run() -> void:
 	assert_int(loop.awaiting()).is_equal(RunLoop.Awaiting.RUN_OVER)
 	assert_int(loop.flow.state()).is_equal(RunFlow.State.RUN_END)
 	assert_str(loop.events()[-1].text).is_equal(RunMeters.FAMINE)
-	assert_int(loop.next_set()).is_equal(RunLoop.Reason.NOT_AWAITED)
+	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.NOT_AWAITED)
 
 
 func test_denunciation_at_death_ends_the_run() -> void:
@@ -282,7 +272,7 @@ func test_denunciation_at_death_ends_the_run() -> void:
 
 func test_mid_denunciation_sends_you_to_reeducation_in_place_of_the_store() -> void:
 	var state: RunState = RunState.new(MISSED_SEED)
-	state.inventory.cadres.assign([RunLoop.DEFAULT_CADRES.cadres[0].id])
+	state.inventory.cadres.assign([RunPools.STORE_CADRES.cadres[0].id])
 	var meters: MeterTable = _meters_with_miss(RunMeters.DENUNCIATION, 50)
 	var loop: RunLoop = _missed_set(meters, state)
 	assert_bool(state.reeducation_due).is_true()
@@ -297,41 +287,36 @@ func test_mid_denunciation_sends_you_to_reeducation_in_place_of_the_store() -> v
 	assert_int(loop.flow.state()).is_equal(RunFlow.State.REEDUCATION)
 	assert_bool(state.inventory.plot.is_empty()).is_true()
 	assert_int(state.inventory.cadres.size()).is_equal(1)
-	assert_str(state.inventory.cadres[0]).is_not_equal(RunLoop.DEFAULT_CADRES.cadres[0].id)
+	assert_str(state.inventory.cadres[0]).is_not_equal(RunPools.STORE_CADRES.cadres[0].id)
 	assert_bool(state.reeducation_due).is_false()
 	# A save taken in reeducation replays to the same place and the same exchange.
 	var commands: Array = saved["commands"]
 	commands.append({"type": "shop"})
 	var resumed: RunLoop = RunRecord.resume(
-		saved,
-		RunScript.bots(),
-		_hard_sets(),
-		RunLoop.DEFAULT_PARAMS,
-		RunLoop.DEFAULT_POOL.debuffs,
-		meters
+		saved, RunScript.bots(), _hard_sets(), RunDefaults.PARAMS, RunPools.DEBUFFS.debuffs, meters
 	)
 	assert_int(resumed.awaiting()).is_equal(RunLoop.Awaiting.REEDUCATION)
 	assert_array(resumed.state.inventory.cadres).is_equal(state.inventory.cadres)
-	assert_int(loop.next_set()).is_equal(RunLoop.Reason.OK)
+	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.flow.state()).is_not_equal(RunFlow.State.REEDUCATION)
 	assert_int(state.set_index).is_equal(1)
 
 
 func test_rationing_cuts_a_store_slot_until_famine_falls() -> void:
 	var state: RunState = RunState.new(MISSED_SEED)
-	state.famine = RunLoop.DEFAULT_METERS.famine.mid - 1
+	state.famine = RunDefaults.METERS.famine.mid - 1
 	var loop: RunLoop = _missed_set(_meters_with_miss(RunMeters.FAMINE, 1), state)
 	assert_bool(state.rationed).is_true()
 	loop.open_shop()
-	var cut: int = RunLoop.DEFAULT_METERS.rationing_shop_cut
-	assert_int(loop.shop.stock().size()).is_equal(RunLoop.DEFAULT_SHOP.slots - cut)
+	var cut: int = RunDefaults.METERS.rationing_shop_cut
+	assert_int(loop.visit.shop.stock().size()).is_equal(RunPools.STORE.slots - cut)
 
 
 ## Every bot always lies, and the player always declares above true need, so each audit
 ## that lands catches someone; an informer at the table makes audits likelier.
 func test_caught_lies_raise_the_liars_denunciation() -> void:
 	var state: RunState = RunState.new(SEEDS[0])
-	state.table.assign(["player", RunLoop.DEFAULT_AUDIT.informer_families[0], "li"])
+	state.table.assign(["player", RunPools.AUDIT.informer_families[0], "li"])
 	var configs: Array[BotConfig] = RunScript.bots()
 	for config: BotConfig in configs:
 		config.honesty = 0.0
@@ -349,7 +334,7 @@ func test_caught_lies_raise_the_liars_denunciation() -> void:
 			var family_id: String = state.table[event.seat]
 			villagers_caught[family_id] = villagers_caught.get(family_id, 0) + 1
 	assert_int(player_caught + villagers_caught.size()).is_greater(0)
-	var per_lie: int = RunLoop.DEFAULT_METERS.source(RunMeters.CAUGHT_LIE).amount
+	var per_lie: int = RunDefaults.METERS.source(RunMeters.CAUGHT_LIE).amount
 	assert_int(state.denunciation).is_equal(player_caught * per_lie)
 	for family_id: String in villagers_caught:
 		assert_int(state.villager_denunciation[family_id]).is_equal(
@@ -361,7 +346,7 @@ func test_caught_lies_raise_the_liars_denunciation() -> void:
 ## a family whose own Denunciation reached mid leaves for reeducation at the Set's end.
 func test_a_roster_run_seats_families_and_reeducates_the_denounced() -> void:
 	var state: RunState = RunState.new(SEEDS[1])
-	Roster.start(state, RunLoop.DEFAULT_VILLAGE, [])
+	Roster.start(state, RunDefaults.VILLAGE, [])
 	var loop: RunLoop = RunLoop.new(state, RunScript.bots())
 	loop.start_set()
 	var seated: Array[String] = state.table.slice(1)
@@ -369,11 +354,11 @@ func test_a_roster_run_seats_families_and_reeducates_the_denounced() -> void:
 	for family_id: String in seated:
 		assert_int(Roster.entry(state, family_id).status).is_equal(RosterEntry.Status.ACTIVE)
 		assert_int(Roster.entry(state, family_id).sets_seated).is_equal(1)
-	state.villager_denunciation[seated[0]] = RunLoop.DEFAULT_METERS.denunciation.mid
+	state.villager_denunciation[seated[0]] = RunDefaults.METERS.denunciation.mid
 	RunScript.new().play_until_set_over(loop)
 	assert_int(Roster.entry(state, seated[0]).status).is_equal(RosterEntry.Status.REEDUCATION)
 	assert_int(state.villager_denunciation[seated[0]]).is_equal(0)
-	loop.next_set()
+	RunScript.next_set(loop)
 	assert_bool(state.table.has(seated[0])).is_false()
 
 
@@ -386,7 +371,7 @@ func test_a_risen_villager_runs_an_even_years_boss_set_as_landlord() -> void:
 	state.risen.assign(["zhao"])
 	var loop: RunLoop = RunLoop.new(state, RunScript.bots())
 	loop.start_set()
-	assert_str(state.boss_id).is_equal(RunLoop.DEFAULT_BOSSES.risen.id)
+	assert_str(state.boss_id).is_equal(RunPools.BOSSES.risen.id)
 	assert_str(state.table[1]).is_equal("zhao")
 	var chosen: bool = false
 	# The first round has no bidding: it starts with the risen villager already landlord.

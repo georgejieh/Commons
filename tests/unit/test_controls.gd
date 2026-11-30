@@ -38,14 +38,12 @@ func test_unseen_is_the_deck_less_own_cards_and_plays() -> void:
 func test_a_lone_two_with_both_jokers_unseen_is_no_control() -> void:
 	var controls: Controls = _controls(_view(["2345", "6", "7"]), "2")
 	assert_bool(controls.flags[0]).is_false()
-	assert_bool(controls.rocket_possible).is_true()
 	assert_int(controls.effective_hands).is_equal(1)
 
 
 func test_a_big_joker_single_is_a_control() -> void:
 	var controls: Controls = _controls(_view(["b345", "6", "7"]), "b")
 	assert_bool(controls.flags[0]).is_true()
-	assert_bool(controls.rocket_possible).is_false()
 	assert_int(controls.effective_hands).is_equal(0)
 
 
@@ -53,14 +51,6 @@ func test_the_top_straight_is_a_control() -> void:
 	var view: SeatView = _view(["TJQKA3", "4", "5"])
 	assert_bool(_controls(view, "TJQKA").flags[0]).is_true()
 	assert_bool(_controls(view, "789TJ").flags[0]).is_false()
-
-
-func test_a_bomb_stops_being_possible_once_every_rank_is_broken() -> void:
-	var live: Controls = _controls(_view(["3", "4", "5"]), "3")
-	assert_bool(live.bomb_possible).is_true()
-	var hand: String = "3456789TJQKA2"
-	var broken: Controls = _controls(_view([hand, "3", "4"]), "2")
-	assert_bool(broken.bomb_possible).is_false()
 
 
 func test_the_last_bomb_rank_seen_makes_a_bomb_a_control() -> void:
@@ -75,3 +65,37 @@ func test_an_answer_larger_than_any_hand_does_not_count() -> void:
 	var view: SeatView = _view(["34567", "8", "9"])
 	assert_bool(_controls(view, "34567", 17).flags[0]).is_false()
 	assert_bool(_controls(view, "34567", 4).flags[0]).is_true()
+
+
+## Seat 1's position holding KKKK and one card of every rank above it, with the player
+## (seat 0) holding QQQQ and, when named, a Cadre.
+func _bomb_position(cadre: String) -> BotPosition:
+	var stack: ModifierStack = ModifierStack.new()
+	if not cadre.is_empty():
+		stack.add(ResourceLoader.load("res://data/modifiers/%s.tres" % cadre), 0)
+	var rules: SeatRules = SeatRules.new(stack)
+	var deal: DealResult = RoundScript.stacked_deal(["QQQQ3", "KKKKA2b", "45"], "")
+	var round_state: RoundState = RoundState.new(deal, 1, rules)
+	rules.refresh()
+	var view: SeatView = round_state.view_for(1)
+	var config: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.HARD)
+	var table: BotTable = BotTable.of_seat(rules, 1)
+	var scorer: CandidateScorer = CandidateScorer.new(view.own_counts, table, config.weights)
+	return BotPosition.new(view, table, config, scorer)
+
+
+func _bomb_flag(position: BotPosition) -> bool:
+	for index: int in position.groups.size():
+		var group: Pattern = position.groups[index]
+		if group.type == Pattern.Type.BOMB and group.main_rank == Ranks.KING:
+			return position.controls.flags[index]
+	fail("no bomb of Ks in the hand's groups")
+	return false
+
+
+## ADR 0039: a bot's bomb is judged under the standings after a bomb. With no Cadre at the
+## table nothing unseen beats KKKK; with the player holding Cultural Revolution, whose
+## order a bomb turns over, the player's unseen QQQQ would beat it, so it is no control.
+func test_a_bomb_is_judged_under_the_order_a_bomb_brings() -> void:
+	assert_bool(_bomb_flag(_bomb_position(""))).is_true()
+	assert_bool(_bomb_flag(_bomb_position("cultural_revolution"))).is_false()

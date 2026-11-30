@@ -5,7 +5,8 @@ extends GdUnitTestSuite
 ## change hook. It can kill the run, and the count is saved, schema 14 on.
 
 const SEEDS: Array[int] = [3101, 3102, 3103, 3104, 3105, 3106, 3107, 3108]
-const DIR: String = "user://test_unheld_seat/"
+
+static var _dir: String = TestFolder.of("test_unheld_seat")
 
 
 ## Doubles every meter change, as a harsher debuff would.
@@ -16,12 +17,19 @@ class Double:
 		context.delta *= 2
 
 
+## The log and the modifiers the Sets counted here are told to, the suite's own.
+var _log: SetLog = SetLog.new()
+var _stack: ModifierStack = ModifierStack.new()
+
+
 func before_test() -> void:
-	DirAccess.make_dir_recursive_absolute(DIR)
+	_log = SetLog.new()
+	_stack = ModifierStack.new()
+	DirAccess.make_dir_recursive_absolute(_dir)
 
 
 func after_test() -> void:
-	SaveService.for_run(DIR + "run.json").delete()
+	SaveService.for_run(_dir + "run.json").delete()
 
 
 ## Every Quota is met in its first round, so missing one moves no Famine.
@@ -56,10 +64,11 @@ func _seatless_set(seed_value: int) -> RunLoop:
 	return loop
 
 
+## The Sets stood by that the loop logged, and those the suite's own close did.
 func _stood_by(loop: RunLoop) -> Array[RunEvent]:
-	return loop.events().filter(
-		func(event: RunEvent) -> bool: return event.type == RunEvent.Type.STOOD_BY
-	)
+	var events: Array[RunEvent] = loop.events().duplicate()
+	events.append_array(_log.events())
+	return events.filter(func(event: RunEvent) -> bool: return event.type == RunEvent.Type.STOOD_BY)
 
 
 func test_held_seat_reads_every_round_of_the_set() -> void:
@@ -101,19 +110,19 @@ func test_holding_the_seat_in_any_round_resets_the_count() -> void:
 ## each Quota pays a step more, up to the most, and each step is the stood_by row.
 func test_steps_grow_by_one_a_quota_up_to_the_most() -> void:
 	var loop: RunLoop = _seatless_set(SEEDS[0])
-	var params: RunParams = RunLoop.DEFAULT_PARAMS
-	var row: int = RunLoop.DEFAULT_METERS.source(RunMeters.STOOD_BY).amount
+	var params: RunParams = RunDefaults.PARAMS
+	var row: int = RunDefaults.METERS.source(RunMeters.STOOD_BY).amount
 	assert_int(params.seat_grace_sets).is_equal(3)
 	assert_int(params.seat_max_steps).is_equal(4)
 	assert_int(row).is_equal(1)
 	var expected: Array[int] = [0, 0, 0, 1, 2, 3, 4, 4, 4]
 	for index: int in expected.size():
-		var before: int = loop.state.famine
+		var was: int = loop.state.famine
 		var logged: int = _stood_by(loop).size()
-		loop._count_standing_by()
+		_count_standing_by(loop)
 		var steps: int = expected[index]
 		assert_int(loop.state.seatless_sets).is_equal(index + 1)
-		assert_int(loop.state.famine - before).is_equal(steps * row)
+		assert_int(loop.state.famine - was).is_equal(steps * row)
 		var found: Array[RunEvent] = _stood_by(loop)
 		var count: int = index + 1
 		if count < params.seat_grace_sets:
@@ -127,9 +136,9 @@ func test_steps_grow_by_one_a_quota_up_to_the_most() -> void:
 ## The cost is the row times the steps, so a bigger row costs more.
 func test_the_amount_is_the_steps_times_the_row() -> void:
 	var state: RunState = RunState.new(SEEDS[0])
-	var meters: MeterTable = RunLoop.DEFAULT_METERS.duplicate()
+	var meters: MeterTable = RunDefaults.METERS.duplicate()
 	var sources: Array[MeterSource] = []
-	for source: MeterSource in RunLoop.DEFAULT_METERS.sources:
+	for source: MeterSource in RunDefaults.METERS.sources:
 		if source.id != RunMeters.STOOD_BY:
 			sources.append(source)
 	var row: MeterSource = MeterSource.new()
@@ -139,12 +148,7 @@ func test_the_amount_is_the_steps_times_the_row() -> void:
 	sources.append(row)
 	meters.sources = sources
 	var loop: RunLoop = RunLoop.new(
-		state,
-		RunScript.bots(),
-		_easy_sets(),
-		RunLoop.DEFAULT_PARAMS,
-		RunLoop.DEFAULT_POOL.debuffs,
-		meters
+		state, RunScript.bots(), _easy_sets(), RunDefaults.PARAMS, RunPools.DEBUFFS.debuffs, meters
 	)
 	loop.start_set()
 	while loop.awaiting() != RunLoop.Awaiting.SET_OVER:
@@ -154,8 +158,8 @@ func test_the_amount_is_the_steps_times_the_row() -> void:
 			break
 	assert_bool(YearClass.held_seat(loop.events(), RunLoop.PLAYER)).is_false()
 	state.famine = 0
-	state.seatless_sets = RunLoop.DEFAULT_PARAMS.seat_grace_sets + 1
-	loop._count_standing_by()
+	state.seatless_sets = RunDefaults.PARAMS.seat_grace_sets + 1
+	_count_standing_by(loop, meters)
 	assert_int(state.famine).is_equal(2 * 5)
 
 
@@ -165,11 +169,10 @@ func test_the_cost_goes_through_the_meter_change_hook() -> void:
 	var definition: ModifierDef = ModifierDef.new()
 	definition.kind = ModifierDef.Kind.DEBUFF
 	definition.hooks.assign([Hooks.METER_CHANGE])
-	var stack: ModifierStack = loop.get("_stack")
-	stack.add_entry(ActiveModifier.new(definition, Double.new()))
-	loop.state.seatless_sets = RunLoop.DEFAULT_PARAMS.seat_grace_sets + 2
-	loop._count_standing_by()
-	var row: int = RunLoop.DEFAULT_METERS.source(RunMeters.STOOD_BY).amount
+	_stack.add_entry(ActiveModifier.new(definition, Double.new()))
+	loop.state.seatless_sets = RunDefaults.PARAMS.seat_grace_sets + 2
+	_count_standing_by(loop)
+	var row: int = RunDefaults.METERS.source(RunMeters.STOOD_BY).amount
 	assert_int(loop.state.famine).is_equal(3 * row * 2)
 	assert_float(_stood_by(loop)[-1].amount).is_equal(float(3 * row * 2))
 
@@ -179,8 +182,8 @@ func test_a_run_that_dies_of_it_ends_as_a_famine_death() -> void:
 	var died: int = 0
 	for seed_value: int in SEEDS:
 		var state: RunState = RunState.new(seed_value)
-		state.famine = RunLoop.DEFAULT_METERS.famine.death - 1
-		state.seatless_sets = RunLoop.DEFAULT_PARAMS.seat_grace_sets
+		state.famine = RunDefaults.METERS.famine.death - 1
+		state.seatless_sets = RunDefaults.PARAMS.seat_grace_sets
 		var loop: RunLoop = _play_set(state, false)
 		var paid: Array[RunEvent] = _stood_by(loop)
 		if paid.is_empty():
@@ -198,7 +201,7 @@ func test_the_count_survives_save_and_resume() -> void:
 	var loop: RunLoop = _play_set(RunState.new(SEEDS[1]), false)
 	loop.state.seatless_sets = 2
 	loop.record.mark(loop.state)
-	var service: SaveService = SaveService.for_run(DIR + "run.json")
+	var service: SaveService = SaveService.for_run(_dir + "run.json")
 	assert_int(service.save(loop.record.to_dict())).is_equal(OK)
 	var loaded: SaveLoad = service.load_save()
 	assert_int(loaded.status).is_equal(SaveLoad.Status.OK)
@@ -211,35 +214,41 @@ func test_the_count_survives_save_and_resume() -> void:
 func test_a_bad_count_is_a_damaged_save() -> void:
 	var state: RunState = RunState.new(SEEDS[0])
 	var data: Dictionary = {"checkpoint": state.to_dict(), "commands": []}
-	data = RunRecord.migrate_from_12(data)
-	assert_bool(RunRecord.is_valid(data)).is_true()
+	data = RunRecordMigrations.migrate_from_12(data)
+	assert_bool(RunRecordCheck.is_valid(data)).is_true()
 	for wrong: Variant in [-1, 1.5, "2", null]:
 		var broken: Dictionary = data.duplicate(true)
 		broken["checkpoint"]["seatless_sets"] = wrong
-		assert_bool(RunRecord.is_valid(broken)).override_failure_message(str(wrong)).is_false()
+		assert_bool(RunRecordCheck.is_valid(broken)).override_failure_message(str(wrong)).is_false()
 	var missing: Dictionary = data.duplicate(true)
 	var checkpoint: Dictionary = missing["checkpoint"]
 	checkpoint.erase("seatless_sets")
-	assert_bool(RunRecord.is_valid(missing)).is_false()
+	assert_bool(RunRecordCheck.is_valid(missing)).is_false()
 
 
 ## A schema 13 save has no count: it loads with none, and the run counts from there.
 func test_a_schema_13_save_migrates() -> void:
-	assert_int(SaveService.SCHEMA_VERSION).is_greater_equal(14)
 	var loop: RunLoop = _play_set(RunState.new(SEEDS[1]), false)
 	loop.record.mark(loop.state)
 	var old: Dictionary = loop.record.to_dict()
 	var checkpoint: Dictionary = old["checkpoint"]
 	checkpoint.erase("seatless_sets")
-	assert_bool(RunRecord.is_valid(old)).is_false()
-	var migrated: Dictionary = RunRecord.migrate_from_13(old.duplicate(true))
-	assert_bool(RunRecord.is_valid(migrated)).is_true()
+	assert_bool(RunRecordCheck.is_valid(old)).is_false()
+	var migrated: Dictionary = RunRecordMigrations.migrate_from_13(old.duplicate(true))
+	assert_bool(RunRecordCheck.is_valid(migrated)).is_true()
 	assert_int(int(migrated["checkpoint"]["seatless_sets"])).is_equal(0)
-	var file: FileAccess = FileAccess.open(DIR + "run.json", FileAccess.WRITE)
+	var file: FileAccess = FileAccess.open(_dir + "run.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify({"schema_version": 13, "data": old}))
 	file.close()
-	var loaded: SaveLoad = SaveService.for_run(DIR + "run.json").load_save()
+	var loaded: SaveLoad = SaveService.for_run(_dir + "run.json").load_save()
 	assert_int(loaded.status).is_equal(SaveLoad.Status.OK)
 	var resumed: RunLoop = RunRecord.resume(loaded.data, RunScript.bots(), _easy_sets())
 	assert_object(resumed).is_not_null()
 	assert_int(resumed.state.seatless_sets).is_equal(0)
+
+
+## Counts the Quota just played as one the player stood by in, or not, as the loop's close
+## does, with its modifiers and log the suite's own.
+func _count_standing_by(loop: RunLoop, meters: MeterTable = RunDefaults.METERS) -> void:
+	var close: QuotaClose = QuotaClose.new(loop.state, _log, _stack, meters, RunDefaults.PARAMS)
+	close.count_standing_by()

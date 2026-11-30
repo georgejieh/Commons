@@ -7,7 +7,7 @@ extends RefCounted
 ## actions, so a test fails on it, and the seat plays a legal pass, or its lowest legal
 ## play when it leads.
 
-## Called once per fault, with what went wrong.
+## Called once per fault.
 var on_fault: Callable = Callable()
 
 var _seat: int
@@ -39,6 +39,7 @@ func finished() -> bool:
 	return all_bids and _play >= _script.plays.size() and _need >= _script.needs.size()
 
 
+## The next authored bid, true for a call; with none left it is a fault and does not call.
 func bid() -> bool:
 	if _script == null or _bid >= _script.bids.size():
 		_fault("no bid left")
@@ -62,7 +63,11 @@ func play(view: SeatView, legal: Array[Pattern]) -> BotPlay:
 	var counts: PackedByteArray = PackedByteArray()
 	counts.resize(Ranks.COUNT)
 	for card_id: int in cards:
-		counts[Deck.rank_of(card_id)] += 1
+		var held: CardInstance = _held(view, card_id)
+		if held == null:
+			_fault("a card it does not hold, %d" % card_id)
+			return _fallback(view, legal)
+		counts[held.base_rank()] += 1
 	for move: Pattern in legal:
 		if move.spent_counts() == counts:
 			return BotPlay.new(move, BotRationale.Code.NONE)
@@ -70,6 +75,7 @@ func play(view: SeatView, legal: Array[Pattern]) -> BotPlay:
 	return _fallback(view, legal)
 
 
+## The next authored need; with none left it is a fault and the true need is declared.
 func need(true_need: int) -> int:
 	if _script == null or _need >= _script.needs.size():
 		_fault("no need left")
@@ -89,3 +95,11 @@ func _fault(what: String) -> void:
 	push_error("Scripted villager in seat %d: %s" % [_seat, what])
 	if on_fault.is_valid():
 		on_fault.call()
+
+
+## The seat's own card with the ID, or null when it holds none.
+static func _held(view: SeatView, card_id: int) -> CardInstance:
+	for card: CardInstance in view.own_cards:
+		if card.id() == card_id:
+			return card
+	return null

@@ -2,27 +2,54 @@ class_name BotPosition
 extends RefCounted
 ## What one decision knows about the table, worked out once from the seat's own view.
 
+## A card count above any real hand, standing for a seat there is none of, so a fewest-cards
+## minimum starts from it.
 const NO_CARDS: int = 99
-## Keeps the effort roll apart from the cooperation roll.
-const SLACK_SALT: int = 0x5A1AC
 
+## The seat's own view of the round that this position was read from.
 var view: SeatView
+## The rules and orders this seat plays under.
 var table: BotTable
+## The bot's tier and traits.
 var config: BotConfig
+## Scores this decision's candidates; they share one memo of hands.
 var scorer: CandidateScorer
+## The deciding seat.
 var seat: int
+## The other peasant's seat, or Seats.NONE for the landlord, who has no teammate.
 var teammate: int = Seats.NONE
 ## Fewest cards any opponent holds.
 var opponent_cards: int = NO_CARDS
+## Cards the teammate holds, or NO_CARDS when there is no teammate.
 var teammate_cards: int = NO_CARDS
-var unseen: PackedByteArray
+## The cards this seat has not seen (UnseenCards). Counted only for a tier that reads the
+## table, since no other tier looks at them; empty otherwise.
+var unseen: PackedByteArray = PackedByteArray()
 ## The unseen cards an opponent could hold: all of them, unless a hand shown to the table
 ## (Glass Walls) tells the bot which of them a teammate holds or which seat holds what.
-var threats: PackedByteArray
+## Empty when unseen is.
+var threats: PackedByteArray = PackedByteArray()
 ## How many of the threats are wild cards (ADR 0029).
 var wild_threats: int = 0
+## The plays the seat's own hand splits into; the flags of controls line up with it.
 var groups: Array[Pattern]
+## Which of groups nothing unseen can beat, and how many plays the hand still needs.
 var controls: Controls
+## The opponents' tables where they play under other rules or another order than this
+## seat (ADR 0039), one for each way of playing; empty when they all play as it does.
+var rivals: Array[BotTable] = []
+## The tables this seat's own bomb is judged under once it is down, or null when a bomb
+## changes nothing (BombedSide).
+var bombed: BombedSide = null
+## Which of the threats are wild: the opponents' rules (Controls.threat_rules).
+var _threat_rules: RuleSet
+
+
+## A repeatable roll from 0 to 1 for the decision the view stands at, apart from every
+## other roll of it by its salt.
+static func roll_for(seat_view: SeatView, bot_config: BotConfig, salt: int) -> float:
+	var state: int = CountKey.encode(seat_view.own_counts) ^ (seat_view.public.history.size() << 8)
+	return RandomStream.new(bot_config.search_seed ^ state ^ salt).next_float()
 
 
 func _init(
@@ -34,23 +61,32 @@ func _init(
 	scorer = scorer_in
 	seat = view.seat
 	_read_seats()
-	unseen = UnseenCards.from_view(view)
-	threats = _threats()
-	var supply: WildSupply = WildSupply.of(threats, table.rules)
-	wild_threats = 0 if supply == null else supply.total
-	groups = scorer.decompose_own_hand().groups
 	var counts_cards: bool = config.reads_the_table()
-	controls = Controls.new(groups, threats, _largest_opposing_hand(), table, counts_cards)
+	if counts_cards:
+		unseen = UnseenCards.from_view(view)
+		threats = _threats()
+	groups = scorer.decompose_own_hand().groups
+	rivals = _rivals()
+	_threat_rules = Controls.threat_rules(table, rivals)
+	if counts_cards:
+		var supply: WildSupply = WildSupply.of(threats, _threat_rules)
+		wild_threats = 0 if supply == null else supply.total
+	bombed = BombedSide.of(table, seat, _opponents())
+	var largest: int = _largest_opposing_hand()
+	controls = Controls.new(groups, threats, largest, table, counts_cards, rivals, bombed)
 
 
+## Cards the seat still holds; a move of that many cards goes out.
 func hand_size() -> int:
 	return view.public.remaining[seat]
 
 
+## True when this seat is the landlord, who plays alone against the other two.
 func is_landlord() -> bool:
 	return seat == view.public.landlord
 
 
+## True for a seat that is neither this one nor its teammate.
 func is_opponent(other: int) -> bool:
 	return other != seat and other != teammate
 
@@ -86,6 +122,7 @@ func plays_a_role() -> bool:
 	return config.reads_the_table() and not is_landlord()
 
 
+## True when at most one group of the hand can still be beaten, so leading the rest wins.
 func forced_win() -> bool:
 	return controls.effective_hands <= 1
 
@@ -103,27 +140,30 @@ func going_out(legal: Array[Pattern]) -> Pattern:
 ## holding back every group nothing unseen beats costs it about five points of win rate.
 func read_groups(other: Array[Pattern]) -> Controls:
 	var counts_cards: bool = config.reads_the_table() and not is_landlord()
-	return Controls.new(other, threats, _largest_opposing_hand(), table, counts_cards)
+	var largest: int = _largest_opposing_hand()
+	return Controls.new(other, threats, largest, table, counts_cards, rivals, bombed)
 
 
 ## A repeatable roll for this decision, from 0 to 1.
 func roll() -> float:
-	return _roll(0)
+	return roll_for(view, config, 0)
 
 
-## True when this decision is one the bot doesn't try on, from its own salted roll so it
-## never moves with the cooperation roll.
-func slacks() -> bool:
-	return config.effort < 1.0 and _roll(SLACK_SALT) >= config.effort
-
-
-func _roll(salt: int) -> float:
-	var state: int = CountKey.encode(view.own_counts) ^ (view.public.history.size() << 8)
-	return RandomStream.new(config.search_seed ^ state ^ salt).next_float()
-
-
+## The rank's place in this seat's own order, which a turned order changes.
 func rank_of(rank: int) -> int:
 	return table.rank_map[rank]
+
+
+## True when an opponent's other would stand above this seat's rank, each read in its own
+## seat's order on the shared standings (ADR 0039).
+func outranked(other: int, rank: int) -> bool:
+	var own: int = table.standing[rank]
+	if rivals.is_empty():
+		return table.standing[other] > own
+	for rival: BotTable in rivals:
+		if rival.standing[other] > own:
+			return true
+	return false
 
 
 ## True when an opponent could hold width cards that read as rank, counting the threats
@@ -134,16 +174,12 @@ func could_hold(rank: int, width: int) -> bool:
 		return true
 	if wild_threats == 0 or threats[rank] == 0 or rank > Ranks.TWO:
 		return false
-	var others: int = wild_threats - (threats[rank] if table.rules.is_wild(rank) else 0)
+	var others: int = wild_threats - (threats[rank] if _threat_rules.is_wild(rank) else 0)
 	return threats[rank] + others >= width
 
 
 func _read_seats() -> void:
-	var landlord: int = view.public.landlord
-	if seat != landlord:
-		for other: int in Seats.COUNT:
-			if other != seat and other != landlord:
-				teammate = other
+	teammate = Seats.teammate(seat, view.public.landlord)
 	for other: int in Seats.COUNT:
 		if other == teammate and other != seat:
 			teammate_cards = view.public.remaining[other]
@@ -171,6 +207,38 @@ func _threats() -> PackedByteArray:
 				opposing[rank] += hidden[rank]
 			break
 	return opposing
+
+
+func _rivals() -> Array[BotTable]:
+	var found: Array[BotTable] = []
+	if table.is_uniform():
+		return found
+	var differs: bool = false
+	for other: int in Seats.COUNT:
+		if not is_opponent(other):
+			continue
+		var rival: BotTable = table.as_seat(other, table.bombed)
+		if _plays_like(rival, table):
+			rival = table
+		else:
+			differs = true
+		if not found.any(func(known: BotTable) -> bool: return _plays_like(known, rival)):
+			found.append(rival)
+	if not differs:
+		found.clear()
+	return found
+
+
+func _opponents() -> Array[int]:
+	var found: Array[int] = []
+	for other: int in Seats.COUNT:
+		if is_opponent(other):
+			found.append(other)
+	return found
+
+
+static func _plays_like(first: BotTable, second: BotTable) -> bool:
+	return first.rules == second.rules and first.standing == second.standing
 
 
 func _largest_opposing_hand() -> int:

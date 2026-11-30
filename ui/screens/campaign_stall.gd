@@ -10,58 +10,59 @@ extends RefCounted
 ## Emitted when coupons changed, so the screen can count them.
 signal spent
 
+## Seconds a bought leaflet takes to fly from the counter into the tray.
 const FLY_TIME: float = 0.34
+## The scale the flying leaflet has reached when it lands in the tray.
 const FLY_SCALE: float = 0.9
 
+## The player's tray of held Campaigns, which the screen places on the board beside the Cadres.
 var tray: CampaignTray = CampaignTray.new()
+## The offers, one CounterPanel each, for the counter row.
+var offers: HBoxContainer = HBoxContainer.new()
 
-var _app: DemoApp
+var _app: App
 var _market: bool = false
 var _shelf: CampaignShelf
 var _slip: DetailSlip
-var _screen_busy: Callable = Callable()
-## The offers, one CounterPanel each, for the counter row.
-var _offers: HBoxContainer = HBoxContainer.new()
+var _screen_busy: Callable
 var _flier: CampaignLeaflet = CampaignLeaflet.new()
 var _busy: bool = false
 
 
-func setup(app: DemoApp, market: bool, screen_busy: Callable, slip: DetailSlip) -> void:
-	_app = app
-	_market = market
-	_shelf = app.controller.campaign_shelf(market)
-	_screen_busy = screen_busy
-	_slip = slip
-	_offers.add_theme_constant_override("separation", 12)
+## Builds the stall for shop: the shelf's offers and a compact tray, wired to the shop's controller.
+func setup(shop: StallContext) -> void:
+	_app = shop.app
+	_market = shop.market
+	_shelf = shop.controller.store.campaign_shelf(shop.market)
+	_screen_busy = shop.busy
+	_slip = shop.slip
+	offers.add_theme_constant_override("separation", 12)
 	tray.side_buttons = true
 	tray.compact = true
-	tray.setup(app.controller)
+	tray.in_room = true
+	_flier.in_room = true
+	RoomKit.on_scrap(tray.head_label)
+	tray.setup(shop.controller)
 	tray.changed.connect(_show_prompt)
 	tray.used.connect(_on_used)
 	_flier.top_level = true
-	_flier.z_index = 2
+	_flier.z_index = ScreenKit.LAYER_OVER
 	_flier.visible = false
 	_flier.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tray.add_child(_flier)
 
 
-## The counter row's Campaign offers.
-func offers() -> HBoxContainer:
-	return _offers
-
-
+## True while a bought leaflet is flying to the tray, so nothing else is bought or used.
 func is_busy() -> bool:
 	return _busy
 
 
 ## Rebuilds the offer and the tray from the counter.
 func show_offer() -> void:
-	for child: Node in _offers.get_children():
-		_offers.remove_child(child)
-		child.queue_free()
+	ScreenKit.clear(offers)
 	var stock: Array[String] = _shelf.stock()
 	for slot: int in stock.size():
-		_offers.add_child(_offer(slot, stock[slot]))
+		offers.add_child(_offer(slot, stock[slot]))
 	tray.enabled = not _busy
 	tray.refresh()
 	_show_prompt()
@@ -69,9 +70,9 @@ func show_offer() -> void:
 
 ## The offer's panel in slot, or null.
 func panel(slot: int) -> CounterPanel:
-	if slot < 0 or slot >= _offers.get_child_count():
+	if slot < 0 or slot >= offers.get_child_count():
 		return null
-	return _offers.get_child(slot) as CounterPanel
+	return offers.get_child(slot) as CounterPanel
 
 
 func _offer(slot: int, campaign_id: String) -> CounterPanel:
@@ -80,17 +81,21 @@ func _offer(slot: int, campaign_id: String) -> CounterPanel:
 		made.sold(CounterPanel.Look.LEAFLET, tr("store.sold"))
 		return made
 	var controller: RunController = _app.controller
-	var private: bool = controller.is_private_campaign(campaign_id)
+	var private: bool = controller.items.is_private_campaign(campaign_id)
 	made.set_private(private)
 	made.offer(
 		CounterPanel.Look.LEAFLET,
 		tr("campaign.eyebrow.private" if private else "campaign.eyebrow.collective"),
 		campaign_id,
-		controller.campaign_name(campaign_id),
-		controller.campaign_text(campaign_id),
+		controller.texts.campaign_name(campaign_id),
+		controller.texts.campaign_text(campaign_id),
 		tr("store.buy").format({"price": _shelf.price(slot)})
 	)
-	made.buy.disabled = not _shelf.can_buy(slot)
+	var coupons: int = controller.run.coupons()
+	var why: BuyTicket.Why = BuyTicket.Why.FULL
+	if _shelf.is_sold_back(slot):
+		why = BuyTicket.Why.SOLD_BACK
+	BuyTicket.dress(made.buy, _shelf.can_buy(slot), _shelf.price(slot), coupons, why)
 	if _shelf.is_full():
 		made.rule += "\n\n" + tr("campaign.full")
 	made.buy.pressed.connect(_buy.bind(slot, made))
@@ -106,9 +111,9 @@ func _describe(described: CounterPanel) -> void:
 
 ## Buys the offer and flies its leaflet into the tray's next place.
 func _buy(slot: int, offered: CounterPanel) -> void:
-	if _busy or (_screen_busy.is_valid() and _screen_busy.call()):
+	if _busy or _screen_busy.call():
 		return
-	var held: int = _app.controller.held_campaigns().size()
+	var held: int = _app.controller.items.held_campaigns().size()
 	var from: Vector2 = offered.global_position
 	var shown: String = offered.shown_name()
 	var private: bool = offered.is_private()
@@ -153,7 +158,7 @@ func _on_used(_slot: int, _campaign_id: String) -> void:
 	spent.emit()
 	show_offer()
 	if _app.controller.awaiting() == RunController.AWAIT_RUN_OVER:
-		_app.show_screen("set_summary", true)
+		_app.show_screen(ScreenId.SET_SUMMARY, true)
 
 
 ## While a leaflet is armed, the slip says what Use will do, over the tray.
@@ -162,5 +167,5 @@ func _show_prompt() -> void:
 	if asked.is_empty():
 		_slip.hide_for(tray)
 		return
-	var held: String = _app.controller.held_campaigns()[tray.armed_slot()]
-	_slip.show_for(tray, _app.controller.campaign_name(held), asked)
+	var held: String = _app.controller.items.held_campaigns()[tray.armed_slot()]
+	_slip.show_for(tray, _app.controller.texts.campaign_name(held), asked)

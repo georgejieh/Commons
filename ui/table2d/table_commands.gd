@@ -6,9 +6,12 @@ extends RefCounted
 ## asks the gate first; during the arrival only the step's own action passes, and a
 ## refused press does nothing (ADR 0026).
 
-## What the prompt line says in place of the hand's reading, such as an armed Campaign's
-## ask, or "" to leave the reading.
-var prompt: Callable = Callable()
+## What the prompt line says in place of the hand's reading while sitting out, or "" to
+## leave the reading. Asked first, before campaign_prompt; unset, it says nothing.
+var sit_out_prompt: Callable = Callable()
+## What the prompt line says in place of the hand's reading for an armed Campaign or the
+## opening, or "" to leave the reading. Asked after sit_out_prompt; unset, it says nothing.
+var campaign_prompt: Callable = Callable()
 ## Asked with an action's name and detail before it is sent; false refuses it. Unset, all
 ## pass.
 var gate: Callable = Callable()
@@ -30,6 +33,8 @@ var _names: Dictionary[int, String] = {}
 var _picking: Array[int] = []
 
 
+## Wires the action bar, the need panel, the hand and the event queue to the run controller, and
+## keeps the bar's reading and buttons in step.
 func setup(
 	controller: RunController,
 	hand: HandModel,
@@ -51,7 +56,7 @@ func setup(
 	actions.hint.pressed.connect(_on_hint)
 	actions.sort.pressed.connect(_toggle_sort)
 	actions.rules.pressed.connect(_on_rules)
-	actions.call.pressed.connect(_on_bid.bind(true))
+	actions.call_landlord.pressed.connect(_on_bid.bind(true))
 	actions.decline.pressed.connect(_on_bid.bind(false))
 	need_panel.declared.connect(_on_need)
 	_show_sort()
@@ -71,13 +76,14 @@ func refresh() -> void:
 	if was_off and not _actions.play.disabled:
 		UiMotion.pulse(_actions.play)
 	_actions.pass_turn.disabled = not (my_turn and _hand.can_pass())
-	var asked: String = prompt.call() if prompt.is_valid() else ""
+	var asked: String = sit_out_prompt.call() if sit_out_prompt.is_valid() else ""
+	if asked.is_empty() and campaign_prompt.is_valid():
+		asked = campaign_prompt.call()
 	if not asked.is_empty():
 		# The selection is the Campaign's while one is armed, so it is not played.
 		_actions.play.disabled = true
 		_actions.pass_turn.disabled = true
-		_actions.reading.text = asked
-		_actions.reading.tooltip_text = Keywords.tip(asked)
+		_actions.say(asked, Keywords.tip(asked))
 		return
 	if _controller.awaiting() == RunController.AWAIT_BID:
 		_show_bid()
@@ -90,6 +96,9 @@ func refresh() -> void:
 			. format(
 				{
 					"type": text,
+					# The hand type on a line of its own, then its sum, whose result never
+					# drops alone onto a further line (the string joins it to Zeal).
+					"break": "\n",
 					"grain": Strings.score(preview.grain),
 					"rate": Strings.factor(preview.rate),
 					"zeal": Strings.factor(preview.zeal),
@@ -103,22 +112,20 @@ func refresh() -> void:
 		)
 		if percent != ScoreTally.WHOLE:
 			text += " " + tr("hand.scaled").format({"percent": percent})
-	_actions.reading.text = text
-	_actions.reading.tooltip_text = Keywords.tip(text)
+	_actions.say(text, Keywords.tip(text))
 
 
 ## Calling is free and opens the seat; a grab takes it from whoever called.
 func _show_bid() -> void:
-	var holder: int = _controller.bid_holder()
+	var holder: int = _controller.table.bid_holder()
 	var grabbing: bool = holder != Seats.NONE
-	_actions.call.text = tr("action.grab" if grabbing else "action.call")
+	_actions.call_landlord.text = tr("action.grab" if grabbing else "action.call")
+	var prompt: String = tr("table.bid_prompt")
 	if grabbing:
 		var who: String = _names.get(holder, "")
-		var cost: int = _controller.grab_cost()
-		_actions.reading.text = tr("table.grab_prompt").format({"name": who, "cost": cost})
-	else:
-		_actions.reading.text = tr("table.bid_prompt")
-	_actions.reading.tooltip_text = tr("table.bid_tip")
+		var cost: int = _controller.figures.grab_cost()
+		prompt = tr("table.grab_prompt").format({"name": who, "cost": cost})
+	_actions.say(prompt, tr("table.bid_tip"))
 
 
 ## Every command fills the event queue, so the buttons go off until it drains. Cards
@@ -130,10 +137,10 @@ func _on_play() -> void:
 		return
 	var reading: Pattern = _hand.hint_reading()
 	if reading == null and picker != null:
-		var readings: Array[Pattern] = _controller.readings_for(ids)
+		var readings: Array[Pattern] = _controller.table.readings_for(ids)
 		if readings.size() > 1:
 			_picking = ids
-			picker.open(readings)
+			picker.open(readings, _hand_view.selection_rect())
 			return
 	_send_play(ids, reading)
 
@@ -163,10 +170,9 @@ func _set_picker(value: ReadingPicker) -> void:
 func _on_pass() -> void:
 	if not _allowed("pass"):
 		return
-	var refusal: String = _controller.pass_refusal()
+	var refusal: String = _controller.table.pass_refusal()
 	if not refusal.is_empty():
-		_actions.reading.text = tr(refusal)
-		_actions.reading.tooltip_text = tr(refusal)
+		_actions.say(tr(refusal), tr(refusal))
 		UiMotion.stamp(_actions.pass_turn)
 		return
 	_controller.pass_turn()
@@ -199,6 +205,12 @@ func _toggle_sort() -> void:
 	_show_sort()
 
 
+## Sets the hand's sort, as when the table is built again at a new text size.
+func set_sort(mode: HandView.Sort) -> void:
+	_hand_view.set_sort(mode)
+	_show_sort()
+
+
 func _show_sort() -> void:
 	var mode: String = tr(HandView.SORT_KEYS[_hand_view.sort_mode])
 	_actions.sort.text = tr("action.sort_by").format({"mode": mode})
@@ -207,12 +219,14 @@ func _show_sort() -> void:
 
 ## Selects the play a Medium villager would make, as its reading, and lights it.
 func _on_hint() -> void:
-	if _controller.awaiting() != RunController.AWAIT_PLAY or not _allowed("hint"):
+	if _controller.awaiting() != RunController.AWAIT_PLAY or not HintSetting.shown():
+		return
+	if not _allowed("hint"):
 		return
 	var ids: Array[int] = _hand.take_hint()
 	_hand_view.show_hint(ids)
 	if ids.is_empty():
-		_actions.reading.text = tr("hand.hint.pass")
+		_actions.say(tr("hand.hint.pass"), _actions.reading.tooltip_text)
 
 
 func _on_rules() -> void:

@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Card-count announcements fire exactly once per threshold crossing (P3B.8): a play
+## Card-count announcements fire exactly once per threshold crossing: a play
 ## that leaves a seat at 2 or 1 cards announces it once, the same count never announces
 ## twice in a round, and no other play announces anything.
 
@@ -17,8 +17,7 @@ func test_every_crossing_announces_once_over_random_games() -> void:
 	var crossings: int = 0
 	for game: int in GAMES:
 		var cards: Array[CardInstance] = []
-		for deck_id: int in Deck.generate():
-			cards.append(CardInstance.from_deck_id(deck_id))
+		cards.append_array(Deck.new().cards())
 		var round_state: RoundState = RoundState.new(
 			Dealer.deal(cards, stream), game % Seats.COUNT, SeatRules.uniform(_rules, _map)
 		)
@@ -37,20 +36,20 @@ func _play_and_check(
 	while not round_state.is_over() and actions < MAX_ACTIONS:
 		actions += 1
 		var seat: int = round_state.seat_to_act()
-		var before: int = round_state.remaining()[seat]
+		var was: int = round_state.remaining()[seat]
 		var event_count: int = round_state.events().size()
 		round_state.apply(_random_action(round_state, stream))
-		var after: int = round_state.remaining()[seat]
-		var expected: bool = after != before and _rules.announces_at(after)
+		var now: int = round_state.remaining()[seat]
+		var expected: bool = now != was and _rules.announces_at(now)
 		var calls: Array[int] = _announcements(round_state, event_count)
 		if expected:
 			crossings += 1
-			var key: String = "%d:%d" % [seat, after]
-			if calls != [after] or announced.has(key):
-				problems.append("seat %d at %d announced %s" % [seat, after, calls])
+			var key: String = "%d:%d" % [seat, now]
+			if calls != [now] or announced.has(key):
+				problems.append("seat %d at %d announced %s" % [seat, now, calls])
 			announced[key] = true
 		elif not calls.is_empty():
-			problems.append("seat %d at %d announced %s unasked" % [seat, after, calls])
+			problems.append("seat %d at %d announced %s unasked" % [seat, now, calls])
 	return crossings
 
 

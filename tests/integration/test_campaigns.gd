@@ -66,11 +66,11 @@ func _events_of(loop: RunLoop, type: RunEvent.Type) -> Array[RunEvent]:
 
 ## A refused use leaves the state and the record as they were.
 func _refused(loop: RunLoop, slot: int, ids: Array[int], reason: CampaignEffect.Reason) -> void:
-	var before: Dictionary = loop.state.to_dict()
+	var was: Dictionary = loop.state.to_dict()
 	var commands: int = loop.record.commands.size()
 	assert_int(loop.campaign_reason(slot, ids)).is_equal(reason)
 	assert_int(loop.player_campaign(slot, ids)).is_not_equal(RunLoop.Reason.OK)
-	assert_dict(loop.state.to_dict()).is_equal(before)
+	assert_dict(loop.state.to_dict()).is_equal(was)
 	assert_int(loop.record.commands.size()).is_equal(commands)
 
 
@@ -282,8 +282,7 @@ func test_grain_loan_pays_coupons_for_famine_at_the_table_and_in_the_shop() -> v
 	assert_str(meter[-1].text).is_equal(RunMeters.FAMINE)
 	assert_int(_events_of(loop, RunEvent.Type.COUPONS_GAINED)[0].value).is_equal(5)
 	RunScript.new().play_until_set_over(loop)
-	while loop.awaiting() != RunLoop.Awaiting.SET_OVER:
-		assert_bool(RunScript.new().act(loop)).is_true()
+	RunScript.new().play_to(self, loop, RunLoop.Awaiting.SET_OVER)
 	assert_int(loop.open_shop()).is_equal(RunLoop.Reason.OK)
 	coupons = loop.state.coupons
 	assert_int(loop.player_campaign(0, none)).is_equal(RunLoop.Reason.OK)
@@ -295,14 +294,14 @@ func test_a_grain_loan_that_starves_the_village_ends_the_run() -> void:
 	var loop: RunLoop = _find(["grain_loan"], _my_turn)
 	RunScript.new().play_until_set_over(loop)
 	loop.open_shop()
-	loop.state.famine = RunLoop.DEFAULT_METERS.famine.death - 1
+	loop.state.famine = RunDefaults.METERS.famine.death - 1
 	var none: Array[int] = []
 	assert_int(loop.player_campaign(0, none)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.awaiting()).is_equal(RunLoop.Awaiting.RUN_OVER)
 	assert_int(_events_of(loop, RunEvent.Type.RUN_DIED).size()).is_equal(1)
 	# At the table the run dies at the round's end, the next state that may end it.
 	var table: RunLoop = _find(["grain_loan"], _my_turn)
-	table.state.famine = RunLoop.DEFAULT_METERS.famine.death - 1
+	table.state.famine = RunDefaults.METERS.famine.death - 1
 	assert_int(table.player_campaign(0, none)).is_equal(RunLoop.Reason.OK)
 	assert_int(table.awaiting()).is_equal(RunLoop.Awaiting.PLAYER_PLAY)
 	RunScript.new().play_until_set_over(table)
@@ -331,7 +330,7 @@ func test_seizure_notice_takes_the_opponents_highest_for_your_lowest() -> void:
 	for card: CardInstance in loop.player_cards():
 		if card.id() != taken:
 			assert_int(rank_map[card.base_rank()]).is_greater_equal(
-				rank_map[Deck.rank_of(given)] if given < Deck.SIZE else 0
+				rank_map[Deck.new().rank_of(given)] if given < Deck.SIZE else 0
 			)
 
 
@@ -347,16 +346,16 @@ func test_anonymous_letter_makes_the_next_seat_pass_your_play() -> void:
 	var seen: int = loop.events().size()
 	var ids: Array[int] = loop.round_state().action_for(move).card_ids
 	assert_int(loop.player_play(ids)).is_equal(RunLoop.Reason.OK)
-	var after: Array[RunEvent] = loop.events().slice(seen)
+	var now: Array[RunEvent] = loop.events().slice(seen)
 	var forced: int = -1
-	for index: int in after.size():
-		if after[index].type == RunEvent.Type.PASS_FORCED:
+	for index: int in now.size():
+		if now[index].type == RunEvent.Type.PASS_FORCED:
 			forced = index
-	if loop.round_state() == null or after.any(_ends_round):
+	if loop.round_state() == null or now.any(_ends_round):
 		return
 	assert_int(forced).is_greater_equal(0)
-	assert_int(after[forced].seat).is_equal(1)
-	var next: RoundEvent = after[forced + 1].round_event
+	assert_int(now[forced].seat).is_equal(1)
+	var next: RoundEvent = now[forced + 1].round_event
 	assert_int(next.type).is_equal(RoundEvent.Type.PASSED)
 	assert_int(next.seat).is_equal(1)
 

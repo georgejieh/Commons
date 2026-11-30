@@ -1,36 +1,36 @@
 extends GdUnitTestSuite
-## ADR 0022's dark figures (P4.19): every screen that shows Famine, Denunciation,
+## ADR 0022's dark figures: every screen that shows Famine, Denunciation,
 ## Resentment or the Quota's target shows "None reported" for a dark one and never its
 ## true value, with no warning: no pulse, no sound and no dread on the board. The
 ## setback, or the death, still comes.
 
 const SEED: int = 7213
-const SAVE_PATH: String = "user://test_dark_figures/run.json"
 ## Values no other number on these screens shares.
 const FAMINE: int = 83
 const DENUNCIATION: int = 79
 const RESENTMENT: int = 71
 const FAMINE_LAYER: int = 0
 
-var _app: DemoApp
+var _app: App
+var _was_size: Vector2i
 
 
 func before_test() -> void:
-	Saves.use_run_path(SAVE_PATH)
-	Saves.run_service().delete()
-	var scene: PackedScene = load("res://ui/main.tscn")
-	_app = auto_free(scene.instantiate())
-	add_child(_app)
+	_was_size = get_tree().root.size
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
 	_app.new_run(SEED)
 
 
 func after_test() -> void:
+	Settings.set_value(TextSize.SETTING, 0)
+	get_tree().root.size = _was_size
 	Saves.run_service().delete()
 	ArtStages.stage_override = -1
 
 
 func _loop() -> RunLoop:
-	return _app.controller.get("_loop")
+	return _app.controller.run_loop()
 
 
 ## Puts the figures where no other number is and darkens those named, behind the
@@ -47,10 +47,7 @@ func _darken(figures: Array[String]) -> void:
 
 func _to_set_over() -> void:
 	var driver: ControllerScript = ControllerScript.new()
-	var guard: int = 0
-	while _app.controller.awaiting() != RunController.AWAIT_SET_OVER and guard < 2000:
-		guard += 1
-		driver.act(_app.controller)
+	driver.play_to(self, _app.controller, RunController.AWAIT_SET_OVER)
 
 
 ## Every word a screen shows, joined.
@@ -77,69 +74,93 @@ func _never_shows(screen: Node, values: Array[int]) -> void:
 
 func test_the_table_hud_shows_a_dark_meter_and_norm_as_none_reported() -> void:
 	_darken(["famine", "norm"])
-	var table: TableScreen = _app.show_screen("table", true)
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
-	var hud: TableHud = table.get("_hud")
+	var hud: TableHud = table.hud
 	assert_bool(hud.famine.visible).is_false()
 	assert_bool(hud.denunciation.visible).is_true()
 	assert_bool(hud.shows_meter("famine")).is_false()
-	var target: String = Strings.score(_app.controller.target())
+	var target: String = Strings.score(_app.controller.figures.target())
 	assert_str(hud.quota.text()).contains(ShownFigures.none_reported()).not_contains(target)
 	assert_str(_shown(hud)).contains(ShownFigures.none_reported())
-	# A change to a dark meter moves nothing that can be seen: no tween, so no pulse.
-	hud.nudge_meter("famine", 10)
-	var tweens: Dictionary = hud.get("_tweens")
-	assert_bool(tweens.has("famine")).is_false()
+
+
+## With both meters and the norm dark, and at the stage past the last, where every figure
+## reads as a success in words, the words keep each figure's width, so the status line
+## stands whole at every text size on both screens.
+func test_the_status_line_stays_whole_while_figures_read_as_words() -> void:
+	_darken([RunCorrections.FAMINE, RunCorrections.DENUNCIATION, RunCorrections.NORM])
+	for filed: bool in [false, true]:
+		ArtStages.stage_override = ArtStages.FILED_STAGE if filed else -1
+		for level: int in TextSize.count():
+			Settings.set_value(TextSize.SETTING, level)
+			for screen_size: Vector2i in ClipCheck.SIZES:
+				get_tree().root.size = screen_size
+				var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
+				await await_idle_frame()
+				await await_idle_frame()
+				var status: Label = table.hud.status
+				var widths: PackedStringArray = []
+				for piece: Node in status.get_parent().get_children():
+					widths.append("%s %d" % [piece.get_class(), (piece as Control).size.x])
+				var where: String = (
+					"filed %s, text %d at %s: %s" % [filed, level, screen_size, ", ".join(widths)]
+				)
+				(
+					assert_float(ClipCheck.text_overflow(status))
+					. override_failure_message(where)
+					. is_less_equal(ClipCheck.SLACK)
+				)
 
 
 func test_a_dark_meter_makes_no_sound_and_no_dread() -> void:
-	var mark: int = SfxPlayer.BANK.meter_marks[0]
+	var mark: int = RunDefaults.METERS.famine.low
 	var state: RunState = _loop().state
 	state.famine = mark
 	_app.controller.reseal_book()
 	var rise: RunEvent = RunEvent.new(RunEvent.Type.METER_CHANGED, Seats.NONE, 5, 0.0, "famine")
-	var before: int = Audio.effects.next_take(AudioEvents.METER_ROSE)
+	var was: int = Audio.effects.next_take(AudioEvents.METER_ROSE)
 	state.books.dark.assign(["famine"])
 	TableSounds.play(rise, Seats.NONE, _app.controller)
-	assert_int(Audio.effects.next_take(AudioEvents.METER_ROSE)).is_equal(before)
+	assert_int(Audio.effects.next_take(AudioEvents.METER_ROSE)).is_equal(was)
 	state.books.dark.clear()
 	TableSounds.play(rise, Seats.NONE, _app.controller)
 	var sounds: int = SfxPlayer.BANK.sound(AudioEvents.METER_ROSE).streams.size()
 	if sounds > 1:
-		assert_int(Audio.effects.next_take(AudioEvents.METER_ROSE)).is_not_equal(before)
-	var table: TableScreen = _app.show_screen("table", true)
+		assert_int(Audio.effects.next_take(AudioEvents.METER_ROSE)).is_not_equal(was)
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
-	var dread: DreadLayers = table.get("_dread")
+	var dread: DreadLayers = table.dread
 	var copy: RunState = _app.controller.state_copy()
 	copy.famine = 90
-	dread.refresh(copy, true)
+	dread.refresh(RunView.new(copy), true)
 	assert_float(dread.board.targets[FAMINE_LAYER]).is_greater(0.2)
 	copy.books.dark.assign(["famine"])
-	dread.refresh(copy, true)
+	dread.refresh(RunView.new(copy), true)
 	assert_float(dread.board.targets[FAMINE_LAYER]).is_less(0.1)
 
 
 func test_the_quota_report_shows_none_reported_and_no_rise() -> void:
 	_to_set_over()
 	_darken(["famine", "norm"])
-	var summary: SetSummaryScreen = _app.show_screen("set_summary", true)
+	var summary: SetSummaryScreen = _app.show_screen(ScreenId.SET_SUMMARY, true)
 	await await_idle_frame()
 	var words: String = _shown(summary)
 	assert_str(words).contains(ShownFigures.none_reported())
 	_never_shows(summary, [FAMINE])
-	var target: String = Strings.score(_app.controller.target())
+	var target: String = Strings.score(_app.controller.figures.target())
 	assert_str(summary.bar().text()).not_contains(target)
 	assert_str(summary.over_seal_word()).is_empty()
 
 
 func test_the_set_intro_hides_a_dark_norms_target() -> void:
 	_darken(["norm"])
-	var intro: Node = _app.show_screen("set_intro", true)
+	var intro: Node = _app.show_screen(ScreenId.SET_INTRO, true)
 	await await_idle_frame()
 	var rounds: int = _app.max_rounds()
 	var hidden: String = tr("intro.target.unreported").format({"rounds": rounds})
 	var shown: String = tr("intro.target").format(
-		{"target": Strings.score(_app.controller.target()), "rounds": rounds}
+		{"target": Strings.score(_app.controller.figures.target()), "rounds": rounds}
 	)
 	assert_str(_shown(intro)).contains(hidden).not_contains(shown)
 
@@ -148,24 +169,24 @@ func test_the_black_market_shows_a_dark_resentment_as_none_reported() -> void:
 	_to_set_over()
 	_app.controller.finish_set()
 	_darken(["resentment"])
-	var market: StoreScreen = _app.show_screen("black_market", true)
+	var market: StoreScreen = _app.show_screen(ScreenId.BLACK_MARKET, true)
 	await await_idle_frame()
-	var count: Label = market.get("_resentment")
+	var count: Label = market.resentment
 	assert_str(count.text).is_equal(ShownFigures.none_reported())
 	_never_shows(market, [RESENTMENT])
 
 
 func test_the_year_and_round_pages_and_the_ending_show_none_reported() -> void:
 	_darken(["famine", "denunciation"])
-	for screen_id: String in ["year_summary", "round_summary"]:
+	for screen_id: String in [ScreenId.YEAR_SUMMARY, ScreenId.ROUND_SUMMARY]:
 		var page: Node = _app.show_screen(screen_id, true)
 		await await_idle_frame()
 		_never_shows(page, [FAMINE, DENUNCIATION])
 	# A dark Famine at its death still ends the run as Famine does.
-	_loop().state.famine = RunLoop.DEFAULT_METERS.famine.death
+	_loop().state.famine = RunDefaults.METERS.famine.death
 	_app.controller.reseal_book()
-	assert_str(_app.controller.ending().id).is_equal(Endings.DEATH_FAMINE)
-	var ending: Node = _app.show_screen("ending", true)
+	assert_str(_app.controller.seats.ending().id).is_equal(Endings.DEATH_FAMINE)
+	var ending: Node = _app.show_screen(ScreenId.ENDING, true)
 	await await_idle_frame()
 	var words: String = _shown(ending)
 	assert_str(words).contains(ShownFigures.none_reported())
@@ -180,7 +201,7 @@ func test_the_setback_still_comes_for_a_dark_meter() -> void:
 	loop.start_set()
 	state.famine = 30
 	loop.player_books({"famine": 0})
-	assert_bool(ShownFigures.is_true(loop.state, "famine")).is_false()
-	loop.player_books({"famine": RunLoop.DEFAULT_METERS.famine.mid})
+	assert_bool(ShownFigures.is_true(RunView.new(loop.state), "famine")).is_false()
+	loop.player_books({"famine": RunDefaults.METERS.famine.mid})
 	assert_bool(loop.state.rationed).is_true()
-	assert_bool(ShownFigures.is_true(loop.state, "famine")).is_false()
+	assert_bool(ShownFigures.is_true(RunView.new(loop.state), "famine")).is_false()

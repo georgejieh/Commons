@@ -9,16 +9,21 @@ extends Control
 ## A play's last card has landed; count is how many cards it had.
 signal landed(count: int)
 
+## The scale a play's cards land at.
 const PLAY_SCALE: float = 0.8
 ## A card view's size at full scale.
 const CARD: Vector2 = Vector2(120, 168)
 ## Space between the left edges of one play's cards: the rank and suit always show.
 const CARD_SPACING: float = 50.0
-## The farthest a play lands from the pile's middle, and the most it and each of its
-## cards turn, in pixels and radians.
+## The farthest a play lands from the pile's middle, in pixels.
 const SCATTER: Vector2 = Vector2(40, 16)
+## The most a play turns, in radians.
 const PLAY_TILT: float = 0.07
+## The most each card of a play turns on its own, in radians.
 const CARD_TILT: float = 0.02
+## How far a card turned by the most a play and its card turn reaches past its own box,
+## so a long play, scattered and turned, still lies inside the pile's area.
+const LEAN: float = 13.0
 ## Brightness of the plays under the newest.
 const BURIED: float = 0.6
 ## The size a card starts at as it leaves a seat, before it lands at PLAY_SCALE.
@@ -26,12 +31,16 @@ const LAUNCH_SCALE: float = 0.45
 ## How much of the way to the winner a swept card travels before it fades out.
 const SWEEP_REACH: float = 0.55
 ## A thrown card starts turned by up to this much, in radians, and straightens as it
-## lands; a counted card hops this far.
+## lands.
 const THROW_SPIN: float = 0.7
+## How far a counted card hops, in pixels.
 const HOP: float = 14.0
+## How bright a card flashes when its mark or a hook on it changes the score.
+const FLASH: Color = Color(1.45, 1.35, 1.15)
 
 ## The round's wild ranks as the table's events have named them (ADR 0029): a card of one
-## lands with its ribbon on.
+## lands with its ribbon on when the seat that played it holds the rank wild. The ranks are
+## the player's alone (ADR 0039), so a villager's card of one lands plain.
 var wild_ranks: Array[int] = []
 
 var _pool: CardPool
@@ -42,6 +51,8 @@ var _views: Array[CardView] = []
 var _starts: Array[int] = []
 
 
+## Gives the pile the card pool and the node pooled cards return to, and the motion that holds
+## still on a replay.
 func setup(pool: CardPool, pool_parent: Control, motion: TableMotion) -> void:
 	_pool = pool
 	_pool_parent = pool_parent
@@ -50,10 +61,16 @@ func setup(pool: CardPool, pool_parent: Control, motion: TableMotion) -> void:
 
 
 ## Lays a play on top of the pile. from is where it comes from on screen; origins, when
-## given, is where each card starts, as when the player's cards leave the hand. With the
-## play's reading, a wild card standing in names the rank it stands for (ADR 0029).
+## given, is where each card starts, as when the player's cards leave the hand. The cards
+## lie in PlayOrder. With the play's reading, a wild card standing in names the rank it
+## stands for (ADR 0029). wild is false for cards whose seat does not hold the wild ranks,
+## a villager's, which land plain (ADR 0039).
 func show_play(
-	cards: Array[CardInstance], from: Vector2, origins: Array[Vector2] = [], reading: Pattern = null
+	cards: Array[CardInstance],
+	from: Vector2,
+	origins: Array[Vector2] = [],
+	reading: Pattern = null,
+	wild: bool = true
 ) -> void:
 	if cards.is_empty():
 		return
@@ -71,19 +88,23 @@ func show_play(
 		(size - Vector2(span, card_size.y)) / 2.0
 		+ Vector2(_unit(noise, 2) * SCATTER.x, _unit(noise, 3) * SCATTER.y)
 	)
+	corner.x = clampf(corner.x, LEAN, maxf(LEAN, size.x - span - LEAN))
+	# The cards lie as the reading reads them, low to high, whatever order they came in.
+	var lying: Array[int] = PlayOrder.arrange(cards, reading, stands)
 	for order: int in cards.size():
+		var index: int = lying[order]
 		var view: CardView = _pool.acquire()
 		if view == null:
 			return
 		view.reparent(self, false)
-		view.bind(cards[order])
-		_mark_wild(view, cards[order], stands[order] if order < stands.size() else -1)
+		view.bind(cards[index])
+		_mark_wild(view, cards[index], stands[index] if index < stands.size() else -1, wild)
 		view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		view.pivot_offset = Vector2.ZERO
 		var along: float = order * spacing
 		var rest: Vector2 = corner + Vector2(along, along * sin(tilt))
 		var angle: float = tilt + _unit(noise, 10 + order) * CARD_TILT
-		var start: Vector2 = origins[order] if order < origins.size() else from
+		var start: Vector2 = origins[index] if index < origins.size() else from
 		view.rotation = angle + _unit(noise, 30 + order) * THROW_SPIN
 		var flight: Tween = _fly(view, start, rest, angle, order)
 		_views.append(view)
@@ -100,22 +121,27 @@ func show_play(
 func sweep(toward: Vector2) -> void:
 	if _views.is_empty():
 		return
-	if _motion.reduced:
+	if _motion.still:
 		clear()
 		return
-	var seconds: float = _motion.duration(TableMotion.PRESETS.sweep)
+	var seconds: float = _motion.duration(UiMotion.PRESETS.sweep)
 	var last: Tween = null
 	for view: CardView in _views:
 		var target: Vector2 = view.position + (toward - view.global_position) * SWEEP_REACH
 		last = view.tween().set_parallel(true)
-		last.set_trans(TableMotion.PRESETS.sweep_transition as Tween.TransitionType)
-		last.set_ease(TableMotion.PRESETS.sweep_ease as Tween.EaseType)
+		# The presets are a preloaded constant, so the engine reads these fields as plain
+		# numbers, loses their enum type and finds no member for them.
+		@warning_ignore_start("int_as_enum_without_cast", "int_as_enum_without_match")
+		last.set_trans(UiMotion.PRESETS.sweep_transition)
+		last.set_ease(UiMotion.PRESETS.sweep_ease)
+		@warning_ignore_restore("int_as_enum_without_cast", "int_as_enum_without_match")
 		last.tween_property(view, "position", target, seconds)
 		last.tween_property(view, "scale", Vector2.ONE * LAUNCH_SCALE, seconds)
 		last.tween_property(view, "modulate:a", 0.0, seconds)
 	last.chain().tween_callback(clear)
 
 
+## Returns every card to the pool at once and forgets the plays.
 func clear() -> void:
 	for view: CardView in _views:
 		view.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -125,10 +151,12 @@ func clear() -> void:
 	_starts.clear()
 
 
+## How many cards lie on the pile, for tests.
 func card_count() -> int:
 	return _views.size()
 
 
+## How many plays lie on the pile, for tests and the walks.
 func play_count() -> int:
 	return _starts.size()
 
@@ -154,7 +182,7 @@ func top_views() -> Array[CardView]:
 ## Moves a card from start, a point on screen, to rest on the pile, growing from launch
 ## size, a beat after the card before it. Under reduced motion it lands at once.
 func _fly(view: CardView, start: Vector2, rest: Vector2, angle: float, order: int) -> Tween:
-	if _motion.reduced:
+	if _motion.still:
 		view.position = rest
 		view.rotation = angle
 		view.scale = Vector2.ONE * PLAY_SCALE
@@ -164,35 +192,76 @@ func _fly(view: CardView, start: Vector2, rest: Vector2, angle: float, order: in
 	view.scale = Vector2.ONE * LAUNCH_SCALE
 	var tween: Tween = view.tween().set_parallel(true)
 	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	var seconds: float = _motion.duration(TableMotion.PRESETS.fly_time)
-	var delay: float = order * TableMotion.PRESETS.deal_stagger * 0.5
+	var seconds: float = _motion.duration(UiMotion.PRESETS.fly_time)
+	var delay: float = order * UiMotion.PRESETS.deal_stagger * 0.5
 	tween.tween_property(view, "position", rest, seconds).set_delay(delay)
 	tween.tween_property(view, "rotation", angle, seconds).set_delay(delay)
 	tween.tween_property(view, "scale", Vector2.ONE * PLAY_SCALE, seconds).set_delay(delay)
 	return tween
 
 
-## Hops each card of the top play in turn, over seconds in all, as its Grain is counted.
-func pulse_top(seconds: float) -> void:
-	var top: Array[CardView] = top_views()
-	if _motion.reduced or top.is_empty() or seconds <= 0.0:
-		return
-	var each: float = seconds / top.size()
-	for order: int in top.size():
-		var view: CardView = top[order]
-		var rest: float = view.position.y
-		var hop: Tween = view.tween()
-		hop.tween_interval(order * each)
-		hop.tween_property(view, "position:y", rest - HOP, each * 0.4)
-		hop.tween_property(view, "position:y", rest, each * 0.6)
+## How far below the pile's top any laid card can reach, in pixels: the lowest a play
+## lands, scattered, at its most turned and at its longest, with its cards turned too. A
+## card only ever hops up from there, so nothing laid on the pile is lower.
+func reach_below() -> float:
+	var card_size: Vector2 = CARD * PLAY_SCALE
+	var along: float = maxf(0.0, size.x - card_size.x - 2.0 * LEAN)
+	return (size.y + card_size.y) / 2.0 + SCATTER.y + along * sin(PLAY_TILT) + LEAN
+
+
+## Hops a card of the top play over seconds as its Grain is counted.
+func tick_card(card_id: int, seconds: float) -> void:
+	var view: CardView = _view_of(card_id)
+	if view != null and not _motion.still and seconds > 0.0:
+		_hop(view, seconds)
+
+
+## A card's mark or a hook on it changed the score: the card flashes bright and hops,
+## unless motion is reduced. Returns where it lies on screen, or an empty box when it is
+## not on the pile.
+func flash_card(card_id: int, seconds: float) -> Rect2:
+	var view: CardView = _view_of(card_id)
+	if view == null:
+		return Rect2()
+	if not _motion.still and seconds > 0.0:
+		var rest: Color = view.modulate
+		var flash: Tween = view.tween()
+		flash.tween_property(
+			view, "modulate", Color(FLASH.r, FLASH.g, FLASH.b, rest.a), seconds * 0.3
+		)
+		flash.tween_property(view, "modulate", rest, seconds * 0.7)
+		_hop(view, seconds)
+	return view.get_global_transform() * Rect2(Vector2.ZERO, view.size)
+
+
+## Every laid card's box on screen as it is drawn, turned and scaled, for tests.
+func drawn_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for view: CardView in _views:
+		rects.append(view.get_global_transform() * Rect2(Vector2.ZERO, view.size))
+	return rects
+
+
+func _hop(view: CardView, seconds: float) -> void:
+	var rest: float = view.position.y
+	var hop: Tween = view.tween()
+	hop.tween_property(view, "position:y", rest - HOP, seconds * 0.4)
+	hop.tween_property(view, "position:y", rest, seconds * 0.6)
+
+
+## The view of a card on the pile, the top play first, or null.
+func _view_of(card_id: int) -> CardView:
+	for index: int in range(_views.size() - 1, -1, -1):
+		if _views[index].card_id == card_id:
+			return _views[index]
+	return null
 
 
 ## A wild card lands with its ribbon, and one standing in names its rank beside its own.
-func _mark_wild(view: CardView, card: CardInstance, stands_for: int) -> void:
-	view.set_wild(wild_ranks.has(card.base_rank()))
+func _mark_wild(view: CardView, card: CardInstance, stands_for: int, wild: bool) -> void:
+	view.set_wild(wild and wild_ranks.has(card.base_rank()))
 	if stands_for >= 0 and stands_for != card.base_rank():
-		var rank: String = tr(CardView.RANK_KEYS[stands_for])
-		view.set_rank_note(tr("card.rank_as").format({"rank": rank}))
+		view.set_rank_as(stands_for)
 
 
 ## Dims every play already on the pile.
@@ -205,7 +274,7 @@ func _bury() -> void:
 func _spacing(count: int) -> float:
 	if count < 2:
 		return CARD_SPACING
-	var room: float = size.x - CARD.x * PLAY_SCALE
+	var room: float = size.x - CARD.x * PLAY_SCALE - 2.0 * LEAN
 	return minf(CARD_SPACING, room / (count - 1))
 
 

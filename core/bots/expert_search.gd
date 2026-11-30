@@ -6,18 +6,15 @@ extends RefCounted
 ## Only Expert searches. A pure job, so a runner may spread it over threads.
 
 
-static func applies(config: BotConfig) -> bool:
-	return config.searches()
-
-
 ## Runs a job's samples in turn until the deadline, then decides on those it finished.
 static func run(job: BotSearchJob, budget: BotBudget) -> BotPlay:
 	if not job.is_ready():
 		return job.fallback
+	var no_stop: BotBudget = BotBudget.unlimited()
 	for sample: int in job.sample_count():
 		if budget.is_expired():
 			break
-		job.run_sample(sample)
+		job.run_sample(sample, no_stop)
 	return job.best()
 
 
@@ -31,20 +28,23 @@ static func top_candidates(
 	if position.view.public.current_play != null:
 		moves = FollowPolicy.open_moves(position, legal)
 		_add_new(top, Pattern.pass_play())
-	var spite: float = FollowPolicy.spite(position)
-	var scored: Array[Array] = []
-	for move: Pattern in moves:
-		scored.append([position.scorer.score_play(move) + spite, move])
-	scored.sort_custom(_scores_higher)
-	for entry: Array in scored:
+	var scorer: CandidateScorer = position.scorer
+	var ranked: Array[Pattern] = moves.duplicate()
+	ranked.sort_custom(
+		func(a: Pattern, b: Pattern) -> bool: return scorer.score_play(a) > scorer.score_play(b)
+	)
+	for move: Pattern in ranked:
 		if top.size() >= position.config.search_candidates():
 			break
-		_add_new(top, entry[1])
+		_add_new(top, move)
 	return top
 
 
-## Returns 1 if the seat's side wins this move on this deal.
-static func roll(position: BotPosition, hands: Array[PackedByteArray], move: Pattern) -> int:
+## Returns 1 if the seat's side wins this move on this deal. Once stop expires the
+## rollout ends early and the result means nothing.
+static func roll(
+	position: BotPosition, hands: Array[PackedByteArray], move: Pattern, stop: BotBudget
+) -> int:
 	var copies: Array[PackedByteArray] = []
 	for hand: PackedByteArray in hands:
 		copies.append(hand.duplicate())
@@ -57,10 +57,11 @@ static func roll(position: BotPosition, hands: Array[PackedByteArray], move: Pat
 		position.trick_owner(),
 		position.passes_on_table(),
 		position.table,
-		position.config.rollout_config()
+		position.config.rollout_config(),
+		view.deck_counts
 	)
 	rollout.step(move)
-	var winner: int = rollout.play_out(position.config.weights.search_step_limit)
+	var winner: int = rollout.play_out(position.config.weights.search_step_limit, stop)
 	var landlord_won: bool = winner == view.public.landlord
 	return 1 if winner != Seats.NONE and landlord_won == position.is_landlord() else 0
 
@@ -144,7 +145,3 @@ static func _add_new(moves: Array[Pattern], move: Pattern) -> void:
 		if other.equals(move):
 			return
 	moves.append(move)
-
-
-static func _scores_higher(first: Array, second: Array) -> bool:
-	return first[0] > second[0]

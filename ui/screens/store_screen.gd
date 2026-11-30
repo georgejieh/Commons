@@ -1,415 +1,396 @@
-# gdlint: disable=max-file-lines
-# Just over 400 lines: the arrival's gate on each way to buy or leave (ADR 0026).
 class_name StoreScreen
 extends Control
-## A shop between Sets (P4.10): Cadres on the counter, bought with coupons, a reroll,
-## and what you already hold, pinned on a board. The same screen is the state store and,
-## with market set, the black market behind it: the room goes dark, prices are higher,
-## the plot can be enlarged, and every purchase adds Resentment, which the screen
-## counts. Every purchase goes through the run controller. A purchase is acted out: the
-## card is sealed, then flies down to its place on your board.
-##
-## The page fits one 1920x1080 screen in four rows inside the header's margins:
-## - the heading, with your coupons, the shop's note and the Reforms in force at its right;
-## - the three Cadre cards, which set the row's height, beside the state store's
-##   Directives or the black market's cards for the plot;
-## - the buttons;
-## - your board (Cadres and held Campaigns), and "On the counter": a Campaign, the state
-##   store's Reform, and an envelope, each a compact paper whose full rules show in one
-##   shared DetailSlip. All text sits on paper. A bought envelope opens over the page.
+## A shop between Sets, built as a room (ADR 0044): Cadres on the back shelf, bought with
+## coupons, a reroll, and what you already hold, pinned on a board. With market set it is
+## the black market behind the state store: the room goes dark, prices are higher, the plot
+## can be enlarged, and every purchase adds Resentment, which the rail counts. Every
+## purchase and every sale of a held Cadre or Campaign (SellDesk, ADR 0040) goes through
+## the run controller. The page fits one 1920x1080 screen in four rows (RoomColumn): the
+## sign, the coupon booklet and the rail (StoreNotes); the Cadres (CadreCounter) beside the
+## Directives or the plot's cards; the shelf's cubbyholes and the door (StoreShelf); and
+## your board beside "On the counter" (StoreCounter), whose papers show their rules in one
+## shared DetailSlip. Each piece is a stall set up with the page's StallContext; a bought
+## envelope opens over the page. The page is left by the door or the curtain (RoomLeaving).
 
 ## Modifier names are long, so they print a step below the title size (the set intro's
 ## debuff card uses it).
 const NAME_SIZE: int = 32
-const SEAL_WIDTH: float = 250.0
-## Seconds the seal sits on a bought card, and the card takes to reach the board.
-const SEAL_HOLD: float = 0.42
-const PIN_TIME: float = 0.3
-const PIN_SCALE: float = 0.3
 ## The black market is the store after dark, sealed in black ink.
 const NIGHT: Color = Color(0.36, 0.34, 0.46)
-const NIGHT_SHADE: Color = Color(0.03, 0.02, 0.09, 0.62)
-## A card on the counter, the same in both shops.
+## The dark laid over the black market's backdrop.
+const NIGHT_SHADE: Color = Color(0.03, 0.02, 0.09, 0.3)
+## A framed Cadre on the shelf, the same in both shops.
 const CARD: Vector2 = Vector2(360, 470)
-const MARKET_INK: Color = Color("1e1a16")
-## The page's rows sit closer than other pages', so four of them fit 1080.
-const ROW_GAP: int = 14
-## Between the heading's pieces, close enough to leave the notes and all six Reforms room.
-const HEADER_GAP: int = 40
-const MAIN_GAP: int = 24
-const SHELF_GAP: int = 20
+## The gap, in pixels, between the Cadres and the side beside them.
+const MAIN_GAP: int = 12
 ## The most room the Cadre board takes; its cards shrink to fit six.
 const BOARD_BOX: Vector2 = Vector2(612, 122)
-const SHEET_PADDING: int = 8
-## The warning's width at the right of the black market's heading.
-const NOTE_WIDTH: float = 640.0
 
 ## True for the black market. Set on the scene.
 @export var market: bool = false
 
-var _app: DemoApp
-var _counter: HBoxContainer = HBoxContainer.new()
-var _coupons: Label = ScreenKit.styled("", CommonsTheme.TITLE)
-var _board: NoticeBoard = NoticeBoard.new()
-var _seal: InkSeal = InkSeal.new()
-## True while a purchase is being acted out: the counter takes no second one.
-var _busy: bool = false
-var _desk: ShopDesk
-## The black market's Resentment count, plot cards and upgrades; the state store has none.
-var _resentment: Label = null
-var _shown_resentment: float = 0.0
-var _goods: MarketGoods = null
-var _upgrades: HBoxContainer = null
-var _reroll: Button = ScreenKit.button("", CommonsTheme.GHOST)
-var _shown_coupons: float = 0.0
-## The state store's Directives; the black market issues none.
-var _directives: DirectiveRow = null
-var _campaign_stall: CampaignStall = CampaignStall.new()
-var _reform_stall: ReformStall = ReformStall.new()
-## Explains what is hovered or focused on the counter, the board and the strip.
-var _slip: DetailSlip = DetailSlip.new()
+## The Cadres on the shelf, with the seal pressed on one bought and the rank it asks.
+var cadres: CadreCounter = CadreCounter.new()
+## The coupons the player holds, on the booklet's cover.
+var coupons: Label = ScreenKit.styled("", CommonsTheme.TITLE)
+## The player's Cadres, pinned on the board on the counter.
+var board: NoticeBoard = NoticeBoard.new()
+## The black market's Resentment count; the state store has none.
+var resentment: Label = null
+## The black market's plot cards and upgrades; the state store has none.
+var goods: MarketGoods = null
+## The back shelf's cubbyholes and the door.
+var shelf: StoreShelf
+## The state store's Directives beside its Cadres; the black market has none.
+var directives: DirectiveRow = null
+## The state store's cards for the communal deck (ADR 0042); the black market has none.
+var deck_goods: DeckGoods = null
+## The Campaign on the counter, and the tray of those held.
+var campaign_stall: CampaignStall = CampaignStall.new()
+## The Reform on the counter, and the rail of those in force.
+var reform_stall: ReformStall = ReformStall.new()
+## Explains what is hovered or focused on the counter, the board and the rail.
+var slip: DetailSlip = DetailSlip.new()
 ## The envelope on the counter, and the envelope opened over the page (ADR 0021).
-var _envelope_stall: EnvelopeStall = EnvelopeStall.new()
-## Asks for a rank before a Cadre that needs one is bought (ADR 0021).
-var _picker: RankPicker = RankPicker.new()
+var envelope_stall: EnvelopeStall = EnvelopeStall.new()
+## Sells back the held Cadres and Campaigns (ADR 0040).
+var sale: SellDesk = SellDesk.new()
+## The whole deck and the plot, with their marks (ADR 0041).
+var deck: DeckSheet = DeckSheet.new()
+## The desk that marks a deck card (ADR 0041), an ink pad on the shelf.
+var desk_stall: DeskStall
 ## The household's true figures, shown only at the stage past the last (ADR 0022).
-var _books: SmallLedger = SmallLedger.new(2)
+var books: SmallLedger = SmallLedger.new(2)
+var _app: App
+## What every stall on the page is set up with.
+var _shop: StallContext
+var _column: RoomColumn = RoomColumn.new()
+var _booklet: CouponBooklet
+var _shown_resentment: float = 0.0
+## True once the page is being left, which happens once.
+var _leaving: bool = false
 ## The page's main blocks by name, for the layout test.
 var _blocks: Dictionary[String, Control] = {}
 
 
-func open(app: DemoApp) -> void:
+## Cancel (Escape, or B on a pad) goes back from the black market, as Back does.
+func _unhandled_input(event: InputEvent) -> void:
+	if market and ScreenKit.take_cancel(self, event):
+		_back()
+
+
+## Builds the page for app's run; call once when the screen is served.
+func open(app: App) -> void:
 	_app = app
-	_slip.quiet = app.arrival.is_running
-	_desk = app.controller.desk(market)
-	var column: VBoxContainer = ScreenKit.page(self, ScreenKit.ART.store)
-	column.add_theme_constant_override("separation", ROW_GAP)
-	if market:
-		# The backdrop is the page's first child, the shade its second: deepened to night.
-		(get_child(0) as Control).modulate = NIGHT
-		(get_child(1) as ColorRect).color = NIGHT_SHADE
-	_campaign_stall.setup(app, market, is_issuing, _slip)
-	_campaign_stall.spent.connect(_on_spent)
-	_reform_stall.setup(app, _slip, is_issuing, not market)
-	_reform_stall.spent.connect(_on_spent)
-	_envelope_stall.setup(app, market, _slip, is_issuing, self)
-	_envelope_stall.spent.connect(_on_spent)
-	_envelope_stall.settled.connect(_on_envelope_settled)
-	_board.setup(app.controller.cadre_slots(), BOARD_BOX)
-	column.add_child(_header_row(app))
-	column.add_child(_main_row(app))
-	var leave: Button = _button_row(column)
-	column.add_child(_bottom_row())
-	var word: String = tr("market.paid" if market else "store.approved")
-	_seal.prepare(word, MARKET_INK if market else ScreenKit.RED, SEAL_WIDTH)
-	add_child(_seal)
-	add_child(_picker)
-	add_child(_slip)
-	_shown_coupons = app.controller.state_copy().coupons
-	_shown_resentment = app.controller.state_copy().resentment
-	_refresh()
-	ScreenKit.reveal(column)
-	leave.grab_focus()
+	slip.quiet = app.arrival.is_running
+	_shop = StallContext.new(app, market, slip, deck, is_issuing)
+	_build_room()
+	_set_up_stalls()
+	_column.add_child(_header_row())
+	_column.add_child(_main_row())
+	_column.add_child(_shelf_row())
+	_column.add_child(_counter_row())
+	add_child(cadres.seal)
+	add_child(cadres.picker)
+	add_child(slip)
+	add_child(deck)
+	deck.setup(app.controller)
+	deck.closed.connect(_on_deck_closed)
+	deck.chosen.connect(_on_chosen)
+	desk_stall.setup(_shop)
+	_shown_resentment = app.controller.run.resentment()
+	refresh()
+	ScreenKit.reveal(_column)
+	ScarceStamp.press_under(cadres.row, UiMotion.PRESETS.scarce_wait)
+	shelf.door.grab_focus()
 	# An envelope left open, as by a save taken while choosing, is shown open again.
-	_envelope_stall.resume()
+	envelope_stall.resume()
 
 
 ## The page's main blocks by name, each a rectangle that must fit the screen without
-## overlapping another: heading, notes, counter, side, buttons, board and shelf.
+## overlapping another: heading, notes, counter, side, buttons, door, board and shelf.
 func blocks() -> Dictionary[String, Control]:
 	return _blocks.duplicate()
 
 
-## The shared slip, for tests.
-func slip() -> DetailSlip:
-	return _slip
-
-
-## What the arrival points at here (ADR 0026): the first Cadre, the door, a plot card.
+## What the arrival points at here (ADR 0026): the first Cadre, the curtain, a plot card.
 func tutorial_target(key: String) -> Control:
 	match key:
 		"buy":
-			return _counter.get_child(0) if _counter.get_child_count() > 0 else null
+			return cadres.first_card()
 		"door":
-			return null if market else _blocks["buttons"].get_child(2)
+			return shelf.curtain
 		"plot_card":
-			return null if _goods == null else _goods.card_button(0)
+			return null if goods == null else goods.card_button(0)
 	return null
 
 
-func _header_row(app: DemoApp) -> Control:
-	var place: String = "market" if market else "store"
-	var heading: Control = ScreenKit.header(tr(place + ".eyebrow"), tr(place + ".title"))
-	var balance: VBoxContainer = VBoxContainer.new()
-	balance.add_child(ScreenKit.eyebrow(tr("store.balance")))
-	_coupons.add_theme_color_override("font_color", ScreenKit.COUPON)
-	_coupons.autowrap_mode = TextServer.AUTOWRAP_OFF
-	balance.add_child(_coupons)
-	balance.add_child(_books)
-	balance.size_flags_vertical = Control.SIZE_SHRINK_END
-	var top: Array[Control] = [heading, balance]
+## What the arrival's slip keeps clear of here: the cubbyholes and the door's notice, so a
+## slip by the plot's card never stands over the way on or the Deck button.
+func tutorial_avoid() -> Array[Rect2]:
+	return [shelf.row.get_global_rect(), shelf.door.notice_on_screen()]
+
+
+## Where the arrival's way on stands here: on the counter, between the board and what is
+## for sale.
+func tutorial_begin(extent: Vector2) -> Vector2:
+	var left: float = _blocks["board"].get_global_rect().end.x
+	var right: float = _blocks["shelf"].get_global_rect().position.x
+	var foot: float = _blocks["board"].get_global_rect().end.y
+	return Vector2((left + right - extent.x) / 2.0, foot - extent.y)
+
+
+## True while any purchase, issue or enactment is being acted out, a rank is asked, or the
+## page is being left.
+func is_issuing() -> bool:
+	var directing: bool = directives != null and directives.is_busy()
+	var stalls: bool = campaign_stall.is_busy() or reform_stall.is_busy()
+	stalls = stalls or envelope_stall.is_busy() or cadres.is_busy()
+	return stalls or directing or deck.is_open() or _leaving
+
+
+## Shows the run as it is now: the coupons, every stall's offers and the board. What had
+## the focus may be made again, so the door takes it when nothing has it.
+func refresh() -> void:
+	var controller: RunController = _app.controller
+	var state: RunView = controller.run
+	_booklet.show_held(state.coupons())
+	cadres.show_stock()
+	shelf.reroll.text = tr("store.reroll").format({"price": _shop.desk.reroll_price()})
+	shelf.reroll.disabled = not _shop.desk.can_reroll()
+	books.show_shop(state)
 	if market:
-		_resentment = ScreenKit.styled("", CommonsTheme.TITLE)
-		top.append(StoreNotes.resentment_box(_resentment))
-	var notes: VBoxContainer = VBoxContainer.new()
-	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notes.alignment = BoxContainer.ALIGNMENT_END
-	notes.add_theme_constant_override("separation", 8)
-	if market:
-		_reform_stall.strip.add_note(StoreNotes.warning(app.controller, NOTE_WIDTH))
+		_shown_resentment = StoreNotes.count_resentment(resentment, _shown_resentment, state)
+		goods.refresh()
 	else:
-		if app.controller.is_rationed():
-			_reform_stall.strip.add_note(StoreNotes.rationing(app.controller))
-		if app.controller.short_supply() > 0:
-			_reform_stall.strip.add_note(StoreNotes.short_supply(app.controller))
-	notes.add_child(_reform_stall.strip)
-	top.append(notes)
-	_blocks["heading"] = heading
-	_blocks["notes"] = notes
-	return ScreenKit.row(top, HEADER_GAP)
+		directives.show_offers()
+		deck_goods.refresh()
+	board.show_cadres(controller)
+	campaign_stall.show_offer()
+	reform_stall.show_offer()
+	envelope_stall.show_offer()
+	desk_stall.show_offer()
+	sale.refresh()
+	if get_viewport().gui_get_focus_owner() == null:
+		shelf.door.grab_focus()
 
 
-func _main_row(app: DemoApp) -> Control:
-	_counter.add_theme_constant_override("separation", 28)
+## The painted room, dark in the black market, and the rows that stand in it.
+func _build_room() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(RoomBackdrop.new(ScreenKit.ART.store, NIGHT if market else Color.WHITE))
+	if market:
+		add_child(ScreenKit.shade(NIGHT_SHADE))
+		_column.modulate = RoomKit.ROOM.night
+	add_child(_column)
+	_column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## The stalls every shop has, each reporting back to the page.
+func _set_up_stalls() -> void:
+	desk_stall = DeskStall.new(market)
+	cadres.setup(_shop, board, self)
+	cadres.paid.connect(_roll_coupons)
+	cadres.settled.connect(_on_cadre_settled)
+	campaign_stall.setup(_shop)
+	campaign_stall.spent.connect(_on_spent)
+	reform_stall.setup(_shop)
+	reform_stall.spent.connect(_on_spent)
+	envelope_stall.setup(_shop, self)
+	envelope_stall.spent.connect(_on_spent)
+	envelope_stall.settled.connect(_on_envelope_settled)
+	board.pinned = true
+	board.setup(_shop.controller.figures.cadre_slots(), BOARD_BOX)
+	board.empty_line = tr("store.shelf.empty")
+	sale.setup(_shop, board, campaign_stall.tray)
+	sale.sold.connect(_on_sold)
+
+
+func _header_row() -> Control:
+	var heading: Control = StoreNotes.sign_board(market)
+	_booklet = CouponBooklet.new(coupons, books)
+	if market:
+		resentment = ScreenKit.styled("", CommonsTheme.TITLE)
+	var rail: ReformStrip = reform_stall.strip
+	var notes: Control = StoreNotes.market_rail(_app.controller, resentment) if market else null
+	_blocks.merge({"heading": heading, "coupons": _booklet, "notes": rail})
+	return ScreenKit.row(
+		[heading, _booklet, StoreNotes.rail_place(rail, notes)], roundi(RoomKit.ROOM.header_split)
+	)
+
+
+func _main_row() -> Control:
 	var side: Control
 	if market:
-		_goods = MarketGoods.new()
-		_goods.setup(app.controller, _desk, _market_buy)
-		side = _goods.panel()
-		side.add_theme_stylebox_override("panel", ScreenKit.paper_style(SHEET_PADDING + 2))
-		_upgrades = _goods.upgrades
+		goods = MarketGoods.new()
+		goods.setup(_shop)
+		goods.spent.connect(refresh)
+		# The black market's cubbyholes are full with its upgrades, so its ink pad stands
+		# on the shelf under the plot stall.
+		side = VBoxContainer.new()
+		side.add_child(goods.panel())
+		desk_stall.ticket.set_thing_tall(RoomKit.ROOM.shelf_thing)
+		desk_stall.ticket.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+		side.add_child(desk_stall.ticket)
 	else:
-		_directives = DirectiveRow.new()
-		_directives.setup(app.controller, _desk, is_issuing)
-		_directives.spent.connect(_on_spent)
-		_directives.settled.connect(_refresh)
-		side = _directives
-	side.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_blocks["counter"] = _counter
-	_blocks["side"] = side
-	return ScreenKit.row([_counter, side], MAIN_GAP)
+		directives = DirectiveRow.new()
+		directives.setup(_shop)
+		directives.spent.connect(_on_spent)
+		directives.settled.connect(refresh)
+		directives.fit_beside(cadres.row, MAIN_GAP, _column)
+		side = directives
+	# What hangs on the wall keeps room over it for its clip.
+	var hung: MarginContainer = MarginContainer.new()
+	hung.add_theme_constant_override("margin_top", roundi(RoomKit.ROOM.clip_rise))
+	hung.add_child(side)
+	if not market:
+		side.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cadres.row.size_flags_vertical = Control.SIZE_SHRINK_END
+	_blocks.merge({"counter": cadres.row, "side": side})
+	return ScreenKit.row([cadres.row, hung], MAIN_GAP)
 
 
-## The leave, reroll and door buttons, or the black market's upgrade tickets. Returns the
-## button that takes focus first.
-func _button_row(column: VBoxContainer) -> Button:
-	_reroll.pressed.connect(_on_reroll)
-	var leave: Button = ScreenKit.button(
-		tr("market.back" if market else "store.leave"), CommonsTheme.PRIMARY
-	)
-	var buttons: HBoxContainer
+## The cubbyholes and the door.
+func _shelf_row() -> Control:
+	shelf = StoreShelf.new(market)
+	shelf.wants.connect(_column.want_holes)
+	shelf.reroll.pressed.connect(_on_reroll)
+	slip.follow(shelf.deck, "", tr("deck.open_tip"))
+	shelf.deck.pressed.connect(_open_deck)
 	if market:
-		leave.pressed.connect(_back)
-		buttons = ScreenKit.row([leave, _reroll, _upgrades])
+		shelf.door.pressed.connect(_back)
+		shelf.add_upgrades(goods)
 	else:
-		leave.pressed.connect(_leave)
-		var door: Button = ScreenKit.button(tr("market.open"), CommonsTheme.GHOST)
-		door.pressed.connect(_to_market)
-		buttons = ScreenKit.row([leave, _reroll, door])
-	_blocks["buttons"] = buttons
-	column.add_child(buttons)
-	return leave
+		shelf.door.pressed.connect(_leave)
+		shelf.curtain.pressed.connect(_to_market)
+		deck_goods = DeckGoods.new()
+		deck_goods.setup(_shop)
+		shelf.add_stalls(desk_stall.ticket, deck_goods.strip)
+	_blocks.merge({"buttons": shelf.row, "door": shelf.door})
+	return shelf
 
 
 ## Your board on the left, and what is on the counter on the right.
-func _bottom_row() -> Control:
-	var cadres: VBoxContainer = VBoxContainer.new()
-	cadres.add_theme_constant_override("separation", 4)
-	cadres.add_child(ScreenKit.eyebrow(tr("store.shelf")))
-	cadres.add_child(_board)
-	var board: PanelContainer = _sheet(ScreenKit.row([cadres, _campaign_stall.tray], SHELF_GAP))
-	var offers: Array[Control] = [
-		_campaign_stall.offers(), _reform_stall.offers, _envelope_stall.offers
-	]
-	var on_counter: VBoxContainer = VBoxContainer.new()
-	on_counter.add_theme_constant_override("separation", 4)
-	on_counter.add_child(ScreenKit.eyebrow(tr("store.counter")))
-	on_counter.add_child(ScreenKit.row(offers, 12))
-	var shelf: PanelContainer = _sheet(on_counter)
-	# The counter keeps to the right edge, whatever room the board leaves it.
-	shelf.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
-	_blocks["board"] = board
-	_blocks["shelf"] = shelf
-	return ScreenKit.row([board, shelf], SHELF_GAP)
+func _counter_row() -> Control:
+	var counter: StoreCounter = StoreCounter.new(board, campaign_stall.tray, _offers())
+	_blocks.merge({"board": counter.own, "shelf": counter.shelf})
+	return counter
 
 
-func _sheet(content: Control) -> PanelContainer:
-	var sheet: PanelContainer = PanelContainer.new()
-	sheet.add_theme_stylebox_override("panel", ScreenKit.paper_style(SHEET_PADDING))
-	sheet.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	sheet.add_child(content)
-	return sheet
+## The offers "On the counter": the Campaign's, the Reform's and the envelope's.
+func _offers() -> Array[Control]:
+	return [campaign_stall.offers, reform_stall.offers, envelope_stall.offers]
 
 
-func _refresh() -> void:
-	var controller: RunController = _app.controller
-	var state: RunState = controller.state_copy()
-	UiMotion.count(_coupons, _shown_coupons, state.coupons, _coupon_text)
-	_shown_coupons = state.coupons
-	for child: Node in _counter.get_children():
-		_counter.remove_child(child)
-		child.queue_free()
-	var stock: Array[String] = _desk.stock()
-	for slot: int in stock.size():
-		_counter.add_child(_item(slot, stock[slot]))
-	if stock.is_empty():
-		var empty: Label = ScreenKit.styled(tr("market.empty"), CommonsTheme.TITLE)
-		empty.autowrap_mode = TextServer.AUTOWRAP_OFF
-		_counter.add_child(StoreNotes.on_paper(empty))
-	_reroll.text = tr("store.reroll").format({"price": _desk.reroll_price()})
-	_reroll.disabled = not _desk.can_reroll()
-	_books.show_shop(state)
-	if market:
-		_shown_resentment = StoreNotes.count_resentment(_resentment, _shown_resentment, state)
-		_goods.refresh()
-	else:
-		_directives.show_offers()
-	_board.show_cadres(controller)
-	_campaign_stall.show_offer()
-	_reform_stall.show_offer()
-	_envelope_stall.show_offer()
+## A Cadre's purchase is over: the page shows the run, and the card's place on the board
+## swells once the card has flown there.
+func _on_cadre_settled(slot: int) -> void:
+	refresh()
+	if slot >= 0:
+		board.pulse_slot(slot)
 
 
-func _item(slot: int, cadre_id: String) -> Control:
-	var buy: Callable = func(panel: Control) -> void: _buy(slot, panel)
-	return StoreCard.make(_app.controller, _desk, slot, cadre_id, _slip, buy)
-
-
-## Buys the Cadre in a slot and acts it out: the coupons roll down, the card is sealed,
-## then it shrinks away to its place on the board. Reduced motion skips to the result. A
-## Cadre that needs a rank asks for one over the counter first.
-func _buy(slot: int, panel: Control, rank: int = Ranks.INVALID) -> void:
-	if is_issuing() or (rank == Ranks.INVALID and not _app.arrival.allows("buy", slot)):
-		return
-	var controller: RunController = _app.controller
-	if rank == Ranks.INVALID and market and controller.needs_rank(_desk.stock()[slot]):
-		var name: String = tr("modifier.%s.name" % _desk.stock()[slot])
-		var then: Callable = func(picked: int) -> void: _buy(slot, panel, picked)
-		_picker.ask(tr("store.pick_rank").format({"name": name}), _counter, then)
-		return
-	var held: int = controller.state_copy().inventory.cadres.size()
-	if market:
-		controller.market_buy(slot, rank)
-	else:
-		controller.buy(slot)
-	var state: RunState = controller.state_copy()
-	if state.inventory.cadres.size() == held:
-		_refresh()
-		return
-	Audio.play(AudioEvents.STORE_BUY)
-	_slip.hide_for(panel)
-	if UiMotion.reduced():
-		_refresh()
-		return
-	_busy = true
-	UiMotion.count(_coupons, _shown_coupons, state.coupons, _coupon_text)
-	_shown_coupons = state.coupons
-	UiMotion.pulse(_coupons)
-	var middle: Vector2 = panel.global_position + panel.size / 2.0
-	_seal.position = middle - global_position - _seal.size / 2.0
-	move_child(_seal, -1)
-	_seal.press()
-	panel.z_index = 1
-	var to: Vector2 = panel.position + _board.slot_center(held) - middle
-	var tween: Tween = create_tween()
-	tween.tween_interval(SEAL_HOLD)
-	tween.tween_callback(_seal.hide)
-	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tween.tween_property(panel, "position", to, PIN_TIME)
-	tween.parallel().tween_property(panel, "scale", Vector2.ONE * PIN_SCALE, PIN_TIME)
-	tween.tween_callback(_pinned.bind(held))
-
-
-## The bought card has reached the board: the counter shows the gap, the board the card.
-func _pinned(slot: int) -> void:
-	_busy = false
-	_refresh()
-	_board.pulse_slot(slot)
-
-
-## True while a purchase is being acted out, for tests.
-func is_buying() -> bool:
-	return _busy
-
-
-## True while any purchase, issue or enactment is being acted out, or a rank is asked.
-func is_issuing() -> bool:
-	var directing: bool = _directives != null and _directives.is_busy()
-	var stalls: bool = _campaign_stall.is_busy() or _reform_stall.is_busy()
-	stalls = stalls or _envelope_stall.is_busy()
-	return _busy or _picker.is_open() or stalls or directing
+## The coupons roll to what the run holds now, and the count swells.
+func _roll_coupons() -> void:
+	_booklet.show_held(_app.controller.run.coupons())
+	UiMotion.pulse(coupons)
 
 
 ## Coupons were paid elsewhere on the page: they roll down while the purchase plays.
 func _on_spent() -> void:
-	var coupons: int = _app.controller.state_copy().coupons
-	UiMotion.count(_coupons, _shown_coupons, coupons, _coupon_text)
-	_shown_coupons = coupons
-	UiMotion.pulse(_coupons)
-	_reroll.disabled = not _desk.can_reroll()
-	_books.show_shop(_app.controller.state_copy())
+	_roll_coupons()
+	shelf.reroll.disabled = not _shop.desk.can_reroll()
+	books.show_shop(_app.controller.run)
 
 
-## A plot card or an upgrade from the black market, bought by act.
-func _market_buy(act: Callable, action: String, slot: int = -1) -> void:
-	if is_issuing() or not _app.arrival.allows(action, slot):
-		return
-	act.call()
-	Audio.play(AudioEvents.STORE_BUY)
-	_refresh()
+## Something held was sold back: the coupons count up, and the freed place swells.
+func _on_sold(campaign: bool) -> void:
+	refresh()
+	UiMotion.pulse(coupons)
+	if not campaign:
+		board.pulse_slot(_app.controller.run.held_cadres().size())
 
 
 func _on_reroll() -> void:
 	# A reroll frees the counter's cards, so it waits for a purchase being acted out.
-	if is_issuing() or not _app.arrival.allows("reroll"):
+	if is_issuing() or not _app.arrival.attempt("reroll"):
 		return
 	if market:
 		_app.controller.market_reroll()
 	else:
 		_app.controller.reroll()
-	_slip.hide_slip()
-	_refresh()
+	slip.hide_slip()
+	refresh()
+	var offered: Array[Control] = _offers()
+	if directives != null:
+		offered.append(directives)
 	var fresh: Array[Control] = []
-	for child: Node in _counter.get_children():
-		fresh.append(child as Control)
-	var shelves: Array[Node] = [
-		_campaign_stall.offers(), _reform_stall.offers, _envelope_stall.offers
-	]
-	if _directives != null:
-		shelves.append(_directives)
-	for shelf: Node in shelves:
-		for child: Node in shelf.get_children():
-			if child is PanelContainer:
-				fresh.append(child as Control)
+	fresh.assign(cadres.row.get_children())
+	for offers: Control in offered:
+		for paper: Node in offers.find_children("*", "PanelContainer", false, false):
+			fresh.append(paper as Control)
 	UiMotion.enter(fresh)
+	ScarceStamp.press_under(cadres.row, UiMotion.PRESETS.scarce_wait)
+
+
+## The deck sheet, read-only, over the page.
+func _open_deck() -> void:
+	if not is_issuing():
+		slip.hide_slip()
+		deck.open_deck()
+
+
+## Back to the page's first button, unless the sheet stood over an open envelope, which
+## takes the focus back itself.
+func _on_deck_closed() -> void:
+	if not envelope_stall.is_busy():
+		shelf.door.grab_focus()
+
+
+## The desk marked a card, or a card came into the deck: the coupons count down and the
+## paper says it is done.
+func _on_chosen(_card_id: int) -> void:
+	# A deck card kept from an envelope sounds as the envelope acts it out.
+	if not envelope_stall.is_busy():
+		Audio.play(AudioEvents.STORE_BUY)
+	refresh()
+	UiMotion.pulse(coupons)
 
 
 ## An envelope was answered: the page shows what it gave, wherever that went.
 func _on_envelope_settled() -> void:
-	_refresh()
-	(_blocks["buttons"].get_child(0) as Button).grab_focus()
+	refresh()
+	shelf.door.grab_focus()
 
 
-## Back to the state store, and through the door to the black market, once nothing is
-## being acted out or chosen.
+## Back to the state store, through the door, once nothing is being acted out or chosen.
 func _back() -> void:
-	if not is_issuing() and _app.arrival.allows("back"):
-		_app.back()
+	if not is_issuing() and _app.arrival.attempt("back"):
+		_go(shelf.door.way_out(), RoomLeaving.light(), func() -> void: _app.back())
 
 
+## Through the curtain to the black market, once nothing is being acted out or chosen.
 func _to_market() -> void:
-	if not is_issuing() and _app.arrival.allows("door"):
-		_app.show_screen("black_market")
+	if is_issuing() or not _app.arrival.attempt("door"):
+		return
+	var dark: Color = RoomKit.ROOM.curtain_dark
+	var serve: Callable = func() -> void: _app.show_screen(ScreenId.BLACK_MARKET, false, dark)
+	_go(shelf.curtain.get_global_rect().get_center(), dark, serve)
 
 
-## Leaves the store for the next Quota, once nothing is being acted out or chosen.
+## Leaves the store by the door for the next Quota, once nothing is being acted out or
+## chosen. The run leaves on the press; the page follows.
 func _leave() -> void:
-	if is_issuing() or not _app.arrival.allows("leave"):
+	if is_issuing() or not _app.arrival.attempt("leave"):
 		return
 	_app.controller.leave_store()
-	_app.show_screen("set_intro", true)
+	var light: Color = RoomLeaving.light()
+	var serve: Callable = func() -> void: _app.show_screen(ScreenId.SET_INTRO, true, light)
+	_go(shelf.door.way_out(), light, serve)
 
 
-## Coupons as the page shows them: ample at the stage past the last (ADR 0022).
-func _coupon_text(value: float) -> String:
-	return ShownFigures.coupons(roundi(value), "store.coupons")
+## Leaves the page through a point of it, once.
+func _go(through: Vector2, into: Color, serve: Callable) -> void:
+	_leaving = true
+	slip.hide_slip()
+	RoomLeaving.go(self, through, into, serve)

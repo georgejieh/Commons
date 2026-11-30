@@ -4,11 +4,16 @@ extends RefCounted
 ## so a deal is always O(n) with no rejection sampling. Only one bias applies per deal:
 ## two would evict each other's cards, and nothing needs stacking yet.
 
+## The seats a deal serves.
 const SEATS: int = Seats.COUNT
+## The cards each seat is dealt.
 const HAND_SIZE: int = 17
+## The cards left over for the kitty.
 const KITTY_SIZE: int = 3
 
 
+## Shuffles the cards on the stream, applies the bias if there is one, and deals. The cards
+## must number three hands and a kitty.
 static func deal(
 	cards: Array[CardInstance], stream: RandomStream, bias: DealBias = null
 ) -> DealResult:
@@ -26,6 +31,9 @@ static func deal_in_order(order: Array[CardInstance]) -> DealResult:
 			hand.add(order[seat * HAND_SIZE + offset])
 		result.hands.append(hand)
 	result.kitty = order.slice(SEATS * HAND_SIZE)
+	result.deck_counts.resize(Ranks.COUNT)
+	for card: CardInstance in order:
+		result.deck_counts[card.base_rank()] += 1
 	return result
 
 
@@ -41,22 +49,22 @@ static func arrange(
 	return order
 
 
-## Biases a finished deal in place, as arrange() would have (P4.9). The deal hook
+## Biases a finished deal in place, as arrange() would have. The deal hook
 ## uses this, so Planned Allocation runs with every other deal effect.
-static func rebias(deal: DealResult, bias: DealBias, stream: RandomStream) -> void:
+static func rebias(dealt: DealResult, bias: DealBias, stream: RandomStream) -> void:
 	if bias == null or bias.multiplier <= 1.0:
 		return
 	var order: Array[CardInstance] = []
-	for hand: Hand in deal.hands:
+	for hand: Hand in dealt.hands:
 		order.append_array(hand.cards())
-	order.append_array(deal.kitty)
+	order.append_array(dealt.kitty)
 	_apply_bias(order, bias, stream)
-	for seat: int in deal.hands.size():
+	for seat: int in dealt.hands.size():
 		var hand: Hand = Hand.new()
 		for offset: int in HAND_SIZE:
 			hand.add(order[seat * HAND_SIZE + offset])
-		deal.hands[seat] = hand
-	deal.kitty = order.slice(deal.hands.size() * HAND_SIZE)
+		dealt.hands[seat] = hand
+	dealt.kitty = order.slice(dealt.hands.size() * HAND_SIZE)
 
 
 static func _fisher_yates(order: Array[CardInstance], stream: RandomStream) -> void:

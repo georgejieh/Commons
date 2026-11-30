@@ -1,30 +1,35 @@
 class_name ReadingPicker
 extends Control
-## Asks how the chosen cards are played when they can be played more than one way now
-## (ADR 0029): a paper slip over the trick, between the seats and above the hand, listing
-## each reading in words, strongest first. Focus starts on the strongest; up and down move
-## it, confirm plays the one focused and cancel closes the slip with the selection kept. A
-## click outside the slip cancels too. The table stays visible, a little dimmed, so the
-## lifted cards can still be seen. Buttons sound as every button does.
+## Asks how the chosen cards are played when they can be played more than one way now (ADR
+## 0029): a paper slip beside the chosen cards it asks about, placed as every slip is
+## (SlipPlacer: above them first, never on them or on a button), listing each reading in
+## words, strongest first. Focus starts on the strongest; up and down move it, confirm
+## plays the one focused and cancel closes the slip with the selection kept. A click
+## outside the slip cancels too. The table stays visible, a little dimmed, so the lifted
+## cards can still be seen. Buttons sound as every button does.
 
+## Emitted with the reading the player picked; the selection is played that way.
 signal chosen(reading: Pattern)
+## Emitted when the slip closes, whether a reading was picked or the player cancelled.
 signal closed
 
-## The slip's middle in x and the lowest its bottom edge may sit, clear of the hand at
-## y 830 and the action bar, and the highest its top may sit, under the HUD.
-const CENTER_X: float = 790.0
-const BOTTOM: float = 800.0
+## The highest the slip's top may sit, under the HUD, in pixels.
 const TOP: float = 96.0
+## The slip's gap from the cards it asks about, in pixels.
+const GAP: float = 8.0
+## The slip's width in pixels.
 const WIDTH: float = 520.0
+## How dark the table goes behind the slip, as a colour with its opacity.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.45)
+## The slip's paper padding, in pixels.
 const PADDING: int = 22
+## The readings' type at Standard.
 const FONT_SIZE: int = 22
 
 ## Holds the slip and carries its fit, so the slip's own scale stays the entrance's.
 var _holder: Control = Control.new()
 var _slip: PanelContainer = PanelContainer.new()
 var _list: VBoxContainer = VBoxContainer.new()
-var _title: Label
 var _cancel: Button
 var _buttons: Array[Button] = []
 var _readings: Array[Pattern] = []
@@ -45,8 +50,7 @@ func _ready() -> void:
 	_holder.add_child(_slip)
 	_list.add_theme_constant_override("separation", 10)
 	_slip.add_child(_list)
-	_title = ScreenKit.eyebrow(tr("reading.title"))
-	_list.add_child(_title)
+	_list.add_child(ScreenKit.eyebrow(tr("reading.title")))
 	_cancel = ScreenKit.button(tr("reading.cancel"), CommonsTheme.GHOST)
 	_cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cancel.pressed.connect(close)
@@ -54,8 +58,9 @@ func _ready() -> void:
 	visible = false
 
 
-## Opens the slip on these readings, strongest first, with focus on the first.
-func open(readings: Array[Pattern]) -> void:
+## Opens the slip on these readings, strongest first, with focus on the first, beside the
+## cards they read, a rectangle on screen.
+func open(readings: Array[Pattern], beside: Rect2) -> void:
 	_readings = readings.duplicate()
 	for button: Button in _buttons:
 		_list.remove_child(button)
@@ -66,7 +71,7 @@ func open(readings: Array[Pattern]) -> void:
 		var kind: String = CommonsTheme.PRIMARY if index == 0 else CommonsTheme.SECONDARY
 		var button: Button = ScreenKit.button(words[index], kind)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", FONT_SIZE)
+		button.add_theme_font_size_override("font_size", TextSize.px(FONT_SIZE))
 		button.focus_mode = Control.FOCUS_ALL
 		button.pressed.connect(_choose.bind(index))
 		_list.add_child(button)
@@ -75,7 +80,7 @@ func open(readings: Array[Pattern]) -> void:
 	_cancel.focus_mode = Control.FOCUS_ALL
 	visible = true
 	move_to_front()
-	_place()
+	_place(beside)
 	_keep_focus_inside()
 	_buttons[0].grab_focus()
 	UiMotion.enter([_slip] as Array[Control])
@@ -131,10 +136,12 @@ func slip_rect() -> Rect2:
 	return _slip.get_global_rect()
 
 
+## The button of the reading at index, strongest first, for tests.
 func choice(index: int) -> Button:
 	return _buttons[index]
 
 
+## The slip's Cancel button, for tests.
 func cancel_button() -> Button:
 	return _cancel
 
@@ -179,15 +186,18 @@ func _keep_focus_inside() -> void:
 		button.focus_neighbor_right = button.get_path_to(button)
 
 
-## Sits the slip centred over the play area, its bottom no lower than BOTTOM and its top
-## no higher than TOP. Four wild cards in one play can read more than a dozen ways: a
-## slip taller than that room is drawn smaller, whole, so every reading and Cancel can
+## Stands the slip beside the cards, by the rule every slip keeps, its top no higher
+## than TOP. Four wild cards in one play can read more than a dozen ways: a slip taller
+## than the room over the cards is drawn smaller, whole, so every reading and Cancel can
 ## still be clicked.
-func _place() -> void:
+func _place(beside: Rect2) -> void:
 	_slip.reset_size()
 	var tall: float = _slip.get_combined_minimum_size().y
-	var fit: float = minf(1.0, (BOTTOM - TOP) / tall)
+	var room: float = beside.position.y - GAP - TOP
+	var fit: float = minf(1.0, room / tall) if room > 0.0 else 1.0
 	_slip.size = Vector2(WIDTH, tall)
 	_slip.position = Vector2.ZERO
 	_holder.scale = Vector2(fit, fit)
-	_holder.position = Vector2(CENTER_X - WIDTH * fit / 2.0, maxf(TOP, BOTTOM - tall * fit))
+	var screen: Rect2 = Rect2(Vector2(0.0, TOP), get_viewport_rect().size - Vector2(0.0, TOP))
+	var placed: Vector2 = Vector2(WIDTH, tall) * fit
+	_holder.position = SlipPlacer.place(placed, beside, GAP, screen, get_parent(), self)

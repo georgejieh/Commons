@@ -4,6 +4,7 @@ extends RefCounted
 ## envelope either shop can sell, under one heading per kind, each open or locked by the
 ## profile's finished runs. A locked item's sheet says only when it opens.
 
+## The string keys of the headings, in the order of the section indexes below.
 const SECTION_KEYS: Array[String] = [
 	"coll.collective",
 	"coll.private",
@@ -12,11 +13,17 @@ const SECTION_KEYS: Array[String] = [
 	"coll.reforms",
 	"coll.envelopes",
 ]
+## The section of the Cadres the state store sells.
 const COLLECTIVE: int = 0
+## The section of the Cadres the black market sells.
 const PRIVATE: int = 1
+## The section of the Campaigns either shop sells.
 const CAMPAIGNS: int = 2
+## The section of the Directives.
 const DIRECTIVES: int = 3
+## The section of the Reforms.
 const REFORMS: int = 4
+## The section of the envelopes either shop sells.
 const ENVELOPES: int = 5
 
 ## The finished runs the page opens items by.
@@ -29,24 +36,55 @@ static func of(profile: SaveService) -> CollectionView:
 	return for_runs(Profile.read(profile).finished_runs)
 
 
+## The collection as it stands after this many finished runs.
 static func for_runs(runs: int) -> CollectionView:
 	var view: CollectionView = CollectionView.new()
 	view.finished_runs = runs
 	for _key: String in SECTION_KEYS:
 		view._sections.append([])
 	for definition: ModifierDef in RunPools.STORE_CADRES.cadres:
-		view._add(COLLECTIVE, definition, ItemText.cadre(definition))
+		view._add(
+			COLLECTIVE,
+			definition.unlock_tier,
+			definition.id,
+			definition.name_key,
+			ItemText.cadre(definition)
+		)
 	for definition: ModifierDef in RunPools.MARKET_CADRES.cadres:
-		view._add(PRIVATE, definition, ItemText.cadre(definition))
+		view._add(
+			PRIVATE,
+			definition.unlock_tier,
+			definition.id,
+			definition.name_key,
+			ItemText.cadre(definition)
+		)
 	for definition: CampaignDef in RunCampaigns.all():
-		view._add(CAMPAIGNS, definition, ItemText.campaign(definition))
+		view._add(
+			CAMPAIGNS,
+			definition.unlock_tier,
+			definition.id,
+			definition.name_key,
+			ItemText.campaign(definition)
+		)
 	for definition: DirectiveDef in RunPools.DIRECTIVES.directives:
-		view._add(DIRECTIVES, definition, ItemText.directive(definition))
+		view._add(
+			DIRECTIVES,
+			definition.unlock_tier,
+			definition.id,
+			definition.name_key,
+			ItemText.directive(definition)
+		)
 	for definition: ReformDef in RunReforms.all():
-		view._add(REFORMS, definition, ItemText.reform(definition))
+		view._add(
+			REFORMS,
+			definition.unlock_tier,
+			definition.id,
+			definition.name_key,
+			ItemText.reform(definition)
+		)
 	for definition: EnvelopeDef in RunPools.STORE.envelopes + RunPools.MARKET.envelopes:
 		var rules: String = ItemText.envelope(definition, definition.choices)
-		view._add(ENVELOPES, definition, rules)
+		view._add(ENVELOPES, definition.unlock_tier, definition.id, definition.name_key, rules)
 	return view
 
 
@@ -62,6 +100,7 @@ func sheets(section: int) -> Array[UnlockSheet]:
 	return found
 
 
+## How many items the page holds, open or locked.
 func total() -> int:
 	var count: int = 0
 	for section: Array in _sections:
@@ -69,6 +108,7 @@ func total() -> int:
 	return count
 
 
+## How many items the finished runs have opened.
 func open_count() -> int:
 	var count: int = 0
 	for section: Array in _sections:
@@ -84,13 +124,12 @@ func open_line() -> String:
 	return TranslationServer.translate("coll.open").format(values)
 
 
-## Adds an item's sheet. Every kind of item carries an ID, a name key and a tier.
-func _add(section: int, item: Resource, rules: String) -> void:
-	var left: int = RunUnlocks.runs_left(int(item.get("unlock_tier")), finished_runs)
+## Adds an item's sheet, open once its tier is.
+func _add(section: int, tier: int, item_id: String, name_key: String, rules: String) -> void:
+	var left: int = RunUnlocks.runs_left(tier, finished_runs)
 	var sheet: UnlockSheet = UnlockSheet.locked(UnlockSheet.runs_line(left))
-	var item_id: String = str(item.get("id"))
 	if left == 0:
-		var name: String = TranslationServer.translate(str(item.get("name_key")))
+		var name: String = TranslationServer.translate(name_key)
 		sheet = UnlockSheet.opened(item_id, name, rules)
 		if section == COLLECTIVE or section == PRIVATE:
 			sheet.art_id = item_id

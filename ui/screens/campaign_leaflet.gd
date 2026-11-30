@@ -6,39 +6,53 @@ extends TipHost
 ## its foot, and its slip says why. Armed, it lifts and its edge turns gold; under the
 ## keyboard or gamepad cursor it carries the focus ring.
 
+## Sent with the leaflet's place when it is clicked or accepted, so the tray can arm it.
 signal chosen(slot: int)
 
+## A full-size leaflet's size, in pixels.
 const SIZE: Vector2 = Vector2(118, 150)
 ## A shop's shelf has less height: its leaflets are this much smaller.
 const COMPACT: float = 0.8
+## The size of the name at full size and Standard text, before it shrinks to fit.
 const NAME_SIZE: int = 19
 ## The smallest a name is ever set, compact or not, so it reads on a 1080 screen.
 const LEAST_NAME: int = 16
 ## A compact leaflet's name may shrink this far to fit its longest word.
 const LEAST_COMPACT_NAME: int = 13
-## The name's side margins, full and compact.
+## The name's side margin at full size, in pixels.
 const SIDE: float = 6.0
+## The name's side margin on a compact leaflet, in pixels.
 const SIDE_COMPACT: float = 4.0
+## The size of the kind's words on the printed band, at Standard text.
 const KIND_SIZE: int = 12
-const STATUS_SIZE: int = 14
+## The red line at a leaflet's foot, no smaller than the game's least readable size.
+const STATUS_SIZE: int = 16
 ## A paper-coloured halo round the type, so stains never cross a letter.
 const HALO: int = 4
+## How far an armed leaflet lifts, in pixels; the tray keeps this much room clear above it.
 const LIFT: float = 14.0
-const GOLD: Color = Color("c9a227")
+## The width of the ring round an armed or cursored leaflet, which reaches this far outside it.
 const RING: float = 3.0
 
+## The tray place it holds, from 0, or -1 before it is dressed.
 var slot: int = -1
+## The id of the Campaign it shows, empty while the place is bare.
 var campaign_id: String = ""
 ## Why it cannot be used now, as a refusal reason, or 0 when it can.
 var reason: int = 0
+## True while it is the leaflet armed for Use; its edge turns gold.
 var armed: bool = false
+## True while the keyboard or gamepad cursor is on it; it carries the focus ring.
 var cursor: bool = false
 
+## Why the leaflet cannot be used now, or nothing.
+var status: Label = Label.new()
+## True on a page built as a room, whose paper it is printed on (ADR 0044).
+var in_room: bool = false
 var _private: bool = false
 var _eyebrow: Label = Label.new()
 var _name: Label = Label.new()
 var _compact: bool = false
-var _status: Label = Label.new()
 
 
 func _init() -> void:
@@ -57,30 +71,29 @@ func _init() -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 4)
 	_eyebrow.theme_type_variation = CommonsTheme.EYEBROW
-	_eyebrow.add_theme_font_size_override("font_size", KIND_SIZE)
+	_eyebrow.add_theme_font_size_override("font_size", TextSize.px(KIND_SIZE))
 	_eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	_name.add_theme_font_size_override("font_size", NAME_SIZE)
+	_name.add_theme_font_size_override("font_size", TextSize.px(NAME_SIZE))
 	_name.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# A fixed width, so the wrapped name never makes the leaflet grow.
 	_name.custom_minimum_size = Vector2(SIZE.x - SIDE * 2.0, 0)
-	_status.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	_status.add_theme_font_size_override("font_size", STATUS_SIZE)
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status.text = TranslationServer.translate("campaign.not_now")
-	_status.visible = false
-	for label: Label in [_eyebrow, _name, _status]:
+	status.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
+	status.add_theme_font_size_override("font_size", TextSize.px(STATUS_SIZE))
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.text = tr("campaign.not_now")
+	status.visible = false
+	for label: Label in [_eyebrow, _name, status]:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.add_theme_constant_override("outline_size", HALO)
 		column.add_child(label)
 	add_child(column)
 
 
-## Shows a Campaign: its name and kind, its rule, and why it cannot be used now when
-## reason_text is not empty.
+## Shows a Campaign: its name and kind and its rule; set_reason says why it cannot be used.
 func show_campaign(
 	at_slot: int, held_id: String, title: String, rule: String, private: bool
 ) -> void:
@@ -90,11 +103,11 @@ func show_campaign(
 	_eyebrow.text = tr("campaign.eyebrow.private" if private else "campaign.eyebrow.collective")
 	_eyebrow.text = _eyebrow.text.to_upper()
 	_fit_name(title)
-	var paper: Color = CampaignPaper.paper(BowlGrime.wear())
-	for label: Label in [_eyebrow, _name, _status]:
+	var paper: Color = _ground()
+	for label: Label in [_eyebrow, _name, status]:
 		label.add_theme_color_override("font_color", ScreenKit.INK)
 		label.add_theme_color_override("font_outline_color", paper)
-	_status.add_theme_color_override("font_color", ScreenKit.RED)
+	status.add_theme_color_override("font_color", ScreenKit.WARNING_RED)
 	set_tip(title, rule)
 	queue_redraw()
 
@@ -103,7 +116,7 @@ func show_campaign(
 ## It stays at full strength either way.
 func set_reason(refusal: int, why: String) -> void:
 	reason = refusal
-	_status.visible = refusal != 0
+	status.visible = refusal != 0
 	var rule: String = tip_rule()
 	var base: String = rule.split("\n\n")[0]
 	set_tip(_name.text, base if refusal == 0 else "%s\n\n%s" % [base, why])
@@ -133,7 +146,8 @@ func set_compact(on: bool) -> void:
 func _fit_name(title: String) -> void:
 	var base: int = maxi(roundi(NAME_SIZE * (COMPACT if _compact else 1.0)), LEAST_NAME)
 	var least: int = LEAST_COMPACT_NAME if _compact else LEAST_NAME
-	NameFit.apply(_name, title, _name.custom_minimum_size.x, base, least)
+	var wide: float = _name.custom_minimum_size.x
+	NameFit.apply(_name, title, wide, TextSize.px(base), TextSize.least(least))
 
 
 ## The name as set, for tests.
@@ -141,15 +155,18 @@ func name_label() -> Label:
 	return _name
 
 
+## The size of a leaflet, the compact one being the full size scaled by COMPACT and rounded.
 static func leaf_size(compact: bool) -> Vector2:
 	return (SIZE * COMPACT).round() if compact else SIZE
 
 
+## Marks it armed or not and redraws its edge; the tray calls it.
 func set_armed(on: bool) -> void:
 	armed = on
 	queue_redraw()
 
 
+## Marks the cursor on it or not and redraws its ring; the tray and the keyboard drive it.
 func set_cursor(on: bool) -> void:
 	cursor = on
 	queue_redraw()
@@ -157,13 +174,15 @@ func set_cursor(on: bool) -> void:
 
 ## True while its red line says it cannot be used now.
 func says_not_now() -> bool:
-	return _status.visible
+	return status.visible
 
 
+## True for a private Campaign, whose band is drawn black, for tests.
 func is_private() -> bool:
 	return _private
 
 
+## The name its label shows, for tests.
 func shown_name() -> String:
 	return _name.text
 
@@ -175,9 +194,15 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## The paper it is printed on: the village's, or the painted room's.
+func _ground() -> Color:
+	return RoomKit.paper() if in_room else CampaignPaper.paper(BowlGrime.wear())
+
+
 func _draw() -> void:
 	var worn: float = BowlGrime.wear()
-	CampaignPaper.leaflet(self, Rect2(Vector2.ZERO, size), _private, worn, slot + 1)
+	var sheet: Rect2 = Rect2(Vector2.ZERO, size)
+	CampaignPaper.leaflet(self, sheet, _private, worn, slot + 1, _ground())
 	if armed or cursor:
-		var edge: Color = CampaignPaper.ink(GOLD, worn * 0.5)
+		var edge: Color = CampaignPaper.ink(ScreenKit.HINT, worn * 0.5)
 		draw_rect(Rect2(Vector2.ZERO, size).grow(RING), edge, false, RING)

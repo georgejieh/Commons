@@ -15,9 +15,9 @@ rank.2,2
 rank.small_joker,Small Joker
 rank.big_joker,Big Joker
 modifier.cultural_revolution.name,Cultural Revolution
-modifier.cultural_revolution.text,"After any bomb, rank order inverts until the trick ends."
+modifier.cultural_revolution.text,"After any bomb, your cards rank in reverse order until the trick ends."
 modifier.promotion_of_the_masses.name,Promotion of the Masses
-modifier.promotion_of_the_masses.text,"3s rank above 2s, below the jokers."
+modifier.promotion_of_the_masses.text,"Your 3s rank above 2s, below the jokers."
 modifier.criticism_meeting.name,Criticism Meeting
 modifier.criticism_meeting.text,"Your 2s rank lowest, level with 3s. They still pair only with other 2s."
 modifier.inverted_order.name,Inverted Order
@@ -27,7 +27,8 @@ score.suffix.million,M
 score.suffix.billion,B
 score.suffix.trillion,T
 save.restored_from_backup,"The latest save was damaged, so the save before it was loaded."
-save.unreadable,"Neither save could be read, so this run can't continue."
+save.unreadable,"Neither save could be read, so this run can't continue. Nothing was deleted."
+save.newer_version,"The latest save is from a newer version of the game. This version can't open it, so it was kept as it is."
 pattern.pass,Pass
 pattern.single,Single
 pattern.pair,Pair
@@ -70,7 +71,6 @@ card.rank.a,A
 card.rank.2,2
 card.rank.small_joker,Small
 card.rank.big_joker,Big
-card.stamp.yours,Yours
 modifier.iron_rice_bowl.name,Iron Rice Bowl
 modifier.iron_rice_bowl.text,"Your plays gain {grain} Grain. Your Rate can't go above ×{rate_cap}."
 modifier.stakhanovite.name,Stakhanovite
@@ -108,7 +108,6 @@ set.type.2,Boss Quota
 meter.famine,Famine
 meter.denunciation,Denunciation
 ledger.title,Work Points
-ledger.row,{who} · {total}
 action.play,Play
 action.pass,Pass
 action.hint,Hint
@@ -116,7 +115,6 @@ action.sort,Sort
 action.rules,Rules
 action.call,Call
 action.decline,Pass
-board.empty,Empty
 need.declare,Declare
 cheat.title,Hand types
 cheat.active,In play now
@@ -149,8 +147,6 @@ intro.begin,Begin
 intro.boss,{name}: {rule}
 summary.met,Quota met
 summary.missed,Quota missed
-summary.progress,{progress} of {target}
-summary.coupons,Coupons: {count}
 summary.famine,Famine: {value}
 summary.to_store,To the Store
 summary.to_year,End the Year
@@ -161,12 +157,16 @@ store.reroll,Reroll · {price} coupons
 store.leave,Next Quota
 store.sold,Sold
 store.buy,Buy · {price} coupons
+store.buy.poor,Need {price} coupons
+store.buy.full,No room
+store.buy.empty,Nothing inside
+store.buy.sold_back,Back next visit
+store.sell,Sell · {price}
+store.sell.confirm,Sell for {price}?
+store.sell.bound,Held back
 store.rationed,Rationing: {count} Cadres on the counter until Famine falls below {below}.
 store.rationed.one,Rationing: 1 Cadre on the counter until Famine falls below {below}.
 year.title,Year {year} done
-year.coupons,Coupons left: {count}
-year.famine,Famine: {value}
-year.cadres,Cadres held: {count}
 year.next,Continue
 demo.done,End of the demo
 demo.done_text,The full game runs eight Years.
@@ -182,7 +182,6 @@ table.you.landlord,"You are the landlord. You bank everything you score."
 table.you.peasant,"You are a peasant. Your score goes into the Commons."
 settings.post_process,Print grain and film effects
 title.eyebrow,A Fight the Landlord roguelike
-store.eyebrow,Between Quotas
 store.balance,Your coupons
 summary.coupons_label,Coupons
 summary.famine_label,Famine
@@ -195,6 +194,15 @@ demo.eyebrow,Thank you for playing
 settings.eyebrow,Preferences
 settings.audio,Sound
 settings.display,Display
+settings.text_size,Text size
+settings.text_size.standard,Standard
+settings.text_size.large,Large
+settings.text_size.largest,Largest
+settings.text_size.table,The table changes at the next deal
+settings.table_pace,Table pace
+settings.table_pace.slow,Slow
+settings.table_pace.standard,Standard
+settings.table_pace.fast,Fast
 banner.landlord_wins,The landlord wins the round
 banner.peasants_win,The peasants win the round
 sort.rank,Rank
@@ -203,6 +211,9 @@ sort.groups,Groups
 action.sort_by,Sort: {mode}
 action.sort_tip,Sorted by {mode}. Click to change.
 action.hint_tip,Selects the play a careful player would make.
+action.sit_out,Sit out
+action.sit_out_tip,"Passes for you until this trick is won, and the villagers play faster meanwhile. Offered only when nothing you hold beats the table. If that changes, the turn comes back to you."
+table.sitting_out,Sitting out this trick.
 hand.hint.pass,Passing is the best move here.
 cheat.eyebrow,Rules of the table
 cheat.close,Close
@@ -215,7 +226,6 @@ pause.settings,Settings
 pause.to_title,Return to title
 pause.quit,Quit game
 pause.saved,Your run saves after every move. Continue on the title screen picks up here.
-table.card_left,{count} card
 table.bid_prompt,Call the landlord seat?
 summary.paid,The Quota paid {count} coupons.
 summary.paid.one,The Quota paid 1 coupon.
@@ -240,6 +250,20 @@ speech.won.1,Count it up.
 speech.won.2,Good. Deal again.
 speech.lost.1,"Shuffle, then."
 speech.lost.2,Bad cards from the start.
+speech.slogan.call.1,The seat is held for the brigade.
+speech.slogan.call.2,I accept the seat on behalf of the collective.
+speech.slogan.no_call.1,The seat goes where the brigade needs it.
+speech.slogan.no_call.2,I defer to the brigade's choice.
+speech.slogan.pass.1,Every household waits its turn.
+speech.slogan.pass.2,I yield to the next household.
+speech.slogan.cards_left.1,{count} cards remain. The work proceeds on schedule.
+speech.slogan.cards_left.2,"{count} cards remain, all accounted for."
+speech.slogan.bomb.1,The brigade acts together.
+speech.slogan.bomb.2,All hands to the plan.
+speech.slogan.won.1,The result goes to the brigade office.
+speech.slogan.won.2,Credit to the whole work team.
+speech.slogan.lost.1,The brigade will do better next deal.
+speech.slogan.lost.2,Shortfalls are corrected at the next count.
 dossier.open,Dossier
 dossier.eyebrow,Seen at the table
 dossier.title,Dossier
@@ -249,6 +273,7 @@ dossier.passes,Passes: {count}
 dossier.beat_teammate,Beat a teammate's play: {count}
 dossier.went_out,Went out first: {count}
 dossier.landlord,Rounds as landlord: {count}
+dossier.shift.famine,Claimed more than a fair half with Famine at {at} or more: {count}
 dossier.empty,Nothing seen yet.
 dossier.back,Back
 title.collection,Collection
@@ -269,7 +294,6 @@ round.share,Your Commons share
 round.progress,Toward the Quota
 round.back,Back to the table
 pause.last_round,Last round
-market.eyebrow,Behind the store
 market.title,Black market
 market.empty,Nothing for sale today.
 market.open,Black market
@@ -278,12 +302,20 @@ plot.eyebrow,Private plot
 plot.title,Swap cards
 plot.hand,Your hand
 plot.plot,Your plot
-plot.empty,Your plot is empty.
 plot.keep,Keep hand
 plot.swap,Swap
-plot.limit,Swap up to {count} cards this round.
-plot.limit.one,Swap up to 1 card this round.
-plot.back,Back
+plot.out,Sits out
+plot.left,Swaps left
+plot.left.count,{left} of {limit}
+plot.rule,"Each plot card you swap in goes back to your plot when the round ends, played or not. The card it replaced sits this round out."
+plot.how,"Pick a card in your hand and one in your plot, or drag one onto the other."
+plot.pair,"{in} in, {out} sits out"
+plot.undo,Undo
+plot.none_left,No swaps left this round. Undo one to make another.
+seat.kept.word,No bidding
+seat.kept.sub,{name} won the last round and keeps the landlord seat.
+seat.kept.you,You won the last round and keep the landlord seat.
+seat.risen.sub,"{name}, the Risen Villager, starts this Quota as landlord."
 reed.eyebrow,Reeducation
 reed.title,Sent for reeducation
 reed.body,"You miss this visit to the State Store. Your private plot is emptied. If you hold a Cadre, one is exchanged for a Cadre you don't hold."
@@ -303,7 +335,7 @@ coll.back,Back
 hist.eyebrow,Village history
 hist.title,This run
 hist.empty,No history yet.
-hist.quota_line,Quota {number}. {name}: {deeds}.
+hist.quota_line,Quota {number}. {name} was {deeds}.
 hist.quota_nothing,Quota {number}. Nothing to record.
 hist.deed.fed,fed {times}
 hist.deed.bombed,bombed {times}
@@ -322,8 +354,21 @@ note.settings,"To soften it, lower Horror intensity in Settings. No flashes turn
 note.continue,Continue
 settings.horror_intensity,Horror intensity
 settings.no_flash,No flashes
-dread.notice,"Brigade notice: the threshing floor is swept. Bring your own baskets on Sunday."
+settings.show_hint,Hint button
+dread.notice.early.0,"Brigade notice: the threshing floor is swept. Bring your own baskets on Sunday."
+dread.notice.early.1,"Brigade notice: the new well is open. Households draw before the morning bell."
+dread.notice.early.2,"Brigade notice: the ox is rested. River plots are ploughed first this week."
+dread.notice.early.3,"Brigade notice: lamp oil has come. One measure a household, after work."
+dread.notice.mid.0,"Brigade notice: the morning bell rings an hour earlier. The evening bell stays."
+dread.notice.mid.1,"Brigade notice: work points are read out Fridays. Corrections, the Friday after."
+dread.notice.mid.2,"Brigade notice: baskets are weighed twice. The second weight is written down."
+dread.notice.mid.3,"Brigade notice: the ox is lent to the next brigade. Plough by hand this week."
+dread.notice.late.0,"Brigade notice: the threshing floor is closed for counting. Baskets stay inside."
+dread.notice.late.1,"Brigade notice: the shared kitchen serves at noon only. Evening work goes on."
+dread.notice.late.2,"Brigade notice: the well is drawn by roster. The brigade leader keeps the roster."
+dread.notice.late.3,"Brigade notice: lamps are out by the evening bell. The store has no oil."
 dread.poster,Household under review
+dread.roster,Brigade roster
 villager.wang,Wang
 villager.li,Li
 villager.zhao,Zhao
@@ -410,6 +455,8 @@ modifier.risen_villager.name,Risen Villager
 modifier.risen_villager.text,A villager who held the landlord seat for a whole Set sits at the table and starts this Set as landlord.
 modifier.new_landlord.name,New Landlord
 modifier.new_landlord.text,"Your opponent favors the hand types you played most, and calls the landlord seat about as often as you did, over your last three Sets."
+modifier.the_handicap.name,The Handicap
+modifier.the_handicap.text,"Each round, before the bid, cards drawn at random from your hand are set aside face up until it ends: {cards} this Year."
 modifier.planned_allocation.name,Planned Allocation
 modifier.planned_allocation.text,Pick a rank when you buy this. Each card of that rank is twice as likely to be dealt to you.
 modifier.red_ink.name,Red Ink
@@ -418,6 +465,8 @@ modifier.the_informant.name,The Informant
 modifier.the_informant.text,Shows the hand types your opponents still hold.
 modifier.peek.name,Peek
 modifier.peek.text,Shows the cards of the other player closest to going out.
+modifier.the_tally_clerk.name,The Tally Clerk
+modifier.the_tally_clerk.text,Shows you the kitty while the landlord seat is bid for.
 keyword.grain.name,Grain
 keyword.grain.text,"Grain: the sum of the ranks of the cards that score. J is 11, Q 12, K 13, A 14, a 2 is 15, the jokers 16 and 17."
 keyword.rate.name,Rate
@@ -431,10 +480,10 @@ ledger.landlord,Landlord
 ledger.commons,Commons pool
 ledger.you,You
 ledger.plays,Plays
-ledger.play,{who} · {type} · {total}
+ledger.play,{who} · {type}
+ledger.equals,= {total}
 ledger.sum,{grain} Grain × {rate} Rate × {zeal} Zeal
-ledger.final,Round total
-hand.sum,{type}  ·  {grain} Grain × {rate} Rate × {zeal} Zeal = {total}
+hand.sum,{type}{break}{grain} Grain × {rate} Rate × {zeal} Zeal = {total}
 action.grab,Grab
 table.grab_prompt,"{name} holds the landlord seat. Grabbing it adds {cost} Resentment."
 table.bid_tip,"The first to call holds the landlord seat. Anyone who hasn't passed may then grab it once, and a caller who was grabbed from may grab it back. Calling an open seat is free. Grabbing a held seat adds Resentment, which makes the villagers play harder against you. Who bids first moves round the table. The landlord keeps the seat until they lose a round."
@@ -446,8 +495,12 @@ need.honest,A fair claim. Audit chance: {chance}%.
 need.lie,"More than your half. Audit chance: {chance}%. If caught, you get your fair half and {rise} Denunciation."
 need.less,Less than your half. {name} gets more of the pool.
 need.percent,{percent}%
-table.rules_everyone,Rules for the whole table
-modifier.table_wide,This applies to everyone at the table.
+table.rules_reforms,Your Reforms
+table.rules_named,Each is on the Rules sheet in full.
+table.rules_named.one,It is on the Rules sheet in full.
+table.rules_counted,{count} rules in force. Each is on the Rules sheet in full.
+table.rules_counted.one,1 rule in force. It is on the Rules sheet in full.
+modifier.counts_for_teammate,"While you are a peasant, this counts for your teammate's plays too."
 keyword.landlord.name,Landlord
 keyword.landlord.text,"Landlord: plays alone against the other two, takes the kitty and leads first. A landlord banks their own score."
 keyword.peasant.name,Peasant
@@ -499,6 +552,7 @@ callout.quota.missed,Quota missed
 callout.quota.sub,{progress} of {target} work points
 store.approved,Approved
 store.shelf,Your Cadres
+store.shelf.empty,Cadres you buy are pinned here.
 market.paid,Paid
 market.warning,Nothing here is on the books. Every purchase adds {rise} Resentment.
 market.upgrade.capacity,Enlarge your plot · {price} coupons
@@ -506,25 +560,38 @@ market.upgrade.capacity.out,Your plot is as large as it gets
 market.upgrade.capacity.tip,Your private plot holds one more card.
 market.upgrade.swaps,One more swap a round · {price} coupons
 market.upgrade.swaps.out,No more swaps to buy
-market.upgrade.swaps.tip,"Each round, you may swap one more card between your hand and your private plot."
+market.upgrade.swaps.tip,"Each round, you may swap one more card from your private plot into your hand. It goes back to your plot when the round ends."
 summary.short,Short
 market.plot,For your private plot · {held} of {room}
-market.plot.tip,"This card goes into your private plot. Each round, after the landlord is chosen, you may swap plot cards into your hand."
+market.plot.tip,"This card goes into your private plot. Each round, after the landlord is chosen, you may swap plot cards into your hand. They go back to your plot when the round ends."
 intel.types,Holds: {list}
 intel.cards,Cards: {list}
 tally.scaled,× {percent}% =
+score.step.add,+{value} {figure}
+score.step.less,−{value} {figure}
+score.step.times,×{value} {figure}
+score.step.set,{figure} {value}
+score.step.coupon,coupon
+score.step.coupons,coupons
 ledger.scaled,× {percent}%
 hand.scaled,(after × {percent}%)
 callout.audit,Audit!
 summary.over,Overfulfilled
-summary.norm_raised,The norm is raised {percent}% for every Quota to come.
-intro.norm,Norm raised {percent}%
+summary.norm_raised,"The target was beaten by {over}%, so the norm rises {added}%. Every later Quota's target is raised {total}% in all."
+summary.norm_kept,The target was beaten by {over}%. The norm rises only for a Quota beaten by a quarter or more.
+intro.norm,Target raised {percent}% by the norm. Each Quota beaten by a quarter or more raises it {step}% more.
 keyword.norm.name,Norm
 keyword.norm.text,Norm: beating a Quota by a quarter or more pays extra coupons and raises every later Quota.
 keyword.stamp.name,Stamp
 keyword.stamp.text,"Stamp: a card marked as yours. Red Ink and Class Label act on it, and scoring one adds Resentment."
 keyword.model.name,Model
 keyword.model.text,Model: a card that scores double Grain for whoever scores it.
+keyword.sheaf.name,Sheaf
+keyword.sheaf.text,Sheaf: a card that scores +{sheaf_grain} Grain for whoever scores it.
+keyword.pennant.name,Pennant
+keyword.pennant.text,"Pennant: a card that adds +{pennant_zeal} Zeal to the play that scores it, whoever plays it."
+keyword.surplus.name,Surplus
+keyword.surplus.text,"Surplus: a card that pays you {surplus_coupons} coupon when you score it, up to {surplus_most} coupons a round. A villager who scores it is paid nothing."
 directive.on_hand_tools.name,On Hand Tools
 directive.on_hand_tools.text,Raises Single and Pair by one level.
 directive.on_work_teams.name,On Work Teams
@@ -562,6 +629,15 @@ campaign.grain_loan.prompt,Press Use to take {coupons} coupons for {famine} Fami
 campaign.registration_drive.name,Registration Drive
 campaign.registration_drive.text,"Stamp {min_cards} to {max_cards} cards in your hand as yours, for the rest of the run. Use on your turn."
 campaign.registration_drive.prompt,Choose {min_cards} to {max_cards} cards to stamp as yours.
+campaign.autumn_gleaning.name,Autumn Gleaning
+campaign.autumn_gleaning.text,"Mark {min_cards} or {max_cards} cards in your hand as Sheaf, for the rest of the run. Use on your turn."
+campaign.autumn_gleaning.prompt,Choose {min_cards} or {max_cards} cards to mark as Sheaf.
+campaign.emulation_contest.name,Emulation Contest
+campaign.emulation_contest.text,"Mark {min_cards} or {max_cards} cards in your hand as Pennant, for the rest of the run. Use on your turn."
+campaign.emulation_contest.prompt,Choose {min_cards} or {max_cards} cards to mark as Pennant.
+campaign.surplus_sale.name,Surplus Sale
+campaign.surplus_sale.text,"Mark {min_cards} or {max_cards} cards in your hand as Surplus, for the rest of the run. Use on your turn."
+campaign.surplus_sale.prompt,Choose {min_cards} or {max_cards} cards to mark as Surplus.
 campaign.seizure_notice.name,Seizure Notice
 campaign.seizure_notice.text,"Take the highest card from the opponent holding the most cards, and give them your lowest. On a tie, it is the opponent who plays next. Adds {resentment} Resentment. Use on your turn. Both hands must hold 2 or more cards."
 campaign.seizure_notice.prompt,Press Use to seize a card.
@@ -582,13 +658,11 @@ campaign.reason.hand_too_small,Both hands in the trade must hold 2 or more cards
 campaign.tray,Campaigns
 campaign.use,Use
 campaign.cancel,Cancel
-campaign.empty,Empty
 campaign.eyebrow.collective,Campaign
 campaign.eyebrow.private,Private
 campaign.sealed,Launched
 campaign.opening,"You may use a Campaign before the first play, or play on."
 campaign.forced,Must pass
-campaign.held,You hold {held} of {room} Campaigns.
 campaign.full,You hold as many Campaigns as you can.
 action.play_on,Play on
 callout.seizure,Seized!
@@ -602,6 +676,10 @@ callout.stake.lost.sub,You bank nothing this round
 round.stake.won,Overfulfillment raised what you banked to {amount}.
 round.stake.lost,Overfulfillment: you lost the round and banked nothing.
 table.debuff_lifted,lifted by Appeal
+table.boss,Boss
+table.set_aside,Set aside this round: {cards}.
+table.set_aside_word,Set aside
+table.kitty_seen,Only you see the kitty.
 modifier.rehabilitation.name,Rehabilitation
 modifier.rehabilitation.text,"Pick a rank when you buy this. Your cards of that rank move up {first_steps} rank in the Year you buy it and {steps_per_year} more each Year after, stopping below the jokers. Moved up 1, a 7 beats an 8 and loses to a 9."
 modifier.rehabilitation.state,Your {rank}s have moved up {steps}.
@@ -609,7 +687,7 @@ modifier.planned_allocation.state,You picked {rank}s.
 modifier.class_label.name,Class Label
 modifier.class_label.text,"While you are landlord, your stamped cards rank above 2s and below the jokers, in their printed order. This applies to a rank only while every card of that rank in your hand is stamped."
 modifier.collective_farm.name,Collective Farm
-modifier.collective_farm.text,A peasant's Pair also scores the Grain of the last hand their teammate played this round. Nothing if the teammate has only passed.
+modifier.collective_farm.text,Your Pairs also score the Grain of the last hand your teammate played this round. Nothing if your teammate has only passed.
 modifier.show_trial.name,Show Trial
 modifier.show_trial.text,Your Bombs and Rockets score ×{times_percent_zeal} Zeal. Each one you play adds {resentment} Resentment.
 modifier.model_commune.name,Model Commune
@@ -618,16 +696,16 @@ modifier.ration_coupon.name,Ration Coupon
 modifier.ration_coupon.text,"Every {passes}th pass you make in a Quota earns {coupons} coupon, up to {cap} coupons a Quota. Forced passes count."
 modifier.ration_coupon.state,"This Quota: {earned} of {cap} coupons earned, after {passed} passes."
 modifier.shock_brigade.name,Shock Brigade
-modifier.shock_brigade.text,Straights may be as short as {length} cards.
+modifier.shock_brigade.text,Your Straights may be as short as {length} cards. A villager can beat one that short only with a Bomb or the Rocket.
 modifier.canteen.name,Canteen
-modifier.canteen.text,"Every Trio, Trio with a Single and Trio with a Pair gains +{zeal_percent} Zeal."
+modifier.canteen.text,"Your Trios, Trios with a Single and Trios with a Pair gain +{zeal_percent} Zeal."
 modifier.red_banner.name,Red Banner
-modifier.red_banner.text,Each heart and diamond that scores adds +{grain} Grain. Jokers have no suit.
+modifier.red_banner.text,Each heart and diamond you score adds +{grain} Grain. Jokers have no suit.
 modifier.poor_peasants_association.name,Poor Peasants' Association
-modifier.poor_peasants_association.text,Each scored card printed {low_rank} to {high_rank} scores its own Grain ×{times_percent_grain}.
+modifier.poor_peasants_association.text,Each card printed {low_rank} to {high_rank} scores its own Grain ×{times_percent_grain} when you score it.
 modifier.seed_grain.name,Seed Grain
-modifier.seed_grain.text,Every play scores +{grain} Grain for each Quota met while you hold this.
-modifier.seed_grain.state,Now +{grain} Grain on every play.
+modifier.seed_grain.text,Your plays score +{grain} Grain for each Quota met while you hold this.
+modifier.seed_grain.state,Now +{grain} Grain on each of your plays.
 modifier.the_bookkeeper.name,The Bookkeeper
 modifier.the_bookkeeper.text,"At a Quota's end, before it pays, earn {coupons} coupon for every {per} coupons you hold, up to {cap} coupons."
 modifier.last_sheaf.name,Last Sheaf
@@ -637,23 +715,23 @@ modifier.steel_target.text,Each Bomb or Rocket you play gives all your later pla
 modifier.steel_target.state,"Now +{zeal} Zeal on all your plays, from {bombs} Bombs and Rockets."
 modifier.stakhanovite.state,Now +{zeal} Zeal for each card past {base_length}.
 modifier.night_school.name,Night School
-modifier.night_school.text,"Every Single and every Pair gains +{zeal_percent} Zeal."
+modifier.night_school.text,"Your Singles and Pairs gain +{zeal_percent} Zeal."
 modifier.iron_and_coal.name,Iron and Coal
-modifier.iron_and_coal.text,Each spade and club that scores adds +{grain} Grain. Jokers have no suit.
+modifier.iron_and_coal.text,Each spade and club you score adds +{grain} Grain. Jokers have no suit.
 modifier.advanced_cooperative.name,Advanced Cooperative
-modifier.advanced_cooperative.text,Each scored card printed {low_rank} to {high_rank} adds +{grain} Grain.
+modifier.advanced_cooperative.text,Each card printed {low_rank} to {high_rank} adds +{grain} Grain when you score it.
 modifier.double_share_plough.name,Double-Share Plough
-modifier.double_share_plough.text,Pair Runs may be as short as {length} pairs.
+modifier.double_share_plough.text,Your Pair Runs may be as short as {length} pairs. A villager can beat one that short only with a Bomb or the Rocket.
 modifier.open_accounts.name,Open Accounts
 modifier.open_accounts.text,"Each round you claim no more than your fair half of the Commons, Resentment falls {resentment}."
 modifier.tractor_station.name,Tractor Station
-modifier.tractor_station.text,"Every Airplane, Airplane with Singles and Airplane with Pairs gains +{zeal_percent} Zeal."
+modifier.tractor_station.text,"Your Airplanes, Airplanes with Singles and Airplanes with Pairs gain +{zeal_percent} Zeal."
 modifier.the_gleaners.name,The Gleaners
-modifier.the_gleaners.text,"When the peasants win a round, its Commons grows {percent}% for each card left in the landlord's hand, before it is split."
+modifier.the_gleaners.text,"When you are a peasant and the peasants win a round, its Commons grows {percent}% for each card left in the landlord's hand, before it is split."
 modifier.public_granary.name,Public Granary
 modifier.public_granary.text,"Each round the peasants win with you among them, Famine falls {famine}."
 modifier.five_year_plan.name,Five-Year Plan
-modifier.five_year_plan.text,"Every play gains +{zeal_percent} Zeal for each Year of the run, this one included."
+modifier.five_year_plan.text,"Your plays gain +{zeal_percent} Zeal for each Year of the run, this one included."
 modifier.back_door.name,Back Door
 modifier.back_door.text,Your first reroll at each black market visit is free.
 modifier.informers_reward.name,Informer's Reward
@@ -707,11 +785,14 @@ envelope.parcel.text,"Opens at once and shows {choices} items, each a private Ca
 envelope.opened,Opened
 envelope.keep,Keep
 envelope.nothing,Take Nothing
-envelope.nothing.confirm,Press again to take nothing.
+envelope.nothing.confirm,Press again to take nothing
 envelope.choose,"Keep one, or take nothing."
 envelope.kept,Kept
 envelope.refused.campaigns_full,You hold as many Campaigns as you can.
 envelope.refused.plot_full,Your private plot is full.
+envelope.refused.sold_back,You sold this Campaign on this visit. It comes back at the next one.
+envelope.refused.short,Cannot be kept
+envelope.refused.all,{why} None of these can be kept.
 envelope.refused.other,This cannot be kept now.
 envelope.card.stamped.name,Stamped Plot Card
 envelope.card.stamped.text,"A {card} for your private plot, carrying your stamp. Each stamped card you score adds {resentment} Resentment."
@@ -776,11 +857,14 @@ callout.plot_seized,Plot Seized
 callout.plot_seized.sub,The {card} in your plot is destroyed for the run
 store.short_supply,Short Supply: {count} fewer Cadres on the counter.
 store.short_supply.one,Short Supply: 1 fewer Cadre on the counter.
+store.scarce,Scarce
+store.scarce.note,Scarce: rarely on the counter.
 round.taxed,Grain Tax took {amount} of what you banked.
 round.voided,"Overtime: your side lost, so you banked nothing."
 beat.levy.given,Levy: your {card} goes to {name}.
 beat.levy.taken,Levy: you take {name}'s {card}.
 beat.redistribution,Redistribution: everyone passes {count} cards to the left.
+beat.set_aside,{name}: {cards} set aside for the round.
 summary.starved,The {name} household did not come to the Commons.
 summary.deposed,{name} was put out of the landlord's seat.
 summary.stood_by,Famine rose by {rise} for {count} Quotas in a row without the landlord's seat.
@@ -843,6 +927,7 @@ coll.open,{open} of {total} open
 unlock.runs_one,Opens after 1 more run
 unlock.runs,Opens after {count} more runs
 unlock.win_at,Opens when you win at {stake}
+unlock.win_before,Opens when you win at the stake before
 setup.household,Household
 setup.stake,Stake
 household.poor_peasants.name,Poor Peasants
@@ -874,14 +959,14 @@ lineage.loyal,Inherited: the {name} family remembers a kindness.
 lineage.loyal_many,Inherited: the {names} families remember a kindness.
 lineage.label,Inherited: the label. Denunciation starts {amount} higher.
 hist.past,Earlier generations
-hist.generation,Generation {number}. {ending}. {class}. Year {year}.
+hist.generation,Generation {number}. {ending}. Class: {class}. Ended in Year {year}.
 hist.not_at_roll_call,Not at roll call: {names}.
 hist.no_generations,No generation has finished a run yet.
 settings.card_back,Card back
 cardback.sunrise.name,Sunrise
 cardback.wheat.name,Wheat
 cardback.lattice.name,Lattice
-cardback.pending,Coming with its art
+cardback.pending,Not printed yet
 tutorial.arrival.text,"The cart leaves you at the brigade office. Wang from the next house says there is a game tonight, and you should sit in."
 tutorial.step.01.say,Someone has to be landlord. Let Zhao have it tonight: pass.
 tutorial.step.01.then,"Zhao took the seat and the three spare cards. You and I are the peasants, on the same side."
@@ -915,14 +1000,14 @@ tutorial.step.15.say,I led three 6s with a pair. Play your three 2s with a pair.
 tutorial.step.15.then,Three 2s beat any three.
 tutorial.step.16.say,We both passed. Play your last straight.
 tutorial.step.16.then,As landlord you kept all of it yourself.
-tutorial.step.17.say,Two rounds were not enough for the Quota. Press Continue and watch the room.
+tutorial.step.17.say,Two rounds were not enough for the Quota. Press Continue.
 tutorial.step.17.then,"When the brigade misses a Quota, Famine rises."
 tutorial.step.18.say,Coupons buy help at the state store. Buy Iron Rice Bowl.
 tutorial.step.18.then,A Cadre stays with you and works every round.
 tutorial.step.19.say,"There is another counter behind the store. Go round, and buy the card for your private plot."
-tutorial.step.19.then,"Someone saw you back there. Buying privately raises Resentment, and Resentment becomes Denunciation."
+tutorial.step.19.then,"Buying privately raises Resentment, and Resentment becomes Denunciation."
 tutorial.step.20.say,That is all I can show you. Press the button and your first year starts.
-tip.plot,"Your private plot. Before the first play you may swap cards between it and your hand, up to the number shown."
+tip.plot,"Your private plot. Before the first play you may swap plot cards into your hand, up to the number shown, and each one goes back to your plot when the round ends."
 tip.debuffs,"From round 2, each round of a Quota adds a debuff. They stack until the Quota ends."
 tip.memory,"Families you fed, bombed or denounced remember it. The memory fades a little each run, and it changes how they play with you and against you."
 tutorial.arrival.title,Arrival
@@ -933,7 +1018,7 @@ tutorial.skip.yes,Skip
 tutorial.skip.no,Stay
 tutorial.begin,Begin your first year
 tip.got_it,Got it
-settings.replay_arrival,Replay the arrival
+title.replay_arrival,Replay the arrival
 summary.continue,Continue
 surname.eyebrow,Household register
 surname.title,Your family's name
@@ -948,7 +1033,7 @@ settings.family_name,Family name
 settings.change_name,Change
 settings.name_locked,Finish or abandon your run to change it.
 campaign.model_worker.name,Model Worker
-campaign.model_worker.text,"Before the first play: one rank, drawn at random, is wild for every seat this round. A wild card may stand in for any rank from 3 to 2. With a rank wild already, this adds a second. It cannot be used while two are wild."
+campaign.model_worker.text,"Before the first play: one rank, drawn at random, is wild for you this round. Your wild cards may stand in for any rank from 3 to 2. A villager's cards of that rank stay plain. With a rank wild already, this adds a second. It cannot be used while two are wild."
 campaign.model_worker.prompt,Press Use to make a rank wild this round.
 campaign.self_criticism.name,Self-Criticism
 campaign.self_criticism.text,"Resentment falls {resentment}. Denunciation rises {denunciation}. Use on your turn, or in either shop."
@@ -961,9 +1046,9 @@ campaign.false_report.text,"This Quota's progress rises by {percent}% of its tar
 campaign.false_report.prompt,"Press Use to report {percent}% of the target as done. The norm and Resentment rise."
 campaign.reason.wild_full,Two ranks are wild already.
 reform.mass_line.name,Mass Line
-reform.mass_line.text,"Every round, {ranks} rank drawn with the deal is wild for every seat, named before the bid. A wild card may stand in for any rank from 3 to 2."
+reform.mass_line.text,"Every round, {ranks} rank drawn with the deal is wild for you, named before the bid. Your wild cards may stand in for any rank from 3 to 2. A villager's cards of that rank stay plain."
 reform.industrialization.name,Industrialization
-reform.industrialization.text,"Bombs may hold 5 or more cards, for every seat, and more cards beat fewer. Each card past the fourth adds {zeal_percent_per_card} Zeal to that play."
+reform.industrialization.text,"Your Bombs may hold 5 or more cards, and more cards beat fewer. A villager can beat one that big only with the Rocket. Each card past the fourth adds {zeal_percent_per_card} Zeal to that play."
 rank.plural.3,Threes
 rank.plural.4,Fours
 rank.plural.5,Fives
@@ -979,13 +1064,13 @@ rank.plural.a,Aces
 rank.plural.2,Twos
 wild.one,{rank} are wild
 wild.two,{first} and {second} are wild
-wild.strip,"For every seat, this round."
-callout.wild.sub,"For every seat, this round only."
-callout.wild.sub.two,"{ranks}, for every seat, this round only."
+wild.strip,"Yours alone, this round."
+callout.wild.sub,"Yours alone, this round only."
+callout.wild.sub.two,"{ranks}, yours alone, this round only."
 cheat.wild,Wild ranks
-cheat.wild.stand_in,"A wild card may stand in for any rank from 3 to 2, never a Joker. Wild cards played alone keep one at its own rank."
-cheat.wild.order,"Bombs from high to low: the Rocket, four wild cards of one rank played as that rank, a Bomb with no stand-in, then a Bomb with one. Within each, the higher rank wins."
-cheat.wild.order.big,"Bombs from high to low: the Rocket, then more cards over fewer. At the same size: four wild cards of one rank played as that rank, a Bomb with no stand-in, then a Bomb with one. Within each, the higher rank wins."
+cheat.wild.stand_in,"Your wild cards may stand in for any rank from 3 to 2, never a Joker. Wild cards played alone keep one at its own rank. A villager's cards of a wild rank are plain cards."
+cheat.wild.order,"Bombs from high to low: the Rocket, four of your wild cards of one rank played as that rank, a Bomb with no stand-in, then a Bomb with one. Within each, the higher rank wins."
+cheat.wild.order.big,"Bombs from high to low: the Rocket, then more cards over fewer. At the same size: four of your wild cards of one rank played as that rank, a Bomb with no stand-in, then a Bomb with one. Within each, the higher rank wins."
 cheat.wild.grain,"Grain comes from each card as printed, not the rank it stands in for."
 reading.title,Play these cards as
 reading.cancel,Cancel
@@ -1055,3 +1140,154 @@ speech.visit.7,No lessons this week. The work team's in the schoolhouse.
 speech.visit.8,They asked who does our accounts. I said I can't read.
 speech.visit.9,The work team's pens leak. Look at my sleeve.
 speech.visit.10,Their bicycles are still outside the brigade office.
+table.cards_two,Only {count} cards
+table.card_last,Last card
+controls.open,Controls
+controls.eyebrow,Settings
+controls.title,Controls
+controls.help,"Press a key's ticket, then the new key. Escape cancels."
+controls.press,Press a key
+controls.restore,Restore defaults
+controls.heading.action,Action
+controls.heading.key,Key
+controls.heading.pad,Gamepad
+controls.action.commons_play,Play
+controls.action.commons_pass,Pass
+controls.action.commons_hint,Hint
+controls.action.commons_sort,Sort
+controls.action.commons_rules,Rules
+controls.action.commons_campaign,Campaigns
+controls.action.commons_select,Pick card
+controls.action.commons_cursor_left,Cursor left
+controls.action.commons_cursor_right,Cursor right
+controls.action.commons_sit_out,Sit out trick
+controls.pad.a,A
+controls.pad.b,B
+controls.pad.x,X
+controls.pad.y,Y
+controls.pad.l1,L1
+controls.pad.r1,R1
+controls.pad.view,View
+controls.pad.menu,Menu
+controls.pad.dpad_up,D-pad up
+controls.pad.dpad_down,D-pad down
+controls.pad.dpad_left,D-pad left
+controls.pad.dpad_right,D-pad right
+session.open.eyebrow,One game at a time
+session.open.title,Commons is already open
+session.open.body,"Another copy of the game is running on this computer. Two copies open at once can each write over the other's save."
+session.open.wait,"If that copy has stopped, this notice closes by itself within {seconds} seconds."
+session.open.quit,Quit
+session.open.anyway,Open anyway
+session.kept.eyebrow,Last session
+session.kept.title,The game did not close properly
+session.kept.body,"Your save was kept and loads as before. A copy of it, with the game's log from that session, is in this folder:"
+session.kept.ok,OK
+session.kept.open,Open the folder
+session.run_kept.eyebrow,History
+session.run_kept.title,This run could not be recorded
+session.run_kept.body,"The game could not write your family's history to disk, so this run's save was kept. Continue opens its ending again, and leaving it tries once more."
+session.run_kept.ok,OK
+session.run_read.eyebrow,Saved run
+session.run_read.restored,Your run was restored
+session.run_read.lost,Your saved run could not be loaded
+session.run_read.ok,OK
+session.profile_read.eyebrow,History
+session.profile_read.restored,Your family's history was restored
+session.profile_read.lost,Your family's history could not be loaded
+session.profile_read.restored_body,"The latest save of your family's history was damaged, so the save before it was loaded."
+session.profile_read.newer_restored,"The latest save of your family's history is from a newer version of the game. This version can't open it, so it was kept as it is, and the save before it was loaded."
+session.profile_read.newer,"Your family's history was saved by a newer version of the game. This version can't open it, so it was kept as it is. Runs played here start a new history."
+session.profile_read.unreadable,"Your family's history could not be read. The file was kept as it is, and runs played here start a new history."
+session.profile_read.ok,OK
+settings.window_mode,Mode
+settings.window_mode.windowed,Windowed
+settings.window_mode.borderless,Borderless full screen
+settings.window_mode.exclusive,Exclusive full screen
+settings.window_size,Window size
+settings.window_size.choice,{width} × {height}
+settings.vsync,Vertical sync
+display.check.eyebrow,Window
+display.check.title,Keep this window mode?
+display.check.body,"If you choose nothing, the window goes back to how it was in {seconds} seconds."
+display.check.keep,Keep
+display.check.back,Undo
+settings.window,Window
+title.credits,Credits
+credits.eyebrow,Commons
+credits.title,Credits
+credits.game,"A roguelike deckbuilder built on Fight the Landlord, the card game for three."
+credits.licence,The game's licence
+credits.pictures,Pictures
+credits.pictures.line,"{count} pictures were made with {model}, from prompts written for this game."
+credits.sounds,Sound
+credits.sounds.made,"{count} sounds and voices were made for this game by synthesis."
+credits.sounds.line,"{works}, by {by}, from {source}. {licence}."
+credits.type,Type
+credits.type.line,"{name}, under the {licence}:"
+credits.built,Built with
+credits.built.line,"{name} {version}. {licence}."
+credits.engine,Godot Engine
+credits.engine.line,"Commons is built with Godot Engine. Its licence follows, then the notices of the components inside it and the licences they use."
+credits.engine.licence_of,Licence: {licence}
+deck.open,Deck
+deck.open_tip,"The deck and your plot, card by card, with their marks"
+deck.eyebrow,Brigade records
+deck.title,The deck
+deck.plot,Your plot
+deck.plot_card,{card} (your plot)
+deck.how,"Every card the deal shares out, then the cards in your plot. A mark stays on its card for the run, whoever is dealt it."
+deck.close,Close
+deck.marks,Marks: {marks}
+deck.marks.none,No marks
+deck.legend.none,No card is marked yet
+deck.legend.entry,{mark} ×{count}
+deck.back,Back
+deck.desk.store,State store desk
+deck.desk.market,Black market desk
+deck.desk.title,Mark a card {mark}
+deck.desk.stamp_title,Stamp a card as yours
+deck.desk.mark,Mark for {price} coupons
+deck.desk.stamp,Stamp for {price} coupons
+deck.desk.how,"Pick a card from the deck. What the desk puts on it stays for the run, whoever is dealt it."
+deck.change.mark,The {card} becomes {mark}.
+deck.change.replace,"The {card} becomes {mark}, and loses its {old}."
+deck.change.stamp,"The {card} is stamped as yours. Like every purchase here, it adds Resentment."
+deck.refused.poor,You need {price} coupons.
+deck.refused.marked,The {card} is {mark} already.
+deck.refused.stamped,The {card} carries your stamp already.
+deck.refused.used,The desk has done its one card this visit.
+desk.stamp,Your stamp
+desk.rule.mark,"Mark one card in the deck {mark} for the rest of the run, in place of any Model, Sheaf, Pennant or Surplus it carries. One card a visit."
+desk.rule.stamp,"Stamp one card in the deck as yours for the rest of the run. One card a visit. Like every purchase here, it adds Resentment."
+desk.ticket,Mark {mark} · {price} coupons
+desk.ticket.stamp,Stamp · {price} coupons
+desk.used,Desk: marked
+desk.used.stamp,Desk: stamped
+controls.action.commons_deck,Deck
+controls.pad.l3,L3
+store.deck.tip,"This card goes into the communal deck for the rest of the run. You pick a deck card to take out, and it leaves with its marks. The deck holds at most {most} cards of a rank, and the jokers never leave it."
+store.buy.at_most,Rank full
+exchange.eyebrow,For the communal deck
+exchange.title,Pick the card that leaves
+exchange.how,"The {card} goes into the deck for the rest of the run, in place of the card you pick, which leaves with its marks."
+exchange.card,"{card}, {mark}"
+exchange.change,In: {in}. Out: {out}.
+exchange.change.marked,"In: {in}. Out: {out}, with its {marks}."
+exchange.marks.both,{first} and {second}
+exchange.confirm,Exchange · {price} coupons
+exchange.confirm.kept,Exchange
+exchange.refused.joker,The jokers never leave the deck.
+exchange.refused.at_most,The deck already has as many of this rank as it can hold.
+exchange.refused.other,This card cannot go into the deck now.
+deck.rank_count,{rank} ×{count}
+deck.exchanged,"{marks}. Came in at the state store in place of a {card}."
+deck.exchanges,Cards put in at the state store: {count}.
+envelope.deck_envelope.name,Requisition
+envelope.deck_envelope.text,"Opens at once and shows {choices} cards for the communal deck. Put one into the deck in place of a card you pick, or take nothing."
+envelope.card.deck.name,Card for the Deck
+envelope.card.deck.text,"A {card} for the communal deck, for the rest of the run. You pick a deck card to take out, and it leaves with its marks."
+envelope.card.deck.caption,For the deck. You pick the card it replaces.
+envelope.card.marked_deck.name,{mark} Card for the Deck
+envelope.card.marked_deck.text,"A {card} marked {mark}, for the communal deck, for the rest of the run. You pick a deck card to take out, and it leaves with its marks."
+envelope.card.marked_deck.caption,{mark}. You pick the card it replaces.

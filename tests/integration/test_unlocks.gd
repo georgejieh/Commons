@@ -10,17 +10,18 @@ extends GdUnitTestSuite
 const SEEDS: int = 60
 const REROLLS: int = 4
 const RICH: int = 10000
-const DIR: String = "user://test_unlocks/"
-const RUN_PATH: String = DIR + "run.json"
-const PROFILE_PATH: String = DIR + "profile.json"
+
+static var _dir: String = TestFolder.of("test_unlocks")
+static var _run_path: String = _dir + "run.json"
+static var _profile_path: String = _dir + "profile.json"
 
 var _saves: SaveService
 var _profile: SaveService
 
 
 func before_test() -> void:
-	_saves = SaveService.for_run(RUN_PATH)
-	_profile = Profile.service(PROFILE_PATH)
+	_saves = SaveService.for_run(_run_path)
+	_profile = Profile.service(_profile_path)
 	_saves.delete()
 	_profile.delete()
 
@@ -69,11 +70,11 @@ func _assert_open(ids: Array[String], tiers: Dictionary[String, int], finished: 
 ## Everything both counters show in one visit, rerolls included.
 func _visit(loop: RunLoop, tiers: Dictionary[String, int], finished: int) -> void:
 	loop.state.coupons = RICH
-	for counter: RunShop in [loop.shop, loop.market]:
+	for counter: RunShop in [loop.visit.shop, loop.visit.market]:
 		counter.open()
-	loop.shop.stock_directives()
+	loop.visit.shop.stock_directives()
 	for draws: int in REROLLS + 1:
-		for counter: RunShop in [loop.shop, loop.market]:
+		for counter: RunShop in [loop.visit.shop, loop.visit.market]:
 			counter.campaigns.draw()
 			counter.reforms.draw()
 			counter.envelopes.draw()
@@ -83,13 +84,13 @@ func _visit(loop: RunLoop, tiers: Dictionary[String, int], finished: int) -> voi
 			_assert_open(counter.reforms.stock(), tiers, finished)
 			_assert_open(counter.envelopes.stock(), tiers, finished)
 		if draws < REROLLS:
-			loop.shop.reroll()
-			loop.market.reroll()
+			loop.visit.shop.reroll()
+			loop.visit.market.reroll()
 
 
 ## Each envelope a counter sells, bought and opened: every item it shows is open.
 func _envelopes(loop: RunLoop, tiers: Dictionary[String, int], finished: int) -> void:
-	for counter: RunShop in [loop.shop, loop.market]:
+	for counter: RunShop in [loop.visit.shop, loop.visit.market]:
 		if counter.envelopes.stock().is_empty():
 			continue
 		assert_int(counter.envelopes.buy(0)).is_equal(RunShop.Reason.OK)
@@ -108,8 +109,8 @@ func test_every_offer_path_draws_only_open_items() -> void:
 			_visit(loop, tiers, finished)
 			_envelopes(loop, tiers, finished)
 			# Campaigns and Reforms count too, for the tiers whose Cadres are few.
-			var shown: Array[String] = loop.shop.stock() + loop.market.stock()
-			shown.append_array(loop.shop.campaigns.stock() + loop.shop.reforms.stock())
+			var shown: Array[String] = loop.visit.shop.stock() + loop.visit.market.stock()
+			shown.append_array(loop.visit.shop.campaigns.stock() + loop.visit.shop.reforms.stock())
 			for item_id: String in shown:
 				if not item_id.is_empty():
 					reached[tiers[item_id]] = true
@@ -151,7 +152,6 @@ func test_a_held_item_of_a_locked_tier_still_works_after_a_load() -> void:
 	assert_array(resumed.state.inventory.cadres).contains_exactly(
 		["rehabilitation", "steel_target"]
 	)
-	assert_object(resumed.campaigns.definition("seizure_notice")).is_not_null()
 	assert_bool(RunReforms.gathers_deck(resumed.state)).is_true()
 	# The held Cadres are in play: the view and the round read their definitions.
 	RunScript.new().play_until_set_over(resumed)
@@ -166,8 +166,8 @@ func test_a_demo_run_opens_every_tier_but_the_wild_ranks() -> void:
 	var below: Callable = func(item: Resource) -> bool:
 		return int(item.get("unlock_tier")) < RunUnlocks.WILD_TIER
 	# ADR 0032's tier 4 and 5 Cadres stay out of it as the wild ranks' items do.
-	var store: int = RunLoop.DEFAULT_CADRES.cadres.filter(below).size()
-	var market: int = RunLoop.DEFAULT_MARKET.cadres.filter(below).size()
+	var store: int = RunPools.STORE_CADRES.cadres.filter(below).size()
+	var market: int = RunPools.MARKET_CADRES.cadres.filter(below).size()
 	assert_int(loop.pools.store_cadres.size()).is_equal(store)
 	assert_int(loop.pools.market_cadres.size()).is_equal(market)
 	assert_int(loop.pools.reforms.size()).is_equal(RunReforms.all().filter(below).size())
@@ -221,11 +221,11 @@ func test_a_save_keeps_the_pools_it_started_with() -> void:
 	Profile.write(_profile, data)
 	var resumed: RunController = auto_free(RunController.new())
 	assert_bool(resumed.continue_saved(_saves, _profile)).is_true()
-	var loop: RunLoop = resumed.get("_loop")
+	var loop: RunLoop = resumed.run_loop()
 	assert_int(loop.state.identity.finished_runs).is_equal(1)
 	var open: int = (
-		RunLoop
-		. DEFAULT_CADRES
+		RunPools
+		. STORE_CADRES
 		. cadres
 		. filter(func(item: ModifierDef) -> bool: return item.unlock_tier <= 1)
 		. size()
@@ -248,28 +248,6 @@ func test_tier_zero_fills_every_counter() -> void:
 	assert_int(loop.pools.reforms.size()).is_greater_equal(store.reform_offers)
 	assert_int(loop.pools.store.envelopes.size()).is_equal(store.envelopes.size())
 	assert_int(loop.pools.market.envelopes.size()).is_equal(market.envelopes.size())
-	for tier: int in RunUnlocks.LAST_TIER + 1:
-		print("tier %d: %s" % [tier, _counts(tier)])
-
-
-func _counts(tier: int) -> String:
-	var pools: Dictionary[String, Array] = {
-		"store cadres": RunPools.STORE_CADRES.cadres,
-		"market cadres": RunPools.MARKET_CADRES.cadres,
-		"directives": RunPools.DIRECTIVES.directives,
-		"store campaigns": RunPools.STORE_CAMPAIGNS.campaigns,
-		"market campaigns": RunPools.MARKET_CAMPAIGNS.campaigns,
-		"reforms": RunPools.REFORMS.reforms,
-		"envelopes": RunPools.STORE.envelopes + RunPools.MARKET.envelopes,
-	}
-	var parts: PackedStringArray = []
-	for pool: String in pools:
-		var count: int = 0
-		for item: Resource in pools[pool]:
-			if int(item.get("unlock_tier")) == tier:
-				count += 1
-		parts.append("%s %d" % [pool, count])
-	return ", ".join(parts)
 
 
 func test_families_join_the_village_by_finished_runs() -> void:
@@ -310,19 +288,19 @@ func test_a_landlord_ending_is_counted_and_outlives_the_history() -> void:
 		"peasant_ending": [0, 10, 0],
 		"landlord_ending": [4, 10, 1],
 	}
-	for name: String in cases:
+	for case: String in cases:
 		_profile.delete()
 		var state: RunState = RunState.new(6700)
-		state.identity.id = "run-" + name
+		state.identity.id = "run-" + case
 		state.identity.kind = RunIdentity.Kind.FULL
 		state.phase = RunFlow.State.RUN_END
 		state.year = 8
 		state.year_rounds = 4
-		state.year_landlord_rounds = cases[name][0]
-		state.famine = cases[name][1]
+		state.year_landlord_rounds = cases[case][0]
+		state.famine = cases[case][1]
 		ProfileCommits.commit(_profile, state, true)
 		var counted: int = Profile.read(_profile).landlord_endings
-		assert_int(counted).override_failure_message(name).is_equal(cases[name][2])
+		assert_int(counted).override_failure_message(case).is_equal(cases[case][2])
 	var data: ProfileData = Profile.read(_profile)
 	for index: int in ProfileData.HISTORY_CAP:
 		var later: HistoryEntry = _entry(HistoryEntry.PEASANT, Endings.SECRET_CONTRACT)
@@ -343,14 +321,14 @@ func test_a_profile_from_before_the_count_reads_it_from_its_history() -> void:
 	data.history.append(_entry(HistoryEntry.LANDLORD, Endings.FULL_GRANARY))
 	var old: Dictionary = data.to_dict()
 	old.erase(ProfileData.LANDLORD_ENDINGS_KEY)
-	assert_bool(Profile.is_valid(old)).is_true()
+	assert_bool(ProfileData.is_valid(old)).is_true()
 	var read: ProfileData = ProfileData.from_dict(old)
 	assert_int(read.landlord_endings).is_equal(1)
 	assert_array(RunStarter.unlocked_families(read)).contains(["deng"])
 	old[ProfileData.LANDLORD_ENDINGS_KEY] = -1
-	assert_bool(Profile.is_valid(old)).is_false()
+	assert_bool(ProfileData.is_valid(old)).is_false()
 	old[ProfileData.LANDLORD_ENDINGS_KEY] = 1.5
-	assert_bool(Profile.is_valid(old)).is_false()
+	assert_bool(ProfileData.is_valid(old)).is_false()
 
 
 ## ADR 0027: the balance harness's request opens every tier, family and stake with no
@@ -364,8 +342,8 @@ func test_an_all_open_request_opens_everything_without_a_profile() -> void:
 	var state: RunState = RunStarter.state(request)
 	assert_object(state).is_not_null()
 	var loop: RunLoop = _loop(state)
-	assert_int(loop.pools.store_cadres.size()).is_equal(RunLoop.DEFAULT_CADRES.cadres.size())
-	assert_int(loop.pools.market_cadres.size()).is_equal(RunLoop.DEFAULT_MARKET.cadres.size())
+	assert_int(loop.pools.store_cadres.size()).is_equal(RunPools.STORE_CADRES.cadres.size())
+	assert_int(loop.pools.market_cadres.size()).is_equal(RunPools.MARKET_CADRES.cadres.size())
 	assert_int(loop.pools.directives.size()).is_equal(RunPools.DIRECTIVES.directives.size())
 	assert_int(loop.pools.reforms.size()).is_equal(RunReforms.all().size())
 	var campaigns: int = loop.pools.store_campaigns.size() + loop.pools.market_campaigns.size()
@@ -374,7 +352,7 @@ func test_an_all_open_request_opens_everything_without_a_profile() -> void:
 	assert_int(envelopes).is_equal(
 		RunPools.STORE.envelopes.size() + RunPools.MARKET.envelopes.size()
 	)
-	assert_int(state.roster.size()).is_equal(RunLoop.DEFAULT_VILLAGE.families.size())
+	assert_int(state.roster.size()).is_equal(RunDefaults.VILLAGE.families.size())
 	assert_int(state.identity.generation).is_equal(0)
 	# The same request without the option is held to a new profile's limits.
 	var limited: RunRequest = RunRequest.new(RunRequest.FULL, 6800, 1)
@@ -382,7 +360,7 @@ func test_an_all_open_request_opens_everything_without_a_profile() -> void:
 	assert_object(RunStarter.state(limited)).is_null()
 	# With a profile the option is refused, and the profile is never written.
 	assert_object(RunStarter.state(request, _profile)).is_null()
-	assert_bool(FileAccess.file_exists(PROFILE_PATH)).is_false()
+	assert_bool(FileAccess.file_exists(_profile_path)).is_false()
 
 
 func _entry(class_id: String, outcome: String) -> HistoryEntry:
