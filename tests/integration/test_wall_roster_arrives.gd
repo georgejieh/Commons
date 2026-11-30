@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## The brigade roster is absent from the table, and takes no room, until its horror begins:
-## the roster layer's weight first rises above nothing, as the first name starts to leave,
-## which needs a corrupted profile (the layer is gated on the corruption stage). From then it
+## half of the first name is gone (DreadEffects.roster_begins), which needs a corrupted
+## profile (the layer is gated on the corruption stage) and, at the early stages, a hungry
+## village too. A sheet whose names all still read never hangs. From then it
 ## stays for the run. It comes in by the motion kit's quiet fade, or is simply there under
 ## reduced motion, and a table opened on a run already past it shows it from its first
 ## frame with no fade. Nothing else on the table moves for it.
@@ -90,6 +91,23 @@ func test_the_roster_is_absent_on_a_clean_board_and_comes_when_its_horror_begins
 				. override_failure_message(where)
 				. is_true()
 			)
+
+
+func test_an_early_stage_needs_famine_before_the_roster_hangs() -> void:
+	Settings.set_value("reduced_motion", true)
+	ArtStages.stage_override = 1
+	var table: TableScreen = await _table(0, ClipCheck.SIZES[0])
+	var dressing: DreadDressing = table.dressing
+	# At stage 1 a fed village has scraped a sixth of one name: nothing to notice yet.
+	table.dread.force(10, 10, false, 1)
+	await await_idle_frame()
+	assert_bool(dressing.roster_begun()).is_false()
+	assert_bool(dressing.roster().visible).is_false()
+	table.dread.force(90, 10, false, 1)
+	await await_idle_frame()
+	assert_bool(dressing.roster_begun()).is_true()
+	assert_bool(dressing.roster().visible).is_true()
+	assert_int(dressing.roster().names_left()).is_less(dressing.roster().name_count())
 
 
 func test_it_fades_in_when_it_begins_in_play_and_is_simply_there_otherwise() -> void:

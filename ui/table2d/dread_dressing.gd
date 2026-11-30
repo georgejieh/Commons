@@ -162,7 +162,7 @@ func hang_roster(top: float, foot: float) -> void:
 	_roster.visible = _roster_fits and _roster_begun
 
 
-## The roster's horror has begun: the first name starts to leave. It goes up where the
+## The roster's horror has begun: the first name is leaving, plainly. It goes up where the
 ## column has room and stays for the run, fading in by the motion kit unless quiet (a table
 ## opened on a run already past this) or under reduced motion, when it is simply there.
 func begin_roster(quiet: bool) -> void:

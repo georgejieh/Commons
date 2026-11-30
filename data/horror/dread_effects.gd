@@ -35,6 +35,9 @@ const NAMES: Array[String] = [EYES, TREMBLE, ROSTER, SLOGANS]
 @export_group("The wall roster")
 ## The share of the roster's names gone at full weight.
 @export var roster_vanish: float = 0.6
+## How much of the first name must be gone before the roster goes up on the wall, 0 to 1:
+## a sheet whose names all still read gives the player nothing to notice.
+@export var roster_begins: float = 0.5
 
 @export_group("Slogans")
 ## The weight from which villagers' lines start turning into slogans; all of them are
@@ -57,3 +60,8 @@ func slogan_share(weight: float) -> float:
 ## How many of count names are fading or gone at weight; a fraction is a name half gone.
 func names_gone(weight: float, count: int) -> float:
 	return clampf(weight, 0.0, 1.0) * roster_vanish * count
+
+
+## True once enough of the first of count names is gone at weight for the roster to go up.
+func roster_shows(weight: float, count: int) -> bool:
+	return names_gone(weight, count) >= roster_begins
