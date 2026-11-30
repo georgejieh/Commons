@@ -19,6 +19,9 @@ const LANDING_WAIT_MSEC: int = 3000
 ## No report waits to be sent.
 const NO_REPORT: int = -2
 
+## The bar whose Menu's corner the arrival's Skip stands beside; set by the table.
+var hud: TableHud = null
+
 var _app: App
 var _actions: ActionBar
 var _hand: HandModel
@@ -191,6 +194,12 @@ func tutorial_avoid() -> Array[Rect2]:
 	if _dressing.notice_rect().has_area():
 		avoid.append(_dressing.notice_rect())
 	return avoid
+
+
+## Where the arrival's Skip stands here: on the bar, just left of Menu, which holds the
+## quiet corner Skip keeps elsewhere.
+func tutorial_skip(extent: Vector2) -> Vector2:
+	return hud.keep_corner(extent.x).position
 
 
 ## True while the table's menu is open over everything.

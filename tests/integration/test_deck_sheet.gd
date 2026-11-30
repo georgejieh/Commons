@@ -197,14 +197,32 @@ func test_a_cards_slip_keeps_off_the_heading_at_largest() -> void:
 		sheet.close()
 
 
-## The keyboard cursor's bar under a card on the sheet reads at 3:1 on the most worn paper.
-func test_the_cursor_bar_shows_on_the_sheet() -> void:
+## The keys' cursor on the sheet is the table's own: its card rises a little and glows, and
+## draws no bar; with the mouse in use nothing marks a card.
+func test_the_cursor_shows_on_the_sheet_for_keys_only() -> void:
 	var store: StoreScreen = _to_the_store()
 	await await_idle_frame()
 	var sheet: DeckSheet = store.deck
 	sheet.open_deck()
 	await await_idle_frame()
-	var view: CardView = sheet.board().view_of(MODEL_CARD)
-	var paper: Color = CampaignPaper.paper(1.0)
-	assert_float(Contrast.ratio(view.cursor_ink, paper)).is_greater_equal(3.0)
+	var board: DeckBoard = sheet.board()
+	board.grab_focus()
+	var press: InputEventKey = InputEventKey.new()
+	press.keycode = KEY_RIGHT
+	press.physical_keycode = KEY_RIGHT
+	press.pressed = true
+	Input.parse_input_event(press)
+	var release: InputEventKey = press.duplicate()
+	release.pressed = false
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
+	await await_idle_frame()
+	var view: CardView = board.view_of(board.cursor_card())
+	assert_bool(view.has_cursor()).is_true()
+	assert_array(view.find_children("*", "ColorRect", false, false)).is_empty()
+	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+	await await_idle_frame()
+	assert_bool(view.has_cursor()).is_false()
 	sheet.close()

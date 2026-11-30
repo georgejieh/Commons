@@ -23,15 +23,23 @@ func test_every_button_kind_has_every_state() -> void:
 			)
 
 
-func test_a_pressed_button_sinks_toward_its_edge() -> void:
+## A pressed ticket keeps its label where it was, in the middle of the ticket, and tells the
+## press by its darker stock and the press's small scale (UiMotion.hoverable): a label that
+## sank in a ticket that stayed put read as a button gone off centre (playtest, 2026-11-29).
+func test_a_pressed_button_keeps_its_label_in_place() -> void:
 	var theme: Theme = CommonsTheme.build()
-	var resting: StyleBoxTexture = theme.get_stylebox("normal", CommonsTheme.PRIMARY)
-	var pressed: StyleBoxTexture = theme.get_stylebox("pressed", CommonsTheme.PRIMARY)
-	# A ticket keeps its size when pressed: the label sinks and the stock darkens.
-	assert_float(pressed.content_margin_top).is_greater(resting.content_margin_top)
-	var height: float = resting.content_margin_top + resting.content_margin_bottom
-	assert_float(pressed.content_margin_top + pressed.content_margin_bottom).is_equal(height)
-	assert_float(pressed.modulate_color.v).is_less(resting.modulate_color.v)
+	for kind: String in KINDS:
+		var resting: StyleBoxTexture = theme.get_stylebox("normal", kind)
+		for state: String in ["pressed", "hover_pressed", "hover"]:
+			var other: StyleBoxTexture = theme.get_stylebox(state, kind)
+			for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM] as Array[Side]:
+				(
+					assert_float(other.get_content_margin(side))
+					. override_failure_message("%s %s side %d" % [kind, state, side])
+					. is_equal(resting.get_content_margin(side))
+				)
+		var pressed: StyleBoxTexture = theme.get_stylebox("pressed", kind)
+		assert_float(pressed.modulate_color.v).is_less(resting.modulate_color.v)
 
 
 func test_focus_is_a_visible_ring() -> void:

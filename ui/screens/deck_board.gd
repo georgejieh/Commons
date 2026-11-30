@@ -38,6 +38,8 @@ var _group_of: Dictionary[int, int] = {}
 var _groups: Array[Array] = []
 var _fit: DeckFit = null
 var _cursor: int = 0
+## Whether keys or a pad are in use, so the cursor shows (InputDevice).
+var _keys: bool = false
 
 
 func _ready() -> void:
@@ -78,8 +80,6 @@ func show_cards(deck: Array[CardInstance], plot: Array[CardInstance], room: Vect
 		for card: CardInstance in _groups[index]:
 			var view: CardView = _pool.acquire()
 			view.bind(card)
-			# On the sheet's paper the cursor's bar is in ink, as plain as on the cloth.
-			view.cursor_ink = ScreenKit.INK
 			view.mouse_filter = Control.MOUSE_FILTER_STOP
 			view.hovered.connect(_on_hovered)
 			view.pressed.connect(_on_pressed)
@@ -195,7 +195,8 @@ func _name(text: String) -> Label:
 	return label
 
 
-## The picked card lifts with the selection's red edge, the cursor's card has the bar.
+## The picked card lifts with the selection's red edge; the cursor's card rises a little and
+## glows, while the board has the focus and keys or a pad are in use.
 func _mark() -> void:
 	if _fit == null:
 		return
@@ -203,9 +204,10 @@ func _mark() -> void:
 		var card_id: int = _order[index]
 		var view: CardView = _views[card_id]
 		var lifted: bool = card_id == picked
-		view.set_marked(lifted, false, has_focus() and index == _cursor)
-		var rest_y: float = _rest_y(card_id)
-		view.position.y = rest_y - (LIFT * _fit.scale if lifted else 0.0)
+		var cursor: bool = _keys and has_focus() and index == _cursor
+		view.set_marked(lifted, false, cursor)
+		var rise: float = (LIFT if lifted else 0.0) + (CardView.CURSOR_LIFT if cursor else 0.0)
+		view.position.y = _rest_y(card_id) - rise * _fit.scale
 		view.z_index = ScreenKit.LAYER_LIFTED if lifted else 0
 
 
@@ -221,6 +223,13 @@ func _on_hovered(card_id: int) -> void:
 func _on_pressed(card_id: int) -> void:
 	grab_focus()
 	press(card_id)
+
+
+func _input(event: InputEvent) -> void:
+	var keys: bool = InputDevice.keys_after(event, _keys)
+	if keys != _keys:
+		_keys = keys
+		_mark()
 
 
 func _gui_input(event: InputEvent) -> void:

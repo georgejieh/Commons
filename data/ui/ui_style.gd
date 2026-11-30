@@ -72,10 +72,6 @@ extends Resource
 @export var radius: int = 3
 ## Width of a button's border, in pixels.
 @export var border: int = 2
-## How far a resting button's hard shadow drops, in pixels.
-@export var shadow_drop: int = 5
-## How far a pressed button's hard shadow drops, in pixels.
-@export var pressed_drop: int = 1
 ## The focus ring's width, in pixels.
 @export var focus_width: int = 3
 ## The focus ring's gap from the control, in pixels.

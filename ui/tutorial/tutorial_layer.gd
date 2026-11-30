@@ -2,19 +2,15 @@ class_name TutorialLayer
 extends Control
 ## The arrival over every screen it plays on (ADR 0026): Wang's slip, the light on what
 ## the step asks for (TutorialGlow), the Skip button in the corner and the question it
-## asks, and the "Begin your first year" button for the last step. It reads the
+## asks, and the "Begin your first year" button for the last step. Skip stands where the
+## table's Menu does, with its size of words and its margins from the top and right edge;
+## at the table, beside Menu (tutorial_skip). It reads the
 ## director and the screen shown; it sends nothing to the run. Screens name their
 ## targets with tutorial_target(key) or, for the table, tutorial_rects(key); they may
 ## name what the slip must keep clear of, or with tutorial_place(slip) stand the slip at
 ## a home of their own, as the table does. It draws above every piece a screen lifts (the
 ## store's slips and seals, the envelope), and below the app's menu.
 
-## How far Skip stands in from the screen's right edge.
-const CORNER: float = 24.0
-## From the screen's foot: close under it, so Skip clears the ledger's foot at the table.
-const FOOT: float = 8.0
-## The gap between the Begin button and Skip.
-const BEGIN_GAP: float = 16.0
 ## Above the highest piece a screen lifts, the envelope overlay's 4.
 const DRAW_ORDER: int = 5
 
@@ -39,6 +35,7 @@ func _ready() -> void:
 	_skip.text = tr("tutorial.skip")
 	# As wide as its word, so it stands clear of a page that reaches the corner.
 	_skip.custom_minimum_size = Vector2.ZERO
+	_skip.add_theme_font_size_override("font_size", TextSize.px(TableHud.MENU_SIZE))
 	_skip.pressed.connect(_confirm.ask)
 	_begin.text = tr("tutorial.begin")
 	_begin.pressed.connect(_on_begin)
@@ -136,13 +133,14 @@ func _process(_delta: float) -> void:
 ## Lights the target on the screen shown and stands the slip by it, or at its home.
 func _layout() -> void:
 	var size_now: Vector2 = get_viewport_rect().size
-	_skip.reset_size()
-	_skip.position = size_now - _skip.size - Vector2(CORNER, FOOT)
-	_begin.reset_size()
-	_begin.position = Vector2(
-		_skip.position.x - BEGIN_GAP - _begin.size.x, size_now.y - _begin.size.y - FOOT
-	)
+	var corner: Vector2 = Vector2(TableHud.SIDE, TableHud.TOP)
 	var guide: Object = _guide()
+	_skip.reset_size()
+	_skip.position = Vector2(size_now.x - corner.x - _skip.size.x, corner.y)
+	if guide != null and guide.has_method("tutorial_skip"):
+		_skip.position = guide.call("tutorial_skip", _skip.size)
+	_begin.reset_size()
+	_begin.position = size_now - _begin.size - corner
 	if guide != null and guide.has_method("tutorial_begin"):
 		_begin.position = guide.call("tutorial_begin", _begin.size)
 	var menu_open: bool = _app.menu_is_open()

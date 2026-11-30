@@ -235,6 +235,7 @@ func _wire_play(app: App) -> void:
 	_commands.open_rules = cheat_sheet.toggle.bind(_controller)
 	_commands.gate = app.arrival.attempt
 	tutorial.setup(app, actions, hand_view, need_panel, cheat_sheet, pause, dressing)
+	tutorial.hud = hud
 	tutorial.watch(pile, player)
 	player.played.connect(_on_event)
 	player.winding.connect(_on_winding)
