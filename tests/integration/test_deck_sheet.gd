@@ -195,3 +195,16 @@ func test_a_cards_slip_keeps_off_the_heading_at_largest() -> void:
 				. is_false()
 			)
 		sheet.close()
+
+
+## The keyboard cursor's bar under a card on the sheet reads at 3:1 on the most worn paper.
+func test_the_cursor_bar_shows_on_the_sheet() -> void:
+	var store: StoreScreen = _to_the_store()
+	await await_idle_frame()
+	var sheet: DeckSheet = store.deck
+	sheet.open_deck()
+	await await_idle_frame()
+	var view: CardView = sheet.board().view_of(MODEL_CARD)
+	var paper: Color = CampaignPaper.paper(1.0)
+	assert_float(Contrast.ratio(view.cursor_ink, paper)).is_greater_equal(3.0)
+	sheet.close()
