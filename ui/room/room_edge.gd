@@ -5,8 +5,8 @@ extends StyleBox
 ## ready choice has.
 
 ## How wide the edge is, in pixels.
-const WIDTH: float = 4.0
-## How far outside a plain box the edge runs, in pixels.
+const WIDTH: float = 3.0
+## How far off the thing's shape the edge stands, in pixels, so it never reads as a rim.
 const CLEAR: float = 3.0
 
 var _outline: PackedVector2Array
@@ -24,20 +24,29 @@ func _get_draw_rect(rect: Rect2) -> Rect2:
 	return rect.grow(CLEAR + WIDTH)
 
 
-## Draws the edge of a thing of box on the canvas item to: its outline, in shares of box,
-## or the box itself when it has none.
+## Draws the edge of a thing of box on the canvas item to: round its outline, in shares of
+## box, or round the box itself when it has none.
 static func trace(to: RID, box: Rect2, outline: PackedVector2Array = []) -> void:
-	var line: PackedVector2Array = []
+	RenderingServer.canvas_item_add_polyline(to, line(box, outline), [ScreenKit.GOLD], WIDTH, true)
+
+
+## The closed line the edge is drawn along: the shape grown so the edge's inner side stands
+## CLEAR off it.
+static func line(box: Rect2, outline: PackedVector2Array = []) -> PackedVector2Array:
+	var shape: PackedVector2Array = []
 	if outline.is_empty():
-		var round_it: Rect2 = box.grow(CLEAR)
-		line = [
-			round_it.position,
-			Vector2(round_it.end.x, round_it.position.y),
-			round_it.end,
-			Vector2(round_it.position.x, round_it.end.y),
-			round_it.position,
+		shape = [
+			box.position,
+			Vector2(box.end.x, box.position.y),
+			box.end,
+			Vector2(box.position.x, box.end.y)
 		]
 	else:
 		for point: Vector2 in outline:
-			line.append(box.position + point * box.size)
-	RenderingServer.canvas_item_add_polyline(to, line, [ScreenKit.GOLD], WIDTH, true)
+			shape.append(box.position + point * box.size)
+	var grown: Array[PackedVector2Array] = Geometry2D.offset_polygon(
+		shape, CLEAR + WIDTH / 2.0, Geometry2D.JOIN_MITER
+	)
+	var drawn: PackedVector2Array = grown[0] if not grown.is_empty() else shape
+	drawn.append(drawn[0])
+	return drawn
