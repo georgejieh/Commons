@@ -26,6 +26,14 @@ const COUPONS_SIZE: int = 26
 const FILL_TIME: float = 0.6
 ## The key of the Quota's bar among the bars, beside the two meters' keys.
 const QUOTA: String = "quota"
+## The bar's margin at its right and left ends, and over and under its row, in pixels:
+## the Menu's corner, which every quiet corner control keeps.
+const SIDE: int = 32
+const TOP: int = 14
+## Between the row's pieces, in pixels.
+const SEPARATION: int = 24
+## The Menu's words at Standard, and every quiet corner control's.
+const MENU_SIZE: int = 18
 
 ## Where you are in the run, as a line across the bar's left.
 var status: Label = Label.new()
@@ -39,8 +47,12 @@ var famine: ProgressBar = ProgressBar.new()
 var denunciation: ProgressBar = ProgressBar.new()
 ## Opens the pause menu.
 var menu: Button = Button.new()
+## Room kept left of Menu for another quiet control, as the arrival's Skip; none at rest.
+var corner_room: Control = Control.new()
 
 var _target: float = 1.0
+## The width the corner's room was last given.
+var _corner_wide: float = 0.0
 ## Each meter's bar and the words shown in its place while it is not shown as it is.
 var _bars: Dictionary[String, ProgressBar] = {}
 var _none: Dictionary[String, Label] = {}
@@ -56,13 +68,13 @@ var _tweens: Dictionary[String, Tween] = {}
 func _ready() -> void:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = ScreenKit.INK
-	style.content_margin_left = 32
-	style.content_margin_right = 32
-	style.content_margin_top = 14
-	style.content_margin_bottom = 14
+	style.content_margin_left = SIDE
+	style.content_margin_right = SIDE
+	style.content_margin_top = TOP
+	style.content_margin_bottom = TOP
 	add_theme_stylebox_override("panel", style)
 	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
+	row.add_theme_constant_override("separation", SEPARATION)
 	status.add_theme_color_override("font_color", ScreenKit.PAPER)
 	status.add_theme_font_size_override("font_size", TextSize.px(STATUS_SIZE))
 	status.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
@@ -84,9 +96,12 @@ func _ready() -> void:
 	row.add_child(coupons)
 	menu.text = tr("pause.open")
 	menu.theme_type_variation = CommonsTheme.GHOST
-	menu.add_theme_font_size_override("font_size", TextSize.px(18))
+	menu.add_theme_font_size_override("font_size", TextSize.px(MENU_SIZE))
 	menu.tooltip_text = tr("pause.open_tip")
 	UiMotion.hoverable(menu)
+	corner_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner_room.visible = false
+	row.add_child(corner_room)
 	row.add_child(menu)
 	add_child(row)
 
@@ -308,3 +323,15 @@ static func _icon(texture: Texture2D) -> TextureRect:
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	return icon
+
+
+## Keeps room as wide as wide on the bar just left of Menu, for a quiet control the bar does
+## not own, as the arrival's Skip; none at 0. Returns where that room is on screen, at
+## Menu's height and level; it settles once the bar has been laid out again.
+func keep_corner(wide: float) -> Rect2:
+	if not is_equal_approx(wide, _corner_wide):
+		_corner_wide = wide
+		corner_room.custom_minimum_size = Vector2(wide, 0.0)
+		corner_room.visible = wide > 0.0
+	var at: Vector2 = Vector2(menu.global_position.x - SEPARATION - wide, menu.global_position.y)
+	return Rect2(at, Vector2(wide, menu.size.y))
