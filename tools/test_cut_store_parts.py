@@ -153,12 +153,22 @@ def test_every_committed_part_is_declared_and_has_no_fringe(data_file: str) -> N
     for folder, version in data["sheets"].items():
         wanted = set()
         for part in data["parts"]:
-            wanted.add(f"{cutter.PREFIX}{part}{version['suffix']}.png")
+            wanted.add(f"{prefix}{part}{version['suffix']}.png")
         paths = {path.name: path for path in (ROOT / folder).glob("*.png")}
         assert set(paths) == wanted
         for path in paths.values():
-            name = path.stem.removesuffix(version["suffix"]).removeprefix(cutter.PREFIX)
+            name = path.stem.removesuffix(version["suffix"]).removeprefix(prefix)
             assert not _fringe(path), path
             if not data["parts"][name].get("rose", False):
                 cast = _cast(path)
                 assert len(cast) <= FEW, (path, len(cast), cast[:3])
+
+
+def test_a_data_file_names_its_parts_by_its_prefix(tmp_path: Path) -> None:
+    sheets = tmp_path / "sheets"
+    sheets.mkdir()
+    _sheet().save(sheets / "a.png")
+    _sheet(8).save(sheets / "b.png")
+    cutter.run({**_data(), "prefix": "ui_title_"}, sheets, tmp_path / "out")
+    assert (tmp_path / "out/parts/ui_title_disc.png").exists()
+    assert not (tmp_path / "out/parts/ui_store_disc.png").exists()

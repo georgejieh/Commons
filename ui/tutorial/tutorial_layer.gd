@@ -23,7 +23,7 @@ var _begin: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 var _confirm: SkipConfirm = SkipConfirm.new()
 ## The step and target focus was last put on, so it moves only when they change.
 var _focused: String = ""
-## The thing in a room the step lights, found once when it changes and not every frame.
+## The thing the step lights, whose glows are found once when it changes, not every frame.
 var _called_on: Control = null
 ## That thing's own glows, called out in place of the gilt frame.
 var _called: Array[RoomGlow] = []
@@ -220,8 +220,10 @@ func _thing(guide: Object, key: String) -> Control:
 	return control if control != null and control.is_visible_in_tree() else null
 
 
-## Calls the player to thing by its own glows, where it has any (a thing in a room), and
-## lets go of the last thing's; the gilt frame is drawn only round a thing with none.
+## Calls the player to thing by its own glows where it is a thing standing in a room (a
+## prop on the shelf, the door), and lets go of the last thing's. A card or a tag keeps the
+## gilt frame: it is a rectangle, and it lies on cream paper, where the glow's gold does
+## not show.
 func _call_out(thing: Control) -> void:
 	var held: Control = _called_on if is_instance_valid(_called_on) else null
 	if thing == held and (thing != null or _called.is_empty()):
@@ -231,7 +233,7 @@ func _call_out(thing: Control) -> void:
 			lamp.call_out(false)
 	_called.clear()
 	_called_on = thing
-	if thing != null:
+	if thing is PropButton or thing is RoomDoor:
 		for found: Node in thing.find_children("*", "RoomGlow", true, false):
 			(found as RoomGlow).call_out(true)
 			_called.append(found as RoomGlow)

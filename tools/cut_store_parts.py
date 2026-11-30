@@ -249,7 +249,7 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
         pieces = cut([keyed[folder, spec["sheet"]] for folder in folders], spec)
         for folder, piece in zip(folders, pieces, strict=True):
             suffix = data["sheets"][folder]["suffix"]
-            _save(piece, root / folder / f"{PREFIX}{part}{suffix}.png")
+            _save(piece, root / folder / f"{prefix}{part}{suffix}.png")
 
 
 def _save(image: Image.Image, path: Path) -> None:

@@ -142,6 +142,6 @@ A follow-up is held between steps and lights nothing, so off the table the layer
 
 The owner's playtest found the light wrong in the store: the gilt frame is a box, and the curtain with its plate is not one. A room already has a mark for "the hand is on this", a soft gold glow in the thing's own shape ([ADR 0044](0044-the-store-is-a-room.md)).
 
-- **A thing in a room is lit by its own glow,** called out by the arrival (`RoomGlow.call_out`): the same glow as under the hand, drawn a second time further out and breathing, still under reduced motion. No frame is drawn round it.
-- **The gilt frame stays for a thing with no glow of its own:** the table's buttons and cards, the Quota report's way on and "Begin your first year", until those pages are rooms too.
+- **A thing that stands in a room is lit by its own glow,** called out by the arrival (`RoomGlow.call_out`): the curtain with its plate, any prop on the shelf, the door. It is the same glow as under the hand, drawn a second time further out and breathing, still under reduced motion. No frame is drawn round it.
+- **A card or a tag keeps the gilt frame.** It is a rectangle, so the frame is its own edge in gold, and it lies on cream paper, where the glow's gold does not show (the cloud frames of 2026-11-30: the Buy tag's glow could not be found). So do the table's buttons and cards, the Quota report's way on and "Begin your first year".
 - The numbers are the room's (`StoreRoom.glow_call_reach`, `glow_call_breath`, `glow_call_low`).
