@@ -29,6 +29,8 @@ var _word: TitleWord = null
 var _line: BannerLine = null
 var _cloth: ClothButton = null
 var _boards: Array[SignBoard] = []
+## What every lit thing on the page glows with: the room's glow in the page's own light.
+var _light: ShaderMaterial = ShaderMaterial.new()
 ## Seconds from opening until the last piece is in; 0 under reduced motion.
 var _arrives_in: float = 0.0
 ## True once the page is being left, which happens once.
@@ -45,8 +47,11 @@ func open(app: App) -> void:
 	add_child(_poster)
 	_word = TitleWord.new(tr("game.title"), TextSize.px(PAGE.name_size))
 	_line = BannerLine.new(tr("title.subtitle"), TextSize.px(PAGE.line_size))
-	_cloth = ClothButton.new(tr("title.new_run"), PAGE.cloth_size)
+	_light.shader = RoomGlow.SHADER
+	_light.set_shader_parameter("glow", PAGE.glow_color)
+	_cloth = ClothButton.new(tr("title.new_run"), PAGE.cloth_size, PAGE.cloth_glow)
 	_cloth.pressed.connect(_show.bind(ScreenId.RUN_SETUP))
+	_light_one(_cloth, _cloth.glow())
 	for piece: Control in [_word, _line, _cloth] as Array[Control]:
 		_poster.add_child(piece)
 	_nail_boards()
@@ -91,11 +96,20 @@ func _board(key: String, act: Callable) -> SignBoard:
 		PAGE.plank_nail, PAGE.plank_blunt, PAGE.plank_point, PAGE.plank_rise
 	)
 	var plank: String = RoomParts.PLANKS[_boards.size() % RoomParts.PLANKS.size()]
-	var board: SignBoard = SignBoard.new(plank, tr(key), shape, PAGE.plank_inset, PAGE.plank_swing)
+	var answer: Vector2 = Vector2(PAGE.plank_swing, PAGE.plank_glow)
+	var board: SignBoard = SignBoard.new(plank, tr(key), shape, PAGE.plank_inset, answer)
 	board.pressed.connect(act)
+	_light_one(board, board.glow())
 	_poster.add_child(board)
 	_boards.append(board)
 	return board
+
+
+## One thing on the page is lit at a time: a control glows in the page's light, and takes
+## the focus when the pointer comes to it, so what is lit is what a key would press.
+func _light_one(control: Control, glow: RoomGlow) -> void:
+	glow.material = _light
+	control.mouse_entered.connect(control.grab_focus)
 
 
 ## Sets every piece where the painting's banner, cloth and post lie on this screen.
@@ -175,21 +189,24 @@ func _stands_clear(middle: Vector3, line_ink: float, across: float, wide: float)
 
 
 ## The cloth where the painting has it: each point of its outline swells up or down from
-## the cloth's middle, less the nearer it is to a hand that holds the cloth.
+## the cloth's middle, less the nearer it is to a hand that holds the cloth, and its glow
+## is out at each hand.
 func _hang_cloth() -> void:
 	var zoom: float = _poster.zoom()
 	var extent: Vector2 = _poster.art.get_size()
 	var outline: PackedVector2Array = []
 	var shares: PackedVector2Array = []
 	var reach: PackedVector2Array = []
-	var held_points: PackedInt32Array = []
+	var shows: PackedFloat32Array = []
 	for point: Vector2 in PAGE.cloth:
 		var near: float = INF
 		for held: Vector2 in PAGE.cloth_held:
 			near = minf(near, point.distance_to(held))
 		var free: float = smoothstep(PAGE.swell_reach.x, PAGE.swell_reach.y, near)
-		if near <= PAGE.swell_reach.x:
-			held_points.append(outline.size())
+		var dark: float = near
+		for arm: Vector2 in PAGE.cloth_arms:
+			dark = minf(dark, point.distance_to(arm))
+		shows.append(smoothstep(PAGE.glow_hand.x, PAGE.glow_hand.y, dark))
 		outline.append(_poster.on_screen(point))
 		shares.append(point / extent)
 		# Up from the cloth's top and down from its foot, by as much as the point lies
@@ -197,7 +214,7 @@ func _hang_cloth() -> void:
 		var rise: float = PAGE.cloth_middle.direction_to(point).y
 		reach.append(Vector2(0.0, rise * PAGE.swell * free * zoom))
 	var calm: Vector2 = _poster.on_screen(PAGE.cloth_middle)
-	_cloth.hang(_poster.art, outline, shares, reach, held_points, calm, PAGE.cloth_lean)
+	_cloth.hang(_poster.art, outline, shares, reach, shows, calm, PAGE.cloth_lean)
 
 
 ## The family's file's stamp while it holds an entry, and the notices the app holds for
@@ -247,6 +264,10 @@ func _leave(serve: Callable) -> void:
 	if _leaving:
 		return
 	_leaving = true
+	# Nothing is lit on a page that is being left.
+	_cloth.put_out()
+	for board: SignBoard in _boards:
+		board.put_out()
 	RoomLeaving.go(self, _poster.on_screen(PAGE.way_out), RoomLeaving.light(), serve)
 
 

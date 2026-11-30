@@ -98,9 +98,9 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 @export_group("Signpost")
 ## How tall a board on the post is.
 @export var plank_height: float = 52.0
-## Between two boards: room for the focus's edge round one, and for a board's point to lift
-## under the hand, without either reaching the board beside it.
-@export var plank_gap: float = 10.0
+## Between two boards: room for a board's point to lift under the hand without reaching
+## the board over it, and for most of a lit board's glow.
+@export var plank_gap: float = 12.0
 ## How far under the post's top the first board hangs.
 @export var plank_drop: float = 16.0
 ## The least width of a board, so a short word still has a fingerpost.
@@ -125,4 +125,19 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 @export var swell_reach: Vector2 = Vector2(40.0, 190.0)
 ## How far a board turns on its nails toward the hand, in degrees: its point lifts, and
 ## stops short of the board over it.
-@export var plank_swing: float = 1.2
+@export var plank_swing: float = 1.5
+## The light a lit thing glows with (RoomGlow): the sun's on a poster, paler than the gold
+## of the store's lamp, which is lost on this page's rays and wheat.
+@export var glow_color: Color = Color("fff4d2")
+## The cloth's glow: how far it reaches, as a multiple of the room's, and how strong it is,
+## as a share of the room's. Further, since the cloth is the largest thing on the page, and
+## fainter, since at the room's strength so wide a glow reads as a white band.
+@export var cloth_glow: Vector2 = Vector2(1.5, 0.6)
+## How far a board's glow reaches, as a multiple of the room's: less, since another board
+## is close by.
+@export var plank_glow: float = 0.8
+## How near a holding hand the cloth's glow is out, and how far from one it is whole, in
+## the painting's pixels: no light lies over a fist.
+@export var glow_hand: Vector2 = Vector2(36.0, 140.0)
+## Where an arm lies along the cloth's edge without holding it: the glow is out there too.
+@export var cloth_arms: PackedVector2Array = [Vector2(454, 610)]

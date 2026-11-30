@@ -2,15 +2,16 @@ class_name SignBoard
 extends Button
 ## A control that is an arrow board nailed to a signpost (ADR 0044): a painted plank drawn
 ## to the height it is given and as long as its words need, its nails and its point at
-## their own size. Its words stand in the clear wood between the nails and the point. While
-## the pointer or the focus is on it, it stays turned on its nails toward the hand, its point
-## lifted, over the boards beside it; under the pointer it catches the light too. It darkens
-## while pressed, and the focus inks a gold edge round its own arrow shape. Under reduced
-## motion it turns at once.
+## their own size. Its words stand in the clear wood between the nails and the point.
+## While the pointer or the focus is on
+## it, it is lit: a soft glow stands behind it in its own shape (RoomGlow), it catches the
+## light, and it stays turned on its nails toward the hand, its point lifted, over the
+## boards beside it. Pressed, it is pushed back level and darkens. Under reduced motion it
+## turns at once.
 
 ## Where the board keeps the tween that turns it.
 const TURN_META: StringName = &"sign_board_turn"
-## How much lighter the board is under the pointer, turned to the light.
+## How much lighter the lit board is, turned to the light.
 const LIT: float = 1.1
 
 ## The plank's sprite: how far along it its nails are, where its clear wood starts and how
@@ -24,16 +25,22 @@ var _inset: float
 var _rise: float
 ## How far it turns toward the hand, in radians: its point lifts.
 var _turn: float
+## How far its glow reaches, as a multiple of the room's.
+var _far: float
 var _hovered: bool = false
+## True once its light is put out for good.
+var _out: bool = false
+var _glow: RoomGlow = null
 ## The words keep to the clear wood: one box for every state.
 var _styles: Array[RoomBox] = []
 
 
 ## A board cut from part_name, one of RoomParts.PLANKS, that says words. shape is the
 ## plank's nails, clear wood and point and how far over its middle its words stand, as
-## multiples of its height; inset is the clear wood at each end of the words; turn is how
-## far it turns toward the hand, in degrees.
-func _init(part_name: String, words: String, shape: Vector4, inset: float, turn: float) -> void:
+## multiples of its height; inset is the clear wood at each end of the words;
+## answer is how far it turns toward the hand, in degrees, and how far its glow reaches,
+## as a multiple of the room's.
+func _init(part_name: String, words: String, shape: Vector4, inset: float, answer: Vector2) -> void:
 	text = words
 	theme_type_variation = CommonsTheme.GHOST
 	_nail = shape.x
@@ -41,29 +48,49 @@ func _init(part_name: String, words: String, shape: Vector4, inset: float, turn:
 	_point = shape.z
 	_rise = shape.w
 	_inset = inset
-	_turn = -deg_to_rad(turn)
+	_turn = -deg_to_rad(answer.x)
+	_far = answer.y
 	for state: String in RoomKit.STATES:
 		var box: RoomBox = RoomBox.new(part_name, RoomShadow.Kind.NONE)
 		if state == "pressed" or state == "hover_pressed":
 			box.ink = Color.WHITE.darkened(CommonsTheme.PRESS_DARKEN)
-		elif state == "hover":
-			box.ink = Color(LIT, LIT, LIT)
 		add_theme_stylebox_override(state, box)
 		_styles.append(box)
 	add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	RoomKit.dark_words(self)
 	# Its turn is its own answer's, so a page's entrance only fades it.
 	set_meta(UiMotion.LIFTS, true)
+	_glow = RoomGlow.behind(self, _draw_shape)
+	_glow.lit_by = lit
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
 	focus_entered.connect(_show_state)
 	focus_exited.connect(_show_state)
+	button_down.connect(_show_state)
+	button_up.connect(_show_state)
 	resized.connect(_on_resized)
 
 
-## True while the board is turned toward the hand, or is on its way there.
+## True while the board is lit: the pointer or the focus is on it, and its light is not out.
+func lit() -> bool:
+	return not _out and (_hovered or has_focus())
+
+
+## True while the board is turned toward the hand, or is on its way there: lit, and not
+## held down.
 func shows_turned() -> bool:
-	return _hovered or has_focus()
+	return lit() and not is_pressed()
+
+
+## Puts the board's light out for good and lets it hang level, as when its page is left.
+func put_out() -> void:
+	_out = true
+	_show_state()
+
+
+## The glow behind the board, for its page to set its light and for tests.
+func glow() -> RoomGlow:
+	return _glow
 
 
 ## How wide the board must be at a height for its words.
@@ -85,12 +112,6 @@ func clear_wood() -> Rect2:
 	return Rect2(left, 0.0, size.x - _point * size.y - left, size.y)
 
 
-## The board's own arrow shape, as shares of its box.
-func outline() -> PackedVector2Array:
-	var base: float = 1.0 - _point * size.y / maxf(size.x, 1.0)
-	return [Vector2.ZERO, Vector2(base, 0.0), Vector2(1.0, 0.5), Vector2(base, 1.0), Vector2.DOWN]
-
-
 # The words' room and the nails the board swings on keep to its size.
 func _on_resized() -> void:
 	begin_bulk_theme_override()
@@ -106,17 +127,20 @@ func _on_resized() -> void:
 
 func _on_hover(on: bool) -> void:
 	_hovered = on
-	if on:
+	if on and not _out:
 		Audio.fill(AudioEvents.MOTION_HOVER)
 	_show_state()
 
 
-## Turns the board toward the hand or lets it hang level, past its place and back as a
-## board on two nails goes.
+## Lights the board and turns it toward the hand, or lets it hang level and unlit, past
+## its place and back as a board on two nails goes.
 func _show_state() -> void:
 	var turned: bool = shows_turned()
 	var to: float = _turn if turned else 0.0
-	z_index = ScreenKit.LAYER_LIFTED if turned else 0
+	z_index = ScreenKit.LAYER_LIFTED if lit() else 0
+	# The board and its words, and not the glow behind them.
+	self_modulate = Color(LIT, LIT, LIT) if turned else Color.WHITE
+	_glow.queue_redraw()
 	if UiMotion.reduced():
 		rotation = to
 		return
@@ -125,6 +149,6 @@ func _show_state() -> void:
 	tween.tween_property(self, "rotation", to, RoomKit.ROOM.swing_time / 2.0)
 
 
-func _draw() -> void:
-	if has_focus():
-		RoomEdge.trace(get_canvas_item(), Rect2(Vector2.ZERO, size), outline(), true)
+## The plank in its own shape, moved by offset, for its glow.
+func _draw_shape(to: RID, offset: Vector2, strength: Color) -> void:
+	_styles[0].draw_shape(to, Rect2(offset * _far, size), strength)

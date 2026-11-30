@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
 ## The title's controls as things in its poster (ADR 0044): every control the title had is
 ## there and leads where it says; the cloth answers the hand except where it is held and
-## takes a press only on itself; a board's focus is on its own shape; the keys and the pad
-## reach everything; and the page is left down the road, once.
+## takes a press only on itself; one thing is lit at a time, by a glow in its own shape;
+## the keys and the pad reach everything; and the page is left down the road, once, with
+## nothing lit.
 
 const SEED: int = 5311
 const PAGE: TitlePage = TitlePoster.PAGE
@@ -153,23 +154,66 @@ func test_the_cloth_swells_under_the_hand_except_where_it_is_held() -> void:
 	assert_float(cloth.swollen()).is_equal(0.0)
 
 
-## The focus's gold edge runs along the cloth's edge in the three stretches no hand holds,
-## and comes no nearer a hand than the cloth is held still.
-func test_the_cloths_focus_edge_stops_at_the_hands() -> void:
+## Lit, the cloth has a glow behind it in its own shape, out at each hand that holds it,
+## and where an arm lies along its edge, and whole along the stretches between them, so no
+## light lies over a fist.
+func test_the_cloths_glow_is_out_at_each_hand() -> void:
 	var title: TitleScreen = await _show()
-	var poster: TitlePoster = title.poster()
-	var runs: Array[PackedVector2Array] = title.cloth().free_edges_on_screen()
-	assert_int(runs.size()).is_equal(PAGE.cloth_held.size())
-	var points: int = 0
-	for run: PackedVector2Array in runs:
-		assert_int(run.size()).is_greater(1)
-		points += run.size()
-		for point: Vector2 in run:
-			for held: Vector2 in PAGE.cloth_held:
-				var away: float = point.distance_to(poster.on_screen(held))
-				assert_float(away).is_greater(PAGE.swell_reach.x * poster.zoom() - 1.0)
-	# Most of the edge is free: the hands take a few points each.
-	assert_float(float(points)).is_greater(PAGE.cloth.size() * 0.5)
+	var cloth: ClothButton = title.cloth()
+	assert_bool(cloth.glow().lit()).is_true()
+	assert_bool(cloth.glow().show_behind_parent).is_true()
+	var shows: PackedFloat32Array = cloth.free_of_hands()
+	assert_int(shows.size()).is_equal(PAGE.cloth.size())
+	var whole: int = 0
+	for index: int in shows.size():
+		var near: float = INF
+		for held: Vector2 in PAGE.cloth_held + PAGE.cloth_arms:
+			near = minf(near, PAGE.cloth[index].distance_to(held))
+		var said: String = "point %d, %.0f px from a hand" % [index, near]
+		if near <= PAGE.glow_hand.x:
+			assert_float(shows[index]).override_failure_message(said).is_equal(0.0)
+		elif near >= PAGE.glow_hand.y:
+			assert_float(shows[index]).override_failure_message(said).is_equal(1.0)
+			whole += 1
+	# Every hand puts out a point of the glow or more, and most of the edge keeps it.
+	for held: Vector2 in PAGE.cloth_held:
+		var nearest: int = 0
+		for index: int in PAGE.cloth.size():
+			if PAGE.cloth[index].distance_to(held) < PAGE.cloth[nearest].distance_to(held):
+				nearest = index
+		assert_float(shows[nearest]).override_failure_message(str(held)).is_equal(0.0)
+	assert_float(float(whole)).is_greater(PAGE.cloth.size() * 0.25)
+
+
+## One thing is lit at a time: the pointer takes the focus with it, so the cloth is dark
+## while the hand is on a board, what is lit is what a key would press, and every glow is
+## in the page's own light.
+func test_one_thing_is_lit_at_a_time() -> void:
+	var title: TitleScreen = await _show()
+	var cloth: ClothButton = title.cloth()
+	var boards: Array[SignBoard] = title.boards()
+	assert_bool(cloth.glow().lit()).is_true()
+	for board: SignBoard in boards:
+		assert_bool(board.glow().lit()).override_failure_message(board.text).is_false()
+		assert_object(board.glow().material).is_same(cloth.glow().material)
+	var light: ShaderMaterial = cloth.glow().material as ShaderMaterial
+	assert_object(light.shader).is_same(RoomGlow.SHADER)
+	assert_bool(light.get_shader_parameter("glow") == PAGE.glow_color).is_true()
+	await TestInput.point_at(self, boards[1])
+	assert_bool(boards[1].has_focus()).is_true()
+	assert_bool(boards[1].glow().lit()).is_true()
+	assert_bool(cloth.glow().lit()).is_false()
+	assert_float(cloth.swollen()).is_equal(0.0)
+	await TestInput.point_at(self, cloth)
+	assert_bool(cloth.has_focus()).is_true()
+	assert_bool(cloth.glow().lit()).is_true()
+	assert_float(cloth.swollen()).is_equal(1.0)
+	assert_bool(boards[1].glow().lit()).is_false()
+	# The pointer gone to bare sky, the last thing it was on stays lit, and only that.
+	await _move(Vector2(8.0, 8.0))
+	assert_bool(cloth.glow().lit()).is_true()
+	for board: SignBoard in boards:
+		assert_bool(board.glow().lit()).override_failure_message(board.text).is_false()
 
 
 func test_a_press_counts_on_the_cloth_and_not_in_the_corners_of_its_box() -> void:
@@ -190,6 +234,15 @@ func _click(at: Vector2) -> void:
 	await _mouse(at, false)
 
 
+## Moves the pointer to a place on the canvas.
+func _move(at: Vector2) -> void:
+	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	motion.position = get_viewport().get_canvas_transform() * at
+	motion.global_position = motion.position
+	TestInput.push(self, motion)
+	await await_idle_frame()
+
+
 ## Presses the left button at a place on the canvas, or lets it go there.
 func _mouse(at: Vector2, down: bool) -> void:
 	var click: InputEventMouseButton = InputEventMouseButton.new()
@@ -203,7 +256,8 @@ func _mouse(at: Vector2, down: bool) -> void:
 
 
 ## A board turns on its nails toward the hand and stays turned while the pointer or the
-## focus is on it, its point lifted, and hangs level again when both have gone.
+## focus is on it, its point lifted and the board lighter, and hangs level again when both
+## have gone. Held down it is pushed back level and stays lit.
 func test_a_board_stays_turned_while_the_hand_is_on_it() -> void:
 	var title: TitleScreen = await _show()
 	var boards: Array[SignBoard] = title.boards()
@@ -217,6 +271,16 @@ func test_a_board_stays_turned_while_the_hand_is_on_it() -> void:
 	var tip: Vector2 = boards[1].get_global_transform() * Vector2(boards[1].size.x, 0.0)
 	assert_float(tip.y).is_less(boards[1].global_position.y - 3.0)
 	assert_int(boards[1].z_index).is_greater(boards[0].z_index)
+	assert_float(boards[1].self_modulate.r).is_greater(1.0)
+	await _mouse(boards[1].get_global_rect().get_center(), true)
+	assert_bool(boards[1].is_pressed()).is_true()
+	assert_float(boards[1].rotation).is_equal(0.0)
+	assert_bool(boards[1].glow().lit()).is_true()
+	assert_bool(boards[1].self_modulate == Color.WHITE).is_true()
+	# Let go off the board, so nothing is chosen.
+	await _move(Vector2(8.0, 8.0))
+	await _mouse(Vector2(8.0, 8.0), false)
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TITLE)
 	await TestInput.point_at(self, title.cloth())
 	assert_float(boards[1].rotation).is_equal(0.0)
 	boards[2].grab_focus()
@@ -226,20 +290,22 @@ func test_a_board_stays_turned_while_the_hand_is_on_it() -> void:
 	assert_int(boards[2].z_index).is_equal(boards[0].z_index)
 
 
-func test_a_board_shows_its_focus_on_its_own_arrow_shape() -> void:
+## A lit board has a glow behind it in the plank's own shape, and no line or box is drawn
+## round it: lit by the focus as by the pointer, and by nothing else.
+func test_a_lit_board_glows_in_its_own_shape() -> void:
 	var title: TitleScreen = await _show()
 	var board: SignBoard = title.boards()[0]
-	var shape: PackedVector2Array = board.outline()
-	assert_int(shape.size()).is_equal(5)
-	assert_vector(shape[2]).is_equal(Vector2(1.0, 0.5))
-	# The point starts where the clear wood ends.
-	assert_float(shape[1].x * board.size.x).is_equal_approx(board.clear_wood().end.x, 0.01)
-	var edge: PackedVector2Array = RoomEdge.line(Rect2(Vector2.ZERO, board.size), shape)
-	var grown: Rect2 = Rect2(edge[0], Vector2.ZERO)
-	for point: Vector2 in edge:
-		grown = grown.expand(point)
-	assert_float(grown.position.y).is_less(0.0)
-	assert_float(grown.end.x).is_greater(board.size.x)
+	var glow: RoomGlow = board.glow()
+	assert_bool(glow.lit()).is_false()
+	assert_object(board.get_theme_stylebox("focus")).is_instanceof(StyleBoxEmpty)
+	assert_bool(glow.show_behind_parent).is_true()
+	assert_int(glow.get_index()).is_equal(0)
+	assert_bool(glow.shape.is_valid()).is_true()
+	board.grab_focus()
+	assert_bool(glow.lit()).is_true()
+	assert_bool(board.shows_turned()).is_true()
+	title.cloth().grab_focus()
+	assert_bool(glow.lit()).is_false()
 
 
 ## The keys go from the cloth to the post, down it and back, and a pad's cross the same.
@@ -284,4 +350,10 @@ func test_the_page_is_left_down_the_road_once() -> void:
 	TestInput.press(self, title, tr("title.history"))
 	await await_idle_frame()
 	assert_int(title.find_children("*", "RoomLeaving", false, false).size()).is_equal(1)
+	# Nothing is lit on the page while it is left, though the focus is where it was.
+	assert_bool(title.cloth().glow().lit()).is_false()
+	assert_bool(title.cloth().shows_swollen()).is_false()
+	for board: SignBoard in title.boards():
+		assert_bool(board.glow().lit()).override_failure_message(board.text).is_false()
+		assert_bool(board.shows_turned()).override_failure_message(board.text).is_false()
 	await _served(ScreenId.COLLECTION)

@@ -220,11 +220,11 @@ func test_the_boards_hang_on_the_post_with_their_words_in_clear_wood() -> void:
 			assert_float(spare).override_failure_message(said).is_greater_equal(PAGE.plank_inset)
 			assert_float(box.size.y).is_greater_equal(font.get_height(px))
 			if index > 0:
-				# Between two boards there is room for the focus's keyed edge round one, and
-				# for a board's point to lift under the hand and still stand clear.
+				# Between two boards there is room for a lit board's glow, and for a
+				# board's point to lift under the hand and still stand clear.
 				var gap: float = box.position.y - boards[index - 1].get_global_rect().end.y
-				var edge: float = RoomEdge.CLEAR + RoomEdge.WIDTH + RoomEdge.KEYLINE
-				assert_float(gap).override_failure_message(said).is_greater_equal(edge)
+				var glow: float = RoomKit.ROOM.glow_reach * PAGE.plank_glow
+				assert_float(gap).override_failure_message(said).is_greater_equal(glow)
 				var reach: float = box.size.x - board.nail_at(box.size.y)
 				var tip_up: float = reach * sin(deg_to_rad(PAGE.plank_swing))
 				assert_float(gap - tip_up).override_failure_message(said).is_greater_equal(4.0)
