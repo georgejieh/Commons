@@ -233,6 +233,9 @@ summary.cost,"Famine rose by {rise}, to {famine}. At 100, the village starves."
 speech.call.1,I'll call.
 speech.call.2,Give me the seat.
 speech.call.3,Fine. I'll take it.
+speech.grab.1,I'll grab it.
+speech.grab.2,"Hand it over, I want that seat."
+speech.grab.3,Don't get comfortable in that seat.
 speech.no_call.1,No call.
 speech.no_call.2,Not with these cards.
 speech.no_call.3,Someone else can have it.
