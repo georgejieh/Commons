@@ -21,6 +21,9 @@ const NOTICE: int = 29
 ## runs past the sill toward the eye.
 const LIGHT: Vector2 = Vector2(18.0, 118.0)
 
+## Each drawing's average paint, by its file.
+static var _paints: Dictionary[String, Color] = {}
+
 ## The light and the leaf; for tests.
 var leaf_layer: Control = Control.new()
 ## The notice with its pins, over everything of the leaf's; for tests.
@@ -177,7 +180,44 @@ func _draw_leaf() -> void:
 	var to: RID = leaf_layer.get_canvas_item()
 	var leaf: Rect2 = _leaf()
 	RoomShadow.draw(to, leaf, RoomShadow.Kind.STANDS)
-	RoomKit.art(_shown()).draw_rect(to, leaf, false)
+	RoomKit.art(_shown()).draw_rect(to, leaf, false, leaf_ink())
+
+
+## What the drawing shown now is multiplied by so its paint is the rest drawing's colour:
+## the painter's open door came out a little darker than the half-open one, and the door
+## must keep one colour as it swings.
+func leaf_ink() -> Color:
+	if _shown() == _rest:
+		return Color.WHITE
+	var rest: Color = RoomDoor.paint(RoomKit.art(_rest))
+	var shown: Color = RoomDoor.paint(RoomKit.art(_shown()))
+	return Color(rest.r / shown.r, rest.g / shown.g, rest.b / shown.b)
+
+
+## The average colour of a drawing's paint, its clear pixels left out; worked out once a
+## drawing.
+static func paint(sprite: Texture2D) -> Color:
+	var key: String = sprite.resource_path
+	if _paints.has(key):
+		return _paints[key]
+	var image: Image = sprite.get_image()
+	var found: Color = Color.WHITE
+	if image != null:
+		if image.is_compressed():
+			image.decompress()
+		image.convert(Image.FORMAT_RGBAF)
+		image.premultiply_alpha()
+		# Each halving averages four pixels; the strip left is summed.
+		while image.get_width() > 1 and image.get_height() > 1:
+			image.shrink_x2()
+		var mean: Color = Color(0.0, 0.0, 0.0, 0.0)
+		for y: int in image.get_height():
+			for x: int in image.get_width():
+				mean += image.get_pixel(x, y)
+		if mean.a > 0.0:
+			found = Color(mean.r / mean.a, mean.g / mean.a, mean.b / mean.a)
+	_paints[key] = found
+	return found
 
 
 ## The leaf in its own shape, moved by offset, for its glow.
