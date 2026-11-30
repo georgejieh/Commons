@@ -251,7 +251,7 @@ func _answer(step: TutorialStep) -> void:
 				await TestInput.tap_key(self, KEY_ENTER)
 
 
-## Wang's line after an action stays until the player takes "Got it", which has the focus;
+## Wang's line after an action stays until the player takes "Got it", by a click or Enter;
 ## the owner lost the Black Market's line on Resentment to a timer before reading it.
 func test_a_follow_up_stays_until_it_is_taken() -> void:
 	await _launch()
@@ -276,7 +276,7 @@ func test_a_follow_up_stays_until_it_is_taken() -> void:
 	var go_on: Button = slip.get("go_on")
 	assert_object(go_on).is_not_null()
 	assert_bool(go_on.is_visible_in_tree()).is_true()
-	assert_object(get_viewport().gui_get_focus_owner()).is_same(go_on)
+	# Enter takes it from the keyboard, as A does from a pad.
 	await TestInput.tap_key(self, KEY_ENTER)
 	assert_bool(director.is_held()).is_false()
 	assert_bool(go_on.visible).is_false()

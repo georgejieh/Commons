@@ -113,9 +113,15 @@ func _on_changed() -> void:
 	var held: bool = _director.is_held()
 	if held != _slip.go_on.visible:
 		_slip.show_go_on(held)
-		if held:
-			_slip.go_on.grab_focus.call_deferred()
 	_layout()
+
+
+## Enter, Space or a pad's A takes "Got it" while it shows, wherever the focus is: the
+## table's buttons never take the focus, and a follow-up refuses every other action.
+func _input(event: InputEvent) -> void:
+	if _slip.go_on.is_visible_in_tree() and event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_on_go_on()
 
 
 func _on_go_on() -> void:
