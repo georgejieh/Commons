@@ -180,6 +180,30 @@ func _mouse(at: Vector2, down: bool) -> void:
 	await await_idle_frame()
 
 
+## A board turns on its nails toward the hand and stays turned while the pointer or the
+## focus is on it, its point lifted, and hangs level again when both have gone.
+func test_a_board_stays_turned_while_the_hand_is_on_it() -> void:
+	var title: TitleScreen = await _show()
+	var boards: Array[SignBoard] = title.boards()
+	var turned: float = -deg_to_rad(PAGE.plank_swing)
+	assert_float(boards[1].rotation).is_equal(0.0)
+	await TestInput.point_at(self, boards[1])
+	assert_bool(boards[1].shows_turned()).is_true()
+	assert_float(boards[1].rotation).is_equal_approx(turned, 0.0001)
+	assert_float(boards[0].rotation).is_equal(0.0)
+	# Its point has lifted, and it is drawn over the boards beside it.
+	var tip: Vector2 = boards[1].get_global_transform() * Vector2(boards[1].size.x, 0.0)
+	assert_float(tip.y).is_less(boards[1].global_position.y - 3.0)
+	assert_int(boards[1].z_index).is_greater(boards[0].z_index)
+	await TestInput.point_at(self, title.cloth())
+	assert_float(boards[1].rotation).is_equal(0.0)
+	boards[2].grab_focus()
+	assert_float(boards[2].rotation).is_equal_approx(turned, 0.0001)
+	title.cloth().grab_focus()
+	assert_float(boards[2].rotation).is_equal(0.0)
+	assert_int(boards[2].z_index).is_equal(boards[0].z_index)
+
+
 func test_a_board_shows_its_focus_on_its_own_arrow_shape() -> void:
 	var title: TitleScreen = await _show()
 	var board: SignBoard = title.boards()[0]

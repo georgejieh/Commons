@@ -18,7 +18,7 @@ The four changes:
 3. **Words hang as their cloth does.** The banner sags and the cream cloth leans. Straight type on either reads as pasted on, which is the fault the owner caught on the store's sign. Each letter on the banner stands on the cloth's line and leans with it (`Sag`), and the cloth's words lean as the cloth does.
 4. **A thing held by painted hands stays in the painting.** A cloth cut out as a part would have to meet its holders' wrists to the pixel at every stage. The cream cloth is the painting's own pixels drawn again inside its outline (`ClothButton`), so at rest nothing shows. The boards are parts cut from one sheet, as the store's are, since their number changes.
 
-**Answers.** The cloth swells toward the hand as a breath of wind fills it, except where a fist holds it, and falls slack and darkens while pressed. A board swings once on its nails and darkens while pressed. The focus inks the gold edge round the cloth's outline or the board's arrow shape. Nothing idles.
+**Answers.** The cloth swells toward the hand as a breath of wind fills it, except where a fist holds it, and falls slack and darkens while pressed. A board turns on its nails toward the hand and stays turned, its point lifted, while the pointer or the focus is on it, and darkens while pressed. The focus inks the gold edge round the cloth's outline or the board's arrow shape. Nothing idles.
 
 **Leaving.** Every way on but Quit is left down the road: the page is pushed toward where the road runs out of sight and the light fills the screen, by `RoomLeaving` as the store has it, with the same exceptions for reduced motion and "No flashes".
 

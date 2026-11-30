@@ -2,9 +2,13 @@ class_name SignBoard
 extends Button
 ## A control that is an arrow board nailed to a signpost (ADR 0044): a painted plank drawn
 ## to the height it is given and as long as its words need, its nails and its point at
-## their own size. Its words stand in the clear wood between the nails and the point. It
-## swings once on its nails when the hand comes to it, darkens while pressed, and the focus
-## inks a gold edge round its own arrow shape.
+## their own size. Its words stand in the clear wood between the nails and the point. While
+## the pointer or the focus is on it, it stays turned on its nails toward the hand, its point
+## lifted, over the boards beside it; it darkens while pressed, and the focus inks a gold
+## edge round its own arrow shape. Under reduced motion it turns at once.
+
+## Where the board keeps the tween that turns it.
+const TURN_META: StringName = &"sign_board_turn"
 
 ## The plank's sprite: how far along it its nails are, where its clear wood starts and how
 ## long its point is, each as a multiple of its height, and the clear wood at each end of
@@ -13,20 +17,24 @@ var _nail: float
 var _blunt: float
 var _point: float
 var _inset: float
+## How far it turns toward the hand, in radians: its point lifts.
+var _turn: float
+var _hovered: bool = false
 ## The words keep to the clear wood: one box for every state.
 var _styles: Array[RoomBox] = []
 
 
 ## A board cut from part_name, one of RoomParts.PLANKS, that says words. shape is the
 ## plank's nails, clear wood and point, as multiples of its height; inset is the clear wood
-## at each end of the words; swing is how far it swings, in degrees.
-func _init(part_name: String, words: String, shape: Vector3, inset: float, swing: float) -> void:
+## at each end of the words; turn is how far it turns toward the hand, in degrees.
+func _init(part_name: String, words: String, shape: Vector3, inset: float, turn: float) -> void:
 	text = words
 	theme_type_variation = CommonsTheme.GHOST
 	_nail = shape.x
 	_blunt = shape.y
 	_point = shape.z
 	_inset = inset
+	_turn = -deg_to_rad(turn)
 	for state: String in RoomKit.STATES:
 		var box: RoomBox = RoomBox.new(part_name, RoomShadow.Kind.NONE)
 		if state == "pressed" or state == "hover_pressed":
@@ -35,8 +43,18 @@ func _init(part_name: String, words: String, shape: Vector3, inset: float, swing
 		_styles.append(box)
 	add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	RoomKit.dark_words(self)
-	RoomAnswer.swings(self, self, Vector2.ZERO, swing)
+	# Its turn is its own answer's, so a page's entrance only fades it.
+	set_meta(UiMotion.LIFTS, true)
+	mouse_entered.connect(_on_hover.bind(true))
+	mouse_exited.connect(_on_hover.bind(false))
+	focus_entered.connect(_show_state)
+	focus_exited.connect(_show_state)
 	resized.connect(_on_resized)
+
+
+## True while the board is turned toward the hand, or is on its way there.
+func shows_turned() -> bool:
+	return _hovered or has_focus()
 
 
 ## How wide the board must be at a height for its words.
@@ -72,6 +90,27 @@ func _on_resized() -> void:
 		box.content_margin_right = _point * size.y + _inset
 	end_bulk_theme_override()
 	pivot_offset_ratio = Vector2(nail_at(size.y) / maxf(size.x, 1.0), 0.5)
+
+
+func _on_hover(on: bool) -> void:
+	_hovered = on
+	if on:
+		Audio.fill(AudioEvents.MOTION_HOVER)
+	_show_state()
+
+
+## Turns the board toward the hand or lets it hang level, past its place and back as a
+## board on two nails goes.
+func _show_state() -> void:
+	var turned: bool = shows_turned()
+	var to: float = _turn if turned else 0.0
+	z_index = ScreenKit.LAYER_LIFTED if turned else 0
+	if UiMotion.reduced():
+		rotation = to
+		return
+	var tween: Tween = UiMotion.hold(self, TURN_META, create_tween())
+	tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "rotation", to, RoomKit.ROOM.swing_time / 2.0)
 
 
 func _draw() -> void:

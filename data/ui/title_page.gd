@@ -108,9 +108,10 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 
 @export_group("Answers")
 ## How far the cloth swells toward the hand where nothing holds it, in the painting's pixels.
-@export var swell: float = 6.0
+@export var swell: float = 8.0
 ## How near a holding hand the cloth does not move at all, and how far from one it moves
 ## freely.
 @export var swell_reach: Vector2 = Vector2(40.0, 190.0)
-## How far a board swings on its nails, in degrees.
+## How far a board turns on its nails toward the hand, in degrees: its point lifts, and
+## stops short of the board over it.
 @export var plank_swing: float = 1.2
