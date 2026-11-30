@@ -128,8 +128,14 @@ static func wrapped(text: String) -> String:
 ## A tooltip's contents: an optional title, the text with its keywords marked, then
 ## what each keyword means in smaller type. It wraps, so a long rule never runs off
 ## the screen; wide is the width it wraps at. Wider than a tooltip, the meanings stand
-## side by side where they fit, so a wide slip is no taller than it must be.
+## side by side where they fit, so a wide slip is no taller than it must be, and the slip
+## is no wider than its longest line, so a short rule gets a short slip.
 static func slip(text: String, title: String = "", wide: float = SLIP_WIDTH) -> Control:
+	var body: RichTextLabel = _slip_text(mark(text), SLIP_SIZE, ScreenKit.INK, wide)
+	var words: PackedStringArray = found(text)
+	if wide > SLIP_WIDTH:
+		wide = clampf(_unwrapped(body, text, words), SLIP_WIDTH, wide)
+		body.custom_minimum_size.x = wide
 	var box: VBoxContainer = VBoxContainer.new()
 	box.custom_minimum_size = Vector2(wide, 0)
 	box.add_theme_constant_override("separation", 6)
@@ -139,8 +145,7 @@ static func slip(text: String, title: String = "", wide: float = SLIP_WIDTH) -> 
 		head.add_theme_font_size_override("font_size", TextSize.px(SLIP_SIZE + 4))
 		head.add_theme_color_override("font_color", ScreenKit.INK)
 		box.add_child(head)
-	box.add_child(_slip_text(mark(text), SLIP_SIZE, ScreenKit.INK, wide))
-	var words: PackedStringArray = found(text)
+	box.add_child(body)
 	if words.is_empty():
 		return box
 	box.add_child(HSeparator.new())
@@ -156,12 +161,28 @@ static func slip(text: String, title: String = "", wide: float = SLIP_WIDTH) -> 
 		)
 		if meanings != box:
 			# As wide as its words, up to the slip's width, where it wraps on a row of its own.
-			var font: Font = said.get_theme_font("normal_font")
-			var px: int = said.get_theme_font_size("normal_font_size")
-			var line: float = font.get_string_size(meaning(id), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-			said.custom_minimum_size.x = minf(ceilf(line) + 1.0, wide)
+			said.custom_minimum_size.x = minf(_run(said, meaning(id), SLIP_SIZE - 4), wide)
 		meanings.add_child(said)
 	return box
+
+
+## How wide a slip's words run unwrapped: its longest line of text, or its meanings side
+## by side.
+static func _unwrapped(body: RichTextLabel, text: String, words: PackedStringArray) -> float:
+	var longest: float = 0.0
+	for line: String in text.split("\n"):
+		longest = maxf(longest, _run(body, line, SLIP_SIZE))
+	var row: float = -float(MEANING_GAP)
+	for id: String in words:
+		row += _run(body, meaning(id), SLIP_SIZE - 4) + MEANING_GAP
+	return maxf(longest, row)
+
+
+## The width of said on one line in a slip's label at font_size, with a pixel to spare.
+static func _run(label: RichTextLabel, said: String, font_size: int) -> float:
+	var font: Font = label.get_theme_font("normal_font")
+	var px: int = TextSize.px(font_size)
+	return ceilf(font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 1.0
 
 
 static func _slip_text(bbcode: String, font_size: int, color: Color, wide: float) -> RichTextLabel:

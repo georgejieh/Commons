@@ -210,3 +210,25 @@ func _holes(store: StoreScreen) -> Rect2:
 	var holes: Rect2 = store.shelf.row.get_global_rect()
 	holes.size.y -= RoomKit.ROOM.cubby_inset.w + RoomKit.ROOM.label_inset.w
 	return holes
+
+
+## A short rule on the counter gets a short slip: as wide as its words and no wider,
+## where the longest rule's takes all the room beside its piece.
+func test_a_short_rule_on_the_counter_gets_a_short_slip() -> void:
+	Settings.set_value("reduced_motion", true)
+	var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
+	await await_idle_frame()
+	var panel: CounterPanel = null
+	for stall: Object in [store.reform_stall, store.envelope_stall, store.campaign_stall]:
+		if panel == null:
+			panel = stall.call("panel", 0)
+	assert_object(panel).override_failure_message("nothing on the counter").is_not_null()
+	var texts: RunTexts = _app.controller.texts
+	var wide: Dictionary[String, float] = {}
+	for reform: String in ["supply_cooperative", "unplanned_economy"]:
+		store.slip.show_for(panel, texts.reform_name(reform), texts.reform_text(reform))
+		await _check_slip(store, store.slip, panel.get_global_rect(), reform)
+		wide[reform] = store.slip.size.x
+		store.slip.hide_slip()
+	var least: float = Keywords.SLIP_WIDTH + DetailSlip.PADDING * 2.0
+	assert_float(wide["supply_cooperative"]).is_between(least, wide["unplanned_economy"] - 200.0)
