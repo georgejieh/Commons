@@ -31,7 +31,7 @@ Five rules, for this page and any page after it.
 
 **Parts.** Every part is cut from the painted sheets by `tools/cut_store_parts.py`, twice: as it is at corruption stage 0 and decayed, from stage 6. Both versions are trimmed to one box, so one set of margins serves both. The palette step that icons go through is not run on them: at 27 colours the brass and gilt turn brown. The words' grounds on the tag, the labels and the booklet are quieted as they are cut.
 
-**Focus is as visible as hover and is not told by colour alone.** What has the focus shows its open state and a gold edge traced on its shape, in the gold a ready choice already has.
+**Focus is as visible as hover and is not told by colour alone.** What has the focus shows its open state and a soft gold glow behind it in its own shape (`RoomGlow`), the gold a ready choice already has, on hover and on focus alike. The glow is lighter than the wall and the shelf by at least 3 to 1, so it reads in grayscale; no line or box is drawn round anything. (An earlier version traced a gold edge from a ring picture cut for each part; the owner asked for a glow on 2026-11-29 because not all our buttons fit a rectangular shape, and the ring pictures are gone.)
 
 **Leaving.** The page pushes toward the doorway and the light fills the screen; through the curtain it goes dark. It takes about 0.45 s. The command is sent on the press, a second press changes nothing, and any press while it plays ends it. Under reduced motion or "No flashes" the page cuts straight across, so neither ever sees a screen full of light.
 

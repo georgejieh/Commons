@@ -28,11 +28,16 @@ func _init(content: Control, which: int) -> void:
 static func hang(canvas: CanvasItem, box: Rect2, worn: float, which: int) -> Rect2:
 	var room: StoreRoom = RoomKit.ROOM
 	var to: RID = canvas.get_canvas_item()
-	var paper: Rect2 = box.grow_individual(0.0, -room.slip_drop, 0.0, 0.0)
+	var paper: Rect2 = RailSlip.paper_of(box)
 	RoomShadow.draw(to, paper, RoomShadow.Kind.HANGS)
 	DecreePaper.tag(canvas, paper, worn, which)
 	clip(to, Vector2(paper.get_center().x, paper.position.y + JAWS), room.clip_height)
 	return paper
+
+
+## The paper of a slip hung in box: under the clip's drop.
+static func paper_of(box: Rect2) -> Rect2:
+	return box.grow_individual(0.0, -RoomKit.ROOM.slip_drop, 0.0, 0.0)
 
 
 ## Draws a bulldog clip tall pixels high whose jaws' foot is at a point.

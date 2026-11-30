@@ -37,7 +37,7 @@ def _sheet(shift: int = 0) -> Image.Image:
 
 
 def _data() -> dict:
-    part = {"sheet": "a", "box": [10, 10, 90, 90], "scale": 0.5, "edge": True, "rose": True}
+    part = {"sheet": "a", "box": [10, 10, 90, 90], "scale": 0.5, "rose": True}
     return {
         "rooms": {"crop": [10, 10, 90, 80], "from": {"room.png": "a.png"}},
         "sheets": {
@@ -97,15 +97,12 @@ def test_both_versions_of_a_part_are_one_size_with_clear_edges(tmp_path: Path) -
         box = image.getchannel("A").point(lambda value: 255 if value > 127 else 0).getbbox()
         assert box[0] >= cutter.CLEAR and box[1] >= cutter.CLEAR
         assert box[2] <= image.width - cutter.CLEAR and box[3] <= image.height - cutter.CLEAR
-    ring = Image.open(out / "parts/ui_store_disc_edge.png")
-    assert ring.size == (worn.width + 2 * cutter.EDGE, worn.height + 2 * cutter.EDGE)
-    assert ring.getpixel((ring.width // 2, ring.height // 2))[3] == 0
 
 
 def test_the_same_sheets_give_identical_files(tmp_path: Path) -> None:
     first, second = _cut(tmp_path, "first"), _cut(tmp_path, "second")
     names = [path.relative_to(first).as_posix() for path in sorted(first.rglob("*.png"))]
-    assert len(names) == 5
+    assert len(names) == 3
     _, mismatch, errors = filecmp.cmpfiles(first, second, names, shallow=False)
     assert not mismatch
     assert not errors
@@ -155,18 +152,16 @@ def test_every_committed_part_is_declared_and_has_no_fringe(data_file: str) -> N
     prefix = data.get("prefix", cutter.PREFIX)
     for folder, version in data["sheets"].items():
         wanted = set()
-        for part, spec in data["parts"].items():
-            names = [part, f"{part}_edge"] if spec.get("edge", False) else [part]
-            wanted.update(f"{prefix}{name}{version['suffix']}.png" for name in names)
+        for part in data["parts"]:
+            wanted.add(f"{prefix}{part}{version['suffix']}.png")
         paths = {path.name: path for path in (ROOT / folder).glob("*.png")}
         assert set(paths) == wanted
         for path in paths.values():
             name = path.stem.removesuffix(version["suffix"]).removeprefix(prefix)
-            if not name.endswith("_edge"):
-                assert not _fringe(path), path
-                if not data["parts"][name].get("rose", False):
-                    cast = _cast(path)
-                    assert len(cast) <= FEW, (path, len(cast), cast[:3])
+            assert not _fringe(path), path
+            if not data["parts"][name].get("rose", False):
+                cast = _cast(path)
+                assert len(cast) <= FEW, (path, len(cast), cast[:3])
 
 
 def test_a_data_file_names_its_parts_by_its_prefix(tmp_path: Path) -> None:
@@ -176,5 +171,4 @@ def test_a_data_file_names_its_parts_by_its_prefix(tmp_path: Path) -> None:
     _sheet(8).save(sheets / "b.png")
     cutter.run({**_data(), "prefix": "ui_title_"}, sheets, tmp_path / "out")
     assert (tmp_path / "out/parts/ui_title_disc.png").exists()
-    assert (tmp_path / "out/parts/stages/ui_title_disc_edge_s0.png").exists()
     assert not (tmp_path / "out/parts/ui_store_disc.png").exists()

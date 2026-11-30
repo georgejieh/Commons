@@ -136,6 +136,35 @@ func test_a_villagers_line_goes_when_they_act_again() -> void:
 	assert_str(second.speech()).is_not_empty()
 
 
+## A villager who takes a seat someone has called says a grab's line, never "I'll call":
+## the arrival's own lesson on the grab had Wang say it under "Grabbed the seat".
+func test_a_grab_is_spoken_as_a_grab_and_the_next_bidding_as_a_call() -> void:
+	var first: SeatPanel = auto_free(SeatPanel.new())
+	var second: SeatPanel = auto_free(SeatPanel.new())
+	add_child(first)
+	add_child(second)
+	first.seat = 1
+	second.seat = 2
+	var speech: TableSpeech = TableSpeech.new()
+	speech.hurrying = true
+	var seats: Dictionary[int, SeatPanel] = {1: first, 2: second}
+	speech.setup(seats)
+	var said: Array[String] = []
+	speech.spoke.connect(
+		func(_seat: int, event: String, _line: SpeechLine) -> void: said.append(event)
+	)
+	# The player calls, a villager grabs it, the other passes: seat then bid.
+	for bid: Vector2i in [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 0)]:
+		speech.on_event(RunEvent.new(RunEvent.Type.BID, bid.x, bid.y))
+	assert_array(said).is_equal(["grab", "no_call"])
+	assert_str(first.speech()).is_not_equal(tr("speech.call.1"))
+	# The round starts, so the next bidding opens on an empty seat.
+	speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_STARTED, 1)))
+	said.clear()
+	speech.on_event(RunEvent.new(RunEvent.Type.BID, 2, 1))
+	assert_array(said).is_equal(["call"])
+
+
 ## A Cadre works for the player's household (ADR 0039): a collective scoring one says it
 ## counts for the teammate too, and a rank Cadre or a debuff says nothing of the kind.
 func test_a_cadre_that_pays_the_teammate_says_so() -> void:

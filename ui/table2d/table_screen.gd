@@ -215,6 +215,8 @@ func _wire_play(app: App) -> void:
 	_build_seats()
 	_cards = TableCards.new(_controller, _hand, hand_view, seats)
 	add_child(turn)
+	# Under the seats: the glow stands out round a sheet and never over its border.
+	move_child(turn, mini(seats[Seats.RIGHT].get_index(), seats[Seats.LEFT].get_index()))
 	turn.setup(seats, player, _controller)
 	# The moments layer lies over everything, seats included, so a takeover dims it all.
 	move_child(moments, -1)
@@ -233,6 +235,7 @@ func _wire_play(app: App) -> void:
 	_commands.open_rules = cheat_sheet.toggle.bind(_controller)
 	_commands.gate = app.arrival.attempt
 	tutorial.setup(app, actions, hand_view, need_panel, cheat_sheet, pause, dressing)
+	tutorial.hud = hud
 	tutorial.watch(pile, player)
 	player.played.connect(_on_event)
 	player.winding.connect(_on_winding)
@@ -442,7 +445,7 @@ func _new_deal() -> void:
 		_counts[seat] = Dealer.HAND_SIZE
 	for panel: SeatPanel in seats.values():
 		panel.set_count(Dealer.HAND_SIZE)
-		panel.set_role(false, false)
+		panel.set_open()
 		panel.say("")
 	_hand.refresh()
 	hand_view.show_cards()
@@ -577,9 +580,11 @@ func _refresh_seats() -> void:
 		var teammate: bool = Seats.teammate(Seats.PLAYER, landlord) == seat
 		panel.set_role(landlord == seat, teammate)
 		panel.set_intel(IntelText.for_seat(view.info if view != null else null, seat))
-		var bid: String = moments.bid_key(seat)
-		if landlord == Seats.NONE and not bid.is_empty():
-			panel.set_bid(tr(bid))
+		if landlord == Seats.NONE:
+			panel.set_open()
+			var bid: String = moments.bid_key(seat)
+			if not bid.is_empty():
+				panel.set_bid(tr(bid))
 	_show_you(landlord)
 
 

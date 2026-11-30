@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SpeechBook" load_steps=37 format=3]
+[gd_resource type="Resource" script_class="SpeechBook" load_steps=42 format=3]
 
 [ext_resource type="Script" path="res://data/ui/speech_book.gd" id="1"]
 [ext_resource type="Script" path="res://data/ui/speech_line.gd" id="2"]
@@ -207,6 +207,36 @@ event = "lost"
 text_key = "speech.slogan.lost.2"
 mood = "slogan"
 
+[sub_resource type="Resource" id="grab_1"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.grab.1"
+mood = "calm"
+
+[sub_resource type="Resource" id="grab_2"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.grab.2"
+mood = "eager"
+
+[sub_resource type="Resource" id="grab_3"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.grab.3"
+mood = "sour"
+
+[sub_resource type="Resource" id="slogan_grab_1"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.slogan.call.1"
+mood = "slogan"
+
+[sub_resource type="Resource" id="slogan_grab_2"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.slogan.call.2"
+mood = "slogan"
+
 [resource]
 script = ExtResource("1")
-lines = Array[ExtResource("2")]([SubResource("line_1"), SubResource("line_2"), SubResource("line_3"), SubResource("line_4"), SubResource("line_5"), SubResource("line_6"), SubResource("line_7"), SubResource("line_8"), SubResource("line_9"), SubResource("line_10"), SubResource("line_11"), SubResource("line_12"), SubResource("line_13"), SubResource("line_14"), SubResource("line_15"), SubResource("line_16"), SubResource("line_17"), SubResource("line_18"), SubResource("line_19"), SubResource("line_20"), SubResource("slogan_call_1"), SubResource("slogan_call_2"), SubResource("slogan_no_call_1"), SubResource("slogan_no_call_2"), SubResource("slogan_pass_1"), SubResource("slogan_pass_2"), SubResource("slogan_cards_left_1"), SubResource("slogan_cards_left_2"), SubResource("slogan_bomb_1"), SubResource("slogan_bomb_2"), SubResource("slogan_won_1"), SubResource("slogan_won_2"), SubResource("slogan_lost_1"), SubResource("slogan_lost_2")])
+lines = Array[ExtResource("2")]([SubResource("line_1"), SubResource("line_2"), SubResource("line_3"), SubResource("line_4"), SubResource("line_5"), SubResource("line_6"), SubResource("line_7"), SubResource("line_8"), SubResource("line_9"), SubResource("line_10"), SubResource("line_11"), SubResource("line_12"), SubResource("line_13"), SubResource("line_14"), SubResource("line_15"), SubResource("line_16"), SubResource("line_17"), SubResource("line_18"), SubResource("line_19"), SubResource("line_20"), SubResource("slogan_call_1"), SubResource("slogan_call_2"), SubResource("slogan_no_call_1"), SubResource("slogan_no_call_2"), SubResource("slogan_pass_1"), SubResource("slogan_pass_2"), SubResource("slogan_cards_left_1"), SubResource("slogan_cards_left_2"), SubResource("slogan_bomb_1"), SubResource("slogan_bomb_2"), SubResource("slogan_won_1"), SubResource("slogan_won_2"), SubResource("slogan_lost_1"), SubResource("slogan_lost_2"), SubResource("grab_1"), SubResource("grab_2"), SubResource("grab_3"), SubResource("slogan_grab_1"), SubResource("slogan_grab_2")])

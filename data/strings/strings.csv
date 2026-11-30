@@ -233,6 +233,9 @@ summary.cost,"Famine rose by {rise}, to {famine}. At 100, the village starves."
 speech.call.1,I'll call.
 speech.call.2,Give me the seat.
 speech.call.3,Fine. I'll take it.
+speech.grab.1,I'll grab it.
+speech.grab.2,"Hand it over, I want that seat."
+speech.grab.3,Don't get comfortable in that seat.
 speech.no_call.1,No call.
 speech.no_call.2,Not with these cards.
 speech.no_call.3,Someone else can have it.
@@ -486,7 +489,7 @@ ledger.sum,{grain} Grain × {rate} Rate × {zeal} Zeal
 hand.sum,{type}{break}{grain} Grain × {rate} Rate × {zeal} Zeal = {total}
 action.grab,Grab
 table.grab_prompt,"{name} holds the landlord seat. Grabbing it adds {cost} Resentment."
-table.bid_tip,"The first to call holds the landlord seat. Anyone who hasn't passed may then grab it once, and a caller who was grabbed from may grab it back. Calling an open seat is free. Grabbing a held seat adds Resentment, which makes the villagers play harder against you. Who bids first moves round the table. The landlord keeps the seat until they lose a round."
+table.bid_tip,"The first to call holds the landlord seat. Anyone who hasn't passed may then grab it once, and a caller who was grabbed from may grab it back. Calling an open seat is free. Grabbing a held seat adds Resentment, which makes the villagers play harder against you. Who bids first moves round the table. The landlord keeps the seat until they lose a round or the Quota ends."
 need.title,Split the Commons
 need.pool,The Commons holds {pool} this round.
 need.rule,You and {name} each claim a share of it. Equal claims split it evenly.
@@ -988,25 +991,27 @@ tutorial.step.09.say,Open Rules. It lists every hand and what it scores.
 tutorial.step.09.then,Close it when you have looked. It is always at the table.
 tutorial.step.10.say,"As peasants, what we scored went into the Commons. Claim your household's need, and no more."
 tutorial.step.10.then,"Your die came up 1, so they checked your claim. It was true, so nothing happened."
-tutorial.step.11.say,Tonight you take the seat: call.
-tutorial.step.11.then,"The three spare cards are yours. You play alone now, against both of us."
-tutorial.step.12.say,"The landlord leads. Start with your long straight, 3 to 9."
-tutorial.step.12.then,Seven cards gone in one play. Neither of us can answer it.
-tutorial.step.13.say,You lead again. Get rid of the 5.
-tutorial.step.13.then,My ace takes it.
-tutorial.step.14.say,Keep your 2s together. Pass.
-tutorial.step.14.then,So I lead.
-tutorial.step.15.say,I led three 6s with a pair. Play your three 2s with a pair.
-tutorial.step.15.then,Three 2s beat any three.
-tutorial.step.16.say,We both passed. Play your last straight.
-tutorial.step.16.then,As landlord you kept all of it yourself.
-tutorial.step.17.say,Two rounds were not enough for the Quota. Press Continue.
-tutorial.step.17.then,"When the brigade misses a Quota, Famine rises."
-tutorial.step.18.say,Coupons buy help at the state store. Buy Iron Rice Bowl.
-tutorial.step.18.then,A Cadre stays with you and works every round.
-tutorial.step.19.say,"There is another counter behind the store. Go round, and buy the card for your private plot."
-tutorial.step.19.then,"Buying privately raises Resentment, and Resentment becomes Denunciation."
-tutorial.step.20.say,That is all I can show you. Press the button and your first year starts.
+tutorial.step.11.say,"Zhao lost the last round, so the seat is open again. Call it."
+tutorial.step.11.then,"Calling an open seat costs nothing. I had not passed yet, so I grabbed it from you."
+tutorial.step.12.say,"You called first, so you get the last word. Grab it back."
+tutorial.step.12.then,"The seat and the three spare cards are yours, and you play alone against us both. Taking it from me added Resentment."
+tutorial.step.13.say,"The landlord leads. Start with your long straight, 3 to 9."
+tutorial.step.13.then,Seven cards gone in one play. Neither of us can answer it.
+tutorial.step.14.say,You lead again. Get rid of the 5.
+tutorial.step.14.then,My ace takes it.
+tutorial.step.15.say,Keep your 2s together. Pass.
+tutorial.step.15.then,So I lead.
+tutorial.step.16.say,I led three 6s with a pair. Play your three 2s with a pair.
+tutorial.step.16.then,Three 2s beat any three.
+tutorial.step.17.say,We both passed. Play your last straight.
+tutorial.step.17.then,As landlord you kept all of it yourself. Keep winning and the seat stays yours until the Quota ends.
+tutorial.step.18.say,Two rounds were not enough for the Quota. Press Continue.
+tutorial.step.18.then,"When the brigade misses a Quota, Famine rises."
+tutorial.step.19.say,Coupons buy help at the state store. Buy Iron Rice Bowl.
+tutorial.step.19.then,A Cadre stays with you and works every round.
+tutorial.step.20.say,"There is another counter behind the store. Go round, and buy the card for your private plot."
+tutorial.step.20.then,"Buying privately raises Resentment, and Resentment becomes Denunciation."
+tutorial.step.21.say,That is all I can show you. Press the button and your first year starts.
 tip.plot,"Your private plot. Before the first play you may swap plot cards into your hand, up to the number shown, and each one goes back to your plot when the round ends."
 tip.debuffs,"From round 2, each round of a Quota adds a debuff. They stack until the Quota ends."
 tip.memory,"Families you fed, bombed or denounced remember it. The memory fades a little each run, and it changes how they play with you and against you."

@@ -20,8 +20,7 @@ For each part:
    (`iron`) has its ink brought to near black too.
 5. Trim both versions to the one box that holds either, so a part keeps its place, and its
    nine-slice margins, from stage to stage, with CLEAR pixels of clear edge.
-6. Scale to the size it is drawn at, and save. A part with `edge` also gets a white ring
-   round its shape, `<part>_edge`, which the game inks gold round what has the focus.
+6. Scale to the size it is drawn at, and save.
 
 The output is deterministic: the same sheets always give byte-identical files.
 
@@ -40,8 +39,6 @@ DATA_PATH = Path(__file__).resolve().parent / "store_parts.json"
 PREFIX = "ui_store_"
 # Clear pixels kept round a part.
 CLEAR = 2
-# How wide the ring round a focused part is, in saved pixels.
-EDGE = 3
 # A pixel this magenta (the lesser of red and blue, less green) or more is all key.
 KEY_FULL = 190
 # A pixel this magenta or less is all part.
@@ -195,16 +192,6 @@ def calm(image: Image.Image, quiet: dict[str, Any]) -> None:
     image.paste(made, box[:2], mask.filter(ImageFilter.GaussianBlur(feather / 2)))
 
 
-def ring(part: Image.Image) -> Image.Image:
-    """A white ring EDGE wide round a part, on a picture EDGE larger than it all round."""
-    shape = Image.new("L", (part.width + 2 * EDGE, part.height + 2 * EDGE), 0)
-    shape.paste(part.getchannel("A"), (EDGE, EDGE))
-    grown = shape.filter(ImageFilter.MaxFilter(2 * EDGE + 1)).filter(ImageFilter.GaussianBlur(0.6))
-    made = Image.new("RGBA", shape.size, (255, 255, 255, 255))
-    made.putalpha(ImageChops.subtract(grown, shape))
-    return made
-
-
 def cut(sheets: list[Image.Image], spec: dict[str, Any]) -> list[Image.Image]:
     """One part from every version of its keyed sheet, all of one size."""
     pieces = []
@@ -263,8 +250,6 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
         for folder, piece in zip(folders, pieces, strict=True):
             suffix = data["sheets"][folder]["suffix"]
             _save(piece, root / folder / f"{prefix}{part}{suffix}.png")
-            if spec.get("edge", False):
-                _save(ring(piece), root / folder / f"{prefix}{part}_edge{suffix}.png")
 
 
 def _save(image: Image.Image, path: Path) -> None:

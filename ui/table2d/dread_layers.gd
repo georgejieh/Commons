@@ -63,6 +63,9 @@ var _flicker_seat: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _breathe: float = DEFAULT_BREATHE
 var _breathe_written: float = NAN
+## True while the weights were just jumped to their targets, as when the table opens on a
+## run: what first shows then shows at once, with no motion.
+var _settled: bool = false
 ## Slot name to the TextureRect it swaps, its own texture, and the texture shown now.
 var _slots: Dictionary[String, TextureRect] = {}
 var _slot_clean: Dictionary[String, Texture2D] = {}
@@ -129,7 +132,9 @@ func refresh(state: RunView, settle_now: bool = false, landlord: int = Seats.NON
 	_choose_music(is_landlord)
 	if settle_now:
 		board.settle()
+	_settled = settle_now
 	apply()
+	_settled = false
 
 
 ## Shows a board state at once, for tools and tests: meters 0 to 100.
@@ -137,7 +142,9 @@ func force(famine: int, denunciation: int, landlord: bool, stage: int = 0) -> vo
 	board.set_inputs(famine, denunciation, landlord, stage)
 	_choose_music(landlord)
 	board.settle()
+	_settled = true
 	apply()
+	_settled = false
 
 
 ## Writes the current weights into every material and piece.
@@ -180,7 +187,11 @@ func _write(intensity: float, no_flash: bool) -> void:
 			weight = maxf(weight, board.shown(layer, intensity))
 		_effect_weight[index] = weight
 	BackEyes.show_weight(effect_weight(DreadEffects.EYES), get_tree() if is_inside_tree() else null)
-	room_dressing.roster().show_weight(effect_weight(DreadEffects.ROSTER), config.effect_tuning)
+	var vanishing: float = effect_weight(DreadEffects.ROSTER)
+	var roster: WallRoster = room_dressing.roster()
+	roster.show_weight(vanishing, config.effect_tuning)
+	if config.effect_tuning.roster_shows(vanishing, roster.name_count()):
+		room_dressing.begin_roster(_settled)
 	_apply_swaps(intensity)
 	Audio.music.follow(board, config.layers, intensity)
 	Audio.voice.follow(board, config.layers, intensity)

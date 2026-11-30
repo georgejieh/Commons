@@ -74,11 +74,11 @@ static func _buttons(theme: Theme) -> void:
 static func _button(theme: Theme, name: String, ink: Color, text: Color) -> void:
 	if name != SECONDARY:
 		theme.set_type_variation(name, "Button")
-	theme.set_stylebox("normal", name, _ticket(ink, false))
-	theme.set_stylebox("hover", name, _ticket(ink.lightened(HOVER_LIGHTEN), false))
-	theme.set_stylebox("pressed", name, _ticket(ink.darkened(PRESS_DARKEN), true))
-	theme.set_stylebox("hover_pressed", name, _ticket(ink.darkened(PRESS_DARKEN), true))
-	theme.set_stylebox("disabled", name, _ticket(Color(ink, DISABLED_ALPHA), false))
+	theme.set_stylebox("normal", name, _ticket(ink))
+	theme.set_stylebox("hover", name, _ticket(ink.lightened(HOVER_LIGHTEN)))
+	theme.set_stylebox("pressed", name, _ticket(ink.darkened(PRESS_DARKEN)))
+	theme.set_stylebox("hover_pressed", name, _ticket(ink.darkened(PRESS_DARKEN)))
+	theme.set_stylebox("disabled", name, _ticket(Color(ink, DISABLED_ALPHA)))
 	theme.set_stylebox("focus", name, _focus_ring())
 	theme.set_font("font", name, BOLD)
 	theme.set_font_size("font_size", name, TextSize.px(STYLE.button_size))
@@ -90,17 +90,18 @@ static func _button(theme: Theme, name: String, ink: Color, text: Color) -> void
 
 
 ## A printed ticket: the panels' own card stock with its ruled border, dyed with the
-## kind's ink. A pressed ticket sits lower, so the label sinks with it.
-static func _ticket(ink: Color, pressed: bool) -> StyleBoxTexture:
+## kind's ink. Every state keeps the label in the same place, in the ticket's middle: a
+## press darkens the stock and the button's own scale gives (UiMotion.hoverable), since a
+## label that sank in a ticket that stayed put read as a button gone off centre.
+static func _ticket(ink: Color) -> StyleBoxTexture:
 	var box: StyleBoxTexture = StyleBoxTexture.new()
 	box.texture = _ticket_stock()
 	box.set_texture_margin_all(SHEET_BORDER * TICKET_SCALE)
 	box.modulate_color = ink
-	var sink: int = STYLE.shadow_drop - STYLE.pressed_drop if pressed else 0
 	box.content_margin_left = STYLE.pad_x
 	box.content_margin_right = STYLE.pad_x
-	box.content_margin_top = STYLE.pad_y + sink
-	box.content_margin_bottom = STYLE.pad_y - sink
+	box.content_margin_top = STYLE.pad_y
+	box.content_margin_bottom = STYLE.pad_y
 	return box
 
 

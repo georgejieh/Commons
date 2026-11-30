@@ -58,8 +58,8 @@ func _expected() -> Dictionary[String, String]:
 func test_the_table_holds_the_adrs_text_word_for_word() -> void:
 	assert_bool(FileAccess.file_exists(ADR)).override_failure_message(ADR).is_true()
 	var expected: Dictionary[String, String] = _expected()
-	# The page, twenty prompts, nineteen follow-ups, three tooltips, two corrections.
-	assert_int(expected.size()).is_equal(1 + 20 + 19 + 3 + 2)
+	# The page, twenty-one prompts, twenty follow-ups, three tooltips, two corrections.
+	assert_int(expected.size()).is_equal(1 + 21 + 20 + 3 + 2)
 	var table: Dictionary[String, String] = _table()
 	for key: String in expected:
 		assert_str(table.get(key, "<missing>")).override_failure_message(key).is_equal(

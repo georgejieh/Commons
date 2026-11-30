@@ -62,7 +62,7 @@ Teaching:
 - Show the thing done before saying it. Read the step with its text hidden: can it still be followed?
 - A short line at a time. If a step needs a paragraph, the step is wrong.
 - A hint comes when the player stalls, not before they try.
-- The highlight is the thing itself made ready (lifted, edged in gold), in the game's own language. Never a drawn circle or arrow from outside the fiction.
+- The highlight is the thing itself made ready (lifted, with a soft gold glow behind it in its own shape), in the game's own language. Never a drawn circle or arrow from outside the fiction.
 
 ## Before calling it done
 
