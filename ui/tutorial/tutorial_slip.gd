@@ -21,6 +21,8 @@ const MARGIN: float = 16.0
 const PADDING: int = 20
 ## The gap between Wang's face and his line.
 const FACE_GAP: int = 14
+## "Got it"'s words at Standard: a quiet control's, as the table's Menu.
+const GO_ON_SIZE: int = 18
 ## The width of the red border under reduced motion.
 const ALARM_WIDTH: float = 5.0
 ## Seconds the red border holds under reduced motion.
@@ -38,6 +40,8 @@ var go_on: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 var _face: TextureRect = TextureRect.new()
 var _text: Label = Label.new()
 var _alarm: bool = false
+## The width the slip was last given.
+var _wide: float = WIDTH
 
 
 func _init() -> void:
@@ -50,21 +54,25 @@ func _init() -> void:
 	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_face)
+	# "Got it" stands under Wang's face, so a follow-up's slip grows no taller than its
+	# line already makes it, and stays clear of the trick it stands over.
+	var face_column: VBoxContainer = VBoxContainer.new()
+	face_column.add_theme_constant_override("separation", FACE_GAP)
+	face_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face_column.add_child(_face)
+	go_on.text = tr("tip.got_it")
+	# As wide as its word, so the face's column stays the face's width.
+	go_on.custom_minimum_size = Vector2.ZERO
+	go_on.add_theme_font_size_override("font_size", TextSize.px(GO_ON_SIZE))
+	go_on.visible = false
+	face_column.add_child(go_on)
+	row.add_child(face_column)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	set_width(WIDTH)
 	_text.add_theme_font_size_override("font_size", TextSize.px(TEXT_SIZE))
 	_text.add_theme_color_override("font_color", ScreenKit.INK)
-	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override("separation", FACE_GAP)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	column.add_child(_text)
-	go_on.text = tr("tip.got_it")
-	go_on.size_flags_horizontal = Control.SIZE_SHRINK_END
-	go_on.visible = false
-	column.add_child(go_on)
-	row.add_child(column)
+	_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_text)
 	add_child(row)
 	visible = false
 
@@ -76,7 +84,12 @@ func set_face(face: Texture2D) -> void:
 
 ## Makes the slip width wide, or WIDTH, its line wrapping to fit; its height follows.
 func set_width(wide: float) -> void:
-	_text.custom_minimum_size = Vector2(wide - FACE.x - FACE_GAP - PADDING * 2.0, 0)
+	_wide = wide
+	# "Got it" may be wider than the face over it; the line gives up that room, not the slip.
+	var face: float = FACE.x
+	if go_on.visible:
+		face = maxf(face, go_on.get_combined_minimum_size().x)
+	_text.custom_minimum_size = Vector2(wide - face - FACE_GAP - PADDING * 2.0, 0)
 	reset_size()
 
 
@@ -91,7 +104,7 @@ func say(spoken: String) -> void:
 ## Shows "Got it" under the line, or takes it away.
 func show_go_on(on: bool) -> void:
 	go_on.visible = on
-	reset_size()
+	set_width(_wide)
 
 
 ## The line the slip says now; for tests.

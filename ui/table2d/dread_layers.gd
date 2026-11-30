@@ -188,8 +188,9 @@ func _write(intensity: float, no_flash: bool) -> void:
 		_effect_weight[index] = weight
 	BackEyes.show_weight(effect_weight(DreadEffects.EYES), get_tree() if is_inside_tree() else null)
 	var vanishing: float = effect_weight(DreadEffects.ROSTER)
-	room_dressing.roster().show_weight(vanishing, config.effect_tuning)
-	if vanishing > 0.0:
+	var roster: WallRoster = room_dressing.roster()
+	roster.show_weight(vanishing, config.effect_tuning)
+	if config.effect_tuning.roster_shows(vanishing, roster.name_count()):
 		room_dressing.begin_roster(_settled)
 	_apply_swaps(intensity)
 	Audio.music.follow(board, config.layers, intensity)
