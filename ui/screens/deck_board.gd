@@ -78,6 +78,8 @@ func show_cards(deck: Array[CardInstance], plot: Array[CardInstance], room: Vect
 		for card: CardInstance in _groups[index]:
 			var view: CardView = _pool.acquire()
 			view.bind(card)
+			# On the sheet's paper the cursor's bar is in ink, as plain as on the cloth.
+			view.cursor_ink = ScreenKit.INK
 			view.mouse_filter = Control.MOUSE_FILTER_STOP
 			view.hovered.connect(_on_hovered)
 			view.pressed.connect(_on_pressed)
