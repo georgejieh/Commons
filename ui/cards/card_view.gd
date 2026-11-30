@@ -23,10 +23,8 @@ signal hovered(card_id: int)
 const RED_SUITS: Array[int] = [1, 3]
 ## The edge of a selection that makes a legal play: ready to throw.
 const ARMED: Color = Color("f2c94c")
-## The color of the keyboard cursor's bar under the card on the table's dark cloth.
-const CURSOR: Color = Color("f4ecd8")
-## Height of the cursor's bar under the card.
-const CURSOR_BAR: float = 8.0
+## How far the card under the keyboard's or the pad's cursor rises, in pixels, as it glows.
+const CURSOR_LIFT: float = 10.0
 ## The type size of a rank glyph.
 const GLYPH_SIZE: int = 40
 ## The smaller type size of a joker's word, which is longer than a rank glyph.
@@ -106,12 +104,9 @@ var tick: HintTick = HintTick.new()
 var badge: CardMark = CardMark.new(CardMark.Kind.MODEL)
 ## The owner's stamp.
 var chop: CardMark = CardMark.new(CardMark.Kind.STAMP)
-## The ink of the cursor's bar: CURSOR on the table's cloth, set darker on paper.
-var cursor_ink: Color = CURSOR:
-	set(value):
-		cursor_ink = value
-		_cursor_mark.color = value
-var _cursor_mark: ColorRect = ColorRect.new()
+## Whether the keyboard's or the pad's cursor is on the card: it glows behind its edge.
+var _cursor_on: bool = false
+var _glow: RoomGlow = null
 var _ribbon: WildRibbon = WildRibbon.new()
 
 ## Every tween moving this view, so a reused view can stop them all.
@@ -138,13 +133,8 @@ func _ready() -> void:
 	var tilt: ShaderMaterial = ShaderMaterial.new()
 	tilt.shader = TILT_SHADER
 	frame_panel.material = tilt
-	_cursor_mark.color = CURSOR
-	_cursor_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cursor_mark.visible = false
-	_cursor_mark.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_cursor_mark.offset_top = CURSOR_BAR
-	_cursor_mark.offset_bottom = CURSOR_BAR * 2.0
-	add_child(_cursor_mark)
+	_glow = RoomGlow.behind(self, _glow_shape)
+	_glow.lit_by = has_cursor
 	add_child(tick)
 	_rank_note.add_theme_stylebox_override("normal", _rank_note_tag())
 	_index.texture = _corner_fade()
@@ -351,12 +341,16 @@ static func _corner_fade() -> GradientTexture2D:
 ## Selected cards lift and get a red edge, which turns bright gold once the selection
 ## is a play that can be made; hinted cards get a gold edge and a pencilled tick above
 ## the edge the fan leaves showing, which stays when the card is also selected, so the
-## hint never rests on colour alone (ADR 0035). The keyboard and gamepad cursor gets its
-## own paper-white bar under the card, so it shows on a selected card too.
+## hint never rests on colour alone (ADR 0035). The keyboard's and the pad's cursor is the
+## gold glow behind the card's own edge, with a small lift its holder gives it
+## (CURSOR_LIFT), so it shows on a selected card too; the holder shows it only while keys
+## or a pad are in use.
 func set_marked(selected: bool, hinted: bool, cursor: bool = false, armed: bool = false) -> void:
 	_highlight.visible = selected or hinted
 	_highlight.modulate = (ARMED if armed else ScreenKit.RED) if selected else ScreenKit.HINT
-	_cursor_mark.visible = cursor
+	if cursor != _cursor_on:
+		_cursor_on = cursor
+		_glow.queue_redraw()
 	tick.show_on(hinted, card_id)
 
 
@@ -370,9 +364,14 @@ func hint_tick_rect() -> Rect2:
 	return Rect2(tick.position, tick.size)
 
 
-## True while the keyboard cursor's bar shows under the card; for tests.
+## True while the keyboard's or the pad's cursor glows behind the card.
 func has_cursor() -> bool:
-	return _cursor_mark.visible
+	return _cursor_on
+
+
+## The card's own shape, its stock's cut, moved by offset, for the cursor's glow.
+func _glow_shape(to: RID, offset: Vector2, strength: Color) -> void:
+	_card_stock().texture.draw_rect(to, Rect2(offset, size), false, strength)
 
 
 func _gui_input(event: InputEvent) -> void:
