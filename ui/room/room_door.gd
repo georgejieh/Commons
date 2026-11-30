@@ -28,8 +28,9 @@ static var _paints: Dictionary[String, Color] = {}
 var leaf_layer: Control = Control.new()
 ## The notice with its pins, over everything of the leaf's; for tests.
 var notice_layer: Control = Control.new()
-## The glow behind the leaf, and the one behind the notice over the leaf; for tests.
+## The glow behind the leaf; for tests.
 var leaf_glow: RoomGlow = null
+## The glow behind the notice, over the leaf; for tests.
 var notice_glow: RoomGlow = null
 
 var _rest: String
@@ -180,17 +181,17 @@ func _draw_leaf() -> void:
 	var to: RID = leaf_layer.get_canvas_item()
 	var leaf: Rect2 = _leaf()
 	RoomShadow.draw(to, leaf, RoomShadow.Kind.STANDS)
-	RoomKit.art(_shown()).draw_rect(to, leaf, false, leaf_ink())
+	RoomKit.art(shown_art()).draw_rect(to, leaf, false, leaf_ink())
 
 
 ## What the drawing shown now is multiplied by so its paint is the rest drawing's colour:
 ## the painter's open door came out a little darker than the half-open one, and the door
 ## must keep one colour as it swings.
 func leaf_ink() -> Color:
-	if _shown() == _rest:
+	if shown_art() == _rest:
 		return Color.WHITE
 	var rest: Color = RoomDoor.paint(RoomKit.art(_rest))
-	var shown: Color = RoomDoor.paint(RoomKit.art(_shown()))
+	var shown: Color = RoomDoor.paint(RoomKit.art(shown_art()))
 	return Color(rest.r / shown.r, rest.g / shown.g, rest.b / shown.b)
 
 
@@ -223,7 +224,9 @@ static func paint(sprite: Texture2D) -> Color:
 ## The leaf in its own shape, moved by offset, for its glow.
 func _leaf_shape(to: RID, offset: Vector2, strength: Color) -> void:
 	var leaf: Rect2 = _leaf()
-	RoomKit.art(_shown()).draw_rect(to, Rect2(leaf.position + offset, leaf.size), false, strength)
+	RoomKit.art(shown_art()).draw_rect(
+		to, Rect2(leaf.position + offset, leaf.size), false, strength
+	)
 
 
 ## The notice's paper, moved by offset, for its glow.
@@ -235,7 +238,7 @@ func _notice_shape(to: RID, offset: Vector2, strength: Color) -> void:
 
 ## The drawing of the door as it stands now: its rest in the first half of its way open
 ## and its open state in the second.
-func _shown() -> String:
+func shown_art() -> String:
 	return _opened if _open > 0.5 else _rest
 
 

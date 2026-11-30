@@ -119,7 +119,8 @@ func test_enacting_stamps_holds_purchases_and_pins_the_decree() -> void:
 	assert_object(stall.panel(0)).is_not_null()
 	assert_bool(stall.panel(0).buy.visible).is_false()
 	await await_idle_frame()
-	assert_int(store.find_children("*", "", true, false).size()).is_less_equal(children + 2)
+	# The pinned decree brings its glow (RoomGlow), a node of its own; the stamping leaves none.
+	assert_int(store.find_children("*", "", true, false).size()).is_less_equal(children + 3)
 	tag.focus_entered.emit()
 	assert_str(store.slip.shown_rule()).is_equal(_app.controller.texts.reform_text(offered))
 	assert_bool(store.slip.get_global_rect().intersects(tag.get_global_rect())).is_false()
