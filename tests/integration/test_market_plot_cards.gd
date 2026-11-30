@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## text size, never squashed to the ticket's width, the tickets hanging plainly apart.
 
 const SEED: int = 4301
-## The least room between two plot cards' tickets, in pixels.
+## The least room between two plot cards' tickets, cords included, in pixels.
 const TAG_GAP: float = 12.0
 
 var _app: App
@@ -45,8 +45,8 @@ func test_the_black_markets_plot_cards_keep_a_cards_proportions() -> void:
 					. override_failure_message("level %d %s: %s" % [level, screen_size, shown])
 					. is_equal_approx(SwapFit.CARD.x / SwapFit.CARD.y, 0.01)
 				)
-			var first: Rect2 = goods.card_button(0).get_global_rect()
-			var second: Rect2 = goods.card_button(1).get_global_rect()
+			var first: Rect2 = _drawn(goods.card_button(0))
+			var second: Rect2 = _drawn(goods.card_button(1))
 			(
 				assert_float(second.position.x - first.end.x)
 				. override_failure_message(
@@ -72,3 +72,9 @@ func test_a_plot_cards_ticket_is_explained_in_the_slip() -> void:
 	assert_str(market.slip.shown_rule()).is_equal(tr("market.plot.tip"))
 	buy.focus_exited.emit()
 	assert_str(market.slip.shown_rule()).is_empty()
+
+
+## Where a ticket is drawn on the screen, its cord included.
+func _drawn(ticket: Button) -> Rect2:
+	var tag: RoomBox = ticket.get_theme_stylebox("normal")
+	return tag.drawn_rect(ticket.get_global_rect())

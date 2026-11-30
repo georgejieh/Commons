@@ -19,8 +19,9 @@ const THINGS: Dictionary[String, String] = {
 }
 ## Between a plot card and its ticket.
 const ITEM_GAP: int = 8
-## Between the plot's cards, so their tickets hang plainly apart.
-const CARD_GAP: int = 12
+## Between the plot's cards, so their tickets, the next one's cord included, hang at least
+## 12 px apart at every text size.
+const CARD_GAP: int = 32
 
 ## The plot cards' sheet, on its clipboard.
 var sheet: VBoxContainer = VBoxContainer.new()
