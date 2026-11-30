@@ -70,6 +70,8 @@ extends Resource
 @export var count_trim: Vector2i = Vector2i(8, 8)
 ## Inside a frame, all round.
 @export var frame_inset: float = 24.0
+## Between a print's words and its frame's inner edge at each side, past the frame's inset.
+@export var print_clear: float = 10.0
 ## Inside a clipboard's board, left, top, right and bottom.
 @export var clipboard_inset: Vector4 = Vector4(26.0, 21.0, 26.0, 22.0)
 ## How tall a clipboard's clip is.
