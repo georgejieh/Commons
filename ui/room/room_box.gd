@@ -31,6 +31,11 @@ func shows(part_name: String) -> bool:
 	return _part == RoomKit.part(part_name)
 
 
+## Where the part is drawn for a control's box, what hangs past it, as a tag's cord, counted.
+func drawn_rect(rect: Rect2) -> Rect2:
+	return _whole(rect, _scale(rect))
+
+
 func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return

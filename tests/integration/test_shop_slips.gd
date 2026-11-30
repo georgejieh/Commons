@@ -210,3 +210,63 @@ func _holes(store: StoreScreen) -> Rect2:
 	var holes: Rect2 = store.shelf.row.get_global_rect()
 	holes.size.y -= RoomKit.ROOM.cubby_inset.w + RoomKit.ROOM.label_inset.w
 	return holes
+
+
+## A short rule on the counter gets a short slip: as wide as its words and no wider,
+## where the longest rule's takes all the room beside its piece.
+func test_a_short_rule_on_the_counter_gets_a_short_slip() -> void:
+	Settings.set_value("reduced_motion", true)
+	var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
+	await await_idle_frame()
+	var panel: CounterPanel = null
+	for stall: Object in [store.reform_stall, store.envelope_stall, store.campaign_stall]:
+		if panel == null:
+			panel = stall.call("panel", 0)
+	assert_object(panel).override_failure_message("nothing on the counter").is_not_null()
+	var texts: RunTexts = _app.controller.texts
+	var wide: Dictionary[String, float] = {}
+	for reform: String in ["supply_cooperative", "unplanned_economy"]:
+		store.slip.show_for(panel, texts.reform_name(reform), texts.reform_text(reform))
+		await _check_slip(store, store.slip, panel.get_global_rect(), reform)
+		wide[reform] = store.slip.size.x
+		store.slip.hide_slip()
+	var least: float = Keywords.SLIP_WIDTH + DetailSlip.PADDING * 2.0
+	assert_float(wide["supply_cooperative"]).is_between(least, wide["unplanned_economy"] - 200.0)
+
+
+## Under Short Supply the slip for a Reform in force keeps off the note in the bare place
+## under the rail, at every text size and both screen shapes, and the first Cadre's slip
+## still stands beside its print.
+func test_a_reforms_slip_keeps_off_the_shortage_note() -> void:
+	Settings.set_value("reduced_motion", true)
+	var loop: RunLoop = _app.controller.run_loop()
+	loop.visit.shop.short_cut = 1
+	var two: Array[String] = ["canteen", "red_banner"]
+	loop.visit.shop.stock_with(two, loop.visit.shop.directive_stock())
+	_app.controller.reseal_book()
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
+			await await_idle_frame()
+			await await_idle_frame()
+			var where: String = "%s text %d" % [screen_size, level]
+			var place: EmptyPlace = store.cadres.row.get_child(2)
+			assert_object(place.word).override_failure_message(where).is_not_null()
+			var note: Rect2 = place.word.get_global_rect()
+			var tag: Control = store.reform_stall.strip.tag(0)
+			tag.focus_entered.emit()
+			await _check_slip(store, store.slip, tag.get_global_rect(), where + " in force")
+			var slip: Rect2 = store.slip.get_global_rect().grow(-ClipCheck.SLACK)
+			(
+				assert_bool(slip.intersects(note))
+				. override_failure_message("%s: slip %s on the note %s" % [where, slip, note])
+				. is_false()
+			)
+			tag.focus_exited.emit()
+			var card: Control = store.cadres.row.get_child(0)
+			var buy: Button = card.find_children("*", "Button", true, false)[0]
+			buy.focus_entered.emit()
+			await _check_slip(store, store.slip, card.get_global_rect(), where + " cadre")
+			buy.focus_exited.emit()
