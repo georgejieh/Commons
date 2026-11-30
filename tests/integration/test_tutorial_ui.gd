@@ -276,6 +276,13 @@ func test_a_follow_up_stays_until_it_is_taken() -> void:
 	var go_on: Button = slip.get("go_on")
 	assert_object(go_on).is_not_null()
 	assert_bool(go_on.is_visible_in_tree()).is_true()
+	# While Skip's question is up, Enter answers the question and the line holds.
+	var confirm: SkipConfirm = _app.arrival.layer.confirm()
+	confirm.ask()
+	await await_idle_frame()
+	await TestInput.tap_key(self, KEY_ENTER)
+	assert_bool(confirm.is_asking()).is_false()
+	assert_bool(director.is_held()).is_true()
 	# Enter takes it from the keyboard, as A does from a pad.
 	await TestInput.tap_key(self, KEY_ENTER)
 	assert_bool(director.is_held()).is_false()
