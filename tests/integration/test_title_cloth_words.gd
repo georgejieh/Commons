@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## The words on the title's cloth (ADR 0045): lettering brushed with the cloth, ink alone
 ## laid over it in every state. It is on the cloth, large, clear of its edge, its hands and
 ## its woven borders, and read on it at every stage, at rest and under both of its lit
-## pictures; the cloth still answers the hand. The glowing lit picture has no rays: it is
-## lighter than the cloth at rest, and its woven borders are a shape found with no colour.
+## pictures, with the lit cloth's weave drawn through it; the cloth still answers the hand.
+## The lit pictures themselves are test_title_cloth_lit.gd's.
 
 const PAGE: TitlePage = TitlePoster.PAGE
 const RAYS: int = 0
@@ -16,12 +16,8 @@ const OFF_HANDS: float = 16.0
 const OFF_BORDERS: float = 16.0
 ## A lit cloth this dark, down a column of it, is one of its woven borders.
 const BORDER: float = 0.55
-## How far under the cloth beside it a woven stripe's lightness dips, at the least.
-const STRIPE: float = 0.06
 ## The least share of the cloth the lettering's ink covers: words found at a glance.
 const FOUND: float = 0.15
-## How much lighter the lit cloth is than the cloth at rest, on the average, at the least.
-const LIGHTER: float = 0.04
 
 var _app: App
 var _was_size: Vector2i
@@ -52,37 +48,11 @@ func _show(light: int) -> TitleScreen:
 	return title
 
 
-## The box that holds the cloth's outline on its painting.
-func _cloth_box() -> Rect2:
-	var box: Rect2 = Rect2(PAGE.cloth[0], Vector2.ZERO)
-	for point: Vector2 in PAGE.cloth:
-		box = box.expand(point)
-	return box
-
-
-## The cloth as it is painted at a stage, in each of its states: at rest, and under each
-## lit picture.
-func _grounds(stage: int) -> Dictionary[String, Image]:
-	ArtStages.stage_override = stage
-	var box: Rect2i = Rect2i(_cloth_box())
-	var rest: Image = ArtStages.picture(ScreenKit.ART.title_poster, stage).get_image()
-	rest = rest.get_region(box)
-	rest.convert(Image.FORMAT_RGBA8)
-	var made: Dictionary[String, Image] = {"rest": rest}
-	for part: String in [RoomParts.CLOTH_LIT, RoomParts.CLOTH_GLOW]:
-		var lit: Image = RoomKit.art(part).get_image()
-		lit.convert(Image.FORMAT_RGBA8)
-		var over: Image = rest.duplicate()
-		over.blend_rect(lit, Rect2i(Vector2i.ZERO, lit.get_size()), Vector2i.ZERO)
-		made[part] = over
-	return made
-
-
 ## The lettering is a picture of ink alone at every stage the painting has, cut to the
 ## cloth and large on it, and where its ink is strong it stands off the cloth under it as
 ## words must, at rest and under both lit pictures.
 func test_the_lettering_is_ink_that_reads_in_every_state() -> void:
-	var box: Rect2 = _cloth_box()
+	var box: Rect2 = ClothArt.box()
 	var files: Dictionary[int, String] = {}
 	for stage: int in [0, 3, 4, 6, 7, 9]:
 		ArtStages.stage_override = stage
@@ -96,8 +66,9 @@ func test_the_lettering_is_ink_that_reads_in_every_state() -> void:
 	assert_str(files[7]).is_equal("res://data/ui/atlas/title/ui_title_cloth_words.tres")
 	assert_str(files[9]).is_equal(files[7])
 	for stage: int in [0, 4, 7]:
-		var grounds: Dictionary[String, Image] = _grounds(stage)
+		var grounds: Dictionary[String, Image] = ClothArt.grounds(stage)
 		var words: Image = RoomKit.art(RoomParts.CLOTH_WORDS).get_image()
+		var through: Image = RoomKit.art(RoomParts.CLOTH_WORDS_LIT).get_image()
 		var wide: int = words.get_width()
 		var tall: int = words.get_height()
 		for x: int in wide:
@@ -117,9 +88,11 @@ func test_the_lettering_is_ink_that_reads_in_every_state() -> void:
 			var held: Array[float] = []
 			for at: Vector2i in strong:
 				var ground: Color = grounds[state].get_pixelv(at)
-				var ink: Color = words.get_pixelv(at)
-				# Lit, the ink is drawn darker and laid a second time.
+				# Lit, the ink is drawn darker and laid a second time, and under the glow
+				# it is the lettering with the weave through it.
 				var lit: bool = state != "rest"
+				var woven: bool = state == RoomParts.CLOTH_GLOW
+				var ink: Color = (through if woven else words).get_pixelv(at)
 				var dark: float = PAGE.cloth_lit_ink.x if lit else 1.0
 				var laid: Color = Color(ink.r * dark, ink.g * dark, ink.b * dark, 1.0)
 				var inked: Color = ground.lerp(laid, ink.a)
@@ -138,9 +111,9 @@ func test_the_lettering_is_ink_that_reads_in_every_state() -> void:
 ## every hand that holds the cloth, and clear of the woven borders the lit cloth shows at
 ## its two ends, at every stage.
 func test_the_lettering_stands_clear_of_the_edge_the_hands_and_the_borders() -> void:
-	var box: Rect2 = _cloth_box()
+	var box: Rect2 = ClothArt.box()
 	for stage: int in [0, 4, 7]:
-		var glow: Image = _grounds(stage)[RoomParts.CLOTH_GLOW]
+		var glow: Image = ClothArt.grounds(stage)[RoomParts.CLOTH_GLOW]
 		var words: Image = RoomKit.art(RoomParts.CLOTH_WORDS).get_image()
 		var least: float = INF
 		var hands: float = INF
@@ -169,7 +142,7 @@ func test_the_lettering_stands_clear_of_the_edge_the_hands_and_the_borders() -> 
 		var left: float = -INF
 		var right: float = INF
 		for x: int in range(8, glow.get_width() - 8):
-			if _light(glow, Rect2i(x, 60, 1, 70)) >= BORDER:
+			if ClothArt.light(glow, Rect2i(x, 60, 1, 70)) >= BORDER:
 				continue
 			if x < middle:
 				left = maxf(left, x)
@@ -203,7 +176,7 @@ func test_the_lettering_lies_on_the_cloth() -> void:
 		assert_float(PAGE.cloth_lit_ink.x).is_less(1.0)
 		assert_float(PAGE.cloth_lit_ink.y).is_greater(0.0)
 		var lies: Rect2 = inked.get_global_rect()
-		var wanted: Rect2 = title.poster().box_on_screen(_cloth_box())
+		var wanted: Rect2 = title.poster().box_on_screen(ClothArt.box())
 		assert_float(lies.position.distance_to(wanted.position)).is_less(0.05)
 		assert_float(lies.end.distance_to(wanted.end)).is_less(0.05)
 		assert_int(inked.get_index()).is_greater(0)
@@ -238,74 +211,31 @@ func test_the_cloth_answers_under_either_lit_picture() -> void:
 	assert_object(own.cloth().lit_picture()).is_same(RoomKit.art(glows))
 
 
-## The glowing cloth has the sun behind it and no rays. At every stage it is lighter than
-## the cloth at rest, as a lit board is lighter than a board at rest, and it is found with
-## no colour: its lightness stands off the cloth's at rest on the average, and a look
-## across it crosses the dark stripes of its woven borders, a shape the cloth at rest
-## does not have.
-func test_the_glowing_cloth_is_lighter_than_at_rest_and_shows_its_borders() -> void:
+## Lit by the glow, the lettering shown has the cloth's weave drawn through it: the same
+## ink, never more of it than the lettering has, and thinner between the threads. Under
+## the rays, which have no weave, it is the lettering as painted.
+func test_the_lit_cloths_weave_is_drawn_through_its_lettering() -> void:
 	for stage: int in [0, 4, 7]:
-		var grounds: Dictionary[String, Image] = _grounds(stage)
-		var glow: Image = grounds[RoomParts.CLOTH_GLOW]
-		var rest: Image = grounds["rest"]
-		# Where the lit picture is whole: inside the cloth's own ink outline.
-		var whole: Image = RoomKit.art(RoomParts.CLOTH_GLOW).get_image()
-		var moved: float = 0.0
-		var lit_sum: float = 0.0
-		var rest_sum: float = 0.0
-		var seen: int = 0
-		for x: int in range(0, glow.get_width(), 3):
-			for y: int in range(0, glow.get_height(), 3):
-				if whole.get_pixel(x, y).a < 0.99:
+		ArtStages.stage_override = stage
+		var plain: Image = RoomKit.art(RoomParts.CLOTH_WORDS).get_image()
+		var through: Image = RoomKit.art(RoomParts.CLOTH_WORDS_LIT).get_image()
+		assert_vector(through.get_size()).is_equal(plain.get_size())
+		var strong: int = 0
+		var thinner: int = 0
+		for x: int in range(0, plain.get_width(), 2):
+			for y: int in range(0, plain.get_height(), 2):
+				var ink: Color = plain.get_pixel(x, y)
+				var lit: Color = through.get_pixel(x, y)
+				assert_float(lit.a).is_less_equal(ink.a + 0.004)
+				if ink.a < 0.6:
 					continue
-				var lit: float = glow.get_pixel(x, y).get_luminance()
-				var was: float = rest.get_pixel(x, y).get_luminance()
-				moved += absf(lit - was)
-				lit_sum += lit
-				rest_sum += was
-				seen += 1
-		var said: String = (
-			"stage %d: lit %.2f, rest %.2f, %.2f apart"
-			% [stage, lit_sum / seen, rest_sum / seen, moved / seen]
-		)
-		assert_float(lit_sum / seen).override_failure_message(said).is_greater_equal(
-			rest_sum / seen + LIGHTER
-		)
-		assert_float(moved / seen).override_failure_message(said).is_greater(0.1)
-		var stripes: int = _stripes(glow)
-		var plain: int = _stripes(rest)
-		var woven: String = "stage %d: %d stripes across, %d at rest" % [stage, stripes, plain]
-		assert_int(stripes).override_failure_message(woven).is_greater_equal(2)
-		assert_int(stripes - plain).override_failure_message(woven).is_greater_equal(2)
-
-
-## How many dark stripes a look across the middle of a cloth crosses: dips in its
-## lightness at least STRIPE under the lighter cloth on both sides of them.
-func _stripes(cloth: Image) -> int:
-	var found: int = 0
-	var high: float = 0.0
-	var low: float = INF
-	for x: int in range(20, cloth.get_width() - 20, 4):
-		var light: float = _light(cloth, Rect2i(x, 70, 4, 50))
-		if is_inf(low):
-			high = maxf(high, light)
-			if high - light >= STRIPE:
-				low = light
-		else:
-			low = minf(low, light)
-			if light - low >= STRIPE:
-				found += 1
-				high = light
-				low = INF
-	return found
-
-
-## How light a box of a picture is on the average, from 0 to 1.
-func _light(picture: Image, box: Rect2i) -> float:
-	var sum: float = 0.0
-	var seen: int = 0
-	for x: int in range(box.position.x, box.end.x, maxi(mini(box.size.x, 3), 1)):
-		for y: int in range(box.position.y, box.end.y, 3):
-			sum += picture.get_pixel(x, y).get_luminance()
-			seen += 1
-	return sum / seen
+				strong += 1
+				thinner += 1 if lit.a < ink.a - 0.05 else 0
+				assert_float(lit.r).is_equal_approx(ink.r, 0.004)
+		var share: float = float(thinner) / strong
+		var said: String = "stage %d: thinner in %.1f%% of its strong ink" % [stage, share * 100.0]
+		assert_float(share).override_failure_message(said).is_between(0.05, 0.6)
+	var glows: TitleScreen = await _show(GLOW)
+	assert_object(glows.cloth().lit_lettering()).is_same(RoomKit.art(RoomParts.CLOTH_WORDS_LIT))
+	var rays: TitleScreen = await _show(RAYS)
+	assert_object(rays.cloth().lit_lettering()).is_same(RoomKit.art(RoomParts.CLOTH_WORDS))

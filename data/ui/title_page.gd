@@ -90,8 +90,12 @@ extends Resource
 ## holds the words on the darker of the two lit pictures, the rays, at every stage, so
 ## the brush's dry patches still show.
 @export var cloth_lit_ink: Vector2 = Vector2(0.75, 0.5)
+## How much the lit cloth's picture is darkened while the cloth is held down: enough to
+## stand under the cloth at rest, as a pressed board stands under a board at rest, with
+## its glow still round it.
+@export var cloth_press: float = 0.3
 ## Where hands hold the cloth: the fist at each upper corner, and the hand on its foot.
-## The lettering keeps clear of them.
+## The lettering keeps clear of them, and the cloth's glow is out at them.
 @export
 var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vector2(666, 672)]
 
@@ -158,3 +162,9 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 ## How far a board's glow reaches, as a multiple of the room's: less, since another board
 ## is close by.
 @export var plank_glow: float = 0.8
+## How far the cloth's glow reaches, as a multiple of the room's: further, since the
+## cloth is the largest thing on the page.
+@export var cloth_glow: float = 1.5
+## How near a holding hand the cloth's glow is out, and how far from one it is whole, in
+## the painting's pixels: no light lies over a fist.
+@export var glow_hand: Vector2 = Vector2(36.0, 140.0)
