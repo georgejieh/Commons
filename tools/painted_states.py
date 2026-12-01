@@ -124,6 +124,18 @@ def painted_over(state: Image.Image, under: Image.Image) -> Image.Image:
     return made
 
 
+def lightened(paint: Image.Image, light: float) -> Image.Image:
+    """Paint lifted by light, never past white.
+
+    For lettering that came back too near its ground to be read on it.
+    """
+    red, green, blue, alpha = paint.split()
+    lifted = [
+        band.point(lambda value: min(round(value * light), 255)) for band in (red, green, blue)
+    ]
+    return Image.merge("RGBA", (*lifted, alpha))
+
+
 def joined(ink: Image.Image) -> Image.Image:
     """Ink with only what is joined to a heavy stroke kept.
 

@@ -1,16 +1,13 @@
 extends GdUnitTestSuite
-## The title's poster (ADR 0044) at every text size and both windows: the name and the line
-## under it stand in the banner's calm and hang as it sags, the boards hang on their post
-## with their words in clear wood and off every face, and the painting, the boards and the
-## grounds under the words are the corruption stage's.
+## The title's poster (ADR 0044) at every text size and both windows: the boards hang on
+## their post with their words in clear wood and off every face, and the painting, the
+## boards and the grounds under the words are the corruption stage's. The banner's
+## lettering is test_title_name.gd's.
 
 const SEED: int = 5311
 const PAGE: TitlePage = TitlePoster.PAGE
 ## How far two gaps that should match may differ, in pixels.
 const EVEN: float = 1.5
-## The least room between the name's ink and the line under it, as a share of the line's
-## size.
-const LINE_ROOM: float = 0.6
 
 var _app: App
 var _was_size: Vector2i
@@ -59,76 +56,6 @@ func _at(pair: Array) -> String:
 	Settings.set_value(TextSize.SETTING, int(pair[0]))
 	get_tree().root.size = pair[1]
 	return "text size %d at %s" % [pair[0], pair[1]]
-
-
-## The name and the line under it stand inside the banner's cloth, clear of its rope and of
-## its gold band with a little more room under their feet, and clear of each other,
-## wherever the cloth sags.
-func test_the_lettering_stands_in_the_banners_calm_at_every_size() -> void:
-	for pair: Array in _each():
-		var where: String = _at(pair)
-		var title: TitleScreen = await _show()
-		var poster: TitlePoster = title.poster()
-		var top: Vector3 = poster.line_on_screen(PAGE.banner_top)
-		var foot: Vector3 = poster.line_on_screen(PAGE.banner_foot)
-		var word: TitleWord = title.word()
-		var line: BannerLine = title.line()
-		var least: int = PAGE.line_size
-		assert_int(line.px).override_failure_message(where).is_between(least, TextSize.px(least))
-		assert_float(line.size.x).override_failure_message(where).is_less_equal(
-			(
-				poster.on_screen(Vector2(PAGE.banner_span.y, 0.0)).x
-				- poster.on_screen(Vector2(PAGE.banner_span.x, 0.0)).x
-			)
-		)
-		# Every letter of the name is clear under the rope by its own head, a capital's or
-		# a small letter's, and the line's two ends are clear over the gold band.
-		for letter: int in word.text.length():
-			var x: float = word.letter_middle(letter)
-			var head: float = word.position.y + word.on_line(x).x - word.reach_over(letter)
-			var over: float = head - Sag.y(top, word.position.x + x)
-			var said: String = "%s: %.1f over %s" % [where, over, word.text[letter]]
-			assert_float(over).override_failure_message(said).is_greater_equal(PAGE.banner_clear)
-		for share: float in [0.0, 0.5, 1.0]:
-			var at_line: float = line.position.x + line.size.x * share
-			var line_y: float = line.position.y + line.on_line(line.size.x * share).x
-			var under: float = Sag.y(foot, at_line) - line_y - line.ink_height() / 2.0
-			var said: String = "%s at %.1f: %.1f under" % [where, share, under]
-			assert_float(under).override_failure_message(said).is_greater_equal(PAGE.banner_clear)
-		# At the banner's middle the lettering stands over the middle of the cloth by as
-		# much as the page asks, a capital's head counted, and the line clear of the name.
-		var across: float = word.position.x + word.size.x / 2.0
-		var name_y: float = word.position.y + word.on_line(word.size.x / 2.0).x
-		var under_y: float = line.position.y + line.on_line(line.size.x / 2.0).x
-		var above: float = name_y - word.ink_height() / 2.0 - Sag.y(top, across)
-		var below: float = Sag.y(foot, across) - under_y - line.ink_height() / 2.0
-		var more: float = below - above
-		assert_float(more).override_failure_message(where).is_greater(0.0)
-		assert_float(absf(more - 2.0 * PAGE.banner_rise)).override_failure_message(where).is_less(
-			EVEN
-		)
-		var between: float = under_y - line.ink_height() / 2.0 - name_y - word.ink_height() / 2.0
-		assert_float(between).override_failure_message(where).is_equal_approx(PAGE.line_gap, 0.5)
-		# The larger the line is set, the more room it wants under the name: both are
-		# heavy type edged in ink, and at less they read as touching.
-		var room: String = "%s: %.1f px under the name, line %d px" % [where, between, line.px]
-		assert_float(between).override_failure_message(room).is_greater_equal(LINE_ROOM * line.px)
-		assert_int(line.px).override_failure_message(where).is_equal(TextSize.px(least))
-		assert_float(absf(across - line.position.x - line.size.x / 2.0)).is_less(EVEN)
-
-
-## The name leans as the cloth does: uphill at its left end and downhill at its right.
-func test_the_name_hangs_as_the_banner_sags() -> void:
-	var title: TitleScreen = await _show()
-	var word: TitleWord = title.word()
-	assert_float(word.on_line(0.0).y).is_greater(0.02)
-	assert_float(word.on_line(word.size.x).y).is_less(-0.01)
-	assert_float(word.on_line(0.0).x).is_less(word.on_line(word.size.x / 2.0).x - 10.0)
-	assert_bool(title.get_global_rect().encloses(word.get_global_rect())).is_true()
-	var face: Font = ScreenKit.DISPLAY_BOLD
-	var type: Vector2 = face.get_string_size(word.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, word.px)
-	assert_int(word.px).is_equal(PAGE.name_size)
-	assert_float(word.size.x).is_greater_equal(type.x)
 
 
 ## Each board hangs by its nails on the post, the boards alike in size and clear of one
@@ -270,8 +197,7 @@ func test_the_painting_and_the_boards_are_the_stages() -> void:
 
 ## What the page letters on stays readable on every painting: the cloth's calm, at rest
 ## and lit, is light enough for ink on the worst patch its words cross, and under the
-## banner's lettering there is nothing but red cloth, which the letters' ink or their
-## gold stands off.
+## banner's lettering there is nothing but red cloth.
 func test_the_paintings_keep_their_grounds_calm_under_the_words() -> void:
 	var corner: Vector2 = PAGE.cloth[0]
 	for point: Vector2 in PAGE.cloth:
@@ -301,16 +227,6 @@ func test_the_paintings_keep_their_grounds_calm_under_the_words() -> void:
 				# No ray, hand or cloud crosses the banner's cloth: it is red there.
 				var red: bool = ground.r > ground.g * 1.5 and ground.r > ground.b * 1.5
 				assert_bool(red).override_failure_message(said).is_true()
-				# A letter is gold inside a wide line of ink: one of the two stands off the
-				# cloth as a large shape must, however bright or dark the red has gone.
-				var off: float = maxf(
-					Contrast.ratio(ScreenKit.GOLD, ground), Contrast.ratio(ScreenKit.INK, ground)
-				)
-				assert_float(off).override_failure_message(said).is_greater_equal(3.0)
-		assert_float(Contrast.ratio(ScreenKit.GOLD, ScreenKit.INK)).is_greater_equal(Contrast.READS)
-		assert_float(Contrast.ratio(ScreenKit.PAPER, ScreenKit.INK)).is_greater_equal(
-			Contrast.READS
-		)
 
 
 ## Under their words the boards are calm wood at both of their stages: ink reads on all

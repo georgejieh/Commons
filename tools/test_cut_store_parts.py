@@ -275,6 +275,13 @@ def test_paint_lighter_than_its_ground_is_lifted_with_its_shadow() -> None:
     assert paint.tobytes() == cutter.painted_over(state, under).tobytes()
 
 
+def test_paint_is_lifted_and_never_past_white() -> None:
+    paint = Image.new("RGBA", (4, 4), (200, 150, 40, 128))
+    lifted = cutter.lightened(paint, 1.4)
+    assert lifted.getpixel((1, 1)) == (255, 210, 56, 128)
+    assert cutter.lightened(paint, 1.0).tobytes() == paint.tobytes()
+
+
 def test_only_ink_joined_to_a_heavy_stroke_is_kept() -> None:
     ink = Image.new("RGBA", (40, 30), (0, 0, 0, 0))
     ink.paste((40, 25, 18, 255), (5, 5, 20, 15))  # a heavy stroke

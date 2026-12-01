@@ -42,6 +42,7 @@ from PIL import Image, ImageChops, ImageFilter
 from painted_states import (  # noqa: F401, the tests reach them here
     inked,
     joined,
+    lightened,
     moved,
     outline_box,
     painted_over,
@@ -286,6 +287,7 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
                 lifter = inked if lifted == "ink_over" else painted_over
                 with Image.open(root / source[lifted]) as painting:
                     state = joined(lifter(state, painting.crop(place)))
+                state = lightened(state, source.get("light", 1.0))
                 by = tuple(source.get("move", (0, 0)))
                 state = moved(state, by, edge, source.get("scale", 1.0))
             _save(state, root / target)

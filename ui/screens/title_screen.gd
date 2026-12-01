@@ -1,9 +1,9 @@
 class_name TitleScreen
 extends Control
 ## The title, built as the poster it is (ADR 0044): every control is a thing painted in the
-## picture. The game's name is lettered on the red banner the crowd carries, with the line
-## under it; New Run is the cream cloth two of them hold up; and the rest are arrow boards
-## nailed down a signpost at the roadside, pointing to the village: Continue while a run is
+## picture. The game's name is brushed on the red banner the crowd carries, with a line
+## of type printed under it; New Run is the cream cloth two of them hold up; and the rest
+## are arrow boards nailed down a signpost at the roadside, to the village: Continue while a run is
 ## saved, the collection, the village's history, the arrival again once the profile has
 ## finished or skipped it (ADR 0026), the settings, the credits and Quit. Every way on but
 ## Quit is left down the road (RoomLeaving).
@@ -50,8 +50,15 @@ func open(app: App) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_poster = TitlePoster.new()
 	add_child(_poster)
-	_word = TitleWord.new(tr("game.title"), TextSize.px(PAGE.name_size))
-	_line = BannerLine.new(tr("title.subtitle"), TextSize.px(PAGE.line_size))
+	_word = TitleWord.new(tr("game.title"), RoomKit.art(RoomParts.NAME), PAGE.name_letters)
+	_line = BannerLine.new(
+		tr("title.subtitle"),
+		TextSize.px(PAGE.line_size),
+		PAGE.line_ink,
+		PAGE.line_edge,
+		PAGE.line_edge_size,
+		PAGE.line_slip
+	)
 	_light.shader = RoomGlow.SHADER
 	_light.set_shader_parameter("glow", PAGE.glow_color)
 	_cloth = _make_cloth()
@@ -182,53 +189,32 @@ func _stand_stamp() -> void:
 	_stamp.stand(_poster.on_screen(foot).round(), _poster.on_screen(Vector2(0.0, PAGE.sun_foot)).y)
 
 
-## The name and the line under it, one over the other a little over the middle of the
-## banner's cloth and hanging as it sags. The line is set as large as the chosen text size
-## asks while the two stand clear inside the cloth, and never under Standard.
+## The name where the painting has the banner's cloth, and the line under it, hanging as
+## the name's feet do. The line is set as large as the chosen text size asks while it
+## stands clear over the banner's gold band, and never under Standard.
 func _hang_lettering() -> void:
-	var top: Vector3 = _poster.line_on_screen(PAGE.banner_top)
+	_word.hang(_poster.box_on_screen(PAGE.name_box))
+	var under: Vector3 = _poster.line_on_screen(PAGE.name_foot)
 	var foot: Vector3 = _poster.line_on_screen(PAGE.banner_foot)
 	var left: float = _poster.on_screen(Vector2(PAGE.banner_span.x, 0.0)).x
 	var right: float = _poster.on_screen(Vector2(PAGE.banner_span.y, 0.0)).x
 	var across: float = (left + right) / 2.0
-	var middle: Vector3 = Sag.lowered((top + foot) / 2.0, -PAGE.banner_rise)
 	var fits: Callable = func(px: int) -> bool:
 		var wide: float = _line.width_at(px)
-		var line_ink: float = ScreenKit.CAPITALS * px + BannerLine.OUTLINE / 2.0
-		return wide <= right - left and _stands_clear(middle, line_ink, across, wide)
+		var hung: Vector3 = _line_under(under, _line.ink_height_at(px))
+		for x: float in [across - wide / 2.0, across, across + wide / 2.0] as Array[float]:
+			var clear: float = Sag.y(foot, x) - Sag.y(hung, x) - _line.ink_height_at(px) / 2.0
+			if clear < PAGE.banner_clear:
+				return false
+		return wide <= right - left
 	_line.px = TextSize.fit(PAGE.line_size, PAGE.line_size, fits)
-	var hung: Array[Vector3] = _lines(middle, _line.ink_height())
-	_word.hang(hung[0], across)
-	_line.hang(hung[1], across)
+	_line.hang(_line_under(under, _line.ink_height()), across)
 
 
-## The line the name's letters stand on and the line the words under it stand on, for
-## words whose ink is line_ink tall: the two one over the other about middle.
-func _lines(middle: Vector3, line_ink: float) -> Array[Vector3]:
-	var stack: float = _word.ink_height() + PAGE.line_gap + line_ink
-	return [
-		Sag.lowered(middle, (_word.ink_height() - stack) / 2.0),
-		Sag.lowered(middle, (stack - line_ink) / 2.0)
-	]
-
-
-## True when the name and words under it, line_ink tall and wide across, both about across
-## and one over the other about middle, stand banner_clear inside the cloth: every letter
-## of the name under the rope, by its own head, and both ends of the words over the gold
-## band.
-func _stands_clear(middle: Vector3, line_ink: float, across: float, wide: float) -> bool:
-	var top: Vector3 = _poster.line_on_screen(PAGE.banner_top)
-	var foot: Vector3 = _poster.line_on_screen(PAGE.banner_foot)
-	var lines: Array[Vector3] = _lines(middle, line_ink)
-	var start: float = across - _word.get_minimum_size().x / 2.0
-	for letter: int in _word.text.length():
-		var x: float = start + _word.letter_middle(letter)
-		if Sag.y(lines[0], x) - _word.reach_over(letter) - Sag.y(top, x) < PAGE.banner_clear:
-			return false
-	for x: float in [across - wide / 2.0, across + wide / 2.0] as Array[float]:
-		if Sag.y(foot, x) - Sag.y(lines[1], x) - line_ink / 2.0 < PAGE.banner_clear:
-			return false
-	return true
+## The line the words under the name stand on, for words whose ink is line_ink tall: under
+## the line the name's feet stand on by the page's gap.
+func _line_under(name_foot: Vector3, line_ink: float) -> Vector3:
+	return Sag.lowered(name_foot, PAGE.line_gap + line_ink / 2.0)
 
 
 ## The cloth where the painting has it, its glow out at each hand that holds it.

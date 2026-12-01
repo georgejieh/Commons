@@ -126,7 +126,7 @@ func test_the_heading_stands_under_the_name_and_the_folder_is_typed() -> void:
 	var heading: Label = _label(notice, tr("session.kept.title"))
 	assert_str(heading.theme_type_variation).is_equal(CommonsTheme.TITLE)
 	var px: int = heading.get_theme_font_size("font_size")
-	assert_float(float(px)).is_less(PAGE.name_size * 0.5)
+	assert_float(float(px)).is_less(PAGE.name_box.size.y * 0.25)
 	assert_int(px).is_greater(notice.buttons()[0].get_theme_font_size("font_size"))
 	var folder: Label = _label(notice, ProjectSettings.globalize_path(KEPT))
 	assert_object(folder.get_theme_font("font")).is_same(ScreenKit.TYPEWRITER)
