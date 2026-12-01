@@ -24,10 +24,8 @@ const PAGE: TitlePage = TitlePoster.PAGE
 ## The name of the Replay the arrival board, for tests.
 const REPLAY: String = "ReplayArrival"
 
-## Tools and tests force how the cloth's words are made: 1 lettered, 0 typed, and -1 the
-## page's own (TitlePage).
-static var words_override: int = -1
-## The same for the picture the lit cloth shows: 1 the glow, 0 the rays.
+## Tools and tests force the picture the lit cloth shows: 1 the glow, 0 the rays, and -1
+## the page's own (TitlePage).
 static var light_override: int = -1
 
 var _app: App
@@ -73,19 +71,13 @@ func open(app: App) -> void:
 	_notices()
 
 
-## The cloth that starts a run: its lit picture, and its words lettered or typed.
+## The cloth that starts a run: the lit picture the page has it show, and its lettering,
+## which is art. The string names the control for the focus and a screen reader.
 func _make_cloth() -> ClothButton:
 	var glows: bool = PAGE.cloth_glows if light_override < 0 else light_override == 1
-	var lettered: bool = PAGE.cloth_lettered if words_override < 0 else words_override == 1
 	var lit: Texture2D = RoomKit.art(RoomParts.CLOTH_GLOW if glows else RoomParts.CLOTH_LIT)
-	var words: String = tr("title.new_run")
-	if lettered:
-		var brushed: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS)
-		return ClothButton.lettered(words, lit, brushed, PAGE.cloth_lit_ink)
-	var worn: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
-	var ink: Color = PAGE.cloth_ink.lerp(Color(BowlGrime.DRIED, PAGE.cloth_ink.a), 0.4 * worn)
-	var dry: float = lerpf(PAGE.cloth_dry.x, PAGE.cloth_dry.y, worn)
-	return ClothButton.typed(words, lit, TextSize.px(PAGE.cloth_size), ink, dry)
+	var brushed: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS)
+	return ClothButton.new(tr("title.new_run"), lit, brushed, PAGE.cloth_lit_ink)
 
 
 ## The boards down the post, in order: Continue while a run is saved, the collection, the
@@ -241,8 +233,7 @@ func _hang_cloth() -> void:
 	var outline: PackedVector2Array = []
 	for point: Vector2 in PAGE.cloth:
 		outline.append(_poster.on_screen(point))
-	var middle: float = _poster.on_screen(PAGE.cloth_middle).x
-	_cloth.hang(outline, _poster.line_on_screen(PAGE.cloth_line), middle)
+	_cloth.hang(outline)
 
 
 ## The family's file's card, while the file holds an entry: behind the boards, whose first

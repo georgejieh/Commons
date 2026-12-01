@@ -51,11 +51,8 @@ extends Resource
 	Vector2(455, 600),
 	Vector2(456, 545),
 ]
-## The middle of the cloth's calm, where its words stand.
+## The middle of the cloth's calm, where its lettering stands.
 @export var cloth_middle: Vector2 = Vector2(736.0, 598.0)
-## The line the cloth's own type hangs on, down the painting (Sag): through the middle
-## of its calm, falling from left to right and sagging as the cloth does.
-@export var cloth_line: Vector3 = Vector3(-0.000555, 0.841, 283.2)
 ## The signpost: the middle of its flat top.
 @export var post_top: Vector2 = Vector2(1269.0, 430.0)
 ## Where the road runs out of sight toward the village: the way out of the page.
@@ -86,12 +83,8 @@ extends Resource
 ## letters, whose heads stand well under a capital's, and a line of type wants more room
 ## under its feet, where its tails hang, than over its head.
 @export var banner_rise: float = 10.0
-## The cloth's words, when they are the game's own type: display type.
-@export var cloth_size: int = 64
-## How the cloth's words are made: lettered art, brushed on the cloth by the poster's own
-## hand and laid over it in every state (RoomParts.CLOTH_WORDS), or the game's own type
-## set into the cloth (ClothType).
-@export var cloth_lettered: bool = true
+## The cloth's words are lettered art, brushed on the cloth by the poster's own hand and
+## laid over it in every state (RoomParts.CLOTH_WORDS): they hold their size as art does.
 ## While the cloth is lit, how its lettering's ink is drawn: the share of its own
 ## lightness it is darkened to, and how much of a second coat of it is laid. As little as
 ## holds the words on the darker of the two lit pictures, the rays, at every stage, so
@@ -101,11 +94,6 @@ extends Resource
 ## The lettering keeps clear of them.
 @export
 var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vector2(666, 672)]
-## The type's ink, a soot brown, and in its alpha how much of it lies on the cloth at the
-## most, so the cloth shows through.
-@export var cloth_ink: Color = Color(0.165, 0.102, 0.071, 0.9)
-## How dry the type's brush ran, from 0 to 1: at the first stage, and at the last.
-@export var cloth_dry: Vector2 = Vector2(0.3, 0.75)
 
 @export_group("Signpost")
 ## How tall a board on the post is.
