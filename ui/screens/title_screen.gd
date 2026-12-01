@@ -21,10 +21,6 @@ const PAGE: TitlePage = TitlePoster.PAGE
 ## The name of the Replay the arrival board, for tests.
 const REPLAY: String = "ReplayArrival"
 
-## Tools and tests force the picture the lit cloth shows: 1 the glow, 0 the rays, and -1
-## the page's own (TitlePage).
-static var light_override: int = -1
-
 var _app: App
 var _poster: TitlePoster = null
 var _stamp: FileStamp = null
@@ -75,14 +71,13 @@ func open(app: App) -> void:
 	_notices()
 
 
-## The cloth that starts a run: the lit picture the page has it show, and its lettering,
-## which is art. The string names the control for the focus and a screen reader.
+## The cloth that starts a run: its lit picture, and its lettering, which is art, at
+## rest and with the lit cloth's weave drawn through it. The string names the control for
+## the focus and a screen reader.
 func _make_cloth() -> ClothButton:
-	var glows: bool = PAGE.cloth_glows if light_override < 0 else light_override == 1
-	var lit: Texture2D = RoomKit.art(RoomParts.CLOTH_GLOW if glows else RoomParts.CLOTH_LIT)
+	var lit: Texture2D = RoomKit.art(RoomParts.CLOTH_GLOW)
 	var brushed: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS)
-	# The glow's weave is drawn through the lettering it lights; the rays have none.
-	var woven: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS_LIT) if glows else brushed
+	var woven: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS_LIT)
 	var ink: Vector2 = PAGE.cloth_lit_ink
 	var answer: Vector4 = Vector4(ink.x, ink.y, PAGE.cloth_press, PAGE.cloth_glow)
 	var made: ClothButton = ClothButton.new(tr("title.new_run"), lit, brushed, woven, answer)

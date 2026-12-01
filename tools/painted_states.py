@@ -16,7 +16,9 @@ stand clear of its edge and of what else is on it, and is cut to the thing again
 
 A lit state stays the same thing with light in it: where a state names the painting it was
 edited from (`shade`), whatever that painting holds darker than the cloth beside it, its
-folds, creases and stains, is multiplied back into the state. And lettering that lies on a
+folds, creases and stains, is multiplied back into the state, and the painting's own picture
+can be kept in it, lifted lighter (`keep`), so the state is that thing and not another laid
+in its place. And lettering that lies on a
 lit state can have that state's weave drawn through it (`lit`): where the cloth is lighter
 than the cloth beside it, between its threads, the ink is thinner, as light comes through
 inked cloth.
@@ -198,6 +200,19 @@ def shaded(state: Image.Image, under: Image.Image, share: float, light: float = 
             kept = max(1.0 - share * (1.0 - kept), SHADE_LEAST) * light
             shown = (min(round(value * kept), 255) for value in (red, green, blue))
             out[x, y] = (*shown, alpha)
+    return made
+
+
+def kept(state: Image.Image, under: Image.Image, share: float, light: float) -> Image.Image:
+    """A painted state with the painting under it, lifted by light, kept in it by share.
+
+    A lit state painted as a new surface reads as another thing laid in the first one's
+    place. With the painting's own picture mixed back in, lighter, it is the thing itself
+    with the state's light and marks in it: at share 1 the painting lifted, at 0 the edit.
+    """
+    lit = lightened(under.convert("RGBA"), light).convert("RGB")
+    made = Image.blend(state.convert("RGB"), lit, share)
+    made.putalpha(state.getchannel("A"))
     return made
 
 

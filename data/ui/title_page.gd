@@ -102,9 +102,9 @@ extends Resource
 ## The cloth's words are lettered art, brushed on the cloth by the poster's own hand and
 ## laid over it in every state (RoomParts.CLOTH_WORDS): they hold their size as art does.
 ## While the cloth is lit, how its lettering's ink is drawn: the share of its own
-## lightness it is darkened to, and how much of a second coat of it is laid. As little as
-## holds the words on the darker of the two lit pictures, the rays, at every stage, so
-## the brush's dry patches still show.
+## lightness it is darkened to, and how much of a second coat of it is laid: ink with
+## light behind its cloth stands darker on it. Little enough that the brush's dry patches
+## still show.
 @export var cloth_lit_ink: Vector2 = Vector2(0.75, 0.5)
 ## How much the lit cloth's picture is darkened while the cloth is held down: enough to
 ## stand under the cloth at rest, as a pressed board stands under a board at rest, with
@@ -169,9 +169,6 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 ## How far a board turns on its nails toward the hand, in degrees: its point lifts, and
 ## stops short of the board over it, however long the text size has made the boards.
 @export var plank_swing: float = 1.3
-## Which picture the lit cloth shows: the sun's disc glowing through it
-## (RoomParts.CLOTH_GLOW), or its rays fanning from a disc (RoomParts.CLOTH_LIT).
-@export var cloth_glows: bool = true
 ## The light a lit board glows with (RoomGlow): the sun's on a poster, paler than the gold
 ## of the store's lamp, which is lost on this page's rays and wheat.
 @export var glow_color: Color = Color("fff4d2")

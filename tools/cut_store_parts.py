@@ -42,6 +42,7 @@ from PIL import Image, ImageChops, ImageFilter
 from painted_states import (  # noqa: F401, the tests reach them here
     inked,
     joined,
+    kept,
     lightened,
     moved,
     outline_box,
@@ -281,6 +282,10 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
                     shade = source["shade"]
                     lift = shade.get("light", 1.0)
                     state = shaded(state, painting.crop(place), shade["share"], lift)
+            if "keep" in source:
+                keep = source["keep"]
+                with Image.open(root / keep["of"]) as painting:
+                    state = kept(state, painting.crop(place), keep["share"], keep["light"])
             lifted = "ink_over" if "ink_over" in source else "paint_over"
             if lifted in source:
                 edge = state.getchannel("A")

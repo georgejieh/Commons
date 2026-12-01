@@ -386,3 +386,22 @@ def test_a_data_file_names_its_parts_by_its_prefix(tmp_path: Path) -> None:
     cutter.run({**_data(), "prefix": "ui_title_"}, sheets, tmp_path / "out")
     assert (tmp_path / "out/parts/ui_title_disc.png").exists()
     assert not (tmp_path / "out/parts/ui_store_disc.png").exists()
+
+
+def test_a_lit_state_keeps_the_painting_under_it_lifted() -> None:
+    under = Image.new("RGB", (60, 40), (200, 180, 150))
+    under.paste((100, 90, 80), (28, 0, 31, 40))  # a fold
+    state = Image.new("RGBA", (60, 40), (240, 240, 240, 255))
+    state.putpixel((5, 5), (240, 240, 240, 0))
+    # At no share the state is the edit, and at a full share the painting lifted.
+    assert cutter.kept(state, under, 0.0, 1.2).getpixel((10, 20)) == (240, 240, 240, 255)
+    assert cutter.kept(state, under, 1.0, 1.2).getpixel((10, 20)) == (240, 216, 180, 255)
+    assert cutter.kept(state, under, 1.0, 1.2).getpixel((29, 20)) == (120, 108, 96, 255)
+    # Between them it is both: the painting's fold shows through the edit's flat light.
+    half = cutter.kept(state, under, 0.5, 1.2)
+    assert half.getpixel((10, 20)) == (240, 228, 210, 255)
+    assert half.getpixel((29, 20))[0] < half.getpixel((10, 20))[0] - 40
+    # Lifted never past white, cut as the state is cut, and the same every time.
+    assert cutter.kept(state, under, 1.0, 2.0).getpixel((10, 20)) == (255, 255, 255, 255)
+    assert half.getpixel((5, 5))[3] == 0
+    assert half.tobytes() == cutter.kept(state, under, 0.5, 1.2).tobytes()

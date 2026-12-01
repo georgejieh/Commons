@@ -16,14 +16,14 @@ static func box() -> Rect2:
 
 
 ## The cloth as it is painted at a stage, in each of its states: at rest ("rest"), and
-## under each lit picture, by its part's name. Leaves the stage forced.
+## lit, by its part's name. Leaves the stage forced.
 static func grounds(stage: int) -> Dictionary[String, Image]:
 	ArtStages.stage_override = stage
 	var rest: Image = ArtStages.picture(ScreenKit.ART.title_poster, stage).get_image()
 	rest = rest.get_region(Rect2i(box()))
 	rest.convert(Image.FORMAT_RGBA8)
 	var made: Dictionary[String, Image] = {"rest": rest}
-	for part: String in [RoomParts.CLOTH_LIT, RoomParts.CLOTH_GLOW]:
+	for part: String in [RoomParts.CLOTH_GLOW]:
 		var lit: Image = RoomKit.art(part).get_image()
 		lit.convert(Image.FORMAT_RGBA8)
 		var over: Image = rest.duplicate()
@@ -41,3 +41,23 @@ static func light(picture: Image, area: Rect2i) -> float:
 			sum += picture.get_pixel(x, y).get_luminance()
 			seen += 1
 	return sum / seen
+
+
+## How closely one list of lightnesses follows another, point for point: their
+## correlation, 1 where each rises and falls with the other and 0 where neither tells of
+## the other.
+static func follows(these: PackedFloat32Array, those: PackedFloat32Array) -> float:
+	var count: int = these.size()
+	var mean_these: float = 0.0
+	var mean_those: float = 0.0
+	for index: int in count:
+		mean_these += these[index] / count
+		mean_those += those[index] / count
+	var both: float = 0.0
+	var spread_these: float = 0.0
+	var spread_those: float = 0.0
+	for index: int in count:
+		both += (these[index] - mean_these) * (those[index] - mean_those)
+		spread_these += (these[index] - mean_these) ** 2
+		spread_those += (those[index] - mean_those) ** 2
+	return both / sqrt(spread_these * spread_those)
