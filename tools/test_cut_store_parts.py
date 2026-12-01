@@ -150,9 +150,12 @@ def test_a_box_of_nothing_but_the_key_is_refused() -> None:
 def test_every_committed_part_is_declared_and_has_no_fringe(data_file: str) -> None:
     data = json.loads((cutter.DATA_PATH.parent / data_file).read_text(encoding="utf-8"))
     prefix = data.get("prefix", cutter.PREFIX)
-    painted = {
-        Path(target) for spec in data.get("paintings", {}).values() for target in spec["from"]
-    }
+    painted = set()
+    for spec in data.get("paintings", {}).values():
+        for target, source in spec["from"].items():
+            painted.add(Path(target))
+            if "lit" in source:
+                painted.add(Path(source["lit"]["to"]))
     for folder, version in data["sheets"].items():
         wanted = set()
         for part in data["parts"]:
@@ -251,6 +254,27 @@ def test_inked_keeps_only_what_an_edit_darkened() -> None:
     assert ink.tobytes() == cutter.inked(state, under).tobytes()
 
 
+def test_paint_lighter_than_its_ground_is_lifted_with_its_shadow() -> None:
+    ground = (230, 20, 12)
+    under = Image.new("RGB", (30, 20), ground)
+    # An edit redraws the cloth a little, and letters gold with a dark shadow beside it.
+    state = Image.new("RGBA", (30, 20), (224, 26, 16, 255))
+    state.paste((250, 190, 60, 255), (5, 5, 15, 15))
+    state.paste((110, 14, 10, 255), (15, 5, 18, 15))
+    state.paste((240, 70, 26, 255), (20, 5, 24, 15))
+    paint = cutter.painted_over(state, under)
+    assert paint.getpixel((2, 2)) == (0, 0, 0, 0)
+    assert paint.getpixel((10, 10)) == (250, 190, 60, 255)
+    assert paint.getpixel((16, 10)) == (110, 14, 10, 255)
+    # Thin paint: laid over the ground it gives the edit's colour again.
+    red, green, blue, alpha = paint.getpixel((22, 10))
+    assert 0 < alpha < 255
+    share = alpha / 255
+    for seen, was, got in zip((240, 70, 26), ground, (red, green, blue), strict=True):
+        assert abs(was * (1 - share) + got * share - seen) <= 3
+    assert paint.tobytes() == cutter.painted_over(state, under).tobytes()
+
+
 def test_only_ink_joined_to_a_heavy_stroke_is_kept() -> None:
     ink = Image.new("RGBA", (40, 30), (0, 0, 0, 0))
     ink.paste((40, 25, 18, 255), (5, 5, 20, 15))  # a heavy stroke
@@ -284,6 +308,45 @@ def test_moved_ink_is_cut_to_its_thing_again() -> None:
     assert small.getpixel((10, 13))[3] > 200
     assert small.getpixel((10, 18))[3] == 0
     assert small.getpixel((5, 13))[3] == 0
+
+
+def test_a_lit_state_keeps_the_folds_of_the_painting_under_it() -> None:
+    under = Image.new("RGB", (60, 40), (220, 200, 160))
+    under.paste((150, 130, 100), (28, 0, 31, 40))  # a fold, darker than the cloth beside it
+    state = Image.new("RGBA", (60, 40), (250, 240, 200, 255))
+    state.putpixel((5, 5), (250, 240, 200, 0))
+    lit = cutter.shaded(state, under, 1.0)
+    # Plain cloth is left as the state has it, and the fold comes through, darker.
+    assert lit.getpixel((10, 20)) == (250, 240, 200, 255)
+    fold = lit.getpixel((29, 20))
+    assert fold[0] < 200 and fold[3] == 255
+    half = cutter.shaded(state, under, 0.5).getpixel((29, 20))
+    assert fold[0] < half[0] < 250
+    assert cutter.shaded(state, under, 0.0).getpixel((29, 20)) == (250, 240, 200, 255)
+    assert lit.getpixel((5, 5))[3] == 0
+    assert lit.tobytes() == cutter.shaded(state, under, 1.0).tobytes()
+    # Lifted, the whole state is lighter, and never past white.
+    dim = Image.new("RGBA", (60, 40), (200, 180, 120, 255))
+    assert cutter.shaded(dim, under, 0.0, 1.2).getpixel((10, 20)) == (240, 216, 144, 255)
+    assert cutter.shaded(state, under, 0.0, 1.2).getpixel((10, 20)) == (255, 255, 240, 255)
+
+
+def test_a_weave_is_drawn_through_ink_where_the_cloth_is_lighter() -> None:
+    # A lit cloth of dark threads every fourth column, and ink over the whole of it.
+    cloth = Image.new("RGB", (40, 20), (240, 230, 190))
+    for x in range(0, 40, 4):
+        cloth.paste((190, 180, 140), (x, 0, x + 1, 20))
+    ink = Image.new("RGBA", (40, 20), (40, 25, 18, 255))
+    ink.paste((0, 0, 0, 0), (0, 0, 40, 4))
+    through = cutter.threaded(ink, cloth, 0.5)
+    on_thread = through.getpixel((20, 10))[3]
+    in_gap = through.getpixel((22, 10))[3]
+    assert on_thread == 255
+    assert 120 <= in_gap < on_thread
+    assert through.getpixel((22, 10))[:3] == (40, 25, 18)
+    assert through.getpixel((22, 2))[3] == 0
+    assert cutter.threaded(ink, cloth, 0.0).tobytes() == ink.tobytes()
+    assert through.tobytes() == cutter.threaded(ink, cloth, 0.5).tobytes()
 
 
 def test_lettering_is_cut_as_ink_over_the_painting_it_edited(tmp_path: Path) -> None:
