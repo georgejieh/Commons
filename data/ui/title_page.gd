@@ -96,6 +96,15 @@ extends Resource
 ## The line's edge and its shadow: the red of the banner's own folds in shadow. The ink
 ## is about 3.5 to 1 on the banner's bright red, so the line is read against its edge.
 @export var line_edge: Color = Color("6e0d0a")
+## The type the page sets, the line under the name and the boards' words, wears with the
+## corruption stage (WornInk). The share of its ink that has dropped out, at stage 0 (x)
+## and at the last stage (y).
+@export var type_drop: Vector2 = Vector2(0.03, 0.11)
+## How far its edge is shoved about, in its own pixels, at stage 0 and at the last stage.
+@export var type_rough: Vector2 = Vector2(0.35, 0.85)
+## How much of its ink a drop-out keeps (x), so no stroke is ever lost whole, and how
+## many pixels of a 1920-wide page one grain of the wear covers (y).
+@export var type_wear: Vector2 = Vector2(0.3, 1.0)
 ## The size of the edge laid under every letter of the line: about a quarter of it shows
 ## at each side of a stroke.
 @export var line_edge_size: int = 6

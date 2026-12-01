@@ -55,6 +55,7 @@ func open(app: App) -> void:
 		PAGE.line_edge_size,
 		PAGE.line_slip
 	)
+	_line.material = _worn(false)
 	_light.shader = RoomGlow.SHADER
 	_light.set_shader_parameter("glow", PAGE.glow_color)
 	_cloth = _make_cloth()
@@ -134,8 +135,15 @@ func _plank(words: String, place: int) -> SignBoard:
 	var answer: Vector2 = Vector2(PAGE.plank_swing, PAGE.plank_glow)
 	var board: SignBoard = SignBoard.new(plank, words, shape, PAGE.plank_inset, answer)
 	board.glow().material = _light
+	board.material = _worn(true)
 	_takes_focus(board)
 	return board
+
+
+## The wear of the page's type at the stage the art shows (WornInk): all of what is drawn
+## with it, or with only_ink only its ink, as a board's words and not its wood.
+func _worn(only_ink: bool) -> ShaderMaterial:
+	return WornInk.material(PAGE.type_drop, PAGE.type_rough, PAGE.type_wear, only_ink)
 
 
 ## One thing on the page is lit at a time: a control takes the focus when the pointer
