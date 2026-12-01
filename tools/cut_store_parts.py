@@ -12,8 +12,9 @@ For each part:
 2. Key the sheet's colour out by how magenta a pixel is, since the painted key is never
    exact, with the key's share taken back out of every edge pixel, so no pink fringe is
    left. Only pixels within reach of the key are touched, so a faded rose stays.
-3. Copy or calm a patch, where the part says so: a nine-slice middle that must not hold a
-   clip, or a ground a price is printed on, which stays quiet however worn the part is.
+3. Copy or calm a patch, or several, where the part says so: a nine-slice middle that must
+   not hold a clip, or a ground a price is printed on, which stays quiet however worn the
+   part is.
 4. Warm what the key has bled into the dark of a part, unless the part is meant to hold a
    rose (`rose`): where red and blue run together over green, and where a dark maroon has
    blue beside its green, both come down to what the browns round it have. A thing of wire
@@ -21,6 +22,12 @@ For each part:
 5. Trim both versions to the one box that holds either, so a part keeps its place, and its
    nine-slice margins, from stage to stage, with CLEAR pixels of clear edge.
 6. Scale to the size it is drawn at, and save.
+
+A thing that is part of a page's painting, as the title's cloth is, has its other states
+painted as edits of a crop of that painting (`paintings` in the data). Each is cut by the
+thing's outline on the painting, a little inside its ink and soft at its edge, to the box
+that holds the outline, so the game lays it over the painting where the thing is. An edit
+that came back a few pixels off its crop is moved by its `shift` first.
 
 The output is deterministic: the same sheets always give byte-identical files.
 
@@ -32,7 +39,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 DATA_PATH = Path(__file__).resolve().parent / "store_parts.json"
 # What a part's file is named after, unless the data says otherwise.
@@ -199,8 +206,9 @@ def cut(sheets: list[Image.Image], spec: dict[str, Any]) -> list[Image.Image]:
         whole = sheet.copy()
         for copied in spec.get("copies", []):
             copy_patch(whole, tuple(copied["from"]), tuple(copied["to"]))
-        if "calm" in spec:
-            calm(whole, spec["calm"])
+        quiets = spec.get("calm", [])
+        for quiet in quiets if isinstance(quiets, list) else [quiets]:
+            calm(whole, quiet)
         pieces.append(whole.crop(tuple(spec["box"])))
     held = pieces[0].getchannel("A")
     for piece in pieces[1:]:
@@ -214,6 +222,33 @@ def cut(sheets: list[Image.Image], spec: dict[str, Any]) -> list[Image.Image]:
             out = [warmed(pixel) for pixel in piece.getdata()]
             piece.putdata([iron(pixel) for pixel in out] if spec.get("iron", False) else out)
     return sized
+
+
+def painted_state(edit: Image.Image, spec: dict[str, Any], shift: tuple[int, int]) -> Image.Image:
+    """A thing's other state, cut from an edit of a crop of its painting by its outline.
+
+    spec holds the crop's box on the painting, the thing's outline in the painting's
+    pixels, how far inside the outline the cut is whole (inset) and how soft its edge is
+    (feather). The result is the box that holds the outline, at the painting's own scale.
+    """
+    left, top, right, bottom = spec["crop"]
+    whole = edit.convert("RGB").resize((right - left, bottom - top), Image.Resampling.LANCZOS)
+    whole = ImageChops.offset(whole, *shift)
+    outline = [(x - left, y - top) for x, y in spec["outline"]]
+    mask = Image.new("L", whole.size, 0)
+    ImageDraw.Draw(mask).polygon(outline, fill=255)
+    mask = mask.filter(ImageFilter.MinFilter(2 * spec["inset"] + 1))
+    mask = mask.filter(ImageFilter.GaussianBlur(spec["feather"]))
+    made = whole.convert("RGBA")
+    made.putalpha(mask.point(lambda value: value if value >= LEAST_ALPHA else 0))
+    return made.crop(outline_box(outline))
+
+
+def outline_box(outline: list[tuple[float, float]]) -> Box:
+    """The box that holds an outline."""
+    across = [point[0] for point in outline]
+    down = [point[1] for point in outline]
+    return int(min(across)), int(min(down)), int(max(across)), int(max(down))
 
 
 def _sized(piece: Image.Image, scale: float) -> Image.Image:
@@ -250,6 +285,11 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
         for folder, piece in zip(folders, pieces, strict=True):
             suffix = data["sheets"][folder]["suffix"]
             _save(piece, root / folder / f"{prefix}{part}{suffix}.png")
+    for spec in data.get("paintings", {}).values():
+        for target, source in spec["from"].items():
+            with Image.open(sheets / source["file"]) as image:
+                shift = tuple(source.get("shift", (0, 0)))
+                _save(painted_state(image, spec, shift), root / target)
 
 
 def _save(image: Image.Image, path: Path) -> None:

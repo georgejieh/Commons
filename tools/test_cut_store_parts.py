@@ -150,18 +150,83 @@ def test_a_box_of_nothing_but_the_key_is_refused() -> None:
 def test_every_committed_part_is_declared_and_has_no_fringe(data_file: str) -> None:
     data = json.loads((cutter.DATA_PATH.parent / data_file).read_text(encoding="utf-8"))
     prefix = data.get("prefix", cutter.PREFIX)
+    painted = {
+        Path(target) for spec in data.get("paintings", {}).values() for target in spec["from"]
+    }
     for folder, version in data["sheets"].items():
         wanted = set()
         for part in data["parts"]:
             wanted.add(f"{prefix}{part}{version['suffix']}.png")
+        states = {path.name for path in painted if path.parent == Path(folder)}
         paths = {path.name: path for path in (ROOT / folder).glob("*.png")}
-        assert set(paths) == wanted
+        assert set(paths) == wanted | states
         for path in paths.values():
+            if path.name in states:
+                continue
             name = path.stem.removesuffix(version["suffix"]).removeprefix(prefix)
             assert not _fringe(path), path
             if not data["parts"][name].get("rose", False):
                 cast = _cast(path)
                 assert len(cast) <= FEW, (path, len(cast), cast[:3])
+
+
+def _painted() -> tuple[Image.Image, dict]:
+    """An edit of a crop, twice the crop's size, and where its thing lies on the painting."""
+    edit = Image.new("RGB", (80, 60), (200, 40, 30))
+    edit.paste((250, 200, 60), (20, 10, 60, 50))
+    spec = {
+        "crop": [100, 50, 140, 80],
+        "outline": [[110, 55], [130, 55], [130, 75], [110, 75]],
+        "inset": 2,
+        "feather": 1,
+    }
+    return edit, spec
+
+
+def test_a_painted_state_is_cut_by_its_outline_to_the_box_that_holds_it() -> None:
+    edit, spec = _painted()
+    state = cutter.painted_state(edit, spec, (0, 0))
+    assert state.size == (20, 20)
+    # Whole in its middle and the edit's own colour there; clear at the edge its outline
+    # starts from, and faint at the far one, which the outline's last pixel lies just past.
+    assert state.getpixel((10, 10)) == (250, 200, 60, 255)
+    for edge in [(0, 10), (10, 0), (0, 0)]:
+        assert state.getpixel(edge)[3] == 0, edge
+    for edge in [(19, 10), (10, 19)]:
+        assert state.getpixel(edge)[3] < 128, edge
+    alphas = {pixel[3] for pixel in state.getdata()}
+    assert any(0 < alpha < 255 for alpha in alphas)
+    assert state.tobytes() == cutter.painted_state(edit, spec, (0, 0)).tobytes()
+
+
+def test_an_edit_that_came_back_off_its_crop_is_moved_first() -> None:
+    edit, spec = _painted()
+    # The same edit, drawn three pixels left and two up of where its crop has the thing.
+    moved = Image.new("RGB", edit.size, (200, 40, 30))
+    moved.paste(edit.crop((6, 4, 80, 60)), (0, 0))
+    off = cutter.painted_state(moved, spec, (0, 0))
+    back = cutter.painted_state(moved, spec, (3, 2))
+    straight = cutter.painted_state(edit, spec, (0, 0))
+    assert back.crop((2, 2, 16, 16)).tobytes() == straight.crop((2, 2, 16, 16)).tobytes()
+    assert off.crop((2, 2, 18, 18)).tobytes() != straight.crop((2, 2, 18, 18)).tobytes()
+
+
+def test_the_title_data_cuts_its_painted_states(tmp_path: Path) -> None:
+    sheets = tmp_path / "sheets"
+    sheets.mkdir()
+    _sheet().save(sheets / "a.png")
+    _sheet(8).save(sheets / "b.png")
+    edit, spec = _painted()
+    edit.save(sheets / "lit.png")
+    spec["from"] = {
+        "parts/lit.png": {"file": "lit.png"},
+        "parts/lit_off.png": {"file": "lit.png", "shift": [1, 0]},
+    }
+    cutter.run({**_data(), "paintings": {"thing": spec}}, sheets, tmp_path / "out")
+    with Image.open(tmp_path / "out/parts/lit.png") as lit:
+        assert lit.size == (20, 20)
+        assert lit.mode == "RGBA"
+    assert (tmp_path / "out/parts/lit_off.png").exists()
 
 
 def test_a_data_file_names_its_parts_by_its_prefix(tmp_path: Path) -> None:
