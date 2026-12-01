@@ -17,6 +17,8 @@ const LARGE: float = 3.0
 const HOLDS: float = 3.5
 ## The least share of the cloth the lettering's ink covers: words found at a glance.
 const FOUND: float = 0.15
+## How far under the cloth beside it a woven stripe's lightness dips, at the least.
+const STRIPE: float = 0.06
 ## How far two edges that should meet may differ, in pixels.
 const EVEN: float = 1.0
 
@@ -251,9 +253,11 @@ func test_the_cloth_answers_either_way() -> void:
 	assert_object(own.cloth().lit_picture()).is_same(RoomKit.art(glows))
 
 
-## The glowing cloth has the sun's disc in its middle and no rays: at every stage it is
-## no darker in its middle than the cloth at rest, well darker at its two ends, and told
-## from the cloth at rest by lightness.
+## The glowing cloth has the sun's light in its middle and no rays: at every stage it is
+## lighter in its middle than at its two ends, which are well darker than the cloth at
+## rest, and it is found with no colour: its lightness stands off the cloth's at rest on
+## the average, its woven borders are darker than anything the cloth at rest holds, and a
+## look across it crosses their stripes, a shape the cloth at rest does not have.
 func test_the_glowing_cloth_is_lighter_in_its_middle_than_at_its_ends() -> void:
 	for stage: int in [0, 4, 7]:
 		var grounds: Dictionary[String, Image] = _grounds(stage)
@@ -269,11 +273,58 @@ func test_the_glowing_cloth_is_lighter_in_its_middle_than_at_its_ends() -> void:
 			"stage %d: middle %.2f (rest %.2f), ends %.2f (rest %.2f)"
 			% [stage, lit_middle, _light(rest, middle), lit_ends, rest_ends]
 		)
-		assert_float(lit_middle).override_failure_message(said).is_greater_equal(
-			_light(rest, middle) - 0.02
-		)
 		assert_float(lit_ends).override_failure_message(said).is_less(rest_ends - 0.1)
 		assert_float(lit_middle - lit_ends).override_failure_message(said).is_greater(0.2)
+		var moved: float = 0.0
+		var lit_lights: Array[float] = []
+		var rest_lights: Array[float] = []
+		# Where the lit picture is whole: inside the cloth's own ink outline.
+		var whole: Image = RoomKit.art(RoomParts.CLOTH_GLOW).get_image()
+		for x: int in range(0, wide, 3):
+			for y: int in range(0, glow.get_height(), 3):
+				if whole.get_pixel(x, y).a < 0.99:
+					continue
+				var lit: float = glow.get_pixel(x, y).get_luminance()
+				var was: float = rest.get_pixel(x, y).get_luminance()
+				moved += absf(lit - was)
+				lit_lights.append(lit)
+				rest_lights.append(was)
+		lit_lights.sort()
+		rest_lights.sort()
+		var apart: float = moved / lit_lights.size()
+		var darkest: float = lit_lights[int(lit_lights.size() * 0.05)]
+		var rest_darkest: float = rest_lights[int(rest_lights.size() * 0.05)]
+		var found: String = (
+			"stage %d: %.2f apart, darkest %.2f (rest %.2f)" % [stage, apart, darkest, rest_darkest]
+		)
+		assert_float(apart).override_failure_message(found).is_greater(0.1)
+		assert_float(darkest).override_failure_message(found).is_less(rest_darkest - 0.15)
+		var stripes: int = _stripes(glow)
+		var plain: int = _stripes(rest)
+		var woven: String = "stage %d: %d stripes across, %d at rest" % [stage, stripes, plain]
+		assert_int(stripes).override_failure_message(woven).is_greater_equal(3)
+		assert_int(stripes - plain).override_failure_message(woven).is_greater_equal(2)
+
+
+## How many dark stripes a look across the middle of a cloth crosses: dips in its
+## lightness at least STRIPE under the lighter cloth on both sides of them.
+func _stripes(cloth: Image) -> int:
+	var found: int = 0
+	var high: float = 0.0
+	var low: float = INF
+	for x: int in range(20, cloth.get_width() - 20, 4):
+		var light: float = _light(cloth, Rect2i(x, 70, 4, 50))
+		if is_inf(low):
+			high = maxf(high, light)
+			if high - light >= STRIPE:
+				low = light
+		else:
+			low = minf(low, light)
+			if light - low >= STRIPE:
+				found += 1
+				high = light
+				low = INF
+	return found
 
 
 ## How light a box of a picture is on the average, from 0 to 1.
