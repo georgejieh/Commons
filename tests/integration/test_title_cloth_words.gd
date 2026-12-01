@@ -17,6 +17,8 @@ const LARGE: float = 3.0
 ## of a hand that holds the cloth, in the painting's pixels.
 const CLEAR: float = 8.0
 const OFF_HANDS: float = 16.0
+## A lit cloth this dark, while the cloth is still light, is one of its woven borders.
+const BORDER: float = 0.45
 ## How far under the cloth beside it a woven stripe's lightness dips, at the least.
 const STRIPE: float = 0.06
 ## The least share of the cloth the lettering's ink covers: words found at a glance.
@@ -214,18 +216,24 @@ func test_lettered_words_are_ink_that_reads_in_every_state() -> void:
 
 
 ## The lettering stands clear of the cloth's edge by half a stroke or more, and well clear
-## of every hand that holds the cloth, at every stage.
+## of every hand that holds the cloth, at every stage; and while the lit cloth is still
+## light, at the first stages, off the dark woven borders at its two ends.
 func test_the_lettering_stands_clear_of_the_cloths_edge_and_the_hands() -> void:
 	var box: Rect2 = _cloth_box()
 	for stage: int in [0, 4, 7]:
-		ArtStages.stage_override = stage
+		var glow: Image = _grounds(stage)[RoomParts.CLOTH_GLOW]
 		var words: Image = RoomKit.art(RoomParts.CLOTH_WORDS).get_image()
 		var least: float = INF
 		var hands: float = INF
+		var strong: int = 0
+		var on_border: int = 0
 		for x: int in range(0, words.get_width(), 2):
 			for y: int in range(0, words.get_height(), 2):
 				if words.get_pixel(x, y).a < 0.3:
 					continue
+				if words.get_pixel(x, y).a >= 0.6:
+					strong += 1
+					on_border += 1 if glow.get_pixel(x, y).get_luminance() < BORDER else 0
 				var at: Vector2 = box.position + Vector2(x, y)
 				for held: Vector2 in PAGE.cloth_held:
 					hands = minf(hands, at.distance_to(held))
@@ -240,6 +248,10 @@ func test_the_lettering_stands_clear_of_the_cloths_edge_and_the_hands() -> void:
 		)
 		assert_float(least).override_failure_message(said).is_greater_equal(CLEAR)
 		assert_float(hands).override_failure_message(said).is_greater_equal(OFF_HANDS)
+		if stage < 7:
+			var share: float = float(on_border) / strong
+			var over: String = "stage %d: %.1f%% of its ink over a border" % [stage, share * 100.0]
+			assert_float(share).override_failure_message(over).is_less(0.015)
 
 
 ## Lettered, the words are a picture laid exactly over the cloth, under the pointer's

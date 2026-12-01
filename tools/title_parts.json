@@ -94,7 +94,7 @@
       "feather": 1.5,
       "from": {
         "art/ui/title/stages/ui_title_cloth_words_s0.png": {"file": "title_cloth_words_s0.png", "ink_over": "art/backdrops/stages/title_poster_s0.png", "scale": 0.92},
-        "art/ui/title/stages/ui_title_cloth_words_s4.png": {"file": "title_cloth_words_s4.png", "ink_over": "art/backdrops/stages/title_poster_s4.png"},
+        "art/ui/title/stages/ui_title_cloth_words_s4.png": {"file": "title_cloth_words_s4.png", "ink_over": "art/backdrops/stages/title_poster_s4.png", "scale": 0.93},
         "art/ui/title/ui_title_cloth_words.png": {"file": "title_cloth_words_s7.png", "ink_over": "art/backdrops/title_poster.png", "move": [0, -6]}
       }
     }
