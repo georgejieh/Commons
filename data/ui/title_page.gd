@@ -86,9 +86,11 @@ extends Resource
 @export var line_size: int = 30
 ## Between the line the name's feet stand on and the ink of the line under it: clear of
 ## the paint that runs from the name at later stages.
-@export var line_gap: float = 20.0
-## The least clear cloth under the banner's lettering, over its gold band.
-@export var banner_clear: float = 12.0
+@export var line_gap: float = 17.0
+## The least clear cloth under the banner's lettering, over its gold band. At the last
+## stage the band's frayed edge stands a few pixels over the curve this is measured
+## from, so at the largest text the line is as near the name as the band.
+@export var banner_clear: float = 15.0
 ## The line's ink: the poster's paper, laid thin enough for the cloth's grain to show.
 @export var line_ink: Color = Color(0.94, 0.89, 0.78, 0.92)
 ## The line's edge and its shadow: the red of the banner's own folds in shadow. The ink
@@ -106,10 +108,11 @@ extends Resource
 ## light behind its cloth stands darker on it. Little enough that the brush's dry patches
 ## still show.
 @export var cloth_lit_ink: Vector2 = Vector2(0.75, 0.5)
-## How much the lit cloth's picture is darkened while the cloth is held down: enough to
-## stand under the cloth at rest, as a pressed board stands under a board at rest, with
-## its glow still round it.
-@export var cloth_press: float = 0.3
+## What the lit cloth's picture is drawn in while the cloth is held down: the warm brown
+## of the cloth's own folds in shadow, dark enough to stand under the cloth at rest, as
+## a pressed board stands under a board at rest, with its glow still round it. A plain
+## grey as dark turned the cream cloth grey-green, off the poster's inks.
+@export var cloth_press: Color = Color(0.82, 0.67, 0.5)
 ## Where hands hold the cloth: the fist at each upper corner, and the hand on its foot.
 ## The lettering keeps clear of them, and the cloth's glow is out at them.
 @export

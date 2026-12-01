@@ -280,6 +280,9 @@ def test_paint_is_lifted_and_never_past_white() -> None:
     lifted = cutter.lightened(paint, 1.4)
     assert lifted.getpixel((1, 1)) == (255, 210, 56, 128)
     assert cutter.lightened(paint, 1.0).tobytes() == paint.tobytes()
+    # One number for each of red, green and blue warms or cools the paint as it lifts it.
+    assert cutter.lightened(paint, [1.4, 1.2, 1.0]).getpixel((1, 1)) == (255, 180, 40, 128)
+    assert cutter.lightened(paint, [1.4, 1.4, 1.4]).tobytes() == lifted.tobytes()
 
 
 def test_only_ink_joined_to_a_heavy_stroke_is_kept() -> None:

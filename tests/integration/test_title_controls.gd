@@ -179,8 +179,8 @@ func test_the_cloth_shows_its_lit_picture_under_the_hand() -> void:
 	assert_bool(cloth.has_focus()).is_true()
 	assert_float(cloth.lit_share()).is_equal(1.0)
 	assert_bool(glow.lit()).is_true()
-	assert_bool(cloth.picture_ink() == Color.WHITE.darkened(PAGE.cloth_press)).is_true()
-	assert_float(PAGE.cloth_press).is_greater(CommonsTheme.PRESS_DARKEN)
+	assert_bool(cloth.picture_ink() == PAGE.cloth_press).is_true()
+	assert_float(PAGE.cloth_press.get_luminance()).is_less(1.0 - CommonsTheme.PRESS_DARKEN)
 
 
 ## One thing is lit at a time: the pointer takes the focus with it, so the cloth is

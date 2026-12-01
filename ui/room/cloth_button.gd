@@ -29,10 +29,10 @@ var _inked: Control = Control.new()
 var _lettering: Texture2D = null
 var _lit_lettering: Texture2D = null
 ## While the cloth is lit: what share of its own lightness the lettering's ink is drawn
-## at, and how much of a second coat of it is laid. While it is held down: how much its
-## lit picture is darkened.
+## at, and how much of a second coat of it is laid. While it is held down: what its lit
+## picture is drawn in.
 var _lit_ink: Vector2 = Vector2(1.0, 0.0)
-var _press: float = CommonsTheme.PRESS_DARKEN
+var _press: Color = Color.WHITE.darkened(CommonsTheme.PRESS_DARKEN)
 ## The cloth's outline, in pixels from this button's corner.
 var _outline: PackedVector2Array = []
 ## How much of the glow shows at each point of the outline, from 0 at a hand to 1.
@@ -47,17 +47,23 @@ var _out: bool = false
 ## A cloth that says words, with the picture of it lit, its lettering and its lettering
 ## as the lit cloth shows it, each cut to the box that holds the cloth's outline. answer
 ## is how it answers the hand: lit, the share of its own lightness the lettering's ink is
-## drawn at and how much of a second coat is laid (x, y); held down, how much the lit
-## picture is darkened (z); and how far its glow reaches, as a multiple of the room's (w).
+## drawn at and how much of a second coat is laid (x, y), and how far its glow reaches,
+## as a multiple of the room's (z). press is what the lit picture is drawn in while the
+## cloth is held down.
 func _init(
-	words: String, lit_art: Texture2D, brushed: Texture2D, lit_brushed: Texture2D, answer: Vector4
+	words: String,
+	lit_art: Texture2D,
+	brushed: Texture2D,
+	lit_brushed: Texture2D,
+	answer: Vector3,
+	press: Color
 ) -> void:
 	_lit_art = lit_art
 	_lettering = brushed
 	_lit_lettering = lit_brushed
 	_lit_ink = Vector2(answer.x, answer.y)
-	_press = answer.z
-	_far = answer.w
+	_press = press
+	_far = answer.z
 	text = words
 	theme_type_variation = CommonsTheme.PRIMARY
 	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
@@ -154,9 +160,10 @@ func picture_on_screen() -> Rect2:
 	return _behind.get_global_transform() * Rect2(Vector2.ZERO, _behind.size)
 
 
-## What the lit picture is drawn in: itself, or darkened while the cloth is held down.
+## What the lit picture is drawn in: itself, or its press's ink while the cloth is held
+## down.
 func picture_ink() -> Color:
-	return Color.WHITE.darkened(_press) if is_pressed() else Color.WHITE
+	return _press if is_pressed() else Color.WHITE
 
 
 ## Puts the cloth's light out for good, as when its page is left.
