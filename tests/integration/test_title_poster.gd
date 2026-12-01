@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
 ## The title's poster (ADR 0044) at every text size and both windows: the name and the line
-## under it stand in the banner's calm and hang as it sags, the cloth's words stand in its
-## calm and lean with it, the boards hang on their post with their words in clear wood and
-## off every face, and the painting, the boards and the grounds under the words are the
-## corruption stage's.
+## under it stand in the banner's calm and hang as it sags, the boards hang on their post
+## with their words in clear wood and off every face, and the painting, the boards and the
+## grounds under the words are the corruption stage's.
 
 const SEED: int = 5311
 const PAGE: TitlePage = TitlePoster.PAGE
@@ -130,46 +129,6 @@ func test_the_name_hangs_as_the_banner_sags() -> void:
 	var type: Vector2 = face.get_string_size(word.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, word.px)
 	assert_int(word.px).is_equal(PAGE.name_size)
 	assert_float(word.size.x).is_greater_equal(type.x)
-
-
-## The cloth's words stand on the middle of its calm and lean as it does, with the cloth
-## all round them.
-func test_the_cloths_words_stand_in_its_calm_and_lean_with_it() -> void:
-	for pair: Array in _each():
-		var where: String = _at(pair)
-		var title: TitleScreen = await _show()
-		var cloth: ClothButton = title.cloth()
-		var calm: Vector2 = title.poster().on_screen(PAGE.cloth_middle)
-		var font: Font = cloth.get_theme_font("font")
-		var px: int = cloth.get_theme_font_size("font_size")
-		assert_int(px).is_equal(PAGE.cloth_size)
-		assert_float(cloth.rotation_degrees).is_equal_approx(PAGE.cloth_lean, 0.001)
-		var words: Vector2 = Vector2(
-			font.get_string_size(cloth.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x,
-			ScreenKit.CAPITALS * px
-		)
-		var content: Rect2 = Rect2(Vector2.ZERO, cloth.size)
-		var style: StyleBox = cloth.get_theme_stylebox("normal")
-		content = content.grow_individual(
-			-style.content_margin_left,
-			-style.content_margin_top,
-			-style.content_margin_right,
-			-style.content_margin_bottom
-		)
-		var middle: Vector2 = cloth.get_global_transform() * content.get_center()
-		var off: String = "%s: words at %s, calm at %s" % [where, middle, calm]
-		assert_float(middle.distance_to(calm)).override_failure_message(off).is_less(EVEN)
-		# The words' corners, leaning, are on the cloth with room to spare.
-		var outline: PackedVector2Array = cloth.outline_on_screen()
-		var spare: float = 16.0
-		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			var reach: Vector2 = (words / 2.0 + Vector2(spare, spare)) * corner
-			var point: Vector2 = calm + reach.rotated(cloth.rotation)
-			(
-				assert_bool(Geometry2D.is_point_in_polygon(point, outline))
-				. override_failure_message("%s: %s off the cloth" % [where, point])
-				. is_true()
-			)
 
 
 ## Each board hangs by its nails on the post, the boards alike in size and clear of one
@@ -325,7 +284,7 @@ func test_the_paintings_keep_their_grounds_calm_under_the_words() -> void:
 		var worst_lit: float = INF
 		for x: int in range(-110, 111, 10):
 			for y: int in range(-28, 29, 7):
-				var off: Vector2 = Vector2(x, y).rotated(deg_to_rad(PAGE.cloth_lean))
+				var off: Vector2 = Vector2(x, y)
 				var ground: Color = _patch(painting, Vector2i(PAGE.cloth_middle + off))
 				worst_cloth = minf(worst_cloth, Contrast.ratio(ScreenKit.INK, ground))
 				var shining: Color = _patch(lit, Vector2i(PAGE.cloth_middle + off - corner))

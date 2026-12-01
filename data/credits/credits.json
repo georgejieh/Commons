@@ -64,7 +64,7 @@
 	"pictures": [
 		{
 			"model": "GPT Image via Codex image_gen",
-			"count": 232
+			"count": 238
 		},
 		{
 			"model": "tools/pack_atlas.py",

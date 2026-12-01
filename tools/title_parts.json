@@ -75,6 +75,28 @@
         "art/ui/title/stages/ui_title_cloth_lit_s4.png": {"file": "title_cloth_lit_s4.png", "shift": [2, 5]},
         "art/ui/title/ui_title_cloth_lit.png": {"file": "title_cloth_lit_s7.png", "shift": [3, 8]}
       }
+    },
+    "cloth_glow": {
+      "crop": [371, 345, 1091, 825],
+      "outline": [[456, 491], [480, 496], [500, 499], [560, 509], [620, 518], [660, 523], [700, 525], [740, 527], [820, 527], [880, 526], [940, 523], [980, 520], [1004, 516], [1010, 524], [1007, 540], [996, 572], [984, 602], [964, 633], [943, 658], [922, 674], [905, 679], [880, 672], [860, 668], [840, 669], [820, 671], [780, 674], [740, 676], [700, 676], [672, 676], [640, 669], [600, 666], [560, 664], [520, 662], [490, 660], [453, 663], [455, 600], [456, 545]],
+      "inset": 4,
+      "feather": 1.5,
+      "from": {
+        "art/ui/title/stages/ui_title_cloth_glow_s0.png": {"file": "title_cloth_glow_s0.png"},
+        "art/ui/title/stages/ui_title_cloth_glow_s4.png": {"file": "title_cloth_glow_s4.png"},
+        "art/ui/title/ui_title_cloth_glow.png": {"file": "title_cloth_glow_s7.png"}
+      }
+    },
+    "cloth_words": {
+      "crop": [371, 345, 1091, 825],
+      "outline": [[456, 491], [480, 496], [500, 499], [560, 509], [620, 518], [660, 523], [700, 525], [740, 527], [820, 527], [880, 526], [940, 523], [980, 520], [1004, 516], [1010, 524], [1007, 540], [996, 572], [984, 602], [964, 633], [943, 658], [922, 674], [905, 679], [880, 672], [860, 668], [840, 669], [820, 671], [780, 674], [740, 676], [700, 676], [672, 676], [640, 669], [600, 666], [560, 664], [520, 662], [490, 660], [453, 663], [455, 600], [456, 545]],
+      "inset": 4,
+      "feather": 1.5,
+      "from": {
+        "art/ui/title/stages/ui_title_cloth_words_s0.png": {"file": "title_cloth_words_s0.png", "ink_over": "art/backdrops/stages/title_poster_s0.png"},
+        "art/ui/title/stages/ui_title_cloth_words_s4.png": {"file": "title_cloth_words_s4.png", "ink_over": "art/backdrops/stages/title_poster_s4.png"},
+        "art/ui/title/ui_title_cloth_words.png": {"file": "title_cloth_words_s7.png", "ink_over": "art/backdrops/title_poster.png"}
+      }
     }
   }
 }
