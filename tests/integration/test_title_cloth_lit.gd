@@ -23,6 +23,11 @@ const FOLD_KEPT: float = 0.1
 const MARKED: float = 0.25
 ## How far under the cloth at rest the cloth held down stands, at the least: 15 grey levels.
 const HELD_UNDER: float = 0.06
+## How light the cloth held down is, as a share of the cloth lit, at the least and the most.
+const HELD_SHARE: Vector2 = Vector2(0.66, 0.74)
+## How far the press's ink steps down from its red to its green and from its green to its
+## blue, at the least: a warm brown.
+const WARM: float = 0.1
 ## How far the lit cloth's lightness stands from the cloth's at rest, on the average, as a
 ## share of white: enough to find it in a copy with no colour.
 const TOLD: float = 0.09
@@ -73,6 +78,7 @@ func test_the_lit_cloth_is_lighter_than_at_rest_and_is_the_same_cloth() -> void:
 		var lit_sum: float = 0.0
 		var rest_sum: float = 0.0
 		var seen: int = 0
+		var held_sum: float = 0.0
 		var lits: PackedFloat32Array = []
 		var rests: PackedFloat32Array = []
 		for x: int in range(0, glow.get_width(), 3):
@@ -84,6 +90,7 @@ func test_the_lit_cloth_is_lighter_than_at_rest_and_is_the_same_cloth() -> void:
 				moved += absf(lit - was)
 				lit_sum += lit
 				rest_sum += was
+				held_sum += (glow.get_pixel(x, y) * PAGE.cloth_press).get_luminance()
 				seen += 1
 				lits.append(lit)
 				rests.append(was)
@@ -95,10 +102,21 @@ func test_the_lit_cloth_is_lighter_than_at_rest_and_is_the_same_cloth() -> void:
 			rest_sum / seen + LIGHTER
 		)
 		assert_float(moved / seen).override_failure_message(said).is_greater(TOLD)
-		# Held down, the lit picture is darkened to stand under the cloth at rest.
-		var held: float = lit_sum / seen * (1.0 - PAGE.cloth_press)
-		var pressed: String = "stage %d: held %.2f, rest %.2f" % [stage, held, rest_sum / seen]
+		# Held down, the lit picture is darkened to stand under the cloth at rest, about
+		# three tenths under the cloth lit, and darkened warm: toward the brown of the
+		# cloth's own shadow, never a grey that turns the cream cloth green.
+		var held: float = held_sum / seen
+		var pressed: String = (
+			"stage %d: held %.2f, rest %.2f, lit %.2f"
+			% [stage, held, rest_sum / seen, lit_sum / seen]
+		)
 		assert_float(held).override_failure_message(pressed).is_less(rest_sum / seen - HELD_UNDER)
+		assert_float(held / (lit_sum / seen)).override_failure_message(pressed).is_between(
+			HELD_SHARE.x, HELD_SHARE.y
+		)
+		var press: Color = PAGE.cloth_press
+		assert_float(press.r - press.g).is_greater_equal(WARM)
+		assert_float(press.g - press.b).is_greater_equal(WARM)
 		var follows: float = ClothArt.follows(lits, rests)
 		var same: String = (
 			"stage %d: the lit cloth follows the cloth at rest by %.2f" % [stage, follows]

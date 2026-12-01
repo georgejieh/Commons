@@ -79,8 +79,10 @@ func _make_cloth() -> ClothButton:
 	var brushed: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS)
 	var woven: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS_LIT)
 	var ink: Vector2 = PAGE.cloth_lit_ink
-	var answer: Vector4 = Vector4(ink.x, ink.y, PAGE.cloth_press, PAGE.cloth_glow)
-	var made: ClothButton = ClothButton.new(tr("title.new_run"), lit, brushed, woven, answer)
+	var answer: Vector3 = Vector3(ink.x, ink.y, PAGE.cloth_glow)
+	var made: ClothButton = ClothButton.new(
+		tr("title.new_run"), lit, brushed, woven, answer, PAGE.cloth_press
+	)
 	made.glow().material = _light
 	return made
 

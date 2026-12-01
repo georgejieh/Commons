@@ -106,10 +106,11 @@ extends Resource
 ## light behind its cloth stands darker on it. Little enough that the brush's dry patches
 ## still show.
 @export var cloth_lit_ink: Vector2 = Vector2(0.75, 0.5)
-## How much the lit cloth's picture is darkened while the cloth is held down: enough to
-## stand under the cloth at rest, as a pressed board stands under a board at rest, with
-## its glow still round it.
-@export var cloth_press: float = 0.3
+## What the lit cloth's picture is drawn in while the cloth is held down: the warm brown
+## of the cloth's own folds in shadow, dark enough to stand under the cloth at rest, as
+## a pressed board stands under a board at rest, with its glow still round it. A plain
+## grey as dark turned the cream cloth grey-green, off the poster's inks.
+@export var cloth_press: Color = Color(0.82, 0.67, 0.5)
 ## Where hands hold the cloth: the fist at each upper corner, and the hand on its foot.
 ## The lettering keeps clear of them, and the cloth's glow is out at them.
 @export
