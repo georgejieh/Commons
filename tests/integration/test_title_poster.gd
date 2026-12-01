@@ -173,8 +173,9 @@ func test_the_cloths_words_stand_in_its_calm_and_lean_with_it() -> void:
 
 
 ## Each board hangs by its nails on the post, the boards alike in size and clear of one
-## another, every one on the screen and off every face, and each board's words on the
-## middle of its body, clear of its nails and its point, at the size the text size asks.
+## another, every one on the screen, inside its margin and off every face, and the boards'
+## words in one column on the middle of their bodies, clear of the nails and the points, at
+## the size the text size asks.
 func test_the_boards_hang_on_the_post_with_their_words_in_clear_wood() -> void:
 	_full()
 	for pair: Array in _each():
@@ -191,6 +192,9 @@ func test_the_boards_hang_on_the_post_with_their_words_in_clear_wood() -> void:
 			var said: String = "%s: %s" % [where, board.text]
 			var box: Rect2 = board.get_global_rect()
 			assert_bool(screen.encloses(box)).override_failure_message(said).is_true()
+			assert_float(box.end.x).override_failure_message(said).is_less_equal(
+				screen.end.x - ClipCheck.SLACK - PAGE.plank_margin + EVEN
+			)
 			assert_vector(board.size).override_failure_message(said).is_equal(boards[0].size)
 			var nails: float = box.position.x + board.nail_at(box.size.y)
 			assert_float(absf(nails - post)).override_failure_message(said).is_less(EVEN)
@@ -204,18 +208,23 @@ func test_the_boards_hang_on_the_post_with_their_words_in_clear_wood() -> void:
 			)
 			var wood: Rect2 = board.clear_wood()
 			var style: StyleBox = board.get_theme_stylebox("normal")
-			# The words stand where the button sets them: on the middle of the board's
-			# body, or as near it as keeps their start off the nails.
+			# The words stand where the button sets them: in the post's one column, which
+			# is the middle of the boards' body wherever the screen has the room.
 			var span: Vector2 = board.words_span()
 			var set_at: float = style.content_margin_left + board.size.x
 			set_at = (set_at - style.content_margin_right) / 2.0
 			assert_float((span.x + span.y) / 2.0).is_equal_approx(set_at, 0.01)
 			assert_float(span.y - span.x).is_equal_approx(wide, 0.01)
+			var first: Vector2 = boards[0].words_span()
+			var column: String = (
+				"%s: %.1f px off the column" % [said, (span.x + span.y - first.x - first.y) / 2.0]
+			)
+			assert_float(span.x + span.y).override_failure_message(column).is_equal_approx(
+				first.x + first.y, 0.02
+			)
 			var off_middle: float = (span.x + span.y) / 2.0 - wood.end.x / 2.0
-			var at_nails: bool = absf(span.x - wood.position.x - PAGE.plank_inset.x) < 0.01
 			var placed: String = "%s: %.1f px off the body's middle" % [said, off_middle]
-			var stands: bool = absf(off_middle) < 0.01 or (off_middle > 0.0 and at_nails)
-			assert_bool(stands).override_failure_message(placed).is_true()
+			assert_float(off_middle).override_failure_message(placed).is_greater_equal(-0.01)
 			centred += 1 if absf(off_middle) < 0.01 else 0
 			var lead: float = span.x - wood.position.x
 			var tail: float = wood.end.x - span.y
@@ -248,8 +257,14 @@ func test_the_boards_hang_on_the_post_with_their_words_in_clear_wood() -> void:
 			for face: Rect2 in PAGE.faces:
 				var on_face: bool = box.intersects(poster.box_on_screen(face))
 				assert_bool(on_face).override_failure_message(said).is_false()
-		# Every board but the one with the longest words has them on its body's middle.
-		assert_int(centred).override_failure_message(where).is_greater_equal(boards.size() - 1)
+		# The column is the middle of the boards' body, unless the boards already reach
+		# the screen's margin and can be no longer.
+		var at_margin: bool = (
+			boards[0].get_global_rect().end.x
+			> get_tree().root.get_visible_rect().end.x - PAGE.plank_margin - EVEN
+		)
+		if not at_margin:
+			assert_int(centred).override_failure_message(where).is_equal(boards.size())
 		# The first board hangs under the post's top, and none reaches the cloth.
 		var top: float = poster.on_screen(PAGE.post_top).y
 		assert_float(boards[0].get_global_rect().position.y).is_greater(top)

@@ -124,18 +124,33 @@ func _takes_focus(control: Control) -> void:
 func _place() -> void:
 	_hang_lettering()
 	_hang_cloth()
+	_nail(_boards, _poster.on_screen(PAGE.post_top + Vector2(0.0, PAGE.plank_drop)).y)
+	_stand_stamp()
+
+
+## Nails boards down the post from a row of the screen, all of one size: as long as the
+## longest words need to stand on the middle of a board's body, while the screen has the
+## room, and never shorter than holds them clear of the nails and the point. Their words
+## share one column.
+func _nail(hung: Array[SignBoard], top: float) -> void:
 	var zoom: float = _poster.zoom()
 	var tall: float = roundf(PAGE.plank_height * zoom)
+	var left: float = _poster.on_screen(PAGE.post_top).x - hung[0].nail_at(tall)
 	var wide: float = PAGE.plank_width * zoom
-	for board: SignBoard in _boards:
+	var least: float = wide
+	for board: SignBoard in hung:
 		wide = maxf(wide, board.width_for(tall))
-	var top: Vector2 = _poster.on_screen(PAGE.post_top + Vector2(0.0, PAGE.plank_drop))
-	for index: int in _boards.size():
-		var board: SignBoard = _boards[index]
+		least = maxf(least, board.least_width(tall))
+	wide = maxf(minf(wide, size.x - PAGE.plank_margin - left), least)
+	var column: float = 0.0
+	for index: int in hung.size():
+		var board: SignBoard = hung[index]
 		var down: float = index * (PAGE.plank_height + PAGE.plank_gap) * zoom
-		board.position = Vector2(top.x - board.nail_at(tall), top.y + down).round()
+		board.position = Vector2(left, top + down).round()
 		board.size = Vector2(wide, tall)
-	_stand_stamp()
+		column = maxf(column, board.own_column())
+	for board: SignBoard in hung:
+		board.set_column(column)
 
 
 ## The family's file's stamp, under the sun and inside the screen's right margin.

@@ -3,7 +3,8 @@ extends Button
 ## A control that is an arrow board nailed to a signpost (ADR 0044): a painted plank drawn
 ## to the height it is given and as long as its words need, its nails and its point at
 ## their own size. Its words stand on the middle of its body, between its blunt end and
-## where its point begins, and never over its nails. While the pointer or the focus is on
+## where its point begins, and never over its nails; the boards of one post share one
+## column, which their post gives them. While the pointer or the focus is on
 ## it, it is lit: a soft glow stands behind it in its own shape (RoomGlow), it catches the
 ## light, and it stays turned on its nails toward the hand, its point lifted, over the
 ## boards beside it. Pressed, it is pushed back level and darkens. Under reduced motion it
@@ -27,6 +28,9 @@ var _rise: float
 var _turn: float
 ## How far its glow reaches, as a multiple of the room's.
 var _far: float
+## Where its post has the middle of its words stand along it, in pixels; under 0, where
+## the board itself would.
+var _column: float = -1.0
 var _hovered: bool = false
 ## True once its light is put out for good.
 var _out: bool = false
@@ -95,9 +99,29 @@ func glow() -> RoomGlow:
 	return _glow
 
 
-## How wide the board must be at a height for its words.
+## How wide the board is at a height when its words stand on the middle of its body: as
+## much clear wood after them as their start keeps from the blunt end.
 func width_for(tall: float) -> float:
+	return ceilf(2.0 * (_blunt * tall + _inset.x) + _words_wide() + _point * tall)
+
+
+## The least width at a height that holds its words clear of its nails and its point.
+func least_width(tall: float) -> float:
 	return ceilf((_blunt + _point) * tall + _words_wide() + _inset.x + _inset.y)
+
+
+## Where the middle of its words would stand along the board by itself, in pixels: the
+## middle of its body, or as near that as keeps the words' start off the nails.
+func own_column() -> float:
+	var body: float = size.x - _point * size.y
+	return maxf(body / 2.0, _blunt * size.y + _inset.x + _words_wide() / 2.0)
+
+
+## Has the middle of its words stand at a place along the board, in pixels, for a post
+## whose boards share one column; under 0, where the board itself would.
+func set_column(at: float) -> void:
+	_column = at
+	_on_resized()
 
 
 ## How far along the board its nails are at a height: where its post stands behind it.
@@ -116,7 +140,7 @@ func clear_wood() -> Rect2:
 ## and their right. For tests.
 func words_span() -> Vector2:
 	var wide: float = _words_wide()
-	var middle: float = _words_middle(wide)
+	var middle: float = _words_middle()
 	return Vector2(middle - wide / 2.0, middle + wide / 2.0)
 
 
@@ -126,11 +150,10 @@ func _words_wide() -> float:
 	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 
 
-## The middle of words wide pixels across: the middle of the board's body, its blunt end to
-## where its point begins, or as near it as keeps the words' start off the nails.
-func _words_middle(wide: float) -> float:
-	var body: float = size.x - _point * size.y
-	return maxf(body / 2.0, _blunt * size.y + _inset.x + wide / 2.0)
+## The middle of the words: where the post has it, and never nearer the nails than the
+## words' start may come.
+func _words_middle() -> float:
+	return maxf(own_column(), _column)
 
 
 # The words' room and the nails the board swings on keep to its size.
@@ -139,7 +162,7 @@ func _on_resized() -> void:
 	var wide: float = _words_wide()
 	# Never more than leaves the words their room, or the margins would outgrow the board
 	# and resize it again without end.
-	var lead: float = clampf(2.0 * _words_middle(wide) - body, 0.0, maxf(body - wide, 0.0))
+	var lead: float = clampf(2.0 * _words_middle() - body, 0.0, maxf(body - wide, 0.0))
 	begin_bulk_theme_override()
 	for box: RoomBox in _styles:
 		# The button sets its words on the middle of what its margins leave.

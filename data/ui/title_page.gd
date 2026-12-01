@@ -112,11 +112,13 @@ extends Resource
 ## Clear wood before a board's words and after them, in pixels of the screen: the least
 ## the longest words have, between the nails and where the point begins.
 @export var plank_inset: Vector2 = Vector2(18.0, 36.0)
+## The least clear screen right of the boards' points.
+@export var plank_margin: float = 32.0
 
 @export_group("Answers")
 ## How far a board turns on its nails toward the hand, in degrees: its point lifts, and
-## stops short of the board over it.
-@export var plank_swing: float = 1.5
+## stops short of the board over it, however long the text size has made the boards.
+@export var plank_swing: float = 1.2
 ## The light a lit board glows with (RoomGlow): the sun's on a poster, paler than the gold
 ## of the store's lamp, which is lost on this page's rays and wheat.
 @export var glow_color: Color = Color("fff4d2")
