@@ -63,6 +63,12 @@ const PLANKS: PackedStringArray = ["plank_1", "plank_2", "plank_3", "plank_4", "
 ## The title's cream cloth with the sun shining through it: its lit state, cut to lie
 ## over the cloth in the painting.
 const CLOTH_LIT: String = "cloth_lit"
+## The title's cream cloth with the sun's disc glowing through it: its other lit state,
+## with no rays.
+const CLOTH_GLOW: String = "cloth_glow"
+## "New Run" lettered on the title's cloth by brush: ink alone, laid over the cloth in
+## any of its states.
+const CLOTH_WORDS: String = "cloth_words"
 ## The household's file card, chopped in red, for the title's signpost.
 const FILE_CARD: String = "file_card"
 
