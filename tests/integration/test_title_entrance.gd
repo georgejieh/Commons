@@ -37,7 +37,7 @@ func test_the_title_arrives_in_order_and_is_whole_in_time() -> void:
 	var line: BannerLine = title.line()
 	var cloth: ClothButton = title.cloth()
 	var boards: Array[SignBoard] = title.boards()
-	var last: int = word.text.length() - 1
+	var last: int = word.letter_count() - 1
 	# Nothing is in yet, and the cloth that starts a run already holds the focus.
 	assert_float(line.modulate.a).is_equal(0.0)
 	assert_float(boards[0].modulate.a).is_equal(0.0)
@@ -108,13 +108,3 @@ func test_the_arrival_ends_where_reduced_motion_stands() -> void:
 		var said: String = "piece %d: %s, at rest %s" % [index, moved[index], places[index]]
 		var same: bool = moved[index].is_equal_approx(places[index])
 		assert_bool(same).override_failure_message(said).is_true()
-
-
-func test_the_type_is_never_clean_and_sits_worse_at_each_stage() -> void:
-	assert_float(TitleWord.slip(0)).is_greater(0.0)
-	assert_float(TitleWord.unevenness(0)).is_equal(1.0)
-	for stage: int in range(1, 10):
-		assert_float(TitleWord.slip(stage)).is_greater(TitleWord.slip(stage - 1))
-		assert_float(TitleWord.unevenness(stage)).is_greater(TitleWord.unevenness(stage - 1))
-	# The vermilion pass never leaves the ink line it is printed inside.
-	assert_float(TitleWord.slip(9)).is_less(TitleWord.OUTLINE / 2.0)

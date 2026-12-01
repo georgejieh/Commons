@@ -69,20 +69,36 @@ extends Resource
 ]
 
 @export_group("Lettering")
-## The game's name on the banner: display type, which holds its size (ADR 0034).
-@export var name_size: int = 144
-## The line under the name.
+## The game's name is lettered art, brushed on the banner in gold and laid over it
+## (RoomParts.NAME): the box of the painting its picture lies on. The tool that cuts it
+## (tools/title_parts.json) has the same box.
+@export var name_box: Rect2 = Rect2(290, 149, 756, 295)
+## Where each of the name's letters begins across its picture, and where the last ends, as
+## shares of the picture's width: the boxes the name is pressed through, one a letter,
+## cut in the gaps between its letters.
+@export var name_letters: PackedFloat32Array = [
+	0.0952, 0.2368, 0.336, 0.4735, 0.6111, 0.7077, 0.8042, 0.9048
+]
+## The line the name's feet stand on, down the painting (Sag): the paint that runs from
+## them at later stages hangs a little under it.
+@export var name_foot: Vector3 = Vector3(-0.0002078, 0.315598, 228.22)
+## The line under the name, at Standard.
 @export var line_size: int = 30
-## Between the name's ink and the line under it. At 16 px two readers of the cloud frames
-## of 2026-11-30 saw the line touch the name at Large and Largest: both are heavy type
-## edged in ink, and the line climbs beside the name's first letter as the cloth sags.
-@export var line_gap: float = 26.0
-## The least clear cloth over the banner's lettering and under it, at Standard.
+## Between the line the name's feet stand on and the ink of the line under it: clear of
+## the paint that runs from the name at later stages.
+@export var line_gap: float = 20.0
+## The least clear cloth under the banner's lettering, over its gold band.
 @export var banner_clear: float = 12.0
-## How far over the middle of the cloth the lettering stands: the name is mostly small
-## letters, whose heads stand well under a capital's, and a line of type wants more room
-## under its feet, where its tails hang, than over its head.
-@export var banner_rise: float = 10.0
+## The line's ink: the poster's paper, laid thin enough for the cloth's grain to show.
+@export var line_ink: Color = Color(0.94, 0.89, 0.78, 0.92)
+## The line's edge and its shadow: the red of the banner's own folds in shadow. No pale
+## ink stands off a bright red by 4.5 to 1, so the line is read against its edge.
+@export var line_edge: Color = Color("6e0d0a")
+## The size of the edge laid under every letter of the line: about a quarter of it shows
+## at each side of a stroke.
+@export var line_edge_size: int = 6
+## How far the line's shadow lies from it, to the lower right, as the name's does.
+@export var line_slip: Vector2 = Vector2(1.5, 1.5)
 ## The cloth's words are lettered art, brushed on the cloth by the poster's own hand and
 ## laid over it in every state (RoomParts.CLOTH_WORDS): they hold their size as art does.
 ## While the cloth is lit, how its lettering's ink is drawn: the share of its own
