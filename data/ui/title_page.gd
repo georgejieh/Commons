@@ -99,9 +99,10 @@ extends Resource
 ## The type the page sets, the line under the name and the boards' words, wears with the
 ## corruption stage (WornInk). The share of its ink that has dropped out, at stage 0 (x)
 ## and at the last stage (y).
-@export var type_drop: Vector2 = Vector2(0.03, 0.11)
-## How far its edge is shoved about, in its own pixels, at stage 0 and at the last stage.
-@export var type_rough: Vector2 = Vector2(0.35, 0.85)
+@export var type_drop: Vector2 = Vector2(0.025, 0.09)
+## How far its edge is shoved about, in pixels of a 1920-wide page, at stage 0 and at
+## the last stage.
+@export var type_rough: Vector2 = Vector2(0.3, 0.7)
 ## How much of its ink a drop-out keeps (x), so no stroke is ever lost whole, and how
 ## many pixels of a 1920-wide page one grain of the wear covers (y).
 @export var type_wear: Vector2 = Vector2(0.3, 1.0)

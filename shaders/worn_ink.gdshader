@@ -13,7 +13,8 @@ uniform float cell = 1.0;
 // Grain under this is a drop-out, and thin is how much ink is left in one.
 uniform float drop = 0.2;
 uniform float thin = 0.3;
-// How far an edge is shoved, in the texels of what is drawn.
+// How far an edge is shoved, in pixels of a 1920-wide page, so smaller type in a smaller
+// window is shoved less and wears as the same picture.
 uniform float rough = 0.5;
 // Only what is drawn in a colour whose lightest channel is under this wears.
 uniform float only_under = 2.0;
@@ -28,8 +29,11 @@ void fragment() {
 	float tall = 1920.0 * SCREEN_PIXEL_SIZE.x / SCREEN_PIXEL_SIZE.y;
 	vec2 at = SCREEN_UV * vec2(1920.0, tall) / (cell * grain_size);
 	float here = texture(grain, at).r;
-	vec2 shove = vec2(texture(grain, at + vec2(0.37, 0.61)).r, texture(grain, at.yx + vec2(0.13, 0.79)).r);
-	vec4 worn = texture(TEXTURE, UV + (shove - 0.5) * 2.0 * rough * TEXTURE_PIXEL_SIZE);
+	vec2 shove = vec2(
+		texture(grain, at + vec2(0.37, 0.61)).r, texture(grain, at.yx + vec2(0.13, 0.79)).r
+	);
+	float page = 1.0 / (1920.0 * SCREEN_PIXEL_SIZE.x);
+	vec4 worn = texture(TEXTURE, UV + (shove - 0.5) * 2.0 * rough * page * TEXTURE_PIXEL_SIZE);
 	worn.a *= mix(thin, 1.0, smoothstep(drop, drop + 0.03, here));
 	float wears = step(max(ink.r, max(ink.g, ink.b)), only_under);
 	COLOR = ink * mix(texture(TEXTURE, UV), worn, wears);

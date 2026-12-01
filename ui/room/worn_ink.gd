@@ -63,10 +63,10 @@ static func worn() -> float:
 
 
 ## The material that wears what is drawn with it. drop is the share of ink dropped out and
-## rough how far an edge is shoved, in its own pixels, each at stage 0 (x) and at the last
-## stage (y); wear is how much ink a drop-out keeps (x) and how many pixels of a 1920-wide
-## page a grain covers (y). With only_ink, whatever is drawn lighter than ink is left
-## alone: a board's wood under its words.
+## rough how far an edge is shoved, in pixels of a 1920-wide page, each at stage 0 (x) and
+## at the last stage (y); wear is how much ink a drop-out keeps (x) and how many pixels of
+## a 1920-wide page a grain covers (y). With only_ink, whatever is drawn lighter than ink is
+## left alone: a board's wood under its words.
 static func material(
 	drop: Vector2, rough: Vector2, wear: Vector2, only_ink: bool
 ) -> ShaderMaterial:
