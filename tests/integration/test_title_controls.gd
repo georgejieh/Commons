@@ -1,12 +1,17 @@
 extends GdUnitTestSuite
 ## The title's controls as things in its poster (ADR 0044): every control the title had is
-## there and leads where it says; the cloth answers the hand except where it is held and
-## takes a press only on itself; one thing is lit at a time, by a glow in its own shape;
-## the keys and the pad reach everything; and the page is left down the road, once, with
-## nothing lit.
+## there and leads where it says; the cloth shows its own lit picture under the hand and
+## takes a press only on itself; one thing is lit at a time, a board by a glow in its own
+## shape; the keys and the pad reach everything; and the page is left down the road, once,
+## with nothing lit.
 
 const SEED: int = 5311
 const PAGE: TitlePage = TitlePoster.PAGE
+## How far the lit cloth's lightness stands from the cloth's at rest, on the average, and
+## how far its lighter rays stand from its darker, each as a share of white: enough to
+## find it in a copy with no colour.
+const TOLD: float = 0.06
+const RAYS: float = 0.15
 
 var _app: App
 var _was_size: Vector2i
@@ -120,98 +125,120 @@ func test_continue_resumes_the_saved_run() -> void:
 	assert_bool(_app.controller.has_run()).is_true()
 
 
-## Focused, the cloth swells where nothing holds it and not at all at a fist; pressed, or
-## let go, it is slack again exactly.
-func test_the_cloth_swells_under_the_hand_except_where_it_is_held() -> void:
+## While the pointer or the focus is on it the cloth shows its lit picture, laid exactly
+## over the cloth in the painting, and none of it when both have gone. Held down it keeps
+## the picture, darkened as a pressed board is. Nothing of the cloth is moved, stretched
+## or glowed over.
+func test_the_cloth_shows_its_lit_picture_under_the_hand() -> void:
 	var title: TitleScreen = await _show()
 	var cloth: ClothButton = title.cloth()
 	var poster: TitlePoster = title.poster()
 	assert_bool(cloth.has_focus()).is_true()
-	assert_float(cloth.swollen()).is_equal(1.0)
-	var swollen: PackedVector2Array = cloth.outline_on_screen()
+	assert_bool(cloth.lit()).is_true()
+	assert_float(cloth.lit_share()).is_equal(1.0)
+	assert_bool(cloth.picture_ink() == Color.WHITE).is_true()
+	var box: Rect2 = Rect2(PAGE.cloth[0], Vector2.ZERO)
+	for point: Vector2 in PAGE.cloth:
+		box = box.expand(point)
+	# The picture is cut to the box that holds the cloth's outline, and lies there.
+	assert_vector(cloth.lit_picture().get_size()).is_equal(box.size)
+	var lies: Rect2 = cloth.picture_on_screen()
+	var wanted: Rect2 = poster.box_on_screen(box)
+	assert_float(lies.position.distance_to(wanted.position)).is_less(0.05)
+	assert_float(lies.end.distance_to(wanted.end)).is_less(0.05)
+	assert_array(cloth.find_children("*", "RoomGlow", true, false)).is_empty()
+	var lit_outline: PackedVector2Array = cloth.outline_on_screen()
 	title.boards()[0].grab_focus()
 	await await_idle_frame()
-	assert_float(cloth.swollen()).is_equal(0.0)
-	var slack: PackedVector2Array = cloth.outline_on_screen()
-	var most: float = 0.0
-	for index: int in slack.size():
-		var moved: float = swollen[index].distance_to(slack[index])
-		most = maxf(most, moved)
-		assert_float(slack[index].distance_to(poster.on_screen(PAGE.cloth[index]))).is_less(0.01)
-		for held: Vector2 in PAGE.cloth_held:
-			if PAGE.cloth[index].distance_to(held) <= PAGE.swell_reach.x:
-				assert_float(moved).override_failure_message("point %d" % index).is_equal(0.0)
-	assert_float(most).is_between(PAGE.swell * 0.8, PAGE.swell * poster.zoom() + 0.01)
-	# It swells up and down only, so its free side never laps over the arm beside it.
-	for index: int in slack.size():
-		assert_float(swollen[index].x).is_equal_approx(slack[index].x, 0.01)
-	# Held down it falls slack, though it has the focus still.
+	assert_bool(cloth.lit()).is_false()
+	assert_float(cloth.lit_share()).is_equal(0.0)
+	var outline: PackedVector2Array = cloth.outline_on_screen()
+	for index: int in outline.size():
+		var painted: Vector2 = poster.on_screen(PAGE.cloth[index])
+		assert_float(outline[index].distance_to(painted)).is_less(0.01)
+		assert_float(outline[index].distance_to(lit_outline[index])).is_less(0.01)
 	cloth.grab_focus()
-	assert_float(cloth.swollen()).is_equal(1.0)
+	assert_float(cloth.lit_share()).is_equal(1.0)
 	await _mouse(poster.on_screen(PAGE.cloth_middle), true)
 	assert_bool(cloth.is_pressed()).is_true()
 	assert_bool(cloth.has_focus()).is_true()
-	assert_float(cloth.swollen()).is_equal(0.0)
+	assert_float(cloth.lit_share()).is_equal(1.0)
+	assert_float(cloth.picture_ink().get_luminance()).is_less(Color.WHITE.get_luminance())
 
 
-## Lit, the cloth has a glow behind it in its own shape, out at each hand that holds it,
-## and where an arm lies along its edge, and whole along the stretches between them, so no
-## light lies over a fist.
-func test_the_cloths_glow_is_out_at_each_hand() -> void:
-	var title: TitleScreen = await _show()
-	var cloth: ClothButton = title.cloth()
-	assert_bool(cloth.glow().lit()).is_true()
-	assert_bool(cloth.glow().show_behind_parent).is_true()
-	var shows: PackedFloat32Array = cloth.free_of_hands()
-	assert_int(shows.size()).is_equal(PAGE.cloth.size())
-	var whole: int = 0
-	for index: int in shows.size():
-		var near: float = INF
-		for held: Vector2 in PAGE.cloth_held + PAGE.cloth_arms:
-			near = minf(near, PAGE.cloth[index].distance_to(held))
-		var said: String = "point %d, %.0f px from a hand" % [index, near]
-		if near <= PAGE.glow_hand.x:
-			assert_float(shows[index]).override_failure_message(said).is_equal(0.0)
-		elif near >= PAGE.glow_hand.y:
-			assert_float(shows[index]).override_failure_message(said).is_equal(1.0)
-			whole += 1
-	# Every hand puts out a point of the glow or more, and most of the edge keeps it.
-	for held: Vector2 in PAGE.cloth_held:
-		var nearest: int = 0
-		for index: int in PAGE.cloth.size():
-			if PAGE.cloth[index].distance_to(held) < PAGE.cloth[nearest].distance_to(held):
-				nearest = index
-		assert_float(shows[nearest]).override_failure_message(str(held)).is_equal(0.0)
-	assert_float(float(whole)).is_greater(PAGE.cloth.size() * 0.25)
+## The lit cloth is a picture painted for it at every stage the painting has, and it is
+## told from the cloth at rest by lightness and pattern, never by colour alone: over the
+## cloth its lightness moves by a good part of the scale, in broad rays lighter and darker
+## than one another. The tool that cuts it and the page agree on the cloth's outline.
+func test_the_lit_cloth_is_painted_for_every_stage_and_told_by_lightness() -> void:
+	var box: Rect2 = Rect2(PAGE.cloth[0], Vector2.ZERO)
+	for point: Vector2 in PAGE.cloth:
+		box = box.expand(point)
+	var files: Dictionary[int, String] = {}
+	for stage: int in [0, 3, 4, 6, 7, 9]:
+		ArtStages.stage_override = stage
+		var lit: Texture2D = RoomKit.art(RoomParts.CLOTH_LIT)
+		files[stage] = lit.resource_path
+		var painted: Image = lit.get_image()
+		var rest: Image = ArtStages.picture(ScreenKit.ART.title_poster, stage).get_image()
+		var moved: float = 0.0
+		var lights: Array[float] = []
+		for x: int in range(0, painted.get_width(), 3):
+			for y: int in range(0, painted.get_height(), 3):
+				var shown: Color = painted.get_pixel(x, y)
+				if shown.a < 0.99:
+					continue
+				var was: Color = rest.get_pixelv(Vector2i(box.position) + Vector2i(x, y))
+				moved += absf(shown.get_luminance() - was.get_luminance())
+				lights.append(shown.get_luminance())
+		lights.sort()
+		var said: String = "stage %d" % stage
+		assert_int(lights.size()).override_failure_message(said).is_greater(5000)
+		assert_float(moved / lights.size()).override_failure_message(said).is_greater(TOLD)
+		var rays: float = lights[int(lights.size() * 0.9)] - lights[int(lights.size() * 0.1)]
+		assert_float(rays).override_failure_message(said).is_greater(RAYS)
+	assert_str(files[0]).is_equal("res://data/ui/atlas/title/ui_title_cloth_lit_s0.tres")
+	assert_str(files[3]).is_equal(files[0])
+	assert_str(files[4]).is_equal("res://data/ui/atlas/title/ui_title_cloth_lit_s4.tres")
+	assert_str(files[6]).is_equal(files[4])
+	assert_str(files[7]).is_equal("res://data/ui/atlas/title/ui_title_cloth_lit.tres")
+	assert_str(files[9]).is_equal(files[7])
+	var data: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://tools/title_parts.json")
+	)
+	var cut: Array = data["paintings"]["cloth_lit"]["outline"]
+	assert_int(cut.size()).is_equal(PAGE.cloth.size())
+	for index: int in cut.size():
+		assert_vector(Vector2(cut[index][0], cut[index][1])).is_equal(PAGE.cloth[index])
 
 
-## One thing is lit at a time: the pointer takes the focus with it, so the cloth is dark
-## while the hand is on a board, what is lit is what a key would press, and every glow is
-## in the page's own light.
+## One thing is lit at a time: the pointer takes the focus with it, so the cloth is
+## unlit while the hand is on a board, what is lit is what a key would press, and every
+## board's glow is in the page's own light.
 func test_one_thing_is_lit_at_a_time() -> void:
 	var title: TitleScreen = await _show()
 	var cloth: ClothButton = title.cloth()
 	var boards: Array[SignBoard] = title.boards()
-	assert_bool(cloth.glow().lit()).is_true()
+	assert_bool(cloth.lit()).is_true()
 	for board: SignBoard in boards:
 		assert_bool(board.glow().lit()).override_failure_message(board.text).is_false()
-		assert_object(board.glow().material).is_same(cloth.glow().material)
-	var light: ShaderMaterial = cloth.glow().material as ShaderMaterial
+		assert_object(board.glow().material).is_same(boards[0].glow().material)
+	var light: ShaderMaterial = boards[0].glow().material as ShaderMaterial
 	assert_object(light.shader).is_same(RoomGlow.SHADER)
 	assert_bool(light.get_shader_parameter("glow") == PAGE.glow_color).is_true()
 	await TestInput.point_at(self, boards[1])
 	assert_bool(boards[1].has_focus()).is_true()
 	assert_bool(boards[1].glow().lit()).is_true()
-	assert_bool(cloth.glow().lit()).is_false()
-	assert_float(cloth.swollen()).is_equal(0.0)
+	assert_bool(cloth.lit()).is_false()
+	assert_float(cloth.lit_share()).is_equal(0.0)
 	await TestInput.point_at(self, cloth)
 	assert_bool(cloth.has_focus()).is_true()
-	assert_bool(cloth.glow().lit()).is_true()
-	assert_float(cloth.swollen()).is_equal(1.0)
+	assert_bool(cloth.lit()).is_true()
+	assert_float(cloth.lit_share()).is_equal(1.0)
 	assert_bool(boards[1].glow().lit()).is_false()
 	# The pointer gone to bare sky, the last thing it was on stays lit, and only that.
 	await _move(Vector2(8.0, 8.0))
-	assert_bool(cloth.glow().lit()).is_true()
+	assert_bool(cloth.lit()).is_true()
 	for board: SignBoard in boards:
 		assert_bool(board.glow().lit()).override_failure_message(board.text).is_false()
 
@@ -351,8 +378,7 @@ func test_the_page_is_left_down_the_road_once() -> void:
 	await await_idle_frame()
 	assert_int(title.find_children("*", "RoomLeaving", false, false).size()).is_equal(1)
 	# Nothing is lit on the page while it is left, though the focus is where it was.
-	assert_bool(title.cloth().glow().lit()).is_false()
-	assert_bool(title.cloth().shows_swollen()).is_false()
+	assert_bool(title.cloth().lit()).is_false()
 	for board: SignBoard in title.boards():
 		assert_bool(board.glow().lit()).override_failure_message(board.text).is_false()
 		assert_bool(board.shows_turned()).override_failure_message(board.text).is_false()

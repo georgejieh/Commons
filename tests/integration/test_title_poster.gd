@@ -288,20 +288,31 @@ func test_the_painting_and_the_boards_are_the_stages() -> void:
 	assert_bool(hung[9] == hung[0]).is_true()
 
 
-## What the page letters on stays readable on every painting: the cloth's calm is light
-## enough for ink on the worst patch its words cross, and under the banner's lettering
-## there is nothing but red cloth, which the letters' ink or their gold stands off.
+## What the page letters on stays readable on every painting: the cloth's calm, at rest
+## and lit, is light enough for ink on the worst patch its words cross, and under the
+## banner's lettering there is nothing but red cloth, which the letters' ink or their
+## gold stands off.
 func test_the_paintings_keep_their_grounds_calm_under_the_words() -> void:
+	var corner: Vector2 = PAGE.cloth[0]
+	for point: Vector2 in PAGE.cloth:
+		corner = corner.min(point)
 	for stage: int in [0, 4, 7]:
 		var painting: Image = ArtStages.picture(ScreenKit.ART.title_poster, stage).get_image()
+		ArtStages.stage_override = stage
+		var lit: Image = RoomKit.art(RoomParts.CLOTH_LIT).get_image()
 		var worst_cloth: float = INF
+		var worst_lit: float = INF
 		for x: int in range(-110, 111, 10):
 			for y: int in range(-28, 29, 7):
 				var off: Vector2 = Vector2(x, y).rotated(deg_to_rad(PAGE.cloth_lean))
 				var ground: Color = _patch(painting, Vector2i(PAGE.cloth_middle + off))
 				worst_cloth = minf(worst_cloth, Contrast.ratio(ScreenKit.INK, ground))
+				var shining: Color = _patch(lit, Vector2i(PAGE.cloth_middle + off - corner))
+				worst_lit = minf(worst_lit, Contrast.ratio(ScreenKit.INK, shining))
 		var cloth: String = "stage %d cloth" % stage
 		assert_float(worst_cloth).override_failure_message(cloth).is_greater_equal(Contrast.READS)
+		var lit_cloth: String = "stage %d lit cloth: %.2f" % [stage, worst_lit]
+		assert_float(worst_lit).override_failure_message(lit_cloth).is_greater_equal(Contrast.READS)
 		var middle: Vector3 = (PAGE.banner_top + PAGE.banner_foot) / 2.0
 		for x: int in range(int(PAGE.banner_span.x) + 40, int(PAGE.banner_span.y) - 40, 12):
 			for drop: int in [-60, -30, 0, 30, 60]:

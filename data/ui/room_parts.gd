@@ -60,5 +60,11 @@ const DOOR_CLOSED: String = "door_closed"
 ## The arrow boards of the title's signpost, five planks sawn by hand.
 const PLANKS: PackedStringArray = ["plank_1", "plank_2", "plank_3", "plank_4", "plank_5"]
 
+## The title's cream cloth with the sun shining through it: its lit state, cut to lie
+## over the cloth in the painting.
+const CLOTH_LIT: String = "cloth_lit"
+## The household's file card, chopped in red, for the title's signpost.
+const FILE_CARD: String = "file_card"
+
 ## Every part by its name.
 @export var parts: Dictionary[String, RoomPart] = {}
