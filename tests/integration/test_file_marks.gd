@@ -90,7 +90,8 @@ func test_the_card_shows_only_with_an_entry_clear_of_the_buttons() -> void:
 				assert_int(stamp.get_index()).is_less(first.get_index())
 				var hidden: float = area.end.y - first.get_global_rect().position.y
 				var tuck: float = (PAGE.card_tuck - PAGE.plank_drop) * title.poster().zoom()
-				assert_float(hidden).override_failure_message(where).is_between(0.0, tuck + 1.0)
+				# The card's foot and the board's top are each set on a whole pixel.
+				assert_float(hidden).override_failure_message(where).is_between(0.0, tuck + 1.5)
 				continue
 			var clear: bool = not area.intersects(control.get_global_rect())
 			assert_bool(clear).override_failure_message(where).is_true()

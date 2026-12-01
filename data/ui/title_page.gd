@@ -115,8 +115,9 @@ extends Resource
 @export_group("File card")
 ## The household's file card stands on the post's top, its foot tucked behind the first
 ## board: how far under the post's top its foot is, and how far left of the post's middle
-## its left edge, in the painting's pixels.
-@export var card_tuck: float = 22.0
+## its left edge, in the painting's pixels. Deep enough that the whole foot is behind the
+## board as the card leans: at 22 its higher end stood a hair over the board's edge.
+@export var card_tuck: float = 38.0
 @export var card_left: float = 34.0
 ## How far the card leans, in degrees: its right end is the higher.
 @export var card_lean: float = 3.0
