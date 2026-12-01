@@ -137,6 +137,32 @@ func test_the_heading_stands_under_the_name_and_the_folder_is_typed() -> void:
 		assert_bool(board.visible).override_failure_message(board.text).is_false()
 
 
+## A folder's path breaks after a separator and never inside a name, at every text size,
+## and is typed at the body's own size, so the sheet holds three sizes of type.
+func test_the_folders_path_breaks_at_its_separators() -> void:
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		var title: TitleScreen = await _show()
+		var notice: SessionNotice = _notice(title)
+		var folder: Label = _label(notice, ProjectSettings.globalize_path(KEPT))
+		assert_int(folder.get_line_count()).is_greater(1)
+		var row: float = folder.get_character_bounds(0).position.y
+		for index: int in range(1, folder.text.length()):
+			var bounds: Rect2 = folder.get_character_bounds(index)
+			if bounds.position.y > row + 1.0:
+				var last: String = folder.text[index - 1]
+				var said: String = "text size %d: broken after '%s' at %d" % [level, last, index]
+				assert_bool(last in ["/", "\\", " "]).override_failure_message(said).is_true()
+				row = bounds.position.y
+		var sizes: Dictionary[int, bool] = {}
+		for node: Node in notice.find_children("*", "Label", true, false):
+			sizes[(node as Label).get_theme_font_size("font_size")] = true
+		for choice: Button in notice.buttons():
+			sizes[choice.get_theme_font_size("font_size")] = true
+		assert_int(sizes.size()).override_failure_message(str(sizes.keys())).is_less_equal(3)
+		notice.free()
+
+
 ## The first choice has the focus and is lit, one choice is lit at a time, and when the
 ## notice is read the boards come back and the cloth takes the focus.
 func test_the_boards_come_back_when_the_notice_is_read() -> void:

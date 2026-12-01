@@ -15,8 +15,6 @@ extends Control
 const DRAW_ORDER: int = BooksNotice.DRAW_ORDER
 ## The font size of the notice's body, at Standard.
 const BODY_SIZE: int = 24
-## The font size of the smaller line under the body, at Standard.
-const LINE_SIZE: int = 22
 ## The body of the notice that the family's history was restored, by the load's notice:
 ## damaged, or from a newer version, with the save before it loaded in either case.
 const PROFILE_RESTORED: Dictionary[String, String] = {
@@ -50,7 +48,7 @@ var _panel: Control = null
 var _cancel: Callable = Callable()
 
 
-## line is a smaller line under the body, such as a folder's path, or empty.
+## line is a typed line under the body, such as a folder's path, or empty.
 func _init(
 	eyebrow: String, title: String, body: String, choices: Array[Button], line: String = ""
 ) -> void:
@@ -197,10 +195,11 @@ func _ready() -> void:
 	paper.add_child(ScreenKit.styled(_title, heading))
 	paper.add_child(ScreenKit.label(_body, BODY_SIZE, ScreenKit.INK))
 	if not _line.is_empty():
-		var line: Label = ScreenKit.label(_line, LINE_SIZE, ScreenKit.INK)
-		# A folder's path is ledger matter, typed; and it has no spaces to break at.
+		var line: Label = ScreenKit.label(_line, BODY_SIZE, ScreenKit.INK)
+		# A folder's path is ledger matter, typed at the body's size. It breaks after a
+		# separator where it can, and anywhere only where a name is longer than the line.
 		line.add_theme_font_override("font", ScreenKit.TYPEWRITER)
-		line.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		paper.add_child(line)
 	SheetPad.column(paper)
 	_panel = ScreenKit.card_panel(paper)
