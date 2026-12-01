@@ -12,6 +12,13 @@ const PAGE: TitlePage = TitlePoster.PAGE
 const EVEN: float = 1.5
 ## What a large shape must reach against its ground.
 const LARGE: float = 3.0
+## The yellowest the name's gold may be, as a hue from 0 to 1: toward the orange gold of
+## the banner's fringe beside it (0.10), as far as a large shape's 3 to 1 on the red lets
+## it go. The fringe's own gold is 2.6 to 1 there.
+const GOLD_WARM: float = 0.125
+## The least the line under the name stands clear of the banner's gold band, in pixels,
+## at every text size.
+const OVER_BAND: float = 15.0
 ## The most paint a cut between two letters may cross, as a share of the picture's height,
 ## and how far under the line the name's feet stand on its paint may run, in the
 ## painting's pixels.
@@ -148,7 +155,8 @@ func test_the_name_is_painted_for_every_stage_and_cut_between_its_letters() -> v
 
 
 ## The name's gold stands off the banner under it as a large shape must, at every stage,
-## and it is never clean and worsens: at each later painting less of its gold is left.
+## and is a warm gold, toward the fringe's, not a yellow. It is never clean and worsens:
+## at each later painting less of its gold is left.
 func test_the_names_gold_stands_off_the_banner_and_wears_away() -> void:
 	var left: Dictionary[int, int] = {}
 	for stage: int in [0, 4, 7]:
@@ -156,6 +164,7 @@ func test_the_names_gold_stands_off_the_banner_and_wears_away() -> void:
 		var paint: Image = RoomKit.art(RoomParts.NAME).get_image()
 		var banner: Image = ArtStages.picture(ScreenKit.ART.title_poster, stage).get_image()
 		var held: Array[float] = []
+		var hues: Array[float] = []
 		for x: int in range(0, paint.get_width(), 2):
 			for y: int in range(0, paint.get_height(), 2):
 				var laid: Color = paint.get_pixel(x, y)
@@ -166,7 +175,12 @@ func test_the_names_gold_stands_off_the_banner_and_wears_away() -> void:
 				if laid.a < 0.8 or laid.get_luminance() < ground.get_luminance() + 0.15:
 					continue
 				held.append(Contrast.ratio(ground, ground.lerp(Color(laid, 1.0), laid.a)))
+				hues.append(laid.h)
 		held.sort()
+		hues.sort()
+		var hue: float = hues[int(hues.size() * 0.5)]
+		var warm: String = "stage %d: the gold's hue is %.3f" % [stage, hue]
+		assert_float(hue).override_failure_message(warm).is_less_equal(GOLD_WARM)
 		left[stage] = held.size()
 		var middle: float = held[int(held.size() * 0.5)]
 		var said: String = "stage %d: gold %.2f to 1 on the banner" % [stage, middle]
