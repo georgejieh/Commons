@@ -8,8 +8,11 @@ extends GdUnitTestSuite
 
 const PAGE: TitlePage = TitlePoster.PAGE
 ## How closely the lit cloth's lightness follows the cloth's at rest, point for point, at
-## the least (a correlation): it is that cloth lit, not another laid in its place.
+## the least (a correlation): it is that cloth lit, not another laid in its place. And
+## the same before the last stage, where nothing shows through the cloth: the light adds
+## no stripe, border or pattern of its own.
 const SAME: float = 0.7
+const PLAIN: float = 0.9
 ## How much lighter the lit cloth is than the cloth at rest, on the average, at the least.
 const LIGHTER: float = 0.04
 ## How far a fold of the painting dips under the cloth beside it, at the least, to count
@@ -81,7 +84,9 @@ func test_the_lit_cloth_is_painted_for_every_stage_and_told_by_lightness() -> vo
 ## The glowing cloth has the sun behind it and no rays. At every stage it is lighter than
 ## the cloth at rest, as a lit board is lighter than a board at rest, and it is found with
 ## no colour: its lightness stands off the cloth's at rest on the average. And it is the
-## cloth at rest, lit: where that cloth is lighter or darker, point for point, so is this.
+## cloth at rest, lit: where that cloth is lighter or darker, point for point, so is this,
+## and until an eye and hands show through it at the last stage the light adds nothing
+## else, no woven border and no stripe.
 func test_the_glowing_cloth_is_lighter_than_at_rest_and_is_the_same_cloth() -> void:
 	for stage: int in [0, 4, 7]:
 		var grounds: Dictionary[String, Image] = ClothArt.grounds(stage)
@@ -123,7 +128,9 @@ func test_the_glowing_cloth_is_lighter_than_at_rest_and_is_the_same_cloth() -> v
 		var same: String = (
 			"stage %d: the lit cloth follows the cloth at rest by %.2f" % [stage, follows]
 		)
-		assert_float(follows).override_failure_message(same).is_greater_equal(SAME)
+		assert_float(follows).override_failure_message(same).is_greater_equal(
+			SAME if stage >= 7 else PLAIN
+		)
 
 
 ## The lit cloth is the same cloth with light in it. Where the painting has a fold, a
