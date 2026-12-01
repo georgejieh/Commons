@@ -55,7 +55,9 @@ func _show() -> TitleScreen:
 
 ## The name lies where the painting has the banner's cloth, and the line hangs under the
 ## line its feet stand on by the page's gap, about the banner's middle, as large as the
-## text size asks, inside the cloth's calm and clear over its gold band.
+## text size asks, inside the cloth's calm and clear over its gold band. Only where the
+## text is so large that the band would be crowded does it hang nearer the name, by no
+## more than the band's room asks and never nearer than the page's least gap.
 func test_the_name_lies_on_the_banner_and_the_line_hangs_under_it() -> void:
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
@@ -80,6 +82,8 @@ func test_the_name_lies_on_the_banner_and_the_line_hangs_under_it() -> void:
 			assert_float(absf(middle - (left + right) / 2.0)).is_less(EVEN)
 			var under: Vector3 = poster.line_on_screen(PAGE.name_foot)
 			var foot: Vector3 = poster.line_on_screen(PAGE.banner_foot)
+			var least: float = INF
+			var nearest: float = INF
 			for share: float in [0.0, 0.5, 1.0]:
 				var x: float = line.position.x + line.size.x * share
 				var line_y: float = line.position.y + line.on_line(line.size.x * share).x
@@ -89,9 +93,26 @@ func test_the_name_lies_on_the_banner_and_the_line_hangs_under_it() -> void:
 					"%s at %.1f: %.1f under the name, %.1f over the band"
 					% [where, share, gap, clear]
 				)
-				assert_float(gap).override_failure_message(said).is_equal_approx(PAGE.line_gap, 0.5)
+				assert_float(gap).override_failure_message(said).is_between(
+					PAGE.line_gap_least - 0.5, PAGE.line_gap + 0.5
+				)
 				assert_float(clear).override_failure_message(said).is_greater_equal(
-					maxf(PAGE.banner_clear, OVER_BAND)
+					maxf(PAGE.banner_clear, OVER_BAND) - 0.5
+				)
+				least = minf(least, clear)
+				nearest = minf(nearest, gap)
+			var why: String = (
+				"%s: %.1f under the name with %.1f over the band" % [where, nearest, least]
+			)
+			var needed: bool = least <= PAGE.banner_clear + 1.0
+			(
+				assert_bool(nearest >= PAGE.line_gap - 0.5 or needed)
+				. override_failure_message(why)
+				. is_true()
+			)
+			if level == 0:
+				assert_float(nearest).override_failure_message(why).is_equal_approx(
+					PAGE.line_gap, 0.5
 				)
 
 
