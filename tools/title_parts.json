@@ -84,15 +84,18 @@
       "from": {
         "art/ui/title/stages/ui_title_cloth_glow_s0.png": {
           "file": "title_cloth_glow_s0.png",
-          "shade": {"over": "art/backdrops/stages/title_poster_s0.png", "share": 0.7}
+          "shade": {"over": "art/backdrops/stages/title_poster_s0.png", "share": 0.7},
+          "keep": {"of": "art/backdrops/stages/title_poster_s0.png", "share": 0.6, "light": 1.25}
         },
         "art/ui/title/stages/ui_title_cloth_glow_s4.png": {
           "file": "title_cloth_glow_s4.png",
-          "shade": {"over": "art/backdrops/stages/title_poster_s4.png", "share": 0.7}
+          "shade": {"over": "art/backdrops/stages/title_poster_s4.png", "share": 0.7},
+          "keep": {"of": "art/backdrops/stages/title_poster_s4.png", "share": 0.6, "light": 1.25}
         },
         "art/ui/title/ui_title_cloth_glow.png": {
           "file": "title_cloth_glow_s7.png",
-          "shade": {"over": "art/backdrops/title_poster.png", "share": 0.3, "light": 1.2}
+          "shade": {"over": "art/backdrops/title_poster.png", "share": 0.3, "light": 1.2},
+          "keep": {"of": "art/backdrops/title_poster.png", "share": 0.38, "light": 1.28}
         }
       }
     },

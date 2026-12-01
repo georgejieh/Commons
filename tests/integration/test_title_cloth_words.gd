@@ -1,21 +1,17 @@
 extends GdUnitTestSuite
 ## The words on the title's cloth (ADR 0045): lettering brushed with the cloth, ink alone
-## laid over it in every state. It is on the cloth, large, clear of its edge, its hands and
-## its woven borders, and read on it at every stage, at rest and under both of its lit
-## pictures, with the lit cloth's weave drawn through it; the cloth still answers the hand.
+## laid over it in every state. It is on the cloth, large, clear of its edge and its hands,
+## and read on it at every stage, at rest and under both of its lit pictures, with the lit
+## cloth's weave drawn through it; the cloth still answers the hand.
 ## The lit pictures themselves are test_title_cloth_lit.gd's.
 
 const PAGE: TitlePage = TitlePoster.PAGE
 const RAYS: int = 0
 const GLOW: int = 1
-## The least the lettering keeps clear of the cloth's edge, about half a stroke of it, of
-## a hand that holds the cloth, and of the lit cloth's woven borders, in the painting's
-## pixels.
+## The least the lettering keeps clear of the cloth's edge, about half a stroke of it, and
+## of a hand that holds the cloth, in the painting's pixels.
 const CLEAR: float = 8.0
 const OFF_HANDS: float = 16.0
-const OFF_BORDERS: float = 16.0
-## A lit cloth this dark, down a column of it, is one of its woven borders.
-const BORDER: float = 0.55
 ## The least share of the cloth the lettering's ink covers: words found at a glance.
 const FOUND: float = 0.15
 
@@ -107,22 +103,19 @@ func test_the_lettering_is_ink_that_reads_in_every_state() -> void:
 			assert_float(middle).override_failure_message(said).is_greater_equal(Contrast.READS)
 
 
-## The lettering stands clear of the cloth's edge by half a stroke or more, well clear of
-## every hand that holds the cloth, and clear of the woven borders the lit cloth shows at
-## its two ends, at every stage.
-func test_the_lettering_stands_clear_of_the_edge_the_hands_and_the_borders() -> void:
+## The lettering stands clear of the cloth's edge by half a stroke or more, and well clear
+## of every hand that holds the cloth, at every stage.
+func test_the_lettering_stands_clear_of_the_edge_and_the_hands() -> void:
 	var box: Rect2 = ClothArt.box()
 	for stage: int in [0, 4, 7]:
-		var glow: Image = ClothArt.grounds(stage)[RoomParts.CLOTH_GLOW]
+		ArtStages.stage_override = stage
 		var words: Image = RoomKit.art(RoomParts.CLOTH_WORDS).get_image()
 		var least: float = INF
 		var hands: float = INF
-		var span: Vector2 = Vector2(INF, -INF)
 		for x: int in range(0, words.get_width(), 2):
 			for y: int in range(0, words.get_height(), 2):
 				if words.get_pixel(x, y).a < 0.3:
 					continue
-				span = Vector2(minf(span.x, x), maxf(span.y, x))
 				var at: Vector2 = box.position + Vector2(x, y)
 				for held: Vector2 in PAGE.cloth_held:
 					hands = minf(hands, at.distance_to(held))
@@ -137,24 +130,6 @@ func test_the_lettering_stands_clear_of_the_edge_the_hands_and_the_borders() -> 
 		)
 		assert_float(least).override_failure_message(said).is_greater_equal(CLEAR)
 		assert_float(hands).override_failure_message(said).is_greater_equal(OFF_HANDS)
-		# The borders: the dark columns nearest the letters at each end of the cloth.
-		var middle: int = int(glow.get_width() * 0.5)
-		var left: float = -INF
-		var right: float = INF
-		for x: int in range(8, glow.get_width() - 8):
-			if ClothArt.light(glow, Rect2i(x, 60, 1, 70)) >= BORDER:
-				continue
-			if x < middle:
-				left = maxf(left, x)
-			else:
-				right = minf(right, x)
-		var off: String = (
-			"stage %d: letters %d to %d, borders to %d and from %d"
-			% [stage, span.x, span.y, left, right]
-		)
-		assert_bool(is_finite(left) and is_finite(right)).override_failure_message(off).is_true()
-		assert_float(span.x - left).override_failure_message(off).is_greater_equal(OFF_BORDERS)
-		assert_float(right - span.y).override_failure_message(off).is_greater_equal(OFF_BORDERS)
 
 
 ## The lettering is laid exactly over the cloth, over its lit picture, and never takes

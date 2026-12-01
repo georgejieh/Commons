@@ -41,3 +41,23 @@ static func light(picture: Image, area: Rect2i) -> float:
 			sum += picture.get_pixel(x, y).get_luminance()
 			seen += 1
 	return sum / seen
+
+
+## How closely one list of lightnesses follows another, point for point: their
+## correlation, 1 where each rises and falls with the other and 0 where neither tells of
+## the other.
+static func follows(these: PackedFloat32Array, those: PackedFloat32Array) -> float:
+	var count: int = these.size()
+	var mean_these: float = 0.0
+	var mean_those: float = 0.0
+	for index: int in count:
+		mean_these += these[index] / count
+		mean_those += those[index] / count
+	var both: float = 0.0
+	var spread_these: float = 0.0
+	var spread_those: float = 0.0
+	for index: int in count:
+		both += (these[index] - mean_these) * (those[index] - mean_those)
+		spread_these += (these[index] - mean_these) ** 2
+		spread_those += (those[index] - mean_those) ** 2
+	return both / sqrt(spread_these * spread_those)
