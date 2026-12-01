@@ -49,9 +49,10 @@ func open(app: App) -> void:
 	_line = BannerLine.new(tr("title.subtitle"), TextSize.px(PAGE.line_size))
 	_light.shader = RoomGlow.SHADER
 	_light.set_shader_parameter("glow", PAGE.glow_color)
-	_cloth = ClothButton.new(tr("title.new_run"), PAGE.cloth_size, PAGE.cloth_glow)
+	var lit_cloth: Texture2D = RoomKit.art(RoomParts.CLOTH_LIT)
+	_cloth = ClothButton.new(tr("title.new_run"), PAGE.cloth_size, lit_cloth)
 	_cloth.pressed.connect(_show.bind(ScreenId.RUN_SETUP))
-	_light_one(_cloth, _cloth.glow())
+	_takes_focus(_cloth)
 	for piece: Control in [_word, _line, _cloth] as Array[Control]:
 		_poster.add_child(piece)
 	_nail_boards()
@@ -92,23 +93,30 @@ func _nail_boards() -> void:
 
 ## Nails one more board to the post, lettered with a string and doing act when pressed.
 func _board(key: String, act: Callable) -> SignBoard:
-	var shape: Vector4 = Vector4(
-		PAGE.plank_nail, PAGE.plank_blunt, PAGE.plank_point, PAGE.plank_rise
-	)
-	var plank: String = RoomParts.PLANKS[_boards.size() % RoomParts.PLANKS.size()]
-	var answer: Vector2 = Vector2(PAGE.plank_swing, PAGE.plank_glow)
-	var board: SignBoard = SignBoard.new(plank, tr(key), shape, PAGE.plank_inset, answer)
+	var board: SignBoard = _plank(tr(key), _boards.size())
 	board.pressed.connect(act)
-	_light_one(board, board.glow())
 	_poster.add_child(board)
 	_boards.append(board)
 	return board
 
 
-## One thing on the page is lit at a time: a control glows in the page's light, and takes
-## the focus when the pointer comes to it, so what is lit is what a key would press.
-func _light_one(control: Control, glow: RoomGlow) -> void:
-	glow.material = _light
+## A board that says words, cut from the plank at a place down a post, lit in the page's
+## own light.
+func _plank(words: String, place: int) -> SignBoard:
+	var shape: Vector4 = Vector4(
+		PAGE.plank_nail, PAGE.plank_blunt, PAGE.plank_point, PAGE.plank_rise
+	)
+	var plank: String = RoomParts.PLANKS[place % RoomParts.PLANKS.size()]
+	var answer: Vector2 = Vector2(PAGE.plank_swing, PAGE.plank_glow)
+	var board: SignBoard = SignBoard.new(plank, words, shape, PAGE.plank_inset, answer)
+	board.glow().material = _light
+	_takes_focus(board)
+	return board
+
+
+## One thing on the page is lit at a time: a control takes the focus when the pointer
+## comes to it, so what is lit is what a key would press.
+func _takes_focus(control: Control) -> void:
 	control.mouse_entered.connect(control.grab_focus)
 
 
@@ -188,33 +196,12 @@ func _stands_clear(middle: Vector3, line_ink: float, across: float, wide: float)
 	return true
 
 
-## The cloth where the painting has it: each point of its outline swells up or down from
-## the cloth's middle, less the nearer it is to a hand that holds the cloth, and its glow
-## is out at each hand.
+## The cloth where the painting has it.
 func _hang_cloth() -> void:
-	var zoom: float = _poster.zoom()
-	var extent: Vector2 = _poster.art.get_size()
 	var outline: PackedVector2Array = []
-	var shares: PackedVector2Array = []
-	var reach: PackedVector2Array = []
-	var shows: PackedFloat32Array = []
 	for point: Vector2 in PAGE.cloth:
-		var near: float = INF
-		for held: Vector2 in PAGE.cloth_held:
-			near = minf(near, point.distance_to(held))
-		var free: float = smoothstep(PAGE.swell_reach.x, PAGE.swell_reach.y, near)
-		var dark: float = near
-		for arm: Vector2 in PAGE.cloth_arms:
-			dark = minf(dark, point.distance_to(arm))
-		shows.append(smoothstep(PAGE.glow_hand.x, PAGE.glow_hand.y, dark))
 		outline.append(_poster.on_screen(point))
-		shares.append(point / extent)
-		# Up from the cloth's top and down from its foot, by as much as the point lies
-		# over or under its middle: its sides, where an arm is beside it, stay put.
-		var rise: float = PAGE.cloth_middle.direction_to(point).y
-		reach.append(Vector2(0.0, rise * PAGE.swell * free * zoom))
-	var calm: Vector2 = _poster.on_screen(PAGE.cloth_middle)
-	_cloth.hang(_poster.art, outline, shares, reach, shows, calm, PAGE.cloth_lean)
+	_cloth.hang(outline, _poster.on_screen(PAGE.cloth_middle), PAGE.cloth_lean)
 
 
 ## The family's file's stamp while it holds an entry, and the notices the app holds for

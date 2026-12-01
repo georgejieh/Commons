@@ -51,10 +51,6 @@ extends Resource
 	Vector2(455, 600),
 	Vector2(456, 545),
 ]
-## Where the cloth is held and cannot move: the fist at each upper corner, and the hand on
-## its foot.
-@export
-var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vector2(666, 672)]
 ## The middle of the cloth's calm, where its words stand.
 @export var cloth_middle: Vector2 = Vector2(736.0, 598.0)
 ## How far the cloth leans, in degrees: its right end hangs lower.
@@ -118,27 +114,12 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 @export var plank_inset: Vector2 = Vector2(18.0, 36.0)
 
 @export_group("Answers")
-## How far the cloth's top and foot swell toward the hand where nothing holds them, in the
-## painting's pixels: more than this smears the sky the cloth's edge is cut with.
-@export var swell: float = 7.0
-## How near a holding hand the cloth does not move at all, and how far from one it moves
-## freely.
-@export var swell_reach: Vector2 = Vector2(40.0, 190.0)
 ## How far a board turns on its nails toward the hand, in degrees: its point lifts, and
 ## stops short of the board over it.
 @export var plank_swing: float = 1.5
-## The light a lit thing glows with (RoomGlow): the sun's on a poster, paler than the gold
+## The light a lit board glows with (RoomGlow): the sun's on a poster, paler than the gold
 ## of the store's lamp, which is lost on this page's rays and wheat.
 @export var glow_color: Color = Color("fff4d2")
-## The cloth's glow: how far it reaches, as a multiple of the room's, and how strong it is,
-## as a share of the room's. Further, since the cloth is the largest thing on the page, and
-## fainter, since at the room's strength so wide a glow reads as a white band.
-@export var cloth_glow: Vector2 = Vector2(1.5, 0.6)
 ## How far a board's glow reaches, as a multiple of the room's: less, since another board
 ## is close by.
 @export var plank_glow: float = 0.8
-## How near a holding hand the cloth's glow is out, and how far from one it is whole, in
-## the painting's pixels: no light lies over a fist.
-@export var glow_hand: Vector2 = Vector2(36.0, 140.0)
-## Where an arm lies along the cloth's edge without holding it: the glow is out there too.
-@export var cloth_arms: PackedVector2Array = [Vector2(454, 610)]
