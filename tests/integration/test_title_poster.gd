@@ -205,7 +205,7 @@ func test_the_paintings_keep_their_grounds_calm_under_the_words() -> void:
 	for stage: int in [0, 4, 7]:
 		var painting: Image = ArtStages.picture(ScreenKit.ART.title_poster, stage).get_image()
 		ArtStages.stage_override = stage
-		var lit: Image = RoomKit.art(RoomParts.CLOTH_LIT).get_image()
+		var lit: Image = RoomKit.art(RoomParts.CLOTH_GLOW).get_image()
 		var worst_cloth: float = INF
 		var worst_lit: float = INF
 		for x: int in range(-110, 111, 10):

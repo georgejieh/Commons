@@ -16,14 +16,14 @@ static func box() -> Rect2:
 
 
 ## The cloth as it is painted at a stage, in each of its states: at rest ("rest"), and
-## under each lit picture, by its part's name. Leaves the stage forced.
+## lit, by its part's name. Leaves the stage forced.
 static func grounds(stage: int) -> Dictionary[String, Image]:
 	ArtStages.stage_override = stage
 	var rest: Image = ArtStages.picture(ScreenKit.ART.title_poster, stage).get_image()
 	rest = rest.get_region(Rect2i(box()))
 	rest.convert(Image.FORMAT_RGBA8)
 	var made: Dictionary[String, Image] = {"rest": rest}
-	for part: String in [RoomParts.CLOTH_LIT, RoomParts.CLOTH_GLOW]:
+	for part: String in [RoomParts.CLOTH_GLOW]:
 		var lit: Image = RoomKit.art(part).get_image()
 		lit.convert(Image.FORMAT_RGBA8)
 		var over: Image = rest.duplicate()

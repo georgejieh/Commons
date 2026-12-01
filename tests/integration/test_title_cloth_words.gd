@@ -1,13 +1,11 @@
 extends GdUnitTestSuite
 ## The words on the title's cloth (ADR 0045): lettering brushed with the cloth, ink alone
 ## laid over it in every state. It is on the cloth, large, clear of its edge and its hands,
-## and read on it at every stage, at rest and under both of its lit pictures, with the lit
-## cloth's weave drawn through it; the cloth still answers the hand.
-## The lit pictures themselves are test_title_cloth_lit.gd's.
+## and read on it at every stage, at rest and lit, with the lit cloth's weave drawn
+## through it; the cloth still answers the hand. The lit picture itself is
+## test_title_cloth_lit.gd's.
 
 const PAGE: TitlePage = TitlePoster.PAGE
-const RAYS: int = 0
-const GLOW: int = 1
 ## The least the lettering keeps clear of the cloth's edge, about half a stroke of it, and
 ## of a hand that holds the cloth, in the painting's pixels.
 const CLEAR: float = 8.0
@@ -28,7 +26,6 @@ func before_test() -> void:
 
 
 func after_test() -> void:
-	TitleScreen.light_override = -1
 	ArtStages.stage_override = -1
 	Settings.set_value("reduced_motion", false)
 	get_tree().root.size = _was_size
@@ -36,8 +33,7 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 
 
-func _show(light: int) -> TitleScreen:
-	TitleScreen.light_override = light
+func _show() -> TitleScreen:
 	var title: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
 	await await_idle_frame()
 	await await_idle_frame()
@@ -46,7 +42,7 @@ func _show(light: int) -> TitleScreen:
 
 ## The lettering is a picture of ink alone at every stage the painting has, cut to the
 ## cloth and large on it, and where its ink is strong it stands off the cloth under it as
-## words must, at rest and under both lit pictures.
+## words must, at rest and lit.
 func test_the_lettering_is_ink_that_reads_in_every_state() -> void:
 	var box: Rect2 = ClothArt.box()
 	var files: Dictionary[int, String] = {}
@@ -84,11 +80,10 @@ func test_the_lettering_is_ink_that_reads_in_every_state() -> void:
 			var held: Array[float] = []
 			for at: Vector2i in strong:
 				var ground: Color = grounds[state].get_pixelv(at)
-				# Lit, the ink is drawn darker and laid a second time, and under the glow
-				# it is the lettering with the weave through it.
+				# Lit, the ink is the lettering with the weave through it, drawn darker
+				# and laid a second time.
 				var lit: bool = state != "rest"
-				var woven: bool = state == RoomParts.CLOTH_GLOW
-				var ink: Color = (through if woven else words).get_pixelv(at)
+				var ink: Color = (through if lit else words).get_pixelv(at)
 				var dark: float = PAGE.cloth_lit_ink.x if lit else 1.0
 				var laid: Color = Color(ink.r * dark, ink.g * dark, ink.b * dark, 1.0)
 				var inked: Color = ground.lerp(laid, ink.a)
@@ -138,7 +133,7 @@ func test_the_lettering_stands_clear_of_the_edge_and_the_hands() -> void:
 func test_the_lettering_lies_on_the_cloth() -> void:
 	for screen_size: Vector2i in ClipCheck.SIZES:
 		get_tree().root.size = screen_size
-		var title: TitleScreen = await _show(GLOW)
+		var title: TitleScreen = await _show()
 		var cloth: ClothButton = title.cloth()
 		var inked: Control = cloth.inked()
 		assert_object(cloth.lettering()).is_same(RoomKit.art(RoomParts.CLOTH_WORDS))
@@ -160,35 +155,26 @@ func test_the_lettering_lies_on_the_cloth() -> void:
 		assert_str(cloth.text).is_equal(tr("title.new_run"))
 
 
-## Whichever picture it shows lit, the cloth answers: lit with the focus, unlit when a
-## board has it, and a press on it starts a run. With nothing forced it shows the page's.
-func test_the_cloth_answers_under_either_lit_picture() -> void:
-	var pictures: Dictionary[int, String] = {RAYS: RoomParts.CLOTH_LIT, GLOW: RoomParts.CLOTH_GLOW}
-	for light: int in [RAYS, GLOW]:
-		var title: TitleScreen = await _show(light)
-		var cloth: ClothButton = title.cloth()
-		var said: String = "light %d" % light
-		assert_bool(cloth.has_focus()).override_failure_message(said).is_true()
-		assert_float(cloth.lit_share()).override_failure_message(said).is_equal(1.0)
-		assert_object(cloth.lit_picture()).is_same(RoomKit.art(pictures[light]))
-		title.boards()[0].grab_focus()
-		await await_idle_frame()
-		assert_float(cloth.lit_share()).override_failure_message(said).is_equal(0.0)
-		await TestInput.point_at(self, cloth)
-		assert_bool(cloth.has_focus()).override_failure_message(said).is_true()
-		TestInput.press(self, title, tr("title.new_run"))
-		await await_idle_frame()
-		assert_str(_app.switcher.current_id()).override_failure_message(said).is_equal(
-			ScreenId.RUN_SETUP
-		)
-	var own: TitleScreen = await _show(-1)
-	var glows: String = RoomParts.CLOTH_GLOW if PAGE.cloth_glows else RoomParts.CLOTH_LIT
-	assert_object(own.cloth().lit_picture()).is_same(RoomKit.art(glows))
+## The cloth answers: lit with the focus and showing its lit picture, unlit when a board
+## has the focus, and a press on it starts a run.
+func test_the_cloth_answers() -> void:
+	var title: TitleScreen = await _show()
+	var cloth: ClothButton = title.cloth()
+	assert_bool(cloth.has_focus()).is_true()
+	assert_float(cloth.lit_share()).is_equal(1.0)
+	assert_object(cloth.lit_picture()).is_same(RoomKit.art(RoomParts.CLOTH_GLOW))
+	title.boards()[0].grab_focus()
+	await await_idle_frame()
+	assert_float(cloth.lit_share()).is_equal(0.0)
+	await TestInput.point_at(self, cloth)
+	assert_bool(cloth.has_focus()).is_true()
+	TestInput.press(self, title, tr("title.new_run"))
+	await await_idle_frame()
+	assert_str(_app.switcher.current_id()).is_equal(ScreenId.RUN_SETUP)
 
 
-## Lit by the glow, the lettering shown has the cloth's weave drawn through it: the same
-## ink, never more of it than the lettering has, and thinner between the threads. Under
-## the rays, which have no weave, it is the lettering as painted.
+## Lit, the lettering shown has the cloth's weave drawn through it: the same ink, never
+## more of it than the lettering has, and thinner between the threads.
 func test_the_lit_cloths_weave_is_drawn_through_its_lettering() -> void:
 	for stage: int in [0, 4, 7]:
 		ArtStages.stage_override = stage
@@ -210,7 +196,5 @@ func test_the_lit_cloths_weave_is_drawn_through_its_lettering() -> void:
 		var share: float = float(thinner) / strong
 		var said: String = "stage %d: thinner in %.1f%% of its strong ink" % [stage, share * 100.0]
 		assert_float(share).override_failure_message(said).is_between(0.05, 0.6)
-	var glows: TitleScreen = await _show(GLOW)
-	assert_object(glows.cloth().lit_lettering()).is_same(RoomKit.art(RoomParts.CLOTH_WORDS_LIT))
-	var rays: TitleScreen = await _show(RAYS)
-	assert_object(rays.cloth().lit_lettering()).is_same(RoomKit.art(RoomParts.CLOTH_WORDS))
+	var title: TitleScreen = await _show()
+	assert_object(title.cloth().lit_lettering()).is_same(RoomKit.art(RoomParts.CLOTH_WORDS_LIT))
