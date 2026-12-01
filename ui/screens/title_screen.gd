@@ -24,9 +24,10 @@ const PAGE: TitlePage = TitlePoster.PAGE
 ## The name of the Replay the arrival board, for tests.
 const REPLAY: String = "ReplayArrival"
 
-## Tools and tests force how the cloth's words are made (1 lettered, 0 typed) and which
-## picture it shows lit (1 the glow, 0 the rays); -1 is the page's own (TitlePage).
+## Tools and tests force how the cloth's words are made: 1 lettered, 0 typed, and -1 the
+## page's own (TitlePage).
 static var words_override: int = -1
+## The same for the picture the lit cloth shows: 1 the glow, 0 the rays.
 static var light_override: int = -1
 
 var _app: App
