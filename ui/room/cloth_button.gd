@@ -1,12 +1,16 @@
 class_name ClothButton
 extends Button
-## A control that is a cloth painted in the page's own picture (ADR 0045): its words are
-## lettered on it, leaning as it hangs. At rest it is the painting itself and nothing is
-## drawn. While the pointer or the focus is on it, it is lit: the cloth's lit picture,
-## painted for it at every stage the painting has, is laid over the cloth, as the store's
-## curtain shows its open one. Held down, that picture darkens, as a pressed board does.
-## Nothing is tinted, stretched or glowed over the painting. It takes a press only on the
-## cloth. The lit picture comes in over a moment; under reduced motion at once.
+## A control that is a cloth painted in the page's own picture (ADR 0045). At rest it is
+## the painting itself. While the pointer or the focus is on it, it is lit: the cloth's
+## lit picture, painted for it at every stage the painting has, is laid over the cloth, as
+## the store's curtain shows its open one. Held down, that picture darkens, as a pressed
+## board does. Nothing is tinted, stretched or glowed over the painting.
+## Its words are part of the cloth and not laid over it: either lettering brushed on the
+## cloth by the painting's own hand, kept as ink alone and laid over the cloth in every
+## state (lettered), or the game's own type hung on the cloth's line in brushed ink
+## (typed, ClothType). The button's own text is not drawn; it names the control for the
+## focus and for a screen reader. It takes a press only on the cloth. The lit picture
+## comes in over a moment; under reduced motion at once.
 
 ## Where the button keeps the tween that brings its lit picture in.
 const LIT_META: StringName = &"cloth_button_lit"
@@ -14,34 +18,35 @@ const LIT_META: StringName = &"cloth_button_lit"
 var _hovered: bool = false
 ## How much of the lit picture shows, from 0 to 1.
 var _shown: float = 0.0
-## The lit picture is drawn here, behind the words and upright while the words lean.
+## The lit picture is drawn here, under the words.
 var _behind: Control = Control.new()
 var _lit_art: Texture2D = null
-## The cloth's outline, in pixels from this button's corner while it is upright.
+## What draws the cloth's words, over the lit picture.
+var _written: Control = null
+## The cloth's outline, in pixels from this button's corner.
 var _outline: PackedVector2Array = []
 ## True once its light is put out for good.
 var _out: bool = false
-## The words keep to the cloth's calm: one box for every state.
-var _margins: StyleBoxEmpty = StyleBoxEmpty.new()
 
 
-## A cloth lettered with words at a Standard size, which the text size sets (ADR 0034),
-## with the picture of it lit, cut to the box that holds its outline.
-func _init(words: String, base_size: int, lit_art: Texture2D) -> void:
+## A cloth that says words, with the picture of it lit and what draws its words on it.
+func _init(words: String, lit_art: Texture2D, inked: Control) -> void:
 	_lit_art = lit_art
+	_written = inked
 	text = words
 	theme_type_variation = CommonsTheme.PRIMARY
-	add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	add_theme_font_size_override("font_size", TextSize.px(base_size))
 	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
-		add_theme_stylebox_override(state, _margins)
-	RoomKit.dark_words(self)
+		add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	# The words are the cloth's own, so the button's are never drawn.
+	for state: String in ["", "_hover", "_pressed", "_hover_pressed", "_focus", "_disabled"]:
+		add_theme_color_override("font%s_color" % state, Color.TRANSPARENT)
 	# A page's entrance only fades it: nothing of it grows.
 	set_meta(UiMotion.LIFTS, true)
-	_behind.show_behind_parent = true
 	_behind.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_behind.draw.connect(_draw_lit)
 	add_child(_behind)
+	_written.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_written)
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
 	focus_entered.connect(_show_state)
@@ -50,9 +55,27 @@ func _init(words: String, base_size: int, lit_art: Texture2D) -> void:
 	button_up.connect(_behind.queue_redraw)
 
 
-## Hangs the button on a cloth of a painting: its outline in the parent's pixels, the
-## middle of the calm its words stand in, and how far the cloth leans, in degrees.
-func hang(outline: PackedVector2Array, middle: Vector2, lean: float) -> void:
+## A cloth whose words are lettering painted with it: ink alone, cut to the box that holds
+## the cloth's outline, as its lit picture is.
+static func lettered(words: String, lit_art: Texture2D, lettering: Texture2D) -> ClothButton:
+	var painted: TextureRect = TextureRect.new()
+	painted.texture = lettering
+	painted.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	painted.stretch_mode = TextureRect.STRETCH_SCALE
+	return ClothButton.new(words, lit_art, painted)
+
+
+## A cloth whose words are the game's own type at a size in pixels, in an ink brushed as
+## dry as dry says (ClothType).
+static func typed(
+	words: String, lit_art: Texture2D, size_px: int, ink: Color, dry: float
+) -> ClothButton:
+	return ClothButton.new(words, lit_art, ClothType.new(words, size_px, ink, dry))
+
+
+## Hangs the button on a cloth of a painting: its outline in the parent's pixels, and for
+## type the line it hangs on (Sag) and where along it the words' middle is, in the same.
+func hang(outline: PackedVector2Array, line: Vector3, middle: float) -> void:
 	var box: Rect2 = Rect2(outline[0], Vector2.ZERO)
 	for point: Vector2 in outline:
 		box = box.expand(point)
@@ -61,20 +84,15 @@ func hang(outline: PackedVector2Array, middle: Vector2, lean: float) -> void:
 		_outline[index] -= box.position
 	position = box.position
 	size = box.size
-	# The words lean about their own middle, and the picture behind them stays upright.
-	var calm: Vector2 = middle - box.position
-	pivot_offset = calm
-	rotation_degrees = lean
 	_behind.position = Vector2.ZERO
 	_behind.size = box.size
-	_behind.pivot_offset = calm
-	_behind.rotation_degrees = -lean
-	begin_bulk_theme_override()
-	_margins.content_margin_left = maxf(2.0 * calm.x - box.size.x, 0.0)
-	_margins.content_margin_right = maxf(box.size.x - 2.0 * calm.x, 0.0)
-	_margins.content_margin_top = maxf(2.0 * calm.y - box.size.y, 0.0)
-	_margins.content_margin_bottom = maxf(box.size.y - 2.0 * calm.y, 0.0)
-	end_bulk_theme_override()
+	var type: ClothType = _written as ClothType
+	if type == null:
+		_written.position = Vector2.ZERO
+		_written.size = box.size
+	else:
+		# The same line from this button's own corner.
+		type.hang(Sag.on_screen(line, -box.position, 1.0), middle - box.position.x)
 	_behind.queue_redraw()
 
 
@@ -91,6 +109,12 @@ func lit_share() -> float:
 ## The picture of the cloth lit, for tests.
 func lit_picture() -> Texture2D:
 	return _lit_art
+
+
+## What draws the cloth's words: a picture of lettering, or type on the cloth's line. For
+## tests.
+func written() -> Control:
+	return _written
 
 
 ## Where the lit picture is drawn, on the screen, for tests.
@@ -111,13 +135,12 @@ func put_out() -> void:
 
 ## The cloth's outline on the screen, for tests.
 func outline_on_screen() -> PackedVector2Array:
-	return _behind.get_global_transform() * _outline
+	return get_global_transform() * _outline
 
 
 # A press counts on the cloth, not in the corners of its box.
 func _has_point(point: Vector2) -> bool:
-	var upright: Vector2 = _behind.get_transform().affine_inverse() * point
-	return Geometry2D.is_point_in_polygon(upright, _outline)
+	return Geometry2D.is_point_in_polygon(point, _outline)
 
 
 func _on_hover(on: bool) -> void:

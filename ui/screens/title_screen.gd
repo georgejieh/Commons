@@ -24,6 +24,11 @@ const PAGE: TitlePage = TitlePoster.PAGE
 ## The name of the Replay the arrival board, for tests.
 const REPLAY: String = "ReplayArrival"
 
+## Tools and tests force how the cloth's words are made (1 lettered, 0 typed) and which
+## picture it shows lit (1 the glow, 0 the rays); -1 is the page's own (TitlePage).
+static var words_override: int = -1
+static var light_override: int = -1
+
 var _app: App
 var _poster: TitlePoster = null
 var _stamp: FileStamp = null
@@ -53,8 +58,7 @@ func open(app: App) -> void:
 	_line = BannerLine.new(tr("title.subtitle"), TextSize.px(PAGE.line_size))
 	_light.shader = RoomGlow.SHADER
 	_light.set_shader_parameter("glow", PAGE.glow_color)
-	var lit_cloth: Texture2D = RoomKit.art(RoomParts.CLOTH_LIT)
-	_cloth = ClothButton.new(tr("title.new_run"), PAGE.cloth_size, lit_cloth)
+	_cloth = _make_cloth()
 	_cloth.pressed.connect(_show.bind(ScreenId.RUN_SETUP))
 	_takes_focus(_cloth)
 	for piece: Control in [_word, _line, _cloth] as Array[Control]:
@@ -66,6 +70,21 @@ func open(app: App) -> void:
 	_arrive()
 	_cloth.grab_focus()
 	_notices()
+
+
+## The cloth that starts a run, with the lit picture the page has it show and its words
+## lettered by brush, or typed in an ink that dries and browns as the village spoils.
+func _make_cloth() -> ClothButton:
+	var glows: bool = PAGE.cloth_glows if light_override < 0 else light_override == 1
+	var lettered: bool = PAGE.cloth_lettered if words_override < 0 else words_override == 1
+	var lit: Texture2D = RoomKit.art(RoomParts.CLOTH_GLOW if glows else RoomParts.CLOTH_LIT)
+	var words: String = tr("title.new_run")
+	if lettered:
+		return ClothButton.lettered(words, lit, RoomKit.art(RoomParts.CLOTH_WORDS))
+	var worn: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
+	var ink: Color = PAGE.cloth_ink.lerp(Color(BowlGrime.DRIED, PAGE.cloth_ink.a), 0.4 * worn)
+	var dry: float = lerpf(PAGE.cloth_dry.x, PAGE.cloth_dry.y, worn)
+	return ClothButton.typed(words, lit, TextSize.px(PAGE.cloth_size), ink, dry)
 
 
 ## The boards down the post, in order: Continue while a run is saved, the collection, the
@@ -221,7 +240,8 @@ func _hang_cloth() -> void:
 	var outline: PackedVector2Array = []
 	for point: Vector2 in PAGE.cloth:
 		outline.append(_poster.on_screen(point))
-	_cloth.hang(outline, _poster.on_screen(PAGE.cloth_middle), PAGE.cloth_lean)
+	var middle: float = _poster.on_screen(PAGE.cloth_middle).x
+	_cloth.hang(outline, _poster.line_on_screen(PAGE.cloth_line), middle)
 
 
 ## The family's file's card, while the file holds an entry: behind the boards, whose first
