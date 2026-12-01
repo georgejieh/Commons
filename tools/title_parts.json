@@ -82,9 +82,18 @@
       "inset": 4,
       "feather": 1.5,
       "from": {
-        "art/ui/title/stages/ui_title_cloth_glow_s0.png": {"file": "title_cloth_glow_s0.png"},
-        "art/ui/title/stages/ui_title_cloth_glow_s4.png": {"file": "title_cloth_glow_s4.png"},
-        "art/ui/title/ui_title_cloth_glow.png": {"file": "title_cloth_glow_s7.png"}
+        "art/ui/title/stages/ui_title_cloth_glow_s0.png": {
+          "file": "title_cloth_glow_s0.png",
+          "shade": {"over": "art/backdrops/stages/title_poster_s0.png", "share": 0.7}
+        },
+        "art/ui/title/stages/ui_title_cloth_glow_s4.png": {
+          "file": "title_cloth_glow_s4.png",
+          "shade": {"over": "art/backdrops/stages/title_poster_s4.png", "share": 0.7}
+        },
+        "art/ui/title/ui_title_cloth_glow.png": {
+          "file": "title_cloth_glow_s7.png",
+          "shade": {"over": "art/backdrops/title_poster.png", "share": 0.3, "light": 1.2}
+        }
       }
     },
     "cloth_words": {
@@ -93,9 +102,47 @@
       "inset": 4,
       "feather": 1.5,
       "from": {
-        "art/ui/title/stages/ui_title_cloth_words_s0.png": {"file": "title_cloth_words_s0.png", "ink_over": "art/backdrops/stages/title_poster_s0.png", "scale": 0.92},
-        "art/ui/title/stages/ui_title_cloth_words_s4.png": {"file": "title_cloth_words_s4.png", "ink_over": "art/backdrops/stages/title_poster_s4.png", "scale": 0.93},
-        "art/ui/title/ui_title_cloth_words.png": {"file": "title_cloth_words_s7.png", "ink_over": "art/backdrops/title_poster.png", "move": [0, -6]}
+        "art/ui/title/stages/ui_title_cloth_words_s0.png": {
+          "file": "title_cloth_words_s0.png",
+          "ink_over": "art/backdrops/stages/title_poster_s0.png",
+          "scale": 0.92,
+          "lit": {
+            "on": "art/ui/title/stages/ui_title_cloth_glow_s0.png",
+            "to": "art/ui/title/stages/ui_title_cloth_words_lit_s0.png",
+            "share": 0.3
+          }
+        },
+        "art/ui/title/stages/ui_title_cloth_words_s4.png": {
+          "file": "title_cloth_words_s4.png",
+          "ink_over": "art/backdrops/stages/title_poster_s4.png",
+          "scale": 0.93,
+          "lit": {
+            "on": "art/ui/title/stages/ui_title_cloth_glow_s4.png",
+            "to": "art/ui/title/stages/ui_title_cloth_words_lit_s4.png",
+            "share": 0.3
+          }
+        },
+        "art/ui/title/ui_title_cloth_words.png": {
+          "file": "title_cloth_words_s7.png",
+          "ink_over": "art/backdrops/title_poster.png",
+          "move": [0, -6],
+          "lit": {
+            "on": "art/ui/title/ui_title_cloth_glow.png",
+            "to": "art/ui/title/ui_title_cloth_words_lit.png",
+            "share": 0.3
+          }
+        }
+      }
+    },
+    "name": {
+      "crop": [240, 20, 1104, 596],
+      "outline": [[290, 149], [332, 161], [374, 171], [416, 181], [458, 190], [500, 197], [542, 203], [584, 209], [626, 213], [668, 216], [710, 218], [752, 219], [794, 218], [836, 217], [878, 214], [920, 211], [962, 206], [1004, 200], [1046, 193], [1046, 385], [1004, 398], [962, 409], [920, 419], [878, 427], [836, 434], [794, 439], [752, 442], [710, 444], [668, 444], [626, 443], [584, 440], [542, 435], [500, 429], [458, 421], [416, 412], [374, 401], [332, 388], [290, 374]],
+      "inset": 0,
+      "feather": 1.0,
+      "from": {
+        "art/ui/title/stages/ui_title_name_s0.png": {"file": "title_name_s0.png", "paint_over": "art/backdrops/stages/title_poster_s0.png"},
+        "art/ui/title/stages/ui_title_name_s4.png": {"file": "title_name_s4.png", "paint_over": "art/backdrops/stages/title_poster_s4.png"},
+        "art/ui/title/ui_title_name.png": {"file": "title_name_s7.png", "paint_over": "art/backdrops/title_poster.png"}
       }
     }
   }

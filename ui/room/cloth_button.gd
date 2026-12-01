@@ -1,16 +1,18 @@
 class_name ClothButton
 extends Button
 ## A control that is a cloth painted in the page's own picture (ADR 0045). At rest it is
-## the painting itself. While the pointer or the focus is on it, it is lit: the cloth's
-## lit picture, painted for it at every stage the painting has, is laid over the cloth, as
-## the store's curtain shows its open one. Held down, that picture darkens, as a pressed
-## board does. Nothing is tinted, stretched or glowed over the painting.
+## the painting itself. While the pointer or the focus is on it, it is lit as every lit
+## thing in a room is: a soft glow stands round it in its own shape (RoomGlow), out at
+## each hand that holds it. Within the glow the same cloth has light in it: its lit
+## picture, painted for it at every stage the painting has with the painting's own folds
+## and stains kept, is laid over the cloth. Held down, that picture darkens under the
+## cloth at rest and the glow stays, as a pressed board has it.
 ## Its words are part of the cloth and not laid over it: lettering brushed on the cloth by
 ## the painting's own hand, kept as ink alone and laid over the cloth in every state. Lit,
-## the cloth behind the lettering is busier, so its ink is drawn darker and laid a second
-## time, and the words hold. The button's own text is not drawn; it names the control for
-## the focus and for a screen reader. It takes a press only on the cloth. The lit picture
-## comes in over a moment; under reduced motion at once.
+## the lettering shown has the cloth's weave drawn through its ink, and its ink is drawn a
+## little darker and laid a second time, so the words hold. The button's own text is not
+## drawn; it names the control for the focus and for a screen reader. It takes a press
+## only on the cloth. The lit picture comes in over a moment; under reduced motion at once.
 
 ## Where the button keeps the tween that brings its lit picture in.
 const LIT_META: StringName = &"cloth_button_lit"
@@ -23,24 +25,39 @@ var _behind: Control = Control.new()
 var _lit_art: Texture2D = null
 ## The lettering is drawn here, over the lit picture.
 var _inked: Control = Control.new()
-## The cloth's lettering: ink alone.
+## The cloth's lettering: ink alone. And the same as it is shown on the lit cloth.
 var _lettering: Texture2D = null
+var _lit_lettering: Texture2D = null
 ## While the cloth is lit: what share of its own lightness the lettering's ink is drawn
-## at, and how much of a second coat of it is laid.
+## at, and how much of a second coat of it is laid. While it is held down: how much its
+## lit picture is darkened.
 var _lit_ink: Vector2 = Vector2(1.0, 0.0)
+var _press: float = CommonsTheme.PRESS_DARKEN
 ## The cloth's outline, in pixels from this button's corner.
 var _outline: PackedVector2Array = []
+## How much of the glow shows at each point of the outline, from 0 at a hand to 1.
+var _free: PackedFloat32Array = []
+## How far the glow reaches, as a multiple of the room's.
+var _far: float = 1.0
+var _glow: RoomGlow = null
 ## True once its light is put out for good.
 var _out: bool = false
 
 
-## A cloth that says words, with the picture of it lit and its lettering, each cut to the
-## box that holds the cloth's outline. lit_ink is how the lettering's ink is drawn while
-## the cloth is lit: the share of its own lightness, and how much of a second coat.
-func _init(words: String, lit_art: Texture2D, brushed: Texture2D, lit_ink: Vector2) -> void:
+## A cloth that says words, with the picture of it lit, its lettering and its lettering
+## as the lit cloth shows it, each cut to the box that holds the cloth's outline. answer
+## is how it answers the hand: lit, the share of its own lightness the lettering's ink is
+## drawn at and how much of a second coat is laid (x, y); held down, how much the lit
+## picture is darkened (z); and how far its glow reaches, as a multiple of the room's (w).
+func _init(
+	words: String, lit_art: Texture2D, brushed: Texture2D, lit_brushed: Texture2D, answer: Vector4
+) -> void:
 	_lit_art = lit_art
 	_lettering = brushed
-	_lit_ink = lit_ink
+	_lit_lettering = lit_brushed
+	_lit_ink = Vector2(answer.x, answer.y)
+	_press = answer.z
+	_far = answer.w
 	text = words
 	theme_type_variation = CommonsTheme.PRIMARY
 	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
@@ -55,6 +72,8 @@ func _init(words: String, lit_art: Texture2D, brushed: Texture2D, lit_ink: Vecto
 	for layer: Control in [_behind, _inked] as Array[Control]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(layer)
+	_glow = RoomGlow.behind(self, _draw_shape)
+	_glow.lit_by = lit
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
 	focus_entered.connect(_show_state)
@@ -63,11 +82,13 @@ func _init(words: String, lit_art: Texture2D, brushed: Texture2D, lit_ink: Vecto
 	button_up.connect(_behind.queue_redraw)
 
 
-## Hangs the button on a cloth of a painting: its outline, in the parent's pixels.
-func hang(outline: PackedVector2Array) -> void:
+## Hangs the button on a cloth of a painting: its outline, in the parent's pixels, and
+## how free of a holding hand each point of it is, from 0 at a fist to 1.
+func hang(outline: PackedVector2Array, free: PackedFloat32Array) -> void:
 	var box: Rect2 = Rect2(outline[0], Vector2.ZERO)
 	for point: Vector2 in outline:
 		box = box.expand(point)
+	_free = free
 	_outline = outline.duplicate()
 	for index: int in _outline.size():
 		_outline[index] -= box.position
@@ -77,6 +98,8 @@ func hang(outline: PackedVector2Array) -> void:
 		layer.position = Vector2.ZERO
 		layer.size = box.size
 		layer.queue_redraw()
+	# The glow fills the button by its own anchors.
+	_glow.queue_redraw()
 
 
 ## True while the cloth is lit: the pointer or the focus is on it, and its light is not out.
@@ -94,9 +117,25 @@ func lit_picture() -> Texture2D:
 	return _lit_art
 
 
+## The glow round the cloth, for its page to set its light and for tests.
+func glow() -> RoomGlow:
+	return _glow
+
+
+## How much of the glow shows at each point of the outline, from 0 at a hand to 1. For
+## tests.
+func free_of_hands() -> PackedFloat32Array:
+	return _free
+
+
 ## The cloth's lettering, for tests.
 func lettering() -> Texture2D:
 	return _lettering
+
+
+## The cloth's lettering as the lit cloth shows it, for tests.
+func lit_lettering() -> Texture2D:
+	return _lit_lettering
 
 
 ## What draws the lettering, over the lit picture. For tests.
@@ -117,7 +156,7 @@ func picture_on_screen() -> Rect2:
 
 ## What the lit picture is drawn in: itself, or darkened while the cloth is held down.
 func picture_ink() -> Color:
-	return Color.WHITE.darkened(CommonsTheme.PRESS_DARKEN) if is_pressed() else Color.WHITE
+	return Color.WHITE.darkened(_press) if is_pressed() else Color.WHITE
 
 
 ## Puts the cloth's light out for good, as when its page is left.
@@ -157,6 +196,7 @@ func _set_shown(share: float) -> void:
 	_shown = share
 	_behind.queue_redraw()
 	_inked.queue_redraw()
+	_glow.queue_redraw()
 
 
 func _draw_lit() -> void:
@@ -166,9 +206,27 @@ func _draw_lit() -> void:
 	_behind.draw_texture_rect(_lit_art, box, false, Color(picture_ink(), _shown))
 
 
+## The lettering as painted, giving way to the lettering the lit cloth shows as the lit
+## picture comes in.
 func _draw_lettering() -> void:
 	var box: Rect2 = Rect2(Vector2.ZERO, _inked.size)
 	var ink: Vector2 = ink_now()
-	_inked.draw_texture_rect(_lettering, box, false, Color(ink.x, ink.x, ink.x))
-	if ink.y > 0.0:
-		_inked.draw_texture_rect(_lettering, box, false, Color(ink.x, ink.x, ink.x, ink.y))
+	if _shown < 1.0:
+		_inked.draw_texture_rect(_lettering, box, false, Color(1.0, 1.0, 1.0, 1.0 - _shown))
+	if _shown > 0.0:
+		_inked.draw_texture_rect(_lit_lettering, box, false, Color(ink.x, ink.x, ink.x, _shown))
+		_inked.draw_texture_rect(_lit_lettering, box, false, Color(ink.x, ink.x, ink.x, ink.y))
+
+
+## The cloth in its own shape, moved by offset, for its glow: whole where the cloth is
+## free and nothing at a hand that holds it.
+func _draw_shape(to: RID, offset: Vector2, strength: Color) -> void:
+	if _outline.is_empty():
+		return
+	var drawn: PackedVector2Array = _outline.duplicate()
+	var shows: PackedColorArray = []
+	shows.resize(drawn.size())
+	for index: int in drawn.size():
+		drawn[index] += offset * _far
+		shows[index] = Color(strength, strength.a * _free[index])
+	RenderingServer.canvas_item_add_polygon(to, drawn, shows)

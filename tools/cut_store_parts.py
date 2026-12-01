@@ -24,17 +24,8 @@ For each part:
 6. Scale to the size it is drawn at, and save.
 
 A thing that is part of a page's painting, as the title's cloth is, has its other states
-painted as edits of a crop of that painting (`paintings` in the data). Each is cut by the
-thing's outline on the painting, a little inside its ink and soft at its edge, to the box
-that holds the outline, so the game lays it over the painting where the thing is. An edit
-that came back a few pixels off its crop is moved by its `shift` first. Where an edit
-only letters or marks the thing (`ink_over` names the painting it edited), the cut keeps
-only what the edit darkened: the ink's own colour, and as much of it as it took to darken
-the painting that far, so the game lays the lettering over the thing in any of its states
-and the cloth under it still shows through. Only ink joined to a heavy stroke is kept, so a
-fold the edit happened to redraw darker is not lettering; and the ink can be drawn a
-little smaller about its middle (`scale`) and moved a few pixels on the thing (`move`), to
-stand clear of its edge and of what else is on it, and is cut to the thing again.
+and its lettering cut from edits of that painting (`paintings` in the data): see
+`tools/painted_states.py`.
 
 The output is deterministic: the same sheets always give byte-identical files.
 
@@ -46,7 +37,18 @@ import json
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageFilter
+
+from painted_states import (  # noqa: F401, the tests reach them here
+    inked,
+    joined,
+    moved,
+    outline_box,
+    painted_over,
+    painted_state,
+    shaded,
+    threaded,
+)
 
 DATA_PATH = Path(__file__).resolve().parent / "store_parts.json"
 # What a part's file is named after, unless the data says otherwise.
@@ -80,11 +82,6 @@ INK_RED, INK_BLUE = 12, 0.8
 SPILL_LEFT = 24
 # A pixel fainter than this is dropped.
 LEAST_ALPHA = 24
-# An edit redraws its whole crop a little: a pixel left this share of the painting's
-# lightness or more holds no ink, and one left this share or less is all ink.
-INK_NONE, INK_FULL = 0.86, 0.34
-# Ink this strong, and at least this many pixels through, is a heavy stroke.
-HEAVY, HEAVY_THROUGH = 153, 5
 
 Box = tuple[int, int, int, int]
 RGB = tuple[int, int, int]
@@ -236,104 +233,6 @@ def cut(sheets: list[Image.Image], spec: dict[str, Any]) -> list[Image.Image]:
     return sized
 
 
-def painted_state(edit: Image.Image, spec: dict[str, Any], shift: tuple[int, int]) -> Image.Image:
-    """A thing's other state, cut from an edit of a crop of its painting by its outline.
-
-    spec holds the crop's box on the painting, the thing's outline in the painting's
-    pixels, how far inside the outline the cut is whole (inset) and how soft its edge is
-    (feather). The result is the box that holds the outline, at the painting's own scale.
-    """
-    left, top, right, bottom = spec["crop"]
-    whole = edit.convert("RGB").resize((right - left, bottom - top), Image.Resampling.LANCZOS)
-    whole = ImageChops.offset(whole, *shift)
-    outline = [(x - left, y - top) for x, y in spec["outline"]]
-    mask = Image.new("L", whole.size, 0)
-    ImageDraw.Draw(mask).polygon(outline, fill=255)
-    mask = mask.filter(ImageFilter.MinFilter(2 * spec["inset"] + 1))
-    mask = mask.filter(ImageFilter.GaussianBlur(spec["feather"]))
-    made = whole.convert("RGBA")
-    made.putalpha(mask.point(lambda value: value if value >= LEAST_ALPHA else 0))
-    return made.crop(outline_box(outline))
-
-
-def inked(state: Image.Image, under: Image.Image) -> Image.Image:
-    """What a painted state darkened of the painting under it, as ink of its own.
-
-    Both are the same box of the painting. Where the state is darker, the result holds the
-    ink's colour and how much of it lies there, so that laid over the painting it gives the
-    state again; where it is not, nothing. The state's own edge is kept.
-    """
-    made = Image.new("RGBA", state.size, (0, 0, 0, 0))
-    out = made.load()
-    over = state.load()
-    base = under.convert("RGB").load()
-    for y in range(state.height):
-        for x in range(state.width):
-            red, green, blue, edge = over[x, y]
-            ground = base[x, y]
-            left = _light(red, green, blue) / max(_light(*ground), 1.0)
-            share = min(max((INK_NONE - left) / (INK_NONE - INK_FULL), 0.0), 1.0)
-            alpha = round(share * edge)
-            if alpha < LEAST_ALPHA:
-                continue
-            ink = (
-                min(max(round((seen - (1.0 - share) * was) / share), 0), 255)
-                for seen, was in zip((red, green, blue), ground, strict=True)
-            )
-            out[x, y] = (*ink, alpha)
-    return made
-
-
-def joined(ink: Image.Image) -> Image.Image:
-    """Ink with only what is joined to a heavy stroke kept.
-
-    A stroke's thin runs and dry edges stay, and marks that stand apart from every stroke go.
-    """
-    alpha = ink.getchannel("A")
-    any_ink = alpha.point(lambda value: 255 if value >= LEAST_ALPHA else 0)
-    kept = alpha.point(lambda value: 255 if value >= HEAVY else 0)
-    kept = kept.filter(ImageFilter.MinFilter(HEAVY_THROUGH))
-    # Grown through the ink a pixel at a time until it grows no more.
-    while True:
-        grown = ImageChops.darker(kept.filter(ImageFilter.MaxFilter(3)), any_ink)
-        if grown.tobytes() == kept.tobytes():
-            break
-        kept = grown
-    made = ink.copy()
-    made.putalpha(ImageChops.darker(alpha, kept))
-    return made
-
-
-def moved(
-    ink: Image.Image, by: tuple[int, int], edge: Image.Image, scale: float = 1.0
-) -> Image.Image:
-    """Ink scaled about its picture's middle, moved by some pixels and cut to its thing.
-
-    No more of it is left anywhere than edge, the thing's own cut, has.
-    """
-    made = Image.new("RGBA", ink.size, (0, 0, 0, 0))
-    if scale != 1.0:
-        size = (round(ink.width * scale), round(ink.height * scale))
-        # Scaled with its alpha multiplied in, so a clear pixel's colour never bleeds in.
-        ink = ink.convert("RGBa").resize(size, Image.Resampling.LANCZOS).convert("RGBA")
-        by = (by[0] + (made.width - size[0]) // 2, by[1] + (made.height - size[1]) // 2)
-    made.paste(ink, by)
-    made.putalpha(ImageChops.darker(made.getchannel("A"), edge))
-    return made
-
-
-def _light(red: float, green: float, blue: float) -> float:
-    """How light a colour is, from 0 to 255."""
-    return 0.299 * red + 0.587 * green + 0.114 * blue
-
-
-def outline_box(outline: list[tuple[float, float]]) -> Box:
-    """The box that holds an outline."""
-    across = [point[0] for point in outline]
-    down = [point[1] for point in outline]
-    return int(min(across)), int(min(down)), int(max(across)), int(max(down))
-
-
 def _sized(piece: Image.Image, scale: float) -> Image.Image:
     """A trimmed part at the size it is drawn, with CLEAR pixels round it."""
     size = (max(1, round(piece.width * scale)), max(1, round(piece.height * scale)))
@@ -373,16 +272,27 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
             with Image.open(sheets / source["file"]) as image:
                 shift = tuple(source.get("shift", (0, 0)))
                 state = painted_state(image, spec, shift)
-            if "ink_over" in source:
-                left, top = spec["crop"][:2]
-                box = outline_box([(x - left, y - top) for x, y in spec["outline"]])
-                place = (box[0] + left, box[1] + top, box[2] + left, box[3] + top)
+            left, top = spec["crop"][:2]
+            box = outline_box([(x - left, y - top) for x, y in spec["outline"]])
+            place = (box[0] + left, box[1] + top, box[2] + left, box[3] + top)
+            if "shade" in source:
+                with Image.open(root / source["shade"]["over"]) as painting:
+                    shade = source["shade"]
+                    lift = shade.get("light", 1.0)
+                    state = shaded(state, painting.crop(place), shade["share"], lift)
+            lifted = "ink_over" if "ink_over" in source else "paint_over"
+            if lifted in source:
                 edge = state.getchannel("A")
-                with Image.open(root / source["ink_over"]) as painting:
-                    state = joined(inked(state, painting.crop(place)))
+                lifter = inked if lifted == "ink_over" else painted_over
+                with Image.open(root / source[lifted]) as painting:
+                    state = joined(lifter(state, painting.crop(place)))
                 by = tuple(source.get("move", (0, 0)))
                 state = moved(state, by, edge, source.get("scale", 1.0))
             _save(state, root / target)
+            if "lit" in source:
+                with Image.open(root / source["lit"]["on"]) as cloth:
+                    through = threaded(state, cloth, source["lit"]["share"])
+                _save(through, root / source["lit"]["to"])
 
 
 def _save(image: Image.Image, path: Path) -> None:

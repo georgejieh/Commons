@@ -8,12 +8,9 @@ extends Control
 ## finished or skipped it (ADR 0026), the settings, the credits and Quit. Every way on but
 ## Quit is left down the road (RoomLeaving).
 ## While the family's file holds an entry, its card stands on the post's top, tucked
-## behind the first board (ADR 0022). Notices say what the player must know of their files
-## (ADR 0037): where the files of a session that did not close were copied, that a finished
-## run the profile could not record kept its save, and that the run save or the family's
-## history was restored from its backup or could not be loaded. A notice is nailed to the
-## post in the boards' place, its sheet under the sun and its choices boards under it, so
-## the name over it stays whole and the loudest thing on the page.
+## behind the first board (ADR 0022). A notice of the player's files (ADR 0037) is nailed
+## to the post in the boards' place, its sheet under the sun and its choices boards under
+## it, so the name over it stays whole and the loudest thing on the page.
 ## The page arrives in order and is whole in about a second and a half: the poster is laid
 ## down, the name is pressed letter by letter (TitleWord, the page's one moment), then the
 ## line under it, the cloth, and the boards from the top down, which only fade, the
@@ -77,7 +74,13 @@ func _make_cloth() -> ClothButton:
 	var glows: bool = PAGE.cloth_glows if light_override < 0 else light_override == 1
 	var lit: Texture2D = RoomKit.art(RoomParts.CLOTH_GLOW if glows else RoomParts.CLOTH_LIT)
 	var brushed: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS)
-	return ClothButton.new(tr("title.new_run"), lit, brushed, PAGE.cloth_lit_ink)
+	# The glow's weave is drawn through the lettering it lights; the rays have none.
+	var woven: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS_LIT) if glows else brushed
+	var ink: Vector2 = PAGE.cloth_lit_ink
+	var answer: Vector4 = Vector4(ink.x, ink.y, PAGE.cloth_press, PAGE.cloth_glow)
+	var made: ClothButton = ClothButton.new(tr("title.new_run"), lit, brushed, woven, answer)
+	made.glow().material = _light
+	return made
 
 
 ## The boards down the post, in order: Continue while a run is saved, the collection, the
@@ -228,12 +231,17 @@ func _stands_clear(middle: Vector3, line_ink: float, across: float, wide: float)
 	return true
 
 
-## The cloth where the painting has it.
+## The cloth where the painting has it, its glow out at each hand that holds it.
 func _hang_cloth() -> void:
 	var outline: PackedVector2Array = []
+	var free: PackedFloat32Array = []
 	for point: Vector2 in PAGE.cloth:
 		outline.append(_poster.on_screen(point))
-	_cloth.hang(outline)
+		var near: float = INF
+		for held: Vector2 in PAGE.cloth_held:
+			near = minf(near, point.distance_to(held))
+		free.append(smoothstep(PAGE.glow_hand.x, PAGE.glow_hand.y, near))
+	_cloth.hang(outline, free)
 
 
 ## The family's file's card, while the file holds an entry: behind the boards, whose first

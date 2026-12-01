@@ -69,6 +69,11 @@ const CLOTH_GLOW: String = "cloth_glow"
 ## "New Run" lettered on the title's cloth by brush: ink alone, laid over the cloth in
 ## any of its states.
 const CLOTH_WORDS: String = "cloth_words"
+## The same lettering with the lit cloth's weave drawn through its ink.
+const CLOTH_WORDS_LIT: String = "cloth_words_lit"
+## The game's name brushed on the title's banner in gold: paint alone, laid over the
+## banner in the painting.
+const NAME: String = "name"
 ## The household's file card, chopped in red, for the title's signpost.
 const FILE_CARD: String = "file_card"
 
