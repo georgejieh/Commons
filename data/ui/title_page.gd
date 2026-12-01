@@ -86,9 +86,11 @@ extends Resource
 @export var line_size: int = 30
 ## Between the line the name's feet stand on and the ink of the line under it: clear of
 ## the paint that runs from the name at later stages.
-@export var line_gap: float = 20.0
-## The least clear cloth under the banner's lettering, over its gold band.
-@export var banner_clear: float = 12.0
+@export var line_gap: float = 17.0
+## The least clear cloth under the banner's lettering, over its gold band. At the last
+## stage the band's frayed edge stands a few pixels over the curve this is measured
+## from, so at the largest text the line is as near the name as the band.
+@export var banner_clear: float = 15.0
 ## The line's ink: the poster's paper, laid thin enough for the cloth's grain to show.
 @export var line_ink: Color = Color(0.94, 0.89, 0.78, 0.92)
 ## The line's edge and its shadow: the red of the banner's own folds in shadow. The ink

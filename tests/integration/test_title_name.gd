@@ -91,7 +91,7 @@ func test_the_name_lies_on_the_banner_and_the_line_hangs_under_it() -> void:
 				)
 				assert_float(gap).override_failure_message(said).is_equal_approx(PAGE.line_gap, 0.5)
 				assert_float(clear).override_failure_message(said).is_greater_equal(
-					PAGE.banner_clear
+					maxf(PAGE.banner_clear, OVER_BAND)
 				)
 
 
