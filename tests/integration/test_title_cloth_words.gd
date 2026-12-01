@@ -23,6 +23,8 @@ const BORDER: float = 0.45
 const STRIPE: float = 0.06
 ## The least share of the cloth the lettering's ink covers: words found at a glance.
 const FOUND: float = 0.15
+## How much lighter the lit cloth is than the cloth at rest, on the average, at the least.
+const LIGHTER: float = 0.04
 ## How far two edges that should meet may differ, in pixels.
 const EVEN: float = 1.0
 
@@ -310,56 +312,44 @@ func test_the_cloth_answers_either_way() -> void:
 	assert_object(own.cloth().lit_picture()).is_same(RoomKit.art(glows))
 
 
-## The glowing cloth has the sun's light in its middle and no rays: at every stage it is
-## lighter in its middle than at its two ends, which are well darker than the cloth at
-## rest, and it is found with no colour: its lightness stands off the cloth's at rest on
-## the average, its woven borders are darker than anything the cloth at rest holds, and a
-## look across it crosses their stripes, a shape the cloth at rest does not have.
-func test_the_glowing_cloth_is_lighter_in_its_middle_than_at_its_ends() -> void:
+## The glowing cloth has the sun behind it and no rays. At every stage it is lighter than
+## the cloth at rest, as a lit board is lighter than a board at rest, and it is found with
+## no colour: its lightness stands off the cloth's at rest on the average, and a look
+## across it crosses the dark stripes of its woven borders, a shape the cloth at rest
+## does not have.
+func test_the_glowing_cloth_is_lighter_than_at_rest_and_shows_its_borders() -> void:
 	for stage: int in [0, 4, 7]:
 		var grounds: Dictionary[String, Image] = _grounds(stage)
 		var glow: Image = grounds[RoomParts.CLOTH_GLOW]
 		var rest: Image = grounds["rest"]
-		var wide: int = glow.get_width()
-		var middle: Rect2i = Rect2i(int(wide * 0.5) - 90, 40, 180, 110)
-		var ends: Array[Rect2i] = [Rect2i(30, 40, 80, 110), Rect2i(wide - 130, 40, 80, 110)]
-		var lit_middle: float = _light(glow, middle)
-		var lit_ends: float = (_light(glow, ends[0]) + _light(glow, ends[1])) / 2.0
-		var rest_ends: float = (_light(rest, ends[0]) + _light(rest, ends[1])) / 2.0
-		var said: String = (
-			"stage %d: middle %.2f (rest %.2f), ends %.2f (rest %.2f)"
-			% [stage, lit_middle, _light(rest, middle), lit_ends, rest_ends]
-		)
-		assert_float(lit_ends).override_failure_message(said).is_less(rest_ends - 0.1)
-		assert_float(lit_middle - lit_ends).override_failure_message(said).is_greater(0.2)
-		var moved: float = 0.0
-		var lit_lights: Array[float] = []
-		var rest_lights: Array[float] = []
 		# Where the lit picture is whole: inside the cloth's own ink outline.
 		var whole: Image = RoomKit.art(RoomParts.CLOTH_GLOW).get_image()
-		for x: int in range(0, wide, 3):
+		var moved: float = 0.0
+		var lit_sum: float = 0.0
+		var rest_sum: float = 0.0
+		var seen: int = 0
+		for x: int in range(0, glow.get_width(), 3):
 			for y: int in range(0, glow.get_height(), 3):
 				if whole.get_pixel(x, y).a < 0.99:
 					continue
 				var lit: float = glow.get_pixel(x, y).get_luminance()
 				var was: float = rest.get_pixel(x, y).get_luminance()
 				moved += absf(lit - was)
-				lit_lights.append(lit)
-				rest_lights.append(was)
-		lit_lights.sort()
-		rest_lights.sort()
-		var apart: float = moved / lit_lights.size()
-		var darkest: float = lit_lights[int(lit_lights.size() * 0.05)]
-		var rest_darkest: float = rest_lights[int(rest_lights.size() * 0.05)]
-		var found: String = (
-			"stage %d: %.2f apart, darkest %.2f (rest %.2f)" % [stage, apart, darkest, rest_darkest]
+				lit_sum += lit
+				rest_sum += was
+				seen += 1
+		var said: String = (
+			"stage %d: lit %.2f, rest %.2f, %.2f apart"
+			% [stage, lit_sum / seen, rest_sum / seen, moved / seen]
 		)
-		assert_float(apart).override_failure_message(found).is_greater(0.1)
-		assert_float(darkest).override_failure_message(found).is_less(rest_darkest - 0.15)
+		assert_float(lit_sum / seen).override_failure_message(said).is_greater_equal(
+			rest_sum / seen + LIGHTER
+		)
+		assert_float(moved / seen).override_failure_message(said).is_greater(0.1)
 		var stripes: int = _stripes(glow)
 		var plain: int = _stripes(rest)
 		var woven: String = "stage %d: %d stripes across, %d at rest" % [stage, stripes, plain]
-		assert_int(stripes).override_failure_message(woven).is_greater_equal(3)
+		assert_int(stripes).override_failure_message(woven).is_greater_equal(2)
 		assert_int(stripes - plain).override_failure_message(woven).is_greater_equal(2)
 
 

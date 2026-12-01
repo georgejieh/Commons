@@ -93,10 +93,10 @@ extends Resource
 ## set into the cloth (ClothType).
 @export var cloth_lettered: bool = true
 ## While the cloth is lit, how its lettering's ink is drawn: the share of its own
-## lightness it is darkened to, and how much of a second coat of it is laid. The lit
-## cloth is darker at its ends and busy with its weave; at the last stage plain ink stood
-## off it by little over 3 to 1.
-@export var cloth_lit_ink: Vector2 = Vector2(0.6, 0.85)
+## lightness it is darkened to, and how much of a second coat of it is laid. As little as
+## holds the words on the darker of the two lit pictures, the rays, at every stage, so
+## the brush's dry patches still show.
+@export var cloth_lit_ink: Vector2 = Vector2(0.75, 0.5)
 ## Where hands hold the cloth: the fist at each upper corner, and the hand on its foot.
 ## The lettering keeps clear of them.
 @export
