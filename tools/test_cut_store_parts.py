@@ -251,6 +251,41 @@ def test_inked_keeps_only_what_an_edit_darkened() -> None:
     assert ink.tobytes() == cutter.inked(state, under).tobytes()
 
 
+def test_only_ink_joined_to_a_heavy_stroke_is_kept() -> None:
+    ink = Image.new("RGBA", (40, 30), (0, 0, 0, 0))
+    ink.paste((40, 25, 18, 255), (5, 5, 20, 15))  # a heavy stroke
+    ink.paste((40, 25, 18, 90), (11, 15, 13, 27))  # a thin run down from it
+    ink.paste((40, 25, 18, 120), (28, 4, 38, 6))  # a faint line apart from it: a fold
+    ink.paste((40, 25, 18, 255), (30, 20, 33, 23))  # a strong speck, too small to be a stroke
+    kept = cutter.joined(ink)
+    assert kept.getpixel((10, 10))[3] == 255
+    assert kept.getpixel((12, 25))[3] == 90
+    assert kept.getpixel((33, 5))[3] == 0
+    assert kept.getpixel((31, 21))[3] == 0
+    assert kept.tobytes() == cutter.joined(ink).tobytes()
+
+
+def test_moved_ink_is_cut_to_its_thing_again() -> None:
+    ink = Image.new("RGBA", (20, 20), (0, 0, 0, 0))
+    ink.paste((40, 25, 18, 255), (4, 12, 16, 20))
+    edge = Image.new("L", (20, 20), 0)
+    edge.paste(255, (2, 2, 18, 18))
+    up = cutter.moved(ink, (0, -6), edge)
+    assert up.getpixel((10, 8)) == (40, 25, 18, 255)
+    assert up.getpixel((10, 15))[3] == 0
+    # Moved the other way it would leave its thing, and is cut where the thing ends.
+    down = cutter.moved(ink, (0, 4), edge)
+    assert down.getpixel((10, 17))[3] == 255
+    assert down.getpixel((10, 19))[3] == 0
+    whole = Image.new("L", (20, 20), 255)
+    assert cutter.moved(ink, (0, 0), whole).tobytes() == ink.tobytes()
+    # Drawn at half its size about the picture's middle: a stroke at the foot comes in.
+    small = cutter.moved(ink, (0, 0), whole, 0.5)
+    assert small.getpixel((10, 13))[3] > 200
+    assert small.getpixel((10, 18))[3] == 0
+    assert small.getpixel((5, 13))[3] == 0
+
+
 def test_lettering_is_cut_as_ink_over_the_painting_it_edited(tmp_path: Path) -> None:
     sheets = tmp_path / "sheets"
     sheets.mkdir()

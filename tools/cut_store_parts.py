@@ -31,7 +31,10 @@ that came back a few pixels off its crop is moved by its `shift` first. Where an
 only letters or marks the thing (`ink_over` names the painting it edited), the cut keeps
 only what the edit darkened: the ink's own colour, and as much of it as it took to darken
 the painting that far, so the game lays the lettering over the thing in any of its states
-and the cloth under it still shows through.
+and the cloth under it still shows through. Only ink joined to a heavy stroke is kept, so a
+fold the edit happened to redraw darker is not lettering; and the ink can be drawn a
+little smaller about its middle (`scale`) and moved a few pixels on the thing (`move`), to
+stand clear of its edge and of what else is on it, and is cut to the thing again.
 
 The output is deterministic: the same sheets always give byte-identical files.
 
@@ -80,6 +83,8 @@ LEAST_ALPHA = 24
 # An edit redraws its whole crop a little: a pixel left this share of the painting's
 # lightness or more holds no ink, and one left this share or less is all ink.
 INK_NONE, INK_FULL = 0.86, 0.34
+# Ink this strong, and at least this many pixels through, is a heavy stroke.
+HEAVY, HEAVY_THROUGH = 153, 5
 
 Box = tuple[int, int, int, int]
 RGB = tuple[int, int, int]
@@ -279,6 +284,44 @@ def inked(state: Image.Image, under: Image.Image) -> Image.Image:
     return made
 
 
+def joined(ink: Image.Image) -> Image.Image:
+    """Ink with only what is joined to a heavy stroke kept.
+
+    A stroke's thin runs and dry edges stay, and marks that stand apart from every stroke go.
+    """
+    alpha = ink.getchannel("A")
+    any_ink = alpha.point(lambda value: 255 if value >= LEAST_ALPHA else 0)
+    kept = alpha.point(lambda value: 255 if value >= HEAVY else 0)
+    kept = kept.filter(ImageFilter.MinFilter(HEAVY_THROUGH))
+    # Grown through the ink a pixel at a time until it grows no more.
+    while True:
+        grown = ImageChops.darker(kept.filter(ImageFilter.MaxFilter(3)), any_ink)
+        if grown.tobytes() == kept.tobytes():
+            break
+        kept = grown
+    made = ink.copy()
+    made.putalpha(ImageChops.darker(alpha, kept))
+    return made
+
+
+def moved(
+    ink: Image.Image, by: tuple[int, int], edge: Image.Image, scale: float = 1.0
+) -> Image.Image:
+    """Ink scaled about its picture's middle, moved by some pixels and cut to its thing.
+
+    No more of it is left anywhere than edge, the thing's own cut, has.
+    """
+    made = Image.new("RGBA", ink.size, (0, 0, 0, 0))
+    if scale != 1.0:
+        size = (round(ink.width * scale), round(ink.height * scale))
+        # Scaled with its alpha multiplied in, so a clear pixel's colour never bleeds in.
+        ink = ink.convert("RGBa").resize(size, Image.Resampling.LANCZOS).convert("RGBA")
+        by = (by[0] + (made.width - size[0]) // 2, by[1] + (made.height - size[1]) // 2)
+    made.paste(ink, by)
+    made.putalpha(ImageChops.darker(made.getchannel("A"), edge))
+    return made
+
+
 def _light(red: float, green: float, blue: float) -> float:
     """How light a colour is, from 0 to 255."""
     return 0.299 * red + 0.587 * green + 0.114 * blue
@@ -334,8 +377,11 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
                 left, top = spec["crop"][:2]
                 box = outline_box([(x - left, y - top) for x, y in spec["outline"]])
                 place = (box[0] + left, box[1] + top, box[2] + left, box[3] + top)
+                edge = state.getchannel("A")
                 with Image.open(root / source["ink_over"]) as painting:
-                    state = inked(state, painting.crop(place))
+                    state = joined(inked(state, painting.crop(place)))
+                by = tuple(source.get("move", (0, 0)))
+                state = moved(state, by, edge, source.get("scale", 1.0))
             _save(state, root / target)
 
 

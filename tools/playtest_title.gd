@@ -3,8 +3,8 @@ extends WalkBase
 ## title a saved run is continued from, so its post holds every board: as it opens, with
 ## the cloth lit, the focus on each board, the pointer over the cloth and a board, each held down,
 ## the page being left down the road with its clock held at three points, the title again
-## at each window, text size and corruption stage, and last the cloth with its words made
-## each way and each of its lit pictures, for the owner to choose between. The walk's text
+## at each window, text size and corruption stage, and last the cloth at rest and under
+## each of its lit pictures, for the owner to choose between. The walk's text
 ## size, window and stage are put back after. Development only; tools/ never ships.
 
 ## The corruption stages the title is photographed at: each of its three paintings.
@@ -15,9 +15,7 @@ const WINDOWS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
 const HELD: Array[float] = [0.35, 0.7, 0.95]
 ## Away from every control, where the pointer rests between frames.
 const AWAY: Vector2 = Vector2(4.0, 4.0)
-## The two ways the cloth's words are made, and its two lit pictures, as the title's
-## overrides number them.
-const WORDS: PackedStringArray = ["typed", "lettered"]
+## The cloth's two lit pictures, as the title's override numbers them.
 const LIGHTS: PackedStringArray = ["rays", "glow"]
 
 var _shown: bool = false
@@ -104,25 +102,21 @@ func _sized() -> void:
 	await _frames(30)
 
 
-## The cloth with its words made each way: at rest and under each lit picture at the first
-## and the last stage, and at rest and lit in the smaller window. Then the page's own again.
+## The cloth at rest and under each of its lit pictures at the first and the last stage,
+## and at rest and lit in the smaller window. Then the page's own again.
 func _cloth_pairs() -> void:
 	var was_window: Vector2i = tree.root.size
 	var was_stage: int = ArtStages.stage_override
-	for words: int in WORDS.size():
-		TitleScreen.words_override = words
-		for stage: int in [STAGES[0], STAGES[-1]]:
-			ArtStages.stage_override = stage
-			var named: String = "title_cloth_%s_%%s_stage_%d" % [WORDS[words], stage]
-			await _cloth_frame(0, false, named % "rest")
-			for light: int in LIGHTS.size():
-				await _cloth_frame(light, true, named % LIGHTS[light])
-		ArtStages.stage_override = STAGES[0]
-		tree.root.size = WINDOWS[-1]
-		await _cloth_frame(-1, false, "title_cloth_%s_rest_1280x800" % WORDS[words])
-		await _cloth_frame(-1, true, "title_cloth_%s_lit_1280x800" % WORDS[words])
-		tree.root.size = was_window
-	TitleScreen.words_override = -1
+	for stage: int in [STAGES[0], STAGES[-1]]:
+		ArtStages.stage_override = stage
+		await _cloth_frame(0, false, "title_cloth_rest_stage_%d" % stage)
+		for light: int in LIGHTS.size():
+			await _cloth_frame(light, true, "title_cloth_%s_stage_%d" % [LIGHTS[light], stage])
+	ArtStages.stage_override = STAGES[0]
+	tree.root.size = WINDOWS[-1]
+	await _cloth_frame(-1, false, "title_cloth_rest_1280x800")
+	await _cloth_frame(-1, true, "title_cloth_lit_1280x800")
+	tree.root.size = was_window
 	TitleScreen.light_override = -1
 	ArtStages.stage_override = was_stage
 	app.call("show_screen", ScreenId.TITLE, true)
