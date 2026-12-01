@@ -26,7 +26,9 @@ The lit cloth shows its lit picture: the sun shines through it, a pale disc behi
 
 **Leaving.** Every way on but Quit is left down the road: the page is pushed toward where the road runs out of sight and the light fills the screen, by `RoomLeaving` as the store has it, with the same exceptions for reduced motion and "No flashes". Nothing on the page is lit while it is left.
 
-**Arriving.** As before, in about a second and a half: the poster is laid down, the name is pressed letter by letter, and the line, the cloth and the boards from the top down only fade.
+**Arriving.** As before, in about a second and a half: the poster is laid down, the name is pressed letter by letter, and the line, the cloth and the boards from the top down only fade, the file's card with the first board.
+
+**The family's file.** [ADR 0022](0022-the-file-and-unofficial-builds.md) puts the file's mark on the title. It was a chop drawn in code, red on manila, and its words were the chop's own: at the last stage they stood at 2.0 to 1 on their card, which nobody can read. It is now a part, as the boards are (`FileStamp`, `RoomParts.FILE_CARD`): a painted manila file card with a red seal of a wheat ear, painted again for stage 6 with its stains, mould and a blighted ear. The file's name and its count are typed on it in ink, in the typewriter face the ledgers use, on a calm the cut keeps under both lines at both stages; a test measures ink against that ground at every stage. The seal says it is official and holds no words. The card stands on the post's top with its foot tucked behind the first board, which is what holds it; a nail painted at its top was cut out, since nothing is behind the card's top to nail it to. Its words are the boards' size and grow with the text size only while the card's top stays under the sun's disc, later the eye (`TitlePage.sun_foot`): at the larger text sizes its words are set a little under what they ask, which ADR 0034 allows a fitted text.
 
 ## Options not taken
 
@@ -39,5 +41,5 @@ The lit cloth shows its lit picture: the sun shines through it, a pale disc behi
 - The eyebrow over the name ("A Fight the Landlord roguelike") is not on the page: the banner holds the name and one line, and the line under the name says the same thing. The string stays in the table.
 - The title has its own painting at stages 0, 4 and 7 (`art/backdrops/title_poster.png`). The art library names it by its file, so it is loaded only while the title shows and the table's texture memory is as it was. The pages that open and close a run keep the older poster behind their sheets until they are rebuilt.
 - `tools/cut_store_parts.py` takes its data file, so one tool cuts both pages.
-- The family's file stamp (ADR 0022) leaves the top right corner, where the sun is and later the eye. It stands at the right edge under the sun, over the rays and above the first board (`FileStamp.stand`).
+- The family's file's mark (ADR 0022) leaves the top right corner, where the sun is and later the eye, and is a card on the post's top (above).
 - `tools/cut_store_parts.py` also cuts a painted state of a thing that is part of a painting, by its outline, and moves an edit that came back a few pixels off its crop (`shift`). The title's three lit cloths and two cards are in the title's two atlases.

@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## What the family's file leaves on screen (ADR 0022): the title's stamp, only
-## with an entry and clear of every button and the title; the file's page in the
-## history, oldest first, absent with no entry; villagers' lines about the work team's
+## What the family's file leaves on screen (ADR 0022): the title's card, only
+## with an entry, read at every stage and clear of every button and the title; the file's
+## page in the history, oldest first, absent with no entry; villagers' lines about the work team's
 ## visit, only in a run that began with an entry; and the stage past the last, reached
 ## only with an entry at the last stage, where the screens read as successes and the
 ## small ledger keeps the true figures at the table and in both shops, all of it inside
@@ -9,6 +9,7 @@ extends GdUnitTestSuite
 
 const SEED: int = 7217
 const FAMINE: int = 83
+const PAGE: TitlePage = TitlePoster.PAGE
 const VISIT: WorkTeamTalk = preload("res://data/ui/work_team_talk.tres")
 ## Lines a seat is asked for in the villagers' test: enough that a 4% chance shows.
 const SAID: int = 600
@@ -29,6 +30,8 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 	ArtStages.stage_override = -1
 	ArtStages.latch_value(0.0)
+	Settings.set_value(TextSize.SETTING, 0)
+	Settings.set_value("reduced_motion", false)
 
 
 func _loop() -> RunLoop:
@@ -58,7 +61,7 @@ func _file(count: int, corruption: float = 0.0) -> Array[FileEntry]:
 	return data.file
 
 
-func test_the_stamp_shows_only_with_an_entry_clear_of_the_buttons() -> void:
+func test_the_card_shows_only_with_an_entry_clear_of_the_buttons() -> void:
 	var title: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
 	await await_idle_frame()
 	assert_object(title.stamp()).is_null()
@@ -70,19 +73,102 @@ func test_the_stamp_shows_only_with_an_entry_clear_of_the_buttons() -> void:
 		await await_idle_frame()
 		var stamp: FileStamp = title.stamp()
 		assert_object(stamp).is_not_null()
-		assert_array(Array(stamp.words())).contains(["2 ENTRIES"])
-		var area: Rect2 = stamp.get_global_rect()
+		assert_array(Array(stamp.words())).contains_exactly([tr("file.stamp.name"), "2 entries"])
+		var area: Rect2 = _box(stamp.corners_on_screen())
 		var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 		assert_bool(screen.encloses(area)).is_true()
 		assert_int(stamp.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+		var first: SignBoard = title.boards()[0]
 		for node: Node in title.find_children("*", "Control", true, false):
 			var control: Control = node as Control
 			var titled: bool = control is TitleWord
 			if not control.is_visible_in_tree() or not (control is Button or titled):
 				continue
 			var where: String = "%s covers %s" % [screen_size, control.get_path()]
+			if control == first:
+				# Its foot is tucked behind the first board, which is drawn over it.
+				assert_int(stamp.get_index()).is_less(first.get_index())
+				var hidden: float = area.end.y - first.get_global_rect().position.y
+				var tuck: float = (PAGE.card_tuck - PAGE.plank_drop) * title.poster().zoom()
+				assert_float(hidden).override_failure_message(where).is_between(0.0, tuck + 1.0)
+				continue
 			var clear: bool = not area.intersects(control.get_global_rect())
 			assert_bool(clear).override_failure_message(where).is_true()
+
+
+## The card's words are typed in ink on a calm the card keeps at every stage, so they are
+## read at every stage: ink stands off all but a speck of the ground under each line.
+func test_the_cards_words_are_read_at_every_stage() -> void:
+	_file(2)
+	for stage: int in [0, 6, 9]:
+		ArtStages.stage_override = stage
+		var title: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
+		await await_idle_frame()
+		await await_idle_frame()
+		var stamp: FileStamp = title.stamp()
+		var art: Image = RoomKit.art(RoomParts.FILE_CARD).get_image()
+		var drawn: Vector2 = Vector2(art.get_size()) / stamp.size
+		for line: Rect2 in stamp.lines_on_card():
+			var dim: int = 0
+			var seen: int = 0
+			for x: int in range(int(line.position.x * drawn.x), int(line.end.x * drawn.x)):
+				for y: int in range(int(line.position.y * drawn.y), int(line.end.y * drawn.y)):
+					seen += 1
+					if Contrast.ratio(ScreenKit.INK, art.get_pixel(x, y)) < Contrast.READS:
+						dim += 1
+			var said: String = "stage %d: %d of %d under a line too dark" % [stage, dim, seen]
+			assert_int(seen).is_greater(1000)
+			assert_float(float(dim) / seen).override_failure_message(said).is_less(0.002)
+	ArtStages.stage_override = -1
+
+
+## The card stands under the sun at every text size and both windows, its words never
+## under Standard and as large as the text size asks where there is room, and both lines
+## on the card: the name across it and the count clear of its seal.
+func test_the_card_stands_under_the_sun_at_every_size() -> void:
+	# The page is measured at rest, not while its poster settles.
+	Settings.set_value("reduced_motion", true)
+	_file(2)
+	var grew: bool = false
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			var title: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
+			await await_idle_frame()
+			await await_idle_frame()
+			var stamp: FileStamp = title.stamp()
+			var area: Rect2 = _box(stamp.corners_on_screen())
+			var ceiling: float = title.poster().on_screen(Vector2(0.0, PAGE.sun_foot)).y
+			var where: String = (
+				"text size %d at %s: top %.1f, sun %.1f, %d px"
+				% [level, screen_size, area.position.y, ceiling, stamp.words_px()]
+			)
+			assert_float(area.position.y).override_failure_message(where).is_greater_equal(
+				ceiling - 0.5
+			)
+			assert_int(stamp.words_px()).override_failure_message(where).is_between(
+				PAGE.card_size, TextSize.px(PAGE.card_size)
+			)
+			grew = grew or stamp.words_px() > PAGE.card_size
+			var card: Rect2 = Rect2(Vector2.ZERO, stamp.size)
+			var lines: Array[Rect2] = stamp.lines_on_card()
+			for line: Rect2 in lines:
+				assert_bool(card.encloses(line)).override_failure_message(where).is_true()
+			assert_float(lines[0].end.y).override_failure_message(where).is_less_equal(
+				lines[1].position.y
+			)
+			var seal: float = PAGE.card_count.end.x * stamp.size.x
+			assert_float(lines[1].end.x).override_failure_message(where).is_less_equal(seal + 0.5)
+	assert_bool(grew).is_true()
+
+
+## The box that holds a card's corners.
+func _box(corners: PackedVector2Array) -> Rect2:
+	var box: Rect2 = Rect2(corners[0], Vector2.ZERO)
+	for corner: Vector2 in corners:
+		box = box.expand(corner)
+	return box
 
 
 func test_the_history_lists_the_file_oldest_first_and_only_with_an_entry() -> void:

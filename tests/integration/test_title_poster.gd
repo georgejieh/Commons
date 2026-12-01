@@ -282,12 +282,14 @@ func test_the_boards_hang_on_the_post_with_their_words_in_clear_wood() -> void:
 func test_the_painting_and_the_boards_are_the_stages() -> void:
 	var paintings: Dictionary[int, String] = {}
 	var planks: Dictionary[int, String] = {}
+	var cards: Dictionary[int, String] = {}
 	var hung: Dictionary[int, Rect2] = {}
 	for stage: int in [0, 3, 4, 6, 7, 9]:
 		ArtStages.stage_override = stage
 		var title: TitleScreen = await _show()
 		paintings[stage] = title.poster().art.resource_path
 		planks[stage] = RoomKit.art(RoomParts.PLANKS[0]).resource_path
+		cards[stage] = RoomKit.art(RoomParts.FILE_CARD).resource_path
 		hung[stage] = title.word().get_global_rect()
 		assert_vector(title.poster().art.get_size()).is_equal(Vector2(1672, 941))
 	assert_str(paintings[0]).is_equal("res://art/backdrops/stages/title_poster_s0.png")
@@ -300,6 +302,10 @@ func test_the_painting_and_the_boards_are_the_stages() -> void:
 	assert_str(planks[4]).is_equal(planks[0])
 	assert_str(planks[6]).is_equal("res://data/ui/atlas/title/ui_title_plank_1.tres")
 	assert_str(planks[9]).is_equal(planks[6])
+	assert_str(cards[0]).is_equal("res://data/ui/atlas/title/ui_title_file_card_s0.tres")
+	assert_str(cards[4]).is_equal(cards[0])
+	assert_str(cards[6]).is_equal("res://data/ui/atlas/title/ui_title_file_card.tres")
+	assert_str(cards[9]).is_equal(cards[6])
 	assert_bool(hung[9] == hung[0]).is_true()
 
 

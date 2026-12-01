@@ -57,9 +57,6 @@ extends Resource
 @export var cloth_lean: float = 2.3
 ## The signpost: the middle of its flat top.
 @export var post_top: Vector2 = Vector2(1269.0, 430.0)
-## The middle of the family's file stamp: at the right edge under the sun, over its rays
-## and above the first board, so it lies on neither the sun nor, later, the eye.
-@export var stamp_middle: Vector2 = Vector2(1550.0, 348.0)
 ## Where the road runs out of sight toward the village: the way out of the page.
 @export var way_out: Vector2 = Vector2(1118.0, 792.0)
 ## The faces nearest the page's controls, which no control may lie on: the young man with
@@ -114,6 +111,24 @@ extends Resource
 @export var plank_inset: Vector2 = Vector2(18.0, 36.0)
 ## The least clear screen right of the boards' points.
 @export var plank_margin: float = 32.0
+
+@export_group("File card")
+## The household's file card stands on the post's top, its foot tucked behind the first
+## board: how far under the post's top its foot is, and how far left of the post's middle
+## its left edge, in the painting's pixels.
+@export var card_tuck: float = 22.0
+@export var card_left: float = 34.0
+## How far the card leans, in degrees: its right end is the higher.
+@export var card_lean: float = 3.0
+## The card's words at Standard: the boards' own size, typed.
+@export var card_size: int = 24
+## Where the card's two lines stand on its art, as shares of it: the file's name across
+## the card over its seal, and the count beside the seal.
+@export var card_name: Rect2 = Rect2(0.07, 0.15, 0.86, 0.3)
+@export var card_count: Rect2 = Rect2(0.07, 0.5, 0.62, 0.3)
+## The painting's row just under the sun's disc, and later the eye: what stands at the
+## post's top keeps under it. A larger text size grows the card only as far as that.
+@export var sun_foot: float = 306.0
 
 @export_group("Answers")
 ## How far a board turns on its nails toward the hand, in degrees: its point lifts, and

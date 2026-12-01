@@ -7,15 +7,15 @@ extends Control
 ## saved, the collection, the village's history, the arrival again once the profile has
 ## finished or skipped it (ADR 0026), the settings, the credits and Quit. Every way on but
 ## Quit is left down the road (RoomLeaving).
-## While the family's file holds an entry, its stamp stands at the right edge under the
-## sun (ADR 0022). Notices over the page say what the player must know of their files
+## While the family's file holds an entry, its card stands on the post's top, tucked
+## behind the first board (ADR 0022). Notices say what the player must know of their files
 ## (ADR 0037): where the files of a session that did not close were copied, that a finished
 ## run the profile could not record kept its save, and that the run save or the family's
 ## history was restored from its backup or could not be loaded.
 ## The page arrives in order and is whole in about a second and a half: the poster is laid
 ## down, the name is pressed letter by letter (TitleWord, the page's one moment), then the
-## line under it, the cloth, and the boards from the top down, which only fade. Every
-## control takes a press from the first frame.
+## line under it, the cloth, and the boards from the top down, which only fade, the
+## file's card with the first of them. Every control takes a press from the first frame.
 
 ## Where things are on the poster, and how the page is lettered.
 const PAGE: TitlePage = TitlePoster.PAGE
@@ -56,6 +56,7 @@ func open(app: App) -> void:
 	for piece: Control in [_word, _line, _cloth] as Array[Control]:
 		_poster.add_child(piece)
 	_nail_boards()
+	_file_card()
 	_poster.resized.connect(_place)
 	_place()
 	_arrive()
@@ -153,13 +154,13 @@ func _nail(hung: Array[SignBoard], top: float) -> void:
 		board.set_column(column)
 
 
-## The family's file's stamp, under the sun and inside the screen's right margin.
+## The family's file's card on the post's top, its foot tucked behind the first board and
+## its top under the sun.
 func _stand_stamp() -> void:
 	if _stamp == null:
 		return
-	var middle: Vector2 = _poster.on_screen(PAGE.stamp_middle)
-	middle.x = minf(middle.x, size.x - FileStamp.MARGIN - FileStamp.SIDE / 2.0)
-	_stamp.stand(middle)
+	var foot: Vector2 = PAGE.post_top + Vector2(-PAGE.card_left, PAGE.card_tuck)
+	_stamp.stand(_poster.on_screen(foot).round(), _poster.on_screen(Vector2(0.0, PAGE.sun_foot)).y)
 
 
 ## The name and the line under it, one over the other a little over the middle of the
@@ -219,14 +220,19 @@ func _hang_cloth() -> void:
 	_cloth.hang(outline, _poster.on_screen(PAGE.cloth_middle), PAGE.cloth_lean)
 
 
-## The family's file's stamp while it holds an entry, and the notices the app holds for
-## the player, each said once and taken from the app as it is.
-func _notices() -> void:
+## The family's file's card, while the file holds an entry: behind the boards, whose first
+## holds its foot.
+func _file_card() -> void:
 	var filed: int = ProfileFile.entries(Saves.profile_service()).size()
 	if filed > 0:
 		_stamp = FileStamp.new(filed)
-		add_child(_stamp)
-		_stand_stamp()
+		_poster.add_child(_stamp)
+		_poster.move_child(_stamp, 0)
+
+
+## The notices the app holds for the player, each said once and taken from the app as it
+## is.
+func _notices() -> void:
 	var waiting: Array[SessionNotice] = []
 	if not _app.kept_crash.is_empty():
 		waiting.append(SessionNotice.kept(_app.kept_crash))
@@ -278,7 +284,7 @@ func replay_button() -> Button:
 	return _poster.find_child(REPLAY, false, false) as Button
 
 
-## The family's file's stamp, or null while the file is empty. For tests.
+## The family's file's card, or null while the file is empty. For tests.
 func stamp() -> FileStamp:
 	return _stamp
 
@@ -326,6 +332,9 @@ func _arrive() -> void:
 		at += presets.title_stagger
 		UiMotion.enter_at(piece, at, true)
 	at += presets.title_stagger
+	if _stamp != null:
+		# The card comes with the board that holds it.
+		UiMotion.enter_at(_stamp, at, true)
 	for board: SignBoard in _boards:
 		UiMotion.enter_at(board, at, true)
 		at += presets.title_board_stagger
