@@ -2,7 +2,8 @@ extends WalkBase
 ## The playtest's frames of the title as its poster (ADR 0044), taken once a run from the
 ## title a saved run is continued from, so its post holds every board: as it opens, with
 ## the cloth lit, the focus on each board, the pointer over the cloth and a board, each held down,
-## the page being left down the road with its clock held at three points, the title again
+## the page being left down the road with its clock held at three points, the name being
+## pressed at three points, the cloth held down at the first and last stage, the title again
 ## at each window, text size and corruption stage, and last the cloth at rest and under
 ## each of its lit pictures, for the owner to choose between. The walk's text
 ## size, window and stage are put back after. Development only; tools/ never ships.
@@ -17,6 +18,9 @@ const HELD: Array[float] = [0.35, 0.7, 0.95]
 const AWAY: Vector2 = Vector2(4.0, 4.0)
 ## The cloth's two lit pictures, as the title's override numbers them.
 const LIGHTS: PackedStringArray = ["rays", "glow"]
+## Where the pressing of the name is held for its frames, as shares of its time: its first
+## letters down, half the word, and all but the last.
+const PRESSED: Array[float] = [0.3, 0.55, 0.8]
 
 var _shown: bool = false
 
@@ -28,6 +32,7 @@ func states() -> void:
 	_shown = true
 	await _answers()
 	await _leaving_frames()
+	await _name_frames()
 	await _sized()
 	await _cloth_pairs()
 
@@ -112,6 +117,14 @@ func _cloth_pairs() -> void:
 		await _cloth_frame(0, false, "title_cloth_rest_stage_%d" % stage)
 		for light: int in LIGHTS.size():
 			await _cloth_frame(light, true, "title_cloth_%s_stage_%d" % [LIGHTS[light], stage])
+		# Held down, under the page's own lit picture: the last frame's.
+		var cloth: Control = invoke(_current(), "cloth")
+		var at: Vector2 = cloth.get_global_transform_with_canvas() * (cloth.size / 2.0)
+		await _mouse_move(at, 0)
+		await _mouse_button(at, true)
+		await _snap("title_cloth_held_stage_%d" % stage)
+		await _mouse_move(AWAY, MOUSE_BUTTON_MASK_LEFT)
+		await _mouse_button(AWAY, false)
 	ArtStages.stage_override = STAGES[0]
 	tree.root.size = WINDOWS[-1]
 	await _cloth_frame(-1, false, "title_cloth_rest_1280x800")
@@ -121,6 +134,17 @@ func _cloth_pairs() -> void:
 	ArtStages.stage_override = was_stage
 	app.call("show_screen", ScreenId.TITLE, true)
 	await _frames(30)
+
+
+## The name being pressed, held at three points of its time, then whole again.
+func _name_frames() -> void:
+	var word: Control = invoke(_current(), "word")
+	var whole: float = invoke(word, "seconds")
+	for index: int in PRESSED.size():
+		word.set("clock", whole * PRESSED[index])
+		await _snap("title_name_pressing_%d" % index)
+	word.set("clock", whole)
+	await _frames(2)
 
 
 ## One frame of the title with a lit picture forced (or the page's own), the cloth lit or
