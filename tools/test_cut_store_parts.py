@@ -229,6 +229,50 @@ def test_the_title_data_cuts_its_painted_states(tmp_path: Path) -> None:
     assert (tmp_path / "out/parts/lit_off.png").exists()
 
 
+def test_inked_keeps_only_what_an_edit_darkened() -> None:
+    ground = (220, 200, 160)
+    under = Image.new("RGB", (20, 20), ground)
+    # An edit redraws everything a little, letters a heavy stroke and a thin one.
+    state = Image.new("RGBA", (20, 20), (222, 198, 161, 255))
+    state.paste((40, 25, 18, 255), (5, 5, 15, 15))
+    state.paste((130, 115, 92, 255), (15, 5, 18, 15))
+    state.putpixel((10, 10), (40, 25, 18, 128))
+    ink = cutter.inked(state, under)
+    assert ink.getpixel((2, 2)) == (0, 0, 0, 0)
+    assert ink.getpixel((7, 7)) == (40, 25, 18, 255)
+    # The state's own soft edge is the ink's too.
+    assert ink.getpixel((10, 10)) == (40, 25, 18, 128)
+    red, green, blue, alpha = ink.getpixel((16, 10))
+    assert 0 < alpha < 255
+    # Laid over the painting, thin ink gives the edit's own colour again.
+    share = alpha / 255
+    for seen, was, got in zip((130, 115, 92), ground, (red, green, blue), strict=True):
+        assert abs(was * (1 - share) + got * share - seen) <= 2
+    assert ink.tobytes() == cutter.inked(state, under).tobytes()
+
+
+def test_lettering_is_cut_as_ink_over_the_painting_it_edited(tmp_path: Path) -> None:
+    sheets = tmp_path / "sheets"
+    sheets.mkdir()
+    _sheet().save(sheets / "a.png")
+    _sheet(8).save(sheets / "b.png")
+    out = tmp_path / "out"
+    out.mkdir()
+    plate = Image.new("RGB", (200, 120), (220, 200, 160))
+    plate.save(out / "plate.png")
+    # An edit of the crop at twice its size: the same ground, with a dark stroke on the thing.
+    edit = Image.new("RGB", (80, 60), (220, 200, 160))
+    edit.paste((40, 25, 18), (30, 20, 50, 40))
+    edit.save(sheets / "words.png")
+    _, spec = _painted()
+    spec["from"] = {"parts/words.png": {"file": "words.png", "ink_over": "plate.png"}}
+    cutter.run({**_data(), "paintings": {"thing": spec}}, sheets, out)
+    with Image.open(out / "parts/words.png") as words:
+        assert words.size == (20, 20)
+        assert words.getpixel((10, 10)) == (40, 25, 18, 255)
+        assert words.getpixel((3, 10))[3] == 0
+
+
 def test_a_data_file_names_its_parts_by_its_prefix(tmp_path: Path) -> None:
     sheets = tmp_path / "sheets"
     sheets.mkdir()
