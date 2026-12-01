@@ -19,8 +19,8 @@ const AWAY: Vector2 = Vector2(4.0, 4.0)
 ## The cloth's two lit pictures, as the title's override numbers them.
 const LIGHTS: PackedStringArray = ["rays", "glow"]
 ## Where the pressing of the name is held for its frames, as shares of its time: its first
-## letters down, half the word, and all but the last.
-const PRESSED: Array[float] = [0.3, 0.55, 0.8]
+## letters coming down, half the word, and the last letters landing.
+const PRESSED: Array[float] = [0.15, 0.4, 0.65]
 
 var _shown: bool = false
 
@@ -136,9 +136,14 @@ func _cloth_pairs() -> void:
 	await _frames(30)
 
 
-## The name being pressed, held at three points of its time, then whole again.
+## The name being pressed, held at three points of its time, then whole again. The page
+## has just been come back to and presses its name itself, which would move the clock
+## under a held frame, so the walk waits for that to end first.
 func _name_frames() -> void:
 	var word: Control = invoke(_current(), "word")
+	await _frames(2)
+	if not await _until(func() -> bool: return bool(invoke(word, "is_printed"))):
+		_fail("THE TITLE'S NAME WAS NEVER PRESSED WHOLE")
 	var whole: float = invoke(word, "seconds")
 	for index: int in PRESSED.size():
 		word.set("clock", whole * PRESSED[index])
