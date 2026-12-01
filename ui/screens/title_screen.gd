@@ -73,15 +73,15 @@ func open(app: App) -> void:
 	_notices()
 
 
-## The cloth that starts a run, with the lit picture the page has it show and its words
-## lettered by brush, or typed in an ink that dries and browns as the village spoils.
+## The cloth that starts a run: its lit picture, and its words lettered or typed.
 func _make_cloth() -> ClothButton:
 	var glows: bool = PAGE.cloth_glows if light_override < 0 else light_override == 1
 	var lettered: bool = PAGE.cloth_lettered if words_override < 0 else words_override == 1
 	var lit: Texture2D = RoomKit.art(RoomParts.CLOTH_GLOW if glows else RoomParts.CLOTH_LIT)
 	var words: String = tr("title.new_run")
 	if lettered:
-		return ClothButton.lettered(words, lit, RoomKit.art(RoomParts.CLOTH_WORDS))
+		var brushed: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS)
+		return ClothButton.lettered(words, lit, brushed, PAGE.cloth_lit_ink)
 	var worn: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
 	var ink: Color = PAGE.cloth_ink.lerp(Color(BowlGrime.DRIED, PAGE.cloth_ink.a), 0.4 * worn)
 	var dry: float = lerpf(PAGE.cloth_dry.x, PAGE.cloth_dry.y, worn)

@@ -11,14 +11,16 @@ const TYPED: int = 0
 const LETTERED: int = 1
 const RAYS: int = 0
 const GLOW: int = 1
-## What large words must reach against their ground (36 px tall or more), and the least
-## the cloth's keep in the middle of their ink.
+## What large words must reach against their ground (36 px tall or more).
 const LARGE: float = 3.0
-const HOLDS: float = 3.5
-## The least share of the cloth the lettering's ink covers: words found at a glance.
-const FOUND: float = 0.15
+## The least the lettering keeps clear of the cloth's edge, about half a stroke of it, and
+## of a hand that holds the cloth, in the painting's pixels.
+const CLEAR: float = 8.0
+const OFF_HANDS: float = 16.0
 ## How far under the cloth beside it a woven stripe's lightness dips, at the least.
 const STRIPE: float = 0.06
+## The least share of the cloth the lettering's ink covers: words found at a glance.
+const FOUND: float = 0.15
 ## How far two edges that should meet may differ, in pixels.
 const EVEN: float = 1.0
 
@@ -195,13 +197,49 @@ func test_lettered_words_are_ink_that_reads_in_every_state() -> void:
 			for at: Vector2i in strong:
 				var ground: Color = grounds[state].get_pixelv(at)
 				var ink: Color = words.get_pixelv(at)
-				held.append(Contrast.ratio(ground, ground.lerp(Color(ink, 1.0), ink.a)))
+				# Lit, the ink is drawn darker and laid a second time.
+				var lit: bool = state != "rest"
+				var dark: float = PAGE.cloth_lit_ink.x if lit else 1.0
+				var laid: Color = Color(ink.r * dark, ink.g * dark, ink.b * dark, 1.0)
+				var inked: Color = ground.lerp(laid, ink.a)
+				if lit:
+					inked = inked.lerp(laid, ink.a * PAGE.cloth_lit_ink.y)
+				held.append(Contrast.ratio(ground, inked))
 			held.sort()
 			var middle: float = held[int(held.size() * 0.5)]
 			var said: String = (
 				"stage %d %s: %.1f to 1 in the middle of its ink" % [stage, state, middle]
 			)
-			assert_float(middle).override_failure_message(said).is_greater_equal(HOLDS)
+			assert_float(middle).override_failure_message(said).is_greater_equal(Contrast.READS)
+
+
+## The lettering stands clear of the cloth's edge by half a stroke or more, and well clear
+## of every hand that holds the cloth, at every stage.
+func test_the_lettering_stands_clear_of_the_cloths_edge_and_the_hands() -> void:
+	var box: Rect2 = _cloth_box()
+	for stage: int in [0, 4, 7]:
+		ArtStages.stage_override = stage
+		var words: Image = RoomKit.art(RoomParts.CLOTH_WORDS).get_image()
+		var least: float = INF
+		var hands: float = INF
+		for x: int in range(0, words.get_width(), 2):
+			for y: int in range(0, words.get_height(), 2):
+				if words.get_pixel(x, y).a < 0.3:
+					continue
+				var at: Vector2 = box.position + Vector2(x, y)
+				for held: Vector2 in PAGE.cloth_held:
+					hands = minf(hands, at.distance_to(held))
+				for index: int in PAGE.cloth.size():
+					var next: Vector2 = PAGE.cloth[(index + 1) % PAGE.cloth.size()]
+					var near: Vector2 = Geometry2D.get_closest_point_to_segment(
+						at, PAGE.cloth[index], next
+					)
+					least = minf(least, at.distance_to(near))
+		var said: String = (
+			"stage %d: %.1f px from the edge, %.1f from a hand" % [stage, least, hands]
+		)
+		assert_float(least).override_failure_message(said).is_greater_equal(CLEAR)
+		assert_float(hands).override_failure_message(said).is_greater_equal(OFF_HANDS)
 
 
 ## Lettered, the words are a picture laid exactly over the cloth, under the pointer's
@@ -211,10 +249,17 @@ func test_lettered_words_lie_on_the_cloth() -> void:
 		get_tree().root.size = screen_size
 		var title: TitleScreen = await _show(LETTERED, GLOW)
 		var cloth: ClothButton = title.cloth()
-		var painted: TextureRect = cloth.written() as TextureRect
-		assert_object(painted).is_not_null()
-		assert_object(painted.texture).is_same(RoomKit.art(RoomParts.CLOTH_WORDS))
+		var painted: Control = cloth.written()
+		assert_object(cloth.lettering()).is_same(RoomKit.art(RoomParts.CLOTH_WORDS))
 		assert_int(painted.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+		# Lit, its ink is drawn darker and laid a second time; at rest, as it was painted.
+		assert_vector(cloth.ink_now()).is_equal(PAGE.cloth_lit_ink)
+		title.boards()[0].grab_focus()
+		await await_idle_frame()
+		assert_vector(cloth.ink_now()).is_equal(Vector2(1.0, 0.0))
+		cloth.grab_focus()
+		assert_float(PAGE.cloth_lit_ink.x).is_less(1.0)
+		assert_float(PAGE.cloth_lit_ink.y).is_greater(0.0)
 		var lies: Rect2 = painted.get_global_rect()
 		var wanted: Rect2 = title.poster().box_on_screen(_cloth_box())
 		assert_float(lies.position.distance_to(wanted.position)).is_less(0.05)
@@ -248,7 +293,7 @@ func test_the_cloth_answers_either_way() -> void:
 			)
 	# With nothing forced the page makes them as its data says.
 	var own: TitleScreen = await _show(-1, -1)
-	assert_bool(own.cloth().written() is TextureRect).is_equal(PAGE.cloth_lettered)
+	assert_bool(own.cloth().lettering() != null).is_equal(PAGE.cloth_lettered)
 	var glows: String = RoomParts.CLOTH_GLOW if PAGE.cloth_glows else RoomParts.CLOTH_LIT
 	assert_object(own.cloth().lit_picture()).is_same(RoomKit.art(glows))
 

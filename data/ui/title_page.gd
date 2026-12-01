@@ -92,6 +92,15 @@ extends Resource
 ## hand and laid over it in every state (RoomParts.CLOTH_WORDS), or the game's own type
 ## set into the cloth (ClothType).
 @export var cloth_lettered: bool = true
+## While the cloth is lit, how its lettering's ink is drawn: the share of its own
+## lightness it is darkened to, and how much of a second coat of it is laid. The lit
+## cloth is darker at its ends and busy with its weave; at the last stage plain ink stood
+## off it by little over 3 to 1.
+@export var cloth_lit_ink: Vector2 = Vector2(0.6, 0.85)
+## Where hands hold the cloth: the fist at each upper corner, and the hand on its foot.
+## The lettering keeps clear of them.
+@export
+var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vector2(666, 672)]
 ## The type's ink, a soot brown, and in its alpha how much of it lies on the cloth at the
 ## most, so the cloth shows through.
 @export var cloth_ink: Color = Color(0.165, 0.102, 0.071, 0.9)
