@@ -11,7 +11,9 @@ extends Control
 ## behind the first board (ADR 0022). Notices say what the player must know of their files
 ## (ADR 0037): where the files of a session that did not close were copied, that a finished
 ## run the profile could not record kept its save, and that the run save or the family's
-## history was restored from its backup or could not be loaded.
+## history was restored from its backup or could not be loaded. A notice is nailed to the
+## post in the boards' place, its sheet under the sun and its choices boards under it, so
+## the name over it stays whole and the loudest thing on the page.
 ## The page arrives in order and is whole in about a second and a half: the poster is laid
 ## down, the name is pressed letter by letter (TitleWord, the page's one moment), then the
 ## line under it, the cloth, and the boards from the top down, which only fade, the
@@ -35,6 +37,8 @@ var _light: ShaderMaterial = ShaderMaterial.new()
 var _arrives_in: float = 0.0
 ## True once the page is being left, which happens once.
 var _leaving: bool = false
+## How many choices the page's notices have been given, each a board of its own plank.
+var _choices: int = 0
 
 
 ## Builds the title and starts its arrival; call once when the screen is served.
@@ -235,30 +239,64 @@ func _file_card() -> void:
 func _notices() -> void:
 	var waiting: Array[SessionNotice] = []
 	if not _app.kept_crash.is_empty():
-		waiting.append(SessionNotice.kept(_app.kept_crash))
+		waiting.append(SessionNotice.kept(_app.kept_crash, _choice))
 		_app.kept_crash = ""
 	if _app.kept_run:
-		waiting.append(SessionNotice.run_kept())
+		waiting.append(SessionNotice.run_kept(_choice))
 		_app.kept_run = false
 	if _app.run_read != null:
-		waiting.append(SessionNotice.run_read(_app.run_read))
+		waiting.append(SessionNotice.run_read(_app.run_read, _choice))
 		_app.run_read = null
 	if _app.profile_read != null:
-		waiting.append(SessionNotice.profile_read(_app.profile_read))
+		waiting.append(SessionNotice.profile_read(_app.profile_read, _choice))
 		_app.profile_read = null
 	if not waiting.is_empty():
 		_say(waiting)
 
 
-## Shows the first notice waiting over the page, and the next when its OK closes it, so
-## each is read before the page; the cloth takes the focus after the last.
+## A notice's choice as a board for the post. A board has one kind, so the first choice
+## is told by its place and by the focus it holds.
+func _choice(words: String, _kind: String) -> Button:
+	_choices += 1
+	return _plank(words, _choices - 1)
+
+
+## Shows the first notice waiting, nailed to the post in the boards' place, and the next
+## when its OK closes it, so each is read before the page; the boards come back and the
+## cloth takes the focus after the last.
 func _say(waiting: Array[SessionNotice]) -> void:
+	_show_post(waiting.is_empty())
 	if waiting.is_empty():
 		_cloth.grab_focus()
 		return
 	var shown: SessionNotice = waiting.pop_front()
+	shown.heading = CommonsTheme.TITLE
+	shown.width = PAGE.notice_width
+	shown.dim = Color(BooksNotice.DIM, PAGE.notice_dim)
+	shown.hung = _hang_notice
 	add_child(shown)
 	shown.buttons()[0].pressed.connect(_say.bind(waiting))
+
+
+## Shows or hides what hangs on the post, which a notice takes the place of.
+func _show_post(shown: bool) -> void:
+	for board: SignBoard in _boards:
+		board.visible = shown
+	if _stamp != null:
+		_stamp.visible = shown
+
+
+## Stands a notice on the post: its sheet under the sun, at the screen's right margin and
+## across the post, and its choices nailed down the post under it.
+func _hang_notice(notice: SessionNotice) -> void:
+	var sheet: Control = notice.sheet()
+	var tall: float = sheet.get_combined_minimum_size().y
+	var top: float = _poster.on_screen(Vector2(0.0, PAGE.sun_foot)).y
+	sheet.position = Vector2(size.x - PAGE.plank_margin - PAGE.notice_width, top).round()
+	sheet.size = Vector2(PAGE.notice_width, tall)
+	var choices: Array[SignBoard] = []
+	choices.assign(notice.buttons())
+	_nail(choices, sheet.position.y + tall + PAGE.plank_gap * _poster.zoom())
 
 
 ## Leaves down the road for another screen.

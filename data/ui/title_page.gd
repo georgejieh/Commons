@@ -130,6 +130,13 @@ extends Resource
 ## post's top keeps under it. A larger text size grows the card only as far as that.
 @export var sun_foot: float = 306.0
 
+@export_group("Notices")
+## How wide a notice's sheet is, in pixels of the screen: a column of about 45 letters.
+@export var notice_width: float = 600.0
+## How dark the page goes under a notice: less than under the game's other notices, so
+## the name stays the loudest thing on the page.
+@export var notice_dim: float = 0.6
+
 @export_group("Answers")
 ## How far a board turns on its nails toward the hand, in degrees: its point lifts, and
 ## stops short of the board over it, however long the text size has made the boards.
