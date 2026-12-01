@@ -13,7 +13,7 @@ extends Button
 ## Where the board keeps the tween that turns it.
 const TURN_META: StringName = &"sign_board_turn"
 ## How much lighter the lit board is, turned to the light.
-const LIT: float = 1.1
+const LIT: float = 1.14
 
 ## The plank's sprite: how far along it its nails are, where its clear wood starts and how
 ## long its point is, each as a multiple of its height.
