@@ -178,9 +178,10 @@ func test_the_names_gold_stands_off_the_banner_and_wears_away() -> void:
 
 ## The line under the name is printed, not stuck on: a pale ink laid a little thin, so
 ## the cloth's grain shows through, with a thin edge in the dark red of the banner's own
-## shadow, and no paper or white round it. Under it the banner is red at every stage. No
-## pale ink reaches 4.5 to 1 on the bright red of the first stages, so the edge is what it
-## is read against, by 4.5 to 1 or more; at the last stage it reads on the cloth alone.
+## shadow, and no paper or white round it. Under it the banner is red at every stage. An
+## ink laid thin does not reach 4.5 to 1 on the bright red of the first stages, so the edge
+## is what it is read against, by 4.5 to 1 or more; at the last stage the middle of it
+## reads on the cloth alone.
 func test_the_line_is_printed_ink_with_an_edge_in_the_banners_shadow() -> void:
 	var title: TitleScreen = await _show()
 	var line: BannerLine = title.line()

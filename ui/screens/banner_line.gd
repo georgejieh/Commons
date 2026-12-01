@@ -4,9 +4,10 @@ extends Control
 ## 0045): the string's own letters, which follow the text size, in a pale ink laid thin
 ## enough for the cloth's grain to show through, with a thin edge in the banner's own
 ## shadow colour and the same colour a hair to the lower right, as the name's paint has
-## its shadow. No pale ink reaches 4.5 to 1 on a bright red, so the edge is what it is
-## read against. The banner sags, and the line hangs with it (Sag): each letter stands on
-## the cloth's line and leans as it does. It takes no input and only fades in.
+## its shadow. Laid that thin the ink is about 3.5 to 1 on the banner's bright red, and
+## solid white would not hold 4.5 everywhere under the line either, so the edge is what
+## it is read against. The banner sags, and the line hangs with it (Sag): each letter
+## stands on the cloth's line and leans as it does. It takes no input and only fades in.
 
 ## The words it prints.
 var text: String = ""

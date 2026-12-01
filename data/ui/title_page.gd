@@ -91,8 +91,8 @@ extends Resource
 @export var banner_clear: float = 12.0
 ## The line's ink: the poster's paper, laid thin enough for the cloth's grain to show.
 @export var line_ink: Color = Color(0.94, 0.89, 0.78, 0.92)
-## The line's edge and its shadow: the red of the banner's own folds in shadow. No pale
-## ink stands off a bright red by 4.5 to 1, so the line is read against its edge.
+## The line's edge and its shadow: the red of the banner's own folds in shadow. The ink
+## is about 3.5 to 1 on the banner's bright red, so the line is read against its edge.
 @export var line_edge: Color = Color("6e0d0a")
 ## The size of the edge laid under every letter of the line: about a quarter of it shows
 ## at each side of a stroke.
