@@ -72,12 +72,12 @@ extends Resource
 ## Where the demo's handbill is pasted (DemoBill): its top left corner, down the
 ## painting, in the sky over the banner's left end, left of where the hands reach in at
 ## the last stage.
-@export var bill_at: Vector2 = Vector2(262, 14)
+@export var bill_at: Vector2 = Vector2(262, 11)
 ## How far off level it is pasted, in degrees: its right end lower, as the cord under it
 ## falls.
 @export var bill_lean: float = 2.0
 ## The sizes of its heading (x) and its line (y), at Standard.
-@export var bill_sizes: Vector2i = Vector2i(22, 16)
+@export var bill_sizes: Vector2i = Vector2i(22, 18)
 ## How far over the banner's cloth its cord stands, down the painting: the bill keeps
 ## above it.
 @export var cord_rise: float = 26.0
