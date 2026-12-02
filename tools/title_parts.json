@@ -98,6 +98,7 @@
           "file": "title_cloth_words_s0.png",
           "ink_over": "art/backdrops/stages/title_poster_s0.png",
           "scale": 0.92,
+          "clear": [8, 6],
           "lit": {
             "on": "art/ui/title/stages/ui_title_cloth_glow_s0.png",
             "to": "art/ui/title/stages/ui_title_cloth_words_lit_s0.png",
@@ -107,7 +108,9 @@
         "art/ui/title/stages/ui_title_cloth_words_s4.png": {
           "file": "title_cloth_words_s4.png",
           "ink_over": "art/backdrops/stages/title_poster_s4.png",
-          "scale": 0.93,
+          "scale": 0.975,
+          "move": [3, 2],
+          "clear": [8, 6],
           "lit": {
             "on": "art/ui/title/stages/ui_title_cloth_glow_s4.png",
             "to": "art/ui/title/stages/ui_title_cloth_words_lit_s4.png",
@@ -117,7 +120,8 @@
         "art/ui/title/ui_title_cloth_words.png": {
           "file": "title_cloth_words_s7.png",
           "ink_over": "art/backdrops/title_poster.png",
-          "move": [0, -6],
+          "move": [3, 6],
+          "clear": [8, 6],
           "lit": {
             "on": "art/ui/title/ui_title_cloth_glow.png",
             "to": "art/ui/title/ui_title_cloth_words_lit.png",

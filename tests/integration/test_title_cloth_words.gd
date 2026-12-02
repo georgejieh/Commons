@@ -10,6 +10,10 @@ const PAGE: TitlePage = TitlePoster.PAGE
 ## of a hand that holds the cloth, in the painting's pixels.
 const CLEAR: float = 8.0
 const OFF_HANDS: float = 16.0
+## How far the foot of the letters' bodies may stand from where it is at the first stage,
+## in the painting's pixels, and the longest the paint that runs from them may be.
+const PLACED: int = 3
+const RUN_MOST: int = 26
 ## The least share of the cloth the lettering's ink covers: words found at a glance.
 const FOUND: float = 0.15
 
@@ -198,3 +202,31 @@ func test_the_lit_cloths_weave_is_drawn_through_its_lettering() -> void:
 		assert_float(share).override_failure_message(said).is_between(0.05, 0.6)
 	var title: TitleScreen = await _show()
 	assert_object(title.cloth().lit_lettering()).is_same(RoomKit.art(RoomParts.CLOTH_WORDS_LIT))
+
+
+## The lettering keeps its place from stage to stage: the bodies of its letters stand on
+## one line and between the same two ends at every painting, so nothing jumps as the page
+## worsens. The paint that runs from it at later stages is short, and ends clear of the
+## cloth's hem (the edge test above holds it there).
+func test_the_lettering_keeps_its_place_at_every_stage() -> void:
+	var bodies: Dictionary[int, Rect2i] = {}
+	var runs: Dictionary[int, int] = {}
+	for stage: int in [0, 4, 7]:
+		ArtStages.stage_override = stage
+		var words: Image = RoomKit.art(RoomParts.CLOTH_WORDS).get_image()
+		bodies[stage] = LetterBodies.box(words)
+		var lowest: int = 0
+		for y: int in words.get_height():
+			for x: int in range(0, words.get_width(), 2):
+				if words.get_pixel(x, y).a > 0.5:
+					lowest = y
+					break
+		runs[stage] = lowest - bodies[stage].end.y
+	var said: String = "the letters' bodies: %s, and their runs under them: %s" % [bodies, runs]
+	for stage: int in [4, 7]:
+		var foot: int = absi(bodies[stage].end.y - bodies[0].end.y)
+		var left: int = absi(bodies[stage].position.x - bodies[0].position.x)
+		var right: int = absi(bodies[stage].end.x - bodies[0].end.x)
+		assert_int(foot).override_failure_message(said).is_less_equal(PLACED)
+		assert_int(maxi(left, right)).override_failure_message(said).is_less_equal(PLACED + 1)
+		assert_int(runs[stage]).override_failure_message(said).is_between(1, RUN_MOST)

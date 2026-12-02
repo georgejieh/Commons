@@ -43,6 +43,7 @@ from painted_states import (  # noqa: F401, the tests reach them here
     inked,
     joined,
     kept,
+    kept_clear,
     lightened,
     moved,
     outline_box,
@@ -295,6 +296,8 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
                 state = lightened(state, source.get("light", 1.0))
                 by = tuple(source.get("move", (0, 0)))
                 state = moved(state, by, edge, source.get("scale", 1.0))
+                if "clear" in source:
+                    state = kept_clear(state, edge, *source["clear"])
             _save(state, root / target)
             if "lit" in source:
                 with Image.open(root / source["lit"]["on"]) as cloth:

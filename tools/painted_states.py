@@ -12,7 +12,8 @@ the painting that far, so the game lays the lettering over the thing in any of i
 and the cloth under it still shows through. Only ink joined to a heavy stroke is kept, so a
 fold the edit happened to redraw darker is not lettering; and the ink can be drawn a
 little smaller about its middle (`scale`) and moved a few pixels on the thing (`move`), to
-stand clear of its edge and of what else is on it, and is cut to the thing again.
+stand clear of its edge and of what else is on it, and is cut to the thing again. Paint that
+ran from it toward the thing's edge can be made to end short of the edge (`clear`).
 
 A lit state stays the same thing with light in it: where a state names the painting it was
 edited from (`shade`), whatever that painting holds darker than the cloth beside it, its
@@ -177,6 +178,25 @@ def moved(
         by = (by[0] + (made.width - size[0]) // 2, by[1] + (made.height - size[1]) // 2)
     made.paste(ink, by)
     made.putalpha(ImageChops.darker(made.getchannel("A"), edge))
+    return made
+
+
+def kept_clear(ink: Image.Image, edge: Image.Image, clear: int, soft: int) -> Image.Image:
+    """Ink that ends clear of its thing's edge.
+
+    None of it is left within clear pixels of where edge, the thing's own cut, ends, and
+    over the soft pixels before that it thins to nothing, so paint that ran toward the
+    edge tapers off short of it and is not cut across.
+    """
+    whole = edge.point(lambda value: 255 if value >= 128 else 0)
+    inside = whole.filter(ImageFilter.MinFilter(2 * clear + 1))
+    ramp = whole.filter(ImageFilter.MinFilter(2 * clear + soft + 1 - soft % 2))
+    ramp = ImageChops.darker(ramp.filter(ImageFilter.GaussianBlur(soft / 2.0)), inside)
+    alpha = ink.getchannel("A")
+    # Well inside the thing the ink is left exactly as it was.
+    untouched = ramp.point(lambda value: 255 if value >= 250 else 0)
+    made = ink.copy()
+    made.putalpha(Image.composite(alpha, ImageChops.multiply(alpha, ramp), untouched))
     return made
 
 
