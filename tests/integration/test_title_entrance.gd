@@ -34,12 +34,11 @@ func test_the_title_arrives_in_order_and_is_whole_in_time() -> void:
 	var presets: MotionPresets = UiMotion.PRESETS
 	var title: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
 	var word: TitleWord = title.word()
-	var line: BannerLine = title.line()
 	var cloth: ClothButton = title.cloth()
 	var boards: Array[SignBoard] = title.boards()
 	var last: int = word.letter_count() - 1
 	# Nothing is in yet, and the cloth that starts a run already holds the focus.
-	assert_float(line.modulate.a).is_equal(0.0)
+	assert_float(cloth.modulate.a).is_equal(0.0)
 	assert_float(boards[0].modulate.a).is_equal(0.0)
 	assert_float(boards[-1].modulate.a).is_equal(0.0)
 	assert_float(word.landed(0)).is_equal(0.0)
@@ -54,7 +53,7 @@ func test_the_title_arrives_in_order_and_is_whole_in_time() -> void:
 	assert_float(word.landed(0)).is_greater(0.0)
 	assert_float(word.landed(last)).is_less(1.0)
 	assert_float(boards[-1].modulate.a).is_equal(0.0)
-	var pieces: Array[Control] = [line, cloth]
+	var pieces: Array[Control] = [cloth]
 	pieces.append_array(boards)
 	var whole: Callable = func() -> bool:
 		var shown: bool = pieces.all(func(piece: Control) -> bool: return piece.modulate.a >= 0.99)
@@ -80,7 +79,7 @@ func test_reduced_motion_prints_the_title_at_once() -> void:
 	var title: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
 	assert_bool(title.word().is_printed()).is_true()
 	assert_float(title.arrives_in()).is_equal(0.0)
-	assert_float(title.line().modulate.a).is_equal(1.0)
+	assert_float(title.cloth().modulate.a).is_equal(1.0)
 	assert_float(title.boards()[-1].modulate.a).is_equal(1.0)
 	assert_vector(title.poster().scale).is_equal(Vector2.ONE)
 
@@ -91,8 +90,7 @@ func test_the_arrival_ends_where_reduced_motion_stands() -> void:
 	Settings.set_value("reduced_motion", true)
 	var still: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
 	await await_idle_frame()
-	var places: Array[Rect2] = [still.word().get_global_rect(), still.line().get_global_rect()]
-	places.append(still.cloth().get_global_rect())
+	var places: Array[Rect2] = [still.word().get_global_rect(), still.cloth().get_global_rect()]
 	for board: SignBoard in still.boards():
 		places.append(board.get_global_rect())
 	Settings.set_value("reduced_motion", false)
@@ -100,8 +98,7 @@ func test_the_arrival_ends_where_reduced_motion_stands() -> void:
 	var settled: Callable = func() -> bool:
 		return title.word().is_printed() and title.poster().scale == Vector2.ONE
 	await TestWait.until(self, settled, "the poster to settle")
-	var moved: Array[Rect2] = [title.word().get_global_rect(), title.line().get_global_rect()]
-	moved.append(title.cloth().get_global_rect())
+	var moved: Array[Rect2] = [title.word().get_global_rect(), title.cloth().get_global_rect()]
 	for board: SignBoard in title.boards():
 		moved.append(board.get_global_rect())
 	for index: int in places.size():

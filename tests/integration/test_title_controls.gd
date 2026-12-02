@@ -71,7 +71,13 @@ func test_a_fresh_profile_has_the_cloth_and_five_boards() -> void:
 	)
 	assert_object(title.replay_button()).is_null()
 	assert_str(title.word().text).is_equal(tr("game.title"))
-	assert_str(title.line().text).is_equal(tr("title.subtitle"))
+	# The banner holds the name alone: no line under it, and no mark of the build
+	# anywhere on the page (the owner's decision, ADR 0045).
+	assert_bool(title.has_method("line")).is_false()
+	assert_str(tr("title.subtitle")).is_equal("title.subtitle")
+	for shown: Node in title.find_children("*", "Control", true, false):
+		var words: String = str(shown.get("text")) if "text" in shown else ""
+		assert_bool(words.containsn("demo")).override_failure_message(words).is_false()
 	assert_bool(title.cloth().has_focus()).is_true()
 
 

@@ -1,8 +1,8 @@
 class_name TitleScreen
 extends Control
 ## The title, built as the poster it is (ADR 0044): every control is a thing painted in the
-## picture. The game's name is brushed on the red banner the crowd carries, with a line
-## of type printed under it; New Run is the cream cloth two of them hold up; and the rest
+## picture. The game's name is brushed on the red banner the crowd carries, in the
+## middle of its cloth; New Run is the cream cloth two of them hold up; and the rest
 ## are arrow boards nailed down a signpost at the roadside, to the village: Continue while a run is
 ## saved, the collection, the village's history, the arrival again once the profile has
 ## finished or skipped it (ADR 0026), the settings, the credits and Quit. Every way on but
@@ -13,8 +13,8 @@ extends Control
 ## it, so the name over it stays whole and the loudest thing on the page.
 ## The page arrives in order and is whole in about a second and a half: the poster is laid
 ## down, the name is pressed letter by letter (TitleWord, the page's one moment), then the
-## line under it, the cloth, and the boards from the top down, which only fade, the
-## file's card with the first of them. Every control takes a press from the first frame.
+## cloth, and the boards from the top down, which only fade, the file's card with the
+## first of them. Every control takes a press from the first frame.
 
 ## Where things are on the poster, and how the page is lettered.
 const PAGE: TitlePage = TitlePoster.PAGE
@@ -25,7 +25,6 @@ var _app: App
 var _poster: TitlePoster = null
 var _stamp: FileStamp = null
 var _word: TitleWord = null
-var _line: BannerLine = null
 var _cloth: ClothButton = null
 var _boards: Array[SignBoard] = []
 ## What every lit thing on the page glows with: the room's glow in the page's own light.
@@ -47,21 +46,12 @@ func open(app: App) -> void:
 	_poster = TitlePoster.new()
 	add_child(_poster)
 	_word = TitleWord.new(tr("game.title"), RoomKit.art(RoomParts.NAME), PAGE.name_letters)
-	_line = BannerLine.new(
-		tr("title.subtitle"),
-		TextSize.px(PAGE.line_size),
-		PAGE.line_ink,
-		PAGE.line_edge,
-		PAGE.line_edge_size,
-		PAGE.line_slip
-	)
-	_line.material = _worn(false)
 	_light.shader = RoomGlow.SHADER
 	_light.set_shader_parameter("glow", PAGE.glow_color)
 	_cloth = _make_cloth()
 	_cloth.pressed.connect(_show.bind(ScreenId.RUN_SETUP))
 	_takes_focus(_cloth)
-	for piece: Control in [_word, _line, _cloth] as Array[Control]:
+	for piece: Control in [_word, _cloth] as Array[Control]:
 		_poster.add_child(piece)
 	_nail_boards()
 	_file_card()
@@ -140,12 +130,6 @@ func _plank(words: String, place: int) -> SignBoard:
 	return board
 
 
-## The wear of the page's type at the stage the art shows (WornInk): all of what is drawn
-## with it, or with only_ink only its ink, as a board's words and not its wood.
-func _worn(only_ink: bool) -> ShaderMaterial:
-	return WornInk.material(PAGE.type_drop, PAGE.type_rough, PAGE.type_wear, only_ink)
-
-
 ## One thing on the page is lit at a time: a control takes the focus when the pointer
 ## comes to it, so what is lit is what a key would press.
 func _takes_focus(control: Control) -> void:
@@ -154,7 +138,7 @@ func _takes_focus(control: Control) -> void:
 
 ## Sets every piece where the painting's banner, cloth and post lie on this screen.
 func _place() -> void:
-	_hang_lettering()
+	_word.hang(_poster.box_on_screen(PAGE.name_box))
 	_hang_cloth()
 	_nail(_boards, _poster.on_screen(PAGE.post_top + Vector2(0.0, PAGE.plank_drop)).y)
 	_stand_stamp()
@@ -192,41 +176,6 @@ func _stand_stamp() -> void:
 		return
 	var foot: Vector2 = PAGE.post_top + Vector2(-PAGE.card_left, PAGE.card_tuck)
 	_stamp.stand(_poster.on_screen(foot).round(), _poster.on_screen(Vector2(0.0, PAGE.sun_foot)).y)
-
-
-## The name where the painting has the banner's cloth, and the line under it, hanging as
-## the name's feet do. The line is set as large as the chosen text size asks while it
-## stands clear over the banner's gold band, and never under Standard.
-func _hang_lettering() -> void:
-	_word.hang(_poster.box_on_screen(PAGE.name_box))
-	var under: Vector3 = _poster.line_on_screen(PAGE.name_foot)
-	var foot: Vector3 = _poster.line_on_screen(PAGE.banner_foot)
-	var left: float = _poster.on_screen(Vector2(PAGE.banner_span.x, 0.0)).x
-	var right: float = _poster.on_screen(Vector2(PAGE.banner_span.y, 0.0)).x
-	var across: float = (left + right) / 2.0
-	# The least cloth left over the band under words of a size hung at a gap.
-	var clear: Callable = func(px: int, down: float) -> float:
-		var wide: float = _line.width_at(px)
-		var tall: float = _line.ink_height_at(px)
-		var hung: Vector3 = _line_under(under, tall, down)
-		var least: float = INF
-		for x: float in [across - wide / 2.0, across, across + wide / 2.0] as Array[float]:
-			least = minf(least, Sag.y(foot, x) - Sag.y(hung, x) - tall / 2.0)
-		return least
-	var fits: Callable = func(px: int) -> bool:
-		var most: float = clear.call(px, PAGE.line_gap_least)
-		return most >= PAGE.banner_clear and _line.width_at(px) <= right - left
-	_line.px = TextSize.fit(PAGE.line_size, PAGE.line_size, fits)
-	# Nearer the name only by what the band's room asks: at the largest text.
-	var room: float = clear.call(_line.px, PAGE.line_gap)
-	var gap: float = PAGE.line_gap - maxf(PAGE.banner_clear - room, 0.0)
-	_line.hang(_line_under(under, _line.ink_height(), gap), across)
-
-
-## The line the words under the name stand on, for words whose ink is line_ink tall: under
-## the line the name's feet stand on by gap.
-func _line_under(name_foot: Vector3, line_ink: float, gap: float) -> Vector3:
-	return Sag.lowered(name_foot, gap + line_ink / 2.0)
 
 
 ## The cloth where the painting has it, its glow out at each hand that holds it.
@@ -350,11 +299,6 @@ func word() -> TitleWord:
 	return _word
 
 
-## The line under the name. For tests.
-func line() -> BannerLine:
-	return _line
-
-
 ## The cloth that starts a run. For tests.
 func cloth() -> ClothButton:
 	return _cloth
@@ -375,8 +319,8 @@ func poster() -> TitlePoster:
 	return _poster
 
 
-## Brings the page in, in order: the poster is laid down, the name pressed, and the line,
-## the cloth and the boards only fade, the boards close on one another down the post.
+## Brings the page in, in order: the poster is laid down, the name pressed, and the cloth
+## and the boards only fade, the boards close on one another down the post.
 func _arrive() -> void:
 	if UiMotion.reduced():
 		return
@@ -384,9 +328,8 @@ func _arrive() -> void:
 	UiMotion.settle(_poster)
 	var at: float = presets.title_start + presets.title_stagger
 	at += _word.press(at)
-	for piece: Control in [_line, _cloth] as Array[Control]:
-		at += presets.title_stagger
-		UiMotion.enter_at(piece, at, true)
+	at += presets.title_stagger
+	UiMotion.enter_at(_cloth, at, true)
 	at += presets.title_stagger
 	if _stamp != null:
 		# The card comes with the board that holds it.
