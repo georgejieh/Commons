@@ -408,3 +408,24 @@ def test_a_lit_state_keeps_the_painting_under_it_lifted() -> None:
     assert cutter.kept(state, under, 1.0, 2.0).getpixel((10, 20)) == (255, 255, 255, 255)
     assert half.getpixel((5, 5))[3] == 0
     assert half.tobytes() == cutter.kept(state, under, 0.5, 1.2).tobytes()
+
+
+def test_ink_that_ran_toward_the_edge_ends_clear_of_it() -> None:
+    ink = Image.new("RGBA", (60, 60), (0, 0, 0, 0))
+    ink.paste((40, 25, 18, 255), (22, 22, 40, 30))  # a letter's body, well inside
+    ink.paste((40, 25, 18, 255), (28, 30, 32, 58))  # a run of paint down to the hem
+    edge = Image.new("L", (60, 60), 0)
+    edge.paste(255, (2, 2, 58, 58))
+    made = cutter.kept_clear(ink, edge, 8, 6)
+    # The body is as it was, and the run is whole near it.
+    assert made.getpixel((30, 26)) == (40, 25, 18, 255)
+    assert made.getpixel((22, 22)) == (40, 25, 18, 255)
+    assert made.getpixel((30, 36))[3] == 255
+    # Within 8 px of the hem there is none of it, and before that it thins.
+    for y in range(50, 58):
+        assert made.getpixel((30, y))[3] == 0
+    assert 0 < made.getpixel((30, 46))[3] < 255
+    assert made.getpixel((30, 44))[3] >= made.getpixel((30, 46))[3] >= made.getpixel((30, 48))[3]
+    # Its colour is its own, and it is the same every time.
+    assert made.getpixel((30, 46))[:3] == (40, 25, 18)
+    assert made.tobytes() == cutter.kept_clear(ink, edge, 8, 6).tobytes()
