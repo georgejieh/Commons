@@ -126,17 +126,17 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 ## of a burn: nearly solid, so they stand off the wood by 7 to 1 or more at every stage.
 @export var words_ink: Color = Color(0.078, 0.055, 0.035, 0.975)
 ## A cut's wall in shadow, a lip on the upper left of every stroke.
-@export var carve_shadow: Color = Color(0.047, 0.024, 0.008, 0.85)
+@export var carve_shadow: Color = Color(0.031, 0.016, 0.004, 0.95)
 ## The light a cut's far wall catches, a lip on the lower right of every stroke.
-@export var carve_catch: Color = Color(1.0, 0.91, 0.71, 0.55)
+@export var carve_catch: Color = Color(1.0, 0.925, 0.745, 0.85)
 ## How deep a cut is, as a share of the type's size, at stage 0 (x) and at the last
 ## stage (y): it is cut deeper as the page worsens, and its words stay as dark.
-@export var carve_deep: Vector2 = Vector2(0.035, 0.065)
+@export var carve_deep: Vector2 = Vector2(0.055, 0.075)
 ## The singe round a burned stroke.
-@export var burn_singe: Color = Color(0.25, 0.12, 0.035, 0.4)
+@export var burn_singe: Color = Color(0.25, 0.12, 0.035, 0.5)
 ## How far the singe spreads from a stroke, as a share of the type's size, at stage 0
 ## and at the last stage.
-@export var burn_spread: Vector2 = Vector2(0.03, 0.055)
+@export var burn_spread: Vector2 = Vector2(0.045, 0.065)
 ## Clear wood before a board's words and after them, in pixels of the screen: the least
 ## the longest words have, between the nails and where the point begins.
 @export var plank_inset: Vector2 = Vector2(18.0, 36.0)
