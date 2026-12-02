@@ -155,9 +155,12 @@ func test_the_folders_path_breaks_at_its_separators() -> void:
 		var sizes: Dictionary[int, bool] = {}
 		for node: Node in notice.find_children("*", "Label", true, false):
 			sizes[(node as Label).get_theme_font_size("font_size")] = true
-		for choice: Button in notice.buttons():
-			sizes[choice.get_theme_font_size("font_size")] = true
 		assert_int(sizes.size()).override_failure_message(str(sizes.keys())).is_less_equal(3)
+		# Its choices are boards, lettered at the size of the page's other boards.
+		for choice: Button in notice.buttons():
+			assert_int(choice.get_theme_font_size("font_size")).is_equal(
+				TextSize.px(PAGE.plank_text)
+			)
 		notice.free()
 
 
