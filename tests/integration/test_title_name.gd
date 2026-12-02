@@ -2,9 +2,8 @@ extends GdUnitTestSuite
 ## The lettering on the title's banner (ADR 0045). The game's name is brushed on it in
 ## gold, paint alone laid over the banner where the painting has its cloth, at every stage
 ## the painting has, cut between its letters so it can be pressed letter by letter, and it
-## stands off the red as a large shape must. The line under it is the string's own type,
-## printed in a pale ink with a thin edge in the banner's shadow colour; it hangs under
-## the name's feet, clear over the banner's gold band, at every text size and both windows.
+## stands off the red as a large shape must. It sits in the middle of the banner's cloth,
+## in the same place at every stage, and nothing is lettered under it.
 
 const SEED: int = 5311
 const PAGE: TitlePage = TitlePoster.PAGE
@@ -16,9 +15,14 @@ const LARGE: float = 3.0
 ## the banner's fringe beside it (0.10), as far as a large shape's 3 to 1 on the red lets
 ## it go. The fringe's own gold is 2.6 to 1 there.
 const GOLD_WARM: float = 0.125
-## The least the line under the name stands clear of the banner's gold band, in pixels,
-## at every text size.
-const OVER_BAND: float = 15.0
+## How far the cloth over the name's letters may differ from the cloth under them, on
+## the average, in the painting's pixels: it sits in the middle.
+const MIDDLE: float = 8.0
+## The least cloth between the name's paint, runs and all, and the banner's top cord and
+## its gold band.
+const OFF_BAND: float = 24.0
+## How far the box of the letters' bodies may differ from one stage to another, in pixels.
+const SAME: int = 2
 ## The most paint a cut between two letters may cross, as a share of the picture's height,
 ## and how far under the line the name's feet stand on its paint may run, in the
 ## painting's pixels.
@@ -53,67 +57,61 @@ func _show() -> TitleScreen:
 	return title
 
 
-## The name lies where the painting has the banner's cloth, and the line hangs under the
-## line its feet stand on by the page's gap, about the banner's middle, as large as the
-## text size asks, inside the cloth's calm and clear over its gold band. Only where the
-## text is so large that the band would be crowded does it hang nearer the name, by no
-## more than the band's room asks and never nearer than the page's least gap.
-func test_the_name_lies_on_the_banner_and_the_line_hangs_under_it() -> void:
+## The name lies where the painting has the banner's cloth, at every text size and both
+## windows.
+func test_the_name_lies_on_the_banner() -> void:
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
 		for screen_size: Vector2i in ClipCheck.SIZES:
 			get_tree().root.size = screen_size
-			var where: String = "text size %d at %s" % [level, screen_size]
 			var title: TitleScreen = await _show()
-			var poster: TitlePoster = title.poster()
-			var word: TitleWord = title.word()
-			var line: BannerLine = title.line()
-			var lies: Rect2 = word.get_global_rect()
-			var wanted: Rect2 = poster.box_on_screen(PAGE.name_box)
+			var lies: Rect2 = title.word().get_global_rect()
+			var wanted: Rect2 = title.poster().box_on_screen(PAGE.name_box)
 			assert_float(lies.position.distance_to(wanted.position)).is_less(0.05)
 			assert_float(lies.end.distance_to(wanted.end)).is_less(0.05)
-			assert_int(line.px).override_failure_message(where).is_equal(
-				TextSize.px(PAGE.line_size)
-			)
-			var left: float = poster.on_screen(Vector2(PAGE.banner_span.x, 0.0)).x
-			var right: float = poster.on_screen(Vector2(PAGE.banner_span.y, 0.0)).x
-			assert_float(line.size.x).override_failure_message(where).is_less_equal(right - left)
-			var middle: float = line.position.x + line.size.x / 2.0
-			assert_float(absf(middle - (left + right) / 2.0)).is_less(EVEN)
-			var under: Vector3 = poster.line_on_screen(PAGE.name_foot)
-			var foot: Vector3 = poster.line_on_screen(PAGE.banner_foot)
-			var least: float = INF
-			var nearest: float = INF
-			for share: float in [0.0, 0.5, 1.0]:
-				var x: float = line.position.x + line.size.x * share
-				var line_y: float = line.position.y + line.on_line(line.size.x * share).x
-				var gap: float = line_y - line.ink_height() / 2.0 - Sag.y(under, x)
-				var clear: float = Sag.y(foot, x) - line_y - line.ink_height() / 2.0
-				var said: String = (
-					"%s at %.1f: %.1f under the name, %.1f over the band"
-					% [where, share, gap, clear]
-				)
-				assert_float(gap).override_failure_message(said).is_between(
-					PAGE.line_gap_least - 0.5, PAGE.line_gap + 0.5
-				)
-				assert_float(clear).override_failure_message(said).is_greater_equal(
-					maxf(PAGE.banner_clear, OVER_BAND) - 0.5
-				)
-				least = minf(least, clear)
-				nearest = minf(nearest, gap)
-			var why: String = (
-				"%s: %.1f under the name with %.1f over the band" % [where, nearest, least]
-			)
-			var needed: bool = least <= PAGE.banner_clear + 1.0
-			(
-				assert_bool(nearest >= PAGE.line_gap - 0.5 or needed)
-				. override_failure_message(why)
-				. is_true()
-			)
-			if level == 0:
-				assert_float(nearest).override_failure_message(why).is_equal_approx(
-					PAGE.line_gap, 0.5
-				)
+
+
+## The name sits in the middle of the banner's cloth, between its top cord and its gold
+## band: as much cloth over its letters as under them. It is in the same place at every
+## stage, the bodies of its letters where they are at the first, and the paint that runs
+## from them at later stages ends well clear of the band.
+func test_the_name_sits_in_the_middle_of_the_cloth_at_every_stage() -> void:
+	var bodies: Dictionary[int, Rect2i] = {}
+	for stage: int in [0, 4, 7]:
+		ArtStages.stage_override = stage
+		var paint: Image = RoomKit.art(RoomParts.NAME).get_image()
+		var over: Array[float] = []
+		var under: Array[float] = []
+		for x: int in paint.get_width():
+			var top: int = -1
+			var foot: int = -1
+			var inked: int = 0
+			for y: int in paint.get_height():
+				if paint.get_pixel(x, y).a > 0.5:
+					top = y if top < 0 else top
+					foot = y
+					inked += 1
+			if inked < 20:
+				continue
+			var at: Vector2 = PAGE.name_box.position + Vector2(x, 0.0)
+			over.append(at.y + top - Sag.y(PAGE.banner_top, at.x))
+			under.append(Sag.y(PAGE.banner_foot, at.x) - (at.y + foot))
+		var mean_over: float = _mean(over)
+		var mean_under: float = _mean(under)
+		var said: String = (
+			"stage %d: %.1f px of cloth over the name (least %.1f), %.1f under (least %.1f)"
+			% [stage, mean_over, over.min(), mean_under, under.min()]
+		)
+		assert_float(absf(mean_over - mean_under)).override_failure_message(said).is_less(MIDDLE)
+		assert_float(over.min()).override_failure_message(said).is_greater_equal(OFF_BAND)
+		assert_float(under.min()).override_failure_message(said).is_greater_equal(OFF_BAND)
+		bodies[stage] = LetterBodies.box(paint)
+	var placed: String = "the letters' bodies at each stage: %s" % [bodies]
+	for stage: int in [4, 7]:
+		var moved: Vector2i = (bodies[stage].position - bodies[0].position).abs()
+		var grown: Vector2i = (bodies[stage].end - bodies[0].end).abs()
+		assert_int(maxi(moved.x, moved.y)).override_failure_message(placed).is_less_equal(SAME)
+		assert_int(maxi(grown.x, grown.y)).override_failure_message(placed).is_less_equal(SAME)
 
 
 ## The name is a picture at every stage the painting has, the size of its box on the
@@ -211,41 +209,8 @@ func test_the_names_gold_stands_off_the_banner_and_wears_away() -> void:
 	assert_int(left[7]).override_failure_message(worn).is_less(left[4])
 
 
-## The line under the name is printed, not stuck on: a pale ink laid a little thin, so
-## the cloth's grain shows through, with a thin edge in the dark red of the banner's own
-## shadow, and no paper or white round it. Under it the banner is red at every stage. An
-## ink laid thin does not reach 4.5 to 1 on the bright red of the first stages, so the edge
-## is what it is read against, by 4.5 to 1 or more; at the last stage the middle of it
-## reads on the cloth alone.
-func test_the_line_is_printed_ink_with_an_edge_in_the_banners_shadow() -> void:
-	var title: TitleScreen = await _show()
-	var line: BannerLine = title.line()
-	var ink: Color = line.inks()[0]
-	var edge: Color = line.inks()[1]
-	assert_float(ink.a).is_between(0.85, 0.97)
-	assert_float(edge.get_luminance()).is_less(0.15)
-	assert_bool(edge.r > edge.g * 3.0 and edge.r > edge.b * 3.0).is_true()
-	assert_float(line.edge_width()).is_between(1.0, 2.5)
-	var drop: float = (PAGE.line_gap + line.ink_height() / 2.0) / title.poster().zoom()
-	for stage: int in [0, 4, 7]:
-		var banner: Image = ArtStages.picture(ScreenKit.ART.title_poster, stage).get_image()
-		var alone: Array[float] = []
-		var edged: float = INF
-		for x: int in range(int(PAGE.banner_span.x) + 40, int(PAGE.banner_span.y) - 40, 10):
-			for off: float in [-8.0, 0.0, 8.0]:
-				var at: Vector2i = Vector2i(x, int(Sag.y(PAGE.name_foot, x) + drop + off))
-				var ground: Color = banner.get_pixelv(at)
-				var said: String = "stage %d banner at %s: %s" % [stage, at, ground]
-				var red: bool = ground.r > ground.g * 1.5 and ground.r > ground.b * 1.5
-				assert_bool(red).override_failure_message(said).is_true()
-				var printed: Color = ground.lerp(Color(ink, 1.0), ink.a)
-				alone.append(Contrast.ratio(printed, ground))
-				edged = minf(edged, Contrast.ratio(printed, edge))
-		alone.sort()
-		var middle: float = alone[int(alone.size() * 0.5)]
-		var read: String = (
-			"stage %d: %.2f to 1 on the cloth, %.2f on its edge" % [stage, middle, edged]
-		)
-		assert_float(edged).override_failure_message(read).is_greater_equal(Contrast.READS)
-		if stage >= 7:
-			assert_float(middle).override_failure_message(read).is_greater_equal(Contrast.READS)
+func _mean(values: Array[float]) -> float:
+	var sum: float = 0.0
+	for value: float in values:
+		sum += value
+	return sum / values.size()

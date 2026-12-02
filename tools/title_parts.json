@@ -136,21 +136,21 @@
           "file": "title_name_s0.png",
           "paint_over": "art/backdrops/stages/title_poster_s0.png",
           "scale": 0.85,
-          "move": [0, -15],
+          "move": [0, 29],
           "light": [1.2, 1.092, 1.2]
         },
         "art/ui/title/stages/ui_title_name_s4.png": {
           "file": "title_name_s4.png",
           "paint_over": "art/backdrops/stages/title_poster_s4.png",
           "scale": 0.85,
-          "move": [0, -15],
+          "move": [0, 29],
           "light": [1.4, 1.274, 1.4]
         },
         "art/ui/title/ui_title_name.png": {
           "file": "title_name_s7.png",
           "paint_over": "art/backdrops/title_poster.png",
           "scale": 0.85,
-          "move": [0, -15],
+          "move": [0, 29],
           "light": 1.1
         }
       }

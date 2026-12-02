@@ -88,7 +88,6 @@ modifier.morning_meeting.text,Your first play each round scores nothing.
 modifier.straightened_lines.name,Straightened Lines
 modifier.straightened_lines.text,Your Straights score {percent}% of their total.
 game.title,Commons
-title.subtitle,"Fight the Landlord, one Year at a time. Demo build."
 title.new_run,New Run
 title.continue,Continue
 title.settings,Settings

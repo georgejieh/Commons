@@ -77,11 +77,9 @@ func test_a_notice_hangs_on_the_post_under_the_name() -> void:
 			assert_float(sheet.position.y).override_failure_message(where).is_greater_equal(
 				sun - EVEN
 			)
-			# The name and the line under it stand whole: the sheet lies on neither.
+			# The name stands whole: the sheet does not lie on it.
 			var named: Rect2 = title.word().get_global_rect()
-			var lined: Rect2 = title.line().get_global_rect()
 			assert_bool(sheet.intersects(named)).override_failure_message(where).is_false()
-			assert_bool(sheet.intersects(lined)).override_failure_message(where).is_false()
 			# The choices are boards nailed down the post under the sheet.
 			var post: float = poster.on_screen(PAGE.post_top).x
 			assert_float(post).override_failure_message(where).is_between(
