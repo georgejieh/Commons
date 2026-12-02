@@ -68,6 +68,20 @@ extends Resource
 	Rect2(10, 726, 68, 100),
 ]
 
+@export_group("Demo bill")
+## Where the demo's handbill is pasted (DemoBill): its top left corner, down the
+## painting, in the sky over the banner's left end, left of where the hands reach in at
+## the last stage.
+@export var bill_at: Vector2 = Vector2(262, 14)
+## How far off level it is pasted, in degrees: its right end lower, as the cord under it
+## falls.
+@export var bill_lean: float = 2.0
+## The sizes of its heading (x) and its line (y), at Standard.
+@export var bill_sizes: Vector2i = Vector2i(24, 18)
+## How far over the banner's cloth its cord stands, down the painting: the bill keeps
+## above it.
+@export var cord_rise: float = 26.0
+
 @export_group("Lettering")
 ## The game's name is lettered art, brushed on the banner in gold and laid over it
 ## (RoomParts.NAME): the box of the painting its picture lies on. The tool that cuts it

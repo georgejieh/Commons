@@ -5,8 +5,9 @@ extends WalkBase
 ## the page being left down the road with its clock held at three points, the name being
 ## pressed at three points, the cloth held down at the first and last stage, the title again
 ## at each window, text size and corruption stage, the cloth at rest, lit and held down,
-## and last the boards' words in each of their two looks. The walk's text size, window
-## and stage are put back after. Development only; tools/ never ships.
+## the boards' words in each of their two looks, and last the title as the full game
+## shows it, without the demo's bill. The walk's text size, window and stage are put back
+## after. Development only; tools/ never ships.
 
 ## The corruption stages the title is photographed at: each of its three paintings.
 const STAGES: Array[int] = [0, 4, 9]
@@ -36,6 +37,7 @@ func states() -> void:
 	await _sized()
 	await _cloth_pairs()
 	await _board_looks()
+	await _demo_bill()
 
 
 ## The page as it opens, the cloth lit, then each board with the focus, and the cloth and
@@ -133,6 +135,25 @@ func _cloth_pairs() -> void:
 	await _cloth_frame(true, "title_cloth_lit_1280x800")
 	tree.root.size = was_window
 	ArtStages.stage_override = was_stage
+	app.call("show_screen", ScreenId.TITLE, true)
+	await _frames(30)
+
+
+## The demo says it is the demo on a bill pasted in the poster's sky, and the full game
+## has none: the walk fails where the demo's title has no bill, and frames the title as
+## the full game shows it. Then the page as the walk had it.
+func _demo_bill() -> void:
+	if not bool(app.get("demo")):
+		return
+	if invoke(_current(), "bill") == null:
+		_fail("THE DEMO'S TITLE HAS NO BILL")
+	app.set("demo", false)
+	app.call("show_screen", ScreenId.TITLE, true)
+	await _frames(30)
+	if invoke(_current(), "bill") != null:
+		_fail("THE FULL GAME'S TITLE HAS THE DEMO'S BILL")
+	await _shot("title_full_game")
+	app.set("demo", true)
 	app.call("show_screen", ScreenId.TITLE, true)
 	await _frames(30)
 

@@ -1218,6 +1218,8 @@ display.check.keep,Keep
 display.check.back,Undo
 settings.window,Window
 title.credits,Credits
+title.demo.heading,Demonstration Year
+title.demo.line,Down with the landlord for one Year.
 credits.eyebrow,Commons
 credits.title,Credits
 credits.game,"A roguelike deckbuilder built on Fight the Landlord, the card game for three."

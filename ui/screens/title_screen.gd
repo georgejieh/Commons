@@ -28,6 +28,7 @@ static var words_override: int = -1
 var _app: App
 var _poster: TitlePoster = null
 var _stamp: FileStamp = null
+var _bill: DemoBill = null
 var _word: TitleWord = null
 var _cloth: ClothButton = null
 var _boards: Array[SignBoard] = []
@@ -59,6 +60,10 @@ func open(app: App) -> void:
 		_poster.add_child(piece)
 	_nail_boards()
 	_file_card()
+	if _app.demo:
+		# The demo says it is the demo, on a bill pasted in the poster's sky.
+		_bill = DemoBill.new()
+		_poster.add_child(_bill)
 	_poster.resized.connect(_place)
 	_place()
 	_arrive()
@@ -150,6 +155,8 @@ func _takes_focus(control: Control) -> void:
 ## Sets every piece where the painting's banner, cloth and post lie on this screen.
 func _place() -> void:
 	_word.hang(_poster.box_on_screen(PAGE.name_box))
+	if _bill != null:
+		_bill.paste(_poster.on_screen(PAGE.bill_at))
 	_hang_cloth()
 	_nail(_boards, _poster.on_screen(PAGE.post_top + Vector2(0.0, PAGE.plank_drop)).y)
 	_stand_stamp()
@@ -300,6 +307,11 @@ func replay_button() -> Button:
 	return _poster.find_child(REPLAY, false, false) as Button
 
 
+## The demo's handbill, or null in the full game. For tests.
+func bill() -> DemoBill:
+	return _bill
+
+
 ## The family's file's card, or null while the file is empty. For tests.
 func stamp() -> FileStamp:
 	return _stamp
@@ -341,6 +353,8 @@ func _arrive() -> void:
 	at += _word.press(at)
 	at += presets.title_stagger
 	UiMotion.enter_at(_cloth, at, true)
+	if _bill != null:
+		UiMotion.enter_at(_bill, at, true)
 	at += presets.title_stagger
 	if _stamp != null:
 		# The card comes with the board that holds it.
