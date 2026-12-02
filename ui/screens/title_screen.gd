@@ -55,6 +55,7 @@ func open(app: App) -> void:
 		PAGE.line_edge_size,
 		PAGE.line_slip
 	)
+	_line.material = _worn(false)
 	_light.shader = RoomGlow.SHADER
 	_light.set_shader_parameter("glow", PAGE.glow_color)
 	_cloth = _make_cloth()
@@ -134,8 +135,15 @@ func _plank(words: String, place: int) -> SignBoard:
 	var answer: Vector2 = Vector2(PAGE.plank_swing, PAGE.plank_glow)
 	var board: SignBoard = SignBoard.new(plank, words, shape, PAGE.plank_inset, answer)
 	board.glow().material = _light
+	board.material = _worn(true)
 	_takes_focus(board)
 	return board
+
+
+## The wear of the page's type at the stage the art shows (WornInk): all of what is drawn
+## with it, or with only_ink only its ink, as a board's words and not its wood.
+func _worn(only_ink: bool) -> ShaderMaterial:
+	return WornInk.material(PAGE.type_drop, PAGE.type_rough, PAGE.type_wear, only_ink)
 
 
 ## One thing on the page is lit at a time: a control takes the focus when the pointer
@@ -196,22 +204,29 @@ func _hang_lettering() -> void:
 	var left: float = _poster.on_screen(Vector2(PAGE.banner_span.x, 0.0)).x
 	var right: float = _poster.on_screen(Vector2(PAGE.banner_span.y, 0.0)).x
 	var across: float = (left + right) / 2.0
-	var fits: Callable = func(px: int) -> bool:
+	# The least cloth left over the band under words of a size hung at a gap.
+	var clear: Callable = func(px: int, down: float) -> float:
 		var wide: float = _line.width_at(px)
-		var hung: Vector3 = _line_under(under, _line.ink_height_at(px))
+		var tall: float = _line.ink_height_at(px)
+		var hung: Vector3 = _line_under(under, tall, down)
+		var least: float = INF
 		for x: float in [across - wide / 2.0, across, across + wide / 2.0] as Array[float]:
-			var clear: float = Sag.y(foot, x) - Sag.y(hung, x) - _line.ink_height_at(px) / 2.0
-			if clear < PAGE.banner_clear:
-				return false
-		return wide <= right - left
+			least = minf(least, Sag.y(foot, x) - Sag.y(hung, x) - tall / 2.0)
+		return least
+	var fits: Callable = func(px: int) -> bool:
+		var most: float = clear.call(px, PAGE.line_gap_least)
+		return most >= PAGE.banner_clear and _line.width_at(px) <= right - left
 	_line.px = TextSize.fit(PAGE.line_size, PAGE.line_size, fits)
-	_line.hang(_line_under(under, _line.ink_height()), across)
+	# Nearer the name only by what the band's room asks: at the largest text.
+	var room: float = clear.call(_line.px, PAGE.line_gap)
+	var gap: float = PAGE.line_gap - maxf(PAGE.banner_clear - room, 0.0)
+	_line.hang(_line_under(under, _line.ink_height(), gap), across)
 
 
 ## The line the words under the name stand on, for words whose ink is line_ink tall: under
-## the line the name's feet stand on by the page's gap.
-func _line_under(name_foot: Vector3, line_ink: float) -> Vector3:
-	return Sag.lowered(name_foot, PAGE.line_gap + line_ink / 2.0)
+## the line the name's feet stand on by gap.
+func _line_under(name_foot: Vector3, line_ink: float, gap: float) -> Vector3:
+	return Sag.lowered(name_foot, gap + line_ink / 2.0)
 
 
 ## The cloth where the painting has it, its glow out at each hand that holds it.
