@@ -75,6 +75,16 @@ func test_the_bill_is_a_printed_sheet_and_not_a_control() -> void:
 				0.2
 			)
 		assert_object(bill).is_instanceof(AgedSheet)
+		# Its words keep inside the sheet's printed border, as every sheet's do, each on
+		# one line with the full stop on the paper.
+		var words: Rect2 = bill.column().get_rect()
+		var edge: float = AgedSheet.PADDING - 0.5
+		assert_float(minf(words.position.x, words.position.y)).is_greater_equal(edge)
+		assert_float(bill.size.x - words.end.x).is_greater_equal(edge)
+		assert_float(bill.size.y - words.end.y).is_greater_equal(edge)
+		for printed: Node in bill.find_children("*", "Label", true, false):
+			assert_int((printed as Label).get_line_count()).is_equal(1)
+			assert_float((printed as Label).size.x).is_less_equal(words.size.x + 0.5)
 		assert_int(bill.focus_mode).is_equal(Control.FOCUS_NONE)
 		assert_int(bill.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 		assert_float(absf(bill.rotation_degrees)).is_between(1.0, 5.0)

@@ -77,7 +77,7 @@ extends Resource
 ## falls.
 @export var bill_lean: float = 2.0
 ## The sizes of its heading (x) and its line (y), at Standard.
-@export var bill_sizes: Vector2i = Vector2i(24, 18)
+@export var bill_sizes: Vector2i = Vector2i(22, 16)
 ## How far over the banner's cloth its cord stands, down the painting: the bill keeps
 ## above it.
 @export var cord_rise: float = 26.0

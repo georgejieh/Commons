@@ -11,10 +11,8 @@ extends AgedSheet
 const PAGE: TitlePage = preload("res://data/ui/title_page.tres")
 ## Which sheet it is, for its own foxing.
 const WHICH: int = 41
-## The paper left round its words, in pixels.
-const MARGIN: int = 12
 ## The paper between its heading and its line, in pixels.
-const BETWEEN: int = 2
+const BETWEEN: int = 5
 
 var _heading: Label = ScreenKit.label(tr("title.demo.heading"), PAGE.bill_sizes.x)
 var _line: Label = ScreenKit.label(tr("title.demo.line"), PAGE.bill_sizes.y)
@@ -25,7 +23,6 @@ func _init() -> void:
 	focus_mode = Control.FOCUS_NONE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = ScreenKit.ink_theme()
-	add_theme_stylebox_override("panel", ScreenKit.paper_style(MARGIN))
 	column().add_theme_constant_override("separation", BETWEEN)
 	for printed: Label in [_heading, _line] as Array[Label]:
 		# Each stands on one line, and the sheet is as wide as the longer needs.
