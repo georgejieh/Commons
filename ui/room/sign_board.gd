@@ -4,7 +4,11 @@ extends Button
 ## to the height it is given and as long as its words need, its nails and its point at
 ## their own size. Its words stand on the middle of its body, between its blunt end and
 ## where its point begins, and never over its nails; the boards of one post share one
-## column, which their post gives them. While the pointer or the focus is on
+## column, which their post gives them. The words are in the wood (ADR 0045): the board
+## draws them itself over its plank, cut into it, with a shadowed wall on the upper left
+## of every stroke and a lit one on the lower right, or burned into it, with a singe round
+## every stroke. They are the button's own string at its own size, nearly solid through a
+## stroke, so they read first. While the pointer or the focus is on
 ## it, it is lit: a soft glow stands behind it in its own shape (RoomGlow), it catches the
 ## light, and it stays turned on its nails toward the hand, its point lifted, over the
 ## boards beside it. Pressed, it is pushed back level and darkens. Under reduced motion it
@@ -37,6 +41,13 @@ var _out: bool = false
 var _glow: RoomGlow = null
 ## The words keep to the clear wood: one box for every state.
 var _styles: Array[RoomBox] = []
+## Whether the words are cut into the wood, or burned into it.
+var _carved: bool = true
+## The words' own colour through a stroke, the colour of a cut's shadowed wall or of a
+## burn's singe, and the light a cut's far wall catches.
+var _inks: Array[Color] = [ScreenKit.INK, ScreenKit.INK, Color.TRANSPARENT]
+## How deep the cut is or how far the singe spreads, as a share of the type's size.
+var _deep: float = 0.0
 
 
 ## A board cut from part_name, one of RoomParts.PLANKS, that says words. shape is the
@@ -63,7 +74,9 @@ func _init(
 		add_theme_stylebox_override(state, box)
 		_styles.append(box)
 	add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	RoomKit.dark_words(self)
+	# The board draws its words itself, so the button's own are never seen.
+	for state: String in ["", "_hover", "_pressed", "_hover_pressed", "_focus"]:
+		add_theme_color_override("font%s_color" % state, Color.TRANSPARENT)
 	# Its turn is its own answer's, so a page's entrance only fades it.
 	set_meta(UiMotion.LIFTS, true)
 	_glow = RoomGlow.behind(self, _draw_shape)
@@ -92,6 +105,32 @@ func shows_turned() -> bool:
 func put_out() -> void:
 	_out = true
 	_show_state()
+
+
+## Has the words cut into the wood (cut) or burned into it. colours are the words' own
+## colour, the colour of a cut's shadowed wall or of a burn's singe, and the light a
+## cut's far wall catches; depth is how deep the cut is or how far the singe spreads, as
+## a share of the type's size.
+func letter(cut: bool, colours: Array[Color], depth: float) -> void:
+	_carved = cut
+	_inks = colours
+	_deep = depth
+	queue_redraw()
+
+
+## Whether the words are cut into the wood, or burned into it. For tests.
+func carved() -> bool:
+	return _carved
+
+
+## The words' inks, as letter() takes them. For tests.
+func inks() -> Array[Color]:
+	return _inks
+
+
+## How deep the cut is or how far the singe spreads, in pixels. For tests.
+func deep() -> float:
+	return _deep * get_theme_font_size("font_size")
 
 
 ## The glow behind the board, for its page to set its light and for tests.
@@ -197,6 +236,35 @@ func _show_state() -> void:
 	var tween: Tween = UiMotion.hold(self, TURN_META, create_tween())
 	tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(self, "rotation", to, RoomKit.ROOM.swing_time / 2.0)
+
+
+func _draw() -> void:
+	var font: Font = get_theme_font("font")
+	var px: int = get_theme_font_size("font_size")
+	# Where the button would set its own words: on the middle of what its margins leave.
+	var box: StyleBox = _styles[0]
+	var room: float = size.y - box.get_margin(SIDE_TOP) - box.get_margin(SIDE_BOTTOM)
+	var top: float = box.get_margin(SIDE_TOP) + (room - font.get_height(px)) / 2.0
+	var at: Vector2 = Vector2(words_span().x, top + font.get_ascent(px))
+	var by: float = deep()
+	if _carved:
+		# The far wall's light first, then the near wall's shadow, each a lip of the cut.
+		_say(font, px, at + Vector2(by, by), _inks[2])
+		_say(font, px, at - Vector2(by, by) * 0.6, _inks[1])
+	else:
+		# An outline shows a quarter of its size at each side of a stroke.
+		var faint: Color = Color(_inks[1], _inks[1].a * 0.5)
+		draw_string_outline(
+			font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, roundi(by * 4.0), faint
+		)
+		draw_string_outline(
+			font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, roundi(by * 2.0), _inks[1]
+		)
+	_say(font, px, at, _inks[0])
+
+
+func _say(font: Font, px: int, at: Vector2, ink: Color) -> void:
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, ink)
 
 
 ## The plank in its own shape, moved by offset, for its glow.

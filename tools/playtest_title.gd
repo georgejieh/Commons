@@ -4,9 +4,9 @@ extends WalkBase
 ## the cloth lit, the focus on each board, the pointer over the cloth and a board, each held down,
 ## the page being left down the road with its clock held at three points, the name being
 ## pressed at three points, the cloth held down at the first and last stage, the title again
-## at each window, text size and corruption stage, and last the cloth at rest, lit and
-## held down at the first and last stage. The walk's text size, window and stage are put
-## back after. Development only; tools/ never ships.
+## at each window, text size and corruption stage, the cloth at rest, lit and held down,
+## and last the boards' words in each of their two looks. The walk's text size, window
+## and stage are put back after. Development only; tools/ never ships.
 
 ## The corruption stages the title is photographed at: each of its three paintings.
 const STAGES: Array[int] = [0, 4, 9]
@@ -16,6 +16,8 @@ const WINDOWS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
 const HELD: Array[float] = [0.35, 0.7, 0.95]
 ## Away from every control, where the pointer rests between frames.
 const AWAY: Vector2 = Vector2(4.0, 4.0)
+## The two looks of the boards' words, as the title's override numbers them.
+const LOOKS: PackedStringArray = ["burned", "carved"]
 ## Where the pressing of the name is held for its frames, as shares of its time: its first
 ## letters coming down, half the word, and the last letters landing.
 const PRESSED: Array[float] = [0.15, 0.4, 0.65]
@@ -33,6 +35,7 @@ func states() -> void:
 	await _name_frames()
 	await _sized()
 	await _cloth_pairs()
+	await _board_looks()
 
 
 ## The page as it opens, the cloth lit, then each board with the focus, and the cloth and
@@ -105,14 +108,16 @@ func _sized() -> void:
 	await _frames(30)
 
 
-## The cloth at rest, lit and held down at the first and the last stage, and at rest and
-## lit in the smaller window. Then the page as the walk had it.
+## The cloth at rest at every stage, lit and held down at the first and the last, and at
+## rest and lit in the smaller window. Then the page as the walk had it.
 func _cloth_pairs() -> void:
 	var was_window: Vector2i = tree.root.size
 	var was_stage: int = ArtStages.stage_override
-	for stage: int in [STAGES[0], STAGES[-1]]:
+	for stage: int in STAGES:
 		ArtStages.stage_override = stage
 		await _cloth_frame(false, "title_cloth_rest_stage_%d" % stage)
+		if stage != STAGES[0] and stage != STAGES[-1]:
+			continue
 		await _cloth_frame(true, "title_cloth_lit_stage_%d" % stage)
 		# Held down, from the lit frame.
 		var cloth: Control = invoke(_current(), "cloth")
@@ -127,6 +132,43 @@ func _cloth_pairs() -> void:
 	await _cloth_frame(false, "title_cloth_rest_1280x800")
 	await _cloth_frame(true, "title_cloth_lit_1280x800")
 	tree.root.size = was_window
+	ArtStages.stage_override = was_stage
+	app.call("show_screen", ScreenId.TITLE, true)
+	await _frames(30)
+
+
+## The boards' words in each of their two looks, cut into the wood and burned into it,
+## for the owner to choose between: at every stage with the first board lit, at the
+## smallest and the largest text, with a board held down, and in the smaller window.
+## Then the page as the walk had it.
+func _board_looks() -> void:
+	var settings: SettingsStore = DisplayFlags.settings(tree.root)
+	var was_size: int = int(settings.value(DisplayFlags.TEXT_SIZE_KEY))
+	var was_window: Vector2i = tree.root.size
+	var was_stage: int = ArtStages.stage_override
+	for look: int in LOOKS.size():
+		TitleScreen.words_override = look
+		for stage: int in STAGES:
+			ArtStages.stage_override = stage
+			var named: Array = [LOOKS[look], stage]
+			settings.set_value(DisplayFlags.TEXT_SIZE_KEY, TextSize.count() - 1)
+			await _cloth_frame(false, "title_boards_%s_largest_stage_%d" % named)
+			settings.set_value(DisplayFlags.TEXT_SIZE_KEY, 0)
+			await _cloth_frame(false, "title_boards_%s_smallest_stage_%d" % named)
+			# A board held down, from that frame: the one in the middle of the post.
+			var boards: Array = invoke(_current(), "boards")
+			var held: Control = boards[int(boards.size() * 0.5)]
+			var at: Vector2 = held.get_global_transform_with_canvas() * (held.size / 2.0)
+			await _mouse_move(at, 0)
+			await _mouse_button(at, true)
+			await _snap("title_boards_%s_held_stage_%d" % named)
+			await _mouse_move(AWAY, MOUSE_BUTTON_MASK_LEFT)
+			await _mouse_button(AWAY, false)
+			tree.root.size = WINDOWS[-1]
+			await _cloth_frame(false, "title_boards_%s_1280x800_stage_%d" % named)
+			tree.root.size = was_window
+	TitleScreen.words_override = -1
+	settings.set_value(DisplayFlags.TEXT_SIZE_KEY, was_size)
 	ArtStages.stage_override = was_stage
 	app.call("show_screen", ScreenId.TITLE, true)
 	await _frames(30)

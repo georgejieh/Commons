@@ -85,7 +85,7 @@ func test_the_boards_hang_on_the_post_with_their_words_in_clear_wood() -> void:
 			var nails: float = box.position.x + board.nail_at(box.size.y)
 			assert_float(absf(nails - post)).override_failure_message(said).is_less(EVEN)
 			assert_int(board.get_theme_font_size("font_size")).is_equal(
-				TextSize.px(CommonsTheme.STYLE.button_size)
+				TextSize.px(PAGE.plank_text)
 			)
 			var font: Font = board.get_theme_font("font")
 			var px: int = board.get_theme_font_size("font_size")
@@ -150,7 +150,17 @@ func test_the_boards_hang_on_the_post_with_their_words_in_clear_wood() -> void:
 			> get_tree().root.get_visible_rect().end.x - PAGE.plank_margin - EVEN
 		)
 		if not at_margin:
-			assert_int(centred).override_failure_message(where).is_equal(boards.size())
+			var short: String = (
+				"%s: %d of %d boards' words on their middle, boards end at %.1f of %.1f"
+				% [
+					where,
+					centred,
+					boards.size(),
+					boards[0].get_global_rect().end.x,
+					get_tree().root.get_visible_rect().end.x - PAGE.plank_margin
+				]
+			)
+			assert_int(centred).override_failure_message(short).is_equal(boards.size())
 		# The first board hangs under the post's top, and none reaches the cloth.
 		var top: float = poster.on_screen(PAGE.post_top).y
 		assert_float(boards[0].get_global_rect().position.y).is_greater(top)

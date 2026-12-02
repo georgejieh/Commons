@@ -117,6 +117,26 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 ## How far over a board's middle its words stand, as a multiple of its height, so their
 ## capitals are in the middle of the wood.
 @export var plank_rise: float = 0.06
+## The size of a board's words, at Standard: a step over the game's buttons, since words
+## in wood are read from further off.
+@export var plank_text: int = 26
+## Which way the boards' words are in the wood: cut into it (true), or burned into it.
+@export var words_carved: bool = true
+## The words' own colour through the middle of a stroke, the floor of a cut or the char
+## of a burn: nearly solid, so they stand off the wood by 7 to 1 or more at every stage.
+@export var words_ink: Color = Color(0.078, 0.055, 0.035, 0.975)
+## A cut's wall in shadow, a lip on the upper left of every stroke.
+@export var carve_shadow: Color = Color(0.047, 0.024, 0.008, 0.85)
+## The light a cut's far wall catches, a lip on the lower right of every stroke.
+@export var carve_catch: Color = Color(1.0, 0.91, 0.71, 0.55)
+## How deep a cut is, as a share of the type's size, at stage 0 (x) and at the last
+## stage (y): it is cut deeper as the page worsens, and its words stay as dark.
+@export var carve_deep: Vector2 = Vector2(0.035, 0.065)
+## The singe round a burned stroke.
+@export var burn_singe: Color = Color(0.25, 0.12, 0.035, 0.4)
+## How far the singe spreads from a stroke, as a share of the type's size, at stage 0
+## and at the last stage.
+@export var burn_spread: Vector2 = Vector2(0.03, 0.055)
 ## Clear wood before a board's words and after them, in pixels of the screen: the least
 ## the longest words have, between the nails and where the point begins.
 @export var plank_inset: Vector2 = Vector2(18.0, 36.0)
@@ -152,7 +172,7 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 @export_group("Answers")
 ## How far a board turns on its nails toward the hand, in degrees: its point lifts, and
 ## stops short of the board over it, however long the text size has made the boards.
-@export var plank_swing: float = 1.3
+@export var plank_swing: float = 1.1
 ## The light a lit board glows with (RoomGlow): the sun's on a poster, paler than the gold
 ## of the store's lamp, which is lost on this page's rays and wheat.
 @export var glow_color: Color = Color("fff4d2")
