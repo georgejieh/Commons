@@ -48,6 +48,8 @@ var _carved: bool = true
 var _inks: Array[Color] = [ScreenKit.INK, ScreenKit.INK, Color.TRANSPARENT]
 ## How deep the cut is or how far the singe spreads, as a share of the type's size.
 var _deep: float = 0.0
+## The size its words are drawn at: the game's buttons', until its page gives another.
+var _px: int = TextSize.px(CommonsTheme.STYLE.button_size)
 
 
 ## A board cut from part_name, one of RoomParts.PLANKS, that says words. shape is the
@@ -118,6 +120,13 @@ func letter(cut: bool, colours: Array[Color], depth: float) -> void:
 	queue_redraw()
 
 
+## Sets the board's words at a size, given as it is at Standard (ADR 0034).
+func set_words_size(base: int) -> void:
+	_px = TextSize.px(base)
+	add_theme_font_size_override("font_size", _px)
+	queue_redraw()
+
+
 ## Whether the words are cut into the wood, or burned into it. For tests.
 func carved() -> bool:
 	return _carved
@@ -130,7 +139,7 @@ func inks() -> Array[Color]:
 
 ## How deep the cut is or how far the singe spreads, in pixels. For tests.
 func deep() -> float:
-	return _deep * get_theme_font_size("font_size")
+	return _deep * _px
 
 
 ## The glow behind the board, for its page to set its light and for tests.
@@ -240,31 +249,30 @@ func _show_state() -> void:
 
 func _draw() -> void:
 	var font: Font = get_theme_font("font")
-	var px: int = get_theme_font_size("font_size")
 	# Where the button would set its own words: on the middle of what its margins leave.
 	var box: StyleBox = _styles[0]
 	var room: float = size.y - box.get_margin(SIDE_TOP) - box.get_margin(SIDE_BOTTOM)
-	var top: float = box.get_margin(SIDE_TOP) + (room - font.get_height(px)) / 2.0
-	var at: Vector2 = Vector2(words_span().x, top + font.get_ascent(px))
+	var top: float = box.get_margin(SIDE_TOP) + (room - font.get_height(_px)) / 2.0
+	var at: Vector2 = Vector2(words_span().x, top + font.get_ascent(_px))
 	var by: float = deep()
 	if _carved:
 		# The far wall's light first, then the near wall's shadow, each a lip of the cut.
-		_say(font, px, at + Vector2(by, by), _inks[2])
-		_say(font, px, at - Vector2(by, by) * 0.6, _inks[1])
+		_say(font, at + Vector2(by, by), _inks[2])
+		_say(font, at - Vector2(by, by) * 0.6, _inks[1])
 	else:
 		# An outline shows a quarter of its size at each side of a stroke.
 		var faint: Color = Color(_inks[1], _inks[1].a * 0.5)
 		draw_string_outline(
-			font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, roundi(by * 4.0), faint
+			font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _px, roundi(by * 4.0), faint
 		)
 		draw_string_outline(
-			font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, roundi(by * 2.0), _inks[1]
+			font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _px, roundi(by * 2.0), _inks[1]
 		)
-	_say(font, px, at, _inks[0])
+	_say(font, at, _inks[0])
 
 
-func _say(font: Font, px: int, at: Vector2, ink: Color) -> void:
-	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, ink)
+func _say(font: Font, at: Vector2, ink: Color) -> void:
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _px, ink)
 
 
 ## The plank in its own shape, moved by offset, for its glow.

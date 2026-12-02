@@ -129,7 +129,7 @@ func _plank(words: String, place: int) -> SignBoard:
 	var answer: Vector2 = Vector2(PAGE.plank_swing, PAGE.plank_glow)
 	var board: SignBoard = SignBoard.new(plank, words, shape, PAGE.plank_inset, answer)
 	board.glow().material = _light
-	board.add_theme_font_size_override("font_size", TextSize.px(PAGE.plank_text))
+	board.set_words_size(PAGE.plank_text)
 	# The cut or the burn goes deeper as the page worsens; its words stay as dark.
 	var carved: bool = PAGE.words_carved if words_override < 0 else words_override == 1
 	var worn: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
