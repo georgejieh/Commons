@@ -46,7 +46,7 @@ func _initialize() -> void:
 	# Worked out once here: every save is stamped with it, from every worker.
 	ContentStamp.current()
 	OS.add_logger(_log)
-	WorkerPool.run(_work, jobs)
+	WorkerPool.run(_play_next, jobs)
 	OS.remove_logger(_log)
 	var seconds: float = (Time.get_ticks_msec() - began) / 1000.0
 	var saved: bool = ToolFiles.write(out.path_join("soak.md"), _report(seconds, jobs)) == OK
@@ -106,34 +106,32 @@ func _report(seconds: float, jobs: int) -> String:
 	return markdown(_totals, _failed, _done, _first_seed, note)
 
 
-## Takes runs until none are left. Each driver is made under the lock: duplicating a
-## Resource on many threads at once is not known to be safe.
-func _work() -> void:
-	while true:
-		_mutex.lock()
-		if _next >= _runs:
-			_mutex.unlock()
-			return
-		var index: int = _next
-		_next += 1
-		var turn: Vector2i = plan(index)
-		var seed_value: int = _first_seed + index
-		var strategy: BalanceStrategy = BalanceDriver.strategy_named(
-			BalanceDriver.STRATEGIES[turn.x]
-		)
-		var folder: String = _save_root.path_join(str(seed_value))
-		var driver: SoakDriver = SoakDriver.new(strategy, turn.y, _log, folder)
-		if _expert_samples > 0:
-			driver.search_weights = BalanceDriver.sampling(_expert_samples)
+## Takes the next run and plays it; false once none are left. Each driver is made under
+## the lock: duplicating a Resource on many threads at once is not known to be safe.
+func _play_next() -> bool:
+	_mutex.lock()
+	if _next >= _runs:
 		_mutex.unlock()
-		var result: BalanceResult = driver.play(seed_value)
-		_mutex.lock()
-		_done += 1
-		_totals.add(driver.faults)
-		if result.failed():
-			_failed.append(result)
-		print(_progress(result, driver.faults))
-		_mutex.unlock()
+		return false
+	var index: int = _next
+	_next += 1
+	var turn: Vector2i = plan(index)
+	var seed_value: int = _first_seed + index
+	var strategy: BalanceStrategy = BalanceDriver.strategy_named(BalanceDriver.STRATEGIES[turn.x])
+	var folder: String = _save_root.path_join(str(seed_value))
+	var driver: SoakDriver = SoakDriver.new(strategy, turn.y, _log, folder)
+	if _expert_samples > 0:
+		driver.search_weights = BalanceDriver.sampling(_expert_samples)
+	_mutex.unlock()
+	var result: BalanceResult = driver.play(seed_value)
+	_mutex.lock()
+	_done += 1
+	_totals.add(driver.faults)
+	if result.failed():
+		_failed.append(result)
+	print(_progress(result, driver.faults))
+	_mutex.unlock()
+	return true
 
 
 func _progress(result: BalanceResult, faults: SoakFaults) -> String:

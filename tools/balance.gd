@@ -48,7 +48,7 @@ func _initialize() -> void:
 	_deadline_msec = began + int(minutes * 60_000.0) if minutes > 0.0 else 0
 	_tally = BalanceTally.new(_strategies)
 	OS.add_logger(_errors)
-	WorkerPool.run(_work, jobs)
+	WorkerPool.run(_play_next, jobs)
 	OS.remove_logger(_errors)
 	var setup: BalanceSetup = BalanceSetup.new()
 	setup.seeds = _finished
@@ -137,36 +137,37 @@ func _read(options: ToolOptions) -> void:
 	_expert_samples = options.integer("expert-samples", 0, fewest)
 
 
-## Takes runs until the seeds or the time run out. A seed is taken only while time is
-## left, and every strategy's run of it is queued at once, so each one taken is played
-## by every strategy, which keeps the seeds the same for all; workers share its runs, so
-## a seed taken late runs over the budget by about one run, not by all of them.
-func _work() -> void:
-	while true:
-		_mutex.lock()
-		if _queue.is_empty() and not _take_seed():
-			_mutex.unlock()
-			return
-		var task: Vector2i = _queue.pop_front()
-		var driver: BalanceDriver = BalanceDriver.new(
-			BalanceDriver.strategy_named(_strategies[task.y]), _stake, _errors
-		)
-		# Each run gets its own copy, made under the lock: duplicating a Resource on many
-		# threads at once is not known to be safe.
-		if _expert_samples > 0:
-			driver.search_weights = BalanceDriver.sampling(_expert_samples)
+## Takes the next run and plays it; false once the seeds or the time have run out. A
+## seed is taken only while time is left, and every strategy's run of it is queued at
+## once, so each one taken is played by every strategy, which keeps the seeds the same
+## for all; workers share its runs, so a seed taken late runs over the budget by about
+## one run, not by all of them.
+func _play_next() -> bool:
+	_mutex.lock()
+	if _queue.is_empty() and not _take_seed():
 		_mutex.unlock()
-		var result: BalanceResult = driver.play(task.x)
-		_mutex.lock()
-		_tally.add(result)
-		var played: Array = _played.get(task.x, [])
-		played.append(result)
-		_played[task.x] = played
-		if played.size() == _strategies.size():
-			_finished += 1
-			_played.erase(task.x)
-			print(_progress(task.x, played))
-		_mutex.unlock()
+		return false
+	var task: Vector2i = _queue.pop_front()
+	var driver: BalanceDriver = BalanceDriver.new(
+		BalanceDriver.strategy_named(_strategies[task.y]), _stake, _errors
+	)
+	# Each run gets its own copy, made under the lock: duplicating a Resource on many
+	# threads at once is not known to be safe.
+	if _expert_samples > 0:
+		driver.search_weights = BalanceDriver.sampling(_expert_samples)
+	_mutex.unlock()
+	var result: BalanceResult = driver.play(task.x)
+	_mutex.lock()
+	_tally.add(result)
+	var played: Array = _played.get(task.x, [])
+	played.append(result)
+	_played[task.x] = played
+	if played.size() == _strategies.size():
+		_finished += 1
+		_played.erase(task.x)
+		print(_progress(task.x, played))
+	_mutex.unlock()
+	return true
 
 
 ## Queues every strategy's run of the next seed, while seeds and time are left. The
