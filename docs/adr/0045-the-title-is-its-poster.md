@@ -64,7 +64,7 @@ Each board now sets the middle of its words' ink on the middle of its own clear 
 - **The words turn with their board.** They are the board's own drawing, so lit they go where its turn about its nails carries them.
 - **A test holds it**: the middle of every board's ink within 2 px across and 1 px up and down of the middle of its painted clear wood, at rest, lit and held down, at every text size, in both windows and at every stage. The worst it measures is 1.5 px across and 0.7 px up and down. The walk measures the same in a rendered frame of the first stage, from the pixels, and fails on a board that is off.
 
-The post's one column and the boards' fixed lift are gone with it. The boards are a little shorter, 395 px where they were 409 at 1920x1080 with the arrival's board on the post, since their nailed ends are now as long as they are painted.
+The post's one column and the boards' fixed lift are gone with it. The boards are a little shorter, 405 px in the frame where they were 409 at 1920x1080 with the arrival's board on the post, since their nailed ends are now as long as they are painted.
 
 **Answers.** One thing on the page is lit at a time. The pointer takes the focus with it, so the thing the hand is on is the thing a key would press, and the cloth is unlit while the hand is on a board. No line or box is drawn round anything.
 
