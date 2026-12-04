@@ -197,27 +197,12 @@ func _words_at() -> Vector2:
 
 
 ## The box the words' ink fills when their line starts at the origin of its baseline:
-## every letter's own box, and the cut's shadowed lip on their upper left. A line of type
-## holds more under its letters than over them, so the line's own box would set them low.
+## every letter's own box (TypeInk), and the cut's shadowed lip on their upper left.
 func _ink() -> Rect2:
-	var server: TextServer = TextServerManager.get_primary_interface()
 	var line: TextLine = TextLine.new()
 	line.add_string(text, get_theme_font("font"), _px)
-	var ink: Rect2 = Rect2()
-	var pen: float = 0.0
-	for glyph: Dictionary in server.shaped_text_get_glyphs(line.get_rid()):
-		var face: RID = glyph["font_rid"]
-		var at_size: Vector2i = Vector2i(int(glyph["font_size"]), 0)
-		var index: int = glyph["index"]
-		var offset: Vector2 = glyph["offset"]
-		var extent: Vector2 = server.font_get_glyph_size(face, at_size, index)
-		if extent.x > 0.0 and extent.y > 0.0:
-			var from: Vector2 = server.font_get_glyph_offset(face, at_size, index)
-			var box: Rect2 = Rect2(Vector2(pen, 0.0) + offset + from, extent)
-			ink = box if ink.size == Vector2.ZERO else ink.merge(box)
-		pen += float(glyph["advance"])
 	var lip: float = deep() * NEAR
-	return ink.grow_individual(lip, lip, 0.0, 0.0)
+	return TypeInk.box(line.get_rid()).grow_individual(lip, lip, 0.0, 0.0)
 
 
 # The nails the board swings on keep to its size.
