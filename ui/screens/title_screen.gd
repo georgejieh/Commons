@@ -123,12 +123,16 @@ func _board(key: String, act: Callable) -> SignBoard:
 ## A board that says words, cut from the plank at a place down a post, lit in the page's
 ## own light.
 func _plank(words: String, place: int) -> SignBoard:
-	var shape: Vector4 = Vector4(
-		PAGE.plank_nail, PAGE.plank_blunt, PAGE.plank_point, PAGE.plank_rise
-	)
-	var plank: String = RoomParts.PLANKS[place % RoomParts.PLANKS.size()]
+	var which: int = place % RoomParts.PLANKS.size()
 	var answer: Vector2 = Vector2(PAGE.plank_swing, PAGE.plank_glow)
-	var board: SignBoard = SignBoard.new(plank, words, shape, PAGE.plank_inset, answer)
+	var board: SignBoard = SignBoard.new(
+		RoomParts.PLANKS[which],
+		words,
+		PAGE.plank_wood[which],
+		PAGE.plank_nail,
+		PAGE.plank_inset,
+		answer
+	)
 	board.glow().material = _light
 	board.set_words_size(PAGE.plank_text)
 	# The cut goes deeper as the page worsens; its words stay as dark.
@@ -156,9 +160,9 @@ func _place() -> void:
 
 
 ## Nails boards down the post from a row of the screen, all of one size: as long as the
-## longest words need to stand on the middle of a board's body, while the screen has the
-## room, and never shorter than holds them clear of the nails and the point. Their words
-## share one column.
+## longest words need for room on a board's clear wood, while the screen has the room,
+## and never shorter than holds them clear of the nails and the point. Each board sets
+## its own words on the middle of its clear wood.
 func _nail(hung: Array[SignBoard], top: float) -> void:
 	var zoom: float = _poster.zoom()
 	var tall: float = roundf(PAGE.plank_height * zoom)
@@ -169,15 +173,11 @@ func _nail(hung: Array[SignBoard], top: float) -> void:
 		wide = maxf(wide, board.width_for(tall))
 		least = maxf(least, board.least_width(tall))
 	wide = maxf(minf(wide, size.x - PAGE.plank_margin - left), least)
-	var column: float = 0.0
 	for index: int in hung.size():
 		var board: SignBoard = hung[index]
 		var down: float = index * (PAGE.plank_height + PAGE.plank_gap) * zoom
 		board.position = Vector2(left, top + down).round()
 		board.size = Vector2(wide, tall)
-		column = maxf(column, board.own_column())
-	for board: SignBoard in hung:
-		board.set_column(column)
 
 
 ## The family's file's card on the post's top, its foot tucked behind the first board and

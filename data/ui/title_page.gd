@@ -123,14 +123,20 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 @export var plank_drop: float = 16.0
 ## The least width of a board, so a short word still has a fingerpost.
 @export var plank_width: float = 236.0
-## A board's sprite: how far along it its nails are, how far its lettering starts and how
-## long its point is, as multiples of its height.
+## How far along a board its nails are, as a multiple of its height: where its post
+## stands behind it.
 @export var plank_nail: float = 1.05
-@export var plank_blunt: float = 1.25
-@export var plank_point: float = 0.76
-## How far over a board's middle its words stand, as a multiple of its height, so their
-## capitals are in the middle of the wood.
-@export var plank_rise: float = 0.06
+## Each plank's clear wood, in its painting's pixels, in the order of RoomParts.PLANKS:
+## across, from the right of its nails to where its point begins, and down, the rows its
+## wood fills between them. Measured from the paintings, the mean of their stages, since
+## each plank is sawn a little differently; a board's words sit on its middle.
+@export var plank_wood: Array[Rect2] = [
+	Rect2(107.0, 2.0, 526.0, 94.0),
+	Rect2(108.5, 2.0, 525.0, 89.5),
+	Rect2(106.5, 3.0, 527.5, 88.0),
+	Rect2(108.5, 2.5, 525.5, 89.5),
+	Rect2(108.0, 3.0, 526.5, 88.0),
+]
 ## The size of a board's words, at Standard: a step over the game's buttons, since words
 ## in wood are read from further off.
 @export var plank_text: int = 26

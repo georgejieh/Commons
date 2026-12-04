@@ -2,13 +2,13 @@ class_name SignBoard
 extends Button
 ## A control that is an arrow board nailed to a signpost (ADR 0044): a painted plank drawn
 ## to the height it is given and as long as its words need, its nails and its point at
-## their own size. Its words stand on the middle of its body, between its blunt end and
-## where its point begins, and never over its nails; the boards of one post share one
-## column, which their post gives them. The words are in the wood (ADR 0045): the board
-## draws them itself over its plank, cut into it, with a shadowed wall on the upper left
-## of every stroke and a lit one on the lower right. They are the button's own string at
-## its own size, nearly solid through a stroke, so they read first. While the pointer or
-## the focus is on
+## their own size. Its words sit true on its clear wood, the wood its painting shows
+## between its nails and where its point begins: the middle of their ink is the middle of
+## that wood, across and up and down, and they turn with the board. The words are in the
+## wood (ADR 0045): the board draws them itself over its plank, cut into it, with a
+## shadowed wall on the upper left of every stroke and a lit one on the lower right. They
+## are the button's own string at its own size, nearly solid through a stroke, so they
+## read first. While the pointer or the focus is on
 ## it, it is lit: a soft glow stands behind it in its own shape (RoomGlow), it catches the
 ## light, and it stays turned on its nails toward the hand, its point lifted, over the
 ## boards beside it. Pressed, it is pushed back level and darkens. Under reduced motion it
@@ -18,28 +18,27 @@ extends Button
 const TURN_META: StringName = &"sign_board_turn"
 ## How much lighter the lit board is, turned to the light.
 const LIT: float = 1.14
+## How far a cut's shadowed wall stands out from a stroke, as a share of its depth.
+const NEAR: float = 0.6
 
-## The plank's sprite: how far along it its nails are, where its clear wood starts and how
-## long its point is, each as a multiple of its height.
+## The plank's clear wood in its painting's pixels: across, from its nails to where its
+## point begins, and down, the wood's own rows.
+var _wood: Rect2
+## The painting's size, in its own pixels.
+var _art: Vector2
+## How far along the board its nails are, as a multiple of its height.
 var _nail: float
-var _blunt: float
-var _point: float
-## The clear wood before the board's words and after them, in pixels.
+## The least clear wood before the board's words and after them, in pixels.
 var _inset: Vector2
-## How far over the board's middle its words stand, as a multiple of its height.
-var _rise: float
 ## How far it turns toward the hand, in radians: its point lifts.
 var _turn: float
 ## How far its glow reaches, as a multiple of the room's.
 var _far: float
-## Where its post has the middle of its words stand along it, in pixels; under 0, where
-## the board itself would.
-var _column: float = -1.0
 var _hovered: bool = false
 ## True once its light is put out for good.
 var _out: bool = false
 var _glow: RoomGlow = null
-## The words keep to the clear wood: one box for every state.
+## The plank in every state.
 var _styles: Array[RoomBox] = []
 ## The words' own colour through a stroke, the colour of the cut's shadowed wall and the
 ## light its far wall catches.
@@ -50,20 +49,20 @@ var _deep: float = 0.0
 var _px: int = TextSize.px(CommonsTheme.STYLE.button_size)
 
 
-## A board cut from part_name, one of RoomParts.PLANKS, that says words. shape is the
-## plank's nails, clear wood and point and how far over its middle its words stand, as
-## multiples of its height; inset is the clear wood before the words and after them;
-## answer is how far it turns toward the hand, in degrees, and how far its glow reaches,
-## as a multiple of the room's.
+## A board cut from part_name, one of RoomParts.PLANKS, that says words. wood is the
+## plank's clear wood in its painting's pixels, from its nails to where its point begins
+## and over its wood's own rows; nail is how far along it its nails are, as a multiple of
+## its height; inset is the least clear wood before the words and after them; answer is
+## how far it turns toward the hand, in degrees, and how far its glow reaches, as a
+## multiple of the room's.
 func _init(
-	part_name: String, words: String, shape: Vector4, inset: Vector2, answer: Vector2
+	part_name: String, words: String, wood: Rect2, nail: float, inset: Vector2, answer: Vector2
 ) -> void:
 	text = words
 	theme_type_variation = CommonsTheme.GHOST
-	_nail = shape.x
-	_blunt = shape.y
-	_point = shape.z
-	_rise = shape.w
+	_wood = wood
+	_art = RoomKit.art(part_name).get_size()
+	_nail = nail
 	_inset = inset
 	_turn = -deg_to_rad(answer.x)
 	_far = answer.y
@@ -138,29 +137,17 @@ func glow() -> RoomGlow:
 	return _glow
 
 
-## How wide the board is at a height when its words stand on the middle of its body: as
-## much clear wood after them as their start keeps from the blunt end.
+## How wide the board is at a height when its words have room on it: its clear wood
+## longer than they are by its nailed end and twice its inset.
 func width_for(tall: float) -> float:
-	return ceilf(2.0 * (_blunt * tall + _inset.x) + _words_wide() + _point * tall)
+	var ends: Vector2 = _ends(tall)
+	return ceilf(2.0 * (ends.x + _inset.x) + _words_wide() + ends.y)
 
 
 ## The least width at a height that holds its words clear of its nails and its point.
 func least_width(tall: float) -> float:
-	return ceilf((_blunt + _point) * tall + _words_wide() + _inset.x + _inset.y)
-
-
-## Where the middle of its words would stand along the board by itself, in pixels: the
-## middle of its body, or as near that as keeps the words' start off the nails.
-func own_column() -> float:
-	var body: float = size.x - _point * size.y
-	return maxf(body / 2.0, _blunt * size.y + _inset.x + _words_wide() / 2.0)
-
-
-## Has the middle of its words stand at a place along the board, in pixels, for a post
-## whose boards share one column; under 0, where the board itself would.
-func set_column(at: float) -> void:
-	_column = at
-	_on_resized()
+	var ends: Vector2 = _ends(tall)
+	return ceilf(ends.x + ends.y + _words_wide() + _inset.x + _inset.y)
 
 
 ## How far along the board its nails are at a height: where its post stands behind it.
@@ -168,49 +155,73 @@ func nail_at(tall: float) -> float:
 	return _nail * tall
 
 
-## The clear wood the words may stand in, in this button's own pixels: from clear of its
-## nails to where its point begins. For tests.
+## The clear wood the words sit on, in this button's own pixels: across, from its nails
+## to where its point begins, and down, the wood's own rows, as its painting has them.
 func clear_wood() -> Rect2:
-	var left: float = _blunt * size.y
-	return Rect2(left, 0.0, size.x - _point * size.y - left, size.y)
+	return _wood_on(size)
 
 
-## Where the words stand across the board, in this button's own pixels: their left end
-## and their right. For tests.
-func words_span() -> Vector2:
-	var wide: float = _words_wide()
-	var middle: float = _words_middle()
-	return Vector2(middle - wide / 2.0, middle + wide / 2.0)
+## The box the words' ink fills as they are drawn, the lip of their cut counted, in this
+## button's own pixels.
+func words_ink() -> Rect2:
+	var ink: Rect2 = _ink()
+	return Rect2(ink.position + _words_at(), ink.size)
+
+
+## The plank's clear wood on a board of a size, in that board's pixels: the painting's
+## ends keep their own size and its middle is as long as the board needs.
+func _wood_on(extent: Vector2) -> Rect2:
+	var drawn: Rect2 = _styles[0].drawn_rect(Rect2(Vector2.ZERO, extent))
+	var zoom: float = drawn.size.y / _art.y
+	var wood: Rect2 = Rect2(drawn.position + _wood.position * zoom, Vector2.ZERO)
+	wood.end = Vector2(
+		drawn.end.x - (_art.x - _wood.end.x) * zoom, drawn.position.y + _wood.end.y * zoom
+	)
+	return wood
+
+
+## How long the board's nailed end is at a height, and how long its point.
+func _ends(tall: float) -> Vector2:
+	var wood: Rect2 = _wood_on(Vector2(tall, tall))
+	return Vector2(wood.position.x, tall - wood.end.x)
 
 
 func _words_wide() -> float:
-	var font: Font = get_theme_font("font")
-	var px: int = get_theme_font_size("font_size")
-	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _px).x
 
 
-## The middle of the words: where the post has it, and never nearer the nails than the
-## words' start may come.
-func _words_middle() -> float:
-	return maxf(own_column(), _column)
+## Where the words' line starts on its baseline, on whole pixels: where the middle of
+## their ink is the middle of the clear wood.
+func _words_at() -> Vector2:
+	return (clear_wood().get_center() - _ink().get_center()).round()
 
 
-# The words' room and the nails the board swings on keep to its size.
+## The box the words' ink fills when their line starts at the origin of its baseline:
+## every letter's own box, and the cut's shadowed lip on their upper left. A line of type
+## holds more under its letters than over them, so the line's own box would set them low.
+func _ink() -> Rect2:
+	var server: TextServer = TextServerManager.get_primary_interface()
+	var line: TextLine = TextLine.new()
+	line.add_string(text, get_theme_font("font"), _px)
+	var ink: Rect2 = Rect2()
+	var pen: float = 0.0
+	for glyph: Dictionary in server.shaped_text_get_glyphs(line.get_rid()):
+		var face: RID = glyph["font_rid"]
+		var at_size: Vector2i = Vector2i(int(glyph["font_size"]), 0)
+		var index: int = glyph["index"]
+		var offset: Vector2 = glyph["offset"]
+		var extent: Vector2 = server.font_get_glyph_size(face, at_size, index)
+		if extent.x > 0.0 and extent.y > 0.0:
+			var from: Vector2 = server.font_get_glyph_offset(face, at_size, index)
+			var box: Rect2 = Rect2(Vector2(pen, 0.0) + offset + from, extent)
+			ink = box if ink.size == Vector2.ZERO else ink.merge(box)
+		pen += float(glyph["advance"])
+	var lip: float = deep() * NEAR
+	return ink.grow_individual(lip, lip, 0.0, 0.0)
+
+
+# The nails the board swings on keep to its size.
 func _on_resized() -> void:
-	var body: float = size.x - _point * size.y
-	var wide: float = _words_wide()
-	# Never more than leaves the words their room, or the margins would outgrow the board
-	# and resize it again without end.
-	var lead: float = clampf(2.0 * _words_middle() - body, 0.0, maxf(body - wide, 0.0))
-	begin_bulk_theme_override()
-	for box: RoomBox in _styles:
-		# The button sets its words on the middle of what its margins leave.
-		box.content_margin_left = lead
-		box.content_margin_right = size.x - body
-		# A line of type holds more under its letters than over them: lifted, its
-		# capitals stand in the middle of the wood.
-		box.content_margin_bottom = 2.0 * _rise * size.y
-	end_bulk_theme_override()
 	pivot_offset_ratio = Vector2(nail_at(size.y) / maxf(size.x, 1.0), 0.5)
 
 
@@ -240,15 +251,11 @@ func _show_state() -> void:
 
 func _draw() -> void:
 	var font: Font = get_theme_font("font")
-	# Where the button would set its own words: on the middle of what its margins leave.
-	var box: StyleBox = _styles[0]
-	var room: float = size.y - box.get_margin(SIDE_TOP) - box.get_margin(SIDE_BOTTOM)
-	var top: float = box.get_margin(SIDE_TOP) + (room - font.get_height(_px)) / 2.0
-	var at: Vector2 = Vector2(words_span().x, top + font.get_ascent(_px))
+	var at: Vector2 = _words_at()
 	var by: float = deep()
 	# The far wall's light first, then the near wall's shadow, each a lip of the cut.
 	_say(font, at + Vector2(by, by), _inks[2])
-	_say(font, at - Vector2(by, by) * 0.6, _inks[1])
+	_say(font, at - Vector2(by, by) * NEAR, _inks[1])
 	_say(font, at, _inks[0])
 
 

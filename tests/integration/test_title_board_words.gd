@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 ## through a stroke they are nearly solid and stand off the wood by 7 to 1 or more at
 ## every stage, lit and at rest, and still read while a board is held down. The page
 ## worsens round them: the cut goes deeper, and the words stay as dark and as crisp.
+## Where they sit on their boards is test_title_board_true.gd's.
 
 const PAGE: TitlePage = TitlePoster.PAGE
 ## What the words must reach against the wood through the middle of a stroke, and what
@@ -63,12 +64,8 @@ func test_the_boards_words_are_the_strings_type_a_step_larger() -> void:
 				)
 				for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 					assert_float(board.get_theme_color(state).a).is_equal(0.0)
-				var wood: Rect2 = board.clear_wood()
-				var span: Vector2 = board.words_span()
-				assert_float(span.x).override_failure_message(where).is_greater_equal(
-					wood.position.x - 0.5
-				)
-				assert_float(span.y).override_failure_message(where).is_less_equal(wood.end.x + 0.5)
+				var kept: bool = board.clear_wood().encloses(board.words_ink())
+				assert_bool(kept).override_failure_message(where).is_true()
 				var tall: float = board.get_theme_font("font").get_height(
 					board.get_theme_font_size("font_size")
 				)
@@ -99,13 +96,7 @@ func test_the_words_stand_off_the_wood_at_every_stage_and_in_every_state() -> vo
 		ArtStages.stage_override = stage
 		for plank: String in RoomParts.PLANKS:
 			var wood: Image = RoomKit.art(plank).get_image()
-			var tall: float = wood.get_height() - 4.0
-			var band: Rect2i = Rect2i(
-				int(2.0 + PAGE.plank_blunt * tall),
-				int(2.0 + tall * 0.125),
-				int(wood.get_width() - 4.0 - (PAGE.plank_blunt + PAGE.plank_point) * tall),
-				int(tall * 0.75)
-			)
+			var band: Rect2i = PlankWood.words_ground(plank, PAGE)
 			var rest: Array[float] = []
 			var lit_up: Array[float] = []
 			var held_down: Array[float] = []

@@ -42,6 +42,17 @@ Reading comes first. Through a stroke the words are a brown-black laid at 0.975,
 
 Longer words turn a board's point further up, so the boards' turn toward the hand came down from 1.3 to 1.1 degrees, which keeps a lifted point 4 px clear of the board over it at the largest text.
 
+**The words sit true on their boards.** Through round ten a board's words stood on the middle of its whole body, nails and all, in one column the post gave every board, and over the board's middle by a fixed share of its height. On the painted planks that put every word 31 to 34 px left of the middle of the wood a reader takes for the board's face, and up to 4 px high where a word has no tail, measured in the round's frames at 1920x1080. The owner saw it on 2026-12-03: "be careful of word alignment, cause, for example the word continue is not aligned to the sign very well."
+
+Each board now sets the middle of its words' ink on the middle of its own clear wood: across, from the right of its nails to where its point begins, and down, the rows its wood fills.
+
+- **The wood is taken from the painting**, not from the control's box. The five planks are sawn a little differently and are drawn at different scales (a plank's painting is 93 to 99 px tall for the same board), so the page holds each plank's clear wood in its painting's pixels (`TitlePage.plank_wood`, the mean of its stages), and a test measures every painting at every stage against it.
+- **The ink is the letters' own**, each letter's box from the font with the cut's shadowed lip, and not the line's box, which holds more under its letters than over them. So a word with a tail and one without each sit on the middle, and their baselines differ by a pixel or two from board to board.
+- **The words turn with their board.** They are the board's own drawing, so lit they go where its turn about its nails carries them.
+- **A test holds it**: the middle of every board's ink within 2 px across and 1 px up and down of the middle of its painted clear wood, at rest, lit and held down, at every text size, in both windows and at every stage. The worst it measures is 1.5 px across and 0.7 px up and down. The walk measures the same in a rendered frame of the first stage, from the pixels, and fails on a board that is off.
+
+The post's one column and the boards' fixed lift are gone with it. The boards are a little shorter, 395 px where they were 409 at 1920x1080 with the arrival's board on the post, since their nailed ends are now as long as they are painted.
+
 **Answers.** One thing on the page is lit at a time. The pointer takes the focus with it, so the thing the hand is on is the thing a key would press, and the cloth is unlit while the hand is on a board. No line or box is drawn round anything.
 
 A lit board has a soft glow behind it in its own shape (`RoomGlow`, as [ADR 0044](0044-the-store-is-a-room.md) has it since the owner asked for a glow in place of an edge on 2026-11-29), catches the light and stays turned on its nails toward the hand, its point lifted; held down it is pushed back level and darkens. The glow's light is the sun's, paler than the store's gold (`TitlePage.glow_color`), and reaches less far, since another board is close by.

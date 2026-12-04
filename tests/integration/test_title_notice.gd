@@ -102,9 +102,8 @@ func test_a_notice_hangs_on_the_post_under_the_name() -> void:
 				assert_float(absf(nails - post)).override_failure_message(said).is_less(EVEN)
 				assert_float(box.position.y).override_failure_message(said).is_greater(under)
 				under = box.end.y
-				var span: Vector2 = board.words_span()
-				var first: Vector2 = (choices[0] as SignBoard).words_span()
-				assert_float(span.x + span.y).is_equal_approx(first.x + first.y, 0.02)
+				var kept: bool = board.clear_wood().encloses(board.words_ink())
+				assert_bool(kept).override_failure_message(said).is_true()
 				for face: Rect2 in PAGE.faces:
 					var on_face: bool = box.intersects(poster.box_on_screen(face))
 					assert_bool(on_face).override_failure_message(said).is_false()
