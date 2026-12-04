@@ -123,21 +123,26 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 @export var plank_drop: float = 16.0
 ## The least width of a board, so a short word still has a fingerpost.
 @export var plank_width: float = 236.0
-## A board's sprite: how far along it its nails are, how far its lettering starts and how
-## long its point is, as multiples of its height.
+## How far along a board its nails are, as a multiple of its height: where its post
+## stands behind it.
 @export var plank_nail: float = 1.05
-@export var plank_blunt: float = 1.25
-@export var plank_point: float = 0.76
-## How far over a board's middle its words stand, as a multiple of its height, so their
-## capitals are in the middle of the wood.
-@export var plank_rise: float = 0.06
+## Each plank's clear wood, in its painting's pixels, in the order of RoomParts.PLANKS:
+## across, from the right of its nails to where its point begins, and down, the rows its
+## wood fills between them. Measured from the paintings, the mean of their stages, since
+## each plank is sawn a little differently; a board's words sit on its middle.
+@export var plank_wood: Array[Rect2] = [
+	Rect2(107.0, 2.0, 526.0, 94.0),
+	Rect2(108.5, 2.0, 525.0, 89.5),
+	Rect2(106.5, 3.0, 527.5, 88.0),
+	Rect2(108.5, 2.5, 525.5, 89.5),
+	Rect2(108.0, 3.0, 526.5, 88.0),
+]
 ## The size of a board's words, at Standard: a step over the game's buttons, since words
 ## in wood are read from further off.
 @export var plank_text: int = 26
-## Which way the boards' words are in the wood: cut into it (true), or burned into it.
-@export var words_carved: bool = true
-## The words' own colour through the middle of a stroke, the floor of a cut or the char
-## of a burn: nearly solid, so they stand off the wood by 7 to 1 or more at every stage.
+## The boards' words are cut into the wood (ADR 0045). Their own colour through the
+## middle of a stroke, the floor of the cut: nearly solid, so they stand off the wood by
+## 7 to 1 or more at every stage.
 @export var words_ink: Color = Color(0.078, 0.055, 0.035, 0.975)
 ## A cut's wall in shadow, a lip on the upper left of every stroke.
 @export var carve_shadow: Color = Color(0.031, 0.016, 0.004, 0.95)
@@ -146,11 +151,6 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 ## How deep a cut is, as a share of the type's size, at stage 0 (x) and at the last
 ## stage (y): it is cut deeper as the page worsens, and its words stay as dark.
 @export var carve_deep: Vector2 = Vector2(0.055, 0.075)
-## The singe round a burned stroke.
-@export var burn_singe: Color = Color(0.25, 0.12, 0.035, 0.5)
-## How far the singe spreads from a stroke, as a share of the type's size, at stage 0
-## and at the last stage.
-@export var burn_spread: Vector2 = Vector2(0.045, 0.065)
 ## Clear wood before a board's words and after them, in pixels of the screen: the least
 ## the longest words have, between the nails and where the point begins.
 @export var plank_inset: Vector2 = Vector2(18.0, 36.0)

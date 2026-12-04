@@ -5,7 +5,7 @@ extends WalkBase
 ## the page being left down the road with its clock held at three points, the name being
 ## pressed at three points, the cloth held down at the first and last stage, the title again
 ## at each window, text size and corruption stage, the cloth at rest, lit and held down,
-## the boards' words in each of their two looks, and last the title as the full game
+## the boards' words on their wood, and last the title as the full game
 ## shows it, without the demo's bill. The walk's text size, window and stage are put back
 ## after. Development only; tools/ never ships.
 
@@ -17,8 +17,13 @@ const WINDOWS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
 const HELD: Array[float] = [0.35, 0.7, 0.95]
 ## Away from every control, where the pointer rests between frames.
 const AWAY: Vector2 = Vector2(4.0, 4.0)
-## The two looks of the boards' words, as the title's override numbers them.
-const LOOKS: PackedStringArray = ["burned", "carved"]
+## How far a board's words may be seen off the middle of its clear wood in a frame, across
+## and up and down, in pixels: the page's own limit and a pixel's edge.
+const TRUE: Vector2 = Vector2(2.5, 1.5)
+## Darker than this, as luminance, a pixel of a board's clear wood is its words' ink.
+const INK: float = 0.2
+## How far round where a board says its words are a frame is searched for their ink.
+const SEARCH: float = 6.0
 ## Where the pressing of the name is held for its frames, as shares of its time: its first
 ## letters coming down, half the word, and the last letters landing.
 const PRESSED: Array[float] = [0.15, 0.4, 0.65]
@@ -36,7 +41,7 @@ func states() -> void:
 	await _name_frames()
 	await _sized()
 	await _cloth_pairs()
-	await _board_looks()
+	await _board_frames()
 	await _demo_bill()
 
 
@@ -158,41 +163,87 @@ func _demo_bill() -> void:
 	await _frames(30)
 
 
-## The boards' words in each of their two looks, cut into the wood and burned into it,
-## for the owner to choose between: at every stage with the first board lit, at the
+## The boards' words on their wood: at every stage with the first board lit, at the
 ## smallest and the largest text, with a board held down, and in the smaller window.
 ## Then the page as the walk had it.
-func _board_looks() -> void:
+func _board_frames() -> void:
 	var settings: SettingsStore = DisplayFlags.settings(tree.root)
 	var was_size: int = int(settings.value(DisplayFlags.TEXT_SIZE_KEY))
 	var was_window: Vector2i = tree.root.size
 	var was_stage: int = ArtStages.stage_override
-	for look: int in LOOKS.size():
-		TitleScreen.words_override = look
-		for stage: int in STAGES:
-			ArtStages.stage_override = stage
-			var named: Array = [LOOKS[look], stage]
-			settings.set_value(DisplayFlags.TEXT_SIZE_KEY, TextSize.count() - 1)
-			await _cloth_frame(false, "title_boards_%s_largest_stage_%d" % named)
-			settings.set_value(DisplayFlags.TEXT_SIZE_KEY, 0)
-			await _cloth_frame(false, "title_boards_%s_smallest_stage_%d" % named)
-			# A board held down, from that frame: the one in the middle of the post.
-			var boards: Array = invoke(_current(), "boards")
-			var held: Control = boards[int(boards.size() * 0.5)]
-			var at: Vector2 = held.get_global_transform_with_canvas() * (held.size / 2.0)
-			await _mouse_move(at, 0)
-			await _mouse_button(at, true)
-			await _snap("title_boards_%s_held_stage_%d" % named)
-			await _mouse_move(AWAY, MOUSE_BUTTON_MASK_LEFT)
-			await _mouse_button(AWAY, false)
-			tree.root.size = WINDOWS[-1]
-			await _cloth_frame(false, "title_boards_%s_1280x800_stage_%d" % named)
-			tree.root.size = was_window
-	TitleScreen.words_override = -1
+	for stage: int in STAGES:
+		ArtStages.stage_override = stage
+		settings.set_value(DisplayFlags.TEXT_SIZE_KEY, TextSize.count() - 1)
+		await _cloth_frame(false, "title_boards_largest_stage_%d" % stage)
+		_boards_true("largest", stage)
+		settings.set_value(DisplayFlags.TEXT_SIZE_KEY, 0)
+		await _cloth_frame(false, "title_boards_smallest_stage_%d" % stage)
+		_boards_true("smallest", stage)
+		# A board held down, from that frame: the one in the middle of the post.
+		var boards: Array = invoke(_current(), "boards")
+		var held: Control = boards[int(boards.size() * 0.5)]
+		var at: Vector2 = held.get_global_transform_with_canvas() * (held.size / 2.0)
+		await _mouse_move(at, 0)
+		await _mouse_button(at, true)
+		await _snap("title_boards_held_stage_%d" % stage)
+		await _mouse_move(AWAY, MOUSE_BUTTON_MASK_LEFT)
+		await _mouse_button(AWAY, false)
+		tree.root.size = WINDOWS[-1]
+		await _cloth_frame(false, "title_boards_1280x800_stage_%d" % stage)
+		tree.root.size = was_window
 	settings.set_value(DisplayFlags.TEXT_SIZE_KEY, was_size)
 	ArtStages.stage_override = was_stage
 	app.call("show_screen", ScreenId.TITLE, true)
 	await _frames(30)
+
+
+## Measures in the frame itself, at the first stage, whose wood is clean, every board
+## that hangs level: the middle of its words' ink as it is seen against the middle of its
+## clear wood. The suite holds where a board says its words are; this holds what is drawn.
+## It prints where every board's clear wood lies in the frame, hung level, and the nails
+## it turns on, for rules to be drawn through it.
+func _boards_true(named: String, stage: int) -> void:
+	if headless or stage != STAGES[0]:
+		return
+	var frame: Image = tree.root.get_texture().get_image()
+	var boards: Array = invoke(_current(), "boards")
+	for board: Control in boards:
+		var clear: Rect2 = invoke(board, "clear_wood")
+		var words: String = board.get("text")
+		var post: CanvasItem = board.get_parent()
+		var level: Transform2D = post.get_global_transform_with_canvas()
+		level *= Transform2D(0.0, board.position)
+		var nails: Vector2 = level * (board.pivot_offset + board.pivot_offset_ratio * board.size)
+		var wood: Rect2 = level * clear
+		var turned: float = board.rotation_degrees
+		print(
+			"TITLE BOARD WOOD %s, %s: %s nails %s turned %.2f" % [named, words, wood, nails, turned]
+		)
+		if board.rotation != 0.0:
+			continue
+		var set_at: Rect2 = invoke(board, "words_ink")
+		var said: Rect2 = level * set_at
+		var seen: Rect2 = _ink_in(frame, Rect2i(said.grow(SEARCH).intersection(wood)))
+		var off: Vector2 = seen.get_center() - wood.get_center()
+		print(
+			(
+				"TITLE BOARD %s, %s: ink %.1f across, %.1f down off its wood"
+				% [named, words, off.x, off.y]
+			)
+		)
+		var sits: bool = absf(off.x) <= TRUE.x and absf(off.y) <= TRUE.y
+		_expect(sits, "A BOARD'S WORDS ARE OFF ITS WOOD: %s" % words)
+
+
+## The box of the ink in a box of a frame: every pixel dark enough to be a board's words.
+func _ink_in(frame: Image, box: Rect2i) -> Rect2:
+	var ink: Rect2i = Rect2i()
+	for y: int in range(box.position.y, box.end.y):
+		for x: int in range(box.position.x, box.end.x):
+			if frame.get_pixel(x, y).get_luminance() < INK:
+				var pixel: Rect2i = Rect2i(x, y, 1, 1)
+				ink = pixel if ink.size == Vector2i.ZERO else ink.merge(pixel)
+	return Rect2(ink)
 
 
 ## The name being pressed, held at three points of its time, then whole again. The page
