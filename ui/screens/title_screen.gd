@@ -24,7 +24,7 @@ const REPLAY: String = "ReplayArrival"
 var _app: App
 var _poster: TitlePoster = null
 var _stamp: FileStamp = null
-var _bill: DemoBill = null
+var _sticker: DemoSticker = null
 var _word: TitleWord = null
 var _cloth: ClothButton = null
 var _boards: Array[SignBoard] = []
@@ -57,9 +57,9 @@ func open(app: App) -> void:
 	_nail_boards()
 	_file_card()
 	if _app.demo:
-		# The demo says it is the demo, on a bill pasted in the poster's sky.
-		_bill = DemoBill.new()
-		_poster.add_child(_bill)
+		# The demo says it is the demo, on a sticker stuck over the poster's sun.
+		_sticker = DemoSticker.new()
+		_poster.add_child(_sticker)
 	_poster.resized.connect(_place)
 	_place()
 	_arrive()
@@ -152,8 +152,8 @@ func _takes_focus(control: Control) -> void:
 ## Sets every piece where the painting's banner, cloth and post lie on this screen.
 func _place() -> void:
 	_word.hang(_poster.box_on_screen(PAGE.name_box))
-	if _bill != null:
-		_bill.paste(_poster.on_screen(PAGE.bill_at))
+	if _sticker != null:
+		_sticker.stick(_poster.box_on_screen(PAGE.sticker_box))
 	_hang_cloth()
 	_nail(_boards, _poster.on_screen(PAGE.post_top + Vector2(0.0, PAGE.plank_drop)).y)
 	_stand_stamp()
@@ -300,9 +300,9 @@ func replay_button() -> Button:
 	return _poster.find_child(REPLAY, false, false) as Button
 
 
-## The demo's handbill, or null in the full game. For tests.
-func bill() -> DemoBill:
-	return _bill
+## The demo's sticker, or null in the full game. For tests.
+func sticker() -> DemoSticker:
+	return _sticker
 
 
 ## The family's file's card, or null while the file is empty. For tests.
@@ -346,8 +346,8 @@ func _arrive() -> void:
 	at += _word.press(at)
 	at += presets.title_stagger
 	UiMotion.enter_at(_cloth, at, true)
-	if _bill != null:
-		UiMotion.enter_at(_bill, at, true)
+	if _sticker != null:
+		UiMotion.enter_at(_sticker, at, true)
 	at += presets.title_stagger
 	if _stamp != null:
 		# The card comes with the board that holds it.

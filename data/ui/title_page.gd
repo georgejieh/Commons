@@ -68,19 +68,32 @@ extends Resource
 	Rect2(10, 726, 68, 100),
 ]
 
-@export_group("Demo bill")
-## Where the demo's handbill is pasted (DemoBill): its top left corner, down the
-## painting, in the sky over the banner's left end, left of where the hands reach in at
-## the last stage.
-@export var bill_at: Vector2 = Vector2(262, 11)
-## How far off level it is pasted, in degrees: its right end lower, as the cord under it
-## falls.
-@export var bill_lean: float = 2.0
+@export_group("Demo sticker")
+## The box the demo's sticker is drawn in (DemoSticker), down the painting: its round
+## sheet covers the sun's disc. The tool that cuts it (tools/title_parts.json) has the
+## same box.
+@export var sticker_box: Rect2 = Rect2(1223, 50, 250, 250)
+## How far from its middle its flat printed field reaches before its pale border, as a
+## share of half its box.
+@export var sticker_field: float = 0.84
+## The side it lifts and tears from at every stage: the way there from its middle (x, y),
+## and how far that way its field lies flat and whole, as a share of half its box (z).
+@export var sticker_torn: Vector3 = Vector3(0.889, -0.459, 0.66)
+## How far off level it is stuck, in degrees: its right end higher.
+@export var sticker_lean: float = -5.0
 ## The sizes of its heading (x) and its line (y), at Standard.
-@export var bill_sizes: Vector2i = Vector2i(22, 18)
-## How far over the banner's cloth its cord stands, down the painting: the bill keeps
-## above it.
-@export var cord_rise: float = 26.0
+@export var sticker_sizes: Vector2i = Vector2i(26, 21)
+## How long a row of its heading (x) and of its line (y) may run before it breaks, in ems,
+## so its rows break at the same words at every size.
+@export var sticker_measure: Vector2 = Vector2(7.0, 9.6)
+## From one row's baseline to the next, as a share of the type's size: in its heading (x)
+## and in its line (y); and from its heading to its line, as a share of the line's (z).
+@export var sticker_leading: Vector3 = Vector3(1.1, 1.15, 1.3)
+## Its type's ink: the pale cream of its border.
+@export var sticker_ink: Color = Color(0.94, 0.894, 0.784)
+## The hard shadow under it: how far it falls, down the painting (x, y), and how dark it
+## is (z).
+@export var sticker_shadow: Vector3 = Vector3(3.0, 4.0, 0.45)
 
 @export_group("Lettering")
 ## The game's name is lettered art, brushed on the banner in gold and laid over it
