@@ -274,7 +274,7 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
         for target, source in spec["from"].items():
             with Image.open(sheets / source["file"]) as image:
                 shift = tuple(source.get("shift", (0, 0)))
-                state = painted_state(image, spec, shift)
+                state = painted_state(image, spec, shift, source.get("torn"))
             left, top = spec["crop"][:2]
             box = outline_box([(x - left, y - top) for x, y in spec["outline"]])
             place = (box[0] + left, box[1] + top, box[2] + left, box[3] + top)

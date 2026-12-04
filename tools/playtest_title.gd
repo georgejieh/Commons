@@ -5,9 +5,10 @@ extends WalkBase
 ## the page being left down the road with its clock held at three points, the name being
 ## pressed at three points, the cloth held down at the first and last stage, the title again
 ## at each window, text size and corruption stage, the cloth at rest, lit and held down,
-## the boards' words on their wood, and last the title as the full game
-## shows it, without the demo's bill. The walk's text size, window and stage are put back
-## after. Development only; tools/ never ships.
+## the boards' words on their wood, the demo's sticker over the sun at every stage its
+## sheet is painted for, and last the title as the full game shows it, without the
+## sticker. The walk's text size, window and stage are put back after. Development only;
+## tools/ never ships.
 
 ## The corruption stages the title is photographed at: each of its three paintings.
 const STAGES: Array[int] = [0, 4, 9]
@@ -24,6 +25,13 @@ const TRUE: Vector2 = Vector2(2.5, 1.5)
 const INK: float = 0.2
 ## How far round where a board says its words are a frame is searched for their ink.
 const SEARCH: float = 6.0
+## The stages the demo's sticker is photographed at: each of its three sheets, and the last.
+const STUCK: Array[int] = [0, 4, 7, 9]
+## Lighter than this, as luminance, a pixel of the sticker's field is its words' ink.
+const PALE: float = 0.4
+## How far round where the sticker says a row is a frame is searched for its ink: less
+## than the field between two rows.
+const ROUND: float = 2.0
 ## Where the pressing of the name is held for its frames, as shares of its time: its first
 ## letters coming down, half the word, and the last letters landing.
 const PRESSED: Array[float] = [0.15, 0.4, 0.65]
@@ -42,7 +50,7 @@ func states() -> void:
 	await _sized()
 	await _cloth_pairs()
 	await _board_frames()
-	await _demo_bill()
+	await _demo_sticker()
 
 
 ## The page as it opens, the cloth lit, then each board with the focus, and the cloth and
@@ -144,23 +152,96 @@ func _cloth_pairs() -> void:
 	await _frames(30)
 
 
-## The demo says it is the demo on a bill pasted in the poster's sky, and the full game
-## has none: the walk fails where the demo's title has no bill, and frames the title as
-## the full game shows it. Then the page as the walk had it.
-func _demo_bill() -> void:
+## The demo says it is the demo on a sticker stuck over the poster's sun, and the full
+## game has none: the walk fails where the demo's title has no sticker, frames the
+## sticker at every stage its sheet is painted for, there and at the largest text in the
+## smaller window, and frames the title as the full game shows it, where it fails if the
+## sticker is there. Then the page as the walk had it.
+func _demo_sticker() -> void:
 	if not bool(app.get("demo")):
 		return
-	if invoke(_current(), "bill") == null:
-		_fail("THE DEMO'S TITLE HAS NO BILL")
+	if invoke(_current(), "sticker") == null:
+		_fail("THE DEMO'S TITLE HAS NO STICKER")
+	var settings: SettingsStore = DisplayFlags.settings(tree.root)
+	var was_size: int = int(settings.value(DisplayFlags.TEXT_SIZE_KEY))
+	var was_window: Vector2i = tree.root.size
+	var was_stage: int = ArtStages.stage_override
+	for stage: int in STUCK:
+		ArtStages.stage_override = stage
+		settings.set_value(DisplayFlags.TEXT_SIZE_KEY, 0)
+		await _cloth_frame(true, "title_sticker_stage_%d" % stage)
+		_sticker_true(stage)
+		tree.root.size = WINDOWS[-1]
+		settings.set_value(DisplayFlags.TEXT_SIZE_KEY, TextSize.count() - 1)
+		await _cloth_frame(true, "title_sticker_1280x800_largest_stage_%d" % stage)
+		tree.root.size = was_window
+	settings.set_value(DisplayFlags.TEXT_SIZE_KEY, was_size)
+	ArtStages.stage_override = was_stage
 	app.set("demo", false)
 	app.call("show_screen", ScreenId.TITLE, true)
 	await _frames(30)
-	if invoke(_current(), "bill") != null:
-		_fail("THE FULL GAME'S TITLE HAS THE DEMO'S BILL")
+	if invoke(_current(), "sticker") != null:
+		_fail("THE FULL GAME'S TITLE HAS THE DEMO'S STICKER")
 	await _shot("title_full_game")
 	app.set("demo", true)
 	app.call("show_screen", ScreenId.TITLE, true)
 	await _frames(30)
+
+
+## Measures in the frame itself, at the first stage, whose sheet is clean, every row of
+## the sticker's words: the middle of its ink as it is seen against where the sticker
+## sets it, and the middle of all of it against the sticker's middle.
+func _sticker_true(stage: int) -> void:
+	if headless or stage != STUCK[0]:
+		return
+	var frame: Image = tree.root.get_texture().get_image()
+	var sticker: Control = invoke(_current(), "sticker")
+	var rows: Array = invoke(sticker, "row_inks")
+	var words: PackedStringArray = invoke(sticker, "rows")
+	var whole: Rect2 = Rect2()
+	for index: int in rows.size():
+		var said: Rect2 = rows[index]
+		var seen: Rect2 = _pale_in(frame, sticker, said.grow(ROUND))
+		whole = seen if index == 0 else whole.merge(seen)
+		var off: Vector2 = seen.get_center() - said.get_center()
+		print(
+			(
+				"TITLE STICKER %s: ink %.1f across, %.1f down off its place"
+				% [words[index], off.x, off.y]
+			)
+		)
+		var sits: bool = absf(off.x) <= TRUE.x and absf(off.y) <= TRUE.y
+		_expect(sits, "THE STICKER'S WORDS ARE OFF THEIR PLACE: %s" % words[index])
+	var from: Vector2 = whole.get_center()
+	print(
+		"TITLE STICKER all its words: ink %.1f across, %.1f down off its middle" % [from.x, from.y]
+	)
+	_expect(
+		absf(from.x) <= TRUE.x and absf(from.y) <= TRUE.y, "THE STICKER'S WORDS ARE OFF ITS MIDDLE"
+	)
+
+
+## The box of the pale ink seen in a frame within a box of the sticker, both given as
+## the sticker gives its rows: from its middle, before its lean.
+func _pale_in(frame: Image, sticker: Control, box: Rect2) -> Rect2:
+	var lean: float = deg_to_rad(TitlePoster.PAGE.sticker_lean)
+	var to_frame: Transform2D = sticker.get_global_transform_with_canvas()
+	var back: Transform2D = to_frame.affine_inverse()
+	var middle: Vector2 = sticker.size / 2.0
+	# The box leans in the frame, so every pixel of the square about it is asked.
+	var reach: float = box.position.length() + box.size.length()
+	var square: Rect2i = Rect2i(
+		Rect2(to_frame * middle, Vector2.ZERO).grow(reach * to_frame.get_scale().x)
+	)
+	var ink: Rect2 = Rect2()
+	var found: bool = false
+	for y: int in range(square.position.y, square.end.y):
+		for x: int in range(square.position.x, square.end.x):
+			var at: Vector2 = (back * Vector2(x + 0.5, y + 0.5) - middle).rotated(-lean)
+			if box.has_point(at) and frame.get_pixel(x, y).get_luminance() > PALE:
+				ink = ink.expand(at) if found else Rect2(at, Vector2.ZERO)
+				found = true
+	return ink
 
 
 ## The boards' words on their wood: at every stage with the first board lit, at the

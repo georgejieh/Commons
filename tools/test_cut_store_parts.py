@@ -202,6 +202,17 @@ def test_a_painted_state_is_cut_by_its_outline_to_the_box_that_holds_it() -> Non
     assert state.tobytes() == cutter.painted_state(edit, spec, (0, 0)).tobytes()
 
 
+def test_a_state_with_a_part_torn_off_is_clear_there_and_keeps_its_box() -> None:
+    edit, spec = _painted()
+    whole = cutter.painted_state(edit, spec, (0, 0))
+    # Its right side is torn off, by an outline in the painting's pixels.
+    torn = cutter.painted_state(edit, spec, (0, 0), [[122, 50], [140, 50], [140, 80], [122, 80]])
+    assert torn.size == whole.size
+    assert whole.getpixel((15, 10))[3] == 255
+    assert torn.getpixel((15, 10))[3] == 0
+    assert torn.getpixel((5, 10)) == whole.getpixel((5, 10))
+
+
 def test_an_edit_that_came_back_off_its_crop_is_moved_first() -> None:
     edit, spec = _painted()
     # The same edit, drawn three pixels left and two up of where its crop has the thing.

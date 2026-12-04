@@ -4,7 +4,9 @@ A thing that is part of a page's painting, as the title's cloth is, has its othe
 painted as edits of a crop of that painting (`paintings` in the data). Each is cut by the
 thing's outline on the painting, a little inside its ink and soft at its edge, to the box
 that holds the outline, so the game lays it over the painting where the thing is. An edit
-that came back a few pixels off its crop is moved by its `shift` first. Where an edit
+that came back a few pixels off its crop is moved by its `shift` first, and where part of
+the thing is torn off in one state (`torn`), the cut is clear there and keeps its box, so
+the painting under it shows through the tear. Where an edit
 only letters or marks the thing (`ink_over` names the painting it edited, or `paint_over`
 where the paint may be lighter than its ground), the cut keeps
 only what the edit darkened: the ink's own colour, and as much of it as it took to darken
@@ -51,12 +53,19 @@ WEAVE_NEAR, WEAVE_GAP = 2.5, 0.06
 Box = tuple[int, int, int, int]
 
 
-def painted_state(edit: Image.Image, spec: dict[str, Any], shift: tuple[int, int]) -> Image.Image:
+def painted_state(
+    edit: Image.Image,
+    spec: dict[str, Any],
+    shift: tuple[int, int],
+    torn: list[list[float]] | None = None,
+) -> Image.Image:
     """A thing's other state, cut from an edit of a crop of its painting by its outline.
 
     spec holds the crop's box on the painting, the thing's outline in the painting's
     pixels, how far inside the outline the cut is whole (inset) and how soft its edge is
-    (feather). The result is the box that holds the outline, at the painting's own scale.
+    (feather). torn is what is torn off the thing in this state, an outline in the
+    painting's pixels: the cut is clear inside it. The result is the box that holds the
+    thing's outline, torn or not, at the painting's own scale.
     """
     left, top, right, bottom = spec["crop"]
     whole = edit.convert("RGB").resize((right - left, bottom - top), Image.Resampling.LANCZOS)
@@ -64,6 +73,8 @@ def painted_state(edit: Image.Image, spec: dict[str, Any], shift: tuple[int, int
     outline = [(x - left, y - top) for x, y in spec["outline"]]
     mask = Image.new("L", whole.size, 0)
     ImageDraw.Draw(mask).polygon(outline, fill=255)
+    if torn:
+        ImageDraw.Draw(mask).polygon([(x - left, y - top) for x, y in torn], fill=0)
     mask = mask.filter(ImageFilter.MinFilter(2 * spec["inset"] + 1))
     mask = mask.filter(ImageFilter.GaussianBlur(spec["feather"]))
     made = whole.convert("RGBA")
