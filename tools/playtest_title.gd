@@ -200,20 +200,31 @@ func _board_frames() -> void:
 ## Measures in the frame itself, at the first stage, whose wood is clean, every board
 ## that hangs level: the middle of its words' ink as it is seen against the middle of its
 ## clear wood. The suite holds where a board says its words are; this holds what is drawn.
+## It prints where every board's clear wood lies in the frame, hung level, and the nails
+## it turns on, for rules to be drawn through it.
 func _boards_true(named: String, stage: int) -> void:
 	if headless or stage != STAGES[0]:
 		return
 	var frame: Image = tree.root.get_texture().get_image()
 	var boards: Array = invoke(_current(), "boards")
 	for board: Control in boards:
+		var clear: Rect2 = invoke(board, "clear_wood")
+		var words: String = board.get("text")
+		var post: CanvasItem = board.get_parent()
+		var level: Transform2D = post.get_global_transform_with_canvas()
+		level *= Transform2D(0.0, board.position)
+		var nails: Vector2 = level * (board.pivot_offset + board.pivot_offset_ratio * board.size)
+		var wood: Rect2 = level * clear
+		var turned: float = board.rotation_degrees
+		print(
+			"TITLE BOARD WOOD %s, %s: %s nails %s turned %.2f" % [named, words, wood, nails, turned]
+		)
 		if board.rotation != 0.0:
 			continue
-		var to_frame: Transform2D = board.get_global_transform_with_canvas()
-		var wood: Rect2 = to_frame * (invoke(board, "clear_wood") as Rect2)
-		var said: Rect2 = to_frame * (invoke(board, "words_ink") as Rect2)
+		var set_at: Rect2 = invoke(board, "words_ink")
+		var said: Rect2 = level * set_at
 		var seen: Rect2 = _ink_in(frame, Rect2i(said.grow(SEARCH).intersection(wood)))
 		var off: Vector2 = seen.get_center() - wood.get_center()
-		var words: String = board.get("text")
 		print(
 			(
 				"TITLE BOARD %s, %s: ink %.1f across, %.1f down off its wood"
