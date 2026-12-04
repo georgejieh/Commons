@@ -1,22 +1,19 @@
 extends GdUnitTestSuite
 ## The words on the title's boards (ADR 0045): the string's own type, a step larger than
-## the game's buttons, drawn by the board in the wood, cut into it or burned into it as the
-## page says. Reading comes first: through a stroke they are nearly solid and stand off
-## the wood by 7 to 1 or more at every stage, lit and at rest, and still read while a board
-## is held down. The page worsens round them: the cut or the burn goes deeper, and the
-## words stay as dark and as crisp.
+## the game's buttons, drawn by the board in the wood, cut into it. Reading comes first:
+## through a stroke they are nearly solid and stand off the wood by 7 to 1 or more at
+## every stage, lit and at rest, and still read while a board is held down. The page
+## worsens round them: the cut goes deeper, and the words stay as dark and as crisp.
 
 const PAGE: TitlePage = TitlePoster.PAGE
-const BURNED: int = 0
-const CARVED: int = 1
 ## What the words must reach against the wood through the middle of a stroke, and what
 ## they must still reach on a board held down.
 const READS_FAR: float = 7.0
 ## The most of a board's clear wood that may be too dark to read a stroke on at all: a
 ## knot, a split.
 const TOO_DARK: float = 0.005
-## The most a cut's lip or a burn's singe may stand out from a stroke, in pixels at
-## Standard: past that the letters' shapes would blur.
+## The most a cut's lip may stand out from a stroke, in pixels at Standard: past that the
+## letters' shapes would blur.
 const LIP_MOST: float = 2.5
 
 var _app: App
@@ -32,7 +29,6 @@ func before_test() -> void:
 
 
 func after_test() -> void:
-	TitleScreen.words_override = -1
 	ArtStages.stage_override = -1
 	Settings.set_value(TextSize.SETTING, 0)
 	Settings.set_value("reduced_motion", false)
@@ -41,8 +37,7 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 
 
-func _show(look: int = -1, stage: int = 0) -> TitleScreen:
-	TitleScreen.words_override = look
+func _show(stage: int = 0) -> TitleScreen:
 	ArtStages.stage_override = stage
 	var title: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
 	await await_idle_frame()
@@ -80,28 +75,17 @@ func test_the_boards_words_are_the_strings_type_a_step_larger() -> void:
 				assert_float(tall).override_failure_message(where).is_less_equal(board.size.y)
 
 
-## The page shows one look, the one its data names, and a tool or a test can force the
-## other: cut into the wood, with a shadowed wall and a lit one, or burned into it, with
-## a singe. Either way the words' own colour is the same.
-func test_the_words_are_cut_or_burned_as_the_page_says() -> void:
-	var own: TitleScreen = await _show()
-	assert_bool(own.boards()[0].carved()).is_equal(PAGE.words_carved)
-	var cut: TitleScreen = await _show(CARVED)
-	for board: SignBoard in cut.boards():
-		assert_bool(board.carved()).is_true()
+## The words are cut into the wood: every board draws them with a shadowed wall, darker
+## than the words, and a lit one, lighter than the wood.
+func test_the_words_are_cut_into_the_wood() -> void:
+	var title: TitleScreen = await _show()
+	for board: SignBoard in title.boards():
 		assert_array(board.inks()).is_equal(
 			[PAGE.words_ink, PAGE.carve_shadow, PAGE.carve_catch] as Array[Color]
 		)
-	var burned: TitleScreen = await _show(BURNED)
-	for board: SignBoard in burned.boards():
-		assert_bool(board.carved()).is_false()
-		assert_object(board.inks()[0]).is_equal(PAGE.words_ink)
-		assert_object(board.inks()[1]).is_equal(PAGE.burn_singe)
-	# A cut's shadow is darker than the words and its catch lighter than the wood; a
-	# singe is a brown between the two.
+		assert_float(board.deep()).is_greater(0.5)
 	assert_float(PAGE.carve_shadow.get_luminance()).is_less(PAGE.words_ink.get_luminance())
 	assert_float(PAGE.carve_catch.get_luminance()).is_greater(0.7)
-	assert_float(PAGE.burn_singe.get_luminance()).is_between(PAGE.words_ink.get_luminance(), 0.3)
 
 
 ## Reading comes first. Through a stroke the words are nearly solid, so on every board's
@@ -152,22 +136,21 @@ func test_the_words_stand_off_the_wood_at_every_stage_and_in_every_state() -> vo
 			assert_float(share).override_failure_message(split).is_less(TOO_DARK)
 
 
-## Corruption shows in the wood and in the cut or the burn going deeper, never in the
-## words: at each later stage the lip of a cut or the singe of a burn stands further out,
-## never so far that the letters blur, and the words' own colour does not change.
-func test_the_cut_and_the_burn_go_deeper_and_the_words_stay_as_dark() -> void:
-	for look: int in [CARVED, BURNED]:
-		var deep: Array[float] = []
-		for stage: int in [0, 4, 9]:
-			var title: TitleScreen = await _show(look, stage)
-			var board: SignBoard = title.boards()[0]
-			assert_object(board.inks()[0]).is_equal(PAGE.words_ink)
-			deep.append(board.deep())
-		var said: String = "look %d: %s px deep at stages 0, 4 and 9" % [look, deep]
-		assert_float(deep[0]).override_failure_message(said).is_greater(0.5)
-		assert_float(deep[1]).override_failure_message(said).is_greater(deep[0] + 0.2)
-		assert_float(deep[2]).override_failure_message(said).is_greater(deep[1] + 0.2)
-		assert_float(deep[2]).override_failure_message(said).is_less_equal(LIP_MOST)
+## Corruption shows in the wood and in the cut going deeper, never in the words: at each
+## later stage the lip of the cut stands further out, never so far that the letters blur,
+## and the words' own colour does not change.
+func test_the_cut_goes_deeper_and_the_words_stay_as_dark() -> void:
+	var deep: Array[float] = []
+	for stage: int in [0, 4, 9]:
+		var title: TitleScreen = await _show(stage)
+		var board: SignBoard = title.boards()[0]
+		assert_object(board.inks()[0]).is_equal(PAGE.words_ink)
+		deep.append(board.deep())
+	var said: String = "%s px deep at stages 0, 4 and 9" % [deep]
+	assert_float(deep[0]).override_failure_message(said).is_greater(0.5)
+	assert_float(deep[1]).override_failure_message(said).is_greater(deep[0] + 0.2)
+	assert_float(deep[2]).override_failure_message(said).is_greater(deep[1] + 0.2)
+	assert_float(deep[2]).override_failure_message(said).is_less_equal(LIP_MOST)
 
 
 ## How far the words stand off a board's wood where the wood is drawn in a board's ink:

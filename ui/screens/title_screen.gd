@@ -21,10 +21,6 @@ const PAGE: TitlePage = TitlePoster.PAGE
 ## The name of the Replay the arrival board, for tests.
 const REPLAY: String = "ReplayArrival"
 
-## Tools and tests force the look of the boards' words: 1 cut into the wood, 0 burned into
-## it, and -1 the page's own (TitlePage).
-static var words_override: int = -1
-
 var _app: App
 var _poster: TitlePoster = null
 var _stamp: FileStamp = null
@@ -135,13 +131,10 @@ func _plank(words: String, place: int) -> SignBoard:
 	var board: SignBoard = SignBoard.new(plank, words, shape, PAGE.plank_inset, answer)
 	board.glow().material = _light
 	board.set_words_size(PAGE.plank_text)
-	# The cut or the burn goes deeper as the page worsens; its words stay as dark.
-	var carved: bool = PAGE.words_carved if words_override < 0 else words_override == 1
+	# The cut goes deeper as the page worsens; its words stay as dark.
 	var worn: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
-	var edge: Color = PAGE.carve_shadow if carved else PAGE.burn_singe
-	var deep: Vector2 = PAGE.carve_deep if carved else PAGE.burn_spread
-	var inks: Array[Color] = [PAGE.words_ink, edge, PAGE.carve_catch]
-	board.letter(carved, inks, lerpf(deep.x, deep.y, worn))
+	var inks: Array[Color] = [PAGE.words_ink, PAGE.carve_shadow, PAGE.carve_catch]
+	board.letter(inks, lerpf(PAGE.carve_deep.x, PAGE.carve_deep.y, worn))
 	_takes_focus(board)
 	return board
 

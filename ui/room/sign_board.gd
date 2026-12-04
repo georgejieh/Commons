@@ -6,9 +6,9 @@ extends Button
 ## where its point begins, and never over its nails; the boards of one post share one
 ## column, which their post gives them. The words are in the wood (ADR 0045): the board
 ## draws them itself over its plank, cut into it, with a shadowed wall on the upper left
-## of every stroke and a lit one on the lower right, or burned into it, with a singe round
-## every stroke. They are the button's own string at its own size, nearly solid through a
-## stroke, so they read first. While the pointer or the focus is on
+## of every stroke and a lit one on the lower right. They are the button's own string at
+## its own size, nearly solid through a stroke, so they read first. While the pointer or
+## the focus is on
 ## it, it is lit: a soft glow stands behind it in its own shape (RoomGlow), it catches the
 ## light, and it stays turned on its nails toward the hand, its point lifted, over the
 ## boards beside it. Pressed, it is pushed back level and darkens. Under reduced motion it
@@ -41,12 +41,10 @@ var _out: bool = false
 var _glow: RoomGlow = null
 ## The words keep to the clear wood: one box for every state.
 var _styles: Array[RoomBox] = []
-## Whether the words are cut into the wood, or burned into it.
-var _carved: bool = true
-## The words' own colour through a stroke, the colour of a cut's shadowed wall or of a
-## burn's singe, and the light a cut's far wall catches.
+## The words' own colour through a stroke, the colour of the cut's shadowed wall and the
+## light its far wall catches.
 var _inks: Array[Color] = [ScreenKit.INK, ScreenKit.INK, Color.TRANSPARENT]
-## How deep the cut is or how far the singe spreads, as a share of the type's size.
+## How deep the cut is, as a share of the type's size.
 var _deep: float = 0.0
 ## The size its words are drawn at: the game's buttons', until its page gives another.
 var _px: int = TextSize.px(CommonsTheme.STYLE.button_size)
@@ -109,12 +107,10 @@ func put_out() -> void:
 	_show_state()
 
 
-## Has the words cut into the wood (cut) or burned into it. colours are the words' own
-## colour, the colour of a cut's shadowed wall or of a burn's singe, and the light a
-## cut's far wall catches; depth is how deep the cut is or how far the singe spreads, as
-## a share of the type's size.
-func letter(cut: bool, colours: Array[Color], depth: float) -> void:
-	_carved = cut
+## Has the words cut into the wood. colours are the words' own colour, the colour of the
+## cut's shadowed wall and the light its far wall catches; depth is how deep the cut is,
+## as a share of the type's size.
+func letter(colours: Array[Color], depth: float) -> void:
 	_inks = colours
 	_deep = depth
 	queue_redraw()
@@ -127,17 +123,12 @@ func set_words_size(base: int) -> void:
 	queue_redraw()
 
 
-## Whether the words are cut into the wood, or burned into it. For tests.
-func carved() -> bool:
-	return _carved
-
-
 ## The words' inks, as letter() takes them. For tests.
 func inks() -> Array[Color]:
 	return _inks
 
 
-## How deep the cut is or how far the singe spreads, in pixels. For tests.
+## How deep the cut is, in pixels. For tests.
 func deep() -> float:
 	return _deep * _px
 
@@ -255,19 +246,9 @@ func _draw() -> void:
 	var top: float = box.get_margin(SIDE_TOP) + (room - font.get_height(_px)) / 2.0
 	var at: Vector2 = Vector2(words_span().x, top + font.get_ascent(_px))
 	var by: float = deep()
-	if _carved:
-		# The far wall's light first, then the near wall's shadow, each a lip of the cut.
-		_say(font, at + Vector2(by, by), _inks[2])
-		_say(font, at - Vector2(by, by) * 0.6, _inks[1])
-	else:
-		# An outline shows a quarter of its size at each side of a stroke.
-		var faint: Color = Color(_inks[1], _inks[1].a * 0.5)
-		draw_string_outline(
-			font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _px, roundi(by * 4.0), faint
-		)
-		draw_string_outline(
-			font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _px, roundi(by * 2.0), _inks[1]
-		)
+	# The far wall's light first, then the near wall's shadow, each a lip of the cut.
+	_say(font, at + Vector2(by, by), _inks[2])
+	_say(font, at - Vector2(by, by) * 0.6, _inks[1])
 	_say(font, at, _inks[0])
 
 
