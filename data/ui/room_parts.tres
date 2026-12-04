@@ -123,6 +123,11 @@ script = ExtResource("2")
 path = "res://data/ui/atlas/title/ui_title_name.tres"
 bleed = Vector4(0, 0, 0, 0)
 
+[sub_resource type="Resource" id="sticker"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_sticker.tres"
+bleed = Vector4(0, 0, 0, 0)
+
 [sub_resource type="Resource" id="file_card"]
 script = ExtResource("2")
 path = "res://data/ui/atlas/title/ui_title_file_card.tres"
@@ -236,6 +241,7 @@ parts = Dictionary[String, ExtResource("2")]({
 "rail": SubResource("rail"),
 "sign": SubResource("sign"),
 "stand": SubResource("stand"),
+"sticker": SubResource("sticker"),
 "tag": SubResource("tag"),
 "tag_spent": SubResource("tag_spent")
 })

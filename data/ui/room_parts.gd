@@ -71,6 +71,9 @@ const CLOTH_WORDS_LIT: String = "cloth_words_lit"
 ## The game's name brushed on the title's banner in gold: paint alone, laid over the
 ## banner in the painting.
 const NAME: String = "name"
+## The street sticker stuck over the title's sun in the demo: a blank teal field in a
+## die-cut border, scuffed, then stained, then torn, for the demo's words to be set on.
+const STICKER: String = "sticker"
 ## The household's file card, chopped in red, for the title's signpost.
 const FILE_CARD: String = "file_card"
 
