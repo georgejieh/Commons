@@ -8,6 +8,31 @@ const SOON_USEC: int = 1
 const MID_RUN_USEC: int = 10000
 const LONG_USEC: int = 10000000
 
+
+## A runner that keeps when each of its samples began and ended.
+class TimedRunner:
+	extends ExpertRunner
+
+	var began: Dictionary[int, int] = {}
+	var ended: Dictionary[int, int] = {}
+	var runs: int = 0
+	var _times: Mutex = Mutex.new()
+
+	## Makes the next search the first of its process again, as on a fresh launch.
+	static func as_at_launch() -> void:
+		_ran_alone = false
+
+	func _run_sample(sample: int) -> void:
+		var began_at: int = Time.get_ticks_usec()
+		super(sample)
+		var ended_at: int = Time.get_ticks_usec()
+		_times.lock()
+		began[sample] = began_at
+		ended[sample] = ended_at
+		runs += 1
+		_times.unlock()
+
+
 var _rules: RuleSet = RuleSet.default_rules()
 var _map: PackedByteArray = Ranks.identity_map()
 var _table: SeatRules = SeatRules.uniform(_rules, _map)
@@ -67,3 +92,28 @@ func test_a_runner_searches_again_after_a_missed_deadline() -> void:
 	runner.decide(view, legal, _bot_table, _expert, SOON_USEC)
 	var play: BotPlay = runner.decide(view, legal, _bot_table, _expert, LONG_USEC)
 	assert_int(play.rationale).is_equal(BotRationale.Code.SEARCHED)
+
+
+## The first sample a process runs is run alone, to its end, before the rest are spread:
+## the engine can crash where threads first run the same script at once (ADR 0037). Every
+## sample is still run once, in that decision and in the next, which spreads them all.
+func test_the_first_sample_of_the_process_runs_before_the_rest_start() -> void:
+	var round_state: RoundState = RoundState.new(SelfPlay.deal_from_seed(1), 0, _table)
+	var view: SeatView = round_state.view_for(0)
+	var legal: Array[Pattern] = round_state.legal_moves()
+	TimedRunner.as_at_launch()
+	var first: TimedRunner = TimedRunner.new()
+	first.decide(view, legal, _bot_table, _expert, LONG_USEC)
+	var samples: int = first.sample_count()
+	assert_int(samples).is_greater(1)
+	var earliest: int = first.began[1]
+	for sample: int in range(1, samples):
+		earliest = mini(earliest, first.began[sample])
+	assert_int(earliest).is_greater_equal(first.ended[0])
+	assert_int(first.runs).is_equal(samples)
+	assert_int(first.finished_samples()).is_equal(samples)
+	var second: TimedRunner = TimedRunner.new()
+	second.decide(view, legal, _bot_table, _expert, LONG_USEC)
+	assert_int(second.runs).is_equal(samples)
+	assert_int(second.began.size()).is_equal(samples)
+	assert_int(second.finished_samples()).is_equal(samples)
