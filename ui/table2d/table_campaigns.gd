@@ -12,6 +12,8 @@ extends RefCounted
 ## y 354, left of the trick, which starts at x 470, with its buttons above the notice at
 ## y 622. Three leaflets end by x 460.
 const TRAY_AT: Vector2 = Vector2(78, 358)
+## Meta on a leaflet the paperweight follows.
+const WEIGHT_FOLLOWS: StringName = &"weight_follows"
 
 ## The tray of the held leaflets; hidden while none is held.
 var tray: CampaignTray = CampaignTray.new()
@@ -33,19 +35,54 @@ var _armed: int = -1
 func place(screen: Control) -> void:
 	screen.add_child(tray)
 	tray.position = TRAY_AT
-	# The stone paperweight holds the leaflets to the glass at their top right (ADR 0046).
-	var desk: DeskTop = TableDesk.DESK
-	var weight: TextureRect = RoomKit.thing(RoomParts.PAPERWEIGHT, desk.weight_tall)
+	# The stone paperweight holds the first leaflet to the glass by its top corner (ADR 0046).
+	var weight: TextureRect = RoomKit.thing(RoomParts.PAPERWEIGHT, TableDesk.DESK.weight_tall)
 	screen.add_child(weight)
 	paperweight = DeskToy.make(weight, ThingMotion.Kind.ROCK)
-	var follow: Callable = func() -> void:
-		weight.visible = tray.visible
-		weight.position = tray.position + Vector2(tray.size.x, 0.0) + desk.weight_at
+	var follow: Callable = func() -> void: _rest_weight.call_deferred(weight)
 	tray.item_rect_changed.connect(follow)
 	tray.visibility_changed.connect(follow)
+	tray.refreshed.connect(follow)
 	follow.call()
 	screen.add_child(moments)
 	moments.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## The paperweight on the first leaflet's top right corner, more than half of it on the
+## leaflet and its foot above the leaflet's first words; smaller than it stands where the
+## words leave it less room, never so small that less than half of it lies on the paper.
+func _rest_weight(weight: TextureRect) -> void:
+	weight.visible = tray.visible and tray.campaign_count() > 0
+	if not weight.visible:
+		return
+	var leaflet: CampaignLeaflet = tray.leaflet(0)
+	_follow(leaflet, weight)
+	var slip: Rect2 = leaflet.get_global_rect()
+	var top: float = slip.end.y
+	for words: Rect2 in WordBox.all_in(leaflet):
+		if words.has_area():
+			top = minf(top, words.position.y)
+	var desk: DeskTop = TableDesk.DESK
+	var room: float = top - slip.position.y - desk.weight_clear
+	var tall: float = clampf(room * 2.0 - 2.0, desk.weight_tall / 2.0, desk.weight_tall)
+	var shape: Vector2 = weight.texture.get_size()
+	weight.custom_minimum_size = Vector2(tall * shape.x / shape.y, tall)
+	weight.size = weight.custom_minimum_size
+	var foot: Vector2 = Vector2(slip.end.x - desk.weight_clear, top - desk.weight_clear)
+	var screen: Control = weight.get_parent() as Control
+	var at: Vector2 = screen.get_global_transform().affine_inverse() * foot
+	weight.position = at - weight.size
+
+
+## Lays the paperweight again whenever the first leaflet or its words move, once.
+func _follow(leaflet: CampaignLeaflet, weight: TextureRect) -> void:
+	if leaflet.has_meta(WEIGHT_FOLLOWS):
+		return
+	leaflet.set_meta(WEIGHT_FOLLOWS, true)
+	var again: Callable = _rest_weight.bind(weight)
+	leaflet.item_rect_changed.connect(again, CONNECT_DEFERRED)
+	for words: Node in leaflet.find_children("*", "Label", true, false):
+		(words as Label).item_rect_changed.connect(again, CONNECT_DEFERRED)
 
 
 ## Wires the tray and the Play on button to the run, the hand, the action bar, the commands, the

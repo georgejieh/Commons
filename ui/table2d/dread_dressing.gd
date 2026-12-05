@@ -15,10 +15,13 @@ const WOOD: Color = Color("2a1a10")
 ## Where the brigade notice sits at Standard, in the table's 1920x1080 frame, under the
 ## desk glass, clear of the seats, play lanes, hand, buttons and ledger: worn paper like every
 ## sheet, its words inside the paper's printed border, its right edge clear of the trick's
-## room.
-const NOTICE_AT: Rect2 = Rect2(118, 606, 312, 140)
-## The brigade notice's paper padding, in pixels.
-const NOTICE_PADDING: int = 22
+## room; 12 px under the Campaigns' leaflets and 12 px over the strip that says what the
+## player is.
+const NOTICE_AT: Rect2 = Rect2(118, 609, 312, 125)
+## The brigade notice's paper padding over and under its words, in pixels.
+const NOTICE_PADDING: int = 16
+## The brigade notice's paper padding beside its words: 14 px inside its printed rule.
+const NOTICE_SIDE: int = 28
 ## The household notice, a stamped slip under the glass, wide and low, between the Cadre
 ## board's foot (y 308) and the trick's box (y 400), 6 px clear of each, so it never
 ## covers either; its words on one line.
@@ -262,14 +265,20 @@ func _add_spotlight() -> void:
 ## it never reaches the status line under it, and the bars follow the lines of its text.
 func _add_notice() -> void:
 	var notice: PanelContainer = notice_paper
-	notice.add_theme_stylebox_override("panel", ScreenKit.paper_style(NOTICE_PADDING))
+	var paper: StyleBoxTexture = ScreenKit.paper_style(NOTICE_PADDING)
+	paper.content_margin_left = NOTICE_SIDE
+	paper.content_margin_right = NOTICE_SIDE
+	notice.add_theme_stylebox_override("panel", paper)
 	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notice.position = NOTICE_AT.position
 	notice.custom_minimum_size = NOTICE_AT.size
 	var words: Label = _notice_words
 	words.text = tr(DreadDressing.notice_key(1, 0))
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.custom_minimum_size = Vector2(NOTICE_AT.size.x - 2 * NOTICE_PADDING, 0)
+	words.custom_minimum_size = Vector2(NOTICE_AT.size.x - 2 * NOTICE_SIDE, 0)
+	# The words' block stands in the paper's middle, as wide as its widest line, so the
+	# paper shows as much of itself at each side of them.
+	words.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	words.add_theme_color_override("font_color", ScreenKit.INK)
 	words.add_theme_font_size_override("font_size", TextSize.px(18))
 	notice.add_child(words)
@@ -290,6 +299,15 @@ func _add_notice() -> void:
 ## Stands the notice as tall as its words need, up from its bottom edge, and lays a bar
 ## over each of the first lines of its text, centred on the line.
 func _fit_notice() -> void:
+	var words: Label = _notice_words
+	var font: Font = words.get_theme_font("font")
+	var px: int = words.get_theme_font_size("font_size")
+	var measure: float = NOTICE_AT.size.x - 2 * NOTICE_SIDE
+	var block: float = (
+		font.get_multiline_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, measure, px).x
+	)
+	if words.custom_minimum_size.x != ceilf(block):
+		words.custom_minimum_size.x = ceilf(block)
 	var tall: float = maxf(NOTICE_AT.size.y, notice_paper.get_combined_minimum_size().y)
 	var top: Vector2 = Vector2(NOTICE_AT.position.x, NOTICE_AT.end.y - tall)
 	if notice_paper.position != top or notice_paper.size.y != tall:
