@@ -81,3 +81,11 @@ Tests hold what a walk cannot see: each of the three fixes; that a key changed o
 - Why a shop button is faded is not always the price: a full Cadre shelf or Campaign tray refuses a purchase too, and the button does not say which. That is the same in colour and is left to the owner's playtest.
 - The walk in grayscale is the demo's rounds, the shops and the staged screens, not eight Years. A person playing a whole run in grayscale is not covered by any checklist item; it is left to the owner's playtest, and P5.2's tick will say which of the two was done.
 - A new action added later needs a default key, a row on the page and a string, or the page's test fails.
+
+## Amendment of 2026-12-05: words keep their floor in the dark
+
+At stage 9 the full-screen pass took the words the player must read under their floor: Call and Pass about 3.5:1 on a calm board, and Menu about 1.8:1 in the lights-out horror, measured on the cloud frames. The pass's closing vignette did most of it in the horrors, and its grain and misregistration, three pixels at stage 9, on a calm board.
+
+The pass now knows where those papers lie (`ReadingLight`): every control's label, Menu's, the calendar, the Quota, the coupons and the ledger's page. There its light goes no lower than 0.6 of full, and its grain and misregistration no further than at a clean board. Nothing changes at a clean stage 0, as no paper stands darker there; the papers' own stage art still darkens, and the rest of the screen takes the dark as before. Computed from the colours (`test_reading_light`), a ready control's words stand at 10.1:1 at stage 0 and 6.7:1 at stage 9 on a calm board, and 4.3:1 at the darkest horror at stage 9; a refused one at 4.0:1 at stage 9. The floors are 4.5:1, 3:1 and 3:1.
+
+What the computation leaves out: the grain, which averages out and is held to a clean board's on the papers; the pass's warmth and greying, which keep a colour's luminance near enough; and the calendar's, the Quota's, the coupons' and the ledger's papers, whose colour is not one label's art. Only their light is checked. The edge of each paper's kept light is feathered over about ten pixels; how it sits in the dark is for the next render.

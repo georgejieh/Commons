@@ -260,6 +260,7 @@ func _setup_dread(app: App) -> void:
 	var panels: Array[SeatPanel] = []
 	panels.assign(seats.values())
 	dread.setup_table(app.post.material(), _atmosphere, dressing, panels, surface, hand_view)
+	desk.light_reading(self, app.post.material())
 	speech.dread = dread
 	dread.refresh(_controller.run, true)
 
