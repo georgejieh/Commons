@@ -7,7 +7,8 @@ extends Button
 ## it is pressed, and a thing that is set down (a stamp, a mug) comes back to rest on the
 ## press. While the hand is on it or it has the focus, a soft gold glow
 ## stands behind the thing and its label, in their own shapes (RoomGlow). Off, the label
-## is a spent one. Used, a thing on the desk plays its own motion (mover, ThingMotion)
+## is a spent one, but on the desk every label is the same paper and only its words fade to
+## a refused ink. Used, a thing on the desk plays its own motion (mover, ThingMotion)
 ## beside the command, which never waits on it. Under reduced motion the state changes at
 ## once and nothing moves.
 
@@ -18,11 +19,6 @@ enum Opens { ON_HOVER, ON_PRESS }
 const WORDS_SIZE: int = CommonsTheme.STYLE.button_size
 ## Where the button keeps the tween that opens its thing.
 const OPEN_META: StringName = &"prop_button_open"
-## How many flecks of ink a stamp throws.
-const FLECKS: int = 5
-## How far the flecks fly from the pad, in pixels.
-const FLECK_REACH: float = 18.0
-
 ## How long the thing takes to change, in seconds.
 var open_time: float = RoomKit.ROOM.open_time
 ## True for a thing that comes back to rest while it is pressed, as a stamp comes down on
@@ -30,6 +26,18 @@ var open_time: float = RoomKit.ROOM.open_time
 var sets_down: bool = false
 ## Plays the thing's motion when it is used.
 var mover: ThingMover = null
+## On the desk, the room the thing stands in over its label, the same for every thing in
+## a row so their labels lie on one line; 0 is the thing's own height.
+var stand_tall: float = 0.0:
+	set(value):
+		stand_tall = value
+		_take_margins()
+		_behind.queue_redraw()
+## Inks the thing's face as it is drawn, moved with it: inks.call(to: RID, box: Rect2,
+## face: Texture2D), as a tile's faces carry their letters and pips. Empty for none.
+var inks: Callable = Callable()
+## On the desk, the gap between the thing's foot and its label.
+var foot_gap: float = RoomKit.ROOM.label_gap
 
 var _rest: Texture2D = null
 var _opened: Texture2D = null
@@ -118,6 +126,20 @@ func shows_open() -> bool:
 	if _opens == Opens.ON_PRESS:
 		return _held
 	return (_hovered or has_focus()) and not (sets_down and _held)
+
+
+## Where the thing is drawn now, in this button's own pixels, as its pose moves it; for
+## tests.
+func thing_rect() -> Rect2:
+	if _rest == null:
+		return Rect2()
+	var box: Rect2 = _thing_box()
+	return _pose.transform_in(box) * box
+
+
+## True while the hand is on the thing.
+func is_touched() -> bool:
+	return _hovered
 
 
 ## How far open the thing is drawn, from 0 to 1, for tests.
@@ -215,14 +237,13 @@ func _take_margins_under() -> void:
 	var room: StoreRoom = RoomKit.ROOM
 	begin_bulk_theme_override()
 	_margins.content_margin_left = room.label_inset.x
-	_margins.content_margin_top = _thing_tall + room.label_gap + room.label_inset.y
+	_margins.content_margin_top = _stand() + foot_gap + room.label_inset.y
 	_margins.content_margin_right = room.label_inset.z
 	_margins.content_margin_bottom = room.label_inset.w
 	end_bulk_theme_override()
 	custom_minimum_size.x = _thing_tall * thing_shape() if _rest != null else 0.0
 
 
-## The label, in this button's own pixels.
 ## Where the label's plate lies, in the button's own pixels.
 func plate_rect() -> Rect2:
 	return _plate()
@@ -231,7 +252,7 @@ func plate_rect() -> Rect2:
 func _plate() -> Rect2:
 	var room: StoreRoom = RoomKit.ROOM
 	if _under:
-		var under: float = _thing_tall + room.label_gap
+		var under: float = _stand() + foot_gap
 		return Rect2(0.0, under, size.x, maxf(size.y - under, 0.0))
 	var boards: Vector4 = room.cubby_inset if _cubby != null else Vector4.ZERO
 	var tall: float = get_theme_font("font").get_height(get_theme_font_size("font_size"))
@@ -240,6 +261,11 @@ func _plate() -> Rect2:
 	var left: float = boards.x + _thing_wide()
 	var top: float = boards.y + maxf((inside - tall) / 2.0, 0.0)
 	return Rect2(left, top, size.x - boards.z - left, minf(tall, inside))
+
+
+## The room the thing stands in over its label's gap: the row's, or its own height.
+func _stand() -> float:
+	return maxf(stand_tall, _thing_tall)
 
 
 ## The scale the thing is drawn at: the taller of its two states fills its height.
@@ -300,16 +326,21 @@ func _draw_boards() -> void:
 
 func _draw_behind() -> void:
 	var to: RID = _behind.get_canvas_item()
-	_drawn_spent = disabled
-	(_label_off if disabled else _label).draw(to, _plate())
+	# On the desk a refused command keeps its paper; only its words fade.
+	_drawn_spent = disabled and not _under
+	var plate: Rect2 = _plate()
+	plate.position.y += _pose.jolt
+	(_label_off if _drawn_spent else _label).draw(to, plate)
 	if _rest != null:
 		var box: Rect2 = _thing_box()
 		RoomShadow.draw(to, box, RoomShadow.Kind.STANDS)
 		RenderingServer.canvas_item_add_set_transform(to, _pose.transform_in(box))
 		_posed().draw_rect(to, box, false)
+		if inks.is_valid():
+			inks.call(to, box, _posed())
 		RenderingServer.canvas_item_add_set_transform(to, Transform2D.IDENTITY)
 		if _pose.flecks >= 0.0:
-			_draw_flecks(to, box, _pose.flecks)
+			ThingPose.draw_flecks(to, box, _pose.flecks)
 
 
 ## The thing and its label in their own shapes, moved by offset, for the glow.
@@ -339,20 +370,6 @@ func _posed() -> Texture2D:
 	return _shown()
 
 
-## Red ink jumping from the pad's edge as the stamp strikes, flown out by share.
-func _draw_flecks(to: RID, box: Rect2, share: float) -> void:
-	var ink: Color = ScreenKit.SEAL
-	ink.a = 1.0 - share
-	var foot: Vector2 = box.position + Vector2(box.size.x / 2.0, box.size.y * 0.85)
-	for index: int in FLECKS:
-		var lean: float = lerpf(-2.6, -0.5, float(index) / float(FLECKS - 1))
-		var reach: float = FLECK_REACH * (0.6 + 0.1 * float(index % 3))
-		var out: Vector2 = Vector2(cos(lean), sin(lean)) * reach * share
-		out.y += 30.0 * share * share
-		var spread: float = box.size.x * 0.45 * signf(cos(lean))
-		RenderingServer.canvas_item_add_circle(to, foot + Vector2(spread, 0.0) + out, 2.0, ink)
-
-
 ## Where the thing stands, its foot's left end on the cubbyhole's floor or the shelf,
 ## giving a little as it changes.
 func _thing_box() -> Rect2:
@@ -361,5 +378,5 @@ func _thing_box() -> Rect2:
 	var give: float = 1.0 - RoomKit.ROOM.give * sin(_open * PI)
 	var extent: Vector2 = _posed().get_size() * _thing_scale() * Vector2(2.0 - give, give)
 	if _under:
-		return Rect2(Vector2((size.x - extent.x) / 2.0, _thing_tall - extent.y), extent)
+		return Rect2(Vector2((size.x - extent.x) / 2.0, _stand() - extent.y), extent)
 	return Rect2(foot - Vector2(0.0, extent.y), extent)

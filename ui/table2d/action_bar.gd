@@ -10,10 +10,17 @@ extends Control
 ## glass. The prompt has a box as tall as the tallest prompt stands at its Standard type
 ## (rule 10): a prompt that would stand taller at a larger text size fits its type down
 ## into the box, never under Standard. Play, Pass and Sort act on the press and answer it
-## within press_time; nothing waits on the answer.
+## within press_time; nothing waits on the answer. The things stand on one grid of two
+## columns and three rows: every label the same size, each row's labels on one line, each
+## thing centred over its label with its foot thing_foot above it, and the rows as tall
+## whatever is shown, so nothing moves when the dish comes or goes. A refused command keeps
+## its label and fades its words. Only the control with the focus glows; the hand's glow
+## gives way to it.
 
-## The toggles' type at Standard.
-const TOGGLE_SIZE: int = 18
+## The labels' type at Standard, one size for every label.
+const WORDS_SIZE: int = 22
+## How much of the ink a refused command's words keep.
+const REFUSED_INK: float = 0.45
 ## The prompt's type at Standard.
 const PROMPT_SIZE: int = 24
 
@@ -98,6 +105,11 @@ func _ready() -> void:
 		_slots.append(slot)
 	for button: PropButton in [play, call_landlord, play_on]:
 		button.set_thing_tall(_desk.stamp_tall)
+	for button: PropButton in _all():
+		button.glow().lit_by = _lit.bind(button)
+		button.focus_entered.connect(_relight)
+		button.focus_exited.connect(_relight)
+	sort.inks = TileInk.draw
 	for button: PropButton in [play, pass_turn, sort, call_landlord, decline]:
 		# The command goes on the press, and the thing answers it at once.
 		button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
@@ -121,26 +133,55 @@ func _button(button: PropButton, key: String) -> void:
 	button.text = tr(key)
 	button.focus_mode = Control.FOCUS_ALL
 	button.set_thing_tall(_desk.thing_tall)
-	RoomKit.set_words([button] as Array[Control], CommonsTheme.STYLE.button_size)
+	button.foot_gap = _desk.thing_foot
+	RoomKit.set_words([button] as Array[Control], WORDS_SIZE)
+	var ink: Color = button.get_theme_color("font_color")
+	button.add_theme_color_override("font_disabled_color", Color(ink, ink.a * REFUSED_INK))
+
+
+## Every control among the things, in their places' order.
+func _all() -> Array[PropButton]:
+	var made: Array[PropButton] = []
+	for slot: MarginContainer in _slots:
+		for child: Node in slot.get_children():
+			made.append(child as PropButton)
+	return made
+
+
+## A control glows while it holds the focus, or while the hand is on it and no other
+## control here holds the focus; never while it is refused.
+func _lit(button: PropButton) -> bool:
+	if button.disabled:
+		return false
+	if button.has_focus():
+		return true
+	var holder: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	return button.is_touched() and not (holder is PropButton and holder in _all())
+
+
+func _relight() -> void:
+	for button: PropButton in _all():
+		button.glow().queue_redraw()
 
 
 ## Stands the place in box: its left edge, width and foot there. The things keep their
-## grid under the ledger, each place as wide as half the room for them; the toggles' type
-## fits that width, never under Standard. The slip grows upward from the foot.
+## grid under the ledger, each place as wide as half the room for them; the labels' one
+## type fits that width, never under Standard. The slip grows upward from the foot.
 func hold(box: Rect2) -> void:
 	_held = box
 	position = box.position
 	size = box.size
 	var room: float = box.size.x - _desk.things_from
 	var cell: float = floorf((room - _desk.thing_gap.x) / 2.0)
-	for button: PropButton in [hint, sort, rules]:
-		var fits: Callable = func(tried: int) -> bool: return _label_width(button, tried) <= cell
-		button.add_theme_font_size_override(
-			"font_size", TextSize.fit(TOGGLE_SIZE, TOGGLE_SIZE, fits)
-		)
-	# Each row as tall as its tallest thing: the stamp's row stands taller than the rest.
-	for slot: MarginContainer in _slots:
-		slot.custom_minimum_size = Vector2(cell, 0.0)
+	var fits: Callable = func(tried: int) -> bool:
+		for button: PropButton in _all():
+			if _label_width(button, tried) > cell:
+				return false
+		return true
+	var words: int = TextSize.fit(WORDS_SIZE, WORDS_SIZE, fits)
+	for button: PropButton in _all():
+		button.add_theme_font_size_override("font_size", words)
+	_stand_rows(cell)
 	_things.position = Vector2(_desk.things_from, 0.0)
 	_things.size = Vector2(room, 0.0)
 	_stand_things()
@@ -148,6 +189,25 @@ func hold(box: Rect2) -> void:
 	var edges: float = _slip.get_theme_stylebox("panel").get_minimum_size().x
 	reading.custom_minimum_size.x = _desk.prompt_width - edges
 	_place_slip()
+
+
+## Each row as tall as its tallest thing, shown or not: the stamp's row stands taller than
+## the rest, and a row keeps its height when its dish or its spectacles are hidden.
+func _stand_rows(cell: float) -> void:
+	for first: int in range(0, _slots.size(), 2):
+		var pair: Array[MarginContainer] = [_slots[first], _slots[first + 1]]
+		var stand: float = 0.0
+		for slot: MarginContainer in pair:
+			for child: Node in slot.get_children():
+				stand = maxf(stand, (child as PropButton).thing_tall())
+		var tall: float = 0.0
+		for slot: MarginContainer in pair:
+			for child: Node in slot.get_children():
+				var button: PropButton = child as PropButton
+				button.stand_tall = stand
+				tall = maxf(tall, button.get_combined_minimum_size().y)
+		for slot: MarginContainer in pair:
+			slot.custom_minimum_size = Vector2(cell, tall)
 
 
 ## The things' grid stands on the place's foot, however tall its rows grow.
