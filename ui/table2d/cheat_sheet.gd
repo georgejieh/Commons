@@ -93,7 +93,8 @@ func _ready() -> void:
 	_close.focus_mode = Control.FOCUS_ALL
 	RoomKit.set_words([_close] as Array[Control], ActionBar.WORDS_SIZE)
 	_close.pressed.connect(shut)
-	_book.add_child(_close)
+	# On the wood, not on the book: it stays where it lies while the spread comes and goes.
+	add_child(_close)
 	_spare.visible = false
 	add_child(_spare)
 	for label: Label in [active_rules, _order, _wild]:
@@ -127,7 +128,7 @@ func _place() -> void:
 	close_size.x = maxf(close_size.x, _desk.page_corner * 2.0)
 	_close.size = close_size
 	var under: float = spread.size.y + _desk.cover + _desk.close_gap
-	_close.position = Vector2((spread.size.x - _close.size.x) / 2.0, under)
+	_close.position = _home + Vector2((spread.size.x - _close.size.x) / 2.0, under)
 	var count_tall: float = _count.get_combined_minimum_size().y
 	_count.size = Vector2(spread.size.x / 2.0, count_tall)
 	_count.position = Vector2(0.0, foot - count_tall / 2.0)

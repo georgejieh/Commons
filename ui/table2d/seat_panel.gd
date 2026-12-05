@@ -3,7 +3,7 @@ extends Container
 ## One villager at the table, on their registration card on the desk glass (ADR 0046):
 ## the portrait under the card's clip, with name, cards left and role level with its top,
 ## what an information Cadre reveals across the card's width under them (ADR 0034, rule
-## 9), and their last words on a torn scrap tucked under the card's foot. The cards left
+## 9), and their last words on a torn scrap laid over the card's foot. The cards left
 ## show as a small fan of backs as well as a figure; the front back carries the dread's
 ## eye (BackEyes). The landlord's placard is tacked in the role line's place, beside the
 ## portrait, and the role line steps aside while it is on.
@@ -33,7 +33,7 @@ const COUNT_SIZE: int = 26
 var seat: int = -1
 ## The registration card itself, which the turn's glow takes the shape of.
 var card: PanelContainer = PanelContainer.new()
-## The villager's last words, on the scrap under the card.
+## The villager's last words, on the scrap over the card's foot.
 var speech_line: SeatSpeech = SeatSpeech.new()
 ## The landlord's placard, shown while the seat holds the land.
 var placard: SeatPlacard = SeatPlacard.new()
@@ -88,9 +88,9 @@ func _init() -> void:
 	_scrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scrap.add_child(speech_line)
 	_scrap.self_modulate.a = 0.0
-	# The scrap first, so the card lies over its top; the placard over the card.
-	add_child(_scrap)
+	# The scrap lies over the card's foot, and the placard over both.
 	add_child(card)
+	add_child(_scrap)
 	add_child(placard)
 	placard.modulate.a = 0.0
 	role.item_rect_changed.connect(_lay_placard)
@@ -112,13 +112,12 @@ func _init() -> void:
 	speech_line.finished.connect(func() -> void: speech_finished.emit(seat))
 
 
-## The card above, at the height its lines need, and the scrap tucked under its foot.
+## The card above, at the height its lines need, and the scrap over its foot.
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_SORT_CHILDREN:
 		return
-	var tall: float = card.get_combined_minimum_size().y
-	fit_child_in_rect(card, Rect2(0.0, 0.0, size.x, tall))
-	fit_child_in_rect(_scrap, speech_line.scrap_rect(size.x, tall))
+	fit_child_in_rect(card, Rect2(0.0, 0.0, size.x, card.get_combined_minimum_size().y))
+	_lay_scrap()
 	# The card's own lines are sorted after this; the placard follows the role line then.
 	_lay_placard.call_deferred()
 
@@ -359,8 +358,13 @@ func _info_room() -> float:
 ## Shows a line, typing out at the voice plan's reveal times when it has them.
 func say(text: String, reveal: PackedFloat32Array = PackedFloat32Array()) -> void:
 	speech_line.say(text, reveal)
-	# The scrap is there only while it holds words; its room is kept either way.
+	# The scrap shows only while it holds words, at once as wide as they need.
 	_scrap.self_modulate.a = 0.0 if text.is_empty() else 1.0
+	_lay_scrap()
+
+
+func _lay_scrap() -> void:
+	fit_child_in_rect(_scrap, speech_line.scrap_rect(size.x, card.get_combined_minimum_size().y))
 
 
 ## Shows the rest of a line still typing out. True if one was.

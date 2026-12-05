@@ -8,10 +8,8 @@ extends GdUnitTestSuite
 ## trick; the left stack's even gaps and the notice's even sides.
 
 const SEEDS: Array[int] = [3, 5, 7]
-## The least a villager's words stand inside each edge of their scrap's paper.
+## The least a villager's words stand inside each edge of their scrap.
 const SCRAP_CLEAR: float = 12.0
-## The most of a scrap that lies under its card.
-const MOST_TUCK: float = 10.0
 ## The gaps down the left stack, from the leaflets to the notice to the strip.
 const STACK_GAP: float = 12.0
 
@@ -156,17 +154,20 @@ func test_a_villagers_words_stand_well_inside_their_scrap() -> void:
 			assert_float(scrap.size.x).override_failure_message(where).is_between(
 				TableDesk.DESK.scrap_least, card.size.x
 			)
-			(
-				assert_float(card.end.y - scrap.position.y)
-				. override_failure_message(where)
-				. is_less_equal(MOST_TUCK)
+			# It lies over the card's foot, all of it showing, and off the card's words.
+			assert_int(panel.speech_line.get_parent().get_index()).is_greater(
+				panel.card.get_index()
 			)
-			# Its paper shows from the card's foot down.
-			var paper: Rect2 = Rect2(
-				scrap.position.x, card.end.y, scrap.size.x, scrap.end.y - card.end.y
-			)
+			assert_float(scrap.position.y).override_failure_message(where).is_less(card.end.y)
+			assert_bool(scrap.intersects(panel.portrait_rect())).is_false()
+			for card_words: Rect2 in WordBox.all_in(panel.card):
+				(
+					assert_bool(scrap.intersects(card_words))
+					. override_failure_message("%s: %s" % [where, card_words])
+					. is_false()
+				)
 			(
-				assert_bool(paper.grow(-SCRAP_CLEAR).encloses(words))
+				assert_bool(scrap.grow(-SCRAP_CLEAR).encloses(words))
 				. override_failure_message(where)
 				. is_true()
 			)

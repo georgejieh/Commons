@@ -17,9 +17,9 @@ const WOOD: Color = Color("2a1a10")
 ## sheet, its words inside the paper's printed border, its right edge clear of the trick's
 ## room; 12 px under the Campaigns' leaflets and 12 px over the strip that says what the
 ## player is.
-const NOTICE_AT: Rect2 = Rect2(118, 609, 312, 125)
+const NOTICE_AT: Rect2 = Rect2(118, 608, 336, 126)
 ## The brigade notice's paper padding over and under its words, in pixels.
-const NOTICE_PADDING: int = 16
+const NOTICE_PADDING: int = 18
 ## The brigade notice's paper padding beside its words: 14 px inside its printed rule.
 const NOTICE_SIDE: int = 28
 ## The household notice, a stamped slip under the glass, wide and low, between the Cadre

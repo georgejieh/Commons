@@ -29,30 +29,30 @@ const TRICK_AT: Vector2 = Vector2(470, 380)
 ## form, then whether the tray keeps its heading and the notice stays up, then each
 ## seat's intel type, the slip's type and its room.
 const EXPECTED: Dictionary[String, String] = {
-	"full|0|false|false": "NAMED heading:true notice:true intel:17/17 slip:20 room:371",
-	"full|0|false|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:371",
-	"full|0|true|false": "NAMED heading:false notice:false intel:17/17 slip:20 room:252",
-	"full|0|true|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:252",
-	"full|1|false|false": "NAMED heading:false notice:true intel:20/20 slip:23 room:361",
-	"full|1|false|true": "NAMED heading:false notice:false intel:20/20 slip:23 room:361",
-	"full|1|true|false": "NAMED heading:false notice:false intel:20/20 slip:23 room:226",
-	"full|1|true|true": "NAMED heading:false notice:false intel:17/20 slip:23 room:226",
-	"full|2|false|false": "NAMED heading:false notice:false intel:22/22 slip:26 room:335",
-	"full|2|false|true": "NAMED heading:false notice:false intel:22/22 slip:26 room:335",
-	"full|2|true|false": "FITTED heading:false notice:false intel:19/20 slip:25 room:200",
-	"full|2|true|true": "FITTED heading:false notice:false intel:17/20 slip:25 room:200",
-	"named|0|false|false": "NAMED heading:true notice:true intel:17/17 slip:20 room:371",
-	"named|0|false|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:371",
-	"named|0|true|false": "COUNTED heading:false notice:false intel:17/17 slip:20 room:252",
-	"named|0|true|true": "COUNTED heading:false notice:false intel:17/17 slip:20 room:252",
-	"named|1|false|false": "NAMED heading:false notice:true intel:20/20 slip:23 room:361",
-	"named|1|false|true": "NAMED heading:false notice:false intel:20/20 slip:23 room:361",
-	"named|1|true|false": "COUNTED heading:false notice:false intel:20/17 slip:23 room:242",
-	"named|1|true|true": "COUNTED heading:false notice:false intel:17/17 slip:23 room:242",
-	"named|2|false|false": "FITTED heading:false notice:false intel:22/22 slip:23 room:335",
-	"named|2|false|true": "FITTED heading:false notice:false intel:22/22 slip:23 room:335",
-	"named|2|true|false": "COUNTED heading:false notice:false intel:19/17 slip:26 room:216",
-	"named|2|true|true": "COUNTED heading:false notice:false intel:17/17 slip:26 room:216",
+	"full|0|false|false": "NAMED heading:true notice:true intel:17/17 slip:20 room:376",
+	"full|0|false|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:376",
+	"full|0|true|false": "NAMED heading:false notice:false intel:17/17 slip:20 room:257",
+	"full|0|true|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:257",
+	"full|1|false|false": "NAMED heading:false notice:false intel:20/20 slip:23 room:366",
+	"full|1|false|true": "NAMED heading:false notice:false intel:20/20 slip:23 room:366",
+	"full|1|true|false": "NAMED heading:false notice:false intel:20/20 slip:23 room:231",
+	"full|1|true|true": "NAMED heading:false notice:false intel:17/20 slip:23 room:231",
+	"full|2|false|false": "NAMED heading:false notice:false intel:22/22 slip:26 room:340",
+	"full|2|false|true": "NAMED heading:false notice:false intel:22/22 slip:26 room:340",
+	"full|2|true|false": "NAMED heading:false notice:false intel:17/20 slip:26 room:205",
+	"full|2|true|true": "NAMED heading:false notice:false intel:17/20 slip:26 room:205",
+	"named|0|false|false": "NAMED heading:true notice:true intel:17/17 slip:20 room:376",
+	"named|0|false|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:376",
+	"named|0|true|false": "COUNTED heading:false notice:false intel:17/17 slip:20 room:257",
+	"named|0|true|true": "COUNTED heading:false notice:false intel:17/17 slip:20 room:257",
+	"named|1|false|false": "NAMED heading:false notice:false intel:20/20 slip:23 room:366",
+	"named|1|false|true": "NAMED heading:false notice:false intel:20/20 slip:23 room:366",
+	"named|1|true|false": "COUNTED heading:false notice:false intel:20/17 slip:23 room:247",
+	"named|1|true|true": "COUNTED heading:false notice:false intel:17/17 slip:23 room:247",
+	"named|2|false|false": "FITTED heading:false notice:false intel:22/22 slip:23 room:340",
+	"named|2|false|true": "FITTED heading:false notice:false intel:22/22 slip:23 room:340",
+	"named|2|true|false": "COUNTED heading:false notice:false intel:17/17 slip:26 room:221",
+	"named|2|true|true": "COUNTED heading:false notice:false intel:17/17 slip:26 room:221",
 }
 ## The text sizes at which arming a Campaign puts the left seat's intel away.
 const EXPECTED_AWAY: Array[int] = [0, 1, 2]
@@ -201,7 +201,7 @@ func test_a_table_with_no_rule_stands_as_before_at_standard() -> void:
 		assert_bool(strip.visible).is_false()
 		assert_vector(pile.position).is_equal(TRICK_AT)
 		assert_bool(campaigns.tray.visible and campaigns.tray.has_heading()).is_true()
-		assert_float(campaigns.tray.position.y).is_equal(415.0)
+		assert_float(campaigns.tray.position.y).is_equal(410.0)
 		assert_bool(dressing.is_notice_down()).is_false()
 		assert_bool(dressing.notice_rect().is_equal_approx(DreadDressing.NOTICE_AT)).is_true()
 		var held: Rect2 = table.actions.held()
