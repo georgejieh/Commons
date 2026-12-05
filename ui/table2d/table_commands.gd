@@ -204,7 +204,7 @@ func _toggle_sort() -> void:
 		return
 	var next: int = (_hand_view.sort_mode + 1) % HandView.Sort.size()
 	_hand_view.set_sort(next as HandView.Sort)
-	_show_sort()
+	_show_sort(true)
 
 
 ## Sets the hand's sort, as when the table is built again at a new text size.
@@ -213,7 +213,10 @@ func set_sort(mode: HandView.Sort) -> void:
 	_show_sort()
 
 
-func _show_sort() -> void:
+## Names the sort on the tile's label and shows it on its face, turning it over to it
+## when turned.
+func _show_sort(turned: bool = false) -> void:
+	_actions.show_sort(_hand_view.sort_mode, turned)
 	var mode: String = tr(HandView.SORT_KEYS[_hand_view.sort_mode])
 	_actions.sort.text = tr("action.sort_by").format({"mode": mode})
 	_actions.sort.tooltip_text = tr("action.sort_tip").format({"mode": mode})

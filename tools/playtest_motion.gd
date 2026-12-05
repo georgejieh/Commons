@@ -12,7 +12,7 @@ const CONTROLS: Array[Array] = [
 	["stamp", "play", ThingMotion.Kind.STAMP, [ThingMotion.STAMP_TOP, 0.36, 0.6]],
 	["mug", "pass_turn", ThingMotion.Kind.MUG, [0.15, 0.5, 1.0]],
 	["glasses", "hint", ThingMotion.Kind.SPECTACLES, [0.0, 1.0]],
-	["tile", "sort", ThingMotion.Kind.TILE, [0.25, 0.5, 0.75]],
+	["tile", "sort", ThingMotion.Kind.TILE, [0.0, 0.5, 1.0]],
 ]
 ## Where each toy's motion reaches furthest, as a share of its clock.
 const FURTHEST: Dictionary[ThingMotion.Kind, float] = {
@@ -34,8 +34,15 @@ func frames(table: Node) -> void:
 	for row: Array in CONTROLS:
 		var thing: Object = actions.get(row[1])
 		var points: Array = row[3]
+		# The tile's frames are a real turn: the old face at rest, on edge, the new face
+		# with its label naming the new sort. The sort is turned on round to where it was.
+		var turns: int = HandView.SORT_KEYS.size() if row[2] == ThingMotion.Kind.TILE else 0
+		if turns > 0:
+			await _turn_sort(table, thing)
 		for index: int in points.size():
 			await _hold(thing, row[2], float(points[index]), "table_%s_%d" % [row[0], index])
+		for _turn: int in turns - 1:
+			await _turn_sort(table, thing)
 		await _hold(thing, row[2], 0.0 if ThingMotion.is_held(row[2]) else 1.0, "")
 	await _booklet_frames(table, actions.get("rules"))
 	var hud: Object = member(table, "hud")
@@ -44,6 +51,15 @@ func frames(table: Node) -> void:
 	await _hold(menu, ThingMotion.Kind.KEYS, 0.375, "table_keys_1")
 	await _hold(menu, ThingMotion.Kind.KEYS, 1.0, "")
 	await _toy_frames(table)
+
+
+## Turns the hand's sort once by the tile's press; MISS when the sort does not change.
+func _turn_sort(table: Node, tile: Object) -> void:
+	var hand: Object = member(table, "hand_view")
+	var mode: int = int(hand.get("sort_mode"))
+	tile.emit_signal("pressed")
+	await _frames(2)
+	_expect(int(hand.get("sort_mode")) != mode, "SORT TILE DID NOT TURN THE SORT")
 
 
 ## Holds thing's motion at share t of its clock and photographs it as named, if named.

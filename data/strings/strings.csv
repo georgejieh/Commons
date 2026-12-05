@@ -207,6 +207,8 @@ banner.peasants_win,The peasants win the round
 sort.rank,Rank
 sort.suit,Suit
 sort.groups,Groups
+sort.tile.rank,A K Q
+sort.tile.groups,7 7 7
 action.sort_by,Sort: {mode}
 action.sort_tip,Sorted by {mode}. Click to change.
 action.hint_tip,Selects the play a careful player would make.

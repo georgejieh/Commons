@@ -291,3 +291,16 @@ func test_each_motion_is_big_enough_to_see() -> void:
 	# The keys' first swing, and the paperweight's rock.
 	assert_float(_widest_turn(ThingMotion.Kind.KEYS, 0.25)).is_greater_equal(14.0)
 	assert_float(_widest_turn(ThingMotion.Kind.ROCK, 1.0)).is_greater_equal(6.0)
+
+## The tile on edge still shows its thickness, and at each end it stands its full height.
+func test_the_tile_turns_through_its_edge_and_ends_full_size() -> void:
+	var table: TableScreen = await _table()
+	var tile: PropButton = table.actions.sort
+	var rest: Rect2 = tile.thing_rect()
+	tile.mover.at(ThingMotion.Kind.TILE, 0.0)
+	assert_object(tile.thing_rect()).is_equal(rest)
+	tile.mover.at(ThingMotion.Kind.TILE, 0.5)
+	assert_float(tile.thing_rect().size.y).is_greater_equal(8.0)
+	tile.mover.at(ThingMotion.Kind.TILE, 1.0)
+	assert_object(tile.thing_rect()).is_equal(rest)
+
