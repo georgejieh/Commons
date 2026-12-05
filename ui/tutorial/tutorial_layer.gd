@@ -13,6 +13,8 @@ extends Control
 
 ## Above the highest piece a screen lifts, the envelope overlay's 4.
 const DRAW_ORDER: int = 5
+## The looks of Skip a band redraws.
+const SKIP_STATES: Array[String] = ["normal", "hover", "pressed", "focus", "disabled"]
 
 var _app: App = null
 var _director: TutorialDirector = null
@@ -21,6 +23,8 @@ var _glow: TutorialGlow = TutorialGlow.new()
 var _skip: Button = ScreenKit.button("", CommonsTheme.GHOST)
 var _begin: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 var _confirm: SkipConfirm = SkipConfirm.new()
+## The band Skip's face is drawn in, or none.
+var _skip_band: Rect2 = Rect2()
 ## The step and target focus was last put on, so it moves only when they change.
 var _focused: String = ""
 ## The thing the step lights, whose glows are found once when it changes, not every frame.
@@ -89,6 +93,24 @@ func glow() -> TutorialGlow:
 	return _glow
 
 
+## Where a screen's corner control shows its words, Skip shows its own face: as tall as
+## that control, its plate level with the other's (BandBox). An empty band is Skip as it is.
+func _dress_skip(band: Rect2) -> void:
+	if band == _skip_band:
+		return
+	_skip_band = band
+	for state: String in SKIP_STATES:
+		_skip.remove_theme_stylebox_override(state)
+	if band.size.y <= 0.0:
+		return
+	var font: Font = _skip.get_theme_font("font")
+	var words: float = font.get_height(_skip.get_theme_font_size("font_size"))
+	for state: String in SKIP_STATES:
+		_skip.add_theme_stylebox_override(
+			state, BandBox.new(_skip.get_theme_stylebox(state), band, words)
+		)
+
+
 ## The Skip button, for tests.
 func skip_button() -> Button:
 	return _skip
@@ -149,10 +171,16 @@ func _layout() -> void:
 	var size_now: Vector2 = get_viewport_rect().size
 	var corner: Vector2 = Vector2(TableHud.SIDE, TableHud.TOP)
 	var guide: Object = _guide()
+	var band: Rect2 = Rect2()
+	if guide != null and guide.has_method("tutorial_skip_band"):
+		band = guide.call("tutorial_skip_band")
+	_dress_skip(band)
 	_skip.reset_size()
 	_skip.position = Vector2(size_now.x - corner.x - _skip.size.x, corner.y)
 	if guide != null and guide.has_method("tutorial_skip"):
-		_skip.position = guide.call("tutorial_skip", _skip.size)
+		var held: Rect2 = guide.call("tutorial_skip", _skip.size)
+		_skip.position = held.position
+		_skip.size.y = maxf(held.size.y, _skip.size.y)
 	_begin.reset_size()
 	_begin.position = size_now - _begin.size - corner
 	if guide != null and guide.has_method("tutorial_begin"):

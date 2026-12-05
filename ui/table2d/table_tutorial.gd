@@ -200,8 +200,13 @@ func tutorial_avoid() -> Array[Rect2]:
 
 ## Where the arrival's Skip stands here: on the bar, just left of Menu, which holds the
 ## quiet corner Skip keeps elsewhere.
-func tutorial_skip(extent: Vector2) -> Vector2:
-	return hud.keep_corner(extent.x).position
+func tutorial_skip(extent: Vector2) -> Rect2:
+	return hud.keep_corner(extent.x)
+
+
+## Where Menu's words lie in its height, for Skip to show its own face level with them.
+func tutorial_skip_band() -> Rect2:
+	return hud.menu.plate_rect()
 
 
 ## True while the table's menu is open over everything.
