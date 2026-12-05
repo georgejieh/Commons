@@ -17,6 +17,8 @@ const TRAY_AT: Vector2 = Vector2(78, 358)
 var tray: CampaignTray = CampaignTray.new()
 ## The layer that acts out each use of a Campaign.
 var moments: CampaignMoments = CampaignMoments.new()
+## The stone paperweight on the leaflets, a toy that rocks when touched.
+var paperweight: DeskToy = null
 
 var _controller: RunController
 var _hand: HandModel
@@ -35,6 +37,7 @@ func place(screen: Control) -> void:
 	var desk: DeskTop = TableDesk.DESK
 	var weight: TextureRect = RoomKit.thing(RoomParts.PAPERWEIGHT, desk.weight_tall)
 	screen.add_child(weight)
+	paperweight = DeskToy.make(weight, ThingMotion.Kind.ROCK)
 	var follow: Callable = func() -> void:
 		weight.visible = tray.visible
 		weight.position = tray.position + Vector2(tray.size.x, 0.0) + desk.weight_at

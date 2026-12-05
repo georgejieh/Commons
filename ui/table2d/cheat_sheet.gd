@@ -18,13 +18,13 @@ const PARTS: PackedStringArray = ["cheat.title", "rules.round.title", "cheat.act
 const TAB_SIZE: int = 18
 ## The stage's height the spread is placed for; a taller screen centres it.
 const STAGE_TALL: float = 1080.0
-## Where the booklet keeps the tween that brings it up.
-const RISE_META: StringName = &"cheat_sheet_rise"
 
 ## The rules in force this round, a line each, as the third part prints them.
 var active_rules: Label = Label.new()
 ## Where the booklet comes up from: the Rules control, once the table has said.
 var opens_from: Control = null
+## The spread's way out of the booklet and back.
+var rise: BookletRise
 var _desk: DeskTop = TableDesk.DESK
 var _controller: RunController
 ## Each hand type's Rate, by Pattern.Type.
@@ -45,6 +45,10 @@ var _tabs: Array[Button] = []
 var _turns: Array[Button] = []
 var _count: Label = Label.new()
 var _close: Button
+
+
+func _init() -> void:
+	rise = BookletRise.new(self, _book)
 
 
 func _ready() -> void:
@@ -80,7 +84,7 @@ func _ready() -> void:
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_book.add_child(_count)
 	_close = ScreenKit.button(tr("cheat.close"), CommonsTheme.PRIMARY)
-	_close.pressed.connect(func() -> void: visible = false)
+	_close.pressed.connect(shut)
 	_book.add_child(_close)
 	_spare.visible = false
 	add_child(_spare)
@@ -106,6 +110,7 @@ func _place() -> void:
 	spread.position.y += (size.y - STAGE_TALL) / 2.0
 	_home = spread.position
 	_book.position = spread.position
+	rise.set_home(_home)
 	_book.size = spread.size
 	_book.pivot_offset = spread.size / 2.0
 	var foot: float = spread.size.y - _desk.page_margin.w / 2.0
@@ -124,12 +129,12 @@ func _place() -> void:
 func _gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.pressed:
-		visible = false
+		shut()
 		accept_event()
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or event.is_echo() or not event.is_pressed():
+	if not visible or rise.closing or event.is_echo() or not event.is_pressed():
 		return
 	var step: int = 0
 	var pad: InputEventJoypadButton = event as InputEventJoypadButton
@@ -152,12 +157,34 @@ func toggle(controller: RunController) -> void:
 	if _controller == null:
 		_controller = controller
 		_controller.event_emitted.connect(func(_event: RunEvent) -> void: refresh())
-	visible = not visible
-	if visible:
-		move_to_front()
-		_shown = 0
-		refresh()
-		_rise()
+	if visible and not rise.closing:
+		shut()
+		return
+	rise.closing = false
+	mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+	visible = true
+	move_to_front()
+	_shown = 0
+	refresh()
+	rise.open(opens_from)
+
+
+## Closes the booklet: the spread runs back into the booklet among the controls and goes,
+## at once under reduced motion. The desk takes clicks again from the first frame.
+func shut() -> void:
+	if not visible or rise.closing:
+		return
+	rise.closing = true
+	mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	rise.close(opens_from, hide)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not visible:
+		rise.closing = false
+		mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+		rise.stop()
+		rise.at(1.0)
 
 
 ## Redraws the booklet from the run as it stands now; does nothing while it is closed.
@@ -257,27 +284,6 @@ func turn_to(spread: int) -> void:
 	_turns[0].disabled = spread == 0
 	_turns[1].disabled = spread == _spreads.size() - 1
 	_count.text = tr("rules.page").format({"page": spread + 1, "pages": _spreads.size()})
-
-
-## The booklet comes up from the Rules control to the middle of the desk; at once under
-## reduced motion.
-func _rise() -> void:
-	_book.scale = Vector2.ONE
-	_book.modulate.a = 1.0
-	if UiMotion.reduced() or opens_from == null or not opens_from.is_inside_tree():
-		return
-	var home: Vector2 = _home
-	var from: Vector2 = opens_from.get_global_rect().get_center() - global_position
-	# Started on screen, it stays there: its corners move in a line to where it lies.
-	var small: float = _desk.rise_from
-	var pivot: Vector2 = _book.pivot_offset
-	from = from.clamp(pivot * small, size - (_book.size - pivot) * small)
-	_book.position = from - _book.pivot_offset
-	_book.scale = Vector2.ONE * small
-	var tween: Tween = UiMotion.hold(self, RISE_META, create_tween().set_parallel(true))
-	tween.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tween.tween_property(_book, "position", home, _desk.rise_time)
-	tween.tween_property(_book, "scale", Vector2.ONE, _desk.rise_time)
 
 
 ## Two pages of paper with their shadow on the desk and the spine's shade between them.

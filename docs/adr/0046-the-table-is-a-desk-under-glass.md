@@ -37,6 +37,26 @@ The five changes:
 
 **When it does not fit.** The prompt's slip grows up into the glass, never down. The booklet gains pages. Nothing is set smaller than Standard to make room for a thing.
 
+## Amendment, 2026-12-05: the things move
+
+The owner asked for real motion: a swap between two pictures is not enough. The pictures stay for hover and focus, and each thing now also moves as itself when it is used. No motion blocks its command or the next press: the command is sent first, and a press during a motion sends again where the game allows it and starts the motion over. Nothing idles; nothing moves until it is touched or used. Under reduced motion each control shows its end at once and no toy moves.
+
+| Thing | Motion | Time |
+| --- | --- | --- |
+| Stamp (Play, Call or Grab, Play on) | Lifted, comes down, squashes on the pad with a 2 px jolt and throws red ink flecks, settles | 0.22 s |
+| Mug (Pass, also while bidding) | Lifted, tipped, set down with a settle | 0.35 s |
+| Spectacles (Hint) | Unfold and lift toward the hand, and stay open while the hint's cards are the selection | 0.2 s each way |
+| Booklet (Rules) | The cover lifts and the spread grows out of the booklet's place; closing runs it back and the cover drops shut | 0.2 s each way |
+| Tile (Sort) | Turns about its long axis, its height closing to nothing and opening on the other face, with a hop | 0.18 s |
+| Seed dish (Sit out) | Pulled toward the player while the player sits the trick out, pushed back when the turn returns | 0.2 s each way |
+| Keys (Menu) | Two damped swings on their hook | 0.5 s |
+
+The loose things that are not controls answer a click or a tap with a small motion and do nothing else: the paperweight rocks, the ledger's pencil is tapped, the grain sack is squeezed and a few grains fall and lie by it (none once Famine is in its top band), the suggestion box rattles (harder once Denunciation is in its top band), the calendar's leaf lifts and falls back, and the coupon booklet's cover riffles. Each is under 0.5 s, ends exactly where it began and never loops. A toy takes no focus, shows no glow and sends no command, and a card or control over it is hit first. So that nothing unseen covers a toy, a villager's scrap takes a click only while its line is still typing out (a click there finishes it), and the ledger's lines take none but the Commons heading's.
+
+A motion is a pose as a function of its clock (`ThingMotion.pose(kind, t)`, a `ThingPose`: moved, turned and squashed about a pivot, the face shown, the flecks' flight), played by a `ThingMover` that a test or a walk can hold at any point. A control draws its thing under the pose (`PropButton.play` and `hold`); a toy (`DeskToy`) turns and squashes its own node, which a container leaves alone. The booklet's spread is `BookletRise`. No new sounds come with the motions.
+
+The stamp's mark on the ledger was left out: the ledger lays its plays as words, and a mark would need its own place on the page.
+
 ## Options not taken
 
 - **The Rules booklet on the rack beside the keys.** The brief allowed it if the controls could not hold six things at the largest text; they can, two columns of three under the ledger, so it stays with the others.

@@ -7,7 +7,9 @@ extends Button
 ## it is pressed, and a thing that is set down (a stamp, a mug) comes back to rest on the
 ## press. While the hand is on it or it has the focus, a soft gold glow
 ## stands behind the thing and its label, in their own shapes (RoomGlow). Off, the label
-## is a spent one. Under reduced motion the state changes at once.
+## is a spent one. Used, a thing on the desk plays its own motion (mover, ThingMotion)
+## beside the command, which never waits on it. Under reduced motion the state changes at
+## once and nothing moves.
 
 ## How the thing changes: when the hand comes to it, or when it is pressed.
 enum Opens { ON_HOVER, ON_PRESS }
@@ -16,14 +18,17 @@ enum Opens { ON_HOVER, ON_PRESS }
 const WORDS_SIZE: int = CommonsTheme.STYLE.button_size
 ## Where the button keeps the tween that opens its thing.
 const OPEN_META: StringName = &"prop_button_open"
-## Where the button keeps the tween that turns its thing to another face.
-const TURN_META: StringName = &"prop_button_turn"
+## How many flecks of ink a stamp throws, and how far, in pixels.
+const FLECKS: int = 5
+const FLECK_REACH: float = 18.0
 
 ## How long the thing takes to change, in seconds.
 var open_time: float = RoomKit.ROOM.open_time
 ## True for a thing that comes back to rest while it is pressed, as a stamp comes down on
 ## its pad and a mug is set down.
 var sets_down: bool = false
+## Plays the thing's motion when it is used.
+var mover: ThingMover = null
 
 var _rest: Texture2D = null
 var _opened: Texture2D = null
@@ -32,8 +37,10 @@ var _cubby: RoomBox = null
 var _label: RoomBox = RoomBox.new(RoomParts.LABEL, RoomShadow.Kind.NONE)
 var _label_off: RoomBox = RoomBox.new(RoomParts.LABEL_SPENT, RoomShadow.Kind.NONE)
 var _under: bool = false
-## How far round the thing is turned as it shows another face, from 1 (flat) to 0 (on edge).
-var _turn: float = 1.0
+## The face shown before the last change of face, while a turn still shows it.
+var _before: Texture2D = null
+## Where the thing is in its motion.
+var _pose: ThingPose = ThingPose.new()
 var _hovered: bool = false
 var _held: bool = false
 ## Whether the label last drawn was the spent one.
@@ -87,6 +94,7 @@ func _init(
 		add_child(layer)
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_glow = RoomGlow.behind(self, _draw_shape, 1)
+	mover = ThingMover.new(self, _take_pose)
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
 	focus_entered.connect(_show_state)
@@ -159,18 +167,30 @@ func words_clear() -> float:
 	return (plate.size.x - wide) / 2.0
 
 
-## Shows another face at rest, as a tile turned over or a dish eaten from: turned through
-## its edge over open_time, at once under reduced motion.
+## Shows another face at rest, as a tile turned over or a dish eaten from. The motion
+## that goes with it shows the change; the face before stays for a turn to show.
 func face(part_name: String) -> void:
 	var shown: Texture2D = RoomKit.art(part_name)
 	if shown == _rest:
 		return
+	_before = _rest
 	_rest = shown
-	if UiMotion.reduced() or not is_inside_tree():
-		_set_turn(1.0)
-		return
-	var tween: Tween = UiMotion.hold(self, TURN_META, create_tween())
-	tween.tween_method(_set_turn, 0.0, 1.0, open_time)
+	_behind.queue_redraw()
+
+
+## Plays the thing's motion once, as it is used.
+func play(kind: ThingMotion.Kind) -> void:
+	mover.play(kind)
+
+
+## Holds the thing in its motion's end while on, as spectacles stay open, and lets go.
+func hold(kind: ThingMotion.Kind, on: bool) -> void:
+	mover.hold(kind, on)
+
+
+## Where the thing is in its motion, for tests.
+func pose() -> ThingPose:
+	return _pose
 
 
 func _take_margins() -> void:
@@ -253,10 +273,12 @@ func _show_state() -> void:
 	tween.tween_method(_set_open, _open, to, open_time)
 
 
-func _set_turn(share: float) -> void:
-	_turn = share
+func _take_pose(made: ThingPose) -> void:
+	var turned: bool = made.face != _pose.face
+	_pose = made
 	_behind.queue_redraw()
-	_glow.queue_redraw()
+	if turned:
+		_glow.queue_redraw()
 
 
 func _set_open(share: float) -> void:
@@ -277,7 +299,11 @@ func _draw_behind() -> void:
 	if _rest != null:
 		var box: Rect2 = _thing_box()
 		RoomShadow.draw(to, box, RoomShadow.Kind.STANDS)
-		_shown().draw_rect(to, box, false)
+		RenderingServer.canvas_item_add_set_transform(to, _pose.transform_in(box))
+		_posed().draw_rect(to, box, false)
+		RenderingServer.canvas_item_add_set_transform(to, Transform2D.IDENTITY)
+		if _pose.flecks >= 0.0:
+			_draw_flecks(to, box, _pose.flecks)
 
 
 ## The thing and its label in their own shapes, moved by offset, for the glow.
@@ -286,7 +312,7 @@ func _draw_shape(to: RID, offset: Vector2, strength: Color) -> void:
 	_label.draw_shape(to, Rect2(plate.position + offset, plate.size), strength)
 	if _rest != null:
 		var box: Rect2 = _thing_box()
-		_shown().draw_rect(to, Rect2(box.position + offset, box.size), false, strength)
+		_posed().draw_rect(to, Rect2(box.position + offset, box.size), false, strength)
 
 
 ## The thing as it is drawn now: shut in the first half of its way open and opened in the
@@ -295,16 +321,39 @@ func _shown() -> Texture2D:
 	return _opened if _open > 0.5 else _rest
 
 
+## The face the pose asks for.
+func _posed() -> Texture2D:
+	match _pose.face:
+		ThingPose.Face.REST:
+			return _rest
+		ThingPose.Face.OPEN:
+			return _opened
+		ThingPose.Face.BEFORE:
+			return _before if _before != null else _rest
+	return _shown()
+
+
+## Red ink jumping from the pad's edge as the stamp strikes, flown out by share.
+func _draw_flecks(to: RID, box: Rect2, share: float) -> void:
+	var ink: Color = ScreenKit.SEAL
+	ink.a = 1.0 - share
+	var foot: Vector2 = box.position + Vector2(box.size.x / 2.0, box.size.y * 0.85)
+	for index: int in FLECKS:
+		var lean: float = lerpf(-2.6, -0.5, float(index) / float(FLECKS - 1))
+		var reach: float = FLECK_REACH * (0.6 + 0.1 * float(index % 3))
+		var out: Vector2 = Vector2(cos(lean), sin(lean)) * reach * share
+		out.y += 30.0 * share * share
+		var spread: float = box.size.x * 0.45 * signf(cos(lean))
+		RenderingServer.canvas_item_add_circle(to, foot + Vector2(spread, 0.0) + out, 2.0, ink)
+
+
 ## Where the thing stands, its foot's left end on the cubbyhole's floor or the shelf,
 ## giving a little as it changes.
 func _thing_box() -> Rect2:
 	var boards: Vector4 = RoomKit.ROOM.cubby_inset if _cubby != null else Vector4.ZERO
 	var foot: Vector2 = Vector2(boards.x, size.y - boards.w)
 	var give: float = 1.0 - RoomKit.ROOM.give * sin(_open * PI)
-	var extent: Vector2 = _shown().get_size() * _thing_scale() * Vector2(2.0 - give, give)
+	var extent: Vector2 = _posed().get_size() * _thing_scale() * Vector2(2.0 - give, give)
 	if _under:
-		var wide: float = extent.x * absf(cos((1.0 - _turn) * PI))
-		return Rect2(
-			Vector2((size.x - wide) / 2.0, _thing_tall - extent.y), Vector2(wide, extent.y)
-		)
+		return Rect2(Vector2((size.x - extent.x) / 2.0, _thing_tall - extent.y), extent)
 	return Rect2(foot - Vector2(0.0, extent.y), extent)

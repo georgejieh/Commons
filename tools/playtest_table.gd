@@ -11,6 +11,7 @@ const BOWL_STAGES: Array[int] = [0, 3, 6, 9]
 const AWAIT_BID: int = 1
 
 const Title := preload("res://tools/playtest_title.gd")
+const Motion := preload("res://tools/playtest_motion.gd")
 
 ## True once the hint's tick has been photographed on a hand with a play to make.
 var hint_shot: bool = false
@@ -38,7 +39,7 @@ func tour(table: Node) -> void:
 	await _frames(30)
 	await _shot("tour_rules")
 	await _mouse_click(Vector2(60, 1040))
-	await _frames(10)
+	await _frames(30)
 	var hud: Object = member(table, "hud")
 	await _press(hud.get("menu"))
 	await _frames(30)
@@ -90,11 +91,13 @@ func _desk_frames(table: Node) -> void:
 		await _frames(6)
 		await _shot("rules_spread_%d" % (part + 1))
 	await _mouse_click(Vector2(60, 1040))
-	await _frames(10)
+	# The spread runs back into the booklet before it goes.
+	await _frames(30)
 	if bool(sheet.get("visible")):
 		_fail("THE RULES BOOKLET DID NOT CLOSE")
 	await _sitting_out_frame(actions)
 	await _placard_frame(table)
+	await Motion.new().frames(table)
 
 
 ## The dish of husks, as while the player sits a trick out, staged and put back.
