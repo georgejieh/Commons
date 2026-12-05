@@ -20,7 +20,9 @@ var _title: Title = Title.new()
 
 ## Presses every table control once and photographs the result.
 func tour(table: Node) -> void:
+	await _shot("table_desk")
 	await _moment_frames(table)
+	await _desk_frames(table)
 	var actions: Object = table.get("actions")
 	for mode: int in 3:
 		await _press(actions.get("sort"))
@@ -61,6 +63,65 @@ func tour(table: Node) -> void:
 	await _frames(10)
 	await _press_text_in(pause, tr("pause.resume"))
 	await _frames(20)
+
+
+## The desk's own frames (ADR 0046): the stamp, the mug and the booklet each with the
+## focus on it, the booklet open at each of its three parts, the dish of husks and the
+## landlord's placard. Each staged look is put back after.
+func _desk_frames(table: Node) -> void:
+	var actions: Object = table.get("actions")
+	# The hint's cards chosen, so the stamp is on when the focus comes to it.
+	await _press(actions.get("hint"))
+	await _frames(10)
+	for named: String in ["play", "pass_turn", "rules"]:
+		var thing: Control = actions.get(named)
+		thing.grab_focus()
+		await _frames(10)
+		await _shot("table_focus_%s" % named.trim_suffix("_turn"))
+		thing.release_focus()
+	app.get("hand").call("clear")
+	await _frames(4)
+	var sheet: Object = member(table, "cheat_sheet")
+	await _press(actions.get("rules"))
+	await _frames(30)
+	for part: int in 3:
+		sheet.call("show_part", part)
+		await _frames(6)
+		await _shot("rules_spread_%d" % (part + 1))
+	await _mouse_click(Vector2(60, 1040))
+	await _frames(10)
+	if bool(sheet.get("visible")):
+		_fail("THE RULES BOOKLET DID NOT CLOSE")
+	await _sitting_out_frame(actions)
+	await _placard_frame(table)
+
+
+## The dish of husks, as while the player sits a trick out, staged and put back.
+func _sitting_out_frame(actions: Object) -> void:
+	var dish: Control = actions.get("sit_out")
+	var shown: bool = dish.visible
+	actions.call("show_sit_out", true)
+	actions.call("show_sitting_out", true)
+	await _frames(10)
+	await _shot("table_sitting_out")
+	actions.call("show_sitting_out", false)
+	actions.call("show_sit_out", shown)
+	await _frames(4)
+
+
+## The landlord's placard on the right villager's card: theirs if they hold the seat, else
+## hung there for the frame and the cards set back as the run has them.
+func _placard_frame(table: Node) -> void:
+	var controller: Object = _controller()
+	var landlord: int = int(view(controller, "run").call("landlord_seat"))
+	var seats: Dictionary = member(table, "seats")
+	if landlord != Seats.RIGHT:
+		seats[Seats.RIGHT].call("set_role", true, false)
+	await _frames(20)
+	await _shot("table_landlord_placard")
+	if landlord != Seats.RIGHT:
+		member(table, "seat_row").call("refresh", controller, member(table, "moments"))
+		await _frames(4)
 
 
 ## The real Hint button on an empty pile, so its pencilled ticks show (ADR 0035); the

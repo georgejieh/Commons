@@ -18,6 +18,8 @@ const Wild := preload("res://tools/playtest_wild.gd")
 const Deal := preload("res://tools/playtest_deal.gd")
 const Swap := preload("res://tools/playtest_swap.gd")
 const SHOT_EVERY: int = 5
+## The player's turn in a round at which the ledger's page is photographed full.
+const LEDGER_FULL_AT: int = 6
 const STEP_FRAMES: int = 4
 ## Steps the walk may stand on one page other than the table before it is stuck.
 const STUCK_STEPS: int = 40
@@ -43,6 +45,7 @@ var _stood_on: String = ""
 var _stood_steps: int = 0
 var _driver: Object
 var _toured: bool = false
+var _ledger_shot: bool = false
 var _resumed: bool = false
 var _campaign_used: bool = false
 var _opening_shot: bool = false
@@ -183,6 +186,8 @@ func _bid(table: Node) -> void:
 	if not _opening_granted:
 		_grant_opening()
 	await _shot("round%d_bid" % _rounds_seen)
+	if _rounds_seen == 1:
+		await _shot("table_bid")
 	if _rounds_seen == 3 and not _resumed:
 		_resumed = true
 		await _table.leave_and_continue(table)
@@ -206,6 +211,10 @@ func _play_turn(table: Node) -> void:
 	_turns_in_round += 1
 	if _turns_in_round == 1 or _turns_in_round % SHOT_EVERY == 0:
 		await _shot("round%d_turn%d" % [_rounds_seen, _turns_in_round])
+	if _turns_in_round == LEDGER_FULL_AT and not _ledger_shot:
+		# Far enough into a round that the ledger's page holds all the plays it shows.
+		_ledger_shot = true
+		await _shot("table_ledger_full")
 	var where: String = "round %d turn %d" % [_rounds_seen, _turns_in_round]
 	_table.check_fan(table, where)
 	if _rounds_seen >= 2 and not _marks_table_shot:

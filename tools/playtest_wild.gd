@@ -215,6 +215,9 @@ func _rules_frame() -> void:
 	await _frames(10)
 	if str(sheet.call("wild_text")).is_empty():
 		_fail("NO WILD SECTION ON THE RULES SHEET")
+	# The wild ranks are with what is in play, the booklet's third part.
+	sheet.call("show_part", 2)
+	await _frames(6)
 	await _shot("wild_rules_sheet")
 	sheet.set("visible", false)
 	await _frames(4)
