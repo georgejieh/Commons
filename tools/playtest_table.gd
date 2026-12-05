@@ -79,7 +79,8 @@ func _desk_frames(table: Node) -> void:
 		await _frames(10)
 		await _shot("table_focus_%s" % named.trim_suffix("_turn"))
 		thing.release_focus()
-	app.get("hand").call("clear")
+	var hand: Object = app.get("hand")
+	hand.call("clear")
 	await _frames(4)
 	var sheet: Object = member(table, "cheat_sheet")
 	await _press(actions.get("rules"))
@@ -116,11 +117,13 @@ func _placard_frame(table: Node) -> void:
 	var landlord: int = int(view(controller, "run").call("landlord_seat"))
 	var seats: Dictionary = member(table, "seats")
 	if landlord != Seats.RIGHT:
-		seats[Seats.RIGHT].call("set_role", true, false)
+		var seat: Object = seats[Seats.RIGHT]
+		seat.call("set_role", true, false)
 	await _frames(20)
 	await _shot("table_landlord_placard")
 	if landlord != Seats.RIGHT:
-		member(table, "seat_row").call("refresh", controller, member(table, "moments"))
+		var row: Object = member(table, "seat_row")
+		row.call("refresh", controller, member(table, "moments"))
 		await _frames(4)
 
 
