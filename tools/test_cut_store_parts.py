@@ -146,7 +146,7 @@ def test_a_box_of_nothing_but_the_key_is_refused() -> None:
         cutter.cut([sheet], {"box": [0, 0, 40, 40], "scale": 1.0})
 
 
-@pytest.mark.parametrize("data_file", ["store_parts.json", "title_parts.json"])
+@pytest.mark.parametrize("data_file", ["store_parts.json", "title_parts.json", "table_parts.json"])
 def test_every_committed_part_is_declared_and_has_no_fringe(data_file: str) -> None:
     data = json.loads((cutter.DATA_PATH.parent / data_file).read_text(encoding="utf-8"))
     prefix = data.get("prefix", cutter.PREFIX)
