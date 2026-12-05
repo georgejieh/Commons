@@ -1,0 +1,98 @@
+extends WalkBase
+## The desk's motions as frames held at fixed points of their clocks (ADR 0046's amendment
+## of 2026-12-05), since the lead reads motion from held frames: each control's motion,
+## then each toy at its furthest point. Every thing is put back at rest after.
+## Development only; tools/ never ships.
+
+## Each control's motion, by the frames' name: the control, the motion and the points of
+## its clock held.
+const CONTROLS: Array[Array] = [
+	["stamp", "play", ThingMotion.Kind.STAMP, [0.0, 0.36, 0.6]],
+	["mug", "pass_turn", ThingMotion.Kind.MUG, [0.15, 0.5, 0.95]],
+	["glasses", "hint", ThingMotion.Kind.SPECTACLES, [0.0, 1.0]],
+	["tile", "sort", ThingMotion.Kind.TILE, [0.25, 0.5, 0.75]],
+]
+## Where each toy's motion reaches furthest, as a share of its clock.
+const FURTHEST: Dictionary[ThingMotion.Kind, float] = {
+	ThingMotion.Kind.ROCK: 0.125,
+	ThingMotion.Kind.TAP: 0.25,
+	ThingMotion.Kind.SQUEEZE: 0.5,
+	ThingMotion.Kind.RATTLE: 0.083,
+	ThingMotion.Kind.LEAF: 0.5,
+	ThingMotion.Kind.RIFFLE: 0.083,
+}
+
+
+## Every motion's frames, the controls' and then the toys'.
+func frames(table: Node) -> void:
+	var actions: Object = table.get("actions")
+	for row: Array in CONTROLS:
+		var thing: Object = actions.get(row[1])
+		var points: Array = row[3]
+		for index: int in points.size():
+			await _hold(thing, row[2], float(points[index]), "table_%s_%d" % [row[0], index])
+		await _hold(thing, row[2], 0.0 if ThingMotion.is_held(row[2]) else 1.0, "")
+	await _booklet_frames(table, actions.get("rules"))
+	var hud: Object = member(table, "hud")
+	var menu: Object = hud.get("menu")
+	await _hold(menu, ThingMotion.Kind.KEYS, 0.125, "table_keys_0")
+	await _hold(menu, ThingMotion.Kind.KEYS, 0.375, "table_keys_1")
+	await _hold(menu, ThingMotion.Kind.KEYS, 1.0, "")
+	await _toy_frames(table)
+
+
+## Holds thing's motion at share t of its clock and photographs it as named, if named.
+func _hold(thing: Object, kind: ThingMotion.Kind, t: float, named: String) -> void:
+	var mover: ThingMover = thing.get("mover")
+	mover.at(kind, t)
+	await _frames(3)
+	if not named.is_empty():
+		await _shot(named)
+
+
+## The booklet's cover lifting as the spread grows out of it: shut, half out, open.
+func _booklet_frames(table: Node, rules: Object) -> void:
+	var sheet: Object = member(table, "cheat_sheet")
+	var rise: BookletRise = sheet.get("rise")
+	var mover: ThingMover = rules.get("mover")
+	await _hold(rules, ThingMotion.Kind.BOOKLET, 0.0, "table_booklet_0")
+	sheet.call("toggle", _controller())
+	for share: float in [0.5, 1.0]:
+		rise.stop()
+		var at: Vector2 = (rules as Control).get_global_rect().get_center()
+		rise.start_at(at - (sheet as Control).global_position)
+		rise.at(share)
+		mover.at(ThingMotion.Kind.BOOKLET, share)
+		await _frames(3)
+		await _shot("table_booklet_%d" % (1 if share < 1.0 else 2))
+	sheet.set("visible", false)
+	await _frames(3)
+	mover.at(ThingMotion.Kind.BOOKLET, 0.0)
+
+
+## Each toy at its furthest point, then back at rest.
+func _toy_frames(table: Node) -> void:
+	var toys: Array[DeskToy] = []
+	var named: Array[String] = []
+	var hud: Object = member(table, "hud")
+	var desk: Object = member(table, "desk")
+	var campaigns: Object = member(table, "campaigns")
+	var tray: Object = campaigns.get("tray")
+	var rack: Dictionary = hud.get("toys")
+	for key: String in rack:
+		toys.append(rack[key])
+		named.append(key)
+	for toy: DeskToy in desk.get("toys"):
+		toys.append(toy)
+		named.append("pencil")
+	var weight: DeskToy = campaigns.get("paperweight")
+	if weight != null and bool(tray.get("visible")):
+		toys.append(weight)
+		named.append("paperweight")
+	for index: int in toys.size():
+		var toy: DeskToy = toys[index]
+		toy.at(FURTHEST[toy.kind])
+		await _frames(3)
+		await _shot("table_toy_%s" % named[index])
+		toy.at(1.0)
+	await _frames(3)
