@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## The desk's controls say what they do (ADR 0046): the Sort tile's face is the sort in
 ## force, through presses and a table built again; a control with the focus glows even
-## when its command is refused; a refused command's words still read on their label.
+## when its command is refused; a refused command's words still read on their label; the
+## prompt's slip keeps even room round its words.
 
 ## The label's paper as it renders under the lamp at stage 0 (cloud frame
 ## 48_table_focus_play, playtest/table-2).
@@ -110,3 +111,35 @@ static func _contrast(one: Color, other: Color) -> float:
 	var darker: float = minf(first, second)
 	return (lighter + 0.05) / (darker + 0.05)
 
+
+func test_the_prompts_slip_keeps_even_room_round_its_words() -> void:
+	var lines: Array[String] = [
+		"Pass.",
+		"Wang holds the landlord seat.",
+		"Wang holds the landlord seat. Grabbing it adds 3 Resentment.",
+	]
+	for level: int in [0, TextSize.count() - 1]:
+		Settings.set_value(TextSize.SETTING, level)
+		var table: TableScreen = await _table()
+		var actions: ActionBar = table.actions
+		for line: String in lines:
+			actions.say(line)
+			await await_idle_frame()
+			var where: String = "size %d, %s" % [level, line]
+			var slip: Rect2 = actions.slip_rect()
+			var reading: Label = actions.reading
+			var box: Rect2 = reading.get_global_rect()
+			var font: Font = reading.get_theme_font("font")
+			var px: int = reading.get_theme_font_size("font_size")
+			var edge: Vector4 = TableDesk.DESK.prompt_edge
+			var caps: float = box.position.y + WordBox.cap_drop(font, px) - slip.position.y
+			assert_float(caps - edge.y).override_failure_message(where).is_equal_approx(12.0, 1.0)
+			var count: int = reading.get_line_count()
+			var spacing: float = reading.get_theme_constant("line_spacing")
+			var words: float = count * font.get_height(px) + (count - 1) * spacing
+			var baseline: float = box.position.y + words - font.get_descent(px)
+			var under: float = slip.end.y - edge.w - baseline
+			assert_float(under).override_failure_message(where).is_equal_approx(12.0, 1.0)
+			assert_float(box.position.x - slip.position.x - edge.x).is_equal_approx(14.0, 0.5)
+			assert_float(slip.end.x - edge.z - box.end.x).is_equal_approx(14.0, 0.5)
+			assert_bool(count >= 1 and count <= 3).override_failure_message(where).is_true()

@@ -48,9 +48,7 @@ var decline: PropButton = ActionBar._thing(RoomParts.MUG, RoomParts.MUG_TIPPED)
 var play_on: PropButton = ActionBar._thing(RoomParts.STAMP, RoomParts.STAMP_LIFTED)
 
 var _desk: DeskTop = TableDesk.DESK
-var _slip: PanelContainer = RoomKit.panel(
-	RoomParts.STRIP, RoomShadow.Kind.STANDS, RoomKit.ROOM.label_inset
-)
+var _slip: PanelContainer = RoomKit.panel(RoomParts.STRIP, RoomShadow.Kind.STANDS, Vector4.ZERO)
 var _things: GridContainer = GridContainer.new()
 ## Each place among the things, holding the controls that take it in turn.
 var _slots: Array[MarginContainer] = []
@@ -74,8 +72,8 @@ func _ready() -> void:
 	reading.add_theme_font_size_override("font_size", TextSize.px(PROMPT_SIZE))
 	reading.add_theme_color_override("font_color", ScreenKit.INK)
 	reading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	reading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_slip.add_child(reading)
+	_set_slip_margins(TextSize.least(PROMPT_SIZE))
 	add_child(_slip)
 	_things.columns = 2
 	_things.add_theme_constant_override("h_separation", roundi(_desk.thing_gap.x))
@@ -217,6 +215,19 @@ func _stand_things() -> void:
 	_things.position.y = size.y - _things.get_combined_minimum_size().y
 
 
+## The slip's margins round its words at font_size: prompt_gap.x inside its paper at each
+## side, the first line's capitals and the last baseline prompt_gap.y inside it.
+func _set_slip_margins(font_size: int) -> void:
+	var paper: StyleBox = _slip.get_theme_stylebox("panel")
+	var font: Font = reading.get_theme_font("font")
+	var edge: Vector4 = _desk.prompt_edge
+	var gap: Vector2 = _desk.prompt_gap
+	paper.content_margin_left = edge.x + gap.x
+	paper.content_margin_right = edge.z + gap.x
+	paper.content_margin_top = edge.y + gap.y - WordBox.cap_drop(font, font_size)
+	paper.content_margin_bottom = edge.w + gap.y - font.get_descent(font_size)
+
+
 ## The slip at the place's foot and left edge, as tall as its prompt.
 func _place_slip() -> void:
 	_slip.reset_size()
@@ -282,6 +293,7 @@ func _fit_prompt() -> void:
 		return _prompt_height(text, tried) <= _prompt_room
 	var font_size: int = TextSize.fit(PROMPT_SIZE, PROMPT_SIZE, fits)
 	reading.add_theme_font_size_override("font_size", font_size)
+	_set_slip_margins(font_size)
 	if is_inside_tree():
 		_place_slip()
 

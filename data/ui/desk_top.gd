@@ -252,6 +252,11 @@ extends Resource
 @export var actions: Rect2 = Rect2(1236.0, 640.0, 668.0, 416.0)
 ## How wide the prompt's slip is, from the place's left edge.
 @export var prompt_width: float = 300.0
+## The slip's painted border as drawn, before its flat paper begins: left, top, right, foot.
+@export var prompt_edge: Vector4 = Vector4(4.0, 1.0, 4.0, 3.0)
+## From the slip's paper to its words: at each side (x), and to the first line's capitals
+## and from the last line's baseline (y).
+@export var prompt_gap: Vector2 = Vector2(14.0, 12.0)
 ## Where the things start across, from the place's left edge.
 @export var things_from: float = 320.0
 ## Between the things, across (x) and down (y).
