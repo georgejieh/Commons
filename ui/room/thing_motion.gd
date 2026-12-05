@@ -53,6 +53,8 @@ const STAMP_TILT: float = 0.24
 const STAMP_JOLT: float = 4.0
 ## How high the mug is lifted as it tips, in pixels.
 const MUG_LIFT: float = 20.0
+## The share of its height the tile still shows on edge, its thickness: 10 px of 60.
+const TILE_EDGE: float = 0.17
 
 
 ## The pose at share t of the motion's clock. strength scales a toy's answer, as a box
@@ -131,7 +133,8 @@ static func _mug(t: float) -> ThingPose:
 static func _tile(t: float) -> ThingPose:
 	var made: ThingPose = ThingPose.new()
 	made.pivot = Vector2(0.5, 0.5)
-	made.squash.y = absf(cos(t * PI))
+	# On edge it still shows its thickness.
+	made.squash.y = maxf(absf(cos(t * PI)), TILE_EDGE)
 	made.offset.y = -8.0 * sin(t * PI)
 	if t < 0.5:
 		made.face = ThingPose.Face.BEFORE

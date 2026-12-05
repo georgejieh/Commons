@@ -108,20 +108,30 @@ func _desk_frames(table: Node) -> void:
 	await Motion.new().frames(table)
 
 
-## Chooses a lone card that can be played when the hint left Play off, as when it says to
-## pass. Says so when no card can be played, so the frame named for Play is known to show
-## a refused one.
+## Chooses a legal play, asked of the rules, when the hint left Play off, as when it says
+## to pass, so the stamp is on when the focus comes to it. MISS when the rules offer a play
+## and Play stays refused on it; a note when there is truly none.
 func _choose_a_play(actions: Object) -> void:
 	var play: BaseButton = actions.get("play")
+	if not play.disabled:
+		return
+	var table: Object = view(_controller(), "table")
 	var hand: Object = app.get("hand")
-	for card: Object in hand.call("cards"):
-		if not play.disabled:
-			return
-		var ids: Array[int] = [int(card.call("id"))]
+	var offered: bool = false
+	for move: Object in invoke(table, "legal_moves"):
+		var ids: Array[int] = []
+		ids.assign(invoke(table, "card_ids_for", [move]))
+		if ids.is_empty():
+			continue
+		offered = true
 		hand.call("select_only", ids)
 		await _frames(2)
-	if play.disabled:
-		print("NOTE no card can be played; the Play frame shows it refused")
+		if not play.disabled:
+			return
+	if offered:
+		_fail("PLAY REFUSED ON EVERY LEGAL PLAY THE RULES OFFER")
+	else:
+		print("NOTE no legal play; the Play frame shows it refused")
 
 
 ## The dish of husks, as while the player sits a trick out, staged and put back.

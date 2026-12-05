@@ -34,7 +34,8 @@ var stand_tall: float = 0.0:
 		_take_margins()
 		_behind.queue_redraw()
 ## Inks the thing's face as it is drawn, moved with it: inks.call(to: RID, box: Rect2,
-## face: Texture2D), as a tile's faces carry their letters and pips. Empty for none.
+## face: Texture2D, before: bool), before true while the face shown is the one it had
+## before its last change, as a tile's faces carry their letters and pips. Empty for none.
 var inks: Callable = Callable()
 ## On the desk, the gap between the thing's foot and its label.
 var foot_gap: float = RoomKit.ROOM.label_gap
@@ -191,10 +192,11 @@ func words_clear() -> float:
 
 
 ## Shows another face at rest, as a tile turned over or a dish eaten from. The motion
-## that goes with it shows the change; the face before stays for a turn to show.
-func face(part_name: String) -> void:
+## that goes with it shows the change; the face before stays for a turn to show. turned
+## counts a turn to the same picture too, as a tile whose two inked sides share one.
+func face(part_name: String, turned: bool = false) -> void:
 	var shown: Texture2D = RoomKit.art(part_name)
-	if shown == _rest:
+	if shown == _rest and not turned:
 		return
 	_before = _rest
 	_rest = shown
@@ -209,6 +211,11 @@ func play(kind: ThingMotion.Kind) -> void:
 ## Holds the thing in its motion's end while on, as spectacles stay open, and lets go.
 func hold(kind: ThingMotion.Kind, on: bool) -> void:
 	mover.hold(kind, on)
+
+
+## The face the thing rests with, for tests.
+func rest_face() -> Texture2D:
+	return _rest
 
 
 ## Where the thing is in its motion, for tests.
@@ -337,7 +344,7 @@ func _draw_behind() -> void:
 		RenderingServer.canvas_item_add_set_transform(to, _pose.transform_in(box))
 		_posed().draw_rect(to, box, false)
 		if inks.is_valid():
-			inks.call(to, box, _posed())
+			inks.call(to, box, _posed(), _pose.face == ThingPose.Face.BEFORE)
 		RenderingServer.canvas_item_add_set_transform(to, Transform2D.IDENTITY)
 		if _pose.flecks >= 0.0:
 			ThingPose.draw_flecks(to, box, _pose.flecks)

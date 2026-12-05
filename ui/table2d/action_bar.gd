@@ -19,8 +19,9 @@ extends Control
 
 ## The labels' type at Standard, one size for every label.
 const WORDS_SIZE: int = 22
-## How much of the ink a refused command's words keep.
-const REFUSED_INK: float = 0.45
+## How much of the ink a refused command's words keep: at least 4.5:1 on the label's paper,
+## about half a ready word's contrast.
+const REFUSED_INK: float = 0.72
 ## The prompt's type at Standard.
 const PROMPT_SIZE: int = 24
 
@@ -60,8 +61,8 @@ var _held: Rect2 = Rect2()
 ## The prompt's box: how tall the tallest prompt stands at its Standard type. Every prompt
 ## fits until size_prompt() measures it.
 var _prompt_room: float = INF
-## How many times the tile has been turned, so it shows its other face each press.
-var _turns: int = 0
+## The sort the tile shows.
+var _sort_shown: HandView.Sort = HandView.Sort.RANK
 
 
 static func _thing(rest: String, opened: String) -> PropButton:
@@ -109,13 +110,12 @@ func _ready() -> void:
 		button.glow().lit_by = _lit.bind(button)
 		button.focus_entered.connect(_relight)
 		button.focus_exited.connect(_relight)
-	sort.inks = TileInk.draw
+	show_sort(HandView.Sort.RANK, false)
 	for button: PropButton in [play, pass_turn, sort, call_landlord, decline]:
 		# The command goes on the press, and the thing answers it at once.
 		button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		button.sets_down = true
 		button.open_time = _desk.press_time
-	sort.pressed.connect(_turn_tile)
 	# Each thing plays its own motion beside the command (ADR 0046's amendment).
 	for button: PropButton in [play, call_landlord, play_on]:
 		button.pressed.connect(button.play.bind(ThingMotion.Kind.STAMP))
@@ -148,13 +148,14 @@ func _all() -> Array[PropButton]:
 	return made
 
 
-## A control glows while it holds the focus, or while the hand is on it and no other
-## control here holds the focus; never while it is refused.
+## A control glows while it holds the focus, refused or not, so the keys and the pad
+## always show where they are; or while the hand is on it, it is not refused and no other
+## control here holds the focus.
 func _lit(button: PropButton) -> bool:
-	if button.disabled:
-		return false
 	if button.has_focus():
 		return true
+	if button.disabled:
+		return false
 	var holder: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	return button.is_touched() and not (holder is PropButton and holder in _all())
 
@@ -313,11 +314,30 @@ func _label_width(button: PropButton, font_size: int) -> float:
 	return longest + inset.x + inset.z
 
 
-## The tile shows its other face at each press: plain, then red-banded.
-func _turn_tile() -> void:
-	_turns += 1
-	sort.face(RoomParts.TILE_TURNED if _turns % 2 == 1 else RoomParts.TILE)
-	sort.play(ThingMotion.Kind.TILE)
+## Shows the sort in force on the tile: its banded face with the suits by suit, its plain
+## face lettered by rank or by groups; turned, it turns over to it.
+func show_sort(mode: HandView.Sort, turned: bool) -> void:
+	var before: String = _tile_letters(_sort_shown)
+	_sort_shown = mode
+	sort.inks = TileInk.draw.bind(_tile_letters(mode), before)
+	var part: String = RoomParts.TILE_TURNED if mode == HandView.Sort.SUIT else RoomParts.TILE
+	sort.face(part, turned)
+	if turned:
+		sort.play(ThingMotion.Kind.TILE)
+
+
+## The letters on the tile's plain face for mode, or none where it shows its banded face.
+func tile_letters(mode: HandView.Sort) -> String:
+	return _tile_letters(mode)
+
+
+func _tile_letters(mode: HandView.Sort) -> String:
+	match mode:
+		HandView.Sort.RANK:
+			return tr("sort.tile.rank")
+		HandView.Sort.GROUPS:
+			return tr("sort.tile.groups")
+	return ""
 
 
 ## Swaps Call and Pass in for the turn's controls while on, and hides Play on either way.
