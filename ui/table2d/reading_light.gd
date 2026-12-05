@@ -10,8 +10,9 @@ extends Node
 const MOST: int = 16
 ## The pass's floor for the light on a reading paper, from 0 (black) to 1.
 const FLOOR: float = 0.6
-## The most grain and misregistration on a reading paper: a clean board's.
+## The most grain on a reading paper: a clean board's.
 const GRAIN: float = 0.035
+## The most misregistration on a reading paper, in pixels: a clean board's.
 const MISREGISTRATION: float = 1.2
 
 ## The papers, each a Control: a thing's label plate for a PropButton, else its own box.
