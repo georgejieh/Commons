@@ -44,10 +44,13 @@ func _init() -> void:
 
 ## Sizes the bar, its count and its seal, which overhangs the bar's right end.
 func setup(bar_size: Vector2, seal_width: float, font_size: int) -> void:
-	custom_minimum_size = bar_size
 	_text.add_theme_font_size_override("font_size", TextSize.px(font_size))
+	# The bar is at least as tall as its count, so a larger text size never leaves the
+	# count hanging off the paper the bar lies on.
+	var tall: float = maxf(bar_size.y, ceilf(_text.get_combined_minimum_size().y))
+	custom_minimum_size = Vector2(bar_size.x, tall)
 	seal.prepare(tr("table.quota_met"), ScreenKit.RED, seal_width)
-	seal.position = Vector2(bar_size.x - seal_width * 0.6, (bar_size.y - seal_width) / 2.0)
+	seal.position = Vector2(bar_size.x - seal_width * 0.6, (tall - seal_width) / 2.0)
 	show_value(_shown)
 
 
