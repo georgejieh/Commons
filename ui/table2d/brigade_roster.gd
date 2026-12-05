@@ -92,8 +92,9 @@ func name_count() -> int:
 
 
 func _set_type(px: int) -> void:
+	var type_px: int = maxi(px, TextSize.least(NAME_SIZE))
 	for label: Label in _names:
-		label.add_theme_font_size_override("font_size", px)
+		label.add_theme_font_size_override("font_size", type_px)
 
 
 func _name_label(text: String) -> Label:
