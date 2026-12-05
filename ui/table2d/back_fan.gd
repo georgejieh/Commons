@@ -1,9 +1,10 @@
 class_name BackFan
 extends Control
 ## A villager's cards left as a small fan of card backs on their registration card (ADR
-## 0046): one back for each card, as many as the room beside the count holds. The front
-## back is a picture of its own, which carries the dread's eye (BackEyes); the rest are
-## drawn behind it, turned a little further each. It never takes a click.
+## 0046): one back for each card, at most fan_most, as many as the room beside the count
+## holds, fan_step apart so each shows its own dark edge. The front back is a picture of
+## its own, which carries the dread's eye (BackEyes); the rest are drawn behind it, turned
+## a little further each. It never takes a click.
 
 ## The front back, which carries the dread's eye.
 var front: TextureRect = TextureRect.new()
@@ -24,9 +25,9 @@ func _init(back_size: Vector2) -> void:
 ## Shows cards backs, as many as room holds, the front one at the fan's right.
 func show_cards(cards: int, room: float) -> void:
 	var back: Vector2 = front.custom_minimum_size
-	var most: int = cards
+	var most: int = _desk.fan_most
 	if is_finite(room):
-		most = 1 + maxi(floori((room - back.x) / _desk.fan_step), 0)
+		most = mini(most, 1 + maxi(floori((room - back.x) / _desk.fan_step), 0))
 	_shown = clampi(cards, 1, most)
 	custom_minimum_size = Vector2(back.x + (_shown - 1) * _desk.fan_step, back.y)
 	front.position = Vector2((_shown - 1) * _desk.fan_step, 0.0)
@@ -49,5 +50,9 @@ func _draw() -> void:
 		)
 		var foot: Vector2 = Vector2(index * _desk.fan_step + back.x / 2.0, back.y)
 		draw_set_transform(foot, turn)
-		draw_texture_rect(front.texture, Rect2(Vector2(-back.x / 2.0, -back.y), back), false)
+		var face: Rect2 = Rect2(Vector2(-back.x / 2.0, -back.y), back)
+		draw_rect(face.grow(_desk.fan_edge), _desk.fan_edge_ink)
+		draw_texture_rect(front.texture, face, false)
 	draw_set_transform(Vector2.ZERO)
+	# The front back's edge, under its picture.
+	draw_rect(Rect2(front.position, back).grow(_desk.fan_edge), _desk.fan_edge_ink)

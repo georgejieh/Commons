@@ -5,7 +5,8 @@ extends Container
 ## what an information Cadre reveals across the card's width under them (ADR 0034, rule
 ## 9), and their last words on a torn scrap tucked under the card's foot. The cards left
 ## show as a small fan of backs as well as a figure; the front back carries the dread's
-## eye (BackEyes). The landlord's placard hangs from the clip over the portrait's foot.
+## eye (BackEyes). The landlord's placard is tacked in the role line's place, beside the
+## portrait, and the role line steps aside while it is on.
 ## The card count turns red at 2 and 1 cards and says so in words. A line types out in
 ## step with the villager's voice (SeatSpeech).
 
@@ -87,9 +88,12 @@ func _init() -> void:
 	_scrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scrap.add_child(speech_line)
 	_scrap.self_modulate.a = 0.0
-	# The scrap first, so the card lies over its top.
+	# The scrap first, so the card lies over its top; the placard over the card.
 	add_child(_scrap)
 	add_child(card)
+	add_child(placard)
+	placard.modulate.a = 0.0
+	role.item_rect_changed.connect(_lay_placard)
 	row.add_theme_constant_override("separation", 14)
 	_stack.add_theme_constant_override("separation", 6)
 	card.add_child(_stack)
@@ -114,9 +118,9 @@ func _notification(what: int) -> void:
 		return
 	var tall: float = card.get_combined_minimum_size().y
 	fit_child_in_rect(card, Rect2(0.0, 0.0, size.x, tall))
-	var tuck: Vector2 = _desk.scrap_tuck
-	var scrap: Vector2 = _scrap.get_combined_minimum_size()
-	fit_child_in_rect(_scrap, Rect2(tuck.x, tall - tuck.y, size.x - tuck.x * 2.0, scrap.y))
+	fit_child_in_rect(_scrap, speech_line.scrap_rect(size.x, tall))
+	# The card's own lines are sorted after this; the placard follows the role line then.
+	_lay_placard.call_deferred()
 
 
 func _get_minimum_size() -> Vector2:
@@ -126,7 +130,7 @@ func _get_minimum_size() -> Vector2:
 	return Vector2(maxf(tall.x, scrap.x + tuck.x * 2.0), tall.y + scrap.y - tuck.y)
 
 
-## The portrait on its mount under the card's clip, with the placard hung from the clip.
+## The portrait on its mount under the card's clip.
 func _build_portrait() -> void:
 	_portrait.custom_minimum_size = PORTRAIT_BOX
 	_portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -138,20 +142,15 @@ func _build_portrait() -> void:
 		Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4
 	)
 	_portrait.add_child(_picture)
-	_portrait.add_child(placard)
-	placard.modulate.a = 0.0
 	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip.draw.connect(_draw_clip)
 	_portrait.add_child(_clip)
 
 
-## The clip's foot, where the placard's string is tied, in the portrait's pixels.
-func _clip_foot() -> Vector2:
-	return Vector2(PORTRAIT_BOX.x / 2.0, _desk.card_clip * 0.6)
-
-
+## The clip holding the portrait to the card, its foot over the portrait's top.
 func _draw_clip() -> void:
-	RailSlip.clip(_clip.get_canvas_item(), _clip_foot(), _desk.card_clip)
+	var foot: Vector2 = Vector2(PORTRAIT_BOX.x / 2.0, _desk.card_clip * 0.6)
+	RailSlip.clip(_clip.get_canvas_item(), foot, _desk.card_clip)
 
 
 ## The name and the role beside the portrait.
@@ -176,8 +175,9 @@ func _build_count() -> void:
 	intel_line.visible = false
 
 
-func _ready() -> void:
-	placard.hang(_clip_foot())
+## The placard where the role line stands, in this card's pixels.
+func _lay_placard() -> void:
+	placard.lay(get_global_transform().affine_inverse() * role.get_global_position())
 
 
 ## Sets the seat this card shows, with the villager's name and portrait.
@@ -227,6 +227,7 @@ func set_role(is_landlord: bool, teammate: bool) -> void:
 		placard.scale = Vector2.ONE
 		placard.rotation = 0.0
 	placard.modulate.a = 1.0 if is_landlord else 0.0
+	_lay_placard()
 	_portrait.color = ScreenKit.HINT if is_landlord else ScreenKit.OLD_PAPER
 	if is_landlord:
 		_rest_role(tr("table.role.landlord"))
@@ -237,7 +238,7 @@ func set_role(is_landlord: bool, teammate: bool) -> void:
 	if _open and not speech_line.is_typing():
 		say("")
 	_open = false
-	# Taking the seat hangs the placard on the portrait.
+	# Taking the seat tacks the placard to the card.
 	if is_landlord and not was_landlord:
 		_tag_stamp = UiMotion.stamp(placard)
 		bump()
@@ -334,6 +335,11 @@ func _rest_role(text: String) -> void:
 ## the sheet leaves it, never under its Standard size, so the sheet keeps its width.
 func _show_role(text: String) -> void:
 	role.text = text
+	# The placard stands in the role line's place; a flashed word shows over it for a moment.
+	var flashed: bool = text != _role_text
+	var tacked: bool = placard.modulate.a > 0.5
+	role.modulate.a = 1.0 if flashed or not tacked else 0.0
+	placard.visible = not (flashed and tacked)
 	var font: Font = role.get_theme_font("font")
 	var room: float = _info_room()
 	var fits: Callable = func(font_size: int) -> bool:
@@ -378,6 +384,11 @@ func blink(seconds: float) -> void:
 	var tween: Tween = _picture.create_tween()
 	tween.tween_property(_picture, "modulate:v", 0.1, seconds * 0.3)
 	tween.tween_property(_picture, "modulate:v", 1.0, seconds * 0.7)
+
+
+## The portrait's box on screen, for tests.
+func portrait_rect() -> Rect2:
+	return _portrait.get_global_rect()
 
 
 ## The villager's last words as shown, for tests.

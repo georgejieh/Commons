@@ -1,10 +1,10 @@
 class_name SeatPlacard
 extends Control
 ## The landlord's placard on a villager's registration card (ADR 0046): a wooden board
-## lettered LANDLORD in the game's own type, hung by a string from the clip that holds the
-## portrait to the card, over the portrait's foot. It comes down when the seat is open
-## again. Its board is as wide as the word needs at Standard; the word fits down into it,
-## never under Standard. It never takes a click.
+## lettered LANDLORD in the game's own type, tacked to the card in the role line's place,
+## beside the portrait and clear of it, while the role line steps aside. It comes down
+## when the seat is open again. Its board is as wide as the word needs at Standard; the
+## word fits down into it, never under Standard. It never takes a click.
 
 ## The word on the board.
 var word: Label = Label.new()
@@ -24,8 +24,8 @@ func _init() -> void:
 	add_child(word)
 
 
-## Hangs the board from clip, a point in the card's pixels, centred under it.
-func hang(clip: Vector2) -> void:
+## Lays the board with its top left corner at, a point in the card's pixels.
+func lay(at: Vector2) -> void:
 	var font: Font = word.get_theme_font("font")
 	var base: int = CommonsTheme.STYLE.eyebrow_size
 	var painted: Rect2 = _desk.placard_board
@@ -37,13 +37,11 @@ func hang(clip: Vector2) -> void:
 		return _wide(font, font_size) <= _desk.placard_words.size.x * grown
 	word.add_theme_font_size_override("font_size", TextSize.fit(base, base, fits))
 	var board: Vector2 = painted.size * grown
-	position = Vector2(clip.x - board.x / 2.0, clip.y)
-	size = Vector2(board.x, _desk.placard_drop + board.y)
-	word.position = (
-		Vector2(0.0, _desk.placard_drop) + (_desk.placard_words.position - painted.position) * grown
-	)
+	position = at
+	size = board
+	word.position = (_desk.placard_words.position - painted.position) * grown
 	word.size = _desk.placard_words.size * grown
-	pivot_offset = Vector2(board.x / 2.0, 0.0)
+	pivot_offset = board / 2.0
 	queue_redraw()
 
 
@@ -56,15 +54,15 @@ func _wide(font: Font, font_size: int) -> float:
 	return font.get_string_size(word.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 
 
-## The string from the clip through the board's two eyelets, then the board.
+## The board, its shadow on the card, and a tack through each of its eyelets.
 func _draw() -> void:
 	var painted: Rect2 = _desk.placard_board
 	var grown: float = size.x / painted.size.x
-	var board: Rect2 = Rect2(Vector2(0.0, _desk.placard_drop), painted.size * grown)
+	var board: Rect2 = Rect2(Vector2.ZERO, size)
 	RoomShadow.draw(get_canvas_item(), board, RoomShadow.Kind.HANGS)
 	draw_texture_rect_region(_board, board, painted)
-	var hook: Vector2 = Vector2(size.x / 2.0, 0.0)
 	var eyelets: Vector3 = _desk.placard_eyelets
 	for across: float in [eyelets.x, eyelets.y]:
-		var tied: Vector2 = Vector2(across - painted.position.x, eyelets.z - painted.position.y)
-		draw_line(hook, board.position + tied * grown, _desk.string_ink, 1.5, true)
+		var tack: Vector2 = Vector2(across - painted.position.x, eyelets.z - painted.position.y)
+		draw_circle(tack * grown, 3.0, _desk.tack_ink)
+		draw_circle(tack * grown - Vector2(0.8, 0.8), 1.2, Color(1.0, 0.9, 0.7, 0.5))

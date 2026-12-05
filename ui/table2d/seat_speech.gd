@@ -3,7 +3,8 @@ extends Label
 ## A villager's last words on their sheet. A line types out in step with the villager's
 ## voice, and a click shows the rest at once. It keeps the room of two lines of its type,
 ## said or not, so the sheet never changes height; a line that would need a third is set
-## smaller, down to the Standard size (ADR 0034).
+## smaller, down to the Standard size (ADR 0034). Its scrap is as wide as its words, at
+## least scrap_least and at most the card's width, tucked under the card's foot.
 
 ## The player skipped the line typing out, so its voice should stop.
 signal skipped
@@ -16,11 +17,15 @@ const SIZE: int = 20
 const LINES: int = 2
 ## The room it keeps: at least 54 px high, times the text size's factor, and never less
 ## than two lines of the type really stand.
-const ROOM: Vector2 = Vector2(200, 54)
+const ROOM: Vector2 = Vector2(0, 54)
 
 ## When each character of the current line shows, and how long it has been typing.
 var _reveal: PackedFloat32Array = PackedFloat32Array()
 var _typed: float = 0.0
+## The widest the words may run before they wrap: the card's width less the scrap's
+## margins.
+var _measure: float = INF
+var _desk: DeskTop = TableDesk.DESK
 
 
 func _init() -> void:
@@ -88,10 +93,30 @@ func shown_characters() -> int:
 	return text.length() if visible_characters < 0 else visible_characters
 
 
+## Where the scrap lies under a card wide wide whose foot is at tall, in the seat's
+## pixels: as wide as the words, at least scrap_least, at most the card less its tuck at
+## each side, its top tucked under the card's foot.
+func scrap_rect(wide: float, tall: float) -> Rect2:
+	var inset: Vector4 = _desk.scrap_inset
+	var tuck: Vector2 = _desk.scrap_tuck
+	var most: float = wide - tuck.x * 2.0
+	if not is_equal_approx(_measure, most - inset.x - inset.z):
+		_measure = most - inset.x - inset.z
+		_fit(text)
+	var font: Font = get_theme_font("font")
+	var px: int = get_theme_font_size("font_size")
+	var words: float = (
+		font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _measure, px).x
+	)
+	var across: float = clampf(ceilf(words) + inset.x + inset.z, _desk.scrap_least, most)
+	var scrap: Control = get_parent() as Control
+	return Rect2(tuck.x, tall - tuck.y, across, scrap.get_combined_minimum_size().y)
+
+
 ## The line at the text size, smaller where it would need more lines than the room has.
 func _fit(line: String) -> void:
 	var font: Font = get_theme_font("font")
-	var wide: float = maxf(size.x, custom_minimum_size.x)
+	var wide: float = _measure if is_finite(_measure) else maxf(size.x, 200.0)
 	var fits: Callable = func(font_size: int) -> bool:
 		var tall: float = (
 			font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, wide, font_size).y

@@ -69,8 +69,9 @@ extends Resource
 ## Each brass corner clip: how far each arm reaches along the glass's edge, and how broad
 ## it is, in pixels.
 @export var clip_arm: Vector2 = Vector2(38.0, 13.0)
-## The clip's brass, clean (at stage 0, already worn) and at the most wear, tarnished.
+## The clips' brass, clean; at stage 0 it is already a quarter tarnished.
 @export var clip_brass: Color = Color(0.7, 0.53, 0.24)
+## The clips' brass tarnished, which it nears at the most wear.
 @export var clip_tarnish: Color = Color(0.3, 0.28, 0.18)
 ## How far a card's contact shadow falls from it, down the light.
 @export var card_shadow_drop: Vector2 = Vector2(2.0, 5.0)
@@ -99,10 +100,10 @@ extends Resource
 ## The hand's fan: its right end stops short of the controls, so the lean of a full hand's
 ## last card, which reaches about 98 px past its middle, never runs under them.
 @export var hand: Rect2 = Rect2(120.0, 830.0, 1016.0, 220.0)
-## How tall the stone paperweight on the Campaigns stands.
+## How tall the stone paperweight on the first Campaign stands, at most.
 @export var weight_tall: float = 54.0
-## Where the paperweight lies from the Campaigns' top right corner.
-@export var weight_at: Vector2 = Vector2(-44.0, -22.0)
+## The paperweight's clearance from the first leaflet's right edge and its first words.
+@export var weight_clear: float = 3.0
 ## The strip under the glass that says what the player is this round.
 @export var you_at: Rect2 = Rect2(120.0, 746.0, 900.0, 40.0)
 ## The strip's margins round its words: left, top, right, foot. Its top is narrow, so the
@@ -117,8 +118,9 @@ extends Resource
 @export var ledger_inset: Vector4 = Vector4(60.0, 40.0, 28.0, 60.0)
 ## How long the pencil in the ledger's gutter lies.
 @export var pencil_long: float = 230.0
-## Where the pencil's middle lies, from the ledger's top left.
-@export var pencil_at: Vector2 = Vector2(52.0, 270.0)
+## Where the pencil's middle lies, from the ledger's top left: on the spine, so in every
+## pose of its tap it stays clear of the page's words.
+@export var pencil_at: Vector2 = Vector2(28.0, 270.0)
 
 @export_group("Rack")
 ## Where the rack's things stand along it: from its left end to its right, from the
@@ -164,6 +166,19 @@ extends Resource
 @export var booklet_drop: Vector2 = Vector2(10.0, 14.0)
 ## The rule round each page's edge.
 @export var page_edge: Color = Color(0.36, 0.25, 0.14, 0.6)
+## How far the booklet's red cloth cover shows past its pages.
+@export var cover: float = 14.0
+## The cover's cloth.
+@export var cover_cloth: Color = Color(0.5, 0.11, 0.08)
+## The cover's worn edge.
+@export var cover_edge: Color = Color(0.22, 0.05, 0.03)
+## The page edges stacked under each page at its outer side and foot: how many show, and
+## how far apart.
+@export var page_stack: Vector2i = Vector2i(4, 2)
+## A turned-up page corner's size, the pager's control: at least 56 px each way.
+@export var page_corner: float = 64.0
+## The gap between the cover's foot and the Close plate under the book.
+@export var close_gap: float = 12.0
 ## The body's type at Standard: one size through the booklet.
 @export var body_size: int = 20
 ## A heading's type at Standard: one size through the booklet.
@@ -182,12 +197,21 @@ extends Resource
 @export_group("Seats")
 ## A registration card's margins inside its red rule: left, top, right, foot.
 @export var card_inset: Vector4 = Vector4(26.0, 28.0, 30.0, 30.0)
-## The scrap a villager's words are on: its margins round them.
-@export var scrap_inset: Vector4 = Vector4(22.0, 12.0, 22.0, 12.0)
-## How far the scrap is tucked in from the card's sides (x) and under its foot (y).
-@export var scrap_tuck: Vector2 = Vector2(14.0, 18.0)
+## The scrap a villager's words are on: its margins round them, left, top, right, foot.
+## Its top lies scrap_tuck.y under the card, so its words stand 12 px below the card.
+@export var scrap_inset: Vector4 = Vector4(14.0, 22.0, 14.0, 12.0)
+## How far the scrap is tucked in from the card's left (x) and under its foot (y).
+@export var scrap_tuck: Vector2 = Vector2(14.0, 10.0)
+## The narrowest the scrap is, however short its words.
+@export var scrap_least: float = 120.0
 ## How far each card back in a villager's fan stands from the next, in pixels.
-@export var fan_step: float = 6.0
+@export var fan_step: float = 9.0
+## The most backs the fan shows, however many cards are left.
+@export var fan_most: int = 7
+## The dark edge round each back, in pixels.
+@export var fan_edge: float = 1.0
+## The ink of the dark edge round each back.
+@export var fan_edge_ink: Color = Color(0.1, 0.05, 0.03, 0.85)
 ## How far the fan's cards turn from the front one, the last the most, in degrees.
 @export var fan_turn: float = 9.0
 ## The width of the clip holding the portrait to the card.
@@ -214,6 +238,8 @@ extends Resource
 @export var things_from: float = 320.0
 ## Between the things, across (x) and down (y).
 @export var thing_gap: Vector2 = Vector2(8.0, 6.0)
+## The gap between a thing's foot and its label, in pixels.
+@export var thing_foot: float = 6.0
 ## How tall a thing lies over its label.
 @export var thing_tall: float = 72.0
 ## How tall the stamp stands over its label, the primary control.
