@@ -129,8 +129,9 @@ func on_event(event: RunEvent, quiet: bool) -> void:
 ## shows Play on.
 func refresh() -> void:
 	tray.enabled = _player.is_idle()
-	tray.refresh()
+	# Shown or hidden first, so the left column, which follows the tray's refresh, reads it.
 	tray.visible = not _controller.items.held_campaigns().is_empty()
+	tray.refresh()
 	_actions.show_opening(_controller.awaiting() == RunController.AWAIT_OPENING)
 
 
