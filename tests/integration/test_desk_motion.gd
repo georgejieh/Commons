@@ -115,10 +115,13 @@ func test_each_control_plays_its_motion_and_comes_to_rest() -> void:
 	]
 	for case: Array in cases:
 		var button: PropButton = case[0]
+		var rest: Rect2 = button.thing_rect()
 		button.play(case[1])
 		assert_bool(button.mover.is_running()).override_failure_message(button.text).is_true()
 		await TestWait.until(self, _rested.bind(button), "%s to rest" % button.text)
 		assert_bool(button.pose().is_rest()).override_failure_message(button.text).is_true()
+		# It ends where it began, to the pixel.
+		assert_object(button.thing_rect()).override_failure_message(button.text).is_equal(rest)
 
 
 func test_the_stamp_strikes_with_a_squash_and_flecks_of_ink() -> void:
@@ -216,6 +219,7 @@ func test_a_toy_answers_a_touch_and_does_nothing_else() -> void:
 	var chosen: Array[int] = _app.hand.selected_ids()
 	for toy: DeskToy in _toys(table):
 		var thing: Control = toy.target()
+		var rest: Transform2D = thing.get_global_transform()
 		assert_bool(thing.is_visible_in_tree()).override_failure_message(str(thing)).is_true()
 		assert_int(thing.focus_mode).is_equal(Control.FOCUS_NONE)
 		await _click(thing)
@@ -227,6 +231,9 @@ func test_a_toy_answers_a_touch_and_does_nothing_else() -> void:
 			toy.rest_turn(), 0.0001
 		)
 		assert_vector(thing.scale).override_failure_message(named).is_equal(Vector2.ONE)
+		# It ends where it began, to the pixel.
+		var now: Transform2D = thing.get_global_transform()
+		assert_bool(now.is_equal_approx(rest)).override_failure_message(named).is_true()
 	assert_int(events[0]).is_equal(0)
 	assert_int(_app.controller.awaiting()).is_equal(awaiting)
 	assert_array(_app.hand.selected_ids()).is_equal(chosen)
@@ -253,3 +260,34 @@ func test_under_reduced_motion_nothing_tweens() -> void:
 	assert_float(sheet.rise.share).is_equal(1.0)
 	sheet.shut()
 	assert_bool(sheet.visible).is_false()
+
+
+## The furthest a motion turns over the share of its clock from 0 to until, in degrees.
+func _widest_turn(kind: ThingMotion.Kind, until: float) -> float:
+	var widest: float = 0.0
+	for step: int in 101:
+		var t: float = until * float(step) / 100.0
+		widest = maxf(widest, absf(rad_to_deg(ThingMotion.pose(kind, t).turn)))
+	return widest
+
+
+func test_each_motion_is_big_enough_to_see() -> void:
+	# The stamp rises and tilts off its pad, then its blow knocks its label and throws ink.
+	var top: ThingPose = ThingMotion.pose(ThingMotion.Kind.STAMP, ThingMotion.STAMP_TOP)
+	assert_float(top.offset.y).is_less_equal(-36.0)
+	assert_float(absf(rad_to_deg(top.turn))).is_greater_equal(12.0)
+	var blow: ThingPose = ThingMotion.pose(ThingMotion.Kind.STAMP, ThingMotion.STRIKE)
+	assert_float(blow.jolt).is_equal_approx(4.0, 0.01)
+	assert_int(ThingPose.FLECKS).is_greater_equal(5)
+	assert_float(ThingPose.FLECK_SIZE).is_greater_equal(3.0)
+	assert_float(ThingPose.FLECK_REACH + 30.0 * 0.25).is_less_equal(40.0)
+	# The mug lifts 20 px as it tips.
+	var lifted: float = 0.0
+	for step: int in 101:
+		var pose: ThingPose = ThingMotion.pose(ThingMotion.Kind.MUG, float(step) / 100.0)
+		if pose.face == ThingPose.Face.OPEN:
+			lifted = minf(lifted, pose.offset.y)
+	assert_float(lifted).is_less_equal(-20.0)
+	# The keys' first swing, and the paperweight's rock.
+	assert_float(_widest_turn(ThingMotion.Kind.KEYS, 0.25)).is_greater_equal(14.0)
+	assert_float(_widest_turn(ThingMotion.Kind.ROCK, 1.0)).is_greater_equal(6.0)

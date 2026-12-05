@@ -16,8 +16,10 @@ extends RefCounted
 
 ## Between a seat's foot and what stands under it, and above the action column.
 const GAP: float = 8.0
-## Between the tray and the notice, and above the status line.
+## Between the seat's foot and the tray.
 const TRAY_GAP: float = 4.0
+## Between the tray and the notice, as between the notice and the strip (ADR 0046).
+const NOTICE_GAP: float = 12.0
 
 ## How many times a column has been laid out, for tests.
 var refits: int = 0
@@ -103,9 +105,9 @@ func _fit_tray() -> bool:
 		var notice: float = _dressing.notice_top()
 		settled = true
 		fitted = true
-		if top + _tray.standing_height(true) <= notice - TRAY_GAP:
+		if top + _tray.standing_height(true) <= notice - NOTICE_GAP:
 			_settle_tray(top, true, false)
-		elif top + _tray.standing_height(false) <= notice - TRAY_GAP:
+		elif top + _tray.standing_height(false) <= notice - NOTICE_GAP:
 			_settle_tray(top, false, false)
 		else:
 			fitted = top + _tray.standing_height(false) <= DreadDressing.NOTICE_AT.end.y

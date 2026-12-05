@@ -4,7 +4,7 @@ extends Label
 ## voice, and a click shows the rest at once. It keeps the room of two lines of its type,
 ## said or not, so the sheet never changes height; a line that would need a third is set
 ## smaller, down to the Standard size (ADR 0034). Its scrap is as wide as its words, at
-## least scrap_least and at most the card's width, tucked under the card's foot.
+## least scrap_least and at most the card's width, laid over the card's foot.
 
 ## The player skipped the line typing out, so its voice should stop.
 signal skipped
@@ -93,9 +93,9 @@ func shown_characters() -> int:
 	return text.length() if visible_characters < 0 else visible_characters
 
 
-## Where the scrap lies under a card wide wide whose foot is at tall, in the seat's
-## pixels: as wide as the words, at least scrap_least, at most the card less its tuck at
-## each side, its top tucked under the card's foot.
+## Where the scrap lies on a card wide wide whose foot is at tall, in the seat's pixels:
+## as wide as the words, at least scrap_least, at most the card less its tuck at each
+## side, its top scrap_tuck.y up over the card's foot.
 func scrap_rect(wide: float, tall: float) -> Rect2:
 	var inset: Vector4 = _desk.scrap_inset
 	var tuck: Vector2 = _desk.scrap_tuck
@@ -108,7 +108,7 @@ func scrap_rect(wide: float, tall: float) -> Rect2:
 	var words: float = (
 		font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _measure, px).x
 	)
-	var across: float = clampf(ceilf(words) + inset.x + inset.z, _desk.scrap_least, most)
+	var across: float = clampf(ceilf(words) + 2.0 + inset.x + inset.z, _desk.scrap_least, most)
 	var scrap: Control = get_parent() as Control
 	return Rect2(tuck.x, tall - tuck.y, across, scrap.get_combined_minimum_size().y)
 

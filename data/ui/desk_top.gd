@@ -198,10 +198,10 @@ extends Resource
 ## A registration card's margins inside its red rule: left, top, right, foot.
 @export var card_inset: Vector4 = Vector4(26.0, 28.0, 30.0, 30.0)
 ## The scrap a villager's words are on: its margins round them, left, top, right, foot.
-## Its top lies scrap_tuck.y under the card, so its words stand 12 px below the card.
-@export var scrap_inset: Vector4 = Vector4(14.0, 22.0, 14.0, 12.0)
-## How far the scrap is tucked in from the card's left (x) and under its foot (y).
-@export var scrap_tuck: Vector2 = Vector2(14.0, 10.0)
+@export var scrap_inset: Vector4 = Vector4(14.0, 12.0, 14.0, 12.0)
+## How far in from the card's left the scrap lies (x), and how far up over the card's foot
+## (y): over its red rule, clear of the portrait and the card's words.
+@export var scrap_tuck: Vector2 = Vector2(14.0, 23.0)
 ## The narrowest the scrap is, however short its words.
 @export var scrap_least: float = 120.0
 ## How far each card back in a villager's fan stands from the next, in pixels.
