@@ -197,11 +197,18 @@ extends Resource
 @export_group("Seats")
 ## A registration card's margins inside its red rule: left, top, right, foot.
 @export var card_inset: Vector4 = Vector4(26.0, 28.0, 30.0, 30.0)
-## The scrap a villager's words are on: its margins round them, left, top, right, foot.
-@export var scrap_inset: Vector4 = Vector4(14.0, 12.0, 14.0, 12.0)
-## How far in from the card's left the scrap lies (x), and how far up over the card's foot
-## (y): over its red rule, clear of the portrait and the card's words.
-@export var scrap_tuck: Vector2 = Vector2(14.0, 23.0)
+## How far in from the card's left the scrap a villager's words are on lies.
+@export var scrap_from: float = 14.0
+## How much of the scrap's top lies hidden under the card's foot.
+@export var scrap_hide: float = 10.0
+## The scrap's torn edge as drawn, before its flat paper begins: left, right and foot.
+@export var scrap_edge: Vector3 = Vector3(6.0, 6.0, 6.0)
+## From the card's foot to the tops of the first line's capitals.
+@export var scrap_cap_gap: float = 12.0
+## From the last line's baseline to the scrap's torn foot.
+@export var scrap_base_gap: float = 13.0
+## From the widest line to the scrap's torn edge at each side.
+@export var scrap_side: float = 14.0
 ## The narrowest the scrap is, however short its words.
 @export var scrap_least: float = 120.0
 ## How far each card back in a villager's fan stands from the next, in pixels.

@@ -8,8 +8,6 @@ extends GdUnitTestSuite
 ## trick; the left stack's even gaps and the notice's even sides.
 
 const SEEDS: Array[int] = [3, 5, 7]
-## The least a villager's words stand inside each edge of their scrap.
-const SCRAP_CLEAR: float = 12.0
 ## The gaps down the left stack, from the leaflets to the notice to the strip.
 const STACK_GAP: float = 12.0
 
@@ -139,38 +137,63 @@ func test_the_paperweight_holds_the_first_leaflet_by_its_corner_off_its_words() 
 		assert_bool(weight.intersects(words)).override_failure_message(str(words)).is_false()
 
 
-func test_a_villagers_words_stand_well_inside_their_scrap() -> void:
-	var table: TableScreen = await _table()
-	for line: String in ["Pass.", TableWorstCase.speech_lines().back()]:
+func test_a_villagers_scrap_is_tucked_under_the_card_round_its_words() -> void:
+	for level: int in [0, TextSize.count() - 1]:
+		Settings.set_value(TextSize.SETTING, level)
+		var table: TableScreen = await _table()
 		for seat: int in table.seats:
 			var panel: SeatPanel = table.seats[seat]
-			panel.say(line)
-			await await_idle_frame()
-			await await_idle_frame()
-			var scrap: Rect2 = (panel.speech_line.get_parent() as Control).get_global_rect()
-			var card: Rect2 = panel.card.get_global_rect()
-			var words: Rect2 = WordBox.of(panel.speech_line)
-			var where: String = "seat %d, %s" % [seat, line]
-			assert_float(scrap.size.x).override_failure_message(where).is_between(
-				TableDesk.DESK.scrap_least, card.size.x
-			)
-			# It lies over the card's foot, all of it showing, and off the card's words.
-			assert_int(panel.speech_line.get_parent().get_index()).is_greater(
-				panel.card.get_index()
-			)
-			assert_float(scrap.position.y).override_failure_message(where).is_less(card.end.y)
-			assert_bool(scrap.intersects(panel.portrait_rect())).is_false()
-			for card_words: Rect2 in WordBox.all_in(panel.card):
-				(
-					assert_bool(scrap.intersects(card_words))
-					. override_failure_message("%s: %s" % [where, card_words])
-					. is_false()
-				)
-			(
-				assert_bool(scrap.grow(-SCRAP_CLEAR).encloses(words))
-				. override_failure_message(where)
-				. is_true()
-			)
+			var lines: int = 1
+			for line: String in ["Pass.", _longest_speech()]:
+				panel.say(line)
+				await await_idle_frame()
+				await await_idle_frame()
+				_check_scrap(panel, "size %d seat %d, %s" % [level, seat, line], lines)
+				lines += 1
+
+
+## The longest thing a villager says, which takes two lines on the scrap.
+func _longest_speech() -> String:
+	var longest: String = ""
+	for line: String in TableWorstCase.speech_lines():
+		if line.length() > longest.length():
+			longest = line
+	return longest
+
+
+## Checks one scrap against its card and its words, and that it stands as tall as lines.
+func _check_scrap(panel: SeatPanel, where: String, lines: int) -> void:
+	var speech: SeatSpeech = panel.speech_line
+	var paper: Control = speech.get_parent() as Control
+	var scrap: Rect2 = paper.get_global_rect()
+	var card: Rect2 = panel.card.get_global_rect()
+	var words: Rect2 = WordBox.of(speech)
+	var font: Font = speech.get_theme_font("font")
+	var px: int = speech.get_theme_font_size("font_size")
+	var torn: Vector3 = TableDesk.DESK.scrap_edge
+	assert_float(scrap.size.x).override_failure_message(where).is_between(
+		TableDesk.DESK.scrap_least, card.size.x
+	)
+	# Under the card, its top hidden by 8 to 12 px.
+	assert_int(paper.get_index()).is_less(panel.card.get_index())
+	assert_float(card.end.y - scrap.position.y).override_failure_message(where).is_between(
+		8.0, 12.0
+	)
+	# The capitals 10 to 14 px under the card, the last baseline 10 to 16 px over the torn
+	# foot, and as much paper at the left of the words as at their right.
+	var caps: float = words.position.y + WordBox.cap_drop(font, px) - card.end.y
+	assert_float(caps).override_failure_message(where).is_between(10.0, 14.0)
+	var baseline: float = words.end.y - font.get_descent(px)
+	var under: float = scrap.end.y - torn.z - baseline
+	assert_float(under).override_failure_message(where).is_between(10.0, 16.0)
+	var left: float = words.position.x - scrap.position.x - torn.x
+	var right: float = scrap.end.x - torn.y - words.end.x
+	assert_float(left).override_failure_message(where).is_equal_approx(right, 2.0)
+	# As tall as its lines.
+	assert_int(speech.get_line_count()).override_failure_message(where).is_equal(lines)
+	var margins: Vector4 = speech.inset(px)
+	var tall: float = margins.y + speech.lines_tall(lines, px) + margins.w
+	assert_float(scrap.size.y).override_failure_message(where).is_equal_approx(tall, 1.0)
 
 
 func test_every_booklet_page_is_a_third_full_and_its_dead_corners_lie_flat() -> void:

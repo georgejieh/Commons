@@ -3,7 +3,7 @@ extends Container
 ## One villager at the table, on their registration card on the desk glass (ADR 0046):
 ## the portrait under the card's clip, with name, cards left and role level with its top,
 ## what an information Cadre reveals across the card's width under them (ADR 0034, rule
-## 9), and their last words on a torn scrap laid over the card's foot. The cards left
+## 9), and their last words on a torn scrap tucked under the card's foot. The cards left
 ## show as a small fan of backs as well as a figure; the front back carries the dread's
 ## eye (BackEyes). The landlord's placard is tacked in the role line's place, beside the
 ## portrait, and the role line steps aside while it is on.
@@ -33,7 +33,7 @@ const COUNT_SIZE: int = 26
 var seat: int = -1
 ## The registration card itself, which the turn's glow takes the shape of.
 var card: PanelContainer = PanelContainer.new()
-## The villager's last words, on the scrap over the card's foot.
+## The villager's last words, on the scrap under the card's foot.
 var speech_line: SeatSpeech = SeatSpeech.new()
 ## The landlord's placard, shown while the seat holds the land.
 var placard: SeatPlacard = SeatPlacard.new()
@@ -58,9 +58,7 @@ var count_row: HBoxContainer = HBoxContainer.new()
 ## The portrait and the lines beside it.
 var row: HBoxContainer = HBoxContainer.new()
 var _desk: DeskTop = TableDesk.DESK
-var _scrap: PanelContainer = RoomKit.panel(
-	RoomParts.SCRAP, RoomShadow.Kind.NONE, TableDesk.DESK.scrap_inset
-)
+var _scrap: PanelContainer = RoomKit.panel(RoomParts.SCRAP, RoomShadow.Kind.NONE, Vector4.ZERO)
 var _portrait: ColorRect = ColorRect.new()
 var _picture: TextureRect = TextureRect.new()
 var _clip: Control = Control.new()
@@ -88,9 +86,9 @@ func _init() -> void:
 	_scrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scrap.add_child(speech_line)
 	_scrap.self_modulate.a = 0.0
-	# The scrap lies over the card's foot, and the placard over both.
-	add_child(card)
+	# The scrap first, so the card lies over its top; the placard over the card.
 	add_child(_scrap)
+	add_child(card)
 	add_child(placard)
 	placard.modulate.a = 0.0
 	role.item_rect_changed.connect(_lay_placard)
@@ -110,9 +108,10 @@ func _init() -> void:
 	_stack.add_child(intel_line)
 	speech_line.skipped.connect(func() -> void: speech_skipped.emit(seat))
 	speech_line.finished.connect(func() -> void: speech_finished.emit(seat))
+	speech_line.room_changed.connect(_stand_again)
 
 
-## The card above, at the height its lines need, and the scrap over its foot.
+## The card above, at the height its lines need, and the scrap tucked under its foot.
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_SORT_CHILDREN:
 		return
@@ -124,9 +123,7 @@ func _notification(what: int) -> void:
 
 func _get_minimum_size() -> Vector2:
 	var tall: Vector2 = card.get_combined_minimum_size()
-	var scrap: Vector2 = _scrap.get_combined_minimum_size()
-	var tuck: Vector2 = _desk.scrap_tuck
-	return Vector2(maxf(tall.x, scrap.x + tuck.x * 2.0), tall.y + scrap.y - tuck.y)
+	return Vector2(tall.x, tall.y + speech_line.room_under())
 
 
 ## The portrait on its mount under the card's clip.
@@ -364,7 +361,7 @@ func say(text: String, reveal: PackedFloat32Array = PackedFloat32Array()) -> voi
 
 
 func _lay_scrap() -> void:
-	fit_child_in_rect(_scrap, speech_line.scrap_rect(size.x, card.get_combined_minimum_size().y))
+	fit_child_in_rect(_scrap, speech_line.lay(size.x, card.get_combined_minimum_size().y))
 
 
 ## Shows the rest of a line still typing out. True if one was.

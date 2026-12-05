@@ -63,6 +63,9 @@ var _refusal: String = ""
 ## False when the table's left column is short: the leaflets start where the head was
 ## (ADR 0034, rule 8).
 var _heading: bool = true
+## False while the tray, short of room and with nothing armed, gives up the room it keeps
+## over its leaflets for a lift.
+var _lift_room: bool = true
 
 
 func _init() -> void:
@@ -290,7 +293,7 @@ func _place(slot: int) -> Vector2:
 func _head_height() -> float:
 	# Without its head the tray keeps room for an armed leaflet's lift.
 	if not _heading:
-		return CampaignLeaflet.LIFT
+		return _lift()
 	return (HEAD if compact else HEAD_FULL) + _head_extra()
 
 
@@ -311,6 +314,24 @@ func show_heading(on: bool) -> void:
 	refresh()
 
 
+## Keeps the room over the leaflets for an armed one's lift, or, with nothing armed, gives
+## it up where the table is short of room; arming takes it back.
+func keep_lift_room(keep: bool) -> void:
+	if keep == _lift_room:
+		return
+	_lift_room = keep
+	refresh()
+
+
+## How far down the tray reaches without its head and with nothing armed.
+func resting_height() -> float:
+	return (CampaignLeaflet.LIFT if _lift_room else 0.0) + _tallest_leaf()
+
+
+func _lift() -> float:
+	return CampaignLeaflet.LIFT if _lift_room or _armed >= 0 else 0.0
+
+
 ## True while the tray shows its heading, for tests.
 func has_heading() -> bool:
 	return _heading
@@ -321,7 +342,7 @@ func has_heading() -> bool:
 func standing_height(heading: bool) -> float:
 	var top: float = (HEAD if compact else HEAD_FULL) + _head_extra()
 	if not heading:
-		top = CampaignLeaflet.LIFT
+		top = _lift()
 	var foot: float = top + _tallest_leaf()
 	if heading:
 		foot = maxf(foot, head_label.get_combined_minimum_size().y)
