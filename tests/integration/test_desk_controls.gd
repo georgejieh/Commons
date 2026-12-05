@@ -7,6 +7,8 @@ extends GdUnitTestSuite
 ## The label's paper as it renders under the lamp at stage 0 (cloud frame
 ## 48_table_focus_play, playtest/table-2).
 const PLATE: Color = Color8(232, 192, 127)
+## The worst case's run (test_table_worst_case), whose bidding the player can take.
+const WORST_SEED: int = 4301
 
 var _app: App
 
@@ -143,3 +145,54 @@ func test_the_prompts_slip_keeps_even_room_round_its_words() -> void:
 			assert_float(box.position.x - slip.position.x - edge.x).is_equal_approx(14.0, 0.5)
 			assert_float(slip.end.x - edge.z - box.end.x).is_equal_approx(14.0, 0.5)
 			assert_bool(count >= 1 and count <= 3).override_failure_message(where).is_true()
+
+
+## At the largest text, with the longest prompt, three rules in force and either seat the
+## landlord, the prompt's slip and the rules slip are whole and on screen, and neither
+## lies on the other, on the right seat or on the hand's last card.
+func test_the_prompt_and_the_rules_slip_keep_clear_at_the_largest_text() -> void:
+	var was: Vector2i = get_tree().root.size
+	_app.new_run(WORST_SEED)
+	Settings.set_value(TextSize.SETTING, TextSize.count() - 1)
+	for screen: Vector2i in ClipCheck.SIZES:
+		get_tree().root.size = screen
+		var table: TableScreen = await TableWorstCase.open(_app, self)
+		for landlord: int in [Seats.LEFT, Seats.RIGHT]:
+			TableWorstCase.fill(_app, table, {})
+			for seat: int in table.seats:
+				table.seats[seat].set_role(seat == landlord, false)
+			table.actions.say(tr("table.must_play"))
+			for _frame: int in 4:
+				await await_idle_frame()
+			var where: String = "%s, landlord %d" % [screen, landlord]
+			_check_slips(table, where)
+	get_tree().root.size = was
+	Settings.set_value(TextSize.SETTING, 0)
+
+
+func _check_slips(table: TableScreen, where: String) -> void:
+	var screen: Rect2 = get_tree().root.get_visible_rect()
+	var prompt: Rect2 = table.actions.slip_rect()
+	var rules: Rect2 = table.debuffs.get_global_rect()
+	assert_bool(table.debuffs.visible).override_failure_message(where).is_true()
+	(
+		assert_int(table.actions.reading.get_line_count())
+		. override_failure_message(where)
+		. is_less_equal(3)
+	)
+	var last: CardView = null
+	for child: Node in table.hand_view.get_children():
+		if child is CardView and (child as Control).visible:
+			last = child as CardView
+	var card: Rect2 = TableWorstCase.drawn(last)
+	var seat: Rect2 = table.seats[Seats.RIGHT].get_global_rect()
+	for named: String in ["prompt", "rules"]:
+		var slip: Rect2 = prompt if named == "prompt" else rules
+		var seen: String = "%s: %s slip %s" % [where, named, slip]
+		assert_bool(screen.encloses(slip)).override_failure_message(seen + " off screen").is_true()
+		var on_card: bool = slip.intersects(card)
+		assert_bool(on_card).override_failure_message("%s on card %s" % [seen, card]).is_false()
+		var on_seat: bool = slip.intersects(seat)
+		assert_bool(on_seat).override_failure_message("%s on seat %s" % [seen, seat]).is_false()
+	var meet: String = "%s: prompt %s on rules %s" % [where, prompt, rules]
+	assert_bool(prompt.intersects(rules)).override_failure_message(meet).is_false()
