@@ -1,9 +1,11 @@
 class_name DeskGlass
 extends Control
 ## The sheet of glass on the brigade office's desk (ADR 0046), drawn in code over what is
-## pressed under it: a thin bright bevel with its corners chipped, a faint sheen across
-## it, and a film that clouds, scratches and at last cracks as the village spoils
-## (BowlGrime.wear). It holds no colour of its own and no frame, so it is never taken for
+## pressed under it: a thin bright bevel with its corners chipped, lit brighter along its
+## top and left edges, its shadow on the wood round it, a brass clip holding each corner
+## down, a faint sheen across it, and a film that clouds, scratches and at last cracks as
+## the village spoils (BowlGrime.wear), the clips tarnishing with it. It holds no colour
+## of its own and no frame, so it is never taken for
 ## the Glass Walls pane over the hand (GlassPane), green glass in a wooden frame. Drawn
 ## from a fixed seed, so the same glass comes out every time; it never takes a click.
 
@@ -32,6 +34,7 @@ func _draw() -> void:
 	rng.seed = SEED
 	var spoiled: float = DeskGlass.worn()
 	var outline: PackedVector2Array = _outline(rng, spoiled)
+	_draw_shadow(outline)
 	var film: Color = Color(_desk.film, lerpf(_desk.cloud.x, _desk.cloud.y, spoiled))
 	draw_colored_polygon(outline, film)
 	_draw_sheen()
@@ -45,6 +48,9 @@ func _draw() -> void:
 	var inside: PackedVector2Array = Geometry2D.offset_polygon(outline, -_desk.bevel_width)[0]
 	inside.append(inside[0])
 	draw_polyline(inside, light, _desk.bevel_width)
+	_draw_lit_edges(spoiled)
+	for corner: Vector2 in [Vector2.ZERO, Vector2(size.x, 0.0), size, Vector2(0.0, size.y)]:
+		_draw_clip(corner, rng, spoiled)
 
 
 ## The glass's edge, its four corners each chipped by a seeded bite that grows with wear.
@@ -60,6 +66,68 @@ func _outline(rng: RandomNumberGenerator, spoiled: float) -> PackedVector2Array:
 		made.append(corner + ((before + after) / 2.0 - corner).normalized() * bite * 0.4)
 		made.append(corner + (after - corner).normalized() * bite * rng.randf_range(0.5, 1.2))
 	return made
+
+
+## The glass's shadow on the wood outside its edge, falling down and right from the lamp,
+## soft in three steps; nothing of it falls on the glass.
+func _draw_shadow(outline: PackedVector2Array) -> void:
+	var ink: Color = _desk.glass_shadow_ink
+	for step: int in 3:
+		var reach: float = float(step + 1) / 3.0
+		var moved: PackedVector2Array = []
+		for point: Vector2 in outline:
+			moved.append(point + _desk.glass_shadow * reach)
+		var grown: PackedVector2Array = Geometry2D.offset_polygon(moved, 2.0 * reach)[0]
+		var shade: Color = Color(ink, ink.a / 3.0)
+		# The shadow is moved off the glass, so nothing is left inside it as a hole.
+		for piece: PackedVector2Array in Geometry2D.clip_polygons(grown, outline):
+			draw_colored_polygon(piece, shade)
+
+
+## The top and left edges lit brighter, as the lamp above and to the left catches them.
+func _draw_lit_edges(spoiled: float) -> void:
+	var lit: Color = _desk.lit_bevel.lerp(_desk.bevel_worn, spoiled)
+	var wide: float = _desk.lit_bevel_width
+	var bite: float = _desk.chips.y
+	draw_line(Vector2(bite, wide / 2.0), Vector2(size.x - bite, wide / 2.0), lit, wide)
+	draw_line(Vector2(wide / 2.0, bite), Vector2(wide / 2.0, size.y - bite), lit, wide)
+
+
+## A brass clip over corner: two arms along the edges with a screw where they meet, a
+## shadow under it on the glass. Worn at stage 0, darker and spotted as the stages go.
+func _draw_clip(corner: Vector2, rng: RandomNumberGenerator, spoiled: float) -> void:
+	var arm: Vector2 = _desk.clip_arm
+	var inward: Vector2 = Vector2(
+		1.0 if corner.x < size.x / 2.0 else -1.0, 1.0 if corner.y < size.y / 2.0 else -1.0
+	)
+	var tarnish: float = 0.25 + 0.6 * spoiled
+	var brass: Color = _desk.clip_brass.lerp(_desk.clip_tarnish, tarnish)
+	var out: Vector2 = -inward * 4.0
+	var arms: Array[Rect2] = [
+		Rect2(corner + out, Vector2(arm.x, arm.y) * inward).abs(),
+		Rect2(corner + out, Vector2(arm.y, arm.x) * inward).abs(),
+	]
+	for piece: Rect2 in arms:
+		draw_rect(Rect2(piece.position + Vector2(2.0, 3.0), piece.size), Color(0, 0, 0, 0.35))
+	for piece: Rect2 in arms:
+		draw_rect(piece, brass)
+		draw_rect(piece, brass.darkened(0.55), false, 1.0)
+		draw_line(
+			piece.position + Vector2(1, 1),
+			Vector2(piece.end.x - 1, piece.position.y + 1),
+			brass.lightened(0.35),
+			1.0
+		)
+	for _spot: int in 2 + roundi(4.0 * spoiled):
+		var at: Vector2 = (
+			arms[rng.randi() % 2].position
+			+ Vector2(rng.randf(), rng.randf()) * Vector2(arm.y, arm.y)
+		)
+		draw_circle(at, rng.randf_range(0.8, 2.0), Color(brass.darkened(0.5), 0.6))
+	var screw: Vector2 = corner + out + inward * arm.y / 2.0
+	draw_circle(screw, 3.5, brass.darkened(0.45))
+	draw_circle(screw, 2.5, brass.lightened(0.15))
+	draw_line(screw - Vector2(2.0, 1.0), screw + Vector2(2.0, 1.0), brass.darkened(0.6), 1.0)
 
 
 ## Two pale bands leaning across the glass, as the lamp catches it.

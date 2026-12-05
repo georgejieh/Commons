@@ -58,6 +58,20 @@ extends Resource
 @export var crack_from: float = 0.6
 ## How many cracks run in from its corners at the most wear.
 @export var cracks: int = 3
+## The lighter bevel along the glass's top and left edges, where the lamp catches it.
+@export var lit_bevel: Color = Color(1.0, 0.96, 0.84, 0.7)
+## The lit bevel's width, in pixels.
+@export var lit_bevel_width: float = 2.0
+## How far the glass's shadow falls on the wood outside it, across and down, in pixels.
+@export var glass_shadow: Vector2 = Vector2(5.0, 7.0)
+## The glass's shadow on the wood at its darkest, next to the edge.
+@export var glass_shadow_ink: Color = Color(0.02, 0.01, 0.0, 0.5)
+## Each brass corner clip: how far each arm reaches along the glass's edge, and how broad
+## it is, in pixels.
+@export var clip_arm: Vector2 = Vector2(38.0, 13.0)
+## The clip's brass, clean (at stage 0, already worn) and at the most wear, tarnished.
+@export var clip_brass: Color = Color(0.7, 0.53, 0.24)
+@export var clip_tarnish: Color = Color(0.3, 0.28, 0.18)
 ## How far a card's contact shadow falls from it, down the light.
 @export var card_shadow_drop: Vector2 = Vector2(2.0, 5.0)
 ## How soft a card's contact shadow is, in pixels.
@@ -178,18 +192,16 @@ extends Resource
 @export var fan_turn: float = 9.0
 ## The width of the clip holding the portrait to the card.
 @export var card_clip: float = 34.0
-## How far below the clip's foot the landlord's placard hangs.
-@export var placard_drop: float = 52.0
 ## The placard's width at Standard; wider where its word needs it.
 @export var placard_width: float = 124.0
 ## The board in the placard's painting, its string and its air cut away, in its pixels.
 @export var placard_board: Rect2 = Rect2(3.0, 42.0, 184.0, 79.0)
 ## Where the word may stand on the board, in the painting's pixels.
 @export var placard_words: Rect2 = Rect2(36.0, 50.0, 122.0, 64.0)
-## The board's two eyelets the string is tied through, across (x, y) and down (z).
+## The board's two eyelets it is tacked to the card through, across (x, y) and down (z).
 @export var placard_eyelets: Vector3 = Vector3(26.5, 167.5, 58.0)
-## The string the placard hangs by.
-@export var string_ink: Color = Color(0.2, 0.14, 0.08, 0.9)
+## The tacks holding the placard to the card.
+@export var tack_ink: Color = Color(0.2, 0.14, 0.08, 0.9)
 
 @export_group("Controls")
 ## The controls' place at the player's right hand: the prompt's slip on the glass at its
