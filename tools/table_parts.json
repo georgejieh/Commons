@@ -1,0 +1,85 @@
+{
+  "prefix": "ui_table_",
+  "rooms": [
+    {
+      "crop": [0, 40, 1672, 165],
+      "tone": {"box": [560, 0, 800, 170], "feather": 60, "knee": 95, "amount": 0.75},
+      "from": {
+        "art/backdrops/stages/desk_top_s0.png": "desk.png",
+        "art/backdrops/stages/desk_top_s4.png": "desk_s4.png",
+        "art/backdrops/desk_top.png": "desk_s7.png"
+      }
+    },
+    {
+      "crop": [1330, 165, 1672, 800],
+      "from": {
+        "art/backdrops/stages/desk_side_s0.png": "desk.png",
+        "art/backdrops/stages/desk_side_s4.png": "desk_s4.png",
+        "art/backdrops/desk_side.png": "desk_s7.png"
+      }
+    },
+    {
+      "crop": [0, 800, 1672, 941],
+      "from": {
+        "art/backdrops/stages/desk_foot_s0.png": "desk.png",
+        "art/backdrops/stages/desk_foot_s4.png": "desk_s4.png",
+        "art/backdrops/desk_foot.png": "desk_s7.png"
+      }
+    }
+  ],
+  "sheets": {
+    "art/ui/table/stages": {"suffix": "_s0", "a": "table_parts_a.png", "b": "table_parts_b.png"},
+    "art/ui/table": {"suffix": "", "a": "table_parts_a_s6.png", "b": "table_parts_b_s6.png"}
+  },
+  "parts": {
+    "stamp": {"sheet": "a", "box": [73, 44, 345, 303], "scale": 0.424},
+    "stamp_lifted": {"sheet": "a", "box": [442, 8, 718, 303], "scale": 0.424},
+    "mug": {"sheet": "a", "box": [837, 55, 1096, 304], "scale": 0.42},
+    "mug_tipped": {"sheet": "a", "box": [1205, 54, 1462, 304], "scale": 0.42},
+    "spectacles": {
+      "sheet": "a", "box": [60, 391, 357, 498], "scale": 0.417, "iron": true,
+      "glass": [
+        {"centre": [138, 442.5], "radii": [47, 39.5]},
+        {"centre": [280, 442.5], "radii": [47, 39.5]}
+      ]
+    },
+    "spectacles_open": {
+      "sheet": "a", "box": [417, 372, 763, 528], "scale": 0.417, "iron": true,
+      "glass": [
+        {"centre": [516, 428], "radii": [44, 41.7]},
+        {"centre": [667, 428], "radii": [45.8, 41.7]}
+      ]
+    },
+    "rule_book": {"sheet": "a", "box": [845, 341, 1076, 547], "scale": 0.446},
+    "rule_book_open": {"sheet": "a", "box": [1180, 311, 1472, 547], "scale": 0.446},
+    "tile": {"sheet": "a", "box": [89, 606, 327, 718], "scale": 0.5},
+    "tile_turned": {"sheet": "a", "box": [425, 606, 663, 718], "scale": 0.5},
+    "dish": {"sheet": "a", "box": [756, 570, 1075, 747], "scale": 0.488},
+    "dish_husks": {"sheet": "a", "box": [1150, 571, 1463, 747], "scale": 0.488},
+    "paperweight": {"sheet": "a", "box": [33, 823, 212, 972], "scale": 0.51},
+    "pencil": {"sheet": "a", "box": [238, 873, 496, 920], "scale": 1.057},
+    "keys": {"sheet": "a", "box": [538, 761, 674, 1001], "scale": 0.44},
+    "keys_swung": {"sheet": "a", "box": [772, 761, 949, 994], "scale": 0.44},
+    "sack": {"sheet": "a", "box": [986, 775, 1207, 1005], "scale": 0.413},
+    "suggestion_box": {"sheet": "a", "box": [1237, 795, 1505, 999], "scale": 0.419},
+    "ledger_page": {
+      "sheet": "b", "box": [13, 92, 493, 958], "scale": 0.75,
+      "calm": {"box": [84, 150, 455, 880], "keep": 0.15, "feather": 16}
+    },
+    "card": {
+      "sheet": "b", "box": [514, 96, 1003, 469], "scale": 0.8,
+      "copies": [{"from": [692, 84], "to": [552, 84, 700, 218], "feather": 10}],
+      "calm": {"box": [552, 190, 962, 428], "keep": 0.3, "feather": 14}
+    },
+    "placard": {"sheet": "b", "box": [561, 677, 945, 930], "scale": 0.5},
+    "calendar": {"sheet": "b", "box": [1031, 108, 1270, 390], "scale": 0.6},
+    "strip": {
+      "sheet": "b", "box": [1034, 450, 1508, 601], "scale": 0.6,
+      "calm": {"box": [1076, 472, 1470, 580], "keep": 0.3, "feather": 14}
+    },
+    "scrap": {
+      "sheet": "b", "box": [1074, 812, 1450, 934], "scale": 0.6,
+      "calm": {"box": [1110, 836, 1418, 910], "keep": 0.3, "feather": 12}
+    }
+  }
+}

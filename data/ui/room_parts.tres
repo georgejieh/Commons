@@ -203,6 +203,109 @@ bleed = Vector4(25, 2, 2, 12)
 by_height = true
 outline = PackedVector2Array(0, 0.28, 0.12, 0, 1, 0, 1, 1, 0.12, 1, 0, 0.72, 0, 0.28)
 
+[sub_resource type="Resource" id="calendar"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_calendar.tres"
+slice = Vector4(42, 46, 44, 48)
+by_height = true
+
+[sub_resource type="Resource" id="card"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_card.tres"
+slice = Vector4(44, 48, 48, 50)
+
+[sub_resource type="Resource" id="dish"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_dish.tres"
+
+[sub_resource type="Resource" id="dish_husks"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_dish_husks.tres"
+
+[sub_resource type="Resource" id="keys"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_keys.tres"
+
+[sub_resource type="Resource" id="keys_swung"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_keys_swung.tres"
+
+[sub_resource type="Resource" id="ledger_page"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_ledger_page.tres"
+slice = Vector4(110, 94, 94, 86)
+tiled = true
+
+[sub_resource type="Resource" id="mug"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_mug.tres"
+
+[sub_resource type="Resource" id="mug_tipped"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_mug_tipped.tres"
+
+[sub_resource type="Resource" id="paperweight"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_paperweight.tres"
+
+[sub_resource type="Resource" id="pencil"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_pencil.tres"
+
+[sub_resource type="Resource" id="placard"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_placard.tres"
+
+[sub_resource type="Resource" id="rule_book"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_rule_book.tres"
+
+[sub_resource type="Resource" id="rule_book_open"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_rule_book_open.tres"
+
+[sub_resource type="Resource" id="sack"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_sack.tres"
+
+[sub_resource type="Resource" id="scrap"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_scrap.tres"
+slice = Vector4(20, 16, 20, 16)
+
+[sub_resource type="Resource" id="spectacles"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_spectacles.tres"
+
+[sub_resource type="Resource" id="spectacles_open"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_spectacles_open.tres"
+
+[sub_resource type="Resource" id="stamp"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_stamp.tres"
+
+[sub_resource type="Resource" id="stamp_lifted"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_stamp_lifted.tres"
+
+[sub_resource type="Resource" id="strip"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_strip.tres"
+slice = Vector4(28, 48, 40, 24)
+
+[sub_resource type="Resource" id="suggestion_box"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_suggestion_box.tres"
+
+[sub_resource type="Resource" id="tile"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_tile.tres"
+
+[sub_resource type="Resource" id="tile_turned"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/table/ui_table_tile_turned.tres"
+
 [resource]
 script = ExtResource("1")
 parts = Dictionary[String, ExtResource("2")]({
@@ -212,6 +315,8 @@ parts = Dictionary[String, ExtResource("2")]({
 "booklet": SubResource("booklet"),
 "box": SubResource("box"),
 "box_open": SubResource("box_open"),
+"calendar": SubResource("calendar"),
+"card": SubResource("card"),
 "clip": SubResource("clip"),
 "clipboard": SubResource("clipboard"),
 "cloth_glow": SubResource("cloth_glow"),
@@ -220,18 +325,28 @@ parts = Dictionary[String, ExtResource("2")]({
 "cubby": SubResource("cubby"),
 "curtain": SubResource("curtain"),
 "curtain_open": SubResource("curtain_open"),
+"dish": SubResource("dish"),
+"dish_husks": SubResource("dish_husks"),
 "door_closed": SubResource("door_closed"),
 "door_half": SubResource("door_half"),
 "door_wide": SubResource("door_wide"),
 "easel": SubResource("easel"),
 "file_card": SubResource("file_card"),
 "frame": SubResource("frame"),
+"keys": SubResource("keys"),
+"keys_swung": SubResource("keys_swung"),
 "label": SubResource("label"),
 "label_spent": SubResource("label_spent"),
+"ledger_page": SubResource("ledger_page"),
+"mug": SubResource("mug"),
+"mug_tipped": SubResource("mug_tipped"),
 "name": SubResource("name"),
 "pad": SubResource("pad"),
 "pad_lifted": SubResource("pad_lifted"),
+"paperweight": SubResource("paperweight"),
+"pencil": SubResource("pencil"),
 "pin": SubResource("pin"),
+"placard": SubResource("placard"),
 "plank_1": SubResource("plank_1"),
 "plank_2": SubResource("plank_2"),
 "plank_3": SubResource("plank_3"),
@@ -239,9 +354,21 @@ parts = Dictionary[String, ExtResource("2")]({
 "plank_5": SubResource("plank_5"),
 "rack": SubResource("rack"),
 "rail": SubResource("rail"),
+"rule_book": SubResource("rule_book"),
+"rule_book_open": SubResource("rule_book_open"),
+"sack": SubResource("sack"),
+"scrap": SubResource("scrap"),
 "sign": SubResource("sign"),
+"spectacles": SubResource("spectacles"),
+"spectacles_open": SubResource("spectacles_open"),
+"stamp": SubResource("stamp"),
+"stamp_lifted": SubResource("stamp_lifted"),
 "stand": SubResource("stand"),
 "sticker": SubResource("sticker"),
+"strip": SubResource("strip"),
+"suggestion_box": SubResource("suggestion_box"),
 "tag": SubResource("tag"),
-"tag_spent": SubResource("tag_spent")
+"tag_spent": SubResource("tag_spent"),
+"tile": SubResource("tile"),
+"tile_turned": SubResource("tile_turned")
 })

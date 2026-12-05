@@ -13,8 +13,12 @@ For each part:
    exact, with the key's share taken back out of every edge pixel, so no pink fringe is
    left. Only pixels within reach of the key are touched, so a faded rose stays.
 3. Copy or calm a patch, or several, where the part says so: a nine-slice middle that must
-   not hold a clip, or a ground a price is printed on, which stays quiet however worn the
-   part is.
+   not hold a clip (a copy may `feather` its edge in by that many pixels, so a repair among
+   stains has no seam), or a ground a price is printed on, which stays quiet however worn
+   the part is. A part with lenses (`glass`: a list of `{"centre": [x, y], "radii": [rx, ry]}`
+   in sheet pixels) has everything inside each lens made clear glass, a faint warm tint with
+   a little more alpha where the painting has a highlight or a crack, since the key colour
+   shows through painted glass and no colour of the painting is kept there.
 4. Warm what the key has bled into the dark of a part, unless the part is meant to hold a
    rose (`rose`): where red and blue run together over green, and where a dark maroon has
    blue beside its green, both come down to what the browns round it have. A thing of wire
@@ -26,6 +30,14 @@ For each part:
 A thing that is part of a page's painting, as the title's cloth is, has its other states
 and its lettering cut from edits of that painting (`paintings` in the data): see
 `tools/painted_states.py`.
+
+A page's backdrops are cut from paintings by `rooms`: one crop of each painting, or a list
+of entries, each with its `crop` and its `from` (target file: painting), so a page can keep
+only what shows. An entry may carry `tone`, a glare brought down before it is cropped:
+`box` (where the whole of it applies, in the painting's pixels), `feather` (how far it
+fades out past the box), `knee` (the luma up to which wood is left as it is) and `amount`
+(the share of the excess over the knee taken off, the hue of what is taken off going over
+to the wood's own). A side of the box on the painting's edge does not fade.
 
 The output is deterministic: the same sheets always give byte-identical files.
 
@@ -39,6 +51,7 @@ from typing import Any
 
 from PIL import Image, ImageChops, ImageFilter
 
+from glass_and_glare import glass, toned
 from painted_states import (  # noqa: F401, the tests reach them here
     inked,
     joined,
@@ -85,7 +98,6 @@ INK_RED, INK_BLUE = 12, 0.8
 SPILL_LEFT = 24
 # A pixel fainter than this is dropped.
 LEAST_ALPHA = 24
-
 Box = tuple[int, int, int, int]
 RGB = tuple[int, int, int]
 RGBA = tuple[int, int, int, int]
@@ -179,11 +191,22 @@ def is_maroon(red: int, green: int, blue: int) -> bool:
     return dark and green * MAROON[0] < red < green * MAROON[1]
 
 
-def copy_patch(image: Image.Image, source: tuple[int, int], target: Box) -> None:
-    """Paints target over with the patch of its size whose corner is at source."""
+def copy_patch(image: Image.Image, source: tuple[int, int], target: Box, feather: int = 0) -> None:
+    """Paints target over with the patch of its size whose corner is at source.
+
+    With a feather, the patch is all there from that many pixels in from its edges and fades
+    out to them, so a repair among stains has no seam.
+    """
     left, top, right, bottom = target
     end = (source[0] + right - left, source[1] + bottom - top)
-    image.paste(image.crop((*source, *end)), (left, top))
+    patch = image.crop((*source, *end))
+    if not feather:
+        image.paste(patch, (left, top))
+        return
+    mask = Image.new("L", patch.size, 0)
+    mask.paste(255, (feather, feather, patch.width - feather, patch.height - feather))
+    ramp = mask.filter(ImageFilter.GaussianBlur(feather / 2)).point(lambda v: min(v * 2, 255))
+    image.paste(patch, (left, top), ramp)
 
 
 def calm(image: Image.Image, quiet: dict[str, Any]) -> None:
@@ -217,10 +240,12 @@ def cut(sheets: list[Image.Image], spec: dict[str, Any]) -> list[Image.Image]:
     for sheet in sheets:
         whole = sheet.copy()
         for copied in spec.get("copies", []):
-            copy_patch(whole, tuple(copied["from"]), tuple(copied["to"]))
+            copy_patch(whole, tuple(copied["from"]), tuple(copied["to"]), copied.get("feather", 0))
         quiets = spec.get("calm", [])
         for quiet in quiets if isinstance(quiets, list) else [quiets]:
             calm(whole, quiet)
+        if "glass" in spec:
+            glass(whole, spec["glass"])
         pieces.append(whole.crop(tuple(spec["box"])))
     held = pieces[0].getchannel("A")
     for piece in pieces[1:]:
@@ -254,9 +279,13 @@ def _sized(piece: Image.Image, scale: float) -> Image.Image:
 def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
     """Cuts every backdrop and part data names out of the sheets folder, under root."""
     rooms = data["rooms"]
-    for target, source in rooms["from"].items():
-        with Image.open(sheets / source) as image:
-            _save(image.convert("RGB").crop(tuple(rooms["crop"])), root / target)
+    for room in rooms if isinstance(rooms, list) else [rooms]:
+        for target, source in room["from"].items():
+            with Image.open(sheets / source) as image:
+                painting = image.convert("RGB")
+            if "tone" in room:
+                painting = toned(painting, room["tone"])
+            _save(painting.crop(tuple(room["crop"])), root / target)
     keyed: dict[tuple[str, str], Image.Image] = {}
     for folder, version in data["sheets"].items():
         for name, source in version.items():
