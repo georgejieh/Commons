@@ -1,0 +1,211 @@
+class_name DeskTop
+extends Resource
+## Where things are on the brigade office's desk, the table seen from above (ADR 0046), how
+## they stand on it and how they answer the hand. What lies on a painting is in that
+## painting's own pixels; everything else is in pixels of the 1920 px canvas at 1920x1080.
+## A taller screen shows more wood under the glass and moves nothing else.
+
+@export_group("Painting")
+## The desk painting's size, in its pixels, before it was cut into pieces.
+@export var painting: Vector2 = Vector2(1672.0, 941.0)
+## The rows of the painting the top piece holds, the rack and its shadow: from, to.
+@export var top_rows: Vector2 = Vector2(40.0, 165.0)
+## The columns and rows of the painting the side piece holds, right of the glass.
+@export var side: Rect2 = Rect2(1330.0, 165.0, 342.0, 635.0)
+## The rows of the painting the foot piece holds, down to the desk's near edge.
+@export var foot_rows: Vector2 = Vector2(800.0, 941.0)
+## The poster's own paper inside its painted frame, in the poster's pixels: what is drawn
+## under the glass.
+@export var poster_paper: Rect2 = Rect2(48.0, 48.0, 1574.0, 850.0)
+## The middle of the poster's sun, in its pixels: the glass must show it.
+@export var poster_sun: Vector2 = Vector2(847.0, 115.0)
+## The middle of the peasant's face, in the poster's pixels: the glass must show it.
+@export var poster_face: Vector2 = Vector2(845.0, 720.0)
+## The least the sun's and the face's middles stand inside the glass's edge, in pixels.
+@export var poster_keep: float = 40.0
+
+@export_group("Glass")
+## The sheet of desk glass: from the screen's left edge to the ledger, and from under the
+## rack to the desk's near edge.
+@export var glass: Rect2 = Rect2(0.0, 140.0, 1546.0, 924.0)
+## The width of the glass's bright bevel, in pixels.
+@export var bevel_width: float = 1.5
+## The bevel's light, clean.
+@export var bevel: Color = Color(1.0, 0.97, 0.88, 0.55)
+## The bevel's light at the most wear.
+@export var bevel_worn: Color = Color(0.86, 0.8, 0.66, 0.4)
+## The dark under the bevel, where the glass's edge stands off the wood.
+@export var edge_shade: Color = Color(0.08, 0.04, 0.02, 0.45)
+## How big a chip out of a corner is, at no wear (x) and at the most (y), in pixels.
+@export var chips: Vector2 = Vector2(7.0, 16.0)
+## How strong the sheen across the glass is.
+@export var sheen: float = 0.06
+## The sheen's two bands: the broad one's width, the thin one's, and the gap between them.
+@export var sheen_bands: Vector3 = Vector3(150.0, 46.0, 120.0)
+## How far the sheen leans from upright, in degrees.
+@export var sheen_lean: float = 24.0
+## How cloudy the glass is, clean (x) and at the most wear (y): a film over what is under.
+@export var cloud: Vector2 = Vector2(0.03, 0.12)
+## The film's colour.
+@export var film: Color = Color(0.86, 0.8, 0.66)
+## How many scratches the glass has, at no wear (x) and at the most (y).
+@export var scratches: Vector2i = Vector2i(5, 28)
+## How long a scratch is, shortest (x) and longest (y), in pixels.
+@export var scratch_length: Vector2 = Vector2(40.0, 220.0)
+## How faint a scratch is.
+@export var scratch_alpha: float = 0.22
+## The wear past which the glass is cracked.
+@export var crack_from: float = 0.6
+## How many cracks run in from its corners at the most wear.
+@export var cracks: int = 3
+## How far a card's contact shadow falls from it, down the light.
+@export var card_shadow_drop: Vector2 = Vector2(2.0, 5.0)
+## How soft a card's contact shadow is, in pixels.
+@export var card_shadow_soft: float = 5.0
+
+@export_group("Layout")
+## The middle of the play on the glass, across. The Cadre board centres on it between the
+## seats.
+@export var play_center: float = 790.0
+## Where the villagers' places start, down the glass.
+@export var seat_top: float = 146.0
+## A villager's place's width.
+@export var seat_width: float = 380.0
+## How far each villager's place stands from the play's middle.
+@export var seat_offset: float = 330.0
+## The Cadre board's top and size, centred on the play's middle.
+@export var board: Rect2 = Rect2(0.0, 168.0, 596.0, 140.0)
+## The trick's box: half its width about the play's middle, its top and its height. It
+## stops short of the Campaigns at its left.
+@export var pile: Vector3 = Vector3(320.0, 380.0, 300.0)
+## The height the claim sheet and the audit slip centre on, between the seats and the hand.
+@export var sheet_middle: float = 540.0
+## The least gap between a sheet and the hand or the rack.
+@export var sheet_gap: float = 8.0
+## The hand's fan: its right end stops short of the controls, so the lean of a full hand's
+## last card, which reaches about 98 px past its middle, never runs under them.
+@export var hand: Rect2 = Rect2(120.0, 830.0, 1016.0, 220.0)
+## How tall the stone paperweight on the Campaigns stands.
+@export var weight_tall: float = 54.0
+## Where the paperweight lies from the Campaigns' top right corner.
+@export var weight_at: Vector2 = Vector2(-44.0, -22.0)
+## The strip under the glass that says what the player is this round.
+@export var you_at: Rect2 = Rect2(120.0, 746.0, 900.0, 40.0)
+## The strip's margins round its words: left, top, right, foot. Its top is narrow, so the
+## words stand where the line always stood, just under the notice.
+@export var you_inset: Vector4 = Vector4(21.0, 4.0, 21.0, 6.0)
+## The room the strip's words stand in, from their top down to a lifted card's top; the
+## strip's foot may lie under a lifted card.
+@export var you_room: float = 46.0
+## The ledger lying open on the wood right of the glass.
+@export var ledger: Rect2 = Rect2(1560.0, 150.0, 340.0, 480.0)
+## The ledger page's margins round its lines: the spine's side, top, outer edge, foot.
+@export var ledger_inset: Vector4 = Vector4(60.0, 40.0, 28.0, 60.0)
+## How long the pencil in the ledger's gutter lies.
+@export var pencil_long: float = 230.0
+## Where the pencil's middle lies, from the ledger's top left.
+@export var pencil_at: Vector2 = Vector2(52.0, 270.0)
+
+@export_group("Rack")
+## Where the rack's things stand along it: from its left end to its right, from the
+## screen's top to the rack's front edge, where they stand; a thing taller than the rack
+## rises against the wood behind it.
+@export var rack: Rect2 = Rect2(84.0, 0.0, 1752.0, 104.0)
+## Between the rack's things, in pixels.
+@export var rack_gap: float = 18.0
+## How tall the calendar stands.
+@export var calendar_tall: float = 104.0
+## The margins of the calendar's leaf, where the run's place is written: its sides, the
+## rings and red band over it, and the page edges under it.
+@export var calendar_leaf: Vector4 = Vector4(10.0, 31.0, 14.0, 30.0)
+## The Quota's bar, in pixels.
+@export var quota_bar: Vector2 = Vector2(300.0, 30.0)
+## Each meter's bar, in pixels.
+@export var meter_bar: Vector2 = Vector2(150.0, 18.0)
+## The width of the seal stamped on the Quota bar once it is met.
+@export var seal_width: float = 92.0
+## How tall the grain sack and the suggestion box stand beside their gauges.
+@export var meter_thing: float = 78.0
+## The ground a meter's bar is inked on: the paper's own, a little darker.
+@export var bar_ground: Color = Color(0.24, 0.16, 0.09, 0.16)
+## The rule inked round a meter's bar.
+@export var bar_rule: Color = Color(0.17, 0.11, 0.06, 0.8)
+## How tall the keys hang over the word Menu.
+@export var keys_tall: float = 66.0
+## Seconds a gauge's bar takes to reach a new value.
+@export var fill_time: float = 0.6
+
+@export_group("Rules booklet")
+## The open booklet's two pages on the desk, at 1920x1080; a taller screen centres it.
+@export var spread: Rect2 = Rect2(250.0, 92.0, 1420.0, 850.0)
+## A page's margins round its words: outer edge, top, spine side, foot.
+@export var page_margin: Vector4 = Vector4(56.0, 52.0, 48.0, 64.0)
+## How wide the shadow down the spine is, each side of it.
+@export var spine: float = 34.0
+## The shade down the spine at its darkest.
+@export var spine_shade: Color = Color(0.2, 0.12, 0.05, 0.4)
+## The shadow the booklet casts on the desk.
+@export var booklet_shadow: Color = Color(0.03, 0.02, 0.01, 0.55)
+## How far down and right the booklet's shadow falls.
+@export var booklet_drop: Vector2 = Vector2(10.0, 14.0)
+## The rule round each page's edge.
+@export var page_edge: Color = Color(0.36, 0.25, 0.14, 0.6)
+## The body's type at Standard: one size through the booklet.
+@export var body_size: int = 20
+## A heading's type at Standard: one size through the booklet.
+@export var heading_size: int = 28
+## The space between lines of the body, in pixels.
+@export var leading: int = 4
+## The space between paragraphs, in pixels.
+@export var paragraph: int = 12
+## Between a hand type's columns, in pixels.
+@export var column_gap: float = 24.0
+## Seconds the booklet takes to come up from its place among the controls.
+@export var rise_time: float = 0.2
+## How small it starts as it comes up.
+@export var rise_from: float = 0.2
+
+@export_group("Seats")
+## A registration card's margins inside its red rule: left, top, right, foot.
+@export var card_inset: Vector4 = Vector4(26.0, 28.0, 30.0, 30.0)
+## The scrap a villager's words are on: its margins round them.
+@export var scrap_inset: Vector4 = Vector4(22.0, 12.0, 22.0, 12.0)
+## How far the scrap is tucked in from the card's sides (x) and under its foot (y).
+@export var scrap_tuck: Vector2 = Vector2(14.0, 18.0)
+## How far each card back in a villager's fan stands from the next, in pixels.
+@export var fan_step: float = 6.0
+## How far the fan's cards turn from the front one, the last the most, in degrees.
+@export var fan_turn: float = 9.0
+## The width of the clip holding the portrait to the card.
+@export var card_clip: float = 34.0
+## How far below the clip's foot the landlord's placard hangs.
+@export var placard_drop: float = 52.0
+## The placard's width at Standard; wider where its word needs it.
+@export var placard_width: float = 124.0
+## The board in the placard's painting, its string and its air cut away, in its pixels.
+@export var placard_board: Rect2 = Rect2(3.0, 42.0, 184.0, 79.0)
+## Where the word may stand on the board, in the painting's pixels.
+@export var placard_words: Rect2 = Rect2(36.0, 50.0, 122.0, 64.0)
+## The board's two eyelets the string is tied through, across (x, y) and down (z).
+@export var placard_eyelets: Vector3 = Vector3(26.5, 167.5, 58.0)
+## The string the placard hangs by.
+@export var string_ink: Color = Color(0.2, 0.14, 0.08, 0.9)
+
+@export_group("Controls")
+## The controls' place at the player's right hand: the prompt's slip on the glass at its
+## left, as wide as prompt_width, and the things on the wood under the ledger at its
+## right. Its foot holds; a taller prompt grows up into the empty glass.
+@export var actions: Rect2 = Rect2(1236.0, 640.0, 668.0, 416.0)
+## How wide the prompt's slip is, from the place's left edge.
+@export var prompt_width: float = 300.0
+## Where the things start across, from the place's left edge.
+@export var things_from: float = 320.0
+## Between the things, across (x) and down (y).
+@export var thing_gap: Vector2 = Vector2(8.0, 6.0)
+## How tall a thing lies over its label.
+@export var thing_tall: float = 72.0
+## How tall the stamp stands over its label, the primary control.
+@export var stamp_tall: float = 88.0
+## Seconds a pressed thing takes to answer: the stamp down, the mug set down, the tile
+## turned.
+@export var press_time: float = 0.08

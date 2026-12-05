@@ -39,6 +39,14 @@ func setup(
 	_open_deck = open_deck
 
 
+## An arrow while a thing among the controls holds the focus gives the arrow back to the
+## hand's cursor (ADR 0046): the things take the focus from Tab, never the arrows.
+static func arrows_to_hand(event: InputEvent, controls: Control) -> void:
+	var held: Control = controls.get_viewport().gui_get_focus_owner()
+	if held != null and controls.is_ancestor_of(held) and KeyBindings.cursor_step(event) != 0:
+		held.release_focus()
+
+
 ## Acts on event and returns true when it used it.
 func handle(event: InputEvent) -> bool:
 	if picker != null and picker.handle(event):

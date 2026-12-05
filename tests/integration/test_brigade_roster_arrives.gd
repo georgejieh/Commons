@@ -44,10 +44,12 @@ func _table(level: int, screen: Vector2i) -> TableScreen:
 ## The pieces of the right column and the play area, which the roster must never move.
 func _layout(table: TableScreen) -> Array[Rect2]:
 	var pieces: Array[Rect2] = []
-	for piece: Control in (
-		[table.seats[Seats.RIGHT], table.debuffs, table.actions] as Array[Control]
-	):
+	for piece: Control in [table.seats[Seats.RIGHT], table.debuffs] as Array[Control]:
 		pieces.append(piece.get_global_rect())
+	# The controls are the prompt's slip and the things (ADR 0046); the rest of their
+	# place is open glass.
+	pieces.append(table.actions.slip_rect())
+	pieces.append(table.actions.things_rect())
 	return pieces
 
 

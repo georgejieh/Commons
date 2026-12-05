@@ -1,44 +1,38 @@
 class_name TableHud
-extends PanelContainer
-## The bar across the top of the table: where you are in the run, the Quota as a bar
-## that fills as work points reach you and is sealed when met, both meters and your
-## coupons. It reads the run through its view and never changes it. Each figure shows as
+extends Control
+## The rack along the desk's far edge (ADR 0046), where the run's figures stand: the desk
+## calendar, its leaf lettered with where you are in the run; the Quota, Famine and
+## Denunciation gauges, each a paper strip in a brass holder with its name and its bar
+## inked on it, the grain sack by Famine and the suggestion box by Denunciation; the coupon
+## booklet with the coupons held; and the office keys on their hook, which open the menu.
+## It reads the run through its view and never changes it. Each figure shows as
 ## ShownFigures says (ADR 0022): a dark meter is "None reported" in place of its bar and
 ## never pulses, a dark norm hides the Quota's target, and at the stage past the last
 ## every figure reads as a success.
 
 ## The ink of the Denunciation meter's bar.
 const ZEAL: Color = Color("c8341e")
-
-## The Quota bar's size, in pixels.
-const QUOTA_BAR: Vector2 = Vector2(300, 30)
-## Each meter bar's size, in pixels.
-const METER_BAR: Vector2 = Vector2(150, 18)
-## The width of the seal stamped on the Quota bar when it is met, in pixels.
-const SEAL_WIDTH: float = 92.0
 ## The size of "None reported" where a meter's bar would be.
 const NONE_SIZE: int = 18
-## The status line's type at Standard; fitted down, never under Standard, to its room.
+## The status line's type at Standard; fitted down, never under Standard, to its leaf.
 const STATUS_SIZE: int = 26
 ## The coupons' type at Standard.
 const COUPONS_SIZE: int = 26
-## Seconds a bar takes to reach a new value.
-const FILL_TIME: float = 0.6
+## The Quota count's type on its bar at Standard.
+const QUOTA_SIZE: int = 20
 ## The key of the Quota's bar among the bars, beside the two meters' keys.
 const QUOTA: String = "quota"
-## The bar's margin at its right and left ends, in pixels: with TOP, the Menu's corner,
-## which every quiet corner control keeps.
-const SIDE: int = 32
-## The bar's margin over and under its row, in pixels.
-const TOP: int = 14
-## Between the row's pieces, in pixels.
-const SEPARATION: int = 24
 ## The Menu's words at Standard, and every quiet corner control's.
 const MENU_SIZE: int = 18
+## The corner a quiet control keeps on a screen with no rack, as the arrival's Skip: its
+## margin from the screen's side, in pixels.
+const SIDE: int = 32
+## The same corner's margin from the screen's top, in pixels.
+const TOP: int = 14
 
-## Where you are in the run, as a line across the bar's left.
+## Where you are in the run, on the calendar's leaf.
 var status: Label = Label.new()
-## The coupons held, beside the coupon icon.
+## The coupons held, on the booklet's cover.
 var coupons: Label = Label.new()
 ## The Quota as a bar that fills as work points reach you, sealed when met.
 var quota: QuotaBar = QuotaBar.new()
@@ -46,11 +40,14 @@ var quota: QuotaBar = QuotaBar.new()
 var famine: ProgressBar = ProgressBar.new()
 ## The Denunciation meter's bar.
 var denunciation: ProgressBar = ProgressBar.new()
-## Opens the pause menu.
-var menu: Button = Button.new()
+## The keys on their hook: they open the pause menu.
+var menu: PropButton = PropButton.new(
+	RoomParts.KEYS, RoomParts.KEYS_SWUNG, PropButton.Opens.ON_HOVER, false, true
+)
 ## Room kept left of Menu for another quiet control, as the arrival's Skip; none at rest.
 var corner_room: Control = Control.new()
 
+var _desk: DeskTop = TableDesk.DESK
 var _target: float = 1.0
 ## The width the corner's room was last given.
 var _corner_wide: float = 0.0
@@ -64,47 +61,62 @@ var _goals: Dictionary[String, float] = {
 	QUOTA: 0.0, RunCorrections.FAMINE: 0.0, RunCorrections.DENUNCIATION: 0.0
 }
 var _tweens: Dictionary[String, Tween] = {}
+var _row: HBoxContainer = HBoxContainer.new()
+var _calendar: PanelContainer = RoomKit.panel(
+	RoomParts.CALENDAR, RoomShadow.Kind.STANDS, TableDesk.DESK.calendar_leaf
+)
+var _booklet: CouponBooklet = CouponBooklet.new(coupons)
 
 
 func _ready() -> void:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = ScreenKit.INK
-	style.content_margin_left = SIDE
-	style.content_margin_right = SIDE
-	style.content_margin_top = TOP
-	style.content_margin_bottom = TOP
-	add_theme_stylebox_override("panel", style)
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", SEPARATION)
-	status.add_theme_color_override("font_color", ScreenKit.PAPER)
-	status.add_theme_font_size_override("font_size", TextSize.px(STATUS_SIZE))
-	status.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status.clip_text = true
-	status.resized.connect(_fit_status)
-	row.add_child(status)
-	row.add_child(_quota_box())
-	row.add_child(
-		_meter(RunCorrections.FAMINE, famine, ScreenKit.GRAIN_BAR, ScreenKit.ART.icon_famine)
-	)
-	row.add_child(
-		_meter(RunCorrections.DENUNCIATION, denunciation, ZEAL, ScreenKit.ART.icon_denunciation)
-	)
-	row.add_child(_icon(ScreenKit.ART.icon_coupon))
-	coupons.add_theme_color_override("font_color", ScreenKit.COUPON_ON_DARK)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_row.add_theme_constant_override("separation", roundi(_desk.rack_gap))
+	_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_row.position = _desk.rack.position
+	_row.size = _desk.rack.size
+	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_row)
+	_lay_calendar()
+	_row.add_child(_gauge(QUOTA, quota))
+	_lay_meter(RunCorrections.FAMINE, famine, ScreenKit.GRAIN_BAR, RoomParts.SACK)
+	_lay_meter(RunCorrections.DENUNCIATION, denunciation, ZEAL, RoomParts.SUGGESTION_BOX)
 	coupons.add_theme_font_size_override("font_size", TextSize.px(COUPONS_SIZE))
 	coupons.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	row.add_child(coupons)
-	menu.text = tr("pause.open")
-	menu.theme_type_variation = CommonsTheme.GHOST
-	menu.add_theme_font_size_override("font_size", TextSize.px(MENU_SIZE))
-	menu.tooltip_text = tr("pause.open_tip")
-	UiMotion.hoverable(menu)
+	_stand(_booklet)
+	var spare: Control = Control.new()
+	spare.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_row.add_child(spare)
 	corner_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	corner_room.visible = false
-	row.add_child(corner_room)
-	row.add_child(menu)
-	add_child(row)
+	_row.add_child(corner_room)
+	_lay_menu()
+
+
+func _lay_calendar() -> void:
+	status.add_theme_color_override("font_color", ScreenKit.INK)
+	status.add_theme_font_size_override("font_size", TextSize.px(STATUS_SIZE))
+	status.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
+	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status.clip_text = true
+	status.resized.connect(_fit_status)
+	_calendar.custom_minimum_size.y = _desk.calendar_tall
+	_calendar.add_child(status)
+	_stand(_calendar)
+
+
+func _lay_menu() -> void:
+	menu.text = tr("pause.open")
+	menu.tooltip_text = tr("pause.open_tip")
+	menu.set_thing_tall(_desk.keys_tall)
+	RoomKit.set_words([menu] as Array[Control], MENU_SIZE)
+	_stand(menu)
+
+
+## Stands a thing on the rack, its foot on the rack's front edge.
+func _stand(thing: Control) -> void:
+	thing.size_flags_vertical = Control.SIZE_SHRINK_END
+	_row.add_child(thing)
 
 
 ## Where the run stands and the coupons held. The bars move through sync() and the
@@ -121,9 +133,10 @@ func show_state(state: RunView, rounds: int) -> void:
 			}
 		)
 	)
+	_booklet.spent_to(state.coupons())
 	coupons.text = ShownFigures.coupons(state.coupons(), "table.coupons")
 	_fit_coupons(Strings.count("table.coupons", state.coupons()))
-	_fit_status()
+	_fit_calendar()
 	_state = state
 	quota.show_as(QuotaBar.mode_for(state))
 	for meter: String in _bars:
@@ -134,8 +147,18 @@ func show_state(state: RunView, rounds: int) -> void:
 			_fit_none(_none[meter])
 
 
-## The bar is of a fixed size: where you are grows with the text size only while it
-## fits the room the bar leaves it (ADR 0034).
+## The calendar is as wide as its leaf needs for the run's place at Standard, so the rack
+## keeps its room at every text size.
+func _fit_calendar() -> void:
+	var line: Vector2 = ScreenKit.DISPLAY_BOLD.get_string_size(
+		status.text, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE
+	)
+	var leaf: Vector4 = _desk.calendar_leaf
+	_calendar.custom_minimum_size.x = ceilf(line.x) + leaf.x + leaf.z
+	_fit_status()
+
+
+## Where you are grows with the text size only while it fits its leaf (ADR 0034).
 func _fit_status() -> void:
 	var font: Font = ScreenKit.DISPLAY_BOLD
 	var room: float = status.size.x
@@ -148,8 +171,8 @@ func _fit_status() -> void:
 
 
 ## Fits the coupons' words, as the stage past the last shows them, down, never under
-## Standard, to the width the count itself would take, so the status line keeps its room
-## at every text size (ADR 0034).
+## Standard, to the width the count itself would take, so the rack keeps its room at every
+## text size (ADR 0034).
 func _fit_coupons(counted: String) -> void:
 	var font: Font = ScreenKit.DISPLAY_BOLD
 	var room: float = (
@@ -166,14 +189,14 @@ func _fit_coupons(counted: String) -> void:
 
 
 ## Fits the words shown where a meter's bar would be down, never under Standard, to the
-## bar's width, so the status line keeps its room at every text size (ADR 0034).
-static func _fit_none(none: Label) -> void:
+## bar's width, so the rack keeps its room at every text size (ADR 0034).
+func _fit_none(none: Label) -> void:
 	var font: Font = none.get_theme_font("font")
 	var fits: Callable = func(font_size: int) -> bool:
 		var line: Vector2 = font.get_string_size(
 			none.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
 		)
-		return line.x <= METER_BAR.x
+		return line.x <= _desk.meter_bar.x
 	none.add_theme_font_size_override("font_size", TextSize.fit(NONE_SIZE, NONE_SIZE, fits))
 
 
@@ -249,7 +272,7 @@ func _move(bar: String, value: float, animate: bool, delay: float = 0.0) -> void
 	_tweens[bar] = tween
 	tween.tween_interval(delay)
 	tween.tween_callback(_swell.bind(bar))
-	var fill: MethodTweener = tween.tween_method(_show.bind(bar), from, value, FILL_TIME)
+	var fill: MethodTweener = tween.tween_method(_show.bind(bar), from, value, _desk.fill_time)
 	fill.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 
 
@@ -268,71 +291,72 @@ func _swell(bar: String) -> void:
 		moved = famine
 	elif bar == RunCorrections.DENUNCIATION:
 		moved = denunciation
-	UiMotion.pulse(moved.get_parent() as Control)
+	UiMotion.pulse(_holder(moved))
 
 
-## The Quota bar under its label.
-func _quota_box() -> Control:
-	var box: HBoxContainer = HBoxContainer.new()
-	var label: Label = Label.new()
-	label.theme_type_variation = CommonsTheme.EYEBROW
-	label.text = tr("keyword.quota.name").to_upper()
-	label.add_theme_color_override("font_color", ScreenKit.PAPER)
-	quota.setup(QUOTA_BAR, SEAL_WIDTH, 20)
-	box.add_child(label)
-	box.add_child(quota)
-	return box
+## The brass holder a bar's strip stands in.
+static func _holder(bar: Control) -> Control:
+	var holder: Node = bar
+	while holder != null and not holder is PanelContainer:
+		holder = holder.get_parent()
+	return holder as Control if holder != null else bar
 
 
-func _meter(meter: String, bar: ProgressBar, color: Color, icon: Texture2D) -> HBoxContainer:
-	var box: HBoxContainer = HBoxContainer.new()
-	box.add_child(_icon(icon))
-	var label: Label = Label.new()
-	label.theme_type_variation = CommonsTheme.EYEBROW
-	label.text = tr("meter." + meter).to_upper()
-	label.add_theme_color_override("font_color", ScreenKit.PAPER)
-	bar.custom_minimum_size = METER_BAR
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+## A gauge: a paper strip in a brass holder, the bar's name over it in ink.
+func _gauge(meter: String, bar: Control) -> PanelContainer:
+	var holder: PanelContainer = RoomKit.panel(
+		RoomParts.LABEL, RoomShadow.Kind.STANDS, RoomKit.ROOM.label_inset
+	)
+	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var lines: VBoxContainer = VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 0)
+	var key: String = "keyword.quota.name" if meter == QUOTA else "meter." + meter
+	var label: Label = ScreenKit.eyebrow(tr(key))
+	label.add_theme_color_override("font_color", ScreenKit.INK)
+	lines.add_child(label)
+	if bar == quota:
+		quota.setup(_desk.quota_bar, _desk.seal_width, QUOTA_SIZE)
+	lines.add_child(bar)
+	holder.add_child(lines)
+	return holder
+
+
+func _lay_meter(meter: String, bar: ProgressBar, color: Color, thing: String) -> void:
+	_stand(RoomKit.thing(thing, _desk.meter_thing))
+	bar.custom_minimum_size = _desk.meter_bar
 	bar.show_percentage = false
 	var ground: StyleBoxFlat = StyleBoxFlat.new()
-	ground.bg_color = ScreenKit.BAR_GROUND
+	ground.bg_color = _desk.bar_ground
+	ground.border_color = _desk.bar_rule
+	ground.set_border_width_all(1)
 	bar.add_theme_stylebox_override("background", ground)
 	bar.max_value = 100
 	var fill: StyleBoxFlat = StyleBoxFlat.new()
 	fill.bg_color = color
 	bar.add_theme_stylebox_override("fill", fill)
-	box.add_child(label)
-	box.add_child(bar)
-	# The same width as the bar, so the row keeps its place when the words replace it.
+	var holder: PanelContainer = _gauge(meter, bar)
+	# The same width as the bar, so the strip keeps its size when the words replace it.
 	var none: Label = Label.new()
 	none.text = ShownFigures.none_reported()
-	none.custom_minimum_size = Vector2(METER_BAR.x, 0)
-	none.add_theme_color_override("font_color", ScreenKit.PAPER)
+	none.custom_minimum_size = Vector2(_desk.meter_bar.x, 0)
+	none.add_theme_color_override("font_color", ScreenKit.INK)
 	none.add_theme_font_size_override("font_size", TextSize.px(NONE_SIZE))
-	none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	none.visible = false
-	box.add_child(none)
+	holder.get_child(0).add_child(none)
 	_bars[meter] = bar
 	_none[meter] = none
-	return box
+	_row.add_child(holder)
 
 
-static func _icon(texture: Texture2D) -> TextureRect:
-	var icon: TextureRect = TextureRect.new()
-	icon.texture = texture
-	icon.custom_minimum_size = Vector2(44, 44)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	return icon
-
-
-## Keeps room as wide as wide on the bar just left of Menu, for a quiet control the bar does
-## not own, as the arrival's Skip; none at 0. Returns where that room is on screen, at
-## Menu's height and level; it settles once the bar has been laid out again.
+## Keeps room as wide as wide on the rack just left of Menu, for a quiet control the rack
+## does not own, as the arrival's Skip; none at 0. Returns where that room is on screen,
+## at Menu's height and level; it settles once the rack has been laid out again.
 func keep_corner(wide: float) -> Rect2:
 	if not is_equal_approx(wide, _corner_wide):
 		_corner_wide = wide
 		corner_room.custom_minimum_size = Vector2(wide, 0.0)
 		corner_room.visible = wide > 0.0
-	var at: Vector2 = Vector2(menu.global_position.x - SEPARATION - wide, menu.global_position.y)
+	var at: Vector2 = Vector2(
+		menu.global_position.x - _desk.rack_gap - wide, menu.global_position.y
+	)
 	return Rect2(at, Vector2(wide, menu.size.y))

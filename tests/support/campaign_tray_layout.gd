@@ -20,7 +20,7 @@ static func check_clear(suite: GdUnitTestSuite, table: TableScreen, screen: Vect
 	]
 	var seats: Dictionary[int, SeatPanel] = table.seats
 	keep_clear.append_array(seats.values())
-	var dressing: Control = table.dressing
+	var dressing: DreadDressing = table.dressing
 	for child: Node in dressing.get_children():
 		if (
 			child is PanelContainer
@@ -28,6 +28,9 @@ static func check_clear(suite: GdUnitTestSuite, table: TableScreen, screen: Vect
 		):
 			keep_clear.append(child as Control)
 	suite.assert_int(keep_clear.size()).is_equal(10)
+	# A notice the column has taken down is fading out: the tray may lie over it.
+	if dressing.is_notice_down():
+		keep_clear.pop_back()
 	var bowl: Vector2 = TableMoments.BOWL_AT
 	for piece: Node in tray.get_children():
 		var shown: Control = piece as Control

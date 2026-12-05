@@ -1,10 +1,10 @@
 class_name TurnMark
 extends Control
-## The soft gold glow behind the sheet of the villager whose turn it is, so whose turn it
+## The soft gold glow behind the card of the villager whose turn it is, so whose turn it
 ## is reads at a glance, not only in the wind-up's swell: the game's one mark for "look
 ## here", the same glow as a thing in the shop under the hand (RoomGlow), standing out
-## round the sheet's own ragged edge and lighter than the dark table, so it reads in
-## grayscale. It lies under the seats and draws nothing over a sheet, so a sheet's printed
+## round the card's own ragged edge and lighter than the dark table, so it reads in
+## grayscale. It lies under the seats and draws nothing over a card, so a card's printed
 ## border is the same in every state. It follows the events as the table plays them: a bid,
 ## a play or a pass hands the turn on, a round's start gives it to the landlord, a won
 ## trick to its winner, and when the queue drains it rests where the run waits, on a
@@ -36,7 +36,7 @@ func setup(
 	player.played.connect(on_event)
 	player.winding.connect(func(event: RunEvent) -> void: mark(event.round_event.seat))
 	player.drained.connect(drained)
-	# A seat's sheet grows and shrinks with its intel line; the glow keeps to it.
+	# A seat's card grows and shrinks with its intel line; the glow keeps to it.
 	for panel: SeatPanel in seats.values():
 		panel.resized.connect(func() -> void: mark(seat))
 
@@ -83,19 +83,12 @@ func _on_round(event: RoundEvent) -> void:
 			mark(Seats.NONE)
 
 
-## The sheet's own shape a few times round itself, through the glow's material.
+## The card's own shape a few times round itself, through the glow's material.
 func _draw() -> void:
-	var paper: StyleBoxTexture = _seats[seat].get_theme_stylebox("panel") as StyleBoxTexture
-	if paper == null or paper.texture == null:
+	var paper: RoomBox = _seats[seat].card.get_theme_stylebox("panel") as RoomBox
+	if paper == null:
 		return
-	var to: RID = get_canvas_item()
-	var texture: RID = paper.texture.get_rid()
-	var source: Rect2 = Rect2(Vector2.ZERO, paper.texture.get_size())
-	var near: Vector2 = Vector2(paper.texture_margin_left, paper.texture_margin_top)
-	var far: Vector2 = Vector2(paper.texture_margin_right, paper.texture_margin_bottom)
-	var stretch: RenderingServer.NinePatchAxisMode = RenderingServer.NINE_PATCH_STRETCH
+	var tall: float = _seats[seat].card.size.y
 	for copy: Vector3 in RoomGlow.copies_for(SEED):
-		var at: Rect2 = Rect2(Vector2(copy.x, copy.y), size)
-		RenderingServer.canvas_item_add_nine_patch(
-			to, at, source, texture, near, far, stretch, stretch, true, Color(1, 1, 1, copy.z)
-		)
+		var at: Rect2 = Rect2(Vector2(copy.x, copy.y), Vector2(size.x, tall))
+		paper.draw_shape(get_canvas_item(), at, Color(1, 1, 1, copy.z))

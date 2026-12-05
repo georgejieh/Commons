@@ -144,9 +144,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func room() -> Rect2:
 	var top: float = pile.global_position.y + pile.reach_below() + GAP
 	var lifted: float = HandView.LIFT + HandView.ARMED_LIFT
-	var bottom: float = TableScreen.HAND_AT.position.y - lifted - GAP
+	var bottom: float = TableDesk.DESK.hand.position.y - lifted - GAP
 	var left: float = pile.global_position.x
-	var right: float = TableScreen.ACTIONS_AT.position.x - GAP
+	var right: float = TableDesk.DESK.actions.position.x - GAP
 	return Rect2(left, top, right - left, bottom - top)
 
 

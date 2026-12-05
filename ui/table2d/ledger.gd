@@ -21,9 +21,14 @@ const ROW_WIDTH: float = 270.0
 
 ## The household's small ledger, at the panel's foot at the stage past the last.
 var books: SmallLedger = SmallLedger.new()
+## The most height the ledger's lines may take on its page, or 0 for no limit. Past it the
+## oldest plays shown give way, a whole play at a time; the type is never set smaller.
+var room: float = 0.0
 
 ## The round's plays, a line each.
 var plays: KeywordText = KeywordText.new()
+## The plays' width they were last laid at: a wrap at another width needs another count.
+var _laid_width: float = -1.0
 var _pending_type: String = ""
 var _names: Dictionary[int, String] = {}
 var _totals: PackedFloat64Array = PackedFloat64Array()
@@ -97,6 +102,11 @@ func _add_plays() -> void:
 	plays.fit_content = true
 	plays.scroll_active = false
 	plays.custom_minimum_size = Vector2(ROW_WIDTH, 0)
+	plays.resized.connect(
+		func() -> void:
+			if plays.size.x != _laid_width:
+				_lay_plays()
+	)
 	plays.add_theme_font_override("normal_font", ScreenKit.TYPEWRITER)
 	plays.add_theme_font_override("bold_font", ScreenKit.TYPEWRITER_BOLD)
 	plays.add_theme_font_size_override("normal_font_size", TextSize.px(18))
@@ -252,7 +262,30 @@ func _show() -> void:
 	_pool.text = Strings.score(pool())
 	_plays_head.visible = not _texts.is_empty()
 	_rule.visible = not _texts.is_empty()
+	_lay_plays()
+
+
+## The plays shown, newest last: as many of the last ones as the room holds.
+func _lay_plays() -> void:
+	_laid_width = plays.size.x
+	var shown: int = _texts.size()
 	plays.text = "\n".join(_texts)
+	while shown > 1 and _overfull():
+		shown -= 1
+		plays.text = "\n".join(_texts.slice(_texts.size() - shown))
+
+
+## Whether the ledger's lines stand taller than its room.
+func _overfull() -> bool:
+	if room <= 0.0:
+		return false
+	var tall: float = plays.get_content_height()
+	var parts: int = 1
+	for child: Control in get_children():
+		if child != plays and child.visible:
+			tall += child.get_combined_minimum_size().y
+			parts += 1
+	return tall + get_theme_constant("separation") * (parts - 1) > room
 
 
 func _as_head(label: Label, key: String) -> void:

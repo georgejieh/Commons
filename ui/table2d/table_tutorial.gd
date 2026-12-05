@@ -9,8 +9,9 @@ extends RefCounted
 ## foot just over the trick, clear of the cards in play, the hand, the prompt, the
 ## ledger and the bar.
 
-## The highest the slip's top may stand, level with the seats' tops under the bar.
-const HOME_TOP: float = 118.0
+## The highest the slip's top may stand, level with the seats' tops under the rack
+## (`DeskTop.seat_top`, ADR 0046).
+const HOME_TOP: float = 146.0
 ## The slip's gap over the trick, or over the claim sheet while that is up, in pixels.
 const HOME_GAP: float = 16.0
 ## The longest a report waits for a play's cards to land, in milliseconds, so a flight
@@ -152,13 +153,14 @@ func tutorial_place(slip: TutorialSlip) -> bool:
 	if _need_panel.visible:
 		var sheet: Rect2 = _need_panel.get_global_rect()
 		foot = sheet.position.y
-		if foot - HOME_GAP - slip.size.y < HOME_TOP:
+		# Over the sheet while it fits there at all, its gap closing up before it moves.
+		if foot - slip.size.y < HOME_TOP:
 			var left: float = sheet.end.x + HOME_GAP
-			slip.set_width(_actions.get_global_rect().position.x + _actions.size.x - left)
+			slip.set_width(_actions.slip_rect().end.x - left)
 			slip.global_position = Vector2(left, HOME_TOP)
 			return true
 	var top: float = maxf(HOME_TOP, foot - HOME_GAP - slip.size.y)
-	slip.global_position = Vector2(TableScreen.PLAY_CENTER - slip.size.x / 2.0, top)
+	slip.global_position = Vector2(TableDesk.DESK.play_center - slip.size.x / 2.0, top)
 	return true
 
 

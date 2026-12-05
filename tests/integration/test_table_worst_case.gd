@@ -22,39 +22,40 @@ const SCREENS_AT: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
 ## Pairs that may overlap by design, by name, and why. None: ADR 0034's rules 6 to 10 make
 ## room for everything.
 const ALLOWED: Dictionary[String, String] = {}
-## The trick's place at 9cc9ecf, which it never leaves.
+## The trick's place, as it was at 9cc9ecf and as the desk lays it (ADR 0046), which it
+## never leaves.
 const TRICK_AT: Vector2 = Vector2(470, 380)
 ## For each slip case, size, intel and armed tray, the same on both screens: the slip's
 ## form, then whether the tray keeps its heading and the notice stays up, then each
 ## seat's intel type, the slip's type and its room.
 const EXPECTED: Dictionary[String, String] = {
-	"full|0|false|false": "NAMED heading:true notice:true intel:17/17 slip:20 room:345",
-	"full|0|false|true": "NAMED heading:false notice:true intel:17/17 slip:20 room:345",
-	"full|0|true|false": "NAMED heading:false notice:false intel:17/17 slip:20 room:226",
-	"full|0|true|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:226",
-	"full|1|false|false": "NAMED heading:true notice:true intel:20/20 slip:23 room:320",
-	"full|1|false|true": "NAMED heading:false notice:false intel:20/20 slip:23 room:320",
-	"full|1|true|false": "NAMED heading:false notice:false intel:20/20 slip:23 room:185",
-	"full|1|true|true": "NAMED heading:false notice:false intel:19/20 slip:23 room:185",
-	"full|2|false|false": "NAMED heading:false notice:true intel:22/22 slip:26 room:288",
-	"full|2|false|true": "NAMED heading:false notice:false intel:22/22 slip:26 room:288",
-	"full|2|true|false": "COUNTED heading:false notice:false intel:21/17 slip:26 room:169",
-	"full|2|true|true": "COUNTED heading:false notice:false intel:17/17 slip:26 room:169",
-	"named|0|false|false": "NAMED heading:true notice:true intel:17/17 slip:20 room:345",
-	"named|0|false|true": "NAMED heading:false notice:true intel:17/17 slip:20 room:345",
-	"named|0|true|false": "COUNTED heading:false notice:false intel:17/17 slip:20 room:226",
-	"named|0|true|true": "COUNTED heading:false notice:false intel:17/17 slip:20 room:226",
-	"named|1|false|false": "FITTED heading:true notice:true intel:20/20 slip:22 room:320",
-	"named|1|false|true": "FITTED heading:false notice:false intel:20/20 slip:22 room:320",
-	"named|1|true|false": "COUNTED heading:false notice:false intel:20/17 slip:23 room:201",
-	"named|1|true|true": "COUNTED heading:false notice:false intel:19/17 slip:23 room:201",
-	"named|2|false|false": "COUNTED heading:false notice:true intel:22/22 slip:26 room:288",
-	"named|2|false|true": "COUNTED heading:false notice:false intel:22/22 slip:26 room:288",
-	"named|2|true|false": "COUNTED heading:false notice:false intel:21/17 slip:20 room:169",
-	"named|2|true|true": "COUNTED heading:false notice:false intel:17/17 slip:20 room:169",
+	"full|0|false|false": "NAMED heading:true notice:true intel:17/17 slip:20 room:371",
+	"full|0|false|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:371",
+	"full|0|true|false": "NAMED heading:false notice:false intel:17/17 slip:20 room:252",
+	"full|0|true|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:252",
+	"full|1|false|false": "NAMED heading:false notice:true intel:20/20 slip:23 room:361",
+	"full|1|false|true": "NAMED heading:false notice:false intel:20/20 slip:23 room:361",
+	"full|1|true|false": "NAMED heading:false notice:false intel:20/20 slip:23 room:226",
+	"full|1|true|true": "NAMED heading:false notice:false intel:17/20 slip:23 room:226",
+	"full|2|false|false": "NAMED heading:false notice:false intel:22/22 slip:26 room:335",
+	"full|2|false|true": "NAMED heading:false notice:false intel:22/22 slip:26 room:335",
+	"full|2|true|false": "FITTED heading:false notice:false intel:19/20 slip:25 room:200",
+	"full|2|true|true": "FITTED heading:false notice:false intel:17/20 slip:25 room:200",
+	"named|0|false|false": "NAMED heading:true notice:true intel:17/17 slip:20 room:371",
+	"named|0|false|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:371",
+	"named|0|true|false": "COUNTED heading:false notice:false intel:17/17 slip:20 room:252",
+	"named|0|true|true": "COUNTED heading:false notice:false intel:17/17 slip:20 room:252",
+	"named|1|false|false": "NAMED heading:false notice:true intel:20/20 slip:23 room:361",
+	"named|1|false|true": "NAMED heading:false notice:false intel:20/20 slip:23 room:361",
+	"named|1|true|false": "COUNTED heading:false notice:false intel:20/17 slip:23 room:242",
+	"named|1|true|true": "COUNTED heading:false notice:false intel:17/17 slip:23 room:242",
+	"named|2|false|false": "FITTED heading:false notice:false intel:22/22 slip:23 room:335",
+	"named|2|false|true": "FITTED heading:false notice:false intel:22/22 slip:23 room:335",
+	"named|2|true|false": "COUNTED heading:false notice:false intel:19/17 slip:26 room:216",
+	"named|2|true|true": "COUNTED heading:false notice:false intel:17/17 slip:26 room:216",
 }
 ## The text sizes at which arming a Campaign puts the left seat's intel away.
-const EXPECTED_AWAY: Array[int] = [2]
+const EXPECTED_AWAY: Array[int] = [0, 1, 2]
 
 var _app: App
 var _was_size: Vector2i
@@ -183,8 +184,8 @@ func _steps(table: TableScreen) -> String:
 
 
 ## With no rule in force, no intel and nothing armed, at Standard, everything stands where
-## it stood at 9cc9ecf: the tray under the seat with its heading, the notice up, the
-## trick, the column and the hand in their places, and no slip.
+## the desk lays it (ADR 0046): the tray under the seat with its heading, the notice up,
+## the trick, the controls and the hand in their places, and no slip.
 func test_a_table_with_no_rule_stands_as_before_at_standard() -> void:
 	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.inventory.consumables.assign(["mutual_aid"])
@@ -200,13 +201,13 @@ func test_a_table_with_no_rule_stands_as_before_at_standard() -> void:
 		assert_bool(strip.visible).is_false()
 		assert_vector(pile.position).is_equal(TRICK_AT)
 		assert_bool(campaigns.tray.visible and campaigns.tray.has_heading()).is_true()
-		assert_float(campaigns.tray.position.y).is_equal(367.0)
+		assert_float(campaigns.tray.position.y).is_equal(415.0)
 		assert_bool(dressing.is_notice_down()).is_false()
 		assert_bool(dressing.notice_rect().is_equal_approx(DreadDressing.NOTICE_AT)).is_true()
 		var held: Rect2 = table.actions.held()
-		assert_bool(held.is_equal_approx(Rect2(1218, 780, 330, 250))).is_true()
+		assert_bool(held.is_equal_approx(TableDesk.DESK.actions)).is_true()
 		var hand: HandView = table.hand_view
-		assert_bool(hand.get_global_rect().is_equal_approx(TableScreen.HAND_AT)).is_true()
+		assert_bool(hand.get_global_rect().is_equal_approx(TableDesk.DESK.hand)).is_true()
 
 
 ## The Rules sheet has every rule the slip can name or count, in full: in the named worst

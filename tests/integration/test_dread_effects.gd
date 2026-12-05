@@ -99,7 +99,7 @@ func test_the_lowest_intensity_shows_none_of_them() -> void:
 		assert_float(dread.effect_weight(effect)).override_failure_message(effect).is_equal(0.0)
 	assert_float(BackEyes.shown).is_equal(0.0)
 	var dressing: DreadDressing = table.dressing
-	var roster: WallRoster = dressing.roster()
+	var roster: BrigadeRoster = dressing.roster()
 	assert_int(roster.names_left()).is_equal(roster.name_count())
 	var tremble: HandTremble = dread.tremble
 	tremble.step(FRAME, dread.effect_weight(DreadEffects.TREMBLE))
@@ -192,7 +192,7 @@ func test_the_hand_trembles_without_moving_a_card() -> void:
 func test_names_leave_the_roster_with_the_stage_under_famine() -> void:
 	var table: TableScreen = await _table()
 	var dressing: DreadDressing = table.dressing
-	var roster: WallRoster = dressing.roster()
+	var roster: BrigadeRoster = dressing.roster()
 	var seats: Dictionary[int, SeatPanel] = table.seats
 	var names: PackedStringArray = [_seat_name(seats[1]), _seat_name(seats[2])]
 	assert_int(roster.name_count()).is_equal(RunDefaults.VILLAGE.families.size())

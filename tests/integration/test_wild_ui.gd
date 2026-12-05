@@ -365,10 +365,14 @@ func test_the_rules_sheet_explains_wild_ranks_only_while_one_is_wild() -> void:
 	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(SCREEN))
 	var inside: bool = screen.encloses(sheet.sheet_rect())
 	assert_bool(inside).override_failure_message(str(sheet.sheet_rect())).is_true()
-	# However many rules are in play, the sheet is drawn smaller, never cut off.
-	active.text = "\n".join(PackedStringArray([active.text, active.text, active.text]))
+	# However many rules are in play, the booklet gains pages, never cut off (ADR 0046).
+	var spreads: int = sheet.spreads()
+	for _more: int in 4:
+		active.text = "\n".join(PackedStringArray([active.text, active.text]))
+	sheet.reflow()
 	await await_idle_frame()
 	await await_idle_frame()
+	assert_int(sheet.spreads()).is_greater(spreads)
 	inside = screen.encloses(sheet.sheet_rect())
 	assert_bool(inside).override_failure_message(str(sheet.sheet_rect())).is_true()
 	sheet.toggle(_app.controller)

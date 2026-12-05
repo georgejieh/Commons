@@ -5,7 +5,7 @@ extends Node
 ## table's shader materials and set dressing, with no allocation. Brief flickers run on
 ## cooldowns and never under no-flash. The slow effects of Famine and Denunciation take
 ## their weights here too: the eyes on the card backs (BackEyes), the hand's tremble
-## (HandTremble), the roster's names (WallRoster) and the slogans TableSpeech asks for. It
+## (HandTremble), the roster's names (BrigadeRoster) and the slogans TableSpeech asks for. It
 ## reads cached run values only and touches nothing the player reads: cards, counts, ranks
 ## and scores are drawn by other nodes it never changes.
 
@@ -106,6 +106,20 @@ func _ready() -> void:
 	set_process(false)
 
 
+## Sets the dread up on the table: the post, the room's dark and the dressing's
+## materials, the seats, the poster's texture and the hand.
+func setup_table(
+	post: ShaderMaterial,
+	atmosphere: TableAtmosphere,
+	dressing: DreadDressing,
+	seats: Array[SeatPanel],
+	poster: TextureRect,
+	hand: HandView
+) -> void:
+	var slots: Dictionary[String, TextureRect] = {"table_surface": poster}
+	setup(DreadLayers.table_materials(post, atmosphere, dressing), dressing, seats, slots, hand)
+
+
 ## The table's shader materials by the target names layers use.
 static func table_materials(
 	post: ShaderMaterial, atmosphere: TableAtmosphere, dressing: DreadDressing
@@ -188,7 +202,7 @@ func _write(intensity: float, no_flash: bool) -> void:
 		_effect_weight[index] = weight
 	BackEyes.show_weight(effect_weight(DreadEffects.EYES), get_tree() if is_inside_tree() else null)
 	var vanishing: float = effect_weight(DreadEffects.ROSTER)
-	var roster: WallRoster = room_dressing.roster()
+	var roster: BrigadeRoster = room_dressing.roster()
 	roster.show_weight(vanishing, config.effect_tuning)
 	if config.effect_tuning.roster_shows(vanishing, roster.name_count()):
 		room_dressing.begin_roster(_settled)
