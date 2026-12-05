@@ -71,6 +71,8 @@ func set_names(names: Dictionary[int, String]) -> void:
 func refresh() -> void:
 	var my_turn: bool = _player.is_idle() and _controller.awaiting() == RunController.AWAIT_PLAY
 	var was_off: bool = _actions.play.disabled
+	# The spectacles stay open while the hint's cards are the ones raised.
+	_actions.hint.hold(ThingMotion.Kind.SPECTACLES, _hand.hint_reading() != null)
 	_actions.play.disabled = not (my_turn and _hand.can_play())
 	# The Play ticket swells the moment a selection becomes playable.
 	if was_off and not _actions.play.disabled:

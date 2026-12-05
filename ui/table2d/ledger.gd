@@ -47,6 +47,8 @@ var _foot: Control = Control.new()
 
 
 func _ready() -> void:
+	# The page's lines take no click, so the pencil in its gutter is hit; Commons keeps its own.
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 6)
 	custom_minimum_size = Vector2(ROW_WIDTH, 0)
 	var title: Label = Label.new()

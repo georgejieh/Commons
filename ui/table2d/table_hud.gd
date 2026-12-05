@@ -46,6 +46,8 @@ var menu: PropButton = PropButton.new(
 )
 ## Room kept left of Menu for another quiet control, as the arrival's Skip; none at rest.
 var corner_room: Control = Control.new()
+## The rack's loose things that answer a touch, by name, for tests and the walks.
+var toys: Dictionary[String, DeskToy] = {}
 
 var _desk: DeskTop = TableDesk.DESK
 var _target: float = 1.0
@@ -83,6 +85,8 @@ func _ready() -> void:
 	coupons.add_theme_font_size_override("font_size", TextSize.px(COUPONS_SIZE))
 	coupons.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
 	_stand(_booklet)
+	toys["calendar"] = DeskToy.make(_calendar, ThingMotion.Kind.LEAF)
+	toys["booklet"] = DeskToy.make(_booklet, ThingMotion.Kind.RIFFLE)
 	var spare: Control = Control.new()
 	spare.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spare.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -302,6 +306,16 @@ static func _holder(bar: Control) -> Control:
 	return holder as Control if holder != null else bar
 
 
+## How a meter's thing answers a touch: in the top band the sack lets no grain fall (0)
+## and the box rattles twice as hard.
+func _toy_strength(bar: ProgressBar, sack: bool) -> float:
+	var bands: MeterBands = RunDefaults.METERS.famine if sack else RunDefaults.METERS.denunciation
+	var top: bool = bar.value >= bands.high
+	if sack:
+		return 0.0 if top else 1.0
+	return 2.0 if top else 1.0
+
+
 ## A gauge: a paper strip in a brass holder, the bar's name over it in ink.
 func _gauge(meter: String, bar: Control) -> PanelContainer:
 	var holder: PanelContainer = RoomKit.panel(
@@ -322,7 +336,14 @@ func _gauge(meter: String, bar: Control) -> PanelContainer:
 
 
 func _lay_meter(meter: String, bar: ProgressBar, color: Color, thing: String) -> void:
-	_stand(RoomKit.thing(thing, _desk.meter_thing))
+	var standing: TextureRect = RoomKit.thing(thing, _desk.meter_thing)
+	_stand(standing)
+	var sack: bool = meter == RunCorrections.FAMINE
+	var toy: DeskToy = DeskToy.make(
+		standing, ThingMotion.Kind.SQUEEZE if sack else ThingMotion.Kind.RATTLE
+	)
+	toy.strength = _toy_strength.bind(bar, sack)
+	toys[meter] = toy
 	bar.custom_minimum_size = _desk.meter_bar
 	bar.show_percentage = false
 	var ground: StyleBoxFlat = StyleBoxFlat.new()

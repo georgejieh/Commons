@@ -31,7 +31,9 @@ func _init() -> void:
 	custom_minimum_size = Vector2(ROOM.x, ceilf(ROOM.y * TextSize.factor()))
 	max_lines_visible = LINES
 	visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	# Only a line still typing takes a click, to finish it; otherwise what lies under the
+	# scrap, as the paperweight, is hit.
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gui_input.connect(_on_input)
 
 
@@ -64,6 +66,7 @@ func say(line: String, reveal: PackedFloat32Array = PackedFloat32Array()) -> voi
 	_typed = 0.0
 	visible_characters = -1 if reveal.is_empty() else 0
 	set_process(not reveal.is_empty())
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if reveal.is_empty() else Control.MOUSE_FILTER_STOP
 
 
 ## Shows the rest of a line still typing out. True if one was.
@@ -100,6 +103,7 @@ func _fit(line: String) -> void:
 func _finish() -> void:
 	visible_characters = -1
 	set_process(false)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	finished.emit()
 
 

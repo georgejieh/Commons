@@ -140,6 +140,9 @@ func _wire_play(app: App) -> void:
 	_commands.setup(_controller, _hand, hand_view, actions, need_panel, player)
 	_commands.open_rules = cheat_sheet.toggle.bind(_controller)
 	cheat_sheet.opens_from = actions.rules
+	cheat_sheet.visibility_changed.connect(
+		func() -> void: actions.rules.hold(ThingMotion.Kind.BOOKLET, cheat_sheet.visible)
+	)
 	_commands.gate = app.arrival.attempt
 	tutorial.setup(app, actions, hand_view, need_panel, cheat_sheet, pause, dressing)
 	tutorial.hud = hud
@@ -179,6 +182,7 @@ func _wire_moments(app: App) -> void:
 func _wire_menus(app: App) -> void:
 	_set_pace()
 	hud.menu.pressed.connect(_open_pause)
+	hud.menu.pressed.connect(hud.menu.play.bind(ThingMotion.Kind.KEYS))
 	deck = TableDeck.attach(self, pause, _controller, player)
 	pause.resumed.connect(func() -> void: player.set_process(true))
 	# The events wait behind the books' notice until it is acknowledged (ADR 0022).

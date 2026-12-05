@@ -54,12 +54,12 @@ func handle(event: InputEvent) -> bool:
 	if _handle_tray(event):
 		return true
 	if event.is_action_pressed("ui_cancel") and not _pause.visible:
-		if _cheat_sheet.visible:
-			_cheat_sheet.visible = false
+		if _sheet_open():
+			_cheat_sheet.shut()
 		else:
 			_open_pause.call()
 		return true
-	if _pause.visible or _cheat_sheet.visible:
+	if _pause.visible or _sheet_open():
 		return false
 	if event.is_action_pressed(KeyBindings.DECK):
 		_open_deck.call()
@@ -67,9 +67,15 @@ func handle(event: InputEvent) -> bool:
 	return _hand_cursor(event) or _shortcut(event)
 
 
+## True while the Rules booklet is open and not on its way shut, when the desk's keys
+## work again.
+func _sheet_open() -> bool:
+	return _cheat_sheet.visible and not _cheat_sheet.rise.closing
+
+
 ## The tray goes first, so Cancel takes back an armed Campaign before it opens the menu.
 func _handle_tray(event: InputEvent) -> bool:
-	return tray != null and not _pause.visible and not _cheat_sheet.visible and tray.handle(event)
+	return tray != null and not _pause.visible and not _sheet_open() and tray.handle(event)
 
 
 func _shortcut(event: InputEvent) -> bool:

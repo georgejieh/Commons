@@ -18,6 +18,8 @@ var backdrop: DeskBackdrop = DeskBackdrop.new(DESK)
 var poster: DeskPoster = DeskPoster.new(DESK)
 ## The glass over the poster.
 var glass: DeskGlass = DeskGlass.new(DESK)
+## The loose things on the desk that answer a touch, for tests and the walks.
+var toys: Array[DeskToy] = []
 ## The strip of paper the line that says what the player is lies on.
 var you_strip: PanelContainer = RoomKit.panel(
 	RoomParts.STRIP, RoomShadow.Kind.NONE, TableDesk.DESK.you_inset
@@ -164,6 +166,7 @@ func _pencil() -> Control:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(pencil)
 	pencil.position = -pencil.size / 2.0
+	toys.append(DeskToy.make(pencil, ThingMotion.Kind.TAP))
 	return holder
 
 
