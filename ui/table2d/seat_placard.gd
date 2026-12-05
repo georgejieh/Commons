@@ -12,6 +12,9 @@ var _desk: DeskTop = TableDesk.DESK
 var _board: Texture2D = RoomKit.art(RoomParts.PLACARD)
 ## How much taller the role line stands than its type while the board needs the room.
 var _grown: float = 0.0
+## The card's height when the role line last grew or shrank: until the card stands at a
+## new height the room it gives is not yet measured, so the line is not grown again.
+var _card_was: float = -1.0
 
 
 func _init() -> void:
@@ -46,9 +49,14 @@ func lay_in(card: Control, info: Control, count: Label, role: Label) -> void:
 	if lift > 0.0:
 		lay(Vector2(at.x, top - lift), foot - top + lift)
 	info.position.y = -lift
-	var grown: float = maxf(_grown + short - lift, 0.0) if on else 0.0
+	var grown: float = 0.0
+	if on:
+		grown = _grown
+		if not is_equal_approx(card.size.y, _card_was):
+			grown = maxf(_grown + short - lift, 0.0)
 	if not is_equal_approx(grown, _grown):
 		_grown = grown
+		_card_was = card.size.y if on else -1.0
 		var px_role: int = role.get_theme_font_size("font_size")
 		var line: float = role.get_theme_font("font").get_height(px_role)
 		role.custom_minimum_size.y = line + grown if grown > 0.0 else 0.0
