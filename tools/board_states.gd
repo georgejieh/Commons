@@ -3,10 +3,11 @@ extends SceneTree
 ## the clean board at every stage, then the four slow horrors with both meters high at
 ## stages 0, 4 and 9: the eyes on the seats' card backs turned toward a pointer at the
 ## hand, the trembling hand twice a moment apart, the roster's names, and both villagers
-## speaking; and the turn's glow behind a seat. One screenshot per state, for checking by
-## eye. The stage only ever rises through the frames, as it does for a player: the roster
-## stays up once its horror has begun, so a frame taken after a later stage would show a
-## sheet no player at that stage has. Needs a real window for its pictures; with
+## speaking; the brigade roster under the glass; and the turn's glow behind a seat. One
+## screenshot per state, for checking by eye. The stage only ever rises through the
+## frames, as it does for a player: the roster stays up once its horror has begun, so a
+## frame taken after a later stage would show a sheet no player at that stage has. Needs
+## a real window for its pictures; with
 ## --headless it names each frame:
 ##   godot --path . --script res://tools/board_states.gd -- --out reports/board_states
 ## Development only; tools/ never ships.
@@ -17,6 +18,8 @@ const SEED: int = 4242
 const SETTLE_FRAMES: int = 40
 const LAST_STAGE: int = 9
 const EFFECT_STAGES: Array[int] = [0, 4, LAST_STAGE]
+## The stage the brigade roster is photographed at, once its names have begun to go.
+const ROSTER_STAGE: int = 4
 ## Where the pointer rests for the eyes to look at: over the hand, low and left.
 const POINTER_AT: Vector2 = Vector2(300, 940)
 ## Seconds between the two frames of the trembling hand.
@@ -73,6 +76,11 @@ func _run() -> void:
 		await _shot("clean_stage_%d" % stage)
 		if EFFECT_STAGES.has(stage):
 			await _horrors(dread, speech, stage)
+		if stage == ROSTER_STAGE:
+			# The roster stays once begun: pressed under the glass on a calm board.
+			dread.call("force", 10, 10, false, stage)
+			await _settle()
+			await _shot("table_roster")
 	dread.call("force", 10, 10, false, LAST_STAGE)
 	await _settle()
 	await _shot("corruption_stage_%d" % LAST_STAGE)

@@ -1,6 +1,7 @@
-class_name WallRoster
+class_name BrigadeRoster
 extends PanelContainer
-## The brigade's roster pinned on the wall under the right seat: every founding family's
+## The brigade's roster pressed flat under the desk glass (ADR 0046), under the right
+## seat, once the roster dread has begun: every founding family's
 ## surname, typed in two columns on worn paper. On a corrupted profile names leave it as
 ## Famine rises, one after another in a fixed order that skips about the sheet, each fading
 ## to a scraped patch of paper. It is decoration: nothing the player reads at the table

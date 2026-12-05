@@ -1,9 +1,11 @@
 class_name PropButton
 extends Button
 ## A control that is a thing in a room (ADR 0044): the thing stands at its left, in a
-## cubbyhole or on the shelf, and its words are on a riveted label at its right. Hovered or
-## focused, the thing shows its open state, as a lid lifts or a curtain draws; a bell shows
-## it while it is pressed. While the hand is on it or it has the focus, a soft gold glow
+## cubbyhole or on the shelf, and its words are on a riveted label at its right; on the
+## desk (ADR 0046) the thing lies over its label, which lies under it. Hovered or focused,
+## the thing shows its open state, as a lid lifts or a curtain draws; a bell shows it while
+## it is pressed, and a thing that is set down (a stamp, a mug) comes back to rest on the
+## press. While the hand is on it or it has the focus, a soft gold glow
 ## stands behind the thing and its label, in their own shapes (RoomGlow). Off, the label
 ## is a spent one. Under reduced motion the state changes at once.
 
@@ -14,6 +16,14 @@ enum Opens { ON_HOVER, ON_PRESS }
 const WORDS_SIZE: int = CommonsTheme.STYLE.button_size
 ## Where the button keeps the tween that opens its thing.
 const OPEN_META: StringName = &"prop_button_open"
+## Where the button keeps the tween that turns its thing to another face.
+const TURN_META: StringName = &"prop_button_turn"
+
+## How long the thing takes to change, in seconds.
+var open_time: float = RoomKit.ROOM.open_time
+## True for a thing that comes back to rest while it is pressed, as a stamp comes down on
+## its pad and a mug is set down.
+var sets_down: bool = false
 
 var _rest: Texture2D = null
 var _opened: Texture2D = null
@@ -21,6 +31,9 @@ var _opens: Opens = Opens.ON_HOVER
 var _cubby: RoomBox = null
 var _label: RoomBox = RoomBox.new(RoomParts.LABEL, RoomShadow.Kind.NONE)
 var _label_off: RoomBox = RoomBox.new(RoomParts.LABEL_SPENT, RoomShadow.Kind.NONE)
+var _under: bool = false
+## How far round the thing is turned as it shows another face, from 1 (flat) to 0 (on edge).
+var _turn: float = 1.0
 var _hovered: bool = false
 var _held: bool = false
 ## Whether the label last drawn was the spent one.
@@ -42,14 +55,20 @@ var _margins: StyleBoxEmpty = StyleBoxEmpty.new()
 
 
 ## The thing is shown at rest and opened, both parts' names; an empty name is a label with
-## no thing. In a cubbyhole when cubby is set, standing on the shelf when not.
+## no thing. In a cubbyhole when cubby is set, standing on the shelf when not, and lying
+## over its label when under is set.
 func _init(
-	rest: String = "", opened: String = "", opens: Opens = Opens.ON_HOVER, cubby: bool = true
+	rest: String = "",
+	opened: String = "",
+	opens: Opens = Opens.ON_HOVER,
+	cubby: bool = true,
+	under: bool = false
 ) -> void:
 	theme_type_variation = CommonsTheme.GHOST
 	# A slip over the row stands beside its piece, and not over these words.
 	add_to_group(SlipPlacer.KEEP_CLEAR)
 	_opens = opens
+	_under = under
 	if not rest.is_empty():
 		_rest = RoomKit.art(rest)
 		_opened = RoomKit.art(opened)
@@ -89,7 +108,7 @@ func shows_open() -> bool:
 		return false
 	if _opens == Opens.ON_PRESS:
 		return _held
-	return _hovered or has_focus()
+	return (_hovered or has_focus()) and not (sets_down and _held)
 
 
 ## How far open the thing is drawn, from 0 to 1, for tests.
@@ -125,7 +144,7 @@ func set_thing_tall(tall: float) -> void:
 	if is_equal_approx(tall, _thing_tall):
 		return
 	_thing_tall = tall
-	if _cubby == null:
+	if _cubby == null and not _under:
 		custom_minimum_size.y = tall
 	_take_margins()
 	_behind.queue_redraw()
@@ -140,8 +159,25 @@ func words_clear() -> float:
 	return (plate.size.x - wide) / 2.0
 
 
+## Shows another face at rest, as a tile turned over or a dish eaten from: turned through
+## its edge over open_time, at once under reduced motion.
+func face(part_name: String) -> void:
+	var shown: Texture2D = RoomKit.art(part_name)
+	if shown == _rest:
+		return
+	_rest = shown
+	if UiMotion.reduced() or not is_inside_tree():
+		_set_turn(1.0)
+		return
+	var tween: Tween = UiMotion.hold(self, TURN_META, create_tween())
+	tween.tween_method(_set_turn, 0.0, 1.0, open_time)
+
+
 func _take_margins() -> void:
 	var room: StoreRoom = RoomKit.ROOM
+	if _under:
+		_take_margins_under()
+		return
 	var boards: Vector4 = room.cubby_inset if _cubby != null else Vector4.ZERO
 	# One change of the theme for the four margins, not one for each.
 	begin_bulk_theme_override()
@@ -152,9 +188,25 @@ func _take_margins() -> void:
 	end_bulk_theme_override()
 
 
+## Margins for a thing that lies over its label: the words stand on the label under it,
+## and the control is as wide as the thing at least.
+func _take_margins_under() -> void:
+	var room: StoreRoom = RoomKit.ROOM
+	begin_bulk_theme_override()
+	_margins.content_margin_left = room.label_inset.x
+	_margins.content_margin_top = _thing_tall + room.label_gap + room.label_inset.y
+	_margins.content_margin_right = room.label_inset.z
+	_margins.content_margin_bottom = room.label_inset.w
+	end_bulk_theme_override()
+	custom_minimum_size.x = _thing_tall * thing_shape() if _rest != null else 0.0
+
+
 ## The label, in this button's own pixels.
 func _plate() -> Rect2:
 	var room: StoreRoom = RoomKit.ROOM
+	if _under:
+		var under: float = _thing_tall + room.label_gap
+		return Rect2(0.0, under, size.x, maxf(size.y - under, 0.0))
 	var boards: Vector4 = room.cubby_inset if _cubby != null else Vector4.ZERO
 	var tall: float = get_theme_font("font").get_height(get_theme_font_size("font_size"))
 	tall += room.label_inset.y + room.label_inset.w
@@ -198,7 +250,13 @@ func _show_state() -> void:
 		return
 	var tween: Tween = UiMotion.hold(self, OPEN_META, create_tween())
 	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_method(_set_open, _open, to, RoomKit.ROOM.open_time)
+	tween.tween_method(_set_open, _open, to, open_time)
+
+
+func _set_turn(share: float) -> void:
+	_turn = share
+	_behind.queue_redraw()
+	_glow.queue_redraw()
 
 
 func _set_open(share: float) -> void:
@@ -244,4 +302,9 @@ func _thing_box() -> Rect2:
 	var foot: Vector2 = Vector2(boards.x, size.y - boards.w)
 	var give: float = 1.0 - RoomKit.ROOM.give * sin(_open * PI)
 	var extent: Vector2 = _shown().get_size() * _thing_scale() * Vector2(2.0 - give, give)
+	if _under:
+		var wide: float = extent.x * absf(cos((1.0 - _turn) * PI))
+		return Rect2(
+			Vector2((size.x - wide) / 2.0, _thing_tall - extent.y), Vector2(wide, extent.y)
+		)
 	return Rect2(foot - Vector2(0.0, extent.y), extent)

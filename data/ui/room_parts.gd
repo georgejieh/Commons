@@ -77,5 +77,54 @@ const STICKER: String = "sticker"
 ## The household's file card, chopped in red, for the title's signpost.
 const FILE_CARD: String = "file_card"
 
+## The desk's things (ADR 0046). The rubber stamp on its ink pad, Play; lifted off it.
+const STAMP: String = "stamp"
+## The same thing in its other state.
+const STAMP_LIFTED: String = "stamp_lifted"
+## The enamel mug, Pass; tipped as the hand comes to it.
+const MUG: String = "mug"
+## The same thing in its other state.
+const MUG_TIPPED: String = "mug_tipped"
+## The reading spectacles, Hint, folded and open.
+const SPECTACLES: String = "spectacles"
+## The same thing in its other state.
+const SPECTACLES_OPEN: String = "spectacles_open"
+## The rules booklet, Rules, shut and with its cover lifted.
+const RULE_BOOK: String = "rule_book"
+## The same thing in its other state.
+const RULE_BOOK_OPEN: String = "rule_book_open"
+## The sorting tile, Sort, its plain face and its red-banded face.
+const TILE: String = "tile"
+## The same thing in its other state.
+const TILE_TURNED: String = "tile_turned"
+## The seed dish, Sit out, full and down to husks.
+const DISH: String = "dish"
+## The same thing in its other state.
+const DISH_HUSKS: String = "dish_husks"
+## The stone paperweight on the Campaigns.
+const PAPERWEIGHT: String = "paperweight"
+## The pencil in the ledger's gutter.
+const PENCIL: String = "pencil"
+## The office keys on their hook, Menu; swung as the hand comes to them.
+const KEYS: String = "keys"
+## The same thing in its other state.
+const KEYS_SWUNG: String = "keys_swung"
+## The grain sack by the Famine gauge.
+const SACK: String = "sack"
+## The suggestion box by the Denunciation gauge.
+const SUGGESTION_BOX: String = "suggestion_box"
+## The ledger's open page, ruled.
+const LEDGER_PAGE: String = "ledger_page"
+## A villager's registration card, red-ruled.
+const CARD: String = "card"
+## The landlord's wooden placard, hung from the card's clip.
+const PLACARD: String = "placard"
+## The desk calendar on the rack, its leaf for the run's place.
+const CALENDAR: String = "calendar"
+## A strip of paper under the glass, as the line that says what you are.
+const STRIP: String = "strip"
+## A torn scrap of paper, for what a villager says.
+const SCRAP: String = "scrap"
+
 ## Every part by its name.
 @export var parts: Dictionary[String, RoomPart] = {}

@@ -4,8 +4,14 @@ extends Resource
 ## ending pictures are file paths, loaded only when a screen shows one (ScreenKit), so the
 ## library itself holds none of them in memory.
 
-## The cloth under the table.
+## The poster pressed under the table's desk glass (ADR 0046).
 @export var table_surface: Texture2D
+## The desk's rack along its far edge, as a file path loaded while the table shows.
+@export var desk_top: String = ""
+## The desk's wood right of the glass, as a file path.
+@export var desk_side: String = ""
+## The desk's near edge, as a file path.
+@export var desk_foot: String = ""
 ## The poster behind the pages that open and close a run.
 @export var title: Texture2D
 ## The title's own poster (ADR 0045), as a file path: its banner, its cloth and its
@@ -28,12 +34,6 @@ extends Resource
 @export var paper: Texture2D
 ## The card stock at a quarter size, so its border keeps its scale on panels.
 @export var panel_paper: Texture2D
-## The Famine meter's icon.
-@export var icon_famine: Texture2D
-## The Denunciation meter's icon.
-@export var icon_denunciation: Texture2D
-## The ration coupon beside the meters.
-@export var icon_coupon: Texture2D
 ## Cadre portraits by modifier ID, as file paths.
 @export var cadres: Dictionary[String, String] = {}
 ## Ending pictures by ending ID (ADR 0024), as file paths. An ending with none shows its

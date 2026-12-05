@@ -15,14 +15,16 @@ var _cover: PanelContainer = RoomKit.panel(
 )
 
 
-## The booklet with count's label on its cover and the true figures under it.
-func _init(count: Label, books: SmallLedger) -> void:
+## The booklet with count's label on its cover and the true figures under it, hung on its
+## nail; with no figures, it lies on the desk's rack with the count alone (ADR 0046).
+func _init(count: Label, books: SmallLedger = null) -> void:
 	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_count = count
 	add_theme_constant_override("separation", -roundi(_room.books_tuck))
 	var lines: VBoxContainer = VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 0)
-	lines.add_child(ScreenKit.eyebrow(tr("store.balance")))
+	if books != null:
+		lines.add_child(ScreenKit.eyebrow(tr("store.balance")))
 	count.add_theme_color_override("font_color", ScreenKit.INK)
 	count.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lines.add_child(count)
@@ -30,11 +32,16 @@ func _init(count: Label, books: SmallLedger) -> void:
 	patch.add_theme_stylebox_override("panel", _patch())
 	patch.add_child(lines)
 	_cover.add_child(patch)
+	add_child(_cover)
+	if books == null:
+		_cover.add_theme_stylebox_override(
+			"panel", RoomBox.new(RoomParts.BOOKLET, RoomShadow.Kind.STANDS, _room.booklet_inset)
+		)
+		return
 	var nail: Control = Control.new()
 	nail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nail.draw.connect(_draw_nail.bind(nail))
 	_cover.add_child(nail)
-	add_child(_cover)
 	add_child(books)
 
 
@@ -45,11 +52,16 @@ func leaves_falling() -> int:
 
 ## Rolls the count to the coupons held, and tears one leaf off when some were spent.
 func show_held(held: int) -> void:
-	if _shown < 0.0:
-		_shown = held
-	if held < _shown:
+	var from: float = _shown if _shown >= 0.0 else float(held)
+	spent_to(held)
+	UiMotion.count(_count, from, held, StoreNotes.coupon_text)
+
+
+## Tears one leaf off when the coupons held fell to held, leaving the count's words to
+## whoever writes them.
+func spent_to(held: int) -> void:
+	if _shown >= 0.0 and held < _shown:
 		_tear()
-	UiMotion.count(_count, _shown, held, StoreNotes.coupon_text)
 	_shown = held
 
 

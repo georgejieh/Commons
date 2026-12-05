@@ -1,0 +1,53 @@
+class_name BackFan
+extends Control
+## A villager's cards left as a small fan of card backs on their registration card (ADR
+## 0046): one back for each card, as many as the room beside the count holds. The front
+## back is a picture of its own, which carries the dread's eye (BackEyes); the rest are
+## drawn behind it, turned a little further each. It never takes a click.
+
+## The front back, which carries the dread's eye.
+var front: TextureRect = TextureRect.new()
+var _desk: DeskTop = TableDesk.DESK
+var _shown: int = 1
+
+
+func _init(back_size: Vector2) -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	front.custom_minimum_size = back_size
+	front.size = back_size
+	front.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	front.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	add_child(front)
+	custom_minimum_size = back_size
+
+
+## Shows cards backs, as many as room holds, the front one at the fan's right.
+func show_cards(cards: int, room: float) -> void:
+	var back: Vector2 = front.custom_minimum_size
+	var most: int = cards
+	if is_finite(room):
+		most = 1 + maxi(floori((room - back.x) / _desk.fan_step), 0)
+	_shown = clampi(cards, 1, most)
+	custom_minimum_size = Vector2(back.x + (_shown - 1) * _desk.fan_step, back.y)
+	front.position = Vector2((_shown - 1) * _desk.fan_step, 0.0)
+	front.visible = cards > 0
+	queue_redraw()
+
+
+## How many backs the fan shows, for tests.
+func shown() -> int:
+	return _shown if front.visible else 0
+
+
+func _draw() -> void:
+	if front.texture == null or not front.visible:
+		return
+	var back: Vector2 = front.custom_minimum_size
+	for index: int in _shown - 1:
+		var turn: float = deg_to_rad(
+			-_desk.fan_turn * float(_shown - 1 - index) / maxf(_shown - 1, 1)
+		)
+		var foot: Vector2 = Vector2(index * _desk.fan_step + back.x / 2.0, back.y)
+		draw_set_transform(foot, turn)
+		draw_texture_rect(front.texture, Rect2(Vector2(-back.x / 2.0, -back.y), back), false)
+	draw_set_transform(Vector2.ZERO)

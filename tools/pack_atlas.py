@@ -6,7 +6,7 @@ atlas is named `atlas_<category>.png`, and each AtlasTexture is named after its 
 following the `category_name_variant` convention in art/STYLE.md. Atlases are at most
 4096 x 4096.
 
-    python tools/pack_atlas.py art/icons art/atlases/atlas_icons.png data/ui/atlas
+    python tools/pack_atlas.py art/ui/table art/atlases/atlas_table.png data/ui/atlas/table
 """
 
 import argparse

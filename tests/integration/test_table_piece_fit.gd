@@ -35,7 +35,7 @@ func test_a_seat_keeps_its_width_and_its_tag_clear_of_its_name() -> void:
 		var panel: SeatPanel = auto_free(SeatPanel.new())
 		_app.add_child(panel)
 		panel.position = Vector2(80, 112)
-		panel.size = Vector2(TableScreen.SEAT_WIDTH, 0)
+		panel.size = Vector2(TableDesk.DESK.seat_width, 0)
 		panel.setup(2, TableWorstCase.longest_surname(_app.controller))
 		panel.set_role(true, false)
 		var role: Label = panel.role
@@ -58,7 +58,7 @@ func test_a_seat_keeps_its_width_and_its_tag_clear_of_its_name() -> void:
 			problems.append("%s: tag set at %d" % [where, tag_size])
 		if not panel.get_global_rect().encloses(tag):
 			problems.append("%s: tag %s off its seat" % [where, tag])
-		if absf(panel.size.x - TableScreen.SEAT_WIDTH) > ClipCheck.SLACK:
+		if absf(panel.size.x - TableDesk.DESK.seat_width) > ClipCheck.SLACK:
 			problems.append("%s: seat %.0f wide" % [where, panel.size.x])
 			var pieces: Array[Control] = [
 				panel.name_label,
@@ -87,9 +87,10 @@ func test_the_tag_is_unchanged_at_standard() -> void:
 	assert_int(banner.get_theme_font_size("font_size")).is_equal(base)
 	var font: Font = banner.get_theme_font("font")
 	var word: float = font.get_string_size(banner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, base).x
-	var natural: float = maxf(SeatPanel.PORTRAIT_BOX.x, word + 2 * SeatPanel.TAG_MARGIN)
-	var shown: Label = panel.banner
-	assert_float(shown.get_global_rect().size.x).is_equal_approx(natural, 1.0)
+	var desk: DeskTop = TableDesk.DESK
+	var room: float = desk.placard_words.size.x / desk.placard_board.size.x
+	var natural: float = maxf(desk.placard_width, ceilf(word / room))
+	assert_float(panel.placard.board_width()).is_equal_approx(natural, 1.0)
 
 
 ## A seat that takes the landlord's seat and loses it before the stamp lands, as a resume
@@ -105,7 +106,8 @@ func test_a_tag_stamped_and_lost_at_once_stays_off() -> void:
 	panel.set_role(false, false)
 	# Timed: that the tag stays off is seen over the time its stamp would have taken.
 	await get_tree().create_timer(UiMotion.PRESETS.stamp_time + 0.2).timeout
-	var banner: Label = panel.banner
+	# The tag is the placard hung from the clip, its word on it (ADR 0046).
+	var banner: Control = panel.placard
 	assert_float(banner.modulate.a).is_equal(0.0)
 	panel.set_role(true, false)
 	var stamped: Callable = func() -> bool:
@@ -157,9 +159,10 @@ func _check_column(actions: ActionBar, where: String, problems: PackedStringArra
 	ClipCheck.check(actions, where, problems)
 
 
-func test_the_rules_sheet_keeps_a_gap_at_its_scroll_bar() -> void:
+## The Rules booklet (ADR 0046) fits at every text size on both shapes: on screen, every
+## page's lines inside its page, never drawn smaller; a part too long gains a spread.
+func test_the_rules_booklet_fits_its_pages() -> void:
 	var problems: PackedStringArray = []
-	var scrolled: int = 0
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
 		for screen: Vector2i in SCREENS_AT:
@@ -170,23 +173,19 @@ func test_the_rules_sheet_keeps_a_gap_at_its_scroll_bar() -> void:
 			sheet.toggle(_app.controller)
 			await await_idle_frame()
 			await await_idle_frame()
-			var scroll: ProseScroll = sheet.scroll
-			var bar: VScrollBar = scroll.get_v_scroll_bar()
-			if not bar.is_visible_in_tree():
-				continue
-			scrolled += 1
-			var edge: float = (
-				bar.get_global_rect().position.x - ProseScroll.BAR_GAP + ClipCheck.SLACK
-			)
-			for label: Label in scroll.find_children("*", "Label", true, false):
-				var rect: Rect2 = label.get_global_rect()
-				if label.is_visible_in_tree() and rect.end.x > edge:
-					var where: String = "size %d on %s" % [level, screen]
-					problems.append(
-						(
-							"%s: %s ends at %.0f, bar at %.0f"
-							% [where, label.text.left(20), rect.end.x, edge + ProseScroll.BAR_GAP]
-						)
-					)
-	assert_int(scrolled).is_greater(0)
+			var where: String = "size %d on %s" % [level, screen]
+			var book: Rect2 = sheet.sheet_rect()
+			if not table.get_viewport_rect().encloses(book):
+				problems.append("%s: booklet %s off screen" % [where, book])
+			if sheet.spreads() < CheatSheet.PARTS.size():
+				problems.append("%s: %d spreads" % [where, sheet.spreads()])
+			var foot: float = book.end.y - TableDesk.DESK.page_margin.w + ClipCheck.SLACK
+			for spread: int in sheet.spreads():
+				sheet.turn_to(spread)
+				await await_idle_frame()
+				for page: Control in sheet.pages():
+					if page.get_global_rect().end.y > foot:
+						var end: float = page.get_global_rect().end.y
+						problems.append("%s: spread %d runs to %.0f" % [where, spread, end])
+			sheet.toggle(_app.controller)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()

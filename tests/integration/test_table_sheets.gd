@@ -78,7 +78,8 @@ func test_no_half_line_shows_under_the_claim_sheet() -> void:
 	await await_idle_frame()
 	var need: NeedPanel = table.need_panel
 	assert_bool(need.visible).is_true()
-	assert_bool(line.visible).is_false()
+	# The line lies on its strip under the glass, and the strip is put away (ADR 0046).
+	assert_bool(line.is_visible_in_tree()).is_false()
 	var beats: DebuffMoments = table.debuff_beats
 	assert_bool(beats.glass.slip().visible).is_false()
 	# The sheet stands between the seats, clear of both.
@@ -90,7 +91,7 @@ func test_no_half_line_shows_under_the_claim_sheet() -> void:
 	table.skip_events()
 	await await_idle_frame()
 	assert_bool(need.visible).is_false()
-	assert_bool(line.visible).is_true()
+	assert_bool(line.is_visible_in_tree()).is_true()
 
 
 func test_the_glass_covers_a_full_hand_and_its_slip_keeps_off_the_line() -> void:
@@ -153,7 +154,7 @@ func test_at_the_largest_text_the_claim_sheet_and_the_line_keep_off_the_hand() -
 	need.ask(9999, "Zhuge", 0.5)
 	for _frame: int in 4:
 		await await_idle_frame()
-	var hand_top: float = TableScreen.HAND_AT.position.y
+	var hand_top: float = TableDesk.DESK.hand.position.y
 	var sheet: Rect2 = need.get_global_rect()
 	assert_float(sheet.end.y).is_less_equal(hand_top)
 	assert_float(sheet.position.y).is_greater_equal(72.0)

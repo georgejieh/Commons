@@ -46,3 +46,15 @@ func point(seat: int, card_id: int = -1) -> Vector2:
 func show_hand() -> void:
 	_hand.refresh()
 	_hand_view.show_cards()
+
+
+## A play flies to the pile from the seat that made it; yours leaves from your hand. Only
+## your cards of a wild rank land wild: the ranks are yours alone (ADR 0039).
+func show_play(pile: TrickPile, event: RoundEvent) -> void:
+	var origins: Array[Vector2] = []
+	if event.seat == Seats.PLAYER:
+		for played: CardInstance in event.cards:
+			origins.append(_hand_view.card_center(played.id()))
+	pile.show_play(
+		event.cards, point(event.seat), origins, event.pattern, event.seat == Seats.PLAYER
+	)

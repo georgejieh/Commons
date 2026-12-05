@@ -101,14 +101,17 @@ func _pass() -> void:
 	_actions.pass_turn.pressed.emit()
 
 
+## The dish lies there while sitting out is offered, and stays, down to its husks, while
+## the player sits out.
 func _offer() -> void:
-	_actions.show_sit_out(offered())
+	_actions.show_sit_out(offered() or _active)
 
 
 func _set_active(on: bool) -> void:
 	if on == _active:
 		return
 	_active = on
+	_actions.show_sitting_out(on)
 	pace_changed.emit()
 	_offer()
 

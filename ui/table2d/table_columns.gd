@@ -10,7 +10,7 @@ extends RefCounted
 ##
 ## Right, between the right seat's top and the action column at its tallest, which is its
 ## height at Standard since the prompt's box is (rule 10): the seat, then the rules slip,
-## then the wall roster at the column's foot. The roster is taken down first; then the
+## then the brigade roster at the column's foot. The roster is taken down first; then the
 ## slip names its rules, then fits their type down; then the seat's intel line fits its
 ## type down; only then is the slip counted.
 
@@ -143,13 +143,15 @@ func fit_right() -> void:
 
 
 ## The action column's top with the prompt's box over its tallest row, playing or
-## bidding: never higher than at Standard (ADR 0034, rule 10).
+## bidding: never higher than at Standard (ADR 0034, rule 10). On the desk the slip lies
+## over the hand's right end, so the floor is also a lifted card's top (ADR 0046).
 func floor_top() -> float:
 	if _floor < 0.0:
 		var tall: float = 0.0
 		for bidding: bool in [false, true]:
 			tall = maxf(tall, _actions.tallest(bidding))
-		_floor = _actions.held().end.y - tall
+		var lifted: float = TableDesk.DESK.hand.position.y - HandView.LIFT
+		_floor = minf(_actions.held().end.y - tall, lifted)
 	return _floor
 
 

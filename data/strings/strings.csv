@@ -1297,3 +1297,19 @@ envelope.card.deck.caption,For the deck. You pick the card it replaces.
 envelope.card.marked_deck.name,{mark} Card for the Deck
 envelope.card.marked_deck.text,"A {card} marked {mark}, for the communal deck, for the rest of the run. You pick a deck card to take out, and it leaves with its marks."
 envelope.card.marked_deck.caption,{mark}. You pick the card it replaces.
+rules.round.title,How a round goes
+rules.round.changes,"A rule listed under In play now can change some of these, often for one seat only."
+rules.round.deal,Each round deals 17 cards to each seat. The 3 left over are the kitty.
+rules.round.bid,"Seats take turns to Call or Pass. The first to Call holds the landlord seat. Each seat that has not passed may then Grab it once, and a caller grabbed from may grab it back. Who bids first moves one seat round the table each round."
+rules.round.redeal,"If every seat passes, the cards are dealt again."
+rules.round.keep,"The landlord keeps the seat until they lose a round or the Quota ends. While they hold it, nobody bids."
+rules.round.landlord,"The landlord takes the kitty, plays alone against the other two and leads the first trick."
+rules.round.follow,"The leader plays any hand type. Each seat after plays a Bomb, the Rocket, or the same type with as many cards and a higher rank, or passes. A kicker never counts toward the rank."
+rules.round.pass,The leader may not pass. A seat that passed may play again on its next turn.
+rules.round.trick,"When the other two pass in a row, the trick ends and its last player leads the next."
+rules.round.ranks,"The 2 ranks above the Ace, the Small Joker above the 2 and the Big Joker above that. Hand types shows your order in force."
+rules.round.chains,"A Straight needs at least {straight} ranks in a row, a Pair Run at least {pairs} pairs in a row, an Airplane at least {trios} trios in a row. No chain goes higher than the {top}."
+rules.round.bombs,"A Bomb, four of a kind, beats any other play except a stronger Bomb or the Rocket. The Rocket, both jokers, beats every play unless a rule under In play now says otherwise."
+rules.round.end,"The round ends when a seat plays its last card. The landlord wins only by going out first. If either peasant goes out, both peasants win."
+rules.page,{page} of {pages}
+rules.turn_tip,Turn the page (Left and Right)

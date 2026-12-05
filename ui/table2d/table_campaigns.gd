@@ -1,10 +1,11 @@
 class_name TableCampaigns
 extends RefCounted
 ## The player's Campaigns at the table (ADR 0021): the held leaflets at full size in a row
-## under the left seat, with Use and Cancel under them, clear of the brigade notice, the
-## trick, the hand, the buttons and the prompt line, and not shown at all while none is
-## held; the Play on button at the opening before the first play; and the layer that acts
-## each use out. While a leaflet is armed the action bar's reading says what to choose, and
+## on the desk glass under the left seat, held down by a stone paperweight (ADR 0046),
+## with Use and Cancel under them, clear of the brigade notice, the trick, the hand, the
+## buttons and the prompt line, and not shown at all while none is held; the Play on
+## button at the opening before the first play; and the layer that acts each use out.
+## While a leaflet is armed the action bar's reading says what to choose, and
 ## the hand's selection is the Campaign's.
 
 ## Where the tray's top left corner sits at 1920x1080: under the left seat, which ends at
@@ -30,6 +31,16 @@ var _armed: int = -1
 func place(screen: Control) -> void:
 	screen.add_child(tray)
 	tray.position = TRAY_AT
+	# The stone paperweight holds the leaflets to the glass at their top right (ADR 0046).
+	var desk: DeskTop = TableDesk.DESK
+	var weight: TextureRect = RoomKit.thing(RoomParts.PAPERWEIGHT, desk.weight_tall)
+	screen.add_child(weight)
+	var follow: Callable = func() -> void:
+		weight.visible = tray.visible
+		weight.position = tray.position + Vector2(tray.size.x, 0.0) + desk.weight_at
+	tray.item_rect_changed.connect(follow)
+	tray.visibility_changed.connect(follow)
+	follow.call()
 	screen.add_child(moments)
 	moments.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 

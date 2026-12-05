@@ -1,0 +1,189 @@
+class_name TableDesk
+extends RefCounted
+## Lays the table out as the brigade office's desk seen from above (ADR 0046): the wood
+## and its rack, the poster pressed under the glass with what the office tells the player
+## (the brigade notice, the line that says what they are, the roster), the glass, and on
+## it what is in play: the seats, the trick, the hand, the ledger and the controls. What
+## is under the glass is drawn before the glass and what is on it after, so the glass's
+## sheen passes over the one and never the other. Numbers are DESK's.
+
+## Where things are on the desk.
+const DESK: DeskTop = preload("res://data/ui/desk_top.tres")
+## The stage the table is laid out on.
+const STAGE: Vector2 = Vector2(1920, 1080)
+
+## The wood round the glass.
+var backdrop: DeskBackdrop = DeskBackdrop.new(DESK)
+## The poster under the glass.
+var poster: DeskPoster = DeskPoster.new(DESK)
+## The glass over the poster.
+var glass: DeskGlass = DeskGlass.new(DESK)
+## The strip of paper the line that says what the player is lies on.
+var you_strip: PanelContainer = RoomKit.panel(
+	RoomParts.STRIP, RoomShadow.Kind.NONE, TableDesk.DESK.you_inset
+)
+var _screen: TableScreen
+
+
+## The desk, the poster under the glass and the room's dark over both: the pieces under
+## the glass go on next, then lay_glass().
+func lay_under(screen: TableScreen, atmosphere: Control) -> void:
+	screen.add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	TableDesk.place(screen, poster, DESK.glass)
+	screen.add_child(atmosphere)
+	atmosphere.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.add_child(screen.dressing)
+	screen.add_child(screen.dread)
+	screen.dressing.lay_on(poster, DESK.glass)
+	_screen = screen
+	_lay_you(screen.you)
+
+
+## The line that says what the player is, in dark ink on its strip of paper under the
+## glass, as long as its words.
+func _lay_you(you: Label) -> void:
+	var strip: PanelContainer = you_strip
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	TableDesk.place(_screen, strip, Rect2(DESK.you_at.position, Vector2.ZERO))
+	you.theme_type_variation = CommonsTheme.TITLE
+	you.add_theme_color_override("font_color", ScreenKit.INK)
+	strip.add_child(you)
+	# The strip stands between the notice over it and a lifted card under it: its type fits
+	# that room, never under Standard.
+	var face: Font = you.get_theme_font("font")
+	var fits: Callable = func(type: int) -> bool: return face.get_height(type) <= DESK.you_room
+	you.add_theme_font_size_override("font_size", TextSize.fit(28, 28, fits))
+	var fit: Callable = func() -> void:
+		strip.reset_size()
+		strip.self_modulate.a = 0.0 if you.text.is_empty() else 1.0
+	you.minimum_size_changed.connect(fit)
+	fit.call()
+
+
+## The glass over everything laid so far.
+func lay_glass(screen: TableScreen) -> void:
+	TableDesk.place(screen, glass, DESK.glass)
+
+
+## What lies on the glass: the rack, the ledger, the board, the hand, the controls, the
+## rules slip and the claim sheet, each where the desk keeps it.
+func lay_on(screen: TableScreen) -> void:
+	# The ledger is written on its open page, so its margins come from the page.
+	var ledger_paper: PanelContainer = RoomKit.panel(
+		RoomParts.LEDGER_PAGE, RoomShadow.Kind.STANDS, DESK.ledger_inset
+	)
+	ledger_paper.theme_type_variation = CommonsTheme.SHEET
+	ledger_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	TableDesk.place(screen, ledger_paper, DESK.ledger)
+	ledger_paper.add_child(screen.ledger)
+	screen.ledger.room = DESK.ledger.size.y - DESK.ledger_inset.y - DESK.ledger_inset.w
+	TableDesk.place(screen, _pencil(), Rect2(DESK.ledger.position + DESK.pencil_at, Vector2.ZERO))
+	TableDesk.place(screen, screen.hud, Rect2(0.0, 0.0, 1920.0, DESK.glass.position.y))
+	var board: Rect2 = DESK.board
+	board.position.x = DESK.play_center - board.size.x / 2.0
+	TableDesk.place(screen, CardShadows.new(screen.board), Rect2(Vector2.ZERO, STAGE))
+	TableDesk.place(screen, screen.board, board)
+	TableDesk.place(screen, CardShadows.new(screen.hand_view), Rect2(Vector2.ZERO, STAGE))
+	TableDesk.place(screen, screen.hand_view, DESK.hand)
+	var actions: ActionBar = screen.actions
+	TableDesk.place(screen, actions, DESK.actions)
+	# Held at its foot: a taller prompt grows up into the empty table, never down.
+	actions.hold(DESK.actions)
+	# The rules slip under the right seat, as wide as from its edge to the glass's.
+	var slip_x: float = DESK.play_center + DESK.seat_offset
+	var slip_wide: float = DESK.glass.end.x - DESK.sheet_gap - slip_x
+	var slip: Rect2 = Rect2(slip_x, DESK.seat_top, slip_wide, 0.0)
+	TableDesk.place(screen, screen.debuffs, slip)
+	var need: NeedPanel = screen.need_panel
+	TableDesk.place(screen, need, Rect2(DESK.play_center - 262.0, 360.0, 524.0, 0.0))
+	need.center = Vector2(DESK.play_center, DESK.sheet_middle)
+	need.foot = DESK.hand.position.y - DESK.sheet_gap
+	need.head = DESK.glass.position.y + DESK.sheet_gap
+
+
+## What lies over the play: the moments, the sheets and the menu, the trick and the pieces
+## placed around it. The card pool's parent stays off screen.
+func lay_over(screen: TableScreen, pool_parent: Control) -> void:
+	TableDesk.place(screen, screen.moments, Rect2(Vector2.ZERO, STAGE))
+	screen.pause.at_table = true
+	screen.add_child(screen.swap_sheet)
+	for sheet: Control in [screen.cheat_sheet, screen.pause]:
+		screen.add_child(sheet)
+		sheet.set_deferred("size", STAGE)
+	TableDesk.place(screen, pool_parent, Rect2(-4000, -4000, 0, 0))
+	pool_parent.visible = false
+	TableDesk.place(screen, screen.pile, TableDesk.pile_rect())
+	screen.campaigns.place(screen)
+	screen.debuff_beats.place(screen, screen.hand_view)
+	screen.wild.place(screen)
+	# The need panel, sheets and banner all lie over the pile, and its shadows under it.
+	screen.move_child(screen.pile, screen.need_panel.get_index())
+	var shadows: CardShadows = CardShadows.new(screen.pile)
+	TableDesk.place(screen, shadows, Rect2(Vector2.ZERO, STAGE))
+	screen.move_child(shadows, screen.pile.get_index())
+
+
+## The papers on the desk as the run stands once the queue has drained: the brigade's
+## notice for the deal, the Cadre board and the rules slip.
+func drained(screen: TableScreen, controller: RunController, arrival: bool) -> void:
+	var state: RunView = controller.run
+	screen.dressing.post_notice(
+		DreadDressing.notice_key(state.year(), state.set_index() + state.round_index())
+	)
+	screen.board.show_cadres(controller)
+	# A row of empty slots says nothing: the board stands once a Cadre is held.
+	screen.board.visible = not (arrival or state.held_cadres().is_empty())
+	screen.debuffs.show_debuffs(controller)
+
+
+## The tally's band is the strip's too: the line that says what the player is steps
+## aside while a play's score is shown, its role told by then, and is back when the tally
+## is put away.
+func step_aside(tally: Control) -> void:
+	you_strip.modulate.a = 0.0 if tally.visible else 1.0
+
+
+## The claim sheet lies over the strip, and half a strip showing under a sheet reads as a
+## fault: the strip is put away while the sheet is up, and the Glass Walls slip keeps
+## clear of both.
+func clear_for_sheet(sheet_up: bool, beats: DebuffMoments) -> void:
+	you_strip.visible = not sheet_up
+	beats.clear_slip(_screen.you, sheet_up)
+
+
+## The pencil lying down the ledger's gutter, its point toward the desk's near edge.
+func _pencil() -> Control:
+	var pencil: TextureRect = RoomKit.thing(RoomParts.PENCIL, 1.0)
+	var shape: Vector2 = pencil.texture.get_size()
+	pencil.custom_minimum_size = Vector2(DESK.pencil_long, DESK.pencil_long * shape.y / shape.x)
+	pencil.size = pencil.custom_minimum_size
+	pencil.pivot_offset = pencil.size / 2.0
+	pencil.rotation = PI / 2.0
+	var holder: Control = Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(pencil)
+	pencil.position = -pencil.size / 2.0
+	return holder
+
+
+## The trick's box on the glass.
+static func pile_rect() -> Rect2:
+	var pile: Vector3 = DESK.pile
+	return Rect2(DESK.play_center - pile.x, pile.y, pile.x * 2.0, pile.z)
+
+
+## A villager's place on the glass: the right one beside the play's middle, the left one
+## the same distance from it on the other side.
+static func seat_rect(seat: int) -> Rect2:
+	var x: float = DESK.play_center + DESK.seat_offset
+	if seat != Seats.RIGHT:
+		x = DESK.play_center - DESK.seat_offset - DESK.seat_width
+	return Rect2(x, DESK.seat_top, DESK.seat_width, 0.0)
+
+
+## Adds node to screen at rect.
+static func place(screen: Control, node: Control, rect: Rect2) -> void:
+	screen.add_child(node)
+	node.position = rect.position
+	node.size = rect.size

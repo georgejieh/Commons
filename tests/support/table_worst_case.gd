@@ -15,9 +15,9 @@ const TRAY_SIZE: int = 3
 const MOST_CARDS: int = 20
 ## Card ids for the staged play, clear of the deck's, which the hand holds.
 const PLAY_IDS: int = 100
-## The rules slip's width on the table: from the right seat's left edge to the action
-## column's right edge.
-const STRIP_WIDTH: float = 428.0
+## The rules slip's width on the table: from the right seat's left edge to the glass's
+## right edge, short of it by the sheets' gap (ADR 0046).
+const STRIP_WIDTH: float = 418.0
 
 
 ## Opens the table at a text size with the run's state set for the worst case: the player
@@ -150,7 +150,7 @@ static func pieces(table: TableScreen) -> Dictionary[String, Rect2]:
 		"ledger": (ledger.get_parent() as Control).get_global_rect(),
 		"household notice": _piece_rect(dressing, "poster"),
 		"extra chair": _piece_rect(dressing, "extra_chair"),
-		"wall roster": dressing.roster_rect(),
+		"brigade roster": dressing.roster_rect(),
 	}
 	return found
 
