@@ -1,0 +1,52 @@
+# ADR 0046: The table is a desk under glass
+
+- Status: Proposed, 2026-12-04. The owner asked for the table after the store ([ADR 0044](0044-the-store-is-a-room.md)) and the title ([ADR 0045](0045-the-title-is-its-poster.md)) and judges it by its frames; the detail below is the agent's.
+- Scope: the table screen, the Rules booklet it opens, and what any later page laid on a desk keeps to. It keeps ADR 0044's five rules and changes five of its particulars, each for a reason the store did not have.
+
+## Why this needs a decision
+
+The owner played the build on 2026-11-29: "the play area is UI and belongs in the rework". The rules sheet "feels cramped and badly set", the Brigade roster "sits awkwardly on the table" for something that happens slowly, and a villager's seat card should not change its border. The table was a good poster with flat panels floating on it, and it is where the player spends nearly all their time.
+
+ADR 0044 was written for a room: a wall that stretches, things that stand on a shelf or hang from a rail, and a door to leave by. The table is seen from above. It has no wall and no door, and its controls are pressed every few seconds, where the store's are pressed a few times a visit.
+
+## Options
+
+1. **Keep the poster and paint better panels.** Rejected: the owner's complaint is that the play area is interface laid over a picture.
+2. **A room round the table, seen from a chair.** Rejected: the cards would have to be drawn in perspective or read as laid on the screen, and the hand needs the room it has.
+3. **The brigade office's desk, seen straight from above, with the poster pressed under its glass.** Chosen. Chinese office desks of the time had a sheet of glass on top with papers and photographs pressed under it. Seen from above, a desk holds everything the table holds, flat, at the size it has now.
+
+## Decision
+
+**The thing and its control.** The worn wooden desk fills the screen, a low rack along its far edge. Along the rack, left to right: a calendar block whose leaf carries the Year, Quota and round line; the Quota, Famine and Denunciation gauges, each a paper strip in a brass holder with its bar inked on the paper, the grain sack by Famine and the suggestion box by Denunciation; the coupon booklet with the balance (`CouponBooklet`, the store's); and at the right end the keys on their hook, which are Menu. On the glass along its top lie the two villagers' registration cards with the trick between them; the ledger lies open on the wood at the right with a pencil in its gutter; the hand lies along the near edge; and at the player's right hand the controls are things with their words on the store's label: the stamp on its pad is Play, the largest; the mug is Pass; the seed dish is Sit out; the spectacles are Hint; the tile is Sort; the booklet is Rules. While bidding, Call and Grab take the stamp's place and Pass keeps the mug.
+
+The five changes:
+
+1. **Under the glass is what the office tells you; on it is what is in play.** The poster, the brigade notice, the line that says what the player is this round, "Household under review" and the Brigade roster are pressed under the glass: no shadow, no pin, and the glass's sheen passes over them. The cards, the villagers' places, the Campaigns under a stone paperweight, the ledger and the controls lie on the glass or the wood, each with a contact shadow, and the sheen never passes over them. `TableDesk` lays them in that order, so what is under the glass always draws below what is on it.
+2. **The poster stays whole, with its stages.** The poster the table has always had is drawn only inside the glass, covering it about its middle from its own paper inside its painted frame (`DeskPoster`), so its sun and the peasant's face stay inside the glass on both screen shapes. Every corruption stage and dread layer it has keeps its registration with it: the chairs and the gilt are set in the poster's own pixels and move with it (`DreadDressing.lay_on`). Nothing about what the poster shows, or when, changes.
+3. **The glass is drawn, and wears.** A thin bright bevel, chipped corners and a faint sheen in two leaning bands, drawn in code (`DeskGlass`). Under the grime helpers it clouds, takes more scratches and, past a wear of 0.6, cracks from its corners. It is a sheet the size of the desk with no frame, so it is never taken for the Glass Walls rule's pane over the hand (`GlassPane`), which keeps its wooden frame.
+4. **There is no door.** Nothing on the table leaves: Menu is the keys on their hook, which swing on hover and focus, and opens the menu over the desk as before.
+5. **What is pressed every few seconds answers inside a tenth of a second.** Play, Pass and Sort send their command on the press, not the release; the stamp comes down on its pad, the mug is set down and the tile turns over in 0.08 s (`DeskTop.press_time`). Nothing waits on the answer. Hover and focus show the other picture, as ADR 0044 has it: the stamp lifted, the mug tipped, the spectacles open, the booklet's cover lifted, the keys swung, with the gold glow behind the thing in its own shape (`RoomGlow`).
+
+**One painting, two heights.** The desk is one painting cut in three: the rack and its shadow hang from the top, the near edge stands on the bottom, and only the plain wood beside the glass stretches between them. A 1920x1200 viewport shows more wood under the glass and moves nothing else. The glass, the poster and every piece keep the place they have at 1920x1080. Where things lie is data (`DeskTop`, `data/ui/desk_top.tres`), as `StoreRoom` is the store's.
+
+**Labels lie under their things.** On a shelf a label stands beside its thing; on a desk seen from above the thing lies over the top of its label (`PropButton`'s `under`). Thing and label are one target. A disabled control takes the store's spent label.
+
+**A villager's place.** The registration card with the portrait under the store's bulldog clip, the name, the count of cards left and its fan of card backs, and the role line. Its border never changes: the turn is the gold glow behind the card in its shape (`TurnMark`). The landlord's card has the wooden placard hanging by its string from the clip over the portrait, lettered LANDLORD in the engine's type; it comes down when the seat is open again. What a villager says is on a torn scrap tucked under the card's foot, and a bid's words go once the roles are set.
+
+**The Rules booklet.** Opened from the booklet among the controls, it comes up from there in 0.2 s (a cut under reduced motion) and lies open on the darkened desk as a two-page spread with a spine: one measure a page, one body size, one heading size, even leading. Three parts, each starting on a fresh spread and reached by its tab: the hand types as a three-column table (name, an example, Rate) with the rank order; how a round goes, every line true of `core/`; and what is in play now with the scoring words. Pages turn by mouse, by the left and right or page keys, and by the pad's shoulders. A part longer than its pages gains a spread; the type is never drawn smaller.
+
+**When it does not fit.** The prompt's slip grows up into the glass, never down. The booklet gains pages. Nothing is set smaller than Standard to make room for a thing.
+
+## Options not taken
+
+- **The Rules booklet on the rack beside the keys.** The brief allowed it if the controls could not hold six things at the largest text; they can, two columns of three under the ledger, so it stays with the others.
+- **Opening the booklet on the part the player is in.** Nothing the player does picks one part plainly, so it opens on the first.
+- **Ruled ledger lines.** The page's painted rules do not keep to the ledger's line pitch at every text size, so the page is cut plain and the lines stand on its paper.
+
+## Consequences
+
+- `art/STYLE.md` and `design/UI_LANGUAGE.md` note the table as a page built as things, under and on its glass.
+- The HUD's meter and coupon icons are gone; the sack, the box and the booklet stand for them, and nothing else showed them.
+- `WallRoster` is now `BrigadeRoster`: it lies under the glass, not on a wall.
+- `table_screen.gd` is under 400 lines: the desk's layout is `TableDesk`, the seats' row `TableSeatRow`, the pace `TablePace`.
+- The table's parts are cut by `tools/cut_store_parts.py` from their own data file, `tools/table_parts.json`, and staged as the store's are.
