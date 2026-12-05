@@ -63,6 +63,38 @@ func _lay_you(you: Label) -> void:
 	fit.call()
 
 
+## The papers whose words the player must read keep their light under the full-screen pass
+## (ReadingLight): every control's label, Menu's, the calendar, the Quota, the coupons and
+## the ledger's page.
+func light_reading(screen: TableScreen, post: ShaderMaterial) -> void:
+	var reading: ReadingLight = ReadingLight.new(post)
+	var actions: ActionBar = screen.actions
+	var hud: TableHud = screen.hud
+	(
+		reading
+		. papers
+		. assign(
+			[
+				actions.play,
+				actions.pass_turn,
+				actions.sit_out,
+				actions.hint,
+				actions.sort,
+				actions.rules,
+				actions.call_landlord,
+				actions.decline,
+				actions.play_on,
+				hud.menu,
+				hud.status.get_parent(),
+				hud.quota,
+				hud.coupons.get_parent(),
+				screen.ledger.get_parent(),
+			]
+		)
+	)
+	screen.add_child(reading)
+
+
 ## The glass over everything laid so far.
 func lay_glass(screen: TableScreen) -> void:
 	TableDesk.place(screen, glass, DESK.glass)
