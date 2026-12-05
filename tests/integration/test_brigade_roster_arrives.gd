@@ -78,7 +78,8 @@ func test_the_roster_is_absent_on_a_clean_board_and_comes_when_its_horror_begins
 				. is_true()
 			)
 			assert_array(_layout(table)).override_failure_message(where).is_equal(clean)
-			# Up, it lies over none of them.
+			# With no rule in force the column has the room: it is up, over none of them.
+			assert_bool(dressing.roster().visible).override_failure_message(where).is_true()
 			for piece: Rect2 in clean:
 				(
 					assert_bool(dressing.roster_rect().intersects(piece))

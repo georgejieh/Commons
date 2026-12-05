@@ -159,7 +159,9 @@ func fit_right() -> void:
 	if not _strip.fits():
 		_strip.allow_count = true
 		_strip.refit()
-	_dressing.hang_roster(_strip_top() + _strip.standing() + GAP, floor_top() - GAP)
+	# The roster keeps clear of the slip's place though no rule is in force yet.
+	var slip: float = maxf(_strip.standing(), _strip.size.y)
+	_dressing.hang_roster(_strip_top() + slip + GAP, floor_top() - GAP)
 	_fitting = false
 
 

@@ -294,10 +294,19 @@ func test_the_placard_stays_inside_the_cards_rule() -> void:
 		for seat: int in table.seats:
 			var panel: SeatPanel = table.seats[seat]
 			panel.set_count(1)
+			await await_idle_frame()
+			var bare: float = panel.card.size.y
 			panel.set_role(true, false)
 			await await_idle_frame()
 			await await_idle_frame()
 			var where: String = "size %d seat %d" % [level, seat]
+			# The card grows once, if at all, by less than the board stands, and then holds.
+			var settled: float = panel.card.size.y
+			for _frame: int in 10:
+				await await_idle_frame()
+			assert_float(panel.card.size.y).override_failure_message(where).is_equal(settled)
+			var board_tall: float = panel.placard.size.y
+			assert_float(settled).override_failure_message(where).is_less_equal(bare + board_tall)
 			var board: Rect2 = panel.placard.get_global_rect()
 			var card: Rect2 = panel.card.get_global_rect()
 			var rule: Vector4 = TableDesk.DESK.card_rule
