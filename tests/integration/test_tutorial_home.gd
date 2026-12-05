@@ -109,6 +109,12 @@ func _check(table: TableScreen, where: String) -> void:
 		assert_float(rect.position.y).override_failure_message(at).is_equal_approx(
 			TableTutorial.HOME_TOP, ClipCheck.SLACK
 		)
+		# Wang speaks through the slip there, so his scrap is put away.
+		(
+			assert_str(table.seats[Seats.RIGHT].speech_line.text)
+			. override_failure_message(at)
+			. is_empty()
+		)
 		kept.erase("seat 1")
 	else:
 		assert_float(rect.get_center().x).override_failure_message(at).is_equal_approx(
