@@ -78,7 +78,7 @@ static func fill(app: App, table: TableScreen, options: Dictionary) -> void:
 			IntelWorstCase.worst_intel(app, panel) if options.get("intel", false) else ""
 		)
 	var you: Label = table.you
-	you.text = widest(you, _texts("table.you."))
+	you.text = widest(you, texts_of("table.you."))
 	var actions: ActionBar = table.actions
 	var bidding: bool = options.get("bidding", false)
 	actions.show_bidding(bidding)
@@ -258,8 +258,8 @@ static func tallest(label: Label, texts: Array[String]) -> String:
 
 ## What the role line can say: a role, a bid, or a flashed pass.
 static func role_lines() -> Array[String]:
-	var lines: Array[String] = _texts("table.role.")
-	lines.append_array(_texts("bid."))
+	var lines: Array[String] = texts_of("table.role.")
+	lines.append_array(texts_of("bid."))
 	for key: String in ["campaign.forced", "stamp.pass"]:
 		lines.append(TranslationServer.translate(key))
 	return lines
@@ -387,7 +387,7 @@ static func longest_surname(controller: RunController) -> String:
 
 
 ## Every string of the table whose key starts with prefix.
-static func _texts(prefix: String) -> Array[String]:
+static func texts_of(prefix: String) -> Array[String]:
 	var texts: Array[String] = []
 	for key: String in SourceScan.table_keys():
 		if key.begins_with(prefix):
