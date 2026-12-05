@@ -223,6 +223,17 @@ extends Resource
 @export var fan_turn: float = 9.0
 ## The width of the clip holding the portrait to the card.
 @export var card_clip: float = 34.0
+## The inner edges of a registration card's red rule, from its left, top, right and foot.
+@export var card_rule: Vector4 = Vector4(18.0, 24.0, 23.0, 26.0)
+## The least the placard keeps from the card's red rule.
+@export var placard_rule_gap: float = 4.0
+## The least the placard's top stands under the count's baseline.
+@export var placard_under_count: float = 6.0
+## The least share of its painted height the placard's board is squashed to, to stay
+## inside the rule.
+@export var placard_least: float = 0.78
+## The most the name and the count rise while the placard is on, to give it room.
+@export var placard_lift: float = 6.0
 ## The placard's width at Standard; wider where its word needs it.
 @export var placard_width: float = 124.0
 ## The board in the placard's painting, its string and its air cut away, in its pixels.

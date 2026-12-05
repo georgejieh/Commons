@@ -92,6 +92,7 @@ func _init() -> void:
 	add_child(placard)
 	placard.modulate.a = 0.0
 	role.item_rect_changed.connect(_lay_placard)
+	info.item_rect_changed.connect(_lay_placard, CONNECT_DEFERRED)
 	row.add_theme_constant_override("separation", 14)
 	_stack.add_theme_constant_override("separation", 6)
 	card.add_child(_stack)
@@ -171,9 +172,9 @@ func _build_count() -> void:
 	intel_line.visible = false
 
 
-## The placard where the role line stands, in this card's pixels.
+## The placard in the role line's place, inside the card's red rule (SeatPlacard).
 func _lay_placard() -> void:
-	placard.lay(get_global_transform().affine_inverse() * role.get_global_position())
+	placard.lay_in(card, info, count, role)
 
 
 ## Sets the seat this card shows, with the villager's name and portrait.

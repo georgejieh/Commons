@@ -263,15 +263,19 @@ func test_the_landlord_alone_wears_the_placard_and_it_comes_down_when_the_seat_i
 		var placard: SeatPlacard = table.seats[seat].placard
 		var wears: bool = placard.modulate.a > 0.5 and placard.is_visible_in_tree()
 		assert_bool(wears).override_failure_message("seat %d" % seat).is_equal(seat == landlord)
-	# It lies in the role line's place, lettered in the game's type, clear of the portrait,
-	# and the role line steps aside while it is on.
+	# It lies in the role line's place, its top 6 px under the count's baseline, lettered
+	# in the game's type, clear of the portrait, and the role line steps aside while it is on.
 	await await_idle_frame()
 	var worn: SeatPanel = table.seats[landlord]
 	var board: Rect2 = worn.placard.get_global_rect()
 	assert_str(worn.banner.text).is_equal(tr("table.landlord").to_upper())
 	assert_bool(worn.card.get_global_rect().encloses(board)).is_true()
 	assert_bool(worn.portrait_rect().intersects(board)).is_false()
-	assert_float(board.position.y).is_equal_approx(worn.role.get_global_rect().position.y, 1.0)
+	var font: Font = worn.count.get_theme_font("font")
+	var baseline: float = worn.count.get_global_position().y
+	baseline += font.get_ascent(worn.count.get_theme_font_size("font_size"))
+	var under: float = TableDesk.DESK.placard_under_count
+	assert_float(board.position.y - baseline).is_equal_approx(under, 1.0)
 	assert_float(worn.role.modulate.a).is_equal(0.0)
 	worn.set_open()
 	assert_float(worn.placard.modulate.a).is_equal(0.0)
