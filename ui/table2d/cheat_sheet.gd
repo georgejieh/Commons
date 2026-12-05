@@ -1,14 +1,18 @@
 class_name CheatSheet
 extends Control
-## The Rules booklet (ADR 0046), open on the darkened desk as a two-page spread with its
-## spine down the middle. Its tabs are its three parts: the hand types with a small example
-## of each and its Rate at the run's level for it, naming the level once a Directive has
-## raised it, and the rank order; how a round goes; and what is in play now, with the wild
-## ranks while one is wild (ADR 0029) and the scoring words. The pages turn by the tabs, by
-## the turned-up corners, by Left and Right and by the pad's shoulders. While open it
-## redraws on every run event, so a changed rule shows the frame it changes. A part longer
-## than its spread runs onto another spread, never drawn smaller (ADR 0034). It comes up
-## from the booklet among the controls; a click off it closes it.
+## The Rules booklet (ADR 0046), open on the darkened desk as a two-page spread in a red
+## cloth cover (BookletPaper), its index tabs joined to the cover's top edge. Its tabs are
+## its three parts, each a spread using both pages: the hand types with a small example of
+## each and its Rate at the run's level for it, naming the level once a Directive has
+## raised it, facing the rank order and the ranks, chains, Bomb and Rocket; how a round
+## goes, across both pages broken at a paragraph; and what is in play now, with the wild
+## ranks while one is wild (ADR 0029), facing the scoring words. The pages turn by the
+## tabs, by the turned-up corners at the pages' feet (PageCorner), by Left and Right and by
+## the pad's shoulders; the page count stands at the left page's foot and Close is a plate
+## on the wood under the book. While open it redraws on every run event, so a changed rule
+## shows the frame it changes. A part longer than its spread runs onto another spread,
+## never drawn smaller (ADR 0034). It comes up from the booklet among the controls; a
+## click off it closes it.
 
 ## How dark the desk goes behind the open booklet.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.72)
@@ -42,9 +46,9 @@ var _spreads: Array[Array] = []
 var _starts: Array[int] = []
 var _shown: int = 0
 var _tabs: Array[Button] = []
-var _turns: Array[Button] = []
+var _turns: Array[PageCorner] = [PageCorner.new(-1), PageCorner.new(1)]
 var _count: Label = Label.new()
-var _close: Button
+var _close: PropButton = PropButton.new("", "", PropButton.Opens.ON_HOVER, false, true)
 
 
 func _init() -> void:
@@ -64,26 +68,30 @@ func _ready() -> void:
 	add_child(_book)
 	var tabs: HBoxContainer = HBoxContainer.new()
 	tabs.position = Vector2(_desk.page_margin.x, 0.0)
-	tabs.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tabs.add_theme_constant_override("separation", 4)
 	for index: int in PARTS.size():
 		var tab: Button = _small_button(tr(PARTS[index]))
 		tab.toggle_mode = true
 		tab.pressed.connect(_turn_to_part.bind(index))
+		IndexTab.dress(tab)
 		tabs.add_child(tab)
 		_tabs.append(tab)
 	_book.add_child(tabs)
-	tabs.resized.connect(func() -> void: tabs.position.y = -tabs.size.y)
-	for step: int in [-1, 1]:
-		var corner: Button = _small_button("<" if step < 0 else ">")
-		corner.tooltip_text = tr("rules.turn_tip")
-		corner.pressed.connect(_turn.bind(step))
+	# The tabs stand on the cover's top edge, joined to it.
+	tabs.resized.connect(func() -> void: tabs.position.y = -_desk.cover - tabs.size.y)
+	for corner: PageCorner in _turns:
+		corner.pressed.connect(_turn.bind(corner.step))
 		_book.add_child(corner)
-		_turns.append(corner)
 	_count.add_theme_font_size_override("font_size", TextSize.px(TAB_SIZE))
 	_count.add_theme_color_override("font_color", ScreenKit.INK)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_book.add_child(_count)
-	_close = ScreenKit.button(tr("cheat.close"), CommonsTheme.PRIMARY)
+	_close.text = tr("cheat.close")
+	# A plate with no thing over it, like the controls' own.
+	_close.set_thing_tall(0.0)
+	_close.foot_gap = 0.0
+	_close.focus_mode = Control.FOCUS_ALL
+	RoomKit.set_words([_close] as Array[Control], ActionBar.WORDS_SIZE)
 	_close.pressed.connect(shut)
 	_book.add_child(_close)
 	_spare.visible = false
@@ -104,7 +112,8 @@ func _small_button(words: String) -> Button:
 	return made
 
 
-## The spread centred on the screen, its tabs over it and its corners and Close at its foot.
+## The spread centred on the screen, its tabs over it, its corners and the page count at
+## its pages' feet, and Close on the wood under it.
 func _place() -> void:
 	var spread: Rect2 = _desk.spread
 	spread.position.y += (size.y - STAGE_TALL) / 2.0
@@ -115,15 +124,16 @@ func _place() -> void:
 	_book.pivot_offset = spread.size / 2.0
 	var foot: float = spread.size.y - _desk.page_margin.w / 2.0
 	var close_size: Vector2 = _close.get_combined_minimum_size()
+	close_size.x = maxf(close_size.x, _desk.page_corner * 2.0)
 	_close.size = close_size
-	_close.position = Vector2((spread.size.x - close_size.x) / 2.0, foot - close_size.y / 2.0)
-	_count.size = Vector2(spread.size.x / 2.0 - _desk.page_margin.z, close_size.y)
-	_count.position = Vector2(0.0, foot - close_size.y / 2.0)
-	for index: int in _turns.size():
-		var corner: Button = _turns[index]
-		corner.size = corner.get_combined_minimum_size()
-		var x: float = _desk.page_margin.x if index == 0 else spread.size.x - _desk.page_margin.x
-		corner.position = Vector2(x - corner.size.x * index, foot - corner.size.y / 2.0)
+	var under: float = spread.size.y + _desk.cover + _desk.close_gap
+	_close.position = Vector2((spread.size.x - _close.size.x) / 2.0, under)
+	var count_tall: float = _count.get_combined_minimum_size().y
+	_count.size = Vector2(spread.size.x / 2.0, count_tall)
+	_count.position = Vector2(0.0, foot - count_tall / 2.0)
+	var side: float = _desk.page_corner
+	_turns[0].position = Vector2(0.0, spread.size.y - side)
+	_turns[1].position = Vector2(spread.size.x - side, spread.size.y - side)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -193,69 +203,31 @@ func refresh() -> void:
 		return
 	active_rules.text = "\n".join(_active())
 	var rank_map: PackedByteArray = _controller.table.player_table().rank_map
-	_order.text = tr("cheat.order").format({"order": " < ".join(RulesPages.rank_order(rank_map))})
+	_order.text = tr("cheat.order").format({"order": RulesPages.order_line(rank_map)})
 	_show_wild()
 	reflow()
 
 
-## Lays the three parts onto spreads again from what they print now, each part from the
-## left page of a spread of its own, a block running onto the next page where the one it
-## is on is full.
+## Lays the three parts onto spreads again from what they print now (BookletFlow): the
+## hand types facing the rank order and the ranks, chains, Bomb and Rocket; how a round
+## goes across both pages; what is in play facing the scoring words.
 func reflow() -> void:
 	if _order.get_parent() != null:
 		_order.get_parent().remove_child(_order)
 	for spread: Array in _spreads:
 		for page: Control in spread:
 			page.queue_free()
-	_spreads.clear()
-	_starts.clear()
-	var printer: RulesPages = RulesPages.new(_measure())
+	var flow: BookletFlow = BookletFlow.new(_book)
+	var printer: RulesPages = RulesPages.new(flow.measure())
+	var rules: RuleSet = _controller.table.player_table().rules
 	_rates.clear()
-	var parts: Array[Array] = [
-		printer.types(_rate_text, _rates, _order),
-		printer.round_lines(_controller.table.player_table().rules),
-		printer.in_play(active_rules.text.split("\n"), _wild),
-	]
-	for part: Array in parts:
-		_starts.append(_spreads.size())
-		_lay_part(part)
+	flow.lay_part([printer.types(_rate_text, _rates), printer.ranks(_order, rules)], false)
+	flow.lay_part([printer.round_lines(rules)], true)
+	var active: PackedStringArray = active_rules.text.split("\n")
+	flow.lay_part([printer.in_play(active, _wild), printer.scoring()], false)
+	_spreads = flow.spreads
+	_starts = flow.starts
 	turn_to(clampi(_shown, 0, _spreads.size() - 1))
-
-
-func _lay_part(blocks: Array) -> void:
-	var room: float = _book.size.y - _desk.page_margin.y - _desk.page_margin.w
-	var page: VBoxContainer = _new_page(true)
-	for block: Control in blocks:
-		page.add_child(block)
-		var tall: float = page.get_combined_minimum_size().y
-		if tall > room and page.get_child_count() > 1:
-			page.remove_child(block)
-			page = _new_page()
-			page.add_child(block)
-
-
-## The next page: the right of the spread being laid, or the left of a new one, always
-## a new one for a part's first page.
-func _new_page(fresh: bool = false) -> VBoxContainer:
-	var last: Array = [] if _spreads.is_empty() else _spreads.back()
-	if fresh or _spreads.is_empty() or last.size() == 2:
-		last = []
-		_spreads.append(last)
-	var page: VBoxContainer = VBoxContainer.new()
-	page.add_theme_constant_override("separation", _desk.paragraph)
-	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var margin: Vector4 = _desk.page_margin
-	var half: float = _book.size.x / 2.0
-	var right: bool = last.size() == 1
-	page.position = Vector2(half + margin.z if right else margin.x, margin.y)
-	page.size = Vector2(_measure(), 0.0)
-	_book.add_child(page)
-	last.append(page)
-	return page
-
-
-func _measure() -> float:
-	return _book.size.x / 2.0 - _desk.page_margin.x - _desk.page_margin.z
 
 
 func _turn(step: int) -> void:
@@ -286,24 +258,8 @@ func turn_to(spread: int) -> void:
 	_count.text = tr("rules.page").format({"page": spread + 1, "pages": _spreads.size()})
 
 
-## Two pages of paper with their shadow on the desk and the spine's shade between them.
 func _draw_book() -> void:
-	var whole: Rect2 = Rect2(Vector2.ZERO, _book.size)
-	_book.draw_rect(Rect2(whole.position + _desk.booklet_drop, whole.size), _desk.booklet_shadow)
-	var paper: Color = RoomKit.paper()
-	var half: float = whole.size.x / 2.0
-	for left: float in [0.0, half]:
-		var page: Rect2 = Rect2(left, 0.0, half, whole.size.y)
-		_book.draw_rect(page, paper)
-		_book.draw_rect(page, _desk.page_edge, false, 1.0)
-	var steps: int = 12
-	for step: int in steps:
-		var share: float = 1.0 - float(step) / steps
-		var shade: Color = Color(_desk.spine_shade, _desk.spine_shade.a * share * share)
-		var off: float = _desk.spine * step / steps
-		var wide: float = _desk.spine / steps
-		_book.draw_rect(Rect2(half + off, 0.0, wide, whole.size.y), shade)
-		_book.draw_rect(Rect2(half - off - wide, 0.0, wide, whole.size.y), shade)
+	BookletPaper.draw(_book, _book.size)
 
 
 ## Every rule in force now: the Cadres', the boss's for the Set (ADR 0043) and the player's
@@ -386,6 +342,11 @@ func rate_text(type: int) -> String:
 ## The Close button, which the arrival points at (ADR 0026).
 func close_button() -> Button:
 	return _close
+
+
+## The page turners, back and on, for tests.
+func corners() -> Array[PageCorner]:
+	return _turns
 
 
 ## The rank order line as shown, for tests.

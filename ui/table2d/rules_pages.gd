@@ -1,14 +1,18 @@
 class_name RulesPages
 extends RefCounted
-## What the Rules booklet prints (ADR 0046), as blocks the booklet flows onto its pages:
-## the hand types in three columns with their Rates and the rank order; how a round goes,
+## What the Rules booklet prints (ADR 0046), as groups of blocks the booklet flows onto its
+## pages: the hand types in three columns with their Rates; the rank order with the ranks,
+## the chains, the Bomb and the Rocket; how a round goes,
 ## every line of it true of core/ (bidding in Bidding and LandlordSeat, the deal in Dealer,
-## the trick in RoundState and PlayComparator, the chains in RuleSet); and what is in play
-## now with the scoring words. Set in one measure, one body size and one heading size.
+## the trick in RoundState and PlayComparator, the chains in RuleSet); what is in play now;
+## and the scoring words. Set in one measure, one body size and one heading size.
 
 ## The keywords the booklet spells out; the rest explain themselves on hover.
 const WORDS: PackedStringArray = ["grain", "rate", "zeal", "commons", "kitty", "kicker"]
-## How a round goes, line by line, in the order it is played.
+## The ranks, the chains, the Bomb and the Rocket, facing the hand types.
+const RANKS: PackedStringArray = ["rules.round.ranks", "rules.round.chains", "rules.round.bombs"]
+## How a round goes, line by line, in the order it is played; RANKS are told beside the
+## hand types.
 const ROUND: PackedStringArray = [
 	"rules.round.changes",
 	"rules.round.deal",
@@ -19,11 +23,11 @@ const ROUND: PackedStringArray = [
 	"rules.round.follow",
 	"rules.round.pass",
 	"rules.round.trick",
-	"rules.round.ranks",
-	"rules.round.chains",
-	"rules.round.bombs",
 	"rules.round.end",
 ]
+
+## A space no line breaks at.
+const NBSP: String = "\u00a0"
 
 var _desk: DeskTop = TableDesk.DESK
 ## How wide the booklet's lines run.
@@ -39,6 +43,7 @@ func heading(text: String) -> Label:
 	var made: Label = ScreenKit.label(text, _desk.heading_size)
 	made.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
 	made.custom_minimum_size.x = _measure
+	made.set_meta(BookletFlow.HEADING, true)
 	return made
 
 
@@ -53,8 +58,8 @@ func body(text: String, font: Font = null) -> Label:
 
 
 ## The hand types, a row each: its name, an example and its Rate. rates is filled with
-## each type's Rate label, by Pattern.Type. The rank order follows.
-func types(rate_of: Callable, rates: Dictionary[int, Label], order: Label) -> Array[Control]:
+## each type's Rate label, by Pattern.Type.
+func types(rate_of: Callable, rates: Dictionary[int, Label]) -> Array[Control]:
 	var made: Array[Control] = [heading(tr("cheat.title"))]
 	var names: Array[Label] = []
 	var examples: Array[Label] = []
@@ -71,11 +76,19 @@ func types(rate_of: Callable, rates: Dictionary[int, Label], order: Label) -> Ar
 		examples.append(example)
 		made.append(_row([name_label, example, rate] as Array[Label]))
 	_set_columns(names, examples, rate_labels)
+	return made
+
+
+## The rank order, then the ranks, the chains with their lengths as the player's rules
+## have them, and the Bomb and the Rocket.
+func ranks(order: Label, rules: RuleSet) -> Array[Control]:
 	order.add_theme_font_size_override("font_size", TextSize.px(_desk.body_size))
 	order.add_theme_color_override("font_color", ScreenKit.INK)
 	order.add_theme_constant_override("line_spacing", _desk.leading)
 	order.custom_minimum_size.x = _measure
-	made.append(order)
+	var made: Array[Control] = [order]
+	for key: String in RANKS:
+		made.append(body(_rule_text(key, rules)))
 	return made
 
 
@@ -113,29 +126,32 @@ func _widest(labels: Array[Label]) -> float:
 	return widest
 
 
-## How a round goes, with the chains' lengths as the player's rules have them.
+## How a round goes, a paragraph a step.
 func round_lines(rules: RuleSet) -> Array[Control]:
 	var made: Array[Control] = [heading(tr("rules.round.title"))]
 	for key: String in ROUND:
-		var text: String = tr(key)
-		if key == "rules.round.chains":
-			text = (
-				text
-				. format(
-					{
-						"straight": rules.min_straight_length(),
-						"pairs": rules.min_pair_chain_length(),
-						"trios": rules.min_airplane_length(),
-						"top": tr(CardView.RANK_KEYS[rules.last_chain_rank()]),
-					}
-				)
-			)
-		made.append(body(text))
+		made.append(body(_rule_text(key, rules)))
 	return made
 
 
-## What is in play now, a paragraph a rule, the wild ranks while one is in force, and the
-## scoring words.
+## A rule's paragraph, with the chains' lengths as the player's rules have them.
+func _rule_text(key: String, rules: RuleSet) -> String:
+	if key != "rules.round.chains":
+		return tr(key)
+	return (
+		tr(key)
+		. format(
+			{
+				"straight": rules.min_straight_length(),
+				"pairs": rules.min_pair_chain_length(),
+				"trios": rules.min_airplane_length(),
+				"top": tr(CardView.RANK_KEYS[rules.last_chain_rank()]),
+			}
+		)
+	)
+
+
+## What is in play now, a paragraph a rule, and the wild ranks while one is in force.
 func in_play(active: PackedStringArray, wild: Label) -> Array[Control]:
 	var made: Array[Control] = [heading(tr("cheat.active"))]
 	for line: String in active:
@@ -144,20 +160,34 @@ func in_play(active: PackedStringArray, wild: Label) -> Array[Control]:
 		made.append(heading(tr("cheat.wild")))
 		for line: String in wild.text.split("\n"):
 			made.append(body(line))
-	made.append(heading(tr("cheat.keywords")))
+	return made
+
+
+## The scoring words, a paragraph each.
+func scoring() -> Array[Control]:
+	var made: Array[Control] = [heading(tr("cheat.keywords"))]
 	for line: String in Keywords.glossary(WORDS, false).split("\n"):
 		if not line.strip_edges().is_empty():
 			made.append(body(line))
 	return made
 
 
+## The rank order line's ranks, lowest first, joined by "<", the last two held together so
+## the top rank never stands alone on a line.
+static func order_line(rank_map: PackedByteArray) -> String:
+	var glyphs: PackedStringArray = rank_order(rank_map)
+	var last: String = glyphs[glyphs.size() - 1]
+	glyphs.resize(glyphs.size() - 1)
+	return " < ".join(glyphs) + NBSP + "<" + NBSP + last
+
+
 ## The ranks' glyphs, lowest first, in the order rank_map gives them.
 static func rank_order(rank_map: PackedByteArray) -> PackedStringArray:
-	var ranks: Array[int] = []
+	var order: Array[int] = []
 	for rank: int in Ranks.COUNT:
-		ranks.append(rank)
-	ranks.sort_custom(func(a: int, b: int) -> bool: return rank_map[a] < rank_map[b])
+		order.append(rank)
+	order.sort_custom(func(a: int, b: int) -> bool: return rank_map[a] < rank_map[b])
 	var glyphs: PackedStringArray = []
-	for rank: int in ranks:
+	for rank: int in order:
 		glyphs.append(TranslationServer.translate(CardView.RANK_KEYS[rank]))
 	return glyphs

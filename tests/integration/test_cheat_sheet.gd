@@ -75,7 +75,11 @@ func _expected_order() -> String:
 	var glyphs: PackedStringArray = []
 	for rank: int in ranks:
 		glyphs.append(tr(CardView.RANK_KEYS[rank]))
-	return tr("cheat.order").format({"order": " < ".join(glyphs)})
+	# The top two ranks are held together, so the top one never stands alone on a line.
+	var top: String = glyphs[glyphs.size() - 1]
+	glyphs.resize(glyphs.size() - 1)
+	var order: String = " < ".join(glyphs) + "\u00a0<\u00a0" + top
+	return tr("cheat.order").format({"order": order})
 
 
 func _press(table: TableScreen, driver: ControllerScript) -> void:
