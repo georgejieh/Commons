@@ -197,11 +197,18 @@ extends Resource
 @export_group("Seats")
 ## A registration card's margins inside its red rule: left, top, right, foot.
 @export var card_inset: Vector4 = Vector4(26.0, 28.0, 30.0, 30.0)
-## The scrap a villager's words are on: its margins round them, left, top, right, foot.
-@export var scrap_inset: Vector4 = Vector4(14.0, 12.0, 14.0, 12.0)
-## How far in from the card's left the scrap lies (x), and how far up over the card's foot
-## (y): over its red rule, clear of the portrait and the card's words.
-@export var scrap_tuck: Vector2 = Vector2(14.0, 23.0)
+## How far in from the card's left the scrap a villager's words are on lies.
+@export var scrap_from: float = 14.0
+## How much of the scrap's top lies hidden under the card's foot.
+@export var scrap_hide: float = 10.0
+## The scrap's torn edge as drawn, before its flat paper begins: left, right and foot.
+@export var scrap_edge: Vector3 = Vector3(6.0, 6.0, 6.0)
+## From the card's foot to the tops of the first line's capitals.
+@export var scrap_cap_gap: float = 12.0
+## From the last line's baseline to the scrap's torn foot.
+@export var scrap_base_gap: float = 13.0
+## From the widest line to the scrap's torn edge at each side.
+@export var scrap_side: float = 14.0
 ## The narrowest the scrap is, however short its words.
 @export var scrap_least: float = 120.0
 ## How far each card back in a villager's fan stands from the next, in pixels.
@@ -216,6 +223,17 @@ extends Resource
 @export var fan_turn: float = 9.0
 ## The width of the clip holding the portrait to the card.
 @export var card_clip: float = 34.0
+## The inner edges of a registration card's red rule, from its left, top, right and foot.
+@export var card_rule: Vector4 = Vector4(18.0, 24.0, 23.0, 26.0)
+## The least the placard keeps from the card's red rule.
+@export var placard_rule_gap: float = 4.0
+## The least the placard's top stands under the count's baseline.
+@export var placard_under_count: float = 6.0
+## The least share of its painted height the placard's board is squashed to, to stay
+## inside the rule.
+@export var placard_least: float = 0.78
+## The most the name and the count rise while the placard is on, to give it room.
+@export var placard_lift: float = 6.0
 ## The placard's width at Standard; wider where its word needs it.
 @export var placard_width: float = 124.0
 ## The board in the placard's painting, its string and its air cut away, in its pixels.
@@ -234,6 +252,11 @@ extends Resource
 @export var actions: Rect2 = Rect2(1236.0, 640.0, 668.0, 416.0)
 ## How wide the prompt's slip is, from the place's left edge.
 @export var prompt_width: float = 300.0
+## The slip's painted border as drawn, before its flat paper begins: left, top, right, foot.
+@export var prompt_edge: Vector4 = Vector4(4.0, 1.0, 4.0, 3.0)
+## From the slip's paper to its words: at each side (x), and to the first line's capitals
+## and from the last line's baseline (y).
+@export var prompt_gap: Vector2 = Vector2(14.0, 12.0)
 ## Where the things start across, from the place's left edge.
 @export var things_from: float = 320.0
 ## Between the things, across (x) and down (y).

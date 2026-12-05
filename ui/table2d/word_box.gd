@@ -33,6 +33,24 @@ static func of(label: Label) -> Rect2:
 	return Rect2(rect.position + Vector2(across, down), block)
 
 
+## How far below a line's top its capitals' tops stand in font at px: the ascent less
+## the height of a capital H as the font draws it.
+static func cap_drop(font: Font, px: int) -> float:
+	var server: TextServer = TextServerManager.get_primary_interface()
+	# Shaping the letter puts its glyph in the font's cache, so its bounds can be read.
+	font.get_string_size("H", HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+	var cap: float = 0.0
+	for rid: RID in font.get_rids():
+		var glyph: int = server.font_get_glyph_index(rid, px, "H".unicode_at(0), 0)
+		if glyph == 0:
+			continue
+		var at: Vector2i = Vector2i(px, 0)
+		cap = -server.font_get_glyph_offset(rid, at, glyph).y
+		break
+	var ascent: float = font.get_ascent(px)
+	return ascent - cap if cap > 0.0 and cap <= ascent else ascent * 0.3
+
+
 ## The words of every label shown inside root, as boxes on screen.
 static func all_in(root: Node) -> Array[Rect2]:
 	var made: Array[Rect2] = []

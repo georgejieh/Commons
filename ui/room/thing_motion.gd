@@ -53,6 +53,14 @@ const STAMP_TILT: float = 0.24
 const STAMP_JOLT: float = 4.0
 ## How high the mug is lifted as it tips, in pixels.
 const MUG_LIFT: float = 20.0
+## How far the keys first swing from their hook, in radians: the lowest key's tip goes
+## about 24 px aside.
+const KEYS_REACH: float = 0.45
+## Where on their clock the keys reach furthest.
+const KEYS_FURTHEST: float = 0.125
+## How far the spectacles lift toward the hand when they unfold, in pixels; with the
+## taller open picture their middle rises about 22.
+const SPECTACLES_LIFT: float = 10.0
 ## The share of its height the tile still shows on edge, its thickness: 10 px of 60.
 const TILE_EDGE: float = 0.17
 
@@ -71,7 +79,7 @@ static func pose(kind: Kind, t: float, strength: float = 1.0) -> ThingPose:
 		Kind.TILE:
 			return _tile(at)
 		Kind.KEYS:
-			return _swing(at, 0.36, 2.0, Vector2(0.5, 0.0))
+			return _swing(at, KEYS_REACH, 2.0, Vector2(0.5, 0.0))
 		Kind.ROCK:
 			return _swing(at, 0.17, 2.0, Vector2(0.5, 1.0))
 		Kind.RATTLE:
@@ -169,7 +177,7 @@ static func _held(kind: Kind, t: float) -> ThingPose:
 	var e: float = _ease(t)
 	match kind:
 		Kind.SPECTACLES:
-			made.offset = Vector2(-6.0, -5.0) * e
+			made.offset = Vector2(-6.0, -SPECTACLES_LIFT) * e
 			made.squash = Vector2.ONE * (1.0 + 0.06 * e)
 			made.face = ThingPose.Face.OPEN if t > STRIKE else ThingPose.Face.REST
 		Kind.BOOKLET:

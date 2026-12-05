@@ -22,6 +22,9 @@ const NO_REPORT: int = -2
 
 ## The bar whose Menu's corner the arrival's Skip stands beside; set by the table.
 var hud: TableHud = null
+## Wang's seat, whose scrap is put away while the slip speaks for him over it; set by the
+## table.
+var seat: SeatPanel = null
 
 var _app: App
 var _actions: ActionBar
@@ -144,7 +147,8 @@ func tutorial_rects(key: String) -> Array[Rect2]:
 ## trick, or over the claim sheet while that is up, so the eye finds it beside the play.
 ## Where the claim sheet leaves no room over it, at the larger text sizes, Wang speaks
 ## from his own seat: the slip stands over it, between the sheet and the action column,
-## as narrow as that room.
+## as narrow as that room, and his scrap under the card is put away, so none of its words
+## shows half under the slip.
 func tutorial_place(slip: TutorialSlip) -> bool:
 	if _cheat_sheet.visible:
 		return false
@@ -158,6 +162,9 @@ func tutorial_place(slip: TutorialSlip) -> bool:
 			var left: float = sheet.end.x + HOME_GAP
 			slip.set_width(_actions.slip_rect().end.x - left)
 			slip.global_position = Vector2(left, HOME_TOP)
+			if seat != null and not seat.speech_line.text.is_empty():
+				seat.skip_speech()
+				seat.say("")
 			return true
 	var top: float = maxf(HOME_TOP, foot - HOME_GAP - slip.size.y)
 	slip.global_position = Vector2(TableDesk.DESK.play_center - slip.size.x / 2.0, top)

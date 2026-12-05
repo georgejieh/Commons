@@ -47,7 +47,7 @@ func frames(table: Node) -> void:
 	await _booklet_frames(table, actions.get("rules"))
 	var hud: Object = member(table, "hud")
 	var menu: Object = hud.get("menu")
-	await _hold(menu, ThingMotion.Kind.KEYS, 0.125, "table_keys_0")
+	await _hold(menu, ThingMotion.Kind.KEYS, ThingMotion.KEYS_FURTHEST, "table_keys_0")
 	await _hold(menu, ThingMotion.Kind.KEYS, 0.375, "table_keys_1")
 	await _hold(menu, ThingMotion.Kind.KEYS, 1.0, "")
 	await _toy_frames(table)

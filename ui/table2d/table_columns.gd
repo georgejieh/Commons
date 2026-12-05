@@ -5,8 +5,12 @@ extends RefCounted
 ## another piece.
 ##
 ## Left, between the left seat's top and the brigade notice's foot: the seat, then the
-## Campaign tray, then the notice. The tray drops its heading; then the notice is taken
-## down; then the seat's intel line fits its type down, never under Standard.
+## Campaign tray, then the notice. The tray shows no heading at the table, since each of
+## its slips says Campaign, and its leaflets rest NOTICE_GAP over the notice where the
+## seat leaves the room. Where it does not fit, the notice is taken down; then the
+## seat's intel line fits its type down, never under Standard; then the seat's words do
+## the same, so the room kept for their scrap under the card shrinks; then, with nothing
+## armed, the tray gives up the room it keeps over its leaflets for a lift.
 ##
 ## Right, between the right seat's top and the action column at its tallest, which is its
 ## height at Standard since the prompt's box is (rule 10): the seat, then the rules slip,
@@ -84,40 +88,55 @@ func fit_left() -> void:
 	refits += 1
 	_left.put_away_intel(false)
 	_left.fit_intel(TextSize.px(SeatPanel.INTEL_SIZE))
+	_fit_words(TextSize.px(SeatSpeech.SIZE))
+	_tray.keep_lift_room(true)
 	if not _tray.visible:
 		_dressing.take_down_notice(false)
 	elif not _fit_tray() and _tray.armed_slot() >= 0 and _left.has_intel():
 		# Rule 8's last step: the seat's intel waits until the Campaign is used or put down.
 		_left.put_away_intel(true)
+		_fit_words(TextSize.px(SeatSpeech.SIZE))
 		_fit_tray()
 	_fitting = false
 
 
-## Steps the left column down until the tray fits; false when even the intel's type at
-## its Standard size leaves it short.
+## Steps the left column down until the tray fits; false when even the last step leaves
+## it short.
 func _fit_tray() -> bool:
 	var size: int = _left.intel_size()
 	var least: int = TextSize.least(SeatPanel.INTEL_SIZE)
-	var fitted: bool = false
-	var settled: bool = false
-	while not settled:
-		var top: float = _tray_top()
-		var notice: float = _dressing.notice_top()
-		settled = true
-		fitted = true
-		if top + _tray.standing_height(true) <= notice - NOTICE_GAP:
-			_settle_tray(top, true, false)
-		elif top + _tray.standing_height(false) <= notice - NOTICE_GAP:
-			_settle_tray(top, false, false)
+	var words: int = _left.speech_line.type_size()
+	var lift_kept: bool = true
+	while true:
+		# The leaflets rest NOTICE_GAP over the notice where the seat leaves the room, and
+		# keep that place when one is armed, so arming moves none of them.
+		var over: float = _dressing.notice_top() - NOTICE_GAP
+		var top: float = maxf(_tray_top(), over - _tray.resting_height())
+		var tall: float = _tray.standing_height(false)
+		if top + tall <= over:
+			_settle_tray(top, false)
+			return true
+		if top + tall <= DreadDressing.NOTICE_AT.end.y:
+			_settle_tray(top, true)
+			return true
+		if size > least and _left.has_intel():
+			size -= 1
+			_left.fit_intel(size)
+		elif words > TextSize.least(SeatSpeech.SIZE):
+			words -= 1
+			_fit_words(words)
+		elif lift_kept and _tray.armed_slot() < 0:
+			lift_kept = false
+			_tray.keep_lift_room(false)
 		else:
-			fitted = top + _tray.standing_height(false) <= DreadDressing.NOTICE_AT.end.y
-			if fitted or size <= least or not _left.has_intel():
-				_settle_tray(top, false, true)
-			else:
-				settled = false
-				size -= 1
-				_left.fit_intel(size)
-	return fitted
+			_settle_tray(top, true)
+			return false
+	return false
+
+
+## Sets the most the left seat's words are set at, and so the room it keeps for them.
+func _fit_words(px: int) -> void:
+	_left.speech_line.fit_type(px)
 
 
 ## The seat, the rules slip and the roster, in that order down the right edge.
@@ -177,7 +196,7 @@ func _tray_top() -> float:
 	)
 
 
-func _settle_tray(top: float, heading: bool, notice_down: bool) -> void:
+func _settle_tray(top: float, notice_down: bool) -> void:
 	_tray.position.y = top
-	_tray.show_heading(heading)
+	_tray.show_heading(false)
 	_dressing.take_down_notice(notice_down)

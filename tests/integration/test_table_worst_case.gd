@@ -10,12 +10,10 @@ extends GdUnitTestSuite
 ## own box and so cannot see one piece grow into another.
 ##
 ## Which form the slip takes and which steps the left column takes are asserted for every
-## case, so a string that flips one is seen.
-##
-## The sheets that lie over the table on purpose (the need panel, the audit slip, the
-## call-outs, the pause menu, the reading and rank pickers and tooltips) are left out of
-## the pairwise rule; the need panel and the pause menu are checked on screen here, the
-## rest in their own suites.
+## case, so a string that flips one is seen. The sheets that lie over the table on purpose
+## (the need panel, the audit slip, the call-outs, the pause menu, the reading and rank
+## pickers and tooltips) are left out of the pairwise rule; the need panel and the pause
+## menu are checked on screen here, the rest in their own suites.
 
 const SEED: int = 4301
 const SCREENS_AT: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
@@ -26,33 +24,33 @@ const ALLOWED: Dictionary[String, String] = {}
 ## never leaves.
 const TRICK_AT: Vector2 = Vector2(470, 380)
 ## For each slip case, size, intel and armed tray, the same on both screens: the slip's
-## form, then whether the tray keeps its heading and the notice stays up, then each
-## seat's intel type, the slip's type and its room.
+## form, then whether the notice stays up, then each seat's intel type, the most the left
+## seat's words are set at, the slip's type and its room.
 const EXPECTED: Dictionary[String, String] = {
-	"full|0|false|false": "NAMED heading:true notice:true intel:17/17 slip:20 room:376",
-	"full|0|false|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:376",
-	"full|0|true|false": "NAMED heading:false notice:false intel:17/17 slip:20 room:257",
-	"full|0|true|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:257",
-	"full|1|false|false": "NAMED heading:false notice:false intel:20/20 slip:23 room:366",
-	"full|1|false|true": "NAMED heading:false notice:false intel:20/20 slip:23 room:366",
-	"full|1|true|false": "NAMED heading:false notice:false intel:20/20 slip:23 room:231",
-	"full|1|true|true": "NAMED heading:false notice:false intel:17/20 slip:23 room:231",
-	"full|2|false|false": "NAMED heading:false notice:false intel:22/22 slip:26 room:340",
-	"full|2|false|true": "NAMED heading:false notice:false intel:22/22 slip:26 room:340",
-	"full|2|true|false": "NAMED heading:false notice:false intel:17/20 slip:26 room:205",
-	"full|2|true|true": "NAMED heading:false notice:false intel:17/20 slip:26 room:205",
-	"named|0|false|false": "NAMED heading:true notice:true intel:17/17 slip:20 room:376",
-	"named|0|false|true": "NAMED heading:false notice:false intel:17/17 slip:20 room:376",
-	"named|0|true|false": "COUNTED heading:false notice:false intel:17/17 slip:20 room:257",
-	"named|0|true|true": "COUNTED heading:false notice:false intel:17/17 slip:20 room:257",
-	"named|1|false|false": "NAMED heading:false notice:false intel:20/20 slip:23 room:366",
-	"named|1|false|true": "NAMED heading:false notice:false intel:20/20 slip:23 room:366",
-	"named|1|true|false": "COUNTED heading:false notice:false intel:20/17 slip:23 room:247",
-	"named|1|true|true": "COUNTED heading:false notice:false intel:17/17 slip:23 room:247",
-	"named|2|false|false": "FITTED heading:false notice:false intel:22/22 slip:23 room:340",
-	"named|2|false|true": "FITTED heading:false notice:false intel:22/22 slip:23 room:340",
-	"named|2|true|false": "COUNTED heading:false notice:false intel:17/17 slip:26 room:221",
-	"named|2|true|true": "COUNTED heading:false notice:false intel:17/17 slip:26 room:221",
+	"full|0|false|false": "NAMED notice:true intel:17/17 words:20 slip:20 room:358",
+	"full|0|false|true": "NAMED notice:false intel:17/17 words:20 slip:20 room:358",
+	"full|0|true|false": "NAMED notice:false intel:17/17 words:20 slip:20 room:239",
+	"full|0|true|true": "NAMED notice:false intel:17/17 words:20 slip:20 room:239",
+	"full|1|false|false": "NAMED notice:false intel:20/20 words:23 slip:23 room:351",
+	"full|1|false|true": "NAMED notice:false intel:20/20 words:23 slip:23 room:351",
+	"full|1|true|false": "NAMED notice:false intel:17/20 words:23 slip:23 room:216",
+	"full|1|true|true": "NAMED notice:false intel:17/20 words:23 slip:23 room:216",
+	"full|2|false|false": "NAMED notice:false intel:22/22 words:26 slip:26 room:328",
+	"full|2|false|true": "NAMED notice:false intel:22/22 words:26 slip:26 room:328",
+	"full|2|true|false": "FITTED notice:false intel:17/20 words:20 slip:24 room:193",
+	"full|2|true|true": "FITTED notice:false intel:17/20 words:26 slip:24 room:193",
+	"named|0|false|false": "NAMED notice:true intel:17/17 words:20 slip:20 room:358",
+	"named|0|false|true": "NAMED notice:false intel:17/17 words:20 slip:20 room:358",
+	"named|0|true|false": "COUNTED notice:false intel:17/17 words:20 slip:20 room:239",
+	"named|0|true|true": "COUNTED notice:false intel:17/17 words:20 slip:20 room:239",
+	"named|1|false|false": "NAMED notice:false intel:20/20 words:23 slip:23 room:351",
+	"named|1|false|true": "NAMED notice:false intel:20/20 words:23 slip:23 room:351",
+	"named|1|true|false": "COUNTED notice:false intel:17/17 words:23 slip:23 room:232",
+	"named|1|true|true": "COUNTED notice:false intel:17/17 words:23 slip:23 room:232",
+	"named|2|false|false": "FITTED notice:false intel:22/22 words:26 slip:23 room:328",
+	"named|2|false|true": "FITTED notice:false intel:22/22 words:26 slip:23 room:328",
+	"named|2|true|false": "COUNTED notice:false intel:17/17 words:20 slip:26 room:209",
+	"named|2|true|true": "COUNTED notice:false intel:17/17 words:26 slip:26 room:209",
 }
 ## The text sizes at which arming a Campaign puts the left seat's intel away.
 const EXPECTED_AWAY: Array[int] = [0, 1, 2]
@@ -163,20 +161,19 @@ func _note_column(table: TableScreen, where: String, problems: PackedStringArray
 		)
 
 
-## The slip's form, the tray's heading, the notice and each seat's intel type, in words.
+## The slip's form, the notice, each seat's intel type and the left seat's words' type.
 func _steps(table: TableScreen) -> String:
 	var strip: DebuffStrip = table.debuffs
-	var campaigns: TableCampaigns = table.campaigns
 	var dressing: DreadDressing = table.dressing
 	var seats: Dictionary[int, SeatPanel] = table.seats
 	return (
-		"%s heading:%s notice:%s intel:%d/%d slip:%d room:%d"
+		"%s notice:%s intel:%d/%d words:%d slip:%d room:%d"
 		% [
 			DebuffStrip.Form.keys()[strip.form()],
-			campaigns.tray.has_heading(),
 			not dressing.is_notice_down(),
 			seats[2].intel_size(),
 			seats[1].intel_size(),
+			seats[2].speech_line.type_size(),
 			strip.type_size(),
 			roundi(strip.room),
 		]
@@ -184,8 +181,8 @@ func _steps(table: TableScreen) -> String:
 
 
 ## With no rule in force, no intel and nothing armed, at Standard, everything stands where
-## the desk lays it (ADR 0046): the tray under the seat with its heading, the notice up,
-## the trick, the controls and the hand in their places, and no slip.
+## the desk lays it (ADR 0046): the tray with no heading, 12 px over the notice, the
+## notice up, the trick, the controls and the hand in their places, and no slip.
 func test_a_table_with_no_rule_stands_as_before_at_standard() -> void:
 	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.inventory.consumables.assign(["mutual_aid"])
@@ -200,8 +197,9 @@ func test_a_table_with_no_rule_stands_as_before_at_standard() -> void:
 		var pile: TrickPile = table.pile
 		assert_bool(strip.visible).is_false()
 		assert_vector(pile.position).is_equal(TRICK_AT)
-		assert_bool(campaigns.tray.visible and campaigns.tray.has_heading()).is_true()
-		assert_float(campaigns.tray.position.y).is_equal(410.0)
+		assert_bool(campaigns.tray.visible and not campaigns.tray.has_heading()).is_true()
+		var foot: float = campaigns.tray.position.y + campaigns.tray.resting_height()
+		assert_float(foot + TableColumns.NOTICE_GAP).is_equal(table.dressing.notice_top())
 		assert_bool(dressing.is_notice_down()).is_false()
 		assert_bool(dressing.notice_rect().is_equal_approx(DreadDressing.NOTICE_AT)).is_true()
 		var held: Rect2 = table.actions.held()

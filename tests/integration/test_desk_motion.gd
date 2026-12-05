@@ -292,6 +292,19 @@ func test_each_motion_is_big_enough_to_see() -> void:
 	assert_float(_widest_turn(ThingMotion.Kind.KEYS, 0.25)).is_greater_equal(14.0)
 	assert_float(_widest_turn(ThingMotion.Kind.ROCK, 1.0)).is_greater_equal(6.0)
 
+
+## The lowest key's tip at the keys' furthest point stands 16 px or more aside of rest.
+func test_the_keys_tip_swings_far_enough_to_see() -> void:
+	var table: TableScreen = await _table()
+	var keys: PropButton = table.hud.menu
+	var rest: Rect2 = keys.thing_rect()
+	keys.mover.at(ThingMotion.Kind.KEYS, ThingMotion.KEYS_FURTHEST)
+	var tip: Vector2 = Vector2(rest.get_center().x, rest.end.y)
+	var moved: Vector2 = keys.pose().transform_in(rest) * tip
+	assert_float(absf(moved.x - tip.x)).is_greater_equal(16.0)
+	keys.mover.at(ThingMotion.Kind.KEYS, 1.0)
+
+
 ## The tile on edge still shows its thickness, and at each end it stands its full height.
 func test_the_tile_turns_through_its_edge_and_ends_full_size() -> void:
 	var table: TableScreen = await _table()
@@ -304,3 +317,14 @@ func test_the_tile_turns_through_its_edge_and_ends_full_size() -> void:
 	tile.mover.at(ThingMotion.Kind.TILE, 1.0)
 	assert_object(tile.thing_rect()).is_equal(rest)
 
+
+## Unfolded, the spectacles stand about 22 px over where they rest, at their middle.
+func test_the_spectacles_lift_toward_the_hand() -> void:
+	var table: TableScreen = await _table()
+	var glasses: PropButton = table.actions.hint
+	var rest: Rect2 = glasses.thing_rect()
+	glasses.mover.at(ThingMotion.Kind.SPECTACLES, 1.0)
+	var held: Rect2 = glasses.thing_rect()
+	glasses.mover.at(ThingMotion.Kind.SPECTACLES, 0.0)
+	var lift: float = rest.get_center().y - held.get_center().y
+	assert_float(lift).is_between(20.0, 24.0)
