@@ -20,7 +20,6 @@ static func art(part_name: String) -> Texture2D:
 	return ArtStages.part(part(part_name).path)
 
 
-## A panel made of a part, with inset clear inside it: left, top, right and bottom.
 ## A thing of the room as a picture, as tall as tall at its own shape, taking no clicks.
 static func thing(part_name: String, tall: float) -> TextureRect:
 	var made: TextureRect = TextureRect.new()
@@ -33,6 +32,7 @@ static func thing(part_name: String, tall: float) -> TextureRect:
 	return made
 
 
+## A panel made of a part, with inset clear inside it: left, top, right and bottom.
 static func panel(part_name: String, shade: RoomShadow.Kind, inset: Vector4) -> PanelContainer:
 	var made: PanelContainer = PanelContainer.new()
 	made.add_theme_stylebox_override("panel", RoomBox.new(part_name, shade, inset))

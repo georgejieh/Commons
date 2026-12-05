@@ -121,6 +121,7 @@ func _add_plays() -> void:
 ## last.
 func show_books(state: RunView, target: float) -> void:
 	books.show_table(state, target)
+	books.fit_across(ROW_WIDTH)
 	_foot.visible = books.visible
 
 

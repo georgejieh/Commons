@@ -49,6 +49,18 @@ func _init(pairs_per_row: int = 1) -> void:
 	visible = false
 
 
+## Keeps the slip within wide: a figure goes under its name when the two side by side
+## are wider, as at a larger text size, so the slip never pushes the page it lies on
+## wider. Its type is never drawn smaller.
+func fit_across(wide: float) -> void:
+	var pairs: int = _grid.columns
+	_grid.columns = 2
+	if get_combined_minimum_size().x > wide:
+		_grid.columns = 1
+	if _grid.columns != pairs:
+		update_minimum_size()
+
+
 ## The table's figures: the Quota, both meters and the coupons.
 func show_table(state: RunView, target: float) -> void:
 	salt = TABLE_SALT

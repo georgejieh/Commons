@@ -63,7 +63,9 @@ var _goals: Dictionary[String, float] = {
 	QUOTA: 0.0, RunCorrections.FAMINE: 0.0, RunCorrections.DENUNCIATION: 0.0
 }
 var _tweens: Dictionary[String, Tween] = {}
-var _row: HBoxContainer = HBoxContainer.new()
+var _row: RackRow = RackRow.new()
+## The quiet corner Menu holds, at the screen's top right, with room left of it.
+var _corner: HBoxContainer = HBoxContainer.new()
 var _calendar: PanelContainer = RoomKit.panel(
 	RoomParts.CALENDAR, RoomShadow.Kind.STANDS, TableDesk.DESK.calendar_leaf
 )
@@ -72,7 +74,7 @@ var _booklet: CouponBooklet = CouponBooklet.new(coupons)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_row.add_theme_constant_override("separation", roundi(_desk.rack_gap))
+	_row.widest = roundi(_desk.rack_gap)
 	_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_row.position = _desk.rack.position
 	_row.size = _desk.rack.size
@@ -91,10 +93,26 @@ func _ready() -> void:
 	spare.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spare.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_row.add_child(spare)
+	_corner.add_theme_constant_override("separation", roundi(_desk.rack_gap))
+	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_corner)
 	corner_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	corner_room.visible = false
-	_row.add_child(corner_room)
+	_corner.add_child(corner_room)
 	_lay_menu()
+	_corner.resized.connect(_pin_corner)
+	resized.connect(_pin_corner)
+	_pin_corner()
+
+
+## Menu holds the quiet corner every screen keeps, SIDE from the right edge and TOP from
+## the top, and the rack's row ends a gap short of it.
+func _pin_corner() -> void:
+	_corner.size = _corner.get_combined_minimum_size()
+	var wide: float = size.x if size.x > 0.0 else get_viewport_rect().size.x
+	var right: float = wide - SIDE
+	_corner.position = Vector2(right - _corner.size.x, TOP)
+	_row.room = _corner.position.x - _desk.rack_gap - _desk.rack.position.x
 
 
 func _lay_calendar() -> void:
@@ -114,7 +132,8 @@ func _lay_menu() -> void:
 	menu.tooltip_text = tr("pause.open_tip")
 	menu.set_thing_tall(_desk.keys_tall)
 	RoomKit.set_words([menu] as Array[Control], MENU_SIZE)
-	_stand(menu)
+	menu.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_corner.add_child(menu)
 
 
 ## Stands a thing on the rack, its foot on the rack's front edge.
@@ -306,16 +325,6 @@ static func _holder(bar: Control) -> Control:
 	return holder as Control if holder != null else bar
 
 
-## How a meter's thing answers a touch: in the top band the sack lets no grain fall (0)
-## and the box rattles twice as hard.
-func _toy_strength(bar: ProgressBar, sack: bool) -> float:
-	var bands: MeterBands = RunDefaults.METERS.famine if sack else RunDefaults.METERS.denunciation
-	var top: bool = bar.value >= bands.high
-	if sack:
-		return 0.0 if top else 1.0
-	return 2.0 if top else 1.0
-
-
 ## A gauge: a paper strip in a brass holder, the bar's name over it in ink.
 func _gauge(meter: String, bar: Control) -> PanelContainer:
 	var holder: PanelContainer = RoomKit.panel(
@@ -342,7 +351,7 @@ func _lay_meter(meter: String, bar: ProgressBar, color: Color, thing: String) ->
 	var toy: DeskToy = DeskToy.make(
 		standing, ThingMotion.Kind.SQUEEZE if sack else ThingMotion.Kind.RATTLE
 	)
-	toy.strength = _toy_strength.bind(bar, sack)
+	toy.strength = DeskToy.meter_strength.bind(bar, sack)
 	toys[meter] = toy
 	bar.custom_minimum_size = _desk.meter_bar
 	bar.show_percentage = false

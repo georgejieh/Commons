@@ -10,11 +10,13 @@ extends RefCounted
 
 ## Where the thing keeps its toy.
 const META: StringName = &"desk_toy"
-## How many grains the sack lets fall, and how far they fall below its foot, in pixels.
+## How many grains the sack lets fall.
 const GRAINS: int = 4
+## How far below the sack's foot the grains land, in pixels.
 const GRAIN_FALL: float = 10.0
 ## The share of the clock by which the grains have landed.
 const GRAIN_LANDED: float = 0.6
+## The grains' colour.
 const GRAIN_COLOR: Color = Color(0.83, 0.68, 0.36)
 
 ## Plays the motion.
@@ -58,6 +60,16 @@ static func make(thing: Control, motion: ThingMotion.Kind) -> DeskToy:
 	var toy: DeskToy = DeskToy.new(thing, motion)
 	thing.set_meta(META, toy)
 	return toy
+
+
+## How a meter's thing answers a touch: in its top band the sack lets no grain fall (0)
+## and the box rattles twice as hard.
+static func meter_strength(bar: ProgressBar, sack: bool) -> float:
+	var bands: MeterBands = RunDefaults.METERS.famine if sack else RunDefaults.METERS.denunciation
+	var top: bool = bar.value >= bands.high
+	if sack:
+		return 0.0 if top else 1.0
+	return 2.0 if top else 1.0
 
 
 ## The thing that answers, for tests and the walks.

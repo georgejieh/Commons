@@ -143,7 +143,10 @@ func drained(screen: TableScreen, controller: RunController, arrival: bool) -> v
 ## aside while a play's score is shown, its role told by then, and is back when the tally
 ## is put away.
 func step_aside(tally: Control) -> void:
-	you_strip.modulate.a = 0.0 if tally.visible else 1.0
+	var shown: float = 0.0 if tally.visible else 1.0
+	# The paper goes with its line; the line's own alpha says it stepped aside too.
+	you_strip.modulate.a = shown
+	_screen.you.modulate.a = shown
 
 
 ## The claim sheet lies over the strip, and half a strip showing under a sheet reads as a

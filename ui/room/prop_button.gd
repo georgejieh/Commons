@@ -18,8 +18,9 @@ enum Opens { ON_HOVER, ON_PRESS }
 const WORDS_SIZE: int = CommonsTheme.STYLE.button_size
 ## Where the button keeps the tween that opens its thing.
 const OPEN_META: StringName = &"prop_button_open"
-## How many flecks of ink a stamp throws, and how far, in pixels.
+## How many flecks of ink a stamp throws.
 const FLECKS: int = 5
+## How far the flecks fly from the pad, in pixels.
 const FLECK_REACH: float = 18.0
 
 ## How long the thing takes to change, in seconds.
@@ -222,6 +223,11 @@ func _take_margins_under() -> void:
 
 
 ## The label, in this button's own pixels.
+## Where the label's plate lies, in the button's own pixels.
+func plate_rect() -> Rect2:
+	return _plate()
+
+
 func _plate() -> Rect2:
 	var room: StoreRoom = RoomKit.ROOM
 	if _under:

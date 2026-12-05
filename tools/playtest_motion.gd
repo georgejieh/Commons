@@ -1,7 +1,9 @@
 extends WalkBase
 ## The desk's motions as frames held at fixed points of their clocks (ADR 0046's amendment
 ## of 2026-12-05), since the lead reads motion from held frames: each control's motion,
-## then each toy at its furthest point. Every thing is put back at rest after.
+## then each toy at its furthest point. Every thing is put back at rest after. A held
+## frame is a moment in motion, so it is a snap, not read for layout: type drawn small as
+## the booklet grows is the motion, not a fault.
 ## Development only; tools/ never ships.
 
 ## Each control's motion, by the frames' name: the control, the motion and the points of
@@ -47,7 +49,7 @@ func _hold(thing: Object, kind: ThingMotion.Kind, t: float, named: String) -> vo
 	mover.at(kind, t)
 	await _frames(3)
 	if not named.is_empty():
-		await _shot(named)
+		await _snap(named)
 
 
 ## The booklet's cover lifting as the spread grows out of it: shut, half out, open.
@@ -64,7 +66,7 @@ func _booklet_frames(table: Node, rules: Object) -> void:
 		rise.at(share)
 		mover.at(ThingMotion.Kind.BOOKLET, share)
 		await _frames(3)
-		await _shot("table_booklet_%d" % (1 if share < 1.0 else 2))
+		await _snap("table_booklet_%d" % (1 if share < 1.0 else 2))
 	sheet.set("visible", false)
 	await _frames(3)
 	mover.at(ThingMotion.Kind.BOOKLET, 0.0)
@@ -93,6 +95,6 @@ func _toy_frames(table: Node) -> void:
 		var toy: DeskToy = toys[index]
 		toy.at(FURTHEST[toy.kind])
 		await _frames(3)
-		await _shot("table_toy_%s" % named[index])
+		await _snap("table_toy_%s" % named[index])
 		toy.at(1.0)
 	await _frames(3)
