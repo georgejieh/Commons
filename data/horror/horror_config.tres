@@ -39,7 +39,7 @@ audio_stems = Array[String](["melody", "percussion", "rustle", "whispers", "cloc
 script = ExtResource("2")
 input = "struggle"
 response = PackedVector2Array(0, 0, 0.55, 0.0, 0.8, 0.7, 1, 1)
-shader_params = Dictionary[String, Vector2]({"lamp:darkness": Vector2(0.94, 0.97)})
+shader_params = Dictionary[String, Vector2]({"lamp:darkness": Vector2(0.08, 0.5)})
 dressing = Array[String](["spotlight"])
 audio_stems = Array[String](["counter", "harmony", "bass", "crowd"])
 
@@ -90,7 +90,7 @@ script = ExtResource("5")
 script = ExtResource("2")
 input = "corruption"
 response = PackedVector2Array(0, 0, 1, 1)
-shader_params = Dictionary[String, Vector2]({"post:grain": Vector2(0.035, 0.12), "post:misregistration": Vector2(1.2, 3.0)})
+shader_params = Dictionary[String, Vector2]({"post:grain": Vector2(0.035, 0.12), "post:misregistration": Vector2(1.2, 3.0), "lamp:darkness": Vector2(0.08, 0.66)})
 dressing = Array[String]([])
 audio_stems = Array[String]([])
 
