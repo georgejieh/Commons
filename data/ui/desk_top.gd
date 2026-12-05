@@ -107,8 +107,9 @@ extends Resource
 ## The strip under the glass that says what the player is this round.
 @export var you_at: Rect2 = Rect2(120.0, 746.0, 900.0, 40.0)
 ## The strip's margins round its words: left, top, right, foot. Its top is narrow, so the
-## words stand where the line always stood, just under the notice.
-@export var you_inset: Vector4 = Vector4(21.0, 4.0, 21.0, 6.0)
+## words stand where the line always stood, just under the notice; its right end curls up
+## about 10 px, so the right margin is that much wider and the words stand evenly.
+@export var you_inset: Vector4 = Vector4(21.0, 4.0, 31.0, 6.0)
 ## The room the strip's words stand in, from their top down to a lifted card's top; the
 ## strip's foot may lie under a lifted card.
 @export var you_room: float = 46.0
