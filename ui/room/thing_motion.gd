@@ -43,6 +43,16 @@ const TIMES: Dictionary[Kind, float] = {
 const HELD: Array[Kind] = [Kind.SPECTACLES, Kind.BOOKLET, Kind.DISH]
 ## Where the stamp strikes its pad, as a share of its clock.
 const STRIKE: float = 0.3
+## Where the stamp stands highest before it comes down, as a share of its clock.
+const STAMP_TOP: float = 0.165
+## How high the stamp rises before it strikes, in pixels.
+const STAMP_RISE: float = 40.0
+## How far the stamp tilts back as it rises, in radians.
+const STAMP_TILT: float = 0.24
+## How far the stamp's strike knocks its label down, in pixels.
+const STAMP_JOLT: float = 4.0
+## How high the mug is lifted as it tips, in pixels.
+const MUG_LIFT: float = 20.0
 
 
 ## The pose at share t of the motion's clock. strength scales a toy's answer, as a box
@@ -59,9 +69,9 @@ static func pose(kind: Kind, t: float, strength: float = 1.0) -> ThingPose:
 		Kind.TILE:
 			return _tile(at)
 		Kind.KEYS:
-			return _swing(at, 0.3, 2.0, Vector2(0.5, 0.0))
+			return _swing(at, 0.36, 2.0, Vector2(0.5, 0.0))
 		Kind.ROCK:
-			return _swing(at, 0.12, 2.0, Vector2(0.5, 1.0))
+			return _swing(at, 0.17, 2.0, Vector2(0.5, 1.0))
 		Kind.RATTLE:
 			return _swing(at, 0.035 * strength, 3.0, Vector2(0.5, 1.0))
 		Kind.RIFFLE:
@@ -80,18 +90,25 @@ static func is_held(kind: Kind) -> bool:
 	return kind in HELD
 
 
-## Comes down hard on the pad, squashed, with a jolt and flecks of ink, and rises again.
+## Lifted off its pad and tilted back, brought down hard on it, squashed, its label
+## knocked down with the blow and flecks of ink thrown, and settled again.
 static func _stamp(t: float) -> ThingPose:
 	var made: ThingPose = ThingPose.new()
 	if t < STRIKE:
 		made.face = ThingPose.Face.OPEN
-		made.offset.y = 3.0 * _ease(t / STRIKE)
+		var up: float = _ease(t / STAMP_TOP)
+		if t >= STAMP_TOP:
+			var down: float = (t - STAMP_TOP) / (STRIKE - STAMP_TOP)
+			up = 1.0 - down * down
+		made.offset.y = -STAMP_RISE * up
+		made.turn = -STAMP_TILT * up
 		return made
 	made.face = ThingPose.Face.REST
 	var after: float = (t - STRIKE) / (1.0 - STRIKE)
 	var give: float = clampf(1.0 - after / 0.35, 0.0, 1.0)
 	made.squash = Vector2(1.0 + 0.12 * give, 1.0 - 0.16 * give)
 	made.offset.y = 2.0 * give
+	made.jolt = STAMP_JOLT * give
 	made.flecks = after if after < 1.0 else -1.0
 	return made
 
@@ -100,7 +117,7 @@ static func _stamp(t: float) -> ThingPose:
 static func _mug(t: float) -> ThingPose:
 	var made: ThingPose = ThingPose.new()
 	var up: float = minf(t / 0.3, 1.0) if t < 0.7 else maxf(1.0 - (t - 0.7) / 0.2, 0.0)
-	made.offset.y = -10.0 * _ease(up)
+	made.offset.y = -MUG_LIFT * _ease(up)
 	if t >= 0.3 and t < 0.7:
 		made.face = ThingPose.Face.OPEN
 		made.turn = -0.12 * sin((t - 0.3) / 0.4 * PI)
