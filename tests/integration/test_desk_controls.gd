@@ -1,6 +1,11 @@
 extends GdUnitTestSuite
 ## The desk's controls say what they do (ADR 0046): the Sort tile's face is the sort in
-## force, through presses, a table built again and a resume.
+## force, through presses and a table built again; a control with the focus glows even
+## when its command is refused; a refused command's words still read on their label.
+
+## The label's paper as it renders under the lamp at stage 0 (cloud frame
+## 48_table_focus_play, playtest/table-2).
+const PLATE: Color = Color8(232, 192, 127)
 
 var _app: App
 
@@ -69,4 +74,39 @@ func test_the_sort_tile_shows_the_sort_in_force() -> void:
 	var resumed: TableScreen = _app.switcher.current() as TableScreen
 	assert_object(resumed).is_not_null()
 	assert_str(_shows(resumed)).is_equal(_expected(resumed.hand_view.sort_mode))
+
+
+func test_a_refused_control_with_the_focus_glows() -> void:
+	var table: TableScreen = await _table()
+	var play: PropButton = table.actions.play
+	table.hand_view.get_viewport().gui_release_focus()
+	_app.hand.clear()
+	await await_idle_frame()
+	assert_bool(play.disabled).is_true()
+	play.grab_focus()
+	await await_idle_frame()
+	assert_bool(play.glow().lit()).is_true()
+	# The hand alone on a refused control does not light it.
+	play.release_focus()
+	await await_idle_frame()
+	assert_bool(play.glow().lit()).is_false()
+
+
+func test_a_refused_word_reads_on_its_label() -> void:
+	var table: TableScreen = await _table()
+	for button: PropButton in [table.actions.play, table.actions.pass_turn, table.actions.sort]:
+		var inked: Color = button.get_theme_color("font_color")
+		var refused: Color = button.get_theme_color("font_disabled_color")
+		var ready_ratio: float = _contrast(PLATE.blend(inked), PLATE)
+		var refused_ratio: float = _contrast(PLATE.blend(refused), PLATE)
+		assert_float(refused_ratio).override_failure_message(button.text).is_greater_equal(4.5)
+		assert_float(refused_ratio).is_less_equal(ready_ratio * 0.6)
+
+
+static func _contrast(one: Color, other: Color) -> float:
+	var first: float = one.srgb_to_linear().get_luminance()
+	var second: float = other.srgb_to_linear().get_luminance()
+	var lighter: float = maxf(first, second)
+	var darker: float = minf(first, second)
+	return (lighter + 0.05) / (darker + 0.05)
 

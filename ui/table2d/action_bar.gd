@@ -19,8 +19,9 @@ extends Control
 
 ## The labels' type at Standard, one size for every label.
 const WORDS_SIZE: int = 22
-## How much of the ink a refused command's words keep.
-const REFUSED_INK: float = 0.45
+## How much of the ink a refused command's words keep: at least 4.5:1 on the label's paper,
+## about half a ready word's contrast.
+const REFUSED_INK: float = 0.72
 ## The prompt's type at Standard.
 const PROMPT_SIZE: int = 24
 
@@ -147,13 +148,14 @@ func _all() -> Array[PropButton]:
 	return made
 
 
-## A control glows while it holds the focus, or while the hand is on it and no other
-## control here holds the focus; never while it is refused.
+## A control glows while it holds the focus, refused or not, so the keys and the pad
+## always show where they are; or while the hand is on it, it is not refused and no other
+## control here holds the focus.
 func _lit(button: PropButton) -> bool:
-	if button.disabled:
-		return false
 	if button.has_focus():
 		return true
+	if button.disabled:
+		return false
 	var holder: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	return button.is_touched() and not (holder is PropButton and holder in _all())
 
