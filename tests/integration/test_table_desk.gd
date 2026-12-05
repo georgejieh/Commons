@@ -185,21 +185,28 @@ func test_each_control_shows_its_other_picture_on_hover_and_focus_and_rests_afte
 		assert_bool(thing.glow().lit()).override_failure_message(named).is_false()
 
 
-func test_a_control_that_is_off_shows_its_spent_label_and_stays_shut() -> void:
+func test_a_refused_control_keeps_its_label_fades_its_words_and_stays_shut() -> void:
 	var table: TableScreen = await _table()
 	var actions: ActionBar = table.actions
 	actions.show_bidding(false)
 	for thing: PropButton in [actions.play, actions.pass_turn, actions.hint]:
+		thing.disabled = false
+		await await_idle_frame()
+		var plate: Rect2 = thing.plate_rect()
+		var ink: Color = thing.get_theme_color("font_color")
 		thing.disabled = true
 		await await_idle_frame()
-		assert_bool(thing.shows_spent()).override_failure_message(thing.text).is_true()
+		# The same paper, the same size; only the words fade.
+		assert_bool(thing.shows_spent()).override_failure_message(thing.text).is_false()
+		assert_object(thing.plate_rect()).override_failure_message(thing.text).is_equal(plate)
+		var faded: Color = thing.get_theme_color("font_disabled_color")
+		assert_float(faded.a).is_equal_approx(ink.a * ActionBar.REFUSED_INK, 0.01)
 		thing.mouse_entered.emit()
 		assert_float(thing.openness()).override_failure_message(thing.text).is_equal(0.0)
 		assert_bool(thing.glow().lit()).override_failure_message(thing.text).is_false()
 		thing.mouse_exited.emit()
 		thing.disabled = false
 		await await_idle_frame()
-		assert_bool(thing.shows_spent()).override_failure_message(thing.text).is_false()
 
 
 func test_play_and_pass_and_sort_answer_on_the_press_within_a_tenth_of_a_second() -> void:
@@ -256,10 +263,16 @@ func test_the_landlord_alone_wears_the_placard_and_it_comes_down_when_the_seat_i
 		var placard: SeatPlacard = table.seats[seat].placard
 		var wears: bool = placard.modulate.a > 0.5 and placard.is_visible_in_tree()
 		assert_bool(wears).override_failure_message("seat %d" % seat).is_equal(seat == landlord)
-	# It hangs from the clip over the portrait, lettered in the engine's type.
+	# It lies in the role line's place, lettered in the game's type, clear of the portrait,
+	# and the role line steps aside while it is on.
+	await await_idle_frame()
 	var worn: SeatPanel = table.seats[landlord]
+	var board: Rect2 = worn.placard.get_global_rect()
 	assert_str(worn.banner.text).is_equal(tr("table.landlord").to_upper())
-	assert_bool(worn.card.get_global_rect().encloses(worn.placard.get_global_rect())).is_true()
+	assert_bool(worn.card.get_global_rect().encloses(board)).is_true()
+	assert_bool(worn.portrait_rect().intersects(board)).is_false()
+	assert_float(board.position.y).is_equal_approx(worn.role.get_global_rect().position.y, 1.0)
+	assert_float(worn.role.modulate.a).is_equal(0.0)
 	worn.set_open()
 	assert_float(worn.placard.modulate.a).is_equal(0.0)
 
@@ -271,13 +284,19 @@ func test_the_fan_shows_the_count_up_to_what_fits() -> void:
 		seat.set_count(cards)
 		await await_idle_frame()
 		var shown: int = seat.fan.shown()
-		assert_int(shown).override_failure_message("%d cards" % cards).is_between(1, cards)
+		var most: int = mini(cards, TableDesk.DESK.fan_most)
+		assert_int(shown).override_failure_message("%d cards" % cards).is_between(1, most)
+		# Each back fan_step from the next, so each shows its edge.
+		var step: float = TableDesk.DESK.fan_step * (shown - 1)
+		assert_float(seat.fan.front.position.x).is_equal_approx(step, 0.01)
 		assert_str(seat.count.text).is_equal(SeatPanel.count_text(cards))
 		# The fan never runs off the card.
 		var card: Rect2 = seat.card.get_global_rect()
 		assert_bool(card.encloses(seat.fan.get_global_rect())).is_true()
 	seat.set_count(5)
 	assert_int(seat.fan.shown()).is_equal(5)
+	seat.set_count(17)
+	assert_int(seat.fan.shown()).is_equal(TableDesk.DESK.fan_most)
 	seat.set_count(0)
 	assert_int(seat.fan.shown()).is_equal(0)
 
@@ -298,10 +317,11 @@ func test_the_rules_booklet_turns_by_keys_pad_and_mouse() -> void:
 	assert_int(booklet.shown()).is_equal(1)
 	await TestInput.tap_pad(self, JOY_BUTTON_LEFT_SHOULDER)
 	assert_int(booklet.shown()).is_equal(0)
-	TestInput.press(self, booklet, ">")
+	# The turned-up corners at the pages' feet.
+	booklet.corners()[1].pressed.emit()
 	await await_idle_frame()
 	assert_int(booklet.shown()).is_equal(1)
-	TestInput.press(self, booklet, "<")
+	booklet.corners()[0].pressed.emit()
 	await await_idle_frame()
 	assert_int(booklet.shown()).is_equal(0)
 	# Its tabs open each part.
@@ -331,7 +351,7 @@ func test_the_booklet_holds_the_old_sheets_lines_and_how_a_round_goes() -> void:
 		assert_str(text).contains(tr("cheat.example." + key))
 		assert_str(text).contains(booklet.rate_text(type))
 	assert_str(text).contains(booklet.rank_order_text())
-	for key: String in RulesPages.ROUND:
+	for key: String in RulesPages.ROUND + RulesPages.RANKS:
 		if key != "rules.round.chains":
 			assert_str(text).contains(tr(key))
 	assert_str(text).contains(tr("cheat.keywords"))

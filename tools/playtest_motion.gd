@@ -9,8 +9,8 @@ extends WalkBase
 ## Each control's motion, by the frames' name: the control, the motion and the points of
 ## its clock held.
 const CONTROLS: Array[Array] = [
-	["stamp", "play", ThingMotion.Kind.STAMP, [0.0, 0.36, 0.6]],
-	["mug", "pass_turn", ThingMotion.Kind.MUG, [0.15, 0.5, 0.95]],
+	["stamp", "play", ThingMotion.Kind.STAMP, [ThingMotion.STAMP_TOP, 0.36, 0.6]],
+	["mug", "pass_turn", ThingMotion.Kind.MUG, [0.15, 0.5, 1.0]],
 	["glasses", "hint", ThingMotion.Kind.SPECTACLES, [0.0, 1.0]],
 	["tile", "sort", ThingMotion.Kind.TILE, [0.25, 0.5, 0.75]],
 ]
@@ -28,6 +28,9 @@ const FURTHEST: Dictionary[ThingMotion.Kind, float] = {
 ## Every motion's frames, the controls' and then the toys'.
 func frames(table: Node) -> void:
 	var actions: Object = table.get("actions")
+	# Nothing is hovered or focused, so each thing ends on the face it rests with.
+	(table as Control).get_viewport().gui_release_focus()
+	await _mouse_move(Vector2(60, 1040), 0)
 	for row: Array in CONTROLS:
 		var thing: Object = actions.get(row[1])
 		var points: Array = row[3]

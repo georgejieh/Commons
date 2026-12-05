@@ -71,13 +71,21 @@ func tour(table: Node) -> void:
 ## landlord's placard. Each staged look is put back after.
 func _desk_frames(table: Node) -> void:
 	var actions: Object = table.get("actions")
-	# The hint's cards chosen, so the stamp is on when the focus comes to it.
+	# A legal play chosen, so the stamp is on when the focus comes to it: the hint's, or a
+	# lone card that beats the trick. The hand is taken off the spectacles, so only the
+	# control with the focus glows.
 	await _press(actions.get("hint"))
 	await _frames(10)
+	await _choose_a_play(actions)
+	await _mouse_move(Vector2(60, 1040), 0)
+	await _frames(2)
 	for named: String in ["play", "pass_turn", "rules"]:
 		var thing: Control = actions.get(named)
 		thing.grab_focus()
 		await _frames(10)
+		var holder: Control = thing.get_viewport().gui_get_focus_owner()
+		if holder != thing:
+			_fail("FOCUS ON %s, NOT %s" % [holder, named])
 		await _shot("table_focus_%s" % named.trim_suffix("_turn"))
 		thing.release_focus()
 	var hand: Object = app.get("hand")
@@ -98,6 +106,22 @@ func _desk_frames(table: Node) -> void:
 	await _sitting_out_frame(actions)
 	await _placard_frame(table)
 	await Motion.new().frames(table)
+
+
+## Chooses a lone card that can be played when the hint left Play off, as when it says to
+## pass. Says so when no card can be played, so the frame named for Play is known to show
+## a refused one.
+func _choose_a_play(actions: Object) -> void:
+	var play: BaseButton = actions.get("play")
+	var hand: Object = app.get("hand")
+	for card: Object in hand.call("cards"):
+		if not play.disabled:
+			return
+		var ids: Array[int] = [int(card.call("id"))]
+		hand.call("select_only", ids)
+		await _frames(2)
+	if play.disabled:
+		print("NOTE no card can be played; the Play frame shows it refused")
 
 
 ## The dish of husks, as while the player sits a trick out, staged and put back.
