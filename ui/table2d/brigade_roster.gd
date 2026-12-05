@@ -67,6 +67,16 @@ func show_weight(weight: float, tuning: DreadEffects) -> void:
 		_patches[index].bg_color = Color(SCRAPED, SCRAPED.a * (1.0 - ink))
 
 
+## Sets the surnames as large as lets the roster stand within tall, from the chosen text
+## size down to Standard, and says how large the roster stands then.
+func fit_into(tall: float) -> Vector2:
+	var fits: Callable = func(px: int) -> bool:
+		_set_type(px)
+		return get_combined_minimum_size().y <= tall
+	_set_type(TextSize.fit(NAME_SIZE, NAME_SIZE, fits))
+	return get_combined_minimum_size()
+
+
 ## How many names still read, half their ink or more, for tests.
 func names_left() -> int:
 	var left: int = 0
@@ -79,6 +89,11 @@ func names_left() -> int:
 ## How many surnames the roster holds, for tests.
 func name_count() -> int:
 	return _names.size()
+
+
+func _set_type(px: int) -> void:
+	for label: Label in _names:
+		label.add_theme_font_size_override("font_size", px)
 
 
 func _name_label(text: String) -> Label:

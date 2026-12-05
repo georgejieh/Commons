@@ -177,10 +177,11 @@ func is_notice_down() -> bool:
 	return _notice_down
 
 
-## Hangs the roster with its foot at foot when it fits below top, or takes it down: it is
-## the first thing the right column gives up. It is up only once its horror has begun.
+## Hangs the roster with its foot at foot when it fits below top, its names fitted down as
+## far as Standard, or takes it down: it is the first thing the right column gives up. It
+## is up only once its horror has begun.
 func hang_roster(top: float, foot: float) -> void:
-	var extent: Vector2 = _roster.get_combined_minimum_size()
+	var extent: Vector2 = _roster.fit_into(foot - top)
 	_roster.size = extent
 	_roster.position = Vector2(ROSTER_X, foot - extent.y)
 	_roster_fits = foot - extent.y >= top
