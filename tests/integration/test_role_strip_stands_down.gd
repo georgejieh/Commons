@@ -55,12 +55,15 @@ func test_a_chosen_card_stands_the_strip_down_by_the_choosings_pace() -> void:
 	# Leaving, it still shows and takes no click.
 	assert_bool(strip.visible).is_true()
 	assert_int(strip.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
-	await get_tree().create_timer(UiMotion.PRESETS.select + 0.1).timeout
+	var gone: Callable = func() -> bool: return not strip.visible
+	await TestWait.until(self, gone, "the strip to stand down")
 	assert_bool(strip.visible).is_false()
 	assert_float(strip.position.y).is_equal_approx(rest + TableDesk.DESK.you_stand_down, 0.01)
 	_app.hand.clear()
 	assert_bool(strip.visible).is_true()
-	await get_tree().create_timer(UiMotion.PRESETS.select + 0.1).timeout
+	var back: Callable = func() -> bool:
+		return is_equal_approx(strip.modulate.a, 1.0) and absf(strip.position.y - rest) < 0.01
+	await TestWait.until(self, back, "the strip to come back")
 	assert_float(strip.modulate.a).is_equal_approx(1.0, 0.001)
 	assert_float(strip.position.y).is_equal_approx(rest, 0.01)
 
