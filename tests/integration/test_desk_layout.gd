@@ -246,6 +246,36 @@ func test_the_quota_count_stands_on_its_paper_at_every_text_size() -> void:
 			assert_bool(paper.encloses(words)).override_failure_message(where).is_true()
 
 
+## The calendar's plate keeps 14 px each side of the longest place the run can show, at
+## every text size: the plate is painted 2 px in from the leaf's left and 8 px from its
+## right, and the words never outgrow their room.
+func test_the_calendar_keeps_room_each_side_of_its_words() -> void:
+	var font: Font = ScreenKit.DISPLAY_BOLD
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		var table: TableScreen = await _table()
+		var status: Label = table.hud.status
+		var leaf: Rect2 = (status.get_parent() as Control).get_global_rect()
+		var room: Rect2 = status.get_global_rect()
+		var where: String = "text size %d: %s in %s" % [level, room, leaf]
+		(
+			assert_float(room.position.x - leaf.position.x)
+			. override_failure_message(where)
+			. is_greater_equal(16.0)
+		)
+		assert_float(leaf.end.x - room.end.x).override_failure_message(where).is_greater_equal(22.0)
+		for line: String in RunPlace.lines(_app.max_rounds()):
+			var wide: float = (
+				font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, TableHud.STATUS_SIZE).x
+			)
+			assert_float(wide).override_failure_message("%s: %s" % [where, line]).is_less_equal(
+				room.size.x
+			)
+		var type: int = status.get_theme_font_size("font_size")
+		var shown: float = font.get_string_size(status.text, HORIZONTAL_ALIGNMENT_LEFT, -1, type).x
+		assert_float(shown).override_failure_message(where).is_less_equal(room.size.x)
+
+
 func test_the_tricks_cards_are_near_the_hands_size_and_inside_the_trick() -> void:
 	var table: TableScreen = await _table()
 	table.motion.set_still(true)

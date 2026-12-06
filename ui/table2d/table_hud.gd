@@ -145,21 +145,12 @@ func _stand(thing: Control) -> void:
 ## Where the run stands and the coupons held. The bars move through sync() and the
 ## events that change them, so they fill when the points arrive, not before.
 func show_state(state: RunView, rounds: int) -> void:
-	status.text = (
-		tr("table.status")
-		. format(
-			{
-				"year": state.year(),
-				"set": tr("set.type.%d" % state.set_type()),
-				"round": mini(state.round_index() + 1, rounds),
-				"rounds": rounds,
-			}
-		)
-	)
+	var at_round: int = mini(state.round_index() + 1, rounds)
+	status.text = RunPlace.line(state.year(), state.set_type(), at_round, rounds)
 	_booklet.spent_to(state.coupons())
 	coupons.text = ShownFigures.coupons(state.coupons(), "table.coupons")
 	_fit_coupons(Strings.count("table.coupons", state.coupons()))
-	_fit_calendar()
+	_fit_calendar(rounds)
 	_state = state
 	quota.show_as(QuotaBar.mode_for(state))
 	for meter: String in _bars:
@@ -170,14 +161,18 @@ func show_state(state: RunView, rounds: int) -> void:
 			_fit_none(_none[meter])
 
 
-## The calendar is as wide as its leaf needs for the run's place at Standard, so the rack
-## keeps its room at every text size.
-func _fit_calendar() -> void:
-	var line: Vector2 = ScreenKit.DISPLAY_BOLD.get_string_size(
-		status.text, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE
-	)
+## The calendar is as wide as its leaf needs for the longest place the run can show at
+## Standard, any Year, Set and round, so it never changes width and the rack keeps its
+## room at every text size.
+func _fit_calendar(rounds: int) -> void:
+	var widest: float = 0.0
+	for line: String in RunPlace.lines(rounds):
+		var words: Vector2 = ScreenKit.DISPLAY_BOLD.get_string_size(
+			line, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE
+		)
+		widest = maxf(widest, words.x)
 	var leaf: Vector4 = _desk.calendar_leaf
-	_calendar.custom_minimum_size.x = ceilf(line.x) + leaf.x + leaf.z
+	_calendar.custom_minimum_size.x = ceilf(widest) + leaf.x + leaf.z
 	_fit_status()
 
 
