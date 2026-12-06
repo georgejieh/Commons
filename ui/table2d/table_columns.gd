@@ -43,7 +43,8 @@ var _fitting: bool = false
 
 
 ## Gives the columns the seats, the Campaign tray, the dressing, the rules slip and the action bar
-## they lay out, and lays the right column out whenever the slip is read or the tray changes.
+## they lay out, and lays the right column out whenever the slip is read, and the left
+## whenever the tray changes or shows the leaflets held afresh.
 func setup(
 	seats: Dictionary[int, SeatPanel],
 	tray: CampaignTray,
@@ -59,6 +60,8 @@ func setup(
 	_actions = actions
 	strip.shown.connect(fit_right)
 	tray.changed.connect(fit_left)
+	# The leaflets held can change with no change to the tray's own state.
+	tray.refreshed.connect(fit_left)
 
 
 ## Lays both columns out now, and once more when the frame's layout has settled, since a

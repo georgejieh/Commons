@@ -91,6 +91,7 @@ func _desk_frames(table: Node) -> void:
 	var hand: Object = app.get("hand")
 	hand.call("clear")
 	await _frames(4)
+	await Motion.new().strip_frame(table, hand)
 	var sheet: Object = member(table, "cheat_sheet")
 	await _press(actions.get("rules"))
 	await _frames(30)

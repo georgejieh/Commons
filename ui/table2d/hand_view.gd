@@ -7,6 +7,9 @@ extends Control
 ## while keys or a pad are in use, and nothing marks it while the mouse is. Selection lives
 ## in the HandModel.
 
+## Emitted after the cards are marked afresh: chosen, hinted or under the cursor.
+signal marked
+
 ## How the hand is ordered: by rank, by suit, or in groups of the same rank.
 enum Sort { RANK, SUIT, GROUPS }
 
@@ -244,6 +247,12 @@ func _mark() -> void:
 			view.position = to
 		else:
 			motion.move(view, to, slot.z, UiMotion.PRESETS.select)
+	marked.emit()
+
+
+## True while one or more of the hand's cards is chosen.
+func has_chosen() -> bool:
+	return _model != null and not _model.selected_ids().is_empty()
 
 
 func _sorted(cards: Array[CardInstance]) -> Array[CardInstance]:

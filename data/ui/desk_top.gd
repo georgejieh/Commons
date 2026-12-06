@@ -113,6 +113,8 @@ extends Resource
 ## The room the strip's words stand in, from their top down to a lifted card's top; the
 ## strip's foot may lie under a lifted card.
 @export var you_room: float = 46.0
+## How far the strip slides toward the hand as it stands down while a card is chosen.
+@export var you_stand_down: float = 6.0
 ## The ledger lying open on the wood right of the glass.
 @export var ledger: Rect2 = Rect2(1560.0, 150.0, 340.0, 480.0)
 ## The ledger page's margins round its lines: the spine's side, top, outer edge, foot.

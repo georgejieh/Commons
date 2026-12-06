@@ -88,6 +88,10 @@ The second render (`playtest/table-2`) showed controls that did not say what the
 - **The keys swing wider**, 0.45 radians first (`ThingMotion.KEYS_REACH`), so the lowest key's tip moves about 24 px aside at the held frame, their furthest. **The spectacles lift 12 px** as they unfold, so with the taller open picture their top rises about 22.
 - **The walk's Play frame plays a legal play.** It asks the rules for the legal plays and picks the first whose cards light Play, and fails when Play stays refused on every one. The page was right: the old walk tried lone cards against a straight.
 
+## Amendment, 2026-12-05: the strip stands down while a card is chosen
+
+The raised cards and their ticks crossed the strip that says what the player is, and the left column has no room to lift it clear. While one or more cards of the hand are chosen the strip is not shown; when none is, it is back. The role is still told by the seat cards (the placard, "YOUR TEAMMATE") and the ledger's heads. It fades with a few pixels' slide toward the hand at the choosing's pace (`MotionPresets.select`, `DeskTop.you_stand_down`), at once under reduced motion, and takes no clicks. Only a chosen card does this; bidding, the sheets and the other seats' turns do not (`test_role_strip_stands_down.gd`).
+
 ## Options not taken
 
 - **The Rules booklet on the rack beside the keys.** The brief allowed it if the controls could not hold six things at the largest text; they can, two columns of three under the ledger, so it stays with the others.
