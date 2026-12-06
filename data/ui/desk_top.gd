@@ -135,8 +135,10 @@ extends Resource
 ## How tall the calendar stands.
 @export var calendar_tall: float = 104.0
 ## The margins of the calendar's leaf, where the run's place is written: its sides, the
-## rings and red band over it, and the page edges under it.
-@export var calendar_leaf: Vector4 = Vector4(10.0, 31.0, 14.0, 30.0)
+## rings and red band over it, and the page edges under it. The leaf's painted plate stands
+## 2 px in from the art's left edge and 8 px from its right, so the sides keep 14 px of
+## plate each side of the words.
+@export var calendar_leaf: Vector4 = Vector4(16.0, 31.0, 22.0, 30.0)
 ## The Quota's bar, in pixels.
 @export var quota_bar: Vector2 = Vector2(300.0, 30.0)
 ## Each meter's bar, in pixels.
