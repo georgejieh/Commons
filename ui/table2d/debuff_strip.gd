@@ -261,9 +261,9 @@ func type_size() -> int:
 	return lines.get_theme_font_size("normal_font_size")
 
 
-## The plain text shown, for tests.
+## The plain text shown, its no-break spaces read as spaces, for tests.
 func shown_text() -> String:
-	return lines.get_parsed_text() if visible else ""
+	return lines.get_parsed_text().replace(NO_BREAK, " ") if visible else ""
 
 
 ## One rule on the slip: its name and text as BBCode, and whether Appeal lifted it.
