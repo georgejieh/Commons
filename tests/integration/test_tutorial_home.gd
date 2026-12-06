@@ -118,7 +118,7 @@ func _check(table: TableScreen, where: String) -> void:
 		kept.erase("seat 1")
 	else:
 		assert_float(rect.get_center().x).override_failure_message(at).is_equal_approx(
-			TableDesk.DESK.play_center, ClipCheck.SLACK
+			TableDesk.centre_x(), ClipCheck.SLACK
 		)
 		var pile: Control = table.pile
 		var foot: float = sheet.position.y if need.visible else pile.get_global_rect().position.y

@@ -56,7 +56,7 @@ func lay_under(screen: TableScreen, atmosphere: Control) -> void:
 func _lay_you(you: Label) -> void:
 	var strip: PanelContainer = you_strip
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	TableDesk.place(_screen, strip, Rect2(DESK.you_at.position, Vector2.ZERO))
+	TableDesk.place(_screen, strip, Rect2(TableDesk.left_line(), DESK.you_top, 0.0, 0.0))
 	you.theme_type_variation = CommonsTheme.TITLE
 	you.add_theme_color_override("font_color", ScreenKit.INK)
 	strip.add_child(you)
@@ -126,7 +126,7 @@ func lay_on(screen: TableScreen) -> void:
 	TableDesk.place(screen, _pencil(), Rect2(DESK.ledger.position + DESK.pencil_at, Vector2.ZERO))
 	TableDesk.place(screen, screen.hud, Rect2(0.0, 0.0, 1920.0, DESK.glass.position.y))
 	var board: Rect2 = DESK.board
-	board.position.x = DESK.play_center - board.size.x / 2.0
+	board.position.x = TableDesk.centre_x() - board.size.x / 2.0
 	TableDesk.place(screen, CardShadows.new(screen.board), Rect2(Vector2.ZERO, STAGE))
 	TableDesk.place(screen, screen.board, board)
 	TableDesk.place(screen, CardShadows.new(screen.hand_view), Rect2(Vector2.ZERO, STAGE))
@@ -135,14 +135,12 @@ func lay_on(screen: TableScreen) -> void:
 	TableDesk.place(screen, actions, DESK.actions)
 	# Held at its foot: a taller prompt grows up into the empty table, never down.
 	actions.hold(DESK.actions)
-	# The rules slip under the right seat, as wide as from its edge to the glass's.
-	var slip_x: float = DESK.play_center + DESK.seat_offset
-	var slip_wide: float = DESK.glass.end.x - DESK.sheet_gap - slip_x
-	var slip: Rect2 = Rect2(slip_x, DESK.seat_top, slip_wide, 0.0)
+	# The rules slip under the right seat, as wide as the seat's card over it.
+	var slip: Rect2 = TableDesk.seat_rect(Seats.RIGHT)
 	TableDesk.place(screen, screen.debuffs, slip)
 	var need: NeedPanel = screen.need_panel
-	TableDesk.place(screen, need, Rect2(DESK.play_center - 262.0, 360.0, 524.0, 0.0))
-	need.center = Vector2(DESK.play_center, DESK.sheet_middle)
+	TableDesk.place(screen, need, Rect2(TableDesk.centre_x() - 262.0, 360.0, 524.0, 0.0))
+	need.center = Vector2(TableDesk.centre_x(), DESK.sheet_middle)
 	need.foot = DESK.hand.position.y - DESK.sheet_gap
 	need.head = DESK.glass.position.y + DESK.sheet_gap
 
@@ -260,18 +258,34 @@ func _pencil() -> Control:
 	return holder
 
 
-## The trick's box on the glass.
+## The board's centre line across: the glass's own middle (ADR 0046).
+static func centre_x() -> float:
+	return DESK.glass.get_center().x
+
+
+## The board's left line: the left seat's card and the papers under it start on it.
+static func left_line() -> float:
+	return DESK.glass.position.x + DESK.margin
+
+
+## The board's right line: the right seat's card, the rules slip and the prompt's slip end
+## on it.
+static func right_line() -> float:
+	return DESK.glass.end.x - DESK.margin
+
+
+## The trick's box on the glass, about the centre line.
 static func pile_rect() -> Rect2:
 	var pile: Vector3 = DESK.pile
-	return Rect2(DESK.play_center - pile.x, pile.y, pile.x * 2.0, pile.z)
+	return Rect2(TableDesk.centre_x() - pile.x, pile.y, pile.x * 2.0, pile.z)
 
 
-## A villager's place on the glass: the right one beside the play's middle, the left one
-## the same distance from it on the other side.
+## A villager's place on the glass: the left one on the board's left line, the right one
+## ending on its right line, so the two mirror about the centre line.
 static func seat_rect(seat: int) -> Rect2:
-	var x: float = DESK.play_center + DESK.seat_offset
-	if seat != Seats.RIGHT:
-		x = DESK.play_center - DESK.seat_offset - DESK.seat_width
+	var x: float = TableDesk.left_line()
+	if seat == Seats.RIGHT:
+		x = TableDesk.right_line() - DESK.seat_width
 	return Rect2(x, DESK.seat_top, DESK.seat_width, 0.0)
 
 

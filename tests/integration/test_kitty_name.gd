@@ -16,9 +16,9 @@ func test_the_name_grows_upward_from_one_foot() -> void:
 		label.reset_size()
 		var at: Vector2 = KittyShow.name_at(label)
 		feet.append(at.y + label.size.y)
-		assert_float(at.x + label.size.x / 2.0).is_equal_approx(KittyShow.LABEL_AT.x, 0.5)
+		assert_float(at.x + label.size.x / 2.0).is_equal_approx(KittyShow.label_at().x, 0.5)
 		if level == 0:
-			assert_float(at.y + label.size.y / 2.0).is_equal_approx(KittyShow.LABEL_AT.y, 1.0)
+			assert_float(at.y + label.size.y / 2.0).is_equal_approx(KittyShow.label_at().y, 1.0)
 		remove_child(label)
 	assert_int(feet.size()).is_greater(1)
 	for foot: float in feet:

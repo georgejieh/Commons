@@ -24,7 +24,7 @@ static func check_clear(suite: GdUnitTestSuite, table: TableScreen, screen: Vect
 	for child: Node in dressing.get_children():
 		if (
 			child is PanelContainer
-			and (child as Control).position == DreadDressing.NOTICE_AT.position
+			and (child as Control).position == DreadDressing.notice_at().position
 		):
 			keep_clear.append(child as Control)
 	suite.assert_int(keep_clear.size()).is_equal(10)

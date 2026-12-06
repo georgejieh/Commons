@@ -20,9 +20,6 @@ const SCREENS_AT: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
 ## Pairs that may overlap by design, by name, and why. None: ADR 0034's rules 6 to 10 make
 ## room for everything.
 const ALLOWED: Dictionary[String, String] = {}
-## The trick's place, as it was at 9cc9ecf and as the desk lays it (ADR 0046), which it
-## never leaves.
-const TRICK_AT: Vector2 = Vector2(470, 380)
 ## For each slip case, size, intel and armed tray, the same on both screens: the slip's
 ## form, then whether the notice stays up, then each seat's intel type, the most the left
 ## seat's words are set at, the slip's type and its room.
@@ -129,7 +126,8 @@ func _each_state(
 				_note_column(table, where, problems)
 				ClipCheck.check(table, where, problems)
 				var pile: TrickPile = table.pile
-				if not pile.position.is_equal_approx(TRICK_AT):
+				# The trick never leaves the place the desk's grid gives it (ADR 0046).
+				if not pile.position.is_equal_approx(TableDesk.pile_rect().position):
 					problems.append("%s: the trick moved to %s" % [where, pile.position])
 				# One answer per case, whatever the screen and whoever is bidding.
 				var key: String = "%s|%s|%s" % [case.rsplit("|", true, 1)[0], intel, armed]
@@ -145,7 +143,7 @@ func _note_column(table: TableScreen, where: String, problems: PackedStringArray
 	var campaigns: TableCampaigns = table.campaigns
 	var tray: CampaignTray = campaigns.tray
 	var foot: float = tray.position.y + tray.standing_height(tray.has_heading())
-	if foot > DreadDressing.NOTICE_AT.end.y:
+	if foot > DreadDressing.notice_at().end.y:
 		problems.append(
 			(
 				"%s: left seat %.0f tall (intel %d px), tray %.0f to %.0f, notice foot %.0f"
@@ -155,7 +153,7 @@ func _note_column(table: TableScreen, where: String, problems: PackedStringArray
 					seats[2].intel_size(),
 					tray.position.y,
 					foot,
-					DreadDressing.NOTICE_AT.end.y
+					DreadDressing.notice_at().end.y
 				]
 			)
 		)
@@ -196,12 +194,12 @@ func test_a_table_with_no_rule_stands_as_before_at_standard() -> void:
 		var strip: DebuffStrip = table.debuffs
 		var pile: TrickPile = table.pile
 		assert_bool(strip.visible).is_false()
-		assert_vector(pile.position).is_equal(TRICK_AT)
+		assert_vector(pile.position).is_equal(TableDesk.pile_rect().position)
 		assert_bool(campaigns.tray.visible and not campaigns.tray.has_heading()).is_true()
 		var foot: float = campaigns.tray.position.y + campaigns.tray.resting_height()
 		assert_float(foot + TableColumns.NOTICE_GAP).is_equal(table.dressing.notice_top())
 		assert_bool(dressing.is_notice_down()).is_false()
-		assert_bool(dressing.notice_rect().is_equal_approx(DreadDressing.NOTICE_AT)).is_true()
+		assert_bool(dressing.notice_rect().is_equal_approx(DreadDressing.notice_at())).is_true()
 		var held: Rect2 = table.actions.held()
 		assert_bool(held.is_equal_approx(TableDesk.DESK.actions)).is_true()
 		var hand: HandView = table.hand_view
@@ -250,7 +248,7 @@ func test_the_strings_are_the_longest_of_their_families() -> void:
 	for debuff_id: String in _app.controller.items.active_debuff_ids():
 		assert_str(strip.shown_text()).contains(_app.controller.texts.modifier_name(debuff_id))
 	assert_int(_app.controller.items.active_debuff_ids().size()).is_equal(3)
-	assert_float(strip.size.x).is_equal(TableWorstCase.STRIP_WIDTH)
+	assert_float(strip.size.x).is_equal(TableWorstCase.strip_width())
 	var campaigns: TableCampaigns = table.campaigns
 	assert_int(campaigns.tray.campaign_count()).is_equal(TableWorstCase.TRAY_SIZE)
 	var pile: TrickPile = table.pile
@@ -309,8 +307,8 @@ func _short_when_armed(columns: TableColumns, tray: CampaignTray, left: SeatPane
 	left.put_away_intel(false)
 	left.fit_intel(TextSize.least(SeatPanel.INTEL_SIZE))
 	var foot: float = left.position.y + left.get_combined_minimum_size().y + 4.0
-	var top: float = maxf(TableCampaigns.TRAY_AT.y, foot)
-	var short: bool = top + tray.standing_height(false) > DreadDressing.NOTICE_AT.end.y
+	var top: float = maxf(TableCampaigns.TRAY_TOP, foot)
+	var short: bool = top + tray.standing_height(false) > DreadDressing.notice_at().end.y
 	tray.disarm()
 	columns.fit()
 	return short

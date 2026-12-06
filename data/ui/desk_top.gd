@@ -25,9 +25,11 @@ extends Resource
 @export var poster_keep: float = 40.0
 
 @export_group("Glass")
-## The sheet of desk glass: from the screen's left edge to the ledger, and from under the
+## The sheet of desk glass, the board every piece on the table is laid from: from just in
+## from the screen's left edge, so its corner clips show whole, to short of the ledger and
+## the controls by as much as keeps them 8 px off its right clips, and from under the
 ## rack to the desk's near edge.
-@export var glass: Rect2 = Rect2(0.0, 140.0, 1546.0, 924.0)
+@export var glass: Rect2 = Rect2(6.0, 140.0, 1536.0, 924.0)
 ## The width of the glass's bright bevel, in pixels.
 @export var bevel_width: float = 1.5
 ## The bevel's light, clean.
@@ -78,16 +80,20 @@ extends Resource
 ## How soft a card's contact shadow is, in pixels.
 @export var card_shadow_soft: float = 5.0
 
+@export_group("Grid")
+## The board's grid (ADR 0046): its centre line is the glass's own middle, and its left
+## and right lines stand this far in from the glass's left and right edges. The seats,
+## the papers under them and the prompt's slip stand on the outer lines; the play, the
+## kitty, the centred sheets, the callouts and the tutor's slip in the top lane on the
+## centre line (TableDesk.centre_x, left_line, right_line).
+@export var margin: float = 48.0
+
 @export_group("Layout")
-## The middle of the play on the glass, across. The Cadre board centres on it between the
-## seats.
-@export var play_center: float = 790.0
 ## Where the villagers' places start, down the glass.
 @export var seat_top: float = 146.0
-## A villager's place's width.
+## A villager's place's width. The left place stands on the grid's left line, the right
+## one on its right line, so the two mirror about the centre line.
 @export var seat_width: float = 380.0
-## How far each villager's place stands from the play's middle.
-@export var seat_offset: float = 330.0
 ## The Cadre board's top and size, centred on the play's middle.
 @export var board: Rect2 = Rect2(0.0, 168.0, 596.0, 140.0)
 ## The trick's box: half its width about the play's middle, its top and its height. It
@@ -104,8 +110,9 @@ extends Resource
 @export var weight_tall: float = 54.0
 ## The paperweight's clearance from the first leaflet's right edge and its first words.
 @export var weight_clear: float = 3.0
-## The strip under the glass that says what the player is this round.
-@export var you_at: Rect2 = Rect2(120.0, 746.0, 900.0, 40.0)
+## The top of the strip under the glass that says what the player is this round; its left
+## edge is the grid's left line, and it is as long as its words.
+@export var you_top: float = 746.0
 ## The strip's margins round its words: left, top, right, foot. Its top is narrow, so the
 ## words stand where the line always stood, just under the notice; its right end curls up
 ## about 10 px, so the right margin is that much wider and the words stand evenly.
@@ -251,12 +258,15 @@ extends Resource
 @export var tack_ink: Color = Color(0.2, 0.14, 0.08, 0.9)
 
 @export_group("Controls")
-## The controls' place at the player's right hand: the prompt's slip on the glass at its
-## left, as wide as prompt_width, and the things on the wood under the ledger at its
-## right. Its foot holds; a taller prompt grows up into the empty glass.
+## The controls' place at the player's right hand: the prompt's slip on the glass, as
+## wide as prompt_width and ending on the grid's right line, and the things on the wood
+## under the ledger at its right. Its foot holds; a taller prompt grows up into the empty
+## glass.
 @export var actions: Rect2 = Rect2(1236.0, 640.0, 668.0, 416.0)
-## How wide the prompt's slip is, from the place's left edge.
-@export var prompt_width: float = 300.0
+## How wide the prompt's slip is, back from the grid's right line: as wide as keeps the
+## longest prompt to three lines at the largest text and the slip clear of the hand's
+## last card.
+@export var prompt_width: float = 284.0
 ## The slip's painted border as drawn, before its flat paper begins: left, top, right, foot.
 @export var prompt_edge: Vector4 = Vector4(4.0, 1.0, 4.0, 3.0)
 ## From the slip's paper to its words: at each side (x), and to the first line's capitals

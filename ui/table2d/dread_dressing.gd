@@ -12,20 +12,19 @@ extends Control
 const LAMP_SHADER: Shader = preload("res://shaders/lamp_light.gdshader")
 ## The dark wood the chairs and the bars of the dressing are drawn in.
 const WOOD: Color = Color("2a1a10")
-## Where the brigade notice sits at Standard, in the table's 1920x1080 frame, under the
-## desk glass, clear of the seats, play lanes, hand, buttons and ledger: worn paper like every
-## sheet, its words inside the paper's printed border, its right edge clear of the trick's
-## room; 12 px under the Campaigns' leaflets and 12 px over the strip that says what the
-## player is.
-const NOTICE_AT: Rect2 = Rect2(118, 608, 336, 126)
+## The brigade notice's top and size at Standard, under the glass clear of the seats, play
+## lanes, hand, buttons and ledger, its right edge clear of the trick's room; 12 px under
+## the Campaigns' leaflets and over the strip that says what the player is. Across, it
+## starts on the board's left line (notice_at).
+const NOTICE_BOX: Rect2 = Rect2(0, 608, 336, 126)
 ## The brigade notice's paper padding over and under its words, in pixels.
 const NOTICE_PADDING: int = 18
 ## The brigade notice's paper padding beside its words: 14 px inside its printed rule.
 const NOTICE_SIDE: int = 28
 ## The household notice, a stamped slip under the glass, wide and low, between the Cadre
 ## board's foot (y 308) and the trick's box (y 400), 6 px clear of each, so it never
-## covers either; its words on one line.
-const POSTER_AT: Rect2 = Rect2(492, 314, 596, 80)
+## covers either; its words on one line. It is centred on the board's centre line.
+const POSTER_AT: Rect2 = Rect2(0, 314, 596, 80)
 ## The household notice's type at Standard.
 const POSTER_SIZE: int = 24
 ## Where the empty chairs stand on the poster under the glass, in the poster's pixels.
@@ -36,8 +35,6 @@ const EXTRA_CHAIR_SPOT: Vector2 = Vector2(897, 556)
 const CHAIR_PARTS: Array[Rect2] = [
 	Rect2(0, 0, 12, 104), Rect2(0, 52, 70, 12), Rect2(58, 52, 12, 61), Rect2(0, 61, 12, 52)
 ]
-## The roster's left edge: the right seat's, under it.
-const ROSTER_X: float = 1120.0
 ## How many redaction bars lie over the brigade notice, one a line.
 const REDACTION_LINES: int = 3
 ## The brigade notice changes with every deal: this many notices for each stretch of a
@@ -105,6 +102,11 @@ func lay_on(poster: DeskPoster, glass: Rect2) -> void:
 	trim.size = glass.size
 
 
+## Where the brigade notice stands at Standard, its left edge on the board's left line.
+static func notice_at() -> Rect2:
+	return Rect2(Vector2(TableDesk.left_line(), NOTICE_BOX.position.y), NOTICE_BOX.size)
+
+
 ## Where the brigade notice hangs on screen, for what must keep clear of it; nothing
 ## while it is taken down.
 func notice_rect() -> Rect2:
@@ -147,9 +149,8 @@ func notice_top() -> float:
 	return notice_paper.position.y
 
 
-## Takes the notice away when the left column needs its room, and puts it back when
-## there is room again: it fades as the other pieces do, at once under reduced motion.
-## Its redaction bars go with it.
+## Takes the notice and its bars away while the left column needs its room, and back after:
+## it fades as the other pieces do, at once under reduced motion.
 func take_down_notice(down: bool) -> void:
 	if down == _notice_down:
 		return
@@ -177,13 +178,12 @@ func is_notice_down() -> bool:
 	return _notice_down
 
 
-## Hangs the roster with its foot at foot when it fits below top, its names fitted down as
-## far as Standard, or takes it down: it is the first thing the right column gives up. It
-## is up only once its horror has begun.
+## Hangs the roster under the right seat, its foot at foot, when it fits below top (its
+## names fit down to Standard), else takes it down; up only once its horror has begun.
 func hang_roster(top: float, foot: float) -> void:
 	var extent: Vector2 = _roster.fit_into(foot - top)
 	_roster.size = extent
-	_roster.position = Vector2(ROSTER_X, foot - extent.y)
+	_roster.position = Vector2(TableDesk.seat_rect(Seats.RIGHT).position.x, foot - extent.y)
 	_roster_fits = foot - extent.y >= top
 	_roster.visible = _roster_fits and _roster_begun
 
@@ -271,12 +271,12 @@ func _add_notice() -> void:
 	paper.content_margin_right = NOTICE_SIDE
 	notice.add_theme_stylebox_override("panel", paper)
 	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	notice.position = NOTICE_AT.position
-	notice.custom_minimum_size = NOTICE_AT.size
+	notice.position = notice_at().position
+	notice.custom_minimum_size = NOTICE_BOX.size
 	var words: Label = _notice_words
 	words.text = tr(DreadDressing.notice_key(1, 0))
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.custom_minimum_size = Vector2(NOTICE_AT.size.x - 2 * NOTICE_SIDE, 0)
+	words.custom_minimum_size = Vector2(NOTICE_BOX.size.x - 2 * NOTICE_SIDE, 0)
 	# The words' block stands in the paper's middle, as wide as its widest line, so the
 	# paper shows as much of itself at each side of them.
 	words.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -290,7 +290,7 @@ func _add_notice() -> void:
 		bar.color = ScreenKit.INK
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_bars.add_child(bar)
-	_place("redaction", _bars, NOTICE_AT)
+	_place("redaction", _bars, notice_at())
 	notice.resized.connect(_fit_notice)
 	# Its rect, not its size: the bars follow where the notice sets its words.
 	words.item_rect_changed.connect(_fit_notice)
@@ -303,17 +303,17 @@ func _fit_notice() -> void:
 	var words: Label = _notice_words
 	var font: Font = words.get_theme_font("font")
 	var px: int = words.get_theme_font_size("font_size")
-	var measure: float = NOTICE_AT.size.x - 2 * NOTICE_SIDE
+	var measure: float = NOTICE_BOX.size.x - 2 * NOTICE_SIDE
 	var block: float = (
 		font.get_multiline_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, measure, px).x
 	)
 	if words.custom_minimum_size.x != ceilf(block):
 		words.custom_minimum_size.x = ceilf(block)
-	var tall: float = maxf(NOTICE_AT.size.y, notice_paper.get_combined_minimum_size().y)
-	var top: Vector2 = Vector2(NOTICE_AT.position.x, NOTICE_AT.end.y - tall)
+	var tall: float = maxf(NOTICE_BOX.size.y, notice_paper.get_combined_minimum_size().y)
+	var top: Vector2 = Vector2(TableDesk.left_line(), notice_at().end.y - tall)
 	if notice_paper.position != top or notice_paper.size.y != tall:
 		notice_paper.position = top
-		notice_paper.size = Vector2(NOTICE_AT.size.x, tall)
+		notice_paper.size = Vector2(NOTICE_BOX.size.x, tall)
 	_bars.position = top
 	_bars.custom_minimum_size = notice_paper.size
 	_bars.size = notice_paper.size
@@ -364,7 +364,9 @@ func _add_chairs(piece: String, spots: Array[Vector2]) -> void:
 
 
 func _add_poster() -> void:
-	_place("poster", HouseholdNotice.new(POSTER_SIZE, POSTER_AT.size.x), POSTER_AT)
+	var at: Rect2 = POSTER_AT
+	at.position.x = TableDesk.centre_x() - at.size.x / 2.0
+	_place("poster", HouseholdNotice.new(POSTER_SIZE, at.size.x), at)
 
 
 func _add_gilt() -> void:

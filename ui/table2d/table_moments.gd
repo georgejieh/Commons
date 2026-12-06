@@ -8,9 +8,10 @@ extends Control
 ## beat needs, and shows only what the run already says; the ledger, seats and meters hold
 ## the same facts at rest.
 
-## Where the audit slip sits, its middle. The tally keeps to the room ScoreSequence
-## gives it, between the laid cards and the hand.
-const SLIP_AT: Vector2 = Vector2(790, 520)
+## How far down the glass the audit slip's middle sits; across, it is on the board's
+## centre line. The tally keeps to the room ScoreSequence gives it, between the laid cards
+## and the hand.
+const SLIP_Y: float = 520.0
 ## The bowl lands beside the slip, in the open table between it and the ledger, so the
 ## claims stay readable while their dice roll.
 const BOWL_AT: Vector2 = Vector2(1312, 575)
@@ -73,7 +74,8 @@ func _ready() -> void:
 		add_child(layer)
 	for layer: Control in [dice, fx, callout]:
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	slip.center = SLIP_AT
+	slip.center = Vector2(TableDesk.centre_x(), SLIP_Y)
+	callout.middle_x = TableDesk.centre_x()
 	dice.center = BOWL_AT
 	add_child(_kitty)
 	move_child(_kitty, 0)
@@ -149,7 +151,7 @@ func on_event(event: RunEvent, quiet: bool = false) -> void:
 			if not quiet:
 				slip.pay(event.seat, event.value)
 				if event.seat == Seats.PLAYER:
-					_gain(float(event.value), SLIP_AT)
+					_gain(float(event.value), slip.center)
 		RunEvent.Type.BANKED:
 			if not quiet and event.seat == Seats.PLAYER:
 				_gain(event.amount, _ledger.amount_center(Seats.PLAYER))

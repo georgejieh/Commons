@@ -167,7 +167,7 @@ func tutorial_place(slip: TutorialSlip) -> bool:
 				seat.say("")
 			return true
 	var top: float = maxf(HOME_TOP, foot - HOME_GAP - slip.size.y)
-	slip.global_position = Vector2(TableDesk.DESK.play_center - slip.size.x / 2.0, top)
+	slip.global_position = Vector2(TableDesk.centre_x() - slip.size.x / 2.0, top)
 	return true
 
 

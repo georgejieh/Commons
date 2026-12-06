@@ -2,9 +2,11 @@ class_name TrickPile
 extends Control
 ## The trick in the middle of the table. Each play flies in from whoever made it and
 ## lands on the pile a little askew but upright, its cards spread so every rank and suit
-## shows. The newest play lies on top at full brightness and the plays under it dim, so
-## the play to beat is plain. A won trick sweeps off toward the winner. Cards are pooled
-## views; the pile takes no clicks.
+## shows, the middle of its cards as drawn on the pile's middle across, which is the
+## board's centre line (ADR 0046); only its height and turn vary from play to play. The
+## newest play lies on top at full brightness and the plays under it dim, so the play to
+## beat is plain. A won trick sweeps off toward the winner. Cards are pooled views; the
+## pile takes no clicks.
 
 ## A play's last card has landed; count is how many cards it had.
 signal landed(count: int)
@@ -15,8 +17,9 @@ const PLAY_SCALE: float = 0.8
 const CARD: Vector2 = Vector2(120, 168)
 ## Space between the left edges of one play's cards: the rank and suit always show.
 const CARD_SPACING: float = 50.0
-## The farthest a play lands from the pile's middle, in pixels.
-const SCATTER: Vector2 = Vector2(40, 16)
+## The farthest a play lands above or below the pile's middle, in pixels; across, every
+## play is centred.
+const SCATTER: float = 16.0
 ## The most a play turns, in radians.
 const PLAY_TILT: float = 0.07
 ## The most each card of a play turns on its own, in radians.
@@ -83,12 +86,11 @@ func show_play(
 	var tilt: float = _unit(noise, 1) * PLAY_TILT
 	var spacing: float = _spacing(cards.size())
 	var card_size: Vector2 = CARD * PLAY_SCALE
-	var span: float = spacing * (cards.size() - 1) + card_size.x
-	var corner: Vector2 = (
-		(size - Vector2(span, card_size.y)) / 2.0
-		+ Vector2(_unit(noise, 2) * SCATTER.x, _unit(noise, 3) * SCATTER.y)
-	)
-	corner.x = clampf(corner.x, LEAN, maxf(LEAN, size.x - span - LEAN))
+	var angles: PackedFloat32Array = PackedFloat32Array()
+	for order: int in cards.size():
+		angles.append(tilt + _unit(noise, 10 + order) * CARD_TILT)
+	var corner: Vector2 = Vector2(0.0, (size.y - card_size.y) / 2.0 + _unit(noise, 3) * SCATTER)
+	corner.x = size.x / 2.0 - _drawn_middle(angles, spacing, tilt)
 	# The cards lie as the reading reads them, low to high, whatever order they came in.
 	var lying: Array[int] = PlayOrder.arrange(cards, reading, stands)
 	for order: int in cards.size():
@@ -103,7 +105,7 @@ func show_play(
 		view.pivot_offset = Vector2.ZERO
 		var along: float = order * spacing
 		var rest: Vector2 = corner + Vector2(along, along * sin(tilt))
-		var angle: float = tilt + _unit(noise, 10 + order) * CARD_TILT
+		var angle: float = angles[order]
 		var start: Vector2 = origins[index] if index < origins.size() else from
 		view.rotation = angle + _unit(noise, 30 + order) * THROW_SPIN
 		var flight: Tween = _fly(view, start, rest, angle, order)
@@ -206,7 +208,7 @@ func _fly(view: CardView, start: Vector2, rest: Vector2, angle: float, order: in
 func reach_below() -> float:
 	var card_size: Vector2 = CARD * PLAY_SCALE
 	var along: float = maxf(0.0, size.x - card_size.x - 2.0 * LEAN)
-	return (size.y + card_size.y) / 2.0 + SCATTER.y + along * sin(PLAY_TILT) + LEAN
+	return (size.y + card_size.y) / 2.0 + SCATTER + along * sin(PLAY_TILT) + LEAN
 
 
 ## Hops a card of the top play over seconds as its Grain is counted.
@@ -268,6 +270,24 @@ func _mark_wild(view: CardView, card: CardInstance, stands_for: int, wild: bool)
 func _bury() -> void:
 	for view: CardView in _views:
 		view.modulate = Color(BURIED, BURIED, BURIED, view.modulate.a)
+
+
+## The middle across of a play's cards as drawn, turned by angles and laid spacing apart
+## along tilt, from its first card's corner.
+func _drawn_middle(angles: PackedFloat32Array, spacing: float, tilt: float) -> float:
+	var card_size: Vector2 = CARD * PLAY_SCALE
+	var least: float = INF
+	var most: float = -INF
+	for order: int in angles.size():
+		var along: float = order * spacing
+		var at: Vector2 = Vector2(along, along * sin(tilt))
+		var turn: Transform2D = Transform2D(angles[order], at)
+		for point: Vector2 in [
+			Vector2.ZERO, Vector2(card_size.x, 0.0), card_size, Vector2(0.0, card_size.y)
+		]:
+			least = minf(least, (turn * point).x)
+			most = maxf(most, (turn * point).x)
+	return (least + most) / 2.0
 
 
 ## Closes a long play up so it still fits the pile's width.

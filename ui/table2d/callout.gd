@@ -56,6 +56,9 @@ var wipe: float = 0.0
 var leave: float = 0.0
 ## How strong the dim and the rays are, from 0 to 1. Tweened; the banner is drawn from it.
 var glow: float = 0.0
+## Where the shout's middle stands across its box, the board's centre line at the table;
+## the box's own middle while it is negative.
+var middle_x: float = -1.0
 
 var _tier: Tier = Tier.CUT_IN
 var _cloth: Color = Color.WHITE
@@ -178,7 +181,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not visible:
 		return
-	var middle: Vector2 = size / 2.0
+	var middle: Vector2 = _middle()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(ScreenKit.INK, DIM[_tier] * glow))
 	if _tier == Tier.TAKEOVER:
 		_draw_rays(middle)
@@ -225,7 +228,7 @@ func text_rect() -> Rect2:
 
 
 func _lay_out(word: String, sub: String, face: Texture2D) -> void:
-	var middle: Vector2 = size / 2.0
+	var middle: Vector2 = _middle()
 	var tall: float = BAND_HEIGHT[_tier]
 	var side: float = -1.0 if _from_left else 1.0
 	_face.texture = face
@@ -245,10 +248,11 @@ func _lay_out(word: String, sub: String, face: Texture2D) -> void:
 
 
 ## The size text of a Standard size base is shouted at: grown with the text size while it
-## stays inside the screen's width and the given share of the band's height.
+## stays inside the screen's width about its middle and the given share of the band's
+## height.
 func _fitted(text: String, base: int, share: float) -> int:
 	var font: Font = _word.get_theme_font("font")
-	var wide: float = size.x * WORD_ROOM.x
+	var wide: float = 2.0 * minf(_middle().x, size.x - _middle().x) * WORD_ROOM.x
 	var tall: float = maxf(font.get_height(base), BAND_HEIGHT[_tier] * share)
 	var fits: Callable = func(font_size: int) -> bool:
 		var line: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
@@ -267,3 +271,7 @@ func _rest() -> void:
 	for part: Control in [_word, _sub, _face]:
 		part.modulate.a = 1.0
 		part.scale = Vector2.ONE
+
+
+func _middle() -> Vector2:
+	return Vector2(middle_x if middle_x >= 0.0 else size.x / 2.0, size.y / 2.0)

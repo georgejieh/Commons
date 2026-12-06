@@ -15,9 +15,6 @@ const TRAY_SIZE: int = 3
 const MOST_CARDS: int = 20
 ## Card ids for the staged play, clear of the deck's, which the hand holds.
 const PLAY_IDS: int = 100
-## The rules slip's width on the table: from the right seat's left edge to the glass's
-## right edge, short of it by the sheets' gap (ADR 0046).
-const STRIP_WIDTH: float = 418.0
 
 
 ## Opens the table at a text size with the run's state set for the worst case: the player
@@ -297,6 +294,11 @@ static func speech_lines() -> Array[String]:
 	return texts
 
 
+## The rules slip's width on the table: the right seat's card's over it (ADR 0046).
+static func strip_width() -> float:
+	return TableDesk.DESK.seat_width
+
+
 ## The three debuffs that stand tallest on the strip, each measured on a strip of the
 ## table's width at the text size now.
 static func tallest_debuffs(app: App, suite: GdUnitTestSuite) -> Array[String]:
@@ -304,7 +306,7 @@ static func tallest_debuffs(app: App, suite: GdUnitTestSuite) -> Array[String]:
 	var state: RunState = loop.state
 	var strip: DebuffStrip = DebuffStrip.new()
 	app.add_child(strip)
-	strip.size = Vector2(STRIP_WIDTH, 0.0)
+	strip.size = Vector2(TableWorstCase.strip_width(), 0.0)
 	var heights: Dictionary[String, float] = {}
 	for debuff: ModifierDef in DebuffScript.POOL.debuffs:
 		state.debuff_ladder.assign(["", debuff.id, "", ""])

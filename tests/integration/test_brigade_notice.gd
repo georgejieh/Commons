@@ -41,16 +41,16 @@ func test_the_notice_grows_upward_and_keeps_clear_at_every_size() -> void:
 		var notice: Rect2 = dressing.notice_rect()
 		var at: String = "size %d: %s" % [level, notice]
 		assert_float(notice.end.y).override_failure_message(at).is_equal(
-			DreadDressing.NOTICE_AT.end.y
+			DreadDressing.notice_at().end.y
 		)
 		assert_float(notice.position.x).override_failure_message(at).is_equal(
-			DreadDressing.NOTICE_AT.position.x
+			DreadDressing.notice_at().position.x
 		)
 		assert_float(notice.size.x).override_failure_message(at).is_equal(
-			DreadDressing.NOTICE_AT.size.x
+			DreadDressing.notice_at().size.x
 		)
 		if level == 0:
-			assert_bool(notice.is_equal_approx(DreadDressing.NOTICE_AT)).is_true()
+			assert_bool(notice.is_equal_approx(DreadDressing.notice_at())).is_true()
 		var words: Rect2 = dressing.notice_words().get_global_rect()
 		assert_bool(notice.encloses(words)).override_failure_message(at).is_true()
 		var status: Label = table.you

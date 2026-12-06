@@ -8,10 +8,10 @@ extends RefCounted
 ## While a leaflet is armed the action bar's reading says what to choose, and
 ## the hand's selection is the Campaign's.
 
-## Where the tray's top left corner sits at 1920x1080: under the left seat, which ends at
-## y 354, left of the trick, which starts at x 470, with its buttons above the notice at
-## y 622. Three leaflets end by x 460.
-const TRAY_AT: Vector2 = Vector2(78, 358)
+## The tray's top at 1920x1080, under the left seat, with its buttons above the notice.
+## Across it starts on the board's left line, left of the trick; three leaflets end
+## short of it.
+const TRAY_TOP: float = 358.0
 ## Meta on a leaflet the paperweight follows.
 const WEIGHT_FOLLOWS: StringName = &"weight_follows"
 
@@ -34,7 +34,7 @@ var _armed: int = -1
 ## Puts the tray and the moments layer on the table.
 func place(screen: Control) -> void:
 	screen.add_child(tray)
-	tray.position = TRAY_AT
+	tray.position = Vector2(TableDesk.left_line(), TRAY_TOP)
 	# The stone paperweight holds the first leaflet to the glass by its top corner (ADR 0046).
 	var weight: TextureRect = RoomKit.thing(RoomParts.PAPERWEIGHT, TableDesk.DESK.weight_tall)
 	screen.add_child(weight)
