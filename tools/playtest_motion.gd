@@ -124,8 +124,10 @@ func _toy_frames(table: Node) -> void:
 ## simply gone, and the frame shows that.
 func strip_frame(table: Node, hand: Object) -> void:
 	var cards: Array = hand.call("cards")
-	hand.call("select_only", [int(cards[0].call("id"))] as Array[int])
-	var standing: Tween = table.get("desk").call("standing")
+	var first: Object = cards[0]
+	hand.call("select_only", [int(first.call("id"))] as Array[int])
+	var desk: Object = table.get("desk")
+	var standing: Tween = desk.call("standing")
 	if standing != null:
 		standing.pause()
 		standing.custom_step(UiMotion.PRESETS.select / 2.0)
