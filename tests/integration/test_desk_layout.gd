@@ -220,6 +220,10 @@ func test_every_booklet_page_is_a_third_full_and_its_dead_corners_lie_flat() -> 
 		assert_bool(corners[1].turned_up()).is_equal(spread < booklet.spreads() - 1)
 		for corner: PageCorner in corners:
 			assert_float(minf(corner.size.x, corner.size.y)).is_greater_equal(56.0)
+	# A corner's arrow, drawn only where a page can be turned, reads at 3:1 and 18 px.
+	var ink: float = Contrast.ratio(ScreenKit.INK, PageCorner.underside())
+	assert_float(ink).is_greater_equal(3.0)
+	assert_int(PageCorner.arrow_px()).is_greater_equal(18)
 	# Close lies on the wood under the book, under its cover.
 	var book: Rect2 = booklet.sheet_rect()
 	var close: Rect2 = booklet.close_button().get_global_rect()
