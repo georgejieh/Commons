@@ -2,9 +2,9 @@ extends GdUnitTestSuite
 ## Where the desk's things lie against each other (ADR 0046): the pencil never over the
 ## ledger's words in any pose at any text size; the controls on one grid of equal labels
 ## that does not move with what is shown; the paperweight on the first leaflet's corner
-## and off its words; a villager's scrap tucked under the card, round its words; the
-## landlord's placard inside the card's rule; every page of the Rules
-## booklet at least a third full, its dead page corners lying flat; the Quota's count on
+## and off its words; a villager's scrap tucked under the card, round its words (the
+## landlord's placard is test_desk_grid's); every page of the Rules booklet at least a
+## third full, its dead page corners lying flat; the Quota's count on
 ## its paper at every text size; the trick's cards near the hand's size and inside the
 ## trick; the left stack's even gaps and the notice's even sides.
 
@@ -317,40 +317,3 @@ func test_the_left_stack_stands_evenly_and_the_notice_sits_in_its_middle() -> vo
 		var right: float = notice.end.x - box.end.x
 		assert_float(left).is_equal_approx(right, 1.0)
 		assert_float(minf(left, right)).is_greater_equal(DreadDressing.NOTICE_SIDE - 1.0)
-
-
-func test_the_placard_stays_inside_the_cards_rule() -> void:
-	# The placard lands at once, so where it rests is read.
-	Settings.set_value("reduced_motion", true)
-	for level: int in [0, TextSize.count() - 1]:
-		Settings.set_value(TextSize.SETTING, level)
-		var table: TableScreen = await _table()
-		for seat: int in table.seats:
-			var panel: SeatPanel = table.seats[seat]
-			panel.set_count(1)
-			await await_idle_frame()
-			var bare: float = panel.card.size.y
-			panel.set_role(true, false)
-			await await_idle_frame()
-			await await_idle_frame()
-			var where: String = "size %d seat %d" % [level, seat]
-			# The card grows once, if at all, by less than the board stands, and then holds.
-			var settled: float = panel.card.size.y
-			for _frame: int in 10:
-				await await_idle_frame()
-			assert_float(panel.card.size.y).override_failure_message(where).is_equal(settled)
-			var board_tall: float = panel.placard.size.y
-			assert_float(settled).override_failure_message(where).is_less_equal(bare + board_tall)
-			var board: Rect2 = panel.placard.get_global_rect()
-			var card: Rect2 = panel.card.get_global_rect()
-			var rule: Vector4 = TableDesk.DESK.card_rule
-			var inside: Rect2 = card.grow_individual(-rule.x, -rule.y, -rule.z, -rule.w).grow(-3.99)
-			var seen: String = "%s: board %s, inside the rule %s" % [where, board, inside]
-			assert_bool(inside.encloses(board)).override_failure_message(seen).is_true()
-			var font: Font = panel.count.get_theme_font("font")
-			var px: int = panel.count.get_theme_font_size("font_size")
-			var baseline: float = panel.count.get_global_position().y + font.get_ascent(px)
-			assert_float(board.position.y - baseline).is_greater_equal(6.0 - 0.01)
-			var natural: float = TableDesk.DESK.placard_board.size.y * board.size.x
-			natural /= TableDesk.DESK.placard_board.size.x
-			assert_float(board.size.y).is_greater_equal(natural * 0.78 - 0.01)

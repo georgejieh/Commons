@@ -5,8 +5,9 @@ extends Container
 ## what an information Cadre reveals across the card's width under them (ADR 0034, rule
 ## 9), and their last words on a torn scrap tucked under the card's foot. The cards left
 ## show as a small fan of backs as well as a figure; the front back carries the dread's
-## eye (BackEyes). The landlord's placard is tacked in the role line's place, beside the
-## portrait, and the role line steps aside while it is on.
+## eye (BackEyes). The role line is centred in a band under the fan both cards keep, so
+## their rows stand level; the landlord's placard stands in it while the role line steps
+## aside.
 ## The card count turns red at 2 and 1 cards and says so in words. A line types out in
 ## step with the villager's voice (SeatSpeech).
 
@@ -103,7 +104,7 @@ func _init() -> void:
 	_build_lines()
 	row.add_child(_portrait)
 	_build_count()
-	for child: Control in [name_label, count_row, role]:
+	for child: Control in [name_label, count_row, SeatPlacard.band(role)]:
 		info.add_child(child)
 	row.add_child(info)
 	_stack.add_child(intel_line)
@@ -172,9 +173,9 @@ func _build_count() -> void:
 	intel_line.visible = false
 
 
-## The placard in the role line's place, inside the card's red rule (SeatPlacard).
+## The placard in the role row's band (SeatPlacard).
 func _lay_placard() -> void:
-	placard.lay_in(card, info, count, role)
+	placard.lay_in(card, role, fan)
 
 
 ## Sets the seat this card shows, with the villager's name and portrait.

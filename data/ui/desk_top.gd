@@ -237,15 +237,18 @@ extends Resource
 @export var card_clip: float = 34.0
 ## The inner edges of a registration card's red rule, from its left, top, right and foot.
 @export var card_rule: Vector4 = Vector4(18.0, 24.0, 23.0, 26.0)
-## The least the placard keeps from the card's red rule.
-@export var placard_rule_gap: float = 4.0
-## The least the placard's top stands under the count's baseline.
-@export var placard_under_count: float = 6.0
-## The least share of its painted height the placard's board is squashed to, to stay
-## inside the rule.
-@export var placard_least: float = 0.78
-## The most the name and the count rise while the placard is on, to give it room.
-@export var placard_lift: float = 6.0
+## The role row's band at Standard. Both cards keep it, with or without a role or the
+## placard, so their rows stand level; the role line is centred in it and the placard
+## stands in it. Its line's share grows with the text size, its role_room does not.
+@export var role_band: float = 40.0
+## The room in the role row's band beside its line, for the placard's gap and its shadow.
+@export var role_room: float = 12.0
+## The least the placard's top stands under the fan's foot as drawn.
+@export var role_gap: float = 4.0
+## The placard's shadow on the card: how far it falls down (x) and how soft it is (y).
+@export var placard_shadow: Vector2 = Vector2(2.0, 3.0)
+## The least the placard's shadow keeps inside the card's red rule.
+@export var placard_rule_clear: float = 6.0
 ## The placard's width at Standard; wider where its word needs it.
 @export var placard_width: float = 124.0
 ## The board in the placard's painting, its string and its air cut away, in its pixels.
