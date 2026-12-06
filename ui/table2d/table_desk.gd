@@ -32,6 +32,8 @@ var _tally_up: bool = false
 var _sheet_up: bool = false
 var _chosen: bool = false
 var _standing: Tween = null
+## The art stage the desk was last drawn at, so a stage change draws it again.
+var _drawn_stage: int = -1
 
 
 ## The desk, the poster under the glass and the room's dark over both: the pieces under
@@ -178,6 +180,12 @@ func drained(screen: TableScreen, controller: RunController, arrival: bool) -> v
 	# A row of empty slots says nothing: the board stands once a Cadre is held.
 	screen.board.visible = not (arrival or state.held_cadres().is_empty())
 	screen.debuffs.show_debuffs(controller)
+	# Some pieces draw painted parts straight to their canvas and only when asked: the stage,
+	# latched at a round's start, is drawn anew over the whole desk when it changes.
+	if _drawn_stage != ArtStages.art_stage():
+		_drawn_stage = ArtStages.art_stage()
+		for item: Node in screen.find_children("*", "CanvasItem", true, false):
+			(item as CanvasItem).queue_redraw()
 
 
 ## The tally's band is the strip's too: the line that says what the player is steps

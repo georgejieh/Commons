@@ -47,9 +47,14 @@ static var _latched: int = 0
 ## comes back mid-play is not read from disk again. Dropped when the stage changes.
 static var _loaded: Dictionary[String, Texture2D] = {}
 static var _loaded_stage: int = -1
-## A page's painted parts by the file asked for, held with the stage files: parts are small
-## and many are drawn every frame, so they keep out of the picture cache.
+## A page's painted parts by the file asked for, at the stage the art shows: parts are
+## small and many are drawn every frame, so they keep out of the picture cache. They have
+## their own stage, so a picture asked for at another stage (a dread board's) never drops
+## them, and the parts of the stage before are held once more: a page that drew one
+## straight to its canvas item draws a picture still loaded until it draws again.
 static var _parts: Dictionary[String, Texture2D] = {}
+static var _parts_before: Dictionary[String, Texture2D] = {}
+static var _parts_stage: int = -1
 ## Cadre and ending pictures, loaded by file when shown.
 static var _pictures: ArtCache = ArtCache.new(ART.picture_cache)
 
@@ -155,10 +160,14 @@ static func picture(path: String, at_stage: int = -1) -> Texture2D:
 ## A painted part of a page by its file (ADR 0044), at the stage the art shows: found once
 ## for the stage and held until the stage changes.
 static func part(path: String) -> Texture2D:
-	_hold_stage(_shown(-1))
+	var shown_stage: int = _shown(-1)
+	if _parts_stage != shown_stage:
+		_parts_before = _parts
+		_parts = {}
+		_parts_stage = shown_stage
 	if not _parts.has(path):
 		var variant: ArtVariant = _variant_by_path(path)
-		var shown: String = "" if variant == null else variant.path_at(_loaded_stage)
+		var shown: String = "" if variant == null else variant.path_at(shown_stage)
 		_parts[path] = load(path if shown.is_empty() else shown)
 	return _parts[path]
 
@@ -168,7 +177,9 @@ static func release() -> void:
 	_pictures.clear()
 	_loaded.clear()
 	_parts.clear()
+	_parts_before.clear()
 	_loaded_stage = -1
+	_parts_stage = -1
 
 
 ## The pictures loaded on demand, for tests and tools.
@@ -188,7 +199,6 @@ static func base_of(texture: Texture2D) -> Texture2D:
 static func _hold_stage(shown_stage: int) -> void:
 	if _loaded_stage != shown_stage:
 		_loaded.clear()
-		_parts.clear()
 		_loaded_stage = shown_stage
 
 

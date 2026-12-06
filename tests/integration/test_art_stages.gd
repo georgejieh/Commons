@@ -143,3 +143,35 @@ func test_a_cadre_picture_resolves_by_stage_from_its_path() -> void:
 	assert_str(ScreenKit.cadre_art("iron_rice_bowl").resource_path).is_equal(main)
 	assert_object(ScreenKit.ending_art("labeled")).is_not_null()
 	assert_object(ScreenKit.cadre_art("no_such_cadre")).is_null()
+
+
+## A part drawn straight to a canvas item stays loaded while the page has not drawn again:
+## a picture asked for at another stage, as a dread board behind the shown stage asks,
+## keeps the parts, and a change of the stage shown keeps the stage before's.
+func test_a_drawn_part_outlives_a_stage_change() -> void:
+	ArtStages.variants_override = []
+	ArtStages.stage_override = 9
+	var clip: WeakRef = weakref(RoomKit.art(RoomParts.CLIP))
+	ArtStages.resolve(ScreenKit.ART.table_surface, 0)
+	assert_object(RoomKit.art(RoomParts.CLIP)).is_same(clip.get_ref())
+	ArtStages.stage_override = 0
+	assert_object(RoomKit.art(RoomParts.CLIP)).is_not_same(clip.get_ref())
+	assert_object(clip.get_ref()).is_not_null()
+
+
+## The table draws its pieces again when the stage changes between rounds, so a part drawn
+## straight to a canvas, such as a seat's portrait clip, shows the new stage's.
+func test_the_table_draws_again_on_a_stage_change() -> void:
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
+	await await_idle_frame()
+	table.skip_events()
+	await await_idle_frame()
+	var drawn: Array[int] = [0]
+	table.seats[Seats.LEFT].draw.connect(func() -> void: drawn[0] += 1)
+	table.desk.drained(table, _app.controller, false)
+	await await_idle_frame()
+	assert_int(drawn[0]).is_equal(0)
+	ArtStages.stage_override = 9
+	table.desk.drained(table, _app.controller, false)
+	await await_idle_frame()
+	assert_int(drawn[0]).is_greater(0)
