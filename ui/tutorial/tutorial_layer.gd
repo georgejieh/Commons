@@ -2,19 +2,15 @@ class_name TutorialLayer
 extends Control
 ## The arrival over every screen it plays on (ADR 0026): Wang's slip, the light on what
 ## the step asks for (TutorialGlow), the Skip button in the corner and the question it
-## asks, and the "Begin your first year" button for the last step. It reads the
+## asks, and the "Begin your first year" button for the last step. Skip stands where the
+## table's Menu does, with its size of words and its margins from the top and right edge;
+## at the table, beside Menu (tutorial_skip). It reads the
 ## director and the screen shown; it sends nothing to the run. Screens name their
 ## targets with tutorial_target(key) or, for the table, tutorial_rects(key); they may
 ## name what the slip must keep clear of, or with tutorial_place(slip) stand the slip at
 ## a home of their own, as the table does. It draws above every piece a screen lifts (the
 ## store's slips and seals, the envelope), and below the app's menu.
 
-## How far Skip stands in from the screen's right edge.
-const CORNER: float = 24.0
-## From the screen's foot: close under it, so Skip clears the ledger's foot at the table.
-const FOOT: float = 8.0
-## The gap between the Begin button and Skip.
-const BEGIN_GAP: float = 16.0
 ## Above the highest piece a screen lifts, the envelope overlay's 4.
 const DRAW_ORDER: int = 5
 
@@ -27,8 +23,10 @@ var _begin: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 var _confirm: SkipConfirm = SkipConfirm.new()
 ## The step and target focus was last put on, so it moves only when they change.
 var _focused: String = ""
-## The step whose follow-up beat is running.
-var _beat_for: int = -1
+## The thing the step lights, whose glows are found once when it changes, not every frame.
+var _called_on: Control = null
+## That thing's own glows, called out in place of the gilt frame.
+var _called: Array[RoomGlow] = []
 
 
 func _ready() -> void:
@@ -41,10 +39,12 @@ func _ready() -> void:
 	_skip.text = tr("tutorial.skip")
 	# As wide as its word, so it stands clear of a page that reaches the corner.
 	_skip.custom_minimum_size = Vector2.ZERO
+	_skip.add_theme_font_size_override("font_size", TextSize.px(TableHud.MENU_SIZE))
 	_skip.pressed.connect(_confirm.ask)
 	_begin.text = tr("tutorial.begin")
 	_begin.pressed.connect(_on_begin)
 	_confirm.skipped.connect(func() -> void: _app.arrival.skip())
+	_slip.go_on.pressed.connect(_on_go_on)
 	_begin.visible = false
 	visible = false
 
@@ -54,7 +54,6 @@ func attach(app: App, director: TutorialDirector) -> void:
 	_app = app
 	_director = director
 	_focused = ""
-	_beat_for = -1
 	director.changed.connect(_on_changed)
 	director.refused.connect(_slip.refuse)
 	_slip.set_face(app.seat_portrait(1, TutorialSlip.FACE))
@@ -66,6 +65,7 @@ func attach(app: App, director: TutorialDirector) -> void:
 func detach() -> void:
 	_director = null
 	_confirm.visible = false
+	_call_out(null)
 	_glow.light([])
 	_slip.say("")
 	_begin.visible = false
@@ -114,15 +114,26 @@ func _on_changed() -> void:
 	if _director.phase() == TutorialDirector.Phase.PROMPT and at != _focused:
 		_focused = at
 		_focus_target.call_deferred()
-	if _director.is_held() and _beat_for != _director.index():
-		_beat_for = _director.index()
-		var timer: SceneTreeTimer = get_tree().create_timer(_director.follow_seconds())
-		timer.timeout.connect(_release.bind(_beat_for))
+	# A follow-up stays until the player has read it and says so: never on a timer.
+	var held: bool = _director.is_held()
+	if held != _slip.go_on.visible:
+		_slip.show_go_on(held)
 	_layout()
 
 
-func _release(index: int) -> void:
-	if _director != null and _director.index() == index:
+## Enter, Space or a pad's A takes "Got it" while it shows, wherever the focus is: the
+## table's buttons never take the focus, and a follow-up refuses every other action. The
+## question Skip asks keeps its own keys while it is up.
+func _input(event: InputEvent) -> void:
+	if _confirm.is_asking() or not _slip.go_on.is_visible_in_tree():
+		return
+	if event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_on_go_on()
+
+
+func _on_go_on() -> void:
+	if _director != null:
 		_director.release()
 
 
@@ -136,13 +147,14 @@ func _process(_delta: float) -> void:
 ## Lights the target on the screen shown and stands the slip by it, or at its home.
 func _layout() -> void:
 	var size_now: Vector2 = get_viewport_rect().size
-	_skip.reset_size()
-	_skip.position = size_now - _skip.size - Vector2(CORNER, FOOT)
-	_begin.reset_size()
-	_begin.position = Vector2(
-		_skip.position.x - BEGIN_GAP - _begin.size.x, size_now.y - _begin.size.y - FOOT
-	)
+	var corner: Vector2 = Vector2(TableHud.SIDE, TableHud.TOP)
 	var guide: Object = _guide()
+	_skip.reset_size()
+	_skip.position = Vector2(size_now.x - corner.x - _skip.size.x, corner.y)
+	if guide != null and guide.has_method("tutorial_skip"):
+		_skip.position = guide.call("tutorial_skip", _skip.size)
+	_begin.reset_size()
+	_begin.position = size_now - _begin.size - corner
 	if guide != null and guide.has_method("tutorial_begin"):
 		_begin.position = guide.call("tutorial_begin", _begin.size)
 	var menu_open: bool = _app.menu_is_open()
@@ -152,13 +164,19 @@ func _layout() -> void:
 	_slip.visible = showing and not _slip.line().is_empty()
 	var key: String = _director.highlight() if showing else ""
 	_glow.light(_targets(guide, key))
+	_call_out(_thing(guide, key))
 	# A home holds the slip whatever it says, so a taller line keeps its foot in place.
 	if guide != null and guide.has_method("tutorial_place"):
 		if bool(guide.call("tutorial_place", _slip)):
 			return
 	_slip.set_width(TutorialSlip.WIDTH)
+	# A follow-up held between steps lights nothing: it stands by what the next prompt
+	# will light, and on a screen with no such thing it only keeps to the screen.
 	var target: Rect2 = _glow.lit_area()
+	for rect: Rect2 in _targets(guide, _director.coming() if showing else ""):
+		target = rect if not target.has_area() else target.merge(rect)
 	if not target.has_area():
+		_slip.keep_on(size_now)
 		return
 	var avoid: Array[Rect2] = []
 	if guide != null and guide.has_method("tutorial_avoid"):
@@ -189,11 +207,38 @@ func _targets(guide: Object, key: String) -> Array[Rect2]:
 		found.append(_begin.get_global_rect())
 	elif guide.has_method("tutorial_rects"):
 		found.assign(guide.call("tutorial_rects", key))
-	elif guide.has_method("tutorial_target"):
-		var control: Control = guide.call("tutorial_target", key)
-		if control != null and control.is_visible_in_tree():
-			found.append(control.get_global_rect())
+	elif _thing(guide, key) != null:
+		found.append(_thing(guide, key).get_global_rect())
 	return found
+
+
+## The control the step lights on the screen shown, where the screen names one in view.
+func _thing(guide: Object, key: String) -> Control:
+	if key.is_empty() or guide == null or not guide.has_method("tutorial_target"):
+		return null
+	var control: Control = guide.call("tutorial_target", key)
+	return control if control != null and control.is_visible_in_tree() else null
+
+
+## Calls the player to thing by its own glows where it is a thing standing in a room (a
+## prop on the shelf, the door), and lets go of the last thing's. A card or a tag keeps the
+## gilt frame: it is a rectangle, and it lies on cream paper, where the glow's gold does
+## not show.
+func _call_out(thing: Control) -> void:
+	var held: Control = _called_on if is_instance_valid(_called_on) else null
+	if thing == held and (thing != null or _called.is_empty()):
+		return
+	for lamp: RoomGlow in _called:
+		if is_instance_valid(lamp):
+			lamp.call_out(false)
+	_called.clear()
+	_called_on = thing
+	if thing is PropButton or thing is RoomDoor:
+		for found: Node in thing.find_children("*", "RoomGlow", true, false):
+			(found as RoomGlow).call_out(true)
+			_called.append(found as RoomGlow)
+	_glow.framed = _called.is_empty()
+	_glow.queue_redraw()
 
 
 ## Keyboard and gamepad start on the allowed action: the target's own button.

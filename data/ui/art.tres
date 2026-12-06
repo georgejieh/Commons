@@ -20,6 +20,7 @@
 script = ExtResource("1")
 table_surface = ExtResource("2")
 title = ExtResource("3")
+title_poster = "res://art/backdrops/title_poster.png"
 store = ExtResource("4")
 notice_wall = ExtResource("5")
 title_night = ExtResource("20")

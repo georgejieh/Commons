@@ -7,13 +7,14 @@ extends Control
 ## to keep a new window mode (DisplayWindow). A sheet of paper on a dim, with
 ## its buttons in a row; the first has the focus and the focus stays among them by
 ## keyboard and gamepad, and the dim stops the mouse short of anything under it.
+## A page built as its own picture hangs the notice itself (hung): the title stands the
+## sheet on its signpost with the choices as boards under it, a quieter heading and a
+## lighter dim, so its own name stays the loudest thing on it (ADR 0045).
 
 ## Above every screen and the arrival's layer, as the books notice is.
 const DRAW_ORDER: int = BooksNotice.DRAW_ORDER
 ## The font size of the notice's body, at Standard.
 const BODY_SIZE: int = 24
-## The font size of the smaller line under the body, at Standard.
-const LINE_SIZE: int = 22
 ## The body of the notice that the family's history was restored, by the load's notice:
 ## damaged, or from a newer version, with the save before it loaded in either case.
 const PROFILE_RESTORED: Dictionary[String, String] = {
@@ -27,6 +28,16 @@ const PROFILE_LOST: Dictionary[String, String] = {
 	SaveService.NEWER_KEY: "session.profile_read.newer",
 }
 
+## The heading's type: the theme's headline, unless the page under the notice says less.
+var heading: String = CommonsTheme.HEADLINE
+## How wide the sheet is.
+var width: float = BooksNotice.WIDTH
+## How dark the page under the notice goes.
+var dim: Color = BooksNotice.DIM
+## When set, the page under the notice stands the sheet and the choices itself, which are
+## then beside the sheet and not on it: hung.call(notice), once they are built and
+## whenever the notice or its sheet changes size.
+var hung: Callable = Callable()
 var _eyebrow: String
 var _title: String
 var _body: String
@@ -37,7 +48,7 @@ var _panel: Control = null
 var _cancel: Callable = Callable()
 
 
-## line is a smaller line under the body, such as a folder's path, or empty.
+## line is a typed line under the body, such as a folder's path, or empty.
 func _init(
 	eyebrow: String, title: String, body: String, choices: Array[Button], line: String = ""
 ) -> void:
@@ -67,12 +78,11 @@ static func already_open(seconds: int, quit: Callable, anyway: Callable) -> Sess
 
 
 ## The notice on the title after a session that did not close: OK, with the focus, and a
-## button that opens the folder the files were copied to.
-static func kept(folder: String) -> SessionNotice:
-	var ok: Button = ScreenKit.button(
-		TranslationServer.translate("session.kept.ok"), CommonsTheme.PRIMARY
-	)
-	var open_button: Button = ScreenKit.button(TranslationServer.translate("session.kept.open"))
+## button that opens the folder the files were copied to. make, here and in the title's
+## other notices, makes a choice of words and a kind in place of the kit's button.
+static func kept(folder: String, make: Callable = Callable()) -> SessionNotice:
+	var ok: Button = _choice(make, "session.kept.ok", CommonsTheme.PRIMARY)
+	var open_button: Button = _choice(make, "session.kept.open", CommonsTheme.SECONDARY)
 	var shown: String = ProjectSettings.globalize_path(folder)
 	open_button.pressed.connect(func() -> void: OS.shell_open(shown))
 	var notice: SessionNotice = SessionNotice.new(
@@ -88,31 +98,33 @@ static func kept(folder: String) -> SessionNotice:
 
 ## The notice on the title after a finished run whose record the profile could not take:
 ## OK, which closes it. The run's save was kept, so Continue opens its ending again.
-static func run_kept() -> SessionNotice:
+static func run_kept(make: Callable = Callable()) -> SessionNotice:
 	return _with_ok(
 		"session.run_kept.eyebrow",
 		"session.run_kept.title",
 		"session.run_kept.body",
-		"session.run_kept.ok"
+		"session.run_kept.ok",
+		make
 	)
 
 
 ## The notice on the title after the run save was restored from its backup, or could not
 ## be loaded, damaged or from a newer version: OK, which closes it. Its body is the load's
 ## own notice.
-static func run_read(loaded: SaveLoad) -> SessionNotice:
+static func run_read(loaded: SaveLoad, make: Callable = Callable()) -> SessionNotice:
 	var restored: bool = loaded.status == SaveLoad.Status.RESTORED_FROM_BACKUP
 	return _with_ok(
 		"session.run_read.eyebrow",
 		"session.run_read.restored" if restored else "session.run_read.lost",
 		loaded.notice_key,
-		"session.run_read.ok"
+		"session.run_read.ok",
+		make
 	)
 
 
 ## The notice on the title after the family's history was restored from its backup, or
 ## could not be loaded, damaged or from a newer version: OK, which closes it.
-static func profile_read(loaded: SaveLoad) -> SessionNotice:
+static func profile_read(loaded: SaveLoad, make: Callable = Callable()) -> SessionNotice:
 	var restored: bool = loaded.status == SaveLoad.Status.RESTORED_FROM_BACKUP
 	var bodies: Dictionary[String, String] = PROFILE_RESTORED if restored else PROFILE_LOST
 	var body: String = bodies[loaded.notice_key]
@@ -120,7 +132,8 @@ static func profile_read(loaded: SaveLoad) -> SessionNotice:
 		"session.profile_read.eyebrow",
 		"session.profile_read.restored" if restored else "session.profile_read.lost",
 		body,
-		"session.profile_read.ok"
+		"session.profile_read.ok",
+		make
 	)
 
 
@@ -146,8 +159,10 @@ static func display_check(seconds: int, keep: Callable, restore: Callable) -> Se
 
 
 ## A notice of the strings under the keys given, with one button that closes it.
-static func _with_ok(eyebrow: String, title: String, body: String, ok: String) -> SessionNotice:
-	var button: Button = ScreenKit.button(TranslationServer.translate(ok), CommonsTheme.PRIMARY)
+static func _with_ok(
+	eyebrow: String, title: String, body: String, ok: String, make: Callable = Callable()
+) -> SessionNotice:
+	var button: Button = _choice(make, ok, CommonsTheme.PRIMARY)
 	var notice: SessionNotice = SessionNotice.new(
 		TranslationServer.translate(eyebrow),
 		TranslationServer.translate(title),
@@ -158,37 +173,61 @@ static func _with_ok(eyebrow: String, title: String, body: String, ok: String) -
 	return notice
 
 
+## A choice of the string under a key: what make makes of it and its kind, or the kit's
+## button when no page makes its own.
+static func _choice(make: Callable, key: String, kind: String) -> Button:
+	var words: String = TranslationServer.translate(key)
+	return make.call(words, kind) if make.is_valid() else ScreenKit.button(words, kind)
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = DRAW_ORDER
-	var dim: ColorRect = ColorRect.new()
-	dim.color = BooksNotice.DIM
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	var paper: VBoxContainer = ScreenKit.card(Vector2(BooksNotice.WIDTH, 0))
+	var shade: ColorRect = ColorRect.new()
+	shade.color = dim
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	var paper: VBoxContainer = ScreenKit.card(Vector2(width, 0))
 	paper.add_theme_constant_override("separation", 14)
 	paper.add_child(ScreenKit.eyebrow(_eyebrow.to_upper()))
-	paper.add_child(ScreenKit.styled(_title, CommonsTheme.HEADLINE))
+	paper.add_child(ScreenKit.styled(_title, heading))
 	paper.add_child(ScreenKit.label(_body, BODY_SIZE, ScreenKit.INK))
 	if not _line.is_empty():
-		var line: Label = ScreenKit.label(_line, LINE_SIZE, ScreenKit.INK)
-		# A path has no spaces to break at.
-		line.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		var line: Label = ScreenKit.label(_line, BODY_SIZE, ScreenKit.INK)
+		# A folder's path is ledger matter, typed at the body's size. It breaks after a
+		# separator where it can, and anywhere only where a name is longer than the line.
+		line.add_theme_font_override("font", ScreenKit.TYPEWRITER)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		paper.add_child(line)
-	var controls: Array[Control] = []
-	controls.assign(_buttons)
-	paper.add_child(ScreenKit.row(controls))
 	SheetPad.column(paper)
 	_panel = ScreenKit.card_panel(paper)
-	center.add_child(_panel)
+	if hung.is_valid():
+		_hang_apart()
+	else:
+		var controls: Array[Control] = []
+		controls.assign(_buttons)
+		paper.add_child(ScreenKit.row(controls))
+		var center: CenterContainer = CenterContainer.new()
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(center)
+		center.add_child(_panel)
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	_buttons[0].grab_focus.call_deferred()
+
+
+## Leaves the sheet and the choices for the page under the notice to stand, and has it
+## stand them now and whenever their room changes.
+func _hang_apart() -> void:
+	add_child(_panel)
+	for choice: Button in _buttons:
+		add_child(choice)
+	var stand: Callable = func() -> void: hung.call(self)
+	resized.connect(stand)
+	_panel.minimum_size_changed.connect(stand)
+	stand.call()
 
 
 ## Takes the notice away, and leaves the focus to what is under it.

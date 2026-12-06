@@ -54,7 +54,7 @@ func test_continue_shows_only_for_a_run_that_loads() -> void:
 	assert_bool(_title_has_continue()).is_false()
 	_app.new_run(SEED, true)
 	assert_bool(_title_has_continue()).is_true()
-	_press(tr("title.continue"))
+	await _continue()
 	assert_bool(_app.controller.seats.has_village()).is_true()
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TABLE)
 	# A save and backup that are both damaged offer nothing to continue.
@@ -66,7 +66,7 @@ func test_continue_shows_only_for_a_run_that_loads() -> void:
 func test_continue_picks_up_a_demo_save_as_the_demo() -> void:
 	_app.new_run(SEED)
 	assert_bool(_title_has_continue()).is_true()
-	_press(tr("title.continue"))
+	await _continue()
 	assert_bool(_app.controller.has_run()).is_true()
 	assert_bool(_app.controller.seats.has_village()).is_false()
 
@@ -234,6 +234,14 @@ func test_the_summary_is_silent_inside_the_grace() -> void:
 	if summary == null:
 		return
 	assert_array(summary.seat_lines()).is_empty()
+
+
+## Presses Continue and waits for the title to be left down its road (ADR 0045).
+func _continue() -> void:
+	var title: Node = _app.switcher.current()
+	_press(tr("title.continue"))
+	var gone: Callable = func() -> bool: return _app.switcher.current() != title
+	await TestWait.until(self, gone, "the title to be left")
 
 
 func _press(text: String) -> void:

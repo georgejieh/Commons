@@ -98,7 +98,7 @@ Python scripts live next to this file. Run them with `py` through the Bash tool,
 
 ## Loudness ladder
 
-These are relative priorities, loudest first: hero (Bomb, Rocket, Quota met or failed), gameplay (card played, deal, score entries), UI (hover, click, menu), ambient loops (room tone, drones).
+These are relative priorities, loudest first: hero (Bomb, Rocket, Quota met or failed), gameplay (card played, deal, score entries), UI (hover, click, menu), ambient loops (drones, wind).
 
 LUFS meters use 400 ms and longer windows, so they mean little on a 15 ms click. Do not force short sounds to a LUFS number. Set their balance by peak level and by ear, with sounds repeating in context, and use runtime gain for the final mix. Keep file peaks at or below -1 dBFS, and put a limiter on Master because sounds add up. Overall loudness is measured on representative gameplay; see `audio-design`.
 

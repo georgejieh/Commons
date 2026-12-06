@@ -9,7 +9,7 @@ const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion", "table_p
 ## The fast pace, so the walk takes less time; every wait still follows it.
 const FAST: int = 2
 ## The first step off the table: the Quota's report.
-const LAST_TABLE_STEP: int = 16
+const LAST_TABLE_STEP: int = 17
 const WAIT_MSEC: int = 240000
 
 static var _save_path: String = TestFolder.of("test_tutorial_timing") + "run.json"

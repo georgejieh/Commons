@@ -90,3 +90,38 @@ Before this amendment a write deleted a main save file that was there but did no
 - **The player is told.** The title says the family's history could not be read, that the file was kept as it is, and that runs played now start a new history. The run's notice adds that nothing was deleted.
 
 The cost is one more file beside a save each time it is found damaged, replaced by the next of its kind. Nothing reads these files back. Putting one back by hand is the same act as for a newer version's file, and ADR 0022's rules for that are unchanged.
+
+## Amendment, 2026-12-03: threads do not start together on script no thread has run
+
+The nightly balance job of 2026-12-02 died 2.4 seconds after the balance command started, with signal 11 on a worker thread at `core/scoring/scorer.gd:55`, the line `if trail != null:`. The line under it in that log, `FATAL: Index p_index = 1 is out of bounds (size() = 0)`, is not the fault. It is the engine's crash handler, which asks `addr2line` for the native frames and indexes the answer without counting its lines; it got none back, as it does where `addr2line` is not installed, and trapped. The script frames it printed are the crashed thread's.
+
+**An engine fault fits it.** Godot 4.7.2 compiles a binary operator to `OPCODE_OPERATOR` when either operand is not a built-in type it knows at compile time, which takes in every `== null` and `!= null` on an object. That instruction keeps what it resolved to (the operand types, the result type and the function to call) inside the function's bytecode, which every thread shares, and fills it in the first time the instruction runs. The thread that fills it holds a lock and writes the operand types before the function; a thread that reads it holds no lock, so it can find the types set and call a function that is not written yet (`modules/gdscript/gdscript_vm.cpp`). This is [godotengine/godot#124010](https://github.com/godotengine/godot/issues/124010), open and confirmed. A fix is proposed in pull request 124887, unmerged and in no release.
+
+An operator is at risk until it is filled in, so the first time it runs after its script is compiled, and only when a second thread reaches it in the moment the first takes to fill it. Threads started together on script that has never run are the likeliest to.
+
+**What was measured**, on GitHub's four-processor runners with the CI image and `addr2line` added, each start a fresh process. A start counts as crashed when it exits with anything but 0 or the time limit's 124; most harness and many search starts were ended by the time limit, which is not a crash and not a finished run either.
+
+| Started | Crashed before the change | Crashed after |
+| --- | --- | --- |
+| Four threads through a newly compiled function of 400 `!= null` lines, compiled again up to 200 times a process | 134 of 150 | |
+| The same, the function run once on one thread first | 0 of 150 | |
+| The same, comparing two ints, which the compiler types | 0 of 150 | |
+| The balance harness, `--jobs 4`, 15 seconds | 0 of 400 | 0 of 400 |
+| The balance harness, `--jobs 32`, 15 seconds | 1 of 400 | 0 of 400 |
+| The balance harness, `--jobs 32`, 7 seconds | 7 of 3,600 | 0 of 3,600 |
+| An Expert search at its real deadline (`tools/expert_deadline.gd --deals 1`) | 0 of 1,000 | 0 of 1,000 |
+| The same, four processes at once | 0 of 2,400 | 0 of 2,400 |
+
+The crashes whose logs were kept, the first twelve of the 134 and all eight of the harness's, were each signal 11 with no native frame above the signal's own, which fits a call through an empty pointer. The twelve were each at a `!= null` line. Of the harness's eight, seven were at the test of a `match` branch against a named constant, which compiles to the same instruction (in `core/run/run_lineage.gd`, `core/bots/hand_decomposer.gd`, `game/run/run_starter.gd` three times and `game/file/second_book.gd` twice), and one at a `!= null` in `game/run/run_starter.gd`. Five of the eight are in the code that starts a run (`run_starter.gd` and `run_lineage.gd`), which every thread of the harness reached at once.
+
+So the engine's fault is shown, and running the function once on one thread first took its crashes from 134 of 150 to none. The harness is shown to meet the fault on the game's own script: at 32 jobs, 8 of 4,000 starts crashed before the change, each at such an operator, and none of 4,000 after. Eight against none would come of chance about once in 250 tries if the change did nothing; it shows the harness crashes less, not that it cannot. That the nightly's crash was this fault is read from where it died and how; it was not reproduced at the nightly's own settings, where the harness at four jobs did not crash in 400 starts before the change.
+
+**The rule: before threads share script, one thread runs it.**
+
+- **The search.** `ExpertRunner` runs the first sample of a process alone, on the thread that built the job, and spreads the rest once it has; a lock keeps two searches from each running one at once. If the deadline skips that sample or cuts it short, the next search runs its first alone too, until one has run to its end. From then on every search spreads all its samples as before. The cost is one sample's time, as a rule once a launch.
+- **The tools.** `WorkerPool` plays its first task alone on the calling thread, then starts its threads. A tool gives it a function that takes one task and plays it, not a loop. The balance harness and the soak are the two tools that use it.
+- **New code** that hands one piece of script to several threads at once does the same.
+
+**What is left.** The first sample or the first run fills in the operators it runs, and no others. One they missed is filled the first time some thread gets to it, and two threads can still get to it in the same moment; they are no longer started in step, so it takes chance and not design. How much of a search or a run the first one covers was not measured. Short of the engine's fix, closing this would take script with no such operator anywhere a thread runs, or never two threads in script at once. When a Godot release carries the fix, both steps can go.
+
+**The game as shipped was exposed in kind.** The first Expert search of a launch asked for every processor thread but one and sent them through script no thread had run. It was never seen to crash: none of 3,400 fresh starts of that search on four processors crashed before the change. Those starts went through `ExpertRunner.decide`, which waits, and the game uses `start`, which is polled; both spread the samples the same way. Machines with more processors send more threads and were not measured.

@@ -3,7 +3,9 @@ extends GdUnitTestSuite
 ## controller and the director, every step takes exactly its one action and refuses a
 ## wrong one, no scripted villager move is refused, the player goes out first as a
 ## peasant and then as landlord, Famine and Denunciation each change once, and both
-## purchases happen. A tutorial run writes no save and no profile.
+## purchases happen. In round 2 the player calls the open seat, Wang grabs it and the
+## player grabs it back, which adds the grab's Resentment. A tutorial run writes no save
+## and no profile.
 
 static var _save_path: String = TestFolder.of("test_tutorial_run") + "run.json"
 
@@ -11,6 +13,8 @@ var _controller: RunController
 var _director: TutorialDirector
 ## The screen the test stands on, as the app would show it.
 var _screen: String = ScreenId.TABLE
+## Who held the landlord seat at each bid step's prompt.
+var _holders: Array[int] = []
 
 
 func before_test() -> void:
@@ -135,6 +139,8 @@ func _play_through() -> Array[RunEvent]:
 			assert_bool(_director.attempt(step.via)).is_true()
 			_screen = ScreenId.BLACK_MARKET
 			_report()
+		if step.action == TutorialStep.Action.BID_CALL:
+			_holders.append(_controller.table.bid_holder())
 		assert_bool(_director.attempt(_action_name(step), _detail(step))).is_true()
 		_act(step)
 		_director.note(step.until)
@@ -146,14 +152,17 @@ func _play_through() -> Array[RunEvent]:
 func test_the_arrival_plays_through_with_its_authored_inputs() -> void:
 	var events: Array[RunEvent] = _play_through()
 	assert_int(_director.phase()).is_equal(TutorialDirector.Phase.DONE)
-	assert_int(_director.index()).is_equal(20)
+	assert_int(_director.index()).is_equal(21)
 	assert_int(_loop().refused_bot_actions).is_equal(0)
 	assert_int(_loop().tutorial.faults).is_equal(0)
 	var landlords: Array[int] = []
 	var first_out: Array[int] = []
 	var meters: Dictionary[String, int] = {}
+	var bids: Array[Array] = []
 	for event: RunEvent in events:
-		if event.type == RunEvent.Type.LANDLORD_CHOSEN:
+		if event.type == RunEvent.Type.BID:
+			bids.append([event.seat, event.value])
+		elif event.type == RunEvent.Type.LANDLORD_CHOSEN:
 			landlords.append(event.seat)
 		elif event.type == RunEvent.Type.METER_CHANGED:
 			meters[event.text] = int(meters.get(event.text, 0)) + 1
@@ -161,6 +170,11 @@ func test_the_arrival_plays_through_with_its_authored_inputs() -> void:
 			if event.round_event.type == RoundEvent.Type.ROUND_ENDED:
 				first_out.append(event.round_event.seat)
 	assert_array(landlords).is_equal([2, 0])
+	# From the player's first bid, round 1's pass on Zhao's call; then round 2: Zhao
+	# passes, the player calls, Wang grabs and the player grabs it back.
+	assert_array(bids).is_equal([[0, 0], [2, 0], [0, 1], [1, 1], [0, 1]])
+	# The call was of an open seat; the grab step's was of the seat Wang held.
+	assert_array(_holders).is_equal([Seats.NONE, 1])
 	assert_array(first_out).is_equal([0, 0])
 	assert_dict(meters).is_equal({"famine": 1, "denunciation": 1})
 	var state: RunState = _controller.state_copy()
@@ -168,8 +182,26 @@ func test_the_arrival_plays_through_with_its_authored_inputs() -> void:
 	assert_int(state.inventory.plot.size()).is_equal(1)
 	assert_int(state.inventory.plot[0].base_rank()).is_equal(Ranks.TEN)
 	assert_int(state.inventory.plot[0].suit()).is_equal(1)
+	var grab: int = RunDefaults.RESENTMENT.grab
+	assert_int(state.resentment).is_equal(grab + RunDefaults.RESENTMENT.private_purchase)
 	assert_bool(FileAccess.file_exists(Saves.run_service().path())).is_false()
 	assert_bool(ProfileSeen.exists(Saves.profile_service())).is_false()
+
+
+## The grab back is the only Resentment before the black market, and it is not enough to
+## turn into Denunciation at the Quota's end, so the one Denunciation is the plot card's.
+func test_the_grab_back_adds_its_resentment_and_no_denunciation() -> void:
+	var events: Array[RunEvent] = _play_through()
+	var causes: Array[Array] = []
+	for event: RunEvent in events:
+		if event.type == RunEvent.Type.RESENTMENT:
+			causes.append([event.text, event.value])
+	var grab: int = RunDefaults.RESENTMENT.grab
+	var purchase: int = RunDefaults.RESENTMENT.private_purchase
+	assert_array(causes).is_equal(
+		[[Resentment.GRAB, grab], [Resentment.PRIVATE_PURCHASE, purchase]]
+	)
+	assert_int(Resentment.denunciation(grab, RunDefaults.RESENTMENT)).is_equal(0)
 
 
 func test_the_audit_shows_the_authored_faces() -> void:

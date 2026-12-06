@@ -3,7 +3,9 @@ extends Control
 ## The player's hand as a fan along the bottom of the table. Positions sit on an arc,
 ## computed in O(n). Click toggles a card; press and drag across cards selects or
 ## clears them all the way the first card went. Keyboard and gamepad move a cursor
-## along the fan and toggle the card under it. Selection lives in the HandModel.
+## along the fan and toggle the card under it; the cursor's card rises a little and glows
+## while keys or a pad are in use, and nothing marks it while the mouse is. Selection lives
+## in the HandModel.
 
 ## How the hand is ordered: by rank, by suit, or in groups of the same rank.
 enum Sort { RANK, SUIT, GROUPS }
@@ -44,6 +46,8 @@ var _dragging: bool = false
 var _drag_selects: bool = true
 ## The card the keyboard or gamepad points at, or -1 before either is used.
 var _cursor: int = -1
+## Whether keys or a pad are in use, so the cursor shows (InputDevice).
+var _keys: bool = false
 ## Where each rank counts, read when the cards are laid out and kept for the sort.
 var _rank_map: PackedByteArray = PackedByteArray()
 
@@ -231,9 +235,11 @@ func _mark() -> void:
 	for index: int in _views.size():
 		var view: CardView = _views[index]
 		var selected: bool = _model.is_selected(view.card_id)
-		view.set_marked(selected, hinted.has(view.card_id), index == _cursor, armed)
+		var cursor: bool = _keys and index == _cursor
+		view.set_marked(selected, hinted.has(view.card_id), cursor, armed)
 		var slot: Vector3 = fan_slot(index, _views.size(), size.x)
-		var to: Vector2 = Vector2(view.position.x, slot.y - (lift if selected else 0.0))
+		var rise: float = (lift if selected else 0.0) + (CardView.CURSOR_LIFT if cursor else 0.0)
+		var to: Vector2 = Vector2(view.position.x, slot.y - rise)
 		if motion == null:
 			view.position = to
 		else:
@@ -283,6 +289,10 @@ func _on_hovered(card_id: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var keys: bool = InputDevice.keys_after(event, _keys)
+	if keys != _keys:
+		_keys = keys
+		_mark()
 	var button: InputEventMouseButton = event as InputEventMouseButton
 	if button != null and not button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
 		_dragging = false

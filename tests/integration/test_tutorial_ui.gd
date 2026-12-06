@@ -1,3 +1,6 @@
+# gdlint: disable=max-file-lines
+# One walk of the arrival checks every step's slip, its light and its held line: a second
+# suite would have to play the whole arrival again to reach the store.
 extends GdUnitTestSuite
 ## The arrival through the app (ADR 0026): offered only with no profile save,
 ## after the content note; finished with the keyboard alone, its slip beside every step's
@@ -5,7 +8,8 @@ extends GdUnitTestSuite
 ## 1280x800; finishing writes the profile's first save once, with the arrival seen, then
 ## run setup; skipping writes the same and goes to the title; quitting part-way writes
 ## nothing; a replay ends at the title and leaves the profile and a real run save as they
-## were; a refused action pulses the slip. The slip keeps
+## were; a refused action pulses the slip; a follow-up stays until the player takes "Got it",
+## never on a timer. The slip keeps
 ## clear of the brigade notice, and the store's detail slip stays closed while the
 ## arrival runs.
 
@@ -250,6 +254,44 @@ func _answer(step: TutorialStep) -> void:
 				await TestInput.tap_key(self, KEY_ENTER)
 
 
+## Wang's line after an action stays until the player takes "Got it", by a click or Enter;
+## the owner lost the Black Market's line on Resentment to a timer before reading it.
+func test_a_follow_up_stays_until_it_is_taken() -> void:
+	await _launch()
+	_app.arrival.start()
+	await _until_prompt()
+	var director: TutorialDirector = _app.arrival.director
+	var step: TutorialStep = director.step()
+	assert_str(step.then_key).is_not_empty()
+	await _answer(step)
+	var deadline: int = Time.get_ticks_msec() + WAIT_MSEC
+	while not director.is_held() and Time.get_ticks_msec() < deadline:
+		var table: TableScreen = _app.switcher.current() as TableScreen
+		if table != null:
+			table.skip_events()
+		await await_idle_frame()
+	var slip: TutorialSlip = _app.arrival.layer.slip()
+	assert_str(slip.line()).is_equal(tr(step.then_key))
+	# Timed: the line must still be there longer after it than any beat it was ever held for.
+	await get_tree().create_timer(3.0).timeout
+	assert_bool(director.is_held()).is_true()
+	assert_str(slip.line()).is_equal(tr(step.then_key))
+	var go_on: Button = slip.get("go_on")
+	assert_object(go_on).is_not_null()
+	assert_bool(go_on.is_visible_in_tree()).is_true()
+	# While Skip's question is up, Enter answers the question and the line holds.
+	var confirm: SkipConfirm = _app.arrival.layer.confirm()
+	confirm.ask()
+	await await_idle_frame()
+	await TestInput.tap_key(self, KEY_ENTER)
+	assert_bool(confirm.is_asking()).is_false()
+	assert_bool(director.is_held()).is_true()
+	# Enter takes it from the keyboard, as A does from a pad.
+	await TestInput.tap_key(self, KEY_ENTER)
+	assert_bool(director.is_held()).is_false()
+	assert_bool(go_on.visible).is_false()
+
+
 ## Waits until the step is done: the director moved past it, or the arrival ended.
 func _until_moved(step: TutorialStep) -> void:
 	var deadline: int = Time.get_ticks_msec() + WAIT_MSEC
@@ -276,6 +318,8 @@ func _until_prompt() -> void:
 		if director == null or director.phase() == TutorialDirector.Phase.PROMPT:
 			break
 		if director.is_held():
+			await await_idle_frame()
+			_check_held("follow-up %s" % director.line_key())
 			director.release()
 		var table: TableScreen = _app.switcher.current() as TableScreen
 		if table != null:
@@ -283,6 +327,27 @@ func _until_prompt() -> void:
 		await await_idle_frame()
 	await await_idle_frame()
 	await await_idle_frame()
+
+
+## A follow-up held between steps lights nothing, so it stands by what the next prompt
+## will light, clear of it, and always on the screen: in the store the owner's build left
+## it where the page before had put it, grown past the screen's foot with "Got it".
+func _check_held(where: String) -> void:
+	var layer: TutorialLayer = _app.arrival.layer
+	var slip: TutorialSlip = layer.slip()
+	if not slip.is_visible_in_tree():
+		return
+	var rect: Rect2 = slip.get_global_rect()
+	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
+	assert_bool(screen.encloses(rect)).override_failure_message(where).is_true()
+	var guide: Node = _app.switcher.current()
+	var key: String = _app.arrival.director.coming()
+	if key.is_empty() or not guide.has_method("tutorial_target"):
+		return
+	var next: Control = guide.call("tutorial_target", key)
+	if next != null and next.is_visible_in_tree():
+		var over: bool = rect.intersects(next.get_global_rect())
+		assert_bool(over).override_failure_message(where + " next target").is_false()
 
 
 ## The slip shows Wang's line clear of the lit target and of the hand, on screen, in dark
@@ -331,6 +396,19 @@ func _check_slip(where: String) -> void:
 	if store != null:
 		# Wang's slip is the only explanation on screen while the arrival runs.
 		assert_bool(store.slip.visible).override_failure_message(where + " detail").is_false()
+		# A thing standing in the room glows in its own shape, wider and with no hand on
+		# it, and no frame is drawn round it (the owner's playtest of 2026-11-29). A card or
+		# a tag lies on cream paper, where that gold does not show: it keeps the frame.
+		var lit: Control = store.tutorial_target(_app.arrival.director.highlight())
+		if lit != null:
+			var prop: bool = lit is PropButton or lit is RoomDoor
+			var glows: Array[Node] = lit.find_children("*", "RoomGlow", true, false)
+			assert_array(glows).override_failure_message(where + " glow").is_not_empty()
+			for glow: Node in glows:
+				var called: bool = (glow as RoomGlow).is_called()
+				assert_bool(called).override_failure_message(where + " called").is_equal(prop)
+			var framed: bool = layer.glow().framed
+			assert_bool(framed).override_failure_message(where + " frame").is_equal(not prop)
 
 
 ## The table names the brigade notice among what the slip must keep clear of.

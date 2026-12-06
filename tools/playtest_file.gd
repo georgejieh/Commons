@@ -118,18 +118,25 @@ func meta(profile: SaveService) -> void:
 	await _frames(20)
 
 
-## The stamp is on the title, clear of every button and of the title itself.
+## The file's card is on the title, clear of the title itself and of every button but the
+## first board, which holds its foot and is drawn over it.
 func _check_stamp(title: Node) -> void:
 	var stamp: Control = title.call("stamp")
 	if stamp == null:
 		_fail("NO STAMP ON THE TITLE")
 		return
-	var area: Rect2 = stamp.get_global_rect()
+	var corners: PackedVector2Array = stamp.call("corners_on_screen")
+	var area: Rect2 = Rect2(corners[0], Vector2.ZERO)
+	for corner: Vector2 in corners:
+		area = area.expand(corner)
+	var boards: Array = title.call("boards")
 	for found: Node in title.find_children("*", "Control", true, false):
 		var control: Control = found as Control
 		if control == stamp or not control.is_visible_in_tree():
 			continue
-		if control is Button or control is TitleWord:
+		if control == boards[0]:
+			_expect(stamp.get_index() < control.get_index(), "STAMP OVER THE BOARD THAT HOLDS IT")
+		elif control is Button or control is TitleWord:
 			_expect(
 				not area.intersects(control.get_global_rect()), "STAMP COVERS %s" % control.name
 			)

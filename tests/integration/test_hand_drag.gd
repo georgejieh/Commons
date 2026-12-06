@@ -1,6 +1,8 @@
 extends GdUnitTestSuite
 ## Hand interaction through real mouse input: press, drag across cards and
 ## release select or clear them, and the Play button and reading follow the selection.
+## Nothing marks a card while the mouse is in use; the keys' cursor lifts its card a little
+## and glows, and draws no bar.
 
 const SEED: int = 4301
 ## Inside a card's uncovered left strip, clear of the next card in the fan.
@@ -63,6 +65,43 @@ func test_one_clicked_card_reads_as_a_single() -> void:
 	await _drag([views[0]])
 	assert_array(_app.hand.selected_ids()).contains_exactly([views[0].card_id])
 	_assert_actions_follow_the_model()
+
+
+## The tutorial points the cursor at a card, as it did when the owner saw a pale bar under
+## two cards while playing with the mouse: with the mouse in use nothing shows, and with
+## keys the cursor's card alone rises and glows.
+func test_the_cursor_shows_only_for_keys_and_is_no_bar() -> void:
+	_table.skip_events()
+	await await_idle_frame()
+	var hand_view: HandView = _table.hand_view
+	var views: Array[CardView] = hand_view.views().duplicate()
+	_move(views[0])
+	hand_view.point_cursor(views[2].card_id)
+	await await_idle_frame()
+	assert_int(hand_view.cursor_card()).is_equal(views[2].card_id)
+	for view: CardView in views:
+		assert_bool(view.has_cursor()).override_failure_message(str(view.card_id)).is_false()
+		assert_array(view.find_children("*", "ColorRect", false, false)).is_empty()
+	var resting: float = views[2].position.y
+	var key: InputEventKey = InputEventKey.new()
+	key.keycode = KEY_SHIFT
+	key.pressed = true
+	Input.parse_input_event(key)
+	var up: InputEventKey = key.duplicate()
+	up.pressed = false
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	await await_idle_frame()
+	assert_int(hand_view.cursor_card()).is_equal(views[2].card_id)
+	for view: CardView in views:
+		var said: String = "card %d, cursor on %d" % [view.card_id, hand_view.cursor_card()]
+		assert_bool(view.has_cursor()).override_failure_message(said).is_equal(view == views[2])
+	var settled: Callable = func() -> bool:
+		return is_equal_approx(views[2].position.y, resting - CardView.CURSOR_LIFT)
+	await TestWait.until(self, settled, "the cursor's card to rise")
+	_move(views[0])
+	await await_idle_frame()
+	assert_bool(views[2].has_cursor()).is_false()
 
 
 func _assert_actions_follow_the_model() -> void:

@@ -3,8 +3,11 @@ extends SceneTree
 ## the clean board at every stage, then the four slow horrors with both meters high at
 ## stages 0, 4 and 9: the eyes on the seats' card backs turned toward a pointer at the
 ## hand, the trembling hand twice a moment apart, the roster's names, and both villagers
-## speaking; and the turn's frame on a seat. One screenshot per state, for checking by
-## eye. Needs a real window for its pictures; with --headless it names each frame:
+## speaking; and the turn's glow behind a seat. One screenshot per state, for checking by
+## eye. The stage only ever rises through the frames, as it does for a player: the roster
+## stays up once its horror has begun, so a frame taken after a later stage would show a
+## sheet no player at that stage has. Needs a real window for its pictures; with
+## --headless it names each frame:
 ##   godot --path . --script res://tools/board_states.gd -- --out reports/board_states
 ## Development only; tools/ never ships.
 
@@ -50,36 +53,41 @@ func _run() -> void:
 		dread.call("force", int(inputs.x), int(inputs.y), inputs.z > 0.0, 0)
 		await _settle()
 		await _shot(state)
-	dread.call("force", 10, 10, false, LAST_STAGE)
+	dread.call("force", 0, 0, false, 0)
 	await _settle()
-	await _shot("corruption_stage_%d" % LAST_STAGE)
-	# The clean board at every corruption stage, to check the stage art by eye.
-	for stage: int in LAST_STAGE + 1:
-		dread.call("force", 0, 0, false, stage)
-		await _settle()
-		await _shot("clean_stage_%d" % stage)
-	await _effect_frames(table, dread)
-	quit(0 if _saved else 1)
-
-
-## The slow horrors at three stages, then the turn's frame on the right seat.
-func _effect_frames(table: Node, dread: Node) -> void:
+	await _shot("clean_stage_0")
 	var speech: Object = WalkBase.member(table, "speech")
 	speech.set("hurrying", true)
 	Input.warp_mouse(POINTER_AT)
-	for stage: int in EFFECT_STAGES:
-		dread.call("force", 100, 100, false, stage)
-		speech.call("say", 1, "pass")
-		speech.call("say", 2, "cards_left", {"count": 3})
-		await _settle()
-		await _shot("horrors_stage_%d" % stage)
-		await create_timer(TREMBLE_GAP).timeout
-		await _shot("horrors_stage_%d_later" % stage)
+	await _horrors(dread, speech, 0)
 	dread.call("force", 10, 10, false, 0)
 	var turn: Object = WalkBase.member(table, "turn")
 	turn.call("mark", 1)
 	await _settle()
 	await _shot("turn_mark")
+	turn.call("mark", Seats.NONE)
+	# The clean board at every later corruption stage, to check the stage art by eye.
+	for stage: int in range(1, LAST_STAGE + 1):
+		dread.call("force", 0, 0, false, stage)
+		await _settle()
+		await _shot("clean_stage_%d" % stage)
+		if EFFECT_STAGES.has(stage):
+			await _horrors(dread, speech, stage)
+	dread.call("force", 10, 10, false, LAST_STAGE)
+	await _settle()
+	await _shot("corruption_stage_%d" % LAST_STAGE)
+	quit(0 if _saved else 1)
+
+
+## The slow horrors at stage with both meters high, twice a moment apart.
+func _horrors(dread: Node, speech: Object, stage: int) -> void:
+	dread.call("force", 100, 100, false, stage)
+	speech.call("say", 1, "pass")
+	speech.call("say", 2, "cards_left", {"count": 3})
+	await _settle()
+	await _shot("horrors_stage_%d" % stage)
+	await create_timer(TREMBLE_GAP).timeout
+	await _shot("horrors_stage_%d_later" % stage)
 
 
 func _settle() -> void:

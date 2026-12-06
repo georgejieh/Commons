@@ -30,7 +30,7 @@
 		}
 	],
 	"sounds": {
-		"made": 444,
+		"made": 442,
 		"credited": [
 			{
 				"source": "Kenney",
@@ -64,15 +64,15 @@
 	"pictures": [
 		{
 			"model": "GPT Image via Codex image_gen",
-			"count": 214
-		},
-		{
-			"model": "tools/cut_store_parts.py",
-			"count": 10
+			"count": 241
 		},
 		{
 			"model": "tools/pack_atlas.py",
-			"count": 2
+			"count": 4
+		},
+		{
+			"model": "tools/cut_store_parts.py",
+			"count": 3
 		}
 	]
 }

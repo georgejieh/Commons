@@ -58,6 +58,10 @@ var _flash_until: Dictionary[String, int] = {}
 var _notice_words: Label = Label.new()
 var _bars: Control = Control.new()
 var _roster: WallRoster = WallRoster.new()
+## True once the roster's horror has begun on this table; it stays up from then.
+var _roster_begun: bool = false
+## Whether the roster fits where the right column last hung it.
+var _roster_fits: bool = false
 ## True while the notice is taken down for the Campaign tray (ADR 0034, rule 8).
 var _notice_down: bool = false
 var _notice_fade: Tween = null
@@ -149,12 +153,30 @@ func is_notice_down() -> bool:
 
 
 ## Hangs the roster with its foot at foot when it fits below top, or takes it down: it is
-## the first thing the right column gives up.
+## the first thing the right column gives up. It is up only once its horror has begun.
 func hang_roster(top: float, foot: float) -> void:
 	var extent: Vector2 = _roster.get_combined_minimum_size()
 	_roster.size = extent
 	_roster.position = Vector2(ROSTER_X, foot - extent.y)
-	_roster.visible = foot - extent.y >= top
+	_roster_fits = foot - extent.y >= top
+	_roster.visible = _roster_fits and _roster_begun
+
+
+## The roster's horror has begun: the first name is leaving, plainly. It goes up where the
+## column has room and stays for the run, fading in by the motion kit unless quiet (a table
+## opened on a run already past this) or under reduced motion, when it is simply there.
+func begin_roster(quiet: bool) -> void:
+	if _roster_begun:
+		return
+	_roster_begun = true
+	_roster.visible = _roster_fits
+	if not quiet and _roster.visible:
+		UiMotion.enter_at(_roster, 0.0, true)
+
+
+## True once the roster's horror has begun on this table.
+func roster_begun() -> bool:
+	return _roster_begun
 
 
 ## The brigade's roster under the right seat, whose names fade as the roster effect grows.

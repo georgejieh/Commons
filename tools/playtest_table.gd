@@ -10,8 +10,12 @@ const BOWL_STAGES: Array[int] = [0, 3, 6, 9]
 ## What awaiting() says while the bid is the player's.
 const AWAIT_BID: int = 1
 
+const Title := preload("res://tools/playtest_title.gd")
+
 ## True once the hint's tick has been photographed on a hand with a play to make.
 var hint_shot: bool = false
+
+var _title: Title = Title.new()
 
 
 ## Presses every table control once and photographs the result.
@@ -103,6 +107,7 @@ func leave_and_continue(table: Node) -> void:
 	await _press_text_in(member(table, "pause"), tr("pause.to_title"))
 	await _frames(30)
 	await _shot("resume_title")
+	await _title.states()
 	await _click_button_with_text(tr("title.continue"))
 	await _frames(40)
 	await _shot("resume_table")

@@ -57,8 +57,25 @@ const DOOR_HALF: String = "door_half"
 const DOOR_WIDE: String = "door_wide"
 ## The door, closed.
 const DOOR_CLOSED: String = "door_closed"
-## What a part's ring is named after it, the white outline inked gold for the focus.
-const EDGE: String = "_edge"
+## The arrow boards of the title's signpost, five planks sawn by hand.
+const PLANKS: PackedStringArray = ["plank_1", "plank_2", "plank_3", "plank_4", "plank_5"]
+
+## The title's cream cloth with the sun's light through it: its lit state, cut to lie
+## over the cloth in the painting.
+const CLOTH_GLOW: String = "cloth_glow"
+## "New Run" lettered on the title's cloth by brush: ink alone, laid over the cloth in
+## any of its states.
+const CLOTH_WORDS: String = "cloth_words"
+## The same lettering with the lit cloth's weave drawn through its ink.
+const CLOTH_WORDS_LIT: String = "cloth_words_lit"
+## The game's name brushed on the title's banner in gold: paint alone, laid over the
+## banner in the painting.
+const NAME: String = "name"
+## The street sticker stuck over the title's sun in the demo: a blank teal field in a
+## die-cut border, scuffed, then stained, then torn, for the demo's words to be set on.
+const STICKER: String = "sticker"
+## The household's file card, chopped in red, for the title's signpost.
+const FILE_CARD: String = "file_card"
 
 ## Every part by its name.
 @export var parts: Dictionary[String, RoomPart] = {}

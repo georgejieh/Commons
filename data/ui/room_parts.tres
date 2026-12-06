@@ -7,11 +7,6 @@
 script = ExtResource("2")
 path = "res://data/ui/atlas/store/ui_store_bell.tres"
 
-[sub_resource type="Resource" id="bell_edge"]
-script = ExtResource("2")
-path = "res://data/ui/atlas/store/ui_store_bell_edge.tres"
-bleed = Vector4(5, 5, 5, 5)
-
 [sub_resource type="Resource" id="bell_pressed"]
 script = ExtResource("2")
 path = "res://data/ui/atlas/store/ui_store_bell_pressed.tres"
@@ -35,11 +30,6 @@ path = "res://data/ui/atlas/store/ui_store_box.tres"
 script = ExtResource("2")
 path = "res://data/ui/atlas/store/ui_store_box_open.tres"
 
-[sub_resource type="Resource" id="box_open_edge"]
-script = ExtResource("2")
-path = "res://data/ui/atlas/store/ui_store_box_open_edge.tres"
-bleed = Vector4(5, 5, 5, 5)
-
 [sub_resource type="Resource" id="clip"]
 script = ExtResource("2")
 path = "res://data/ui/atlas/store/ui_store_clip.tres"
@@ -62,11 +52,6 @@ path = "res://data/ui/atlas/store/ui_store_curtain.tres"
 [sub_resource type="Resource" id="curtain_open"]
 script = ExtResource("2")
 path = "res://data/ui/atlas/store/ui_store_curtain_open.tres"
-
-[sub_resource type="Resource" id="curtain_open_edge"]
-script = ExtResource("2")
-path = "res://data/ui/atlas/store/ui_store_curtain_open_edge.tres"
-bleed = Vector4(5, 5, 5, 5)
 
 [sub_resource type="Resource" id="door_closed"]
 script = ExtResource("2")
@@ -114,25 +99,74 @@ path = "res://data/ui/atlas/store/ui_store_pad.tres"
 script = ExtResource("2")
 path = "res://data/ui/atlas/store/ui_store_pad_lifted.tres"
 
-[sub_resource type="Resource" id="pad_lifted_edge"]
-script = ExtResource("2")
-path = "res://data/ui/atlas/store/ui_store_pad_lifted_edge.tres"
-bleed = Vector4(5, 5, 5, 5)
-
 [sub_resource type="Resource" id="pin"]
 script = ExtResource("2")
 path = "res://data/ui/atlas/store/ui_store_pin.tres"
+
+[sub_resource type="Resource" id="cloth_glow"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_cloth_glow.tres"
+bleed = Vector4(0, 0, 0, 0)
+
+[sub_resource type="Resource" id="cloth_words"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_cloth_words.tres"
+bleed = Vector4(0, 0, 0, 0)
+
+[sub_resource type="Resource" id="cloth_words_lit"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_cloth_words_lit.tres"
+bleed = Vector4(0, 0, 0, 0)
+
+[sub_resource type="Resource" id="name"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_name.tres"
+bleed = Vector4(0, 0, 0, 0)
+
+[sub_resource type="Resource" id="sticker"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_sticker.tres"
+bleed = Vector4(0, 0, 0, 0)
+
+[sub_resource type="Resource" id="file_card"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_file_card.tres"
+
+[sub_resource type="Resource" id="plank_1"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_plank_1.tres"
+slice = Vector4(120, 0, 72, 0)
+by_height = true
+
+[sub_resource type="Resource" id="plank_2"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_plank_2.tres"
+slice = Vector4(120, 0, 72, 0)
+by_height = true
+
+[sub_resource type="Resource" id="plank_3"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_plank_3.tres"
+slice = Vector4(120, 0, 72, 0)
+by_height = true
+
+[sub_resource type="Resource" id="plank_4"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_plank_4.tres"
+slice = Vector4(120, 0, 72, 0)
+by_height = true
+
+[sub_resource type="Resource" id="plank_5"]
+script = ExtResource("2")
+path = "res://data/ui/atlas/title/ui_title_plank_5.tres"
+slice = Vector4(120, 0, 72, 0)
+by_height = true
 
 [sub_resource type="Resource" id="rack"]
 script = ExtResource("2")
 path = "res://data/ui/atlas/store/ui_store_rack.tres"
 slice = Vector4(40, 0, 40, 0)
 by_height = true
-
-[sub_resource type="Resource" id="rack_edge"]
-script = ExtResource("2")
-path = "res://data/ui/atlas/store/ui_store_rack_edge.tres"
-bleed = Vector4(5, 5, 5, 5)
 
 [sub_resource type="Resource" id="rail"]
 script = ExtResource("2")
@@ -173,35 +207,41 @@ outline = PackedVector2Array(0, 0.28, 0.12, 0, 1, 0, 1, 1, 0.12, 1, 0, 0.72, 0, 
 script = ExtResource("1")
 parts = Dictionary[String, ExtResource("2")]({
 "bell": SubResource("bell"),
-"bell_edge": SubResource("bell_edge"),
 "bell_pressed": SubResource("bell_pressed"),
 "board": SubResource("board"),
 "booklet": SubResource("booklet"),
 "box": SubResource("box"),
 "box_open": SubResource("box_open"),
-"box_open_edge": SubResource("box_open_edge"),
 "clip": SubResource("clip"),
 "clipboard": SubResource("clipboard"),
+"cloth_glow": SubResource("cloth_glow"),
+"cloth_words": SubResource("cloth_words"),
+"cloth_words_lit": SubResource("cloth_words_lit"),
 "cubby": SubResource("cubby"),
 "curtain": SubResource("curtain"),
 "curtain_open": SubResource("curtain_open"),
-"curtain_open_edge": SubResource("curtain_open_edge"),
 "door_closed": SubResource("door_closed"),
 "door_half": SubResource("door_half"),
 "door_wide": SubResource("door_wide"),
 "easel": SubResource("easel"),
+"file_card": SubResource("file_card"),
 "frame": SubResource("frame"),
 "label": SubResource("label"),
 "label_spent": SubResource("label_spent"),
+"name": SubResource("name"),
 "pad": SubResource("pad"),
 "pad_lifted": SubResource("pad_lifted"),
-"pad_lifted_edge": SubResource("pad_lifted_edge"),
 "pin": SubResource("pin"),
+"plank_1": SubResource("plank_1"),
+"plank_2": SubResource("plank_2"),
+"plank_3": SubResource("plank_3"),
+"plank_4": SubResource("plank_4"),
+"plank_5": SubResource("plank_5"),
 "rack": SubResource("rack"),
-"rack_edge": SubResource("rack_edge"),
 "rail": SubResource("rail"),
 "sign": SubResource("sign"),
 "stand": SubResource("stand"),
+"sticker": SubResource("sticker"),
 "tag": SubResource("tag"),
 "tag_spent": SubResource("tag_spent")
 })

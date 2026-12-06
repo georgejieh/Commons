@@ -1,8 +1,10 @@
-"""Cuts the state store's room and its parts out of the painted concept sheets (ADR 0044).
+"""Cuts a painted page and its parts out of the painted concept sheets (ADR 0044).
 
 The parts are painted on sheets of one flat key colour, each sheet twice: as it looks at
-corruption stage 0, and decayed. `tools/store_parts.json` says where each part lies, how
-large the game draws it and what is done to it, and which painting becomes which backdrop.
+corruption stage 0, and decayed. A data file says where each part lies, how large the game
+draws it and what is done to it, which painting becomes which backdrop, and what the
+parts' files are named after (`prefix`): `tools/store_parts.json` for the state store,
+`tools/title_parts.json` for the title.
 
 For each part:
 
@@ -10,20 +12,24 @@ For each part:
 2. Key the sheet's colour out by how magenta a pixel is, since the painted key is never
    exact, with the key's share taken back out of every edge pixel, so no pink fringe is
    left. Only pixels within reach of the key are touched, so a faded rose stays.
-3. Copy or calm a patch, where the part says so: a nine-slice middle that must not hold a
-   clip, or a ground a price is printed on, which stays quiet however worn the part is.
+3. Copy or calm a patch, or several, where the part says so: a nine-slice middle that must
+   not hold a clip, or a ground a price is printed on, which stays quiet however worn the
+   part is.
 4. Warm what the key has bled into the dark of a part, unless the part is meant to hold a
    rose (`rose`): where red and blue run together over green, and where a dark maroon has
    blue beside its green, both come down to what the browns round it have. A thing of wire
    (`iron`) has its ink brought to near black too.
 5. Trim both versions to the one box that holds either, so a part keeps its place, and its
    nine-slice margins, from stage to stage, with CLEAR pixels of clear edge.
-6. Scale to the size it is drawn at, and save. A part with `edge` also gets a white ring
-   round its shape, `<part>_edge`, which the game inks gold round what has the focus.
+6. Scale to the size it is drawn at, and save.
+
+A thing that is part of a page's painting, as the title's cloth is, has its other states
+and its lettering cut from edits of that painting (`paintings` in the data): see
+`tools/painted_states.py`.
 
 The output is deterministic: the same sheets always give byte-identical files.
 
-    python tools/cut_store_parts.py SHEETS_DIR [--root .]
+    python tools/cut_store_parts.py SHEETS_DIR [--data tools/title_parts.json] [--root .]
 """
 
 import argparse
@@ -33,12 +39,25 @@ from typing import Any
 
 from PIL import Image, ImageChops, ImageFilter
 
+from painted_states import (  # noqa: F401, the tests reach them here
+    inked,
+    joined,
+    kept,
+    kept_clear,
+    lightened,
+    moved,
+    outline_box,
+    painted_over,
+    painted_state,
+    shaded,
+    threaded,
+)
+
 DATA_PATH = Path(__file__).resolve().parent / "store_parts.json"
+# What a part's file is named after, unless the data says otherwise.
 PREFIX = "ui_store_"
 # Clear pixels kept round a part.
 CLEAR = 2
-# How wide the ring round a focused part is, in saved pixels.
-EDGE = 3
 # A pixel this magenta (the lesser of red and blue, less green) or more is all key.
 KEY_FULL = 190
 # A pixel this magenta or less is all part.
@@ -192,16 +211,6 @@ def calm(image: Image.Image, quiet: dict[str, Any]) -> None:
     image.paste(made, box[:2], mask.filter(ImageFilter.GaussianBlur(feather / 2)))
 
 
-def ring(part: Image.Image) -> Image.Image:
-    """A white ring EDGE wide round a part, on a picture EDGE larger than it all round."""
-    shape = Image.new("L", (part.width + 2 * EDGE, part.height + 2 * EDGE), 0)
-    shape.paste(part.getchannel("A"), (EDGE, EDGE))
-    grown = shape.filter(ImageFilter.MaxFilter(2 * EDGE + 1)).filter(ImageFilter.GaussianBlur(0.6))
-    made = Image.new("RGBA", shape.size, (255, 255, 255, 255))
-    made.putalpha(ImageChops.subtract(grown, shape))
-    return made
-
-
 def cut(sheets: list[Image.Image], spec: dict[str, Any]) -> list[Image.Image]:
     """One part from every version of its keyed sheet, all of one size."""
     pieces = []
@@ -209,8 +218,9 @@ def cut(sheets: list[Image.Image], spec: dict[str, Any]) -> list[Image.Image]:
         whole = sheet.copy()
         for copied in spec.get("copies", []):
             copy_patch(whole, tuple(copied["from"]), tuple(copied["to"]))
-        if "calm" in spec:
-            calm(whole, spec["calm"])
+        quiets = spec.get("calm", [])
+        for quiet in quiets if isinstance(quiets, list) else [quiets]:
+            calm(whole, quiet)
         pieces.append(whole.crop(tuple(spec["box"])))
     held = pieces[0].getchannel("A")
     for piece in pieces[1:]:
@@ -254,13 +264,45 @@ def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
                 with Image.open(sheets / source) as image:
                     keyed[folder, name] = key_out(image)
     folders = list(data["sheets"])
+    prefix = data.get("prefix", PREFIX)
     for part, spec in data["parts"].items():
         pieces = cut([keyed[folder, spec["sheet"]] for folder in folders], spec)
         for folder, piece in zip(folders, pieces, strict=True):
             suffix = data["sheets"][folder]["suffix"]
-            _save(piece, root / folder / f"{PREFIX}{part}{suffix}.png")
-            if spec.get("edge", False):
-                _save(ring(piece), root / folder / f"{PREFIX}{part}_edge{suffix}.png")
+            _save(piece, root / folder / f"{prefix}{part}{suffix}.png")
+    for spec in data.get("paintings", {}).values():
+        for target, source in spec["from"].items():
+            with Image.open(sheets / source["file"]) as image:
+                shift = tuple(source.get("shift", (0, 0)))
+                state = painted_state(image, spec, shift, source.get("torn"))
+            left, top = spec["crop"][:2]
+            box = outline_box([(x - left, y - top) for x, y in spec["outline"]])
+            place = (box[0] + left, box[1] + top, box[2] + left, box[3] + top)
+            if "shade" in source:
+                with Image.open(root / source["shade"]["over"]) as painting:
+                    shade = source["shade"]
+                    lift = shade.get("light", 1.0)
+                    state = shaded(state, painting.crop(place), shade["share"], lift)
+            if "keep" in source:
+                keep = source["keep"]
+                with Image.open(root / keep["of"]) as painting:
+                    state = kept(state, painting.crop(place), keep["share"], keep["light"])
+            lifted = "ink_over" if "ink_over" in source else "paint_over"
+            if lifted in source:
+                edge = state.getchannel("A")
+                lifter = inked if lifted == "ink_over" else painted_over
+                with Image.open(root / source[lifted]) as painting:
+                    state = joined(lifter(state, painting.crop(place)))
+                state = lightened(state, source.get("light", 1.0))
+                by = tuple(source.get("move", (0, 0)))
+                state = moved(state, by, edge, source.get("scale", 1.0))
+                if "clear" in source:
+                    state = kept_clear(state, edge, *source["clear"])
+            _save(state, root / target)
+            if "lit" in source:
+                with Image.open(root / source["lit"]["on"]) as cloth:
+                    through = threaded(state, cloth, source["lit"]["share"])
+                _save(through, root / source["lit"]["to"])
 
 
 def _save(image: Image.Image, path: Path) -> None:
@@ -272,10 +314,11 @@ def main() -> None:
     """Cuts every backdrop and part into place under --root."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("sheets", type=Path)
+    parser.add_argument("--data", type=Path, default=DATA_PATH)
     parser.add_argument("--root", type=Path, default=DATA_PATH.parent.parent)
     args = parser.parse_args()
-    run(json.loads(DATA_PATH.read_text(encoding="utf-8")), args.sheets, args.root)
-    print(f"cut the store into {args.root}")
+    run(json.loads(args.data.read_text(encoding="utf-8")), args.sheets, args.root)
+    print(f"cut {args.data.name} into {args.root}")
 
 
 if __name__ == "__main__":

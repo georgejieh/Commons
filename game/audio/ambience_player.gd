@@ -22,16 +22,15 @@ var _hush: float = 1.0
 var _hush_wait: float = 0.0
 
 
-## How far a bed's naming layers move it from where it sits on the clean board.
+## How far a bed's naming layers bring it in: the most any of them asks, 0 on a
+## clean board.
 static func gain_for(
 	bed: AmbienceBed, board: BoardState, layers: Array[HorrorLayer], intensity: float
 ) -> float:
-	var gain: float = 1.0 if bed.on_clean_board else 0.0
+	var gain: float = 0.0
 	for index: int in layers.size():
-		if not layers[index].audio_stems.has(bed.id):
-			continue
-		var moved: float = HorrorLayer.along(bed.response, board.shown(index, intensity))
-		gain = minf(gain, 1.0 - moved) if bed.on_clean_board else maxf(gain, moved)
+		if layers[index].audio_stems.has(bed.id):
+			gain = maxf(gain, HorrorLayer.along(bed.response, board.shown(index, intensity)))
 	return clampf(gain, 0.0, 1.0)
 
 

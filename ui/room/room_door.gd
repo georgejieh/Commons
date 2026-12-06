@@ -3,8 +3,9 @@ extends Button
 ## The way on, as a door in the room's doorway (ADR 0044): its words are on a notice pinned
 ## flat to it, as large as the words need, and the doorway over the counter takes the press. Hovered
 ## or focused it swings open, and the light on the floor grows. The state store's door
-## stands half open at rest; the black market's is shut, and opens half way. The focus
-## inks a gold edge round the door and its notice.
+## stands half open at rest; the black market's is shut, and opens half way. While the
+## hand is on it or it has the focus, a soft gold glow stands behind the door's leaf and
+## behind its notice, in their own shapes (RoomGlow).
 
 ## Where the door keeps the tween that opens it.
 const OPEN_META: StringName = &"room_door_open"
@@ -20,10 +21,17 @@ const NOTICE: int = 29
 ## runs past the sill toward the eye.
 const LIGHT: Vector2 = Vector2(18.0, 118.0)
 
-## The light, the leaf and the leaf's own edge; for tests.
+## Each drawing's average paint, by its file.
+static var _paints: Dictionary[String, Color] = {}
+
+## The light and the leaf; for tests.
 var leaf_layer: Control = Control.new()
-## The notice with its pins and its own edge, over everything of the leaf's; for tests.
+## The notice with its pins, over everything of the leaf's; for tests.
 var notice_layer: Control = Control.new()
+## The glow behind the leaf; for tests.
+var leaf_glow: RoomGlow = null
+## The glow behind the notice, over the leaf; for tests.
+var notice_glow: RoomGlow = null
 
 var _rest: String
 var _opened: String
@@ -50,12 +58,15 @@ func _init(words: String, shut: bool) -> void:
 		add_theme_stylebox_override(state, _margins)
 	leaf_layer.draw.connect(_draw_leaf)
 	notice_layer.draw.connect(_draw_notice)
-	# In the order they are drawn: the notice, with its words, over the leaf and its edge.
+	# In the order they are drawn: the notice, with its words, over the leaf, each over its
+	# own glow.
 	for layer: Control in [leaf_layer, notice_layer]:
 		layer.show_behind_parent = true
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(layer)
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	leaf_glow = RoomGlow.behind(self, _leaf_shape, 0)
+	notice_glow = RoomGlow.behind(self, _notice_shape, 2)
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
 	focus_entered.connect(_show_state)
@@ -157,22 +168,78 @@ func _show_state() -> void:
 func _set_open(share: float) -> void:
 	_open = share
 	leaf_layer.queue_redraw()
+	leaf_glow.queue_redraw()
 
 
 func _redraw() -> void:
-	leaf_layer.queue_redraw()
-	notice_layer.queue_redraw()
+	for layer: Control in [leaf_glow, leaf_layer, notice_glow, notice_layer]:
+		layer.queue_redraw()
 
 
 func _draw_leaf() -> void:
 	_draw_light()
 	var to: RID = leaf_layer.get_canvas_item()
-	var shown: String = _opened if _open > 0.5 else _rest
 	var leaf: Rect2 = _leaf()
 	RoomShadow.draw(to, leaf, RoomShadow.Kind.STANDS)
-	RoomKit.art(shown).draw_rect(to, leaf, false)
-	if has_focus():
-		RoomEdge.trace(to, leaf, RoomKit.part(shown).outline)
+	RoomKit.art(shown_art()).draw_rect(to, leaf, false, leaf_ink())
+
+
+## What the drawing shown now is multiplied by so its paint is the rest drawing's colour:
+## the painter's open door came out a little darker than the half-open one, and the door
+## must keep one colour as it swings.
+func leaf_ink() -> Color:
+	if shown_art() == _rest:
+		return Color.WHITE
+	var rest: Color = RoomDoor.paint(RoomKit.art(_rest))
+	var shown: Color = RoomDoor.paint(RoomKit.art(shown_art()))
+	return Color(rest.r / shown.r, rest.g / shown.g, rest.b / shown.b)
+
+
+## The average colour of a drawing's paint, its clear pixels left out; worked out once a
+## drawing.
+static func paint(sprite: Texture2D) -> Color:
+	var key: String = sprite.resource_path
+	if _paints.has(key):
+		return _paints[key]
+	var image: Image = sprite.get_image()
+	var found: Color = Color.WHITE
+	if image != null:
+		if image.is_compressed():
+			image.decompress()
+		image.convert(Image.FORMAT_RGBAF)
+		image.premultiply_alpha()
+		# Each halving averages four pixels; the strip left is summed.
+		while image.get_width() > 1 and image.get_height() > 1:
+			image.shrink_x2()
+		var mean: Color = Color(0.0, 0.0, 0.0, 0.0)
+		for y: int in image.get_height():
+			for x: int in image.get_width():
+				mean += image.get_pixel(x, y)
+		if mean.a > 0.0:
+			found = Color(mean.r / mean.a, mean.g / mean.a, mean.b / mean.a)
+	_paints[key] = found
+	return found
+
+
+## The leaf in its own shape, moved by offset, for its glow.
+func _leaf_shape(to: RID, offset: Vector2, strength: Color) -> void:
+	var leaf: Rect2 = _leaf()
+	RoomKit.art(shown_art()).draw_rect(
+		to, Rect2(leaf.position + offset, leaf.size), false, strength
+	)
+
+
+## The notice's paper, moved by offset, for its glow.
+func _notice_shape(to: RID, offset: Vector2, strength: Color) -> void:
+	RenderingServer.canvas_item_add_rect(
+		to, Rect2(_notice.position + offset, _notice.size), strength
+	)
+
+
+## The drawing of the door as it stands now: its rest in the first half of its way open
+## and its open state in the second.
+func shown_art() -> String:
+	return _opened if _open > 0.5 else _rest
 
 
 func _draw_notice() -> void:
@@ -181,8 +248,6 @@ func _draw_notice() -> void:
 	RoomShadow.draw(to, _notice, RoomShadow.Kind.HANGS)
 	CampaignPaper.leaflet(notice_layer, _notice, false, worn, NOTICE, RoomKit.paper())
 	_draw_pins(to)
-	if has_focus():
-		RoomEdge.trace(to, _notice)
 
 
 ## The door as it stands now, from its hinge: as wide as the two drawings of it give

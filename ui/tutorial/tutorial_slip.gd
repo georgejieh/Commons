@@ -2,7 +2,8 @@ class_name TutorialSlip
 extends PanelContainer
 ## Wang's slip in the arrival (ADR 0026): his face beside one or two sentences in dark
 ## ink on the village's aged paper. It stands beside what it points at, never over it nor
-## over the player's hand, and pulses once when an action is refused; under reduced
+## over the player's hand, and pulses once when an action is refused. A follow-up line
+## holds with "Got it" under it until the player takes it; under reduced
 ## motion its border goes red for a moment instead, with a cross of two strokes in its
 ## top right corner, so the refusal does not rest on colour alone (ADR 0035).
 
@@ -20,6 +21,8 @@ const MARGIN: float = 16.0
 const PADDING: int = 20
 ## The gap between Wang's face and his line.
 const FACE_GAP: int = 14
+## "Got it"'s words at Standard: a quiet control's, as the table's Menu.
+const GO_ON_SIZE: int = 18
 ## The width of the red border under reduced motion.
 const ALARM_WIDTH: float = 5.0
 ## Seconds the red border holds under reduced motion.
@@ -31,9 +34,14 @@ const CROSS_INSET: float = 12.0
 ## The width of the cross's two strokes.
 const CROSS_WIDTH: float = 4.0
 
+## "Got it" under a follow-up line, which holds the line until the player takes it.
+var go_on: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
+
 var _face: TextureRect = TextureRect.new()
 var _text: Label = Label.new()
 var _alarm: bool = false
+## The width the slip was last given.
+var _wide: float = WIDTH
 
 
 func _init() -> void:
@@ -46,7 +54,19 @@ func _init() -> void:
 	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_face)
+	# "Got it" stands under Wang's face, so a follow-up's slip grows no taller than its
+	# line already makes it, and stays clear of the trick it stands over.
+	var face_column: VBoxContainer = VBoxContainer.new()
+	face_column.add_theme_constant_override("separation", FACE_GAP)
+	face_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face_column.add_child(_face)
+	go_on.text = tr("tip.got_it")
+	# As wide as its word, so the face's column stays the face's width.
+	go_on.custom_minimum_size = Vector2.ZERO
+	go_on.add_theme_font_size_override("font_size", TextSize.px(GO_ON_SIZE))
+	go_on.visible = false
+	face_column.add_child(go_on)
+	row.add_child(face_column)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	set_width(WIDTH)
 	_text.add_theme_font_size_override("font_size", TextSize.px(TEXT_SIZE))
@@ -64,7 +84,12 @@ func set_face(face: Texture2D) -> void:
 
 ## Makes the slip width wide, or WIDTH, its line wrapping to fit; its height follows.
 func set_width(wide: float) -> void:
-	_text.custom_minimum_size = Vector2(wide - FACE.x - FACE_GAP - PADDING * 2.0, 0)
+	_wide = wide
+	# "Got it" may be wider than the face over it; the line gives up that room, not the slip.
+	var face: float = FACE.x
+	if go_on.visible:
+		face = maxf(face, go_on.get_combined_minimum_size().x)
+	_text.custom_minimum_size = Vector2(wide - face - FACE_GAP - PADDING * 2.0, 0)
 	reset_size()
 
 
@@ -74,6 +99,12 @@ func say(spoken: String) -> void:
 	_text.add_theme_font_size_override("font_size", TextSize.px(TEXT_SIZE))
 	visible = not spoken.is_empty()
 	reset_size()
+
+
+## Shows "Got it" under the line, or takes it away.
+func show_go_on(on: bool) -> void:
+	go_on.visible = on
+	set_width(_wide)
 
 
 ## The line the slip says now; for tests.
@@ -93,6 +124,13 @@ func text_size() -> int:
 func place(target: Rect2, avoid: Array[Rect2], screen: Vector2) -> void:
 	reset_size()
 	global_position = TutorialSlip.spot(size, target, avoid, screen)
+
+
+## Stays where it stands, moved only as far as the screen's edge asks: a line that has
+## outlived the thing it stood by, and grown, still ends on the screen.
+func keep_on(screen: Vector2) -> void:
+	reset_size()
+	global_position = TutorialSlip._kept_on(global_position, size, screen)
 
 
 ## Where a slip of this size stands beside target, clear of it and of avoid.

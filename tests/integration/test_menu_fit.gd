@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
 ## The menus stand whole at every text size at 1920x1080 and 1280x800: the
 ## settings sheets fit the page with nothing out of sight, the Controls rows stop at a
-## whole row with the fade over the cut, no title button lies on a face in the poster,
-## the dialogs over the notice wall cover its blank board, the set summary's seals stay
-## on the paper and off each other, and a dialog's words keep clear of its printed rule.
+## whole row with the fade over the cut, the dialogs over the notice wall cover its blank
+## board, the set summary's seals stay on the paper and off each other, and a dialog's
+## words keep clear of its printed rule.
 
 const SEED: int = 5303
 ## How far a dialog sheet may leave its board uncovered at an edge, the board's own frame.
@@ -119,41 +119,6 @@ func test_the_controls_rows_stop_at_a_whole_row() -> void:
 		assert_bool(fade.more_below()).is_equal(rows.can_scroll())
 		# The bar stands beside the keys, not at the far side of the page.
 		assert_float(page.size.x).override_failure_message(where).is_less(1000.0)
-
-
-## With a saved run, Continue stands beside New Run, and no title button lies on a face
-## in the poster or off the screen at either window or any text size, Replay the arrival
-## among them once the profile is past the arrival.
-func test_no_title_button_lies_on_a_face() -> void:
-	_app.new_run(SEED)
-	ProfileSeen.mark(Saves.profile_service(), ProfileSeen.TUTORIAL)
-	for pair: Array in _each():
-		var where: String = _at(pair)
-		var title: TitleScreen = await _show(ScreenId.TITLE)
-		var poster: TextureRect = title.poster() as TextureRect
-		var faces: Array[Rect2] = []
-		for face: Rect2 in TitleScreen.FACES:
-			faces.append(_on_cover(poster, face))
-		var continued: bool = false
-		assert_object(title.replay_button()).override_failure_message(where).is_not_null()
-		var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
-		for node: Node in title.find_children("*", "Button", true, false):
-			var button: Button = node as Button
-			continued = continued or button.text == tr("title.continue")
-			var on_screen: bool = screen.encloses(button.get_global_rect())
-			(
-				assert_bool(on_screen)
-				. override_failure_message("%s: %s" % [where, button.text])
-				. is_true()
-			)
-			for face: Rect2 in faces:
-				var at: String = "%s: %s on %s" % [where, button.text, face]
-				(
-					assert_bool(button.get_global_rect().intersects(face))
-					. override_failure_message(at)
-					. is_false()
-				)
-		assert_bool(continued).override_failure_message(where).is_true()
 
 
 ## The verdicts and records over the notice wall cover its blank board.

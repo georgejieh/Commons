@@ -1,0 +1,181 @@
+{
+  "prefix": "ui_title_",
+  "rooms": {
+    "crop": [0, 0, 1672, 941],
+    "from": {
+      "art/backdrops/stages/title_poster_s0.png": "title_plate_s0.png",
+      "art/backdrops/stages/title_poster_s4.png": "title_plate_s4.png",
+      "art/backdrops/title_poster.png": "title_plate_s7.png"
+    }
+  },
+  "sheets": {
+    "art/ui/title/stages": {
+      "suffix": "_s0",
+      "a": "title_boards.png",
+      "b": "title_card.png"
+    },
+    "art/ui/title": {
+      "suffix": "",
+      "a": "title_boards_s6.png",
+      "b": "title_card_s6.png"
+    }
+  },
+  "parts": {
+    "plank_1": {
+      "sheet": "a",
+      "box": [120, 34, 1420, 215],
+      "scale": 0.55,
+      "calm": {"box": [322, 36, 1303, 219], "keep": 0.15, "feather": 16, "tint": "f6d7a0", "share": 0.35}
+    },
+    "plank_2": {
+      "sheet": "a",
+      "box": [120, 240, 1420, 412],
+      "scale": 0.55,
+      "calm": {"box": [322, 242, 1303, 416], "keep": 0.15, "feather": 16, "tint": "f6d7a0", "share": 0.35}
+    },
+    "plank_3": {
+      "sheet": "a",
+      "box": [120, 430, 1420, 601],
+      "scale": 0.55,
+      "calm": {"box": [322, 432, 1303, 605], "keep": 0.15, "feather": 16, "tint": "f6d7a0", "share": 0.35}
+    },
+    "plank_4": {
+      "sheet": "a",
+      "box": [120, 624, 1420, 796],
+      "scale": 0.55,
+      "calm": {"box": [322, 626, 1303, 800], "keep": 0.15, "feather": 16, "tint": "f6d7a0", "share": 0.35}
+    },
+    "plank_5": {
+      "sheet": "a",
+      "box": [120, 818, 1420, 989],
+      "scale": 0.55,
+      "calm": {"box": [322, 820, 1303, 993], "keep": 0.15, "feather": 16, "tint": "f6d7a0", "share": 0.35}
+    },
+    "file_card": {
+      "sheet": "b",
+      "box": [40, 90, 1500, 935],
+      "scale": 0.3,
+      "copies": [
+        {"from": [560, 100], "to": [712, 100, 828, 182]}
+      ],
+      "calm": [
+        {"box": [100, 200, 1090, 770], "keep": 0.25, "feather": 24},
+        {"box": [100, 190, 1410, 490], "keep": 0.25, "feather": 24}
+      ]
+    }
+  },
+  "paintings": {
+    "cloth_glow": {
+      "crop": [371, 345, 1091, 825],
+      "outline": [[456, 491], [480, 496], [500, 499], [560, 509], [620, 518], [660, 523], [700, 525], [740, 527], [820, 527], [880, 526], [940, 523], [980, 520], [1004, 516], [1010, 524], [1007, 540], [996, 572], [984, 602], [964, 633], [943, 658], [922, 674], [905, 679], [880, 672], [860, 668], [840, 669], [820, 671], [780, 674], [740, 676], [700, 676], [672, 676], [640, 669], [600, 666], [560, 664], [520, 662], [490, 660], [453, 663], [455, 600], [456, 545]],
+      "inset": 4,
+      "feather": 1.5,
+      "from": {
+        "art/ui/title/stages/ui_title_cloth_glow_s0.png": {
+          "file": "title_cloth_glow_s0.png",
+          "shade": {"over": "art/backdrops/stages/title_poster_s0.png", "share": 0.7},
+          "keep": {"of": "art/backdrops/stages/title_poster_s0.png", "share": 0.6, "light": 1.25}
+        },
+        "art/ui/title/stages/ui_title_cloth_glow_s4.png": {
+          "file": "title_cloth_glow_s4.png",
+          "shade": {"over": "art/backdrops/stages/title_poster_s4.png", "share": 0.7},
+          "keep": {"of": "art/backdrops/stages/title_poster_s4.png", "share": 0.6, "light": 1.25}
+        },
+        "art/ui/title/ui_title_cloth_glow.png": {
+          "file": "title_cloth_glow_s7.png",
+          "shade": {"over": "art/backdrops/title_poster.png", "share": 0.3, "light": 1.2},
+          "keep": {"of": "art/backdrops/title_poster.png", "share": 0.38, "light": 1.28}
+        }
+      }
+    },
+    "cloth_words": {
+      "crop": [371, 345, 1091, 825],
+      "outline": [[456, 491], [480, 496], [500, 499], [560, 509], [620, 518], [660, 523], [700, 525], [740, 527], [820, 527], [880, 526], [940, 523], [980, 520], [1004, 516], [1010, 524], [1007, 540], [996, 572], [984, 602], [964, 633], [943, 658], [922, 674], [905, 679], [880, 672], [860, 668], [840, 669], [820, 671], [780, 674], [740, 676], [700, 676], [672, 676], [640, 669], [600, 666], [560, 664], [520, 662], [490, 660], [453, 663], [455, 600], [456, 545]],
+      "inset": 4,
+      "feather": 1.5,
+      "from": {
+        "art/ui/title/stages/ui_title_cloth_words_s0.png": {
+          "file": "title_cloth_words_s0.png",
+          "ink_over": "art/backdrops/stages/title_poster_s0.png",
+          "scale": 0.92,
+          "clear": [8, 6],
+          "lit": {
+            "on": "art/ui/title/stages/ui_title_cloth_glow_s0.png",
+            "to": "art/ui/title/stages/ui_title_cloth_words_lit_s0.png",
+            "share": 0.3
+          }
+        },
+        "art/ui/title/stages/ui_title_cloth_words_s4.png": {
+          "file": "title_cloth_words_s4.png",
+          "ink_over": "art/backdrops/stages/title_poster_s4.png",
+          "scale": 0.975,
+          "move": [3, 2],
+          "clear": [8, 6],
+          "lit": {
+            "on": "art/ui/title/stages/ui_title_cloth_glow_s4.png",
+            "to": "art/ui/title/stages/ui_title_cloth_words_lit_s4.png",
+            "share": 0.3
+          }
+        },
+        "art/ui/title/ui_title_cloth_words.png": {
+          "file": "title_cloth_words_s7.png",
+          "ink_over": "art/backdrops/title_poster.png",
+          "move": [3, 6],
+          "clear": [8, 6],
+          "lit": {
+            "on": "art/ui/title/ui_title_cloth_glow.png",
+            "to": "art/ui/title/ui_title_cloth_words_lit.png",
+            "share": 0.3
+          }
+        }
+      }
+    },
+    "name": {
+      "crop": [240, 20, 1104, 596],
+      "outline": [[290, 149], [332, 161], [374, 171], [416, 181], [458, 190], [500, 197], [542, 203], [584, 209], [626, 213], [668, 216], [710, 218], [752, 219], [794, 218], [836, 217], [878, 214], [920, 211], [962, 206], [1004, 200], [1046, 193], [1046, 385], [1004, 398], [962, 409], [920, 419], [878, 427], [836, 434], [794, 439], [752, 442], [710, 444], [668, 444], [626, 443], [584, 440], [542, 435], [500, 429], [458, 421], [416, 412], [374, 401], [332, 388], [290, 374]],
+      "inset": 0,
+      "feather": 1.0,
+      "from": {
+        "art/ui/title/stages/ui_title_name_s0.png": {
+          "file": "title_name_s0.png",
+          "paint_over": "art/backdrops/stages/title_poster_s0.png",
+          "scale": 0.85,
+          "move": [0, 29],
+          "light": [1.2, 1.092, 1.2]
+        },
+        "art/ui/title/stages/ui_title_name_s4.png": {
+          "file": "title_name_s4.png",
+          "paint_over": "art/backdrops/stages/title_poster_s4.png",
+          "scale": 0.85,
+          "move": [0, 29],
+          "light": [1.4, 1.274, 1.4]
+        },
+        "art/ui/title/ui_title_name.png": {
+          "file": "title_name_s7.png",
+          "paint_over": "art/backdrops/title_poster.png",
+          "scale": 0.85,
+          "move": [0, 29],
+          "light": 1.1
+        }
+      }
+    },
+    "sticker": {
+      "crop": [1042, 0, 1672, 420],
+      "outline": [[1473.0, 175.0], [1472.5, 185.9], [1471.1, 196.7], [1468.7, 207.4], [1465.5, 217.8], [1461.3, 227.8], [1456.3, 237.5], [1450.4, 246.7], [1443.8, 255.3], [1436.4, 263.4], [1428.3, 270.8], [1419.7, 277.4], [1410.5, 283.3], [1400.8, 288.3], [1390.8, 292.5], [1380.4, 295.7], [1369.7, 298.1], [1358.9, 299.5], [1348.0, 300.0], [1337.1, 299.5], [1326.3, 298.1], [1315.6, 295.7], [1305.2, 292.5], [1295.2, 288.3], [1285.5, 283.3], [1276.3, 277.4], [1267.7, 270.8], [1259.6, 263.4], [1252.2, 255.3], [1245.6, 246.7], [1239.7, 237.5], [1234.7, 227.8], [1230.5, 217.8], [1227.3, 207.4], [1224.9, 196.7], [1223.5, 185.9], [1223.0, 175.0], [1223.5, 164.1], [1224.9, 153.3], [1227.3, 142.6], [1230.5, 132.2], [1234.7, 122.2], [1239.7, 112.5], [1245.6, 103.3], [1252.2, 94.7], [1259.6, 86.6], [1267.7, 79.2], [1276.3, 72.6], [1285.5, 66.7], [1295.2, 61.7], [1305.2, 57.5], [1315.6, 54.3], [1326.3, 51.9], [1337.1, 50.5], [1348.0, 50.0], [1358.9, 50.5], [1369.7, 51.9], [1380.4, 54.3], [1390.8, 57.5], [1400.8, 61.7], [1410.5, 66.7], [1419.7, 72.6], [1428.3, 79.2], [1436.4, 86.6], [1443.8, 94.7], [1450.4, 103.3], [1456.3, 112.5], [1461.3, 122.2], [1465.5, 132.2], [1468.7, 142.6], [1471.1, 153.3], [1472.5, 164.1]],
+      "inset": 0,
+      "feather": 1.0,
+      "from": {
+        "art/ui/title/stages/ui_title_sticker_s0.png": {
+          "file": "title_sticker_s0_placed.png"
+        },
+        "art/ui/title/stages/ui_title_sticker_s4.png": {
+          "file": "title_sticker_s4.png"
+        },
+        "art/ui/title/ui_title_sticker.png": {
+          "file": "title_sticker_s7.png",
+          "torn": [[1369.1, 6.5], [1377.2, 13.5], [1375.6, 25.6], [1387.3, 30.9], [1388.3, 41.6], [1388.5, 52.8], [1399.3, 58.4], [1399.4, 69.6], [1411.1, 74.8], [1409.5, 86.9], [1416.8, 94.5], [1415.1, 106.6], [1427.7, 111.3], [1428.8, 122.0], [1430.7, 132.3], [1437.9, 139.8], [1446.1, 146.9], [1444.4, 159.0], [1456.1, 164.2], [1457.2, 174.9], [1457.3, 186.1], [1468.1, 191.8], [1468.3, 203.0], [1480.0, 208.2], [1478.4, 220.3], [1485.6, 227.8], [1484.0, 239.9], [1496.6, 244.7], [1497.6, 255.4], [1675.4, 163.6], [1546.9, -85.3]]
+        }
+      }
+    }
+  }
+}
