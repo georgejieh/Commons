@@ -26,8 +26,11 @@ const FONT_SIZE: int = 20
 const HEAD_SIZE: int = 16
 ## Room inside the paper's printed border.
 const PADDING: int = 22
-## Between names in the named forms.
-const SEPARATOR: String = "  ·  "
+## After each name but the last in the named forms: the dot is held to the name before it
+## by no-break spaces, so a line breaks only after it.
+const SEPARATOR: String = "\u00a0\u00a0·  "
+## Stands for each space inside a rule's name in the named forms, so a name never breaks.
+const NO_BREAK: String = "\u00a0"
 ## Closes a rule's name before its text, so the two never read as one where a line breaks
 ## between them, at any text size and without its red.
 const NAME_END: String = ":"
@@ -161,11 +164,14 @@ func _by_name() -> String:
 	for group: RuleGroup in _groups:
 		if group.rules.is_empty():
 			continue
-		var names: PackedStringArray = []
-		for rule: Rule in group.rules:
-			var rule_name: String = _name(rule.name)
-			names.append("[s]%s[/s]" % rule_name if rule.lifted else rule_name)
-		rows.append("%s  %s" % [_head(group.head), SEPARATOR.join(names)])
+		var names: String = ""
+		for index: int in group.rules.size():
+			var rule: Rule = group.rules[index]
+			var rule_name: String = _name(rule.name.replace(" ", NO_BREAK))
+			names += "[s]%s[/s]" % rule_name if rule.lifted else rule_name
+			if index < group.rules.size() - 1:
+				names += SEPARATOR
+		rows.append("%s  %s" % [_head(group.head), names])
 	var one: bool = _named_count() == 1
 	rows.append(Keywords.escape(tr("table.rules_named.one" if one else "table.rules_named")))
 	return "\n".join(rows)
