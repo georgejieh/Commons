@@ -25,6 +25,13 @@ var you_strip: PanelContainer = RoomKit.panel(
 	RoomParts.STRIP, RoomShadow.Kind.NONE, TableDesk.DESK.you_inset
 )
 var _screen: TableScreen
+## Where the strip rests, and whether a play's score, a sheet or a chosen card has it
+## stand down now.
+var _strip_rest: float = 0.0
+var _tally_up: bool = false
+var _sheet_up: bool = false
+var _chosen: bool = false
+var _standing: Tween = null
 
 
 ## The desk, the poster under the glass and the room's dark over both: the pieces under
@@ -61,6 +68,8 @@ func _lay_you(you: Label) -> void:
 		strip.self_modulate.a = 0.0 if you.text.is_empty() else 1.0
 	you.minimum_size_changed.connect(fit)
 	fit.call()
+	_strip_rest = strip.position.y
+	_screen.hand_view.marked.connect(_follow_choice)
 
 
 ## The papers whose words the player must read keep their light under the full-screen pass
@@ -175,18 +184,56 @@ func drained(screen: TableScreen, controller: RunController, arrival: bool) -> v
 ## aside while a play's score is shown, its role told by then, and is back when the tally
 ## is put away.
 func step_aside(tally: Control) -> void:
-	var shown: float = 0.0 if tally.visible else 1.0
+	_tally_up = tally.visible
 	# The paper goes with its line; the line's own alpha says it stepped aside too.
-	you_strip.modulate.a = shown
-	_screen.you.modulate.a = shown
+	_screen.you.modulate.a = 0.0 if _tally_up else 1.0
+	_stand(false)
 
 
 ## The claim sheet lies over the strip, and half a strip showing under a sheet reads as a
 ## fault: the strip is put away while the sheet is up, and the Glass Walls slip keeps
 ## clear of both.
 func clear_for_sheet(sheet_up: bool, beats: DebuffMoments) -> void:
-	you_strip.visible = not sheet_up
+	_sheet_up = sheet_up
+	_stand(false)
 	beats.clear_slip(_screen.you, sheet_up)
+
+
+## While a card of the hand is chosen the strip stands down, since the raised cards and
+## their ticks would cross its words; when none is, it is back (ADR 0046). The role is told
+## by the seat cards and the ledger meanwhile. Only a chosen card does this.
+func _follow_choice() -> void:
+	var chosen: bool = _screen.hand_view.has_chosen()
+	if chosen != _chosen:
+		_chosen = chosen
+		_stand(true)
+
+
+## The strip as the table's moment wants it: gone while a card is chosen or a sheet is up,
+## clear while a play's score shows. Standing down or back it fades with a slide toward the
+## hand at the choosing's pace, and at once under reduced motion; it takes no clicks.
+func _stand(animate: bool) -> void:
+	UiMotion.end(_standing)
+	var shown: float = 0.0 if _tally_up or _chosen else 1.0
+	var at: float = _strip_rest + (DESK.you_stand_down if _chosen else 0.0)
+	var kept: bool = not _sheet_up and not _chosen
+	if not animate or UiMotion.reduced() or not you_strip.is_inside_tree():
+		you_strip.modulate.a = shown
+		you_strip.position.y = at
+		you_strip.visible = kept
+		return
+	you_strip.visible = not _sheet_up
+	var time: float = UiMotion.PRESETS.select
+	_standing = you_strip.create_tween().set_parallel(true)
+	_standing.tween_property(you_strip, "modulate:a", shown, time)
+	_standing.tween_property(you_strip, "position:y", at, time)
+	_standing.chain().tween_callback(you_strip.set_visible.bind(kept))
+
+
+## The strip's standing down or coming back while it plays, else null; for the walk's
+## frames.
+func standing() -> Tween:
+	return _standing if _standing != null and _standing.is_valid() else null
 
 
 ## The pencil lying down the ledger's gutter, its point toward the desk's near edge.

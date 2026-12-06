@@ -117,3 +117,20 @@ func _toy_frames(table: Node) -> void:
 		await _snap("table_toy_%s" % named[index])
 		toy.at(1.0)
 	await _frames(3)
+
+
+## The strip that says what the player is, held halfway through standing down as a card
+## is chosen (ADR 0046), then let go with the choice cleared. Under reduced motion it is
+## simply gone, and the frame shows that.
+func strip_frame(table: Node, hand: Object) -> void:
+	var cards: Array = hand.call("cards")
+	hand.call("select_only", [int(cards[0].call("id"))] as Array[int])
+	var standing: Tween = table.get("desk").call("standing")
+	if standing != null:
+		standing.pause()
+		standing.custom_step(UiMotion.PRESETS.select / 2.0)
+	await _snap("table_strip_standing_down")
+	if standing != null:
+		standing.play()
+	hand.call("clear")
+	await _frames(10)
