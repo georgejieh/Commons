@@ -228,8 +228,21 @@ func _refusal_key(reading: PlayReading) -> String:
 		return KEY_DOES_NOT_BEAT_FOLDED if _any_folded() else KEY_DOES_NOT_BEAT
 	if reading.invalid_reason == Classification.Reason.OK:
 		return KEY_WAIT
-	var reason: String = Classification.Reason.keys()[reading.invalid_reason]
-	return KEY_INVALID_PREFIX + reason.to_lower()
+	return HandModel._invalid_key(reading.invalid_reason)
+
+
+## Every label key that says why the selection can't be played, as _refusal_key picks them.
+static func reason_keys() -> Array[String]:
+	var keys: Array[String] = [KEY_SELECT, KEY_WAIT, KEY_DOES_NOT_BEAT, KEY_DOES_NOT_BEAT_FOLDED]
+	for reason: int in Classification.Reason.values():
+		if reason != Classification.Reason.OK:
+			keys.append(HandModel._invalid_key(reason))
+	return keys
+
+
+## The label key for cards that are no play, for reason.
+static func _invalid_key(reason: int) -> String:
+	return KEY_INVALID_PREFIX + String(Classification.Reason.keys()[reason]).to_lower()
 
 
 func _any_folded() -> bool:

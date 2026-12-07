@@ -43,6 +43,21 @@ func _tight(reading: Label) -> bool:
 	return tight or not reading.text.strip_edges().contains(" ")
 
 
+## Every reason a play or a Campaign is refused is among the prompts the column is sized
+## for, named from where the reasons are defined, each a line of the table (fix 9: they were
+## listed from the compiled table, which cannot list its keys, so none was ever sized for
+## and every table open printed OptimizedTranslation's warning).
+func test_every_refusal_is_a_prompt() -> void:
+	var prompts: Array[String] = PromptLines.every(_app.controller, false)
+	var keys: Array[String] = HandModel.reason_keys()
+	keys.append_array(RunTexts.campaign_reason_keys())
+	for key: String in keys:
+		var text: String = tr(key)
+		assert_str(text).override_failure_message(key).is_not_equal(key)
+		assert_bool(prompts.has(text)).override_failure_message(key).is_true()
+	assert_bool(prompts.has(tr("hand.reason.does_not_beat"))).is_true()
+
+
 func test_every_prompt_has_even_padding_and_grows_left_and_up() -> void:
 	var prompts: Array[String] = PromptLines.every(_app.controller, false)
 	prompts.append_array(PromptLines.every(_app.controller, true))
