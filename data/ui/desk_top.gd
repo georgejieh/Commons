@@ -140,9 +140,11 @@ extends Resource
 @export var ledger_rule_ink: Color = Color(0.3, 0.42, 0.6, 0.32)
 ## The ink of the margin rule, red.
 @export var ledger_margin_ink: Color = Color(0.66, 0.16, 0.12, 0.36)
-## How broad a hairline (x) and the heavier head rule (y) are, in pixels. At 2 px the head
-## rule read no heavier than a hairline across two rows of pixels (the seventh render).
-@export var ledger_rule_width: Vector2 = Vector2(1.0, 3.0)
+## How broad a hairline (x), the rule that closes the totals (y) and the title's rule (z)
+## are, in pixels: the title's is the heaviest on the page. At 2 px a heavier rule read no
+## heavier than a hairline across two rows of pixels (the seventh render), and at 3 px the
+## closing rule read heavier than the title's of the same width (the eighth).
+@export var ledger_rule_width: Vector3 = Vector3(1.0, 2.4, 4.0)
 ## The share of a rule's strokes that are missing, at no wear (x) and at the most (y).
 @export var ledger_rule_breaks: Vector2 = Vector2(0.03, 0.24)
 ## How far a rule wanders off its line, at no wear (x) and at the most (y), in pixels.
