@@ -14,10 +14,11 @@ const BOX: Vector2 = Vector2(150, 48)
 const ROOM: Vector2 = Vector2(8, 14)
 ## The slant the box is pressed at, in radians.
 const TILT: float = 0.1
-## How far, in pixels, the stamp overhangs the picture's right edge.
-const OVERHANG: float = 10.0
-## Where the stamp stands from the picture's top, in pixels; below zero is above the top.
-const DROP: float = -4.0
+## How far inside the picture's top and right edges the stamp's ink stands, in pixels, so
+## it never laps the gilt frame round the picture.
+const CLEAR: float = 6.0
+## The most the slipped second impression lies beside the first, in pixels (see _draw).
+const SLIP: Vector2 = Vector2(4.0, 1.5)
 ## The width, in pixels, of the box's outer rule.
 const BORDER: float = 3.0
 ## The word is art, like a seal's: it keeps its size at every text size.
@@ -47,9 +48,20 @@ func _init(text: String = "", ink: Color = ScreenKit.RED) -> void:
 	size = custom_minimum_size
 
 
-## Puts the stamp on a picture of the given width, over its top right corner.
+## Puts the stamp on a picture of the given width, in its top right corner, its ink CLEAR
+## inside the picture's top and right edges.
 func place_on(wide: float) -> void:
-	position = Vector2(wide - size.x + ROOM.x + OVERHANG, DROP)
+	var ink: Rect2 = ink_rect()
+	position = Vector2(wide - CLEAR - ink.end.x, CLEAR - ink.position.y)
+
+
+## The box the stamp's ink can take, slanted and slipped, in its own pixels.
+func ink_rect() -> Rect2:
+	var half: Vector2 = Vector2(
+		BOX.x / 2.0 * cos(TILT) + BOX.y / 2.0 * sin(TILT),
+		BOX.x / 2.0 * sin(TILT) + BOX.y / 2.0 * cos(TILT)
+	)
+	return Rect2(size / 2.0 - half, half * 2.0 + SLIP)
 
 
 ## The word the stamp prints, in capitals; for tests.
