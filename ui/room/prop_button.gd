@@ -20,8 +20,7 @@ const WORDS_SIZE: int = CommonsTheme.STYLE.button_size
 const OPEN_META: StringName = &"prop_button_open"
 ## How long the thing takes to change, in seconds.
 var open_time: float = RoomKit.ROOM.open_time
-## True for a thing that comes back to rest while it is pressed, as a stamp comes down on
-## its pad and a mug is set down.
+## True for a thing that comes back to rest while pressed, as a stamp comes down on its pad.
 var sets_down: bool = false
 ## Plays the thing's motion when it is used.
 var mover: ThingMover = null
@@ -65,8 +64,7 @@ var _shown_off: bool = false
 var _open: float = 0.0
 ## How tall the taller of the thing's two states is drawn, in pixels.
 var _thing_tall: float = RoomKit.ROOM.prop_height.x
-## What is drawn behind the words: the cubbyhole's boards, then the glow, then the label
-## and the thing.
+## What is drawn behind the words: the cubbyhole's boards, the glow, then the label and thing.
 var _boards: Control = Control.new()
 var _behind: Control = Control.new()
 var _glow: RoomGlow = null
@@ -132,8 +130,7 @@ func shows_open() -> bool:
 	return (_hovered or has_focus()) and not (sets_down and _held)
 
 
-## Where the thing is drawn now, in this button's own pixels, as its pose moves it; for
-## tests.
+## Where the thing is drawn now, in this button's pixels, as its pose moves it; for tests.
 func thing_rect() -> Rect2:
 	if _rest == null:
 		return Rect2()
@@ -196,11 +193,12 @@ func words_clear() -> float:
 
 ## Shows another face at rest, as a tile turned over or a dish eaten from. The motion
 ## that goes with it shows the change; the face before stays for a turn to show. turned
-## counts a turn to the same picture too, as a tile whose two inked sides share one.
+## counts a turn to the same picture too. A thing with one picture keeps it under the hand.
 func face(part_name: String, turned: bool = false) -> void:
 	var shown: Texture2D = RoomKit.art(part_name)
 	if shown == _rest and not turned:
 		return
+	_opened = shown if _opened == _rest else _opened
 	_before = _rest
 	_rest = shown
 	_behind.queue_redraw()
@@ -219,6 +217,11 @@ func hold(kind: ThingMotion.Kind, on: bool) -> void:
 ## The face the thing rests with, for tests.
 func rest_face() -> Texture2D:
 	return _rest
+
+
+## The face the thing is drawn with now, under the hand or mid-motion, for tests.
+func drawn_face() -> Texture2D:
+	return _posed()
 
 
 ## Where the thing is in its motion, for tests.
@@ -245,8 +248,7 @@ func _take_margins() -> void:
 		custom_minimum_size = Vector2(across, maxf(plate_least.y + boards.y + boards.w, thing))
 
 
-## Margins for a thing that lies over its label: the words stand on the label under it,
-## and the control is as wide as the thing at least.
+## Margins for a thing over its label: the words stand on the label, as wide as the thing.
 func _take_margins_under() -> void:
 	var room: StoreRoom = RoomKit.ROOM
 	begin_bulk_theme_override()
@@ -368,8 +370,7 @@ func _draw_shape(to: RID, offset: Vector2, strength: Color) -> void:
 		_posed().draw_rect(to, Rect2(box.position + offset, box.size), false, strength)
 
 
-## The thing as it is drawn now: shut in the first half of its way open and opened in the
-## second.
+## The thing as it is drawn now: shut in the first half of its way open, opened in the second.
 func _shown() -> Texture2D:
 	return _opened if _open > 0.5 else _rest
 
@@ -386,8 +387,7 @@ func _posed() -> Texture2D:
 	return _shown()
 
 
-## Where the thing stands, its foot's left end on the cubbyhole's floor or the shelf,
-## giving a little as it changes.
+## Where the thing stands, its foot's left end on the floor or shelf, giving as it changes.
 func _thing_box() -> Rect2:
 	var boards: Vector4 = RoomKit.ROOM.cubby_inset if _cubby != null else Vector4.ZERO
 	var foot: Vector2 = Vector2(boards.x, size.y - boards.w)
