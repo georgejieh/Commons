@@ -81,8 +81,12 @@ extends Resource
 @export var clip_rise: float = 24.0
 ## Inside the cork board's frame, all round.
 @export var board_inset: float = 17.0
-## Inside the booklet's cover, left (past its rings), top, right and bottom.
-@export var booklet_inset: Vector4 = Vector4(34.0, 22.0, 16.0, 16.0)
+## The booklet cover's green face inside the booklet's box: left (right of its rings),
+## top, right and bottom (over its page curl and its leaves' edges), in pixels. Each lies in
+## the part's unstretched slice, so it holds at every size.
+@export var booklet_face: Vector4 = Vector4(32.0, 6.0, 11.0, 16.0)
+## The room between the booklet's face and the label on it, the same on every side.
+@export var booklet_margin: float = 10.0
 ## How far the slip of true figures is tucked up over the booklet's foot, so that at
 ## Largest it ends over the frames on the shelf.
 @export var books_tuck: float = 20.0

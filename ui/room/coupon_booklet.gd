@@ -1,9 +1,10 @@
 class_name CouponBooklet
 extends VBoxContainer
 ## The coupon booklet on its nail (ADR 0044): the balance is lettered on a calm patch on
-## its cover, in the count's own label, and one leaf tears off and drops for each purchase,
-## whatever it cost. The household's true figures hang under it on their own slip at the
-## stage past the last (SmallLedger, ADR 0022).
+## its cover, in the count's own label, the patch in the middle of the cover's green face
+## with one margin all round and its words centred in it, and one leaf tears off and drops
+## for each purchase, whatever it cost. The household's true figures hang under it on
+## their own slip at the stage past the last (SmallLedger, ADR 0022).
 
 var _room: StoreRoom = RoomKit.ROOM
 var _falling: int = 0
@@ -11,7 +12,7 @@ var _falling: int = 0
 var _count: Label
 var _shown: float = -1.0
 var _cover: PanelContainer = RoomKit.panel(
-	RoomParts.BOOKLET, RoomShadow.Kind.HANGS, RoomKit.ROOM.booklet_inset
+	RoomParts.BOOKLET, RoomShadow.Kind.HANGS, CouponBooklet.label_inset()
 )
 
 
@@ -23,10 +24,14 @@ func _init(count: Label, books: SmallLedger = null) -> void:
 	add_theme_constant_override("separation", -roundi(_room.books_tuck))
 	var lines: VBoxContainer = VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 0)
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	if books != null:
-		lines.add_child(ScreenKit.eyebrow(tr("store.balance")))
+		var named: Label = ScreenKit.eyebrow(tr("store.balance"))
+		named.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lines.add_child(named)
 	count.add_theme_color_override("font_color", ScreenKit.INK)
 	count.autowrap_mode = TextServer.AUTOWRAP_OFF
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lines.add_child(count)
 	var patch: PanelContainer = PanelContainer.new()
 	patch.add_theme_stylebox_override("panel", _patch())
@@ -35,7 +40,7 @@ func _init(count: Label, books: SmallLedger = null) -> void:
 	add_child(_cover)
 	if books == null:
 		_cover.add_theme_stylebox_override(
-			"panel", RoomBox.new(RoomParts.BOOKLET, RoomShadow.Kind.STANDS, _room.booklet_inset)
+			"panel", RoomBox.new(RoomParts.BOOKLET, RoomShadow.Kind.STANDS, label_inset())
 		)
 		return
 	var nail: Control = Control.new()
@@ -43,6 +48,12 @@ func _init(count: Label, books: SmallLedger = null) -> void:
 	nail.draw.connect(_draw_nail.bind(nail))
 	_cover.add_child(nail)
 	add_child(books)
+
+
+## Where the label stands inside the booklet's box, left, top, right and bottom: the
+## cover's face and one margin inside it.
+static func label_inset() -> Vector4:
+	return RoomKit.ROOM.booklet_face + Vector4.ONE * RoomKit.ROOM.booklet_margin
 
 
 ## How many torn leaves are falling, for tests.
