@@ -38,6 +38,8 @@ var _stood_for: String = ""
 var _stood_at: Vector2 = Vector2.ZERO
 ## True from a follow-up's start until "Got it" has been given the focus.
 var _focus_go_on: bool = false
+## What had the focus when "Got it" took it, given it back when the follow-up is taken.
+var _before_go_on: Control = null
 
 
 func _ready() -> void:
@@ -139,6 +141,8 @@ func _on_changed() -> void:
 	if held != _slip.go_on.visible:
 		_slip.show_go_on(held)
 		_focus_go_on = held
+		if not held:
+			_give_focus_back()
 		var held_to: Array[Control] = []
 		if held:
 			held_to = [_slip.go_on, _skip]
@@ -160,6 +164,18 @@ func _input(event: InputEvent) -> void:
 ## A layer freed with a follow-up up lets every glow show again.
 func _exit_tree() -> void:
 	RoomGlow.hold([])
+
+
+## The follow-up was taken: what had the focus before "Got it" has it again, as before a
+## follow-up took it, until the next step moves it.
+func _give_focus_back() -> void:
+	var back: Control = _before_go_on
+	_before_go_on = null
+	var owner_now: Control = get_viewport().gui_get_focus_owner()
+	if owner_now != null and owner_now != _slip.go_on:
+		return
+	if is_instance_valid(back) and back.is_visible_in_tree() and back.focus_mode != FOCUS_NONE:
+		back.grab_focus()
 
 
 ## "Got it" is lit while it shows, unless Skip has the hand or the focus.
@@ -203,6 +219,9 @@ func _layout() -> void:
 	_slip.visible = showing and not _slip.line().is_empty()
 	if _focus_go_on and _slip.go_on.is_visible_in_tree():
 		_focus_go_on = false
+		var had: Control = get_viewport().gui_get_focus_owner()
+		if had != _slip.go_on:
+			_before_go_on = had
 		_slip.go_on.grab_focus()
 	var key: String = _director.highlight() if showing else ""
 	_glow.light(_targets(guide, key))
