@@ -12,6 +12,9 @@ const WALL: float = 0.100
 const SHELF: float = 0.139
 ## The least contrast a large shape needs against its ground (XAG 102).
 const LEAST: float = 3.0
+## The least the arrival's light on paper differs from the paper in lightness: the desk's
+## gold stands at 1.0 to 1.1 there and was not seen (the cloud frames of 2026-12-07).
+const LEAST_ON_PAPER: float = 2.0
 
 
 func after_test() -> void:
@@ -22,6 +25,16 @@ func test_the_glow_is_lighter_than_the_wall_and_the_shelf() -> void:
 	var glow: float = _luminance(RoomKit.ROOM.glow_color)
 	for ground: float in [WALL, SHELF]:
 		assert_float((glow + 0.05) / (ground + 0.05)).is_greater_equal(LEAST)
+
+
+func test_the_light_on_paper_is_darker_than_the_paper() -> void:
+	var paper: float = _luminance(ScreenKit.PAPER)
+	var amber: float = _luminance(RoomKit.ROOM.glow_paper_color)
+	assert_float((paper + 0.05) / (amber + 0.05)).is_greater_equal(LEAST_ON_PAPER)
+	var light: TutorialGlow = auto_free(TutorialGlow.new())
+	assert_bool(light.color() == RoomKit.ROOM.glow_color).is_true()
+	light.on_paper = true
+	assert_bool(light.color() == RoomKit.ROOM.glow_paper_color).is_true()
 
 
 func test_the_glow_is_copies_of_the_shape_within_its_reach() -> void:

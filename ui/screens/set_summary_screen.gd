@@ -262,6 +262,11 @@ func tutorial_target(key: String) -> Control:
 	return _next if key == "continue" else null
 
 
+## True where what the arrival points at lies on the report's paper: the way on does.
+func tutorial_on_paper(key: String) -> bool:
+	return key == "continue"
+
+
 ## What the arrival's slip keeps clear of here: every result counted in, so the slip by
 ## the way on never stands over a line the Quota's report gives.
 func tutorial_avoid() -> Array[Rect2]:

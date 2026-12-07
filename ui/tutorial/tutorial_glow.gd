@@ -29,6 +29,13 @@ const SEED: int = 4409
 var swell: float = 0.0
 ## False while what is lit lights itself: nothing is drawn round it.
 var framed: bool = true
+## True while what is lit lies on cream paper: the light is drawn in the paper's amber
+## (StoreRoom.glow_paper_color), since the desk's gold is the paper's own colour.
+var on_paper: bool = false:
+	set(value):
+		if value != on_paper:
+			on_paper = value
+			queue_redraw()
 
 var _rects: Array[Rect2] = []
 var _time: float = 0.0
@@ -68,6 +75,11 @@ func light(rects: Array[Rect2]) -> void:
 ## The things lit now, and the box that holds them all; nothing while the light is out.
 func lit() -> Array[Rect2]:
 	return _rects if visible else ([] as Array[Rect2])
+
+
+## The colour the light is drawn in now: the desk's gold, or the paper's amber.
+func color() -> Color:
+	return RoomKit.ROOM.glow_paper_color if on_paper else RoomKit.ROOM.glow_color
 
 
 ## The box that holds every thing lit now, or an empty box while none is.
@@ -139,6 +151,7 @@ func _outline(rect: Rect2, shine: float, seeded: int) -> void:
 	var band: float = ceilf(reach / RINGS)
 	var copies: Array[Vector3] = RoomGlow.copies_for(seeded)
 	var strongest: float = room.glow_rings[0]
+	var gold: Color = color()
 	for ring: int in RINGS:
 		var out: float = reach * (ring + 0.5) / RINGS
 		var at: float = (room.glow_rings.size() - 1) * float(ring) / (RINGS - 1)
@@ -147,7 +160,7 @@ func _outline(rect: Rect2, shine: float, seeded: int) -> void:
 		var strength: float = lerpf(room.glow_rings[low], room.glow_rings[high], at - low)
 		# The copies' unevenness, one a ring, as the plates' glow is patchy round its thing.
 		strength *= copies[ring % copies.size()].z / maxf(strongest, 0.01)
-		_ring.border_color = Color(room.glow_color, strength * shine)
+		_ring.border_color = Color(gold, strength * shine)
 		_ring.set_border_width_all(int(band))
 		_ring.set_corner_radius_all(int(out + CORNER))
 		draw_style_box(_ring, rect.grow(out + band / 2.0))

@@ -367,6 +367,10 @@ func _check_slip(where: String) -> void:
 	var target: Rect2 = layer.glow().lit_area()
 	assert_bool(target.has_area()).override_failure_message(where + " light").is_true()
 	assert_bool(rect.intersects(target)).override_failure_message(where + " target").is_false()
+	# Declare and the report's way on lie on cream paper, where the light is the amber.
+	var on_paper: bool = _app.arrival.director.highlight() in ["declare", "continue"]
+	var amber: bool = layer.glow().on_paper
+	assert_bool(amber).override_failure_message(where + " paper light").is_equal(on_paper)
 	var table: TableScreen = _app.switcher.current() as TableScreen
 	if table != null:
 		# The hand, and the brigade notice on the wall behind the table.

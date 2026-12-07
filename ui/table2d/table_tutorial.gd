@@ -129,6 +129,11 @@ func _on_played(event: RunEvent) -> void:
 		director.answered()
 
 
+## True where what the step asks for lies on cream paper: Declare, on the claim sheet.
+func tutorial_on_paper(key: String) -> bool:
+	return key == "declare"
+
+
 ## What the step asks for, each thing lit by itself. A play step's cards are put up as
 ## chosen, so what is left to press is Play; a card the player has put down again is lit
 ## in its place.
