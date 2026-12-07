@@ -18,6 +18,8 @@ const NAME_SIZE: int = 27
 const RULE_SIZE: int = 17
 ## Where a card's rules keep the room they were fitted to.
 const FITTED: StringName = &"fitted_room"
+## Where a card's rules keep the size they fit at on their own, before the row matches it.
+const OWN_SIZE: StringName = &"own_size"
 ## The node name of the rules under the Cadre's name.
 const RULES: String = "Rules"
 
@@ -132,7 +134,24 @@ static func _fit_rules(card: VBoxContainer, rules: KeywordText) -> void:
 	var fits: Callable = func(px: int) -> bool:
 		rules.add_theme_font_size_override("normal_font_size", px)
 		return rules.get_content_height() <= room
-	fits.call(TextSize.fit(RULE_SIZE, RULE_SIZE, fits))
+	var own: int = TextSize.fit(RULE_SIZE, RULE_SIZE, fits)
+	rules.set_meta(OWN_SIZE, own)
+	_match_row(card.get_parent().get_parent(), own)
+
+
+## Every card in row sets its rules at the smallest size any of them fits at, so a row of
+## cards reads at one line pitch; own is the size the card fitted now.
+static func _match_row(row: Node, own: int) -> void:
+	var least: int = own
+	var all: Array[Node] = []
+	if row != null:
+		for found: Node in row.find_children(RULES, "", true, false):
+			if not found.is_queued_for_deletion():
+				all.append(found)
+	for found: Node in all:
+		least = mini(least, int(found.get_meta(OWN_SIZE, least)))
+	for found: Node in all:
+		(found as Control).add_theme_font_size_override("normal_font_size", least)
 
 
 ## The height a card leaves its rules, in pixels; for tests.
