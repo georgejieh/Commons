@@ -25,6 +25,15 @@ const SIDE: float = 6.0
 const SIDE_COMPACT: float = 4.0
 ## The size of the kind's words on the printed band, at Standard text.
 const KIND_SIZE: int = 12
+## The least room either side of the kind's words, in pixels, what a compact leaflet leaves
+## them at Standard: at a larger text size they are set smaller before they come closer
+## to the leaflet's edge.
+const KIND_CLEAR: float = 7.0
+## The room over and under the column, in pixels: over (x) and under (y) at full size, and
+## over (z) and under (w) compact.
+const ENDS: Vector4 = Vector4(18.0, 10.0, 14.0, 10.0)
+## The room between the column's lines, in pixels.
+const LINE_GAP: int = 4
 ## The red line at a leaflet's foot, no smaller than the game's least readable size.
 const STATUS_SIZE: int = 16
 ## A paper-coloured halo round the type, so stains never cross a letter.
@@ -33,6 +42,9 @@ const HALO: int = 4
 const LIFT: float = 14.0
 ## The width of the ring round an armed or cursored leaflet, which reaches this far outside it.
 const RING: float = 3.0
+
+## The kind's tracked face, made once, to measure its words.
+static var _kind_face: Font = null
 
 ## The tray place it holds, from 0, or -1 before it is dressed.
 var slot: int = -1
@@ -64,12 +76,12 @@ func _init() -> void:
 	var margins: StyleBoxEmpty = StyleBoxEmpty.new()
 	margins.content_margin_left = SIDE
 	margins.content_margin_right = SIDE
-	margins.content_margin_top = 18
-	margins.content_margin_bottom = 10
+	margins.content_margin_top = ENDS.x
+	margins.content_margin_bottom = ENDS.y
 	add_theme_stylebox_override("panel", margins)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 4)
+	column.add_theme_constant_override("separation", LINE_GAP)
 	_eyebrow.theme_type_variation = CommonsTheme.EYEBROW
 	_eyebrow.add_theme_font_size_override("font_size", TextSize.px(KIND_SIZE))
 	_eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -102,6 +114,7 @@ func show_campaign(
 	_private = private
 	_eyebrow.text = tr("campaign.eyebrow.private" if private else "campaign.eyebrow.collective")
 	_eyebrow.text = _eyebrow.text.to_upper()
+	_fit_kind()
 	_fit_name(title)
 	var paper: Color = _ground()
 	for label: Label in [_eyebrow, _name, status]:
@@ -132,12 +145,14 @@ func set_compact(on: bool) -> void:
 	pivot_offset = extent / 2.0
 	_compact = on
 	_name.custom_minimum_size = Vector2(extent.x - (SIDE_COMPACT if on else SIDE) * 2.0, 0)
-	_fit_name(_name.text)
 	var margins: StyleBoxEmpty = get_theme_stylebox("panel") as StyleBoxEmpty
 	if margins != null:
-		margins.content_margin_top = 14 if on else 18
+		margins.content_margin_top = ENDS.z if on else ENDS.x
+		margins.content_margin_bottom = ENDS.w if on else ENDS.y
 		margins.content_margin_left = SIDE_COMPACT if on else SIDE
 		margins.content_margin_right = SIDE_COMPACT if on else SIDE
+	_fit_kind()
+	_fit_name(_name.text)
 	queue_redraw()
 
 
@@ -148,6 +163,28 @@ func _fit_name(title: String) -> void:
 	var least: int = LEAST_COMPACT_NAME if _compact else LEAST_NAME
 	var wide: float = _name.custom_minimum_size.x
 	NameFit.apply(_name, title, wide, TextSize.px(base), TextSize.least(least))
+
+
+## The kind's tracked face.
+static func _kind() -> Font:
+	if _kind_face == null:
+		_kind_face = CommonsTheme.tracked()
+	return _kind_face
+
+
+## The kind's words as large as the text size asks while they keep KIND_CLEAR from each
+## edge, never under Standard.
+func _fit_kind() -> void:
+	var face: Font = _kind()
+	var room: float = custom_minimum_size.x - KIND_CLEAR * 2.0
+	var fits: Callable = func(px: int) -> bool:
+		return face.get_string_size(_eyebrow.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= room
+	_eyebrow.add_theme_font_size_override("font_size", TextSize.fit(KIND_SIZE, KIND_SIZE, fits))
+
+
+## The kind's words on the band, for tests.
+func kind_label() -> Label:
+	return _eyebrow
 
 
 ## The name as set, for tests.

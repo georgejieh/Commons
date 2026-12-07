@@ -60,7 +60,8 @@ func _open(screen_id: String = ScreenId.STORE) -> StoreScreen:
 
 
 ## With a fresh store the rules and the Rate lines stand larger than Standard at Large and
-## at Largest, and no smaller than it takes to stand in their paper.
+## at Largest, and no smaller than it takes to stand in their paper; a row of stall cards
+## reads at one size, the least any of them fits at.
 func test_rules_and_rate_lines_grow_as_far_as_their_paper_has_room() -> void:
 	for level: int in [1, 2]:
 		Settings.set_value(TextSize.SETTING, level)
@@ -68,8 +69,25 @@ func test_rules_and_rate_lines_grow_as_far_as_their_paper_has_room() -> void:
 			get_tree().root.size = screen_size
 			var store: StoreScreen = await _open()
 			var where: String = "%s text %d" % [screen_size, level]
+			# Each card fits its rules once it has its width, and the row then takes the least.
+			var read: Callable = func() -> Array[int]:
+				var pitches: Array[int] = []
+				for card: Node in store.cadres.row.get_children():
+					var printed: Control = card.find_child(StoreCard.RULES, true, false)
+					if printed != null:
+						pitches.append(printed.get_theme_font_size("normal_font_size"))
+				return pitches
+			await TestWait.still(self, read, "the stall's rules at rest")
+			var sizes: Array[int] = []
 			for card: Node in store.cadres.row.get_children():
 				_check_rules(card, where)
+				var rules: Control = card.find_child(StoreCard.RULES, true, false)
+				if rules != null:
+					sizes.append(rules.get_theme_font_size("normal_font_size"))
+			# One line pitch across the row of stall cards.
+			assert_int(sizes.max()).override_failure_message("%s %s" % [where, sizes]).is_equal(
+				sizes.min()
+			)
 			for paper: DirectivePaper in store.directives.papers():
 				await _check_rates(store.directives, paper, where)
 
@@ -80,10 +98,12 @@ func _check_rules(card: Node, where: String) -> void:
 	assert_int(px).override_failure_message(where + " rules").is_greater(StoreCard.RULE_SIZE)
 	var room: float = StoreCard.rules_room(card.get_child(0) as VBoxContainer)
 	assert_float(float(rules.get_content_height())).is_less_equal(room + ClipCheck.SLACK)
-	if px == TextSize.px(StoreCard.RULE_SIZE):
+	# The row reads at one size, the least any card fits at: only that card is full.
+	if px == TextSize.px(StoreCard.RULE_SIZE) or int(rules.get_meta(StoreCard.OWN_SIZE)) > px:
 		return
 	rules.add_theme_font_size_override("normal_font_size", px + 1)
 	assert_float(float(rules.get_content_height())).override_failure_message(where).is_greater(room)
+	rules.add_theme_font_size_override("normal_font_size", px)
 
 
 func _check_rates(row: DirectiveRow, paper: DirectivePaper, where: String) -> void:
