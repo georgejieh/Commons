@@ -35,6 +35,13 @@ func show_cards(cards: int, room: float) -> void:
 	queue_redraw()
 
 
+## How far the fan's backs reach below its foot as drawn, turned and edged, in pixels.
+func overhang() -> float:
+	var back: Vector2 = front.custom_minimum_size
+	var turn: float = deg_to_rad(_desk.fan_turn)
+	return (back.x / 2.0 + _desk.fan_edge) * sin(turn) + _desk.fan_edge * cos(turn)
+
+
 ## How many backs the fan shows, for tests.
 func shown() -> int:
 	return _shown if front.visible else 0

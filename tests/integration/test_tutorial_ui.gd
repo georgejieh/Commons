@@ -419,6 +419,6 @@ func test_the_table_names_the_notice_to_keep_clear_of() -> void:
 	await _until_prompt()
 	var table: TableScreen = _app.switcher.current()
 	var notice: bool = table.tutorial.tutorial_avoid().any(
-		func(rect: Rect2) -> bool: return rect.size.is_equal_approx(DreadDressing.NOTICE_AT.size)
+		func(rect: Rect2) -> bool: return rect.size.is_equal_approx(DreadDressing.notice_at().size)
 	)
 	assert_bool(notice).is_true()

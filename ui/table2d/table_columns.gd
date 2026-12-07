@@ -119,7 +119,7 @@ func _fit_tray() -> bool:
 		if top + tall <= over:
 			_settle_tray(top, false)
 			return true
-		if top + tall <= DreadDressing.NOTICE_AT.end.y:
+		if top + tall <= DreadDressing.notice_at().end.y:
 			_settle_tray(top, true)
 			return true
 		if size > least and _left.has_intel():
@@ -197,7 +197,7 @@ func _strip_top() -> float:
 
 func _tray_top() -> float:
 	return maxf(
-		TableCampaigns.TRAY_AT.y, _left.position.y + _left.get_combined_minimum_size().y + TRAY_GAP
+		TableCampaigns.TRAY_TOP, _left.position.y + _left.get_combined_minimum_size().y + TRAY_GAP
 	)
 
 

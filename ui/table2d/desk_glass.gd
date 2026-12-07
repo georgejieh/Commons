@@ -11,6 +11,10 @@ extends Control
 
 ## The seed the glass's chips, scratches and cracks are drawn from.
 const SEED: int = 4613
+## How far each corner clip stands out past the glass's corner, in pixels.
+const CLIP_OUT: float = 4.0
+## Where a clip's shadow falls from it, in pixels.
+const CLIP_SHADOW: Vector2 = Vector2(2.0, 3.0)
 ## How many points a crack has.
 const CRACK_STEPS: int = 7
 ## How far each step of a crack may turn, in radians.
@@ -97,18 +101,13 @@ func _draw_lit_edges(spoiled: float) -> void:
 ## shadow under it on the glass. Worn at stage 0, darker and spotted as the stages go.
 func _draw_clip(corner: Vector2, rng: RandomNumberGenerator, spoiled: float) -> void:
 	var arm: Vector2 = _desk.clip_arm
-	var inward: Vector2 = Vector2(
-		1.0 if corner.x < size.x / 2.0 else -1.0, 1.0 if corner.y < size.y / 2.0 else -1.0
-	)
+	var inward: Vector2 = _inward(corner)
 	var tarnish: float = 0.25 + 0.6 * spoiled
 	var brass: Color = _desk.clip_brass.lerp(_desk.clip_tarnish, tarnish)
-	var out: Vector2 = -inward * 4.0
-	var arms: Array[Rect2] = [
-		Rect2(corner + out, Vector2(arm.x, arm.y) * inward).abs(),
-		Rect2(corner + out, Vector2(arm.y, arm.x) * inward).abs(),
-	]
+	var out: Vector2 = -inward * CLIP_OUT
+	var arms: Array[Rect2] = _arms(corner)
 	for piece: Rect2 in arms:
-		draw_rect(Rect2(piece.position + Vector2(2.0, 3.0), piece.size), Color(0, 0, 0, 0.35))
+		draw_rect(Rect2(piece.position + CLIP_SHADOW, piece.size), Color(0, 0, 0, 0.35))
 	for piece: Rect2 in arms:
 		draw_rect(piece, brass)
 		draw_rect(piece, brass.darkened(0.55), false, 1.0)
@@ -128,6 +127,35 @@ func _draw_clip(corner: Vector2, rng: RandomNumberGenerator, spoiled: float) -> 
 	draw_circle(screw, 3.5, brass.darkened(0.45))
 	draw_circle(screw, 2.5, brass.lightened(0.15))
 	draw_line(screw - Vector2(2.0, 1.0), screw + Vector2(2.0, 1.0), brass.darkened(0.6), 1.0)
+
+
+## Each arm of the corner clips with its shadow, as drawn on screen: the board's corner
+## brackets, which nothing on the table may come near.
+func clip_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for corner: Vector2 in [Vector2.ZERO, Vector2(size.x, 0.0), size, Vector2(0.0, size.y)]:
+		for piece: Rect2 in _arms(corner):
+			var drawn: Rect2 = piece.merge(Rect2(piece.position + CLIP_SHADOW, piece.size))
+			rects.append(Rect2(global_position + drawn.position, drawn.size))
+	return rects
+
+
+## Toward the glass from corner, across and down.
+func _inward(corner: Vector2) -> Vector2:
+	return Vector2(
+		1.0 if corner.x < size.x / 2.0 else -1.0, 1.0 if corner.y < size.y / 2.0 else -1.0
+	)
+
+
+## A clip's two arms along the glass's edges at corner, in the glass's pixels.
+func _arms(corner: Vector2) -> Array[Rect2]:
+	var arm: Vector2 = _desk.clip_arm
+	var inward: Vector2 = _inward(corner)
+	var at: Vector2 = corner - inward * CLIP_OUT
+	return [
+		Rect2(at, Vector2(arm.x, arm.y) * inward).abs(),
+		Rect2(at, Vector2(arm.y, arm.x) * inward).abs()
+	]
 
 
 ## Two pale bands leaning across the glass, as the lamp catches it.

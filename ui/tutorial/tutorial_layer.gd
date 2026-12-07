@@ -2,9 +2,10 @@ class_name TutorialLayer
 extends Control
 ## The arrival over every screen it plays on (ADR 0026): Wang's slip, the light on what
 ## the step asks for (TutorialGlow), the Skip button in the corner and the question it
-## asks, and the "Begin your first year" button for the last step. Skip stands where the
-## table's Menu does, with its size of words and its margins from the top and right edge;
-## at the table, beside Menu (tutorial_skip). It reads the
+## asks, and the "Begin your first year" button for the last step. Skip is Menu's twin, the
+## same riveted plate with the same size of words (RackLine): on a page with no rack it
+## stands where Menu's plate stands at the table; at the table, on the rack one gap left of
+## Menu's keys (tutorial_skip). It reads the
 ## director and the screen shown; it sends nothing to the run. Screens name their
 ## targets with tutorial_target(key) or, for the table, tutorial_rects(key); they may
 ## name what the slip must keep clear of, or with tutorial_place(slip) stand the slip at
@@ -13,18 +14,16 @@ extends Control
 
 ## Above the highest piece a screen lifts, the envelope overlay's 4.
 const DRAW_ORDER: int = 5
-## The looks of Skip a band redraws.
-const SKIP_STATES: Array[String] = ["normal", "hover", "pressed", "focus", "disabled"]
+## The "Begin your first year" button's margins from the screen's right edge and foot.
+const BEGIN_CORNER: Vector2 = Vector2(32.0, 14.0)
 
 var _app: App = null
 var _director: TutorialDirector = null
 var _slip: TutorialSlip = TutorialSlip.new()
 var _glow: TutorialGlow = TutorialGlow.new()
-var _skip: Button = ScreenKit.button("", CommonsTheme.GHOST)
+var _skip: PropButton = PropButton.new("", "", PropButton.Opens.ON_HOVER, false)
 var _begin: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 var _confirm: SkipConfirm = SkipConfirm.new()
-## The band Skip's face is drawn in, or none.
-var _skip_band: Rect2 = Rect2()
 ## The step and target focus was last put on, so it moves only when they change.
 var _focused: String = ""
 ## The thing the step lights, whose glows are found once when it changes, not every frame.
@@ -41,9 +40,7 @@ func _ready() -> void:
 	for child: Control in [_glow, _slip, _begin, _skip, _confirm]:
 		add_child(child)
 	_skip.text = tr("tutorial.skip")
-	# As wide as its word, so it stands clear of a page that reaches the corner.
-	_skip.custom_minimum_size = Vector2.ZERO
-	_skip.add_theme_font_size_override("font_size", TextSize.px(TableHud.MENU_SIZE))
+	RoomKit.set_words([_skip] as Array[Control], TableHud.MENU_SIZE)
 	_skip.pressed.connect(_confirm.ask)
 	_begin.text = tr("tutorial.begin")
 	_begin.pressed.connect(_on_begin)
@@ -91,24 +88,6 @@ func slip() -> TutorialSlip:
 ## The light on what a step asks for, for tests.
 func glow() -> TutorialGlow:
 	return _glow
-
-
-## Where a screen's corner control shows its words, Skip shows its own face: as tall as
-## that control, its plate level with the other's (BandBox). An empty band is Skip as it is.
-func _dress_skip(band: Rect2) -> void:
-	if band == _skip_band:
-		return
-	_skip_band = band
-	for state: String in SKIP_STATES:
-		_skip.remove_theme_stylebox_override(state)
-	if band.size.y <= 0.0:
-		return
-	var font: Font = _skip.get_theme_font("font")
-	var words: float = font.get_height(_skip.get_theme_font_size("font_size"))
-	for state: String in SKIP_STATES:
-		_skip.add_theme_stylebox_override(
-			state, BandBox.new(_skip.get_theme_stylebox(state), band, words)
-		)
 
 
 ## The Skip button, for tests.
@@ -169,20 +148,17 @@ func _process(_delta: float) -> void:
 ## Lights the target on the screen shown and stands the slip by it, or at its home.
 func _layout() -> void:
 	var size_now: Vector2 = get_viewport_rect().size
-	var corner: Vector2 = Vector2(TableHud.SIDE, TableHud.TOP)
 	var guide: Object = _guide()
-	var band: Rect2 = Rect2()
-	if guide != null and guide.has_method("tutorial_skip_band"):
-		band = guide.call("tutorial_skip_band")
-	_dress_skip(band)
-	_skip.reset_size()
-	_skip.position = Vector2(size_now.x - corner.x - _skip.size.x, corner.y)
+	var plate: Rect2 = RackLine.menu_plate(_skip.get_theme_font("font"))
+	if _skip.plate_least != plate.size:
+		_skip.plate_least = plate.size
+	_skip.size = plate.size
+	_skip.position = plate.position
 	if guide != null and guide.has_method("tutorial_skip"):
-		var held: Rect2 = guide.call("tutorial_skip", _skip.size)
+		var held: Rect2 = guide.call("tutorial_skip", plate.size)
 		_skip.position = held.position
-		_skip.size.y = maxf(held.size.y, _skip.size.y)
 	_begin.reset_size()
-	_begin.position = size_now - _begin.size - corner
+	_begin.position = size_now - _begin.size - BEGIN_CORNER
 	if guide != null and guide.has_method("tutorial_begin"):
 		_begin.position = guide.call("tutorial_begin", _begin.size)
 	var menu_open: bool = _app.menu_is_open()

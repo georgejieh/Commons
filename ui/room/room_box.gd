@@ -36,6 +36,12 @@ func drawn_rect(rect: Rect2) -> Rect2:
 	return _whole(rect, _scale(rect))
 
 
+## Where the part's own painted pixels lie for a control's box, its clear margin left out.
+func painted_rect(rect: Rect2) -> Rect2:
+	var scale: float = _scale(rect)
+	return ArtSilhouette.in_slices(_art, _whole(rect, scale), scale)
+
+
 func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return

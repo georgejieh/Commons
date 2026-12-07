@@ -33,7 +33,7 @@ static func _tallest(app: App, suite: GdUnitTestSuite, ids: Array[String]) -> St
 	var state: RunState = _loop(app).state
 	var strip: DebuffStrip = DebuffStrip.new()
 	app.add_child(strip)
-	strip.size = Vector2(TableWorstCase.STRIP_WIDTH, 0.0)
+	strip.size = Vector2(TableWorstCase.strip_width(), 0.0)
 	state.debuff_ladder.assign(["", "", "", ""])
 	var tallest: String = ""
 	var height: float = -1.0

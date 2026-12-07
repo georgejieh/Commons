@@ -25,9 +25,11 @@ extends Resource
 @export var poster_keep: float = 40.0
 
 @export_group("Glass")
-## The sheet of desk glass: from the screen's left edge to the ledger, and from under the
+## The sheet of desk glass, the board every piece on the table is laid from: from just in
+## from the screen's left edge, so its corner clips show whole, to short of the ledger and
+## the controls by as much as keeps them 8 px off its right clips, and from under the
 ## rack to the desk's near edge.
-@export var glass: Rect2 = Rect2(0.0, 140.0, 1546.0, 924.0)
+@export var glass: Rect2 = Rect2(6.0, 140.0, 1536.0, 924.0)
 ## The width of the glass's bright bevel, in pixels.
 @export var bevel_width: float = 1.5
 ## The bevel's light, clean.
@@ -78,16 +80,20 @@ extends Resource
 ## How soft a card's contact shadow is, in pixels.
 @export var card_shadow_soft: float = 5.0
 
+@export_group("Grid")
+## The board's grid (ADR 0046): its centre line is the glass's own middle, and its left
+## and right lines stand this far in from the glass's left and right edges. The seats,
+## the papers under them and the prompt's slip stand on the outer lines; the play, the
+## kitty, the centred sheets, the callouts and the tutor's slip in the top lane on the
+## centre line (TableDesk.centre_x, left_line, right_line).
+@export var margin: float = 48.0
+
 @export_group("Layout")
-## The middle of the play on the glass, across. The Cadre board centres on it between the
-## seats.
-@export var play_center: float = 790.0
 ## Where the villagers' places start, down the glass.
 @export var seat_top: float = 146.0
-## A villager's place's width.
+## A villager's place's width. The left place stands on the grid's left line, the right
+## one on its right line, so the two mirror about the centre line.
 @export var seat_width: float = 380.0
-## How far each villager's place stands from the play's middle.
-@export var seat_offset: float = 330.0
 ## The Cadre board's top and size, centred on the play's middle.
 @export var board: Rect2 = Rect2(0.0, 168.0, 596.0, 140.0)
 ## The trick's box: half its width about the play's middle, its top and its height. It
@@ -104,8 +110,9 @@ extends Resource
 @export var weight_tall: float = 54.0
 ## The paperweight's clearance from the first leaflet's right edge and its first words.
 @export var weight_clear: float = 3.0
-## The strip under the glass that says what the player is this round.
-@export var you_at: Rect2 = Rect2(120.0, 746.0, 900.0, 40.0)
+## The top of the strip under the glass that says what the player is this round; its left
+## edge is the grid's left line, and it is as long as its words.
+@export var you_top: float = 746.0
 ## The strip's margins round its words: left, top, right, foot. Its top is narrow, so the
 ## words stand where the line always stood, just under the notice; its right end curls up
 ## about 10 px, so the right margin is that much wider and the words stand evenly.
@@ -126,19 +133,24 @@ extends Resource
 @export var pencil_at: Vector2 = Vector2(28.0, 270.0)
 
 @export_group("Rack")
-## Where the rack's things stand along it: from its left end to its right, from the
-## screen's top to the rack's front edge, where they stand; a thing taller than the rack
-## rises against the wood behind it.
+## Where the rack's things stand along it: the left end the first thing's paint starts on,
+## and the rack's length. Every thing stands with its middle on the rack's line.
 @export var rack: Rect2 = Rect2(84.0, 0.0, 1752.0, 104.0)
-## Between the rack's things, in pixels.
+## The rows of the top piece where the rack's face is painted: its back edge and its front
+## edge, over the lip. The rack's line, every thing's middle on it, is halfway between.
+@export var rack_face: Vector2 = Vector2(20.0, 91.0)
+## Between the paint of two neighbours on the rack, in pixels.
 @export var rack_gap: float = 18.0
-## How tall the calendar stands.
-@export var calendar_tall: float = 104.0
-## The margins of the calendar's leaf, where the run's place is written: its sides, the
-## rings and red band over it, and the page edges under it. The leaf's painted plate stands
-## 2 px in from the art's left edge and 8 px from its right, so the sides keep 14 px of
-## plate each side of the words.
-@export var calendar_leaf: Vector4 = Vector4(16.0, 31.0, 22.0, 30.0)
+## The narrowest the Quota's bar gives way to when the rack runs out of room, before the
+## gaps narrow.
+@export var quota_least: float = 170.0
+## How tall the calendar stands: its rings and its page edges inside the rack's face.
+@export var calendar_tall: float = 90.0
+## The calendar's painted leaf, in the sprite's own pixels, in from each edge: left, under
+## the rings' red band, right (the page edges beside it), and over the page edges under it.
+@export var calendar_plate: Vector4 = Vector4(6.0, 46.0, 15.0, 21.0)
+## The leaf the run's place keeps each side of its longest line, in pixels.
+@export var calendar_pad: float = 14.0
 ## The Quota's bar, in pixels.
 @export var quota_bar: Vector2 = Vector2(300.0, 30.0)
 ## Each meter's bar, in pixels.
@@ -151,7 +163,7 @@ extends Resource
 @export var bar_ground: Color = Color(0.24, 0.16, 0.09, 0.16)
 ## The rule inked round a meter's bar.
 @export var bar_rule: Color = Color(0.17, 0.11, 0.06, 0.8)
-## How tall the keys hang over the word Menu.
+## How tall the keys hang on their hook beside Menu.
 @export var keys_tall: float = 66.0
 ## Seconds a gauge's bar takes to reach a new value.
 @export var fill_time: float = 0.6
@@ -230,15 +242,18 @@ extends Resource
 @export var card_clip: float = 34.0
 ## The inner edges of a registration card's red rule, from its left, top, right and foot.
 @export var card_rule: Vector4 = Vector4(18.0, 24.0, 23.0, 26.0)
-## The least the placard keeps from the card's red rule.
-@export var placard_rule_gap: float = 4.0
-## The least the placard's top stands under the count's baseline.
-@export var placard_under_count: float = 6.0
-## The least share of its painted height the placard's board is squashed to, to stay
-## inside the rule.
-@export var placard_least: float = 0.78
-## The most the name and the count rise while the placard is on, to give it room.
-@export var placard_lift: float = 6.0
+## The role row's band at Standard. Both cards keep it, with or without a role or the
+## placard, so their rows stand level; the role line is centred in it and the placard
+## stands in it. Its line's share grows with the text size, its role_room does not.
+@export var role_band: float = 40.0
+## The room in the role row's band beside its line, for the placard's gap and its shadow.
+@export var role_room: float = 12.0
+## The least the placard's top stands under the fan's foot as drawn.
+@export var role_gap: float = 4.0
+## The placard's shadow on the card: how far it falls down (x) and how soft it is (y).
+@export var placard_shadow: Vector2 = Vector2(2.0, 3.0)
+## The least the placard's shadow keeps inside the card's red rule.
+@export var placard_rule_clear: float = 6.0
 ## The placard's width at Standard; wider where its word needs it.
 @export var placard_width: float = 124.0
 ## The board in the placard's painting, its string and its air cut away, in its pixels.
@@ -251,12 +266,15 @@ extends Resource
 @export var tack_ink: Color = Color(0.2, 0.14, 0.08, 0.9)
 
 @export_group("Controls")
-## The controls' place at the player's right hand: the prompt's slip on the glass at its
-## left, as wide as prompt_width, and the things on the wood under the ledger at its
-## right. Its foot holds; a taller prompt grows up into the empty glass.
+## The controls' place at the player's right hand: the prompt's slip on the glass, as
+## wide as prompt_width and ending on the grid's right line, and the things on the wood
+## under the ledger at its right. Its foot holds; a taller prompt grows up into the empty
+## glass.
 @export var actions: Rect2 = Rect2(1236.0, 640.0, 668.0, 416.0)
-## How wide the prompt's slip is, from the place's left edge.
-@export var prompt_width: float = 300.0
+## How wide the prompt's slip is, back from the grid's right line: as wide as keeps the
+## longest prompt to three lines at the largest text and the slip clear of the hand's
+## last card.
+@export var prompt_width: float = 284.0
 ## The slip's painted border as drawn, before its flat paper begins: left, top, right, foot.
 @export var prompt_edge: Vector4 = Vector4(4.0, 1.0, 4.0, 3.0)
 ## From the slip's paper to its words: at each side (x), and to the first line's capitals

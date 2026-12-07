@@ -171,7 +171,7 @@ func hold(box: Rect2) -> void:
 	position = box.position
 	size = box.size
 	var room: float = box.size.x - _desk.things_from
-	var cell: float = floorf((room - _desk.thing_gap.x) / 2.0)
+	var cell: float = TableDesk.control_cell(box)
 	var fits: Callable = func(tried: int) -> bool:
 		for button: PropButton in _all():
 			if _label_width(button, tried) > cell:
@@ -228,12 +228,13 @@ func _set_slip_margins(font_size: int) -> void:
 	paper.content_margin_bottom = edge.w + gap.y - font.get_descent(font_size)
 
 
-## The slip at the place's foot and left edge, as tall as its prompt.
+## The slip at the place's foot, ending on the board's right line, as tall as its prompt.
 func _place_slip() -> void:
 	_slip.reset_size()
 	var tall: float = _slip.get_combined_minimum_size().y
 	_slip.size = Vector2(_desk.prompt_width, tall)
-	_slip.position = Vector2(0.0, size.y - tall)
+	var left: float = TableDesk.right_line() - _held.position.x - _desk.prompt_width
+	_slip.position = Vector2(left, size.y - tall)
 
 
 ## Measures the prompt's box from every prompt the line can show, playing and bidding, at

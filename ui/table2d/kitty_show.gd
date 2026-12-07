@@ -8,11 +8,12 @@ const SHOW: float = 0.9
 ## Seconds the queue is held past the kitty's sweep, so the landlord's first play never
 ## lands under it.
 const MARGIN: float = 0.12
-## Where the kitty's cards are dealt from.
-const FROM: Vector2 = Vector2(790, 200)
-## Where the kitty's name stands at Standard, its middle. At a larger size it grows upward
-## from the same foot, so it never comes down onto the cards under it.
-const LABEL_AT: Vector2 = Vector2(790, 420)
+## How far down the glass the kitty's cards are dealt from, on the board's centre line.
+const FROM_Y: float = 200.0
+## How far down the glass the kitty's name stands at Standard, its middle, on the board's
+## centre line. At a larger size it grows upward from the same foot, so it never comes
+## down onto the cards under it.
+const LABEL_Y: float = 420.0
 ## The size of the kitty's name at Standard.
 const NAME_SIZE: int = 34
 ## The width of the name's ink outline, in pixels.
@@ -38,7 +39,7 @@ func show_cards(
 	pile: TrickPile, cards: Array[CardInstance], wild_shown: bool, to: Vector2
 ) -> float:
 	pile.clear()
-	pile.show_play(cards, FROM, [], null, wild_shown)
+	pile.show_play(cards, KittyShow.deal_from(), [], null, wild_shown)
 	reset_size()
 	position = name_at(self)
 	visible = true
@@ -51,8 +52,18 @@ func show_cards(
 	return SHOW + UiMotion.PRESETS.sweep + MARGIN
 
 
-## Where a name of the kitty's size stands, its top left: centred on LABEL_AT across, its
+## Where the kitty's cards are dealt from: the board's centre line, over the trick.
+static func deal_from() -> Vector2:
+	return Vector2(TableDesk.centre_x(), FROM_Y)
+
+
+## Where the kitty's name stands at Standard, its middle: on the board's centre line.
+static func label_at() -> Vector2:
+	return Vector2(TableDesk.centre_x(), LABEL_Y)
+
+
+## Where a name of the kitty's size stands, its top left: centred on label_at() across, its
 ## foot where a name at Standard has it.
 static func name_at(label: Label) -> Vector2:
-	var foot: float = LABEL_AT.y + label.get_theme_font("font").get_height(NAME_SIZE) / 2.0
-	return Vector2(LABEL_AT.x - label.size.x / 2.0, foot - label.size.y)
+	var foot: float = LABEL_Y + label.get_theme_font("font").get_height(NAME_SIZE) / 2.0
+	return Vector2(TableDesk.centre_x() - label.size.x / 2.0, foot - label.size.y)

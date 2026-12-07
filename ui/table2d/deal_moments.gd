@@ -21,15 +21,14 @@ const WORD_OUTLINE: int = 10
 const NOTE_SIZE: int = 18
 ## The note's paper padding, in pixels.
 const NOTE_PADDING: int = 22
-## Where the word stands: where the kitty's label does.
-const WORD_AT: Vector2 = KittyShow.LABEL_AT
 ## How far under the lowest a laid card can reach the note stands, in pixels, so it never
 ## covers one.
 const NOTE_GAP: float = 12.0
 ## How long the set-aside cards lie face up before they leave, in seconds.
 const ASIDE_SHOW: float = 1.4
-## Where the set-aside cards are swept to: off the top of the table, away from every seat.
-const OFF_TABLE: Vector2 = Vector2(790, -240)
+## How far above the screen the set-aside cards are swept to, on the board's centre line:
+## off the top of the table, away from every seat.
+const OFF_TABLE_Y: float = -240.0
 ## Seconds the queue is held after the sweep, so the next beat does not start on it.
 const MARGIN: float = 0.12
 
@@ -212,7 +211,7 @@ func _see_kitty(cards: Array[CardInstance]) -> void:
 		return
 	_put_away()
 	_pile.clear()
-	_pile.show_play(cards, KittyShow.FROM)
+	_pile.show_play(cards, KittyShow.deal_from())
 	_show_words(tr("keyword.kitty.name"), tr("table.kitty_seen"))
 	_kitty_shown = true
 	_kitty = cards
@@ -227,13 +226,15 @@ func _show_words(word: String, note: String) -> void:
 	_note_text.text = note
 	_note.reset_size()
 	var below: float = _pile.global_position.y + _pile.reach_below() + NOTE_GAP
-	_note.position = Vector2(WORD_AT.x - _note.size.x / 2.0, below) - global_position
+	# Under the word, which stands where the kitty's name does.
+	var middle: float = KittyShow.label_at().x
+	_note.position = Vector2(middle - _note.size.x / 2.0, below) - global_position
 	_note.visible = true
 
 
 func _sweep() -> void:
 	_laid = false
-	_pile.sweep(OFF_TABLE)
+	_pile.sweep(Vector2(TableDesk.centre_x(), OFF_TABLE_Y))
 
 
 func _put_away() -> void:
