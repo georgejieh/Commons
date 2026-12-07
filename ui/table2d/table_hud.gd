@@ -4,7 +4,10 @@ extends Control
 ## calendar, its leaf lettered with where you are in the run; the Quota, Famine and
 ## Denunciation gauges, each a paper strip in a brass holder with its name and its bar
 ## inked on it, the grain sack by Famine and the suggestion box by Denunciation; the coupon
-## booklet with the coupons held; and the office keys on their hook, which open the menu.
+## booklet with the coupons held; and Menu, a plate with the office keys on their hook
+## beside it. Every thing stands with the middle of its paint on the rack's line, one gap
+## between neighbours (RackRow); Menu's plate is a meter plate's height, on that line,
+## ending over the controls' labels below.
 ## It reads the run through its view and never changes it. Each figure shows as
 ## ShownFigures says (ADR 0022): a dark meter is "None reported" in place of its bar and
 ## never pulses, a dark norm hides the Quota's target, and at the stage past the last
@@ -24,11 +27,6 @@ const QUOTA_SIZE: int = 20
 const QUOTA: String = "quota"
 ## The Menu's words at Standard, and every quiet corner control's.
 const MENU_SIZE: int = 18
-## The corner a quiet control keeps on a screen with no rack, as the arrival's Skip: its
-## margin from the screen's side, in pixels.
-const SIDE: int = 32
-## The same corner's margin from the screen's top, in pixels.
-const TOP: int = 14
 
 ## Where you are in the run, on the calendar's leaf.
 var status: Label = Label.new()
@@ -40,18 +38,16 @@ var quota: QuotaBar = QuotaBar.new()
 var famine: ProgressBar = ProgressBar.new()
 ## The Denunciation meter's bar.
 var denunciation: ProgressBar = ProgressBar.new()
-## The keys on their hook: they open the pause menu.
+## Menu's plate, the keys on their hook beside it: they open the pause menu.
 var menu: PropButton = PropButton.new(
-	RoomParts.KEYS, RoomParts.KEYS_SWUNG, PropButton.Opens.ON_HOVER, false, true
+	RoomParts.KEYS, RoomParts.KEYS_SWUNG, PropButton.Opens.ON_HOVER, false, false
 )
-## Room kept left of Menu for another quiet control, as the arrival's Skip; none at rest.
-var corner_room: Control = Control.new()
 ## The rack's loose things that answer a touch, by name, for tests and the walks.
 var toys: Dictionary[String, DeskToy] = {}
 
 var _desk: DeskTop = TableDesk.DESK
 var _target: float = 1.0
-## The width the corner's room was last given.
+## The width of the room kept left of Menu's keys, as for the arrival's Skip; none at 0.
 var _corner_wide: float = 0.0
 ## Each meter's bar and the words shown in its place while it is not shown as it is.
 var _bars: Dictionary[String, ProgressBar] = {}
@@ -64,67 +60,66 @@ var _goals: Dictionary[String, float] = {
 }
 var _tweens: Dictionary[String, Tween] = {}
 var _row: RackRow = RackRow.new()
-## The quiet corner Menu holds, at the screen's top right, with room left of it.
-var _corner: HBoxContainer = HBoxContainer.new()
 var _calendar: PanelContainer = RoomKit.panel(
-	RoomParts.CALENDAR, RoomShadow.Kind.STANDS, TableDesk.DESK.calendar_leaf
+	RoomParts.CALENDAR, RoomShadow.Kind.STANDS, Vector4.ZERO
 )
 var _booklet: CouponBooklet = CouponBooklet.new(coupons)
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_row.widest = roundi(_desk.rack_gap)
-	_row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_row.position = _desk.rack.position
-	_row.size = _desk.rack.size
+	_row.widest = _desk.rack_gap
+	_row.line = RackLine.rail_line()
+	_row.position = Vector2(_desk.rack.position.x, 0.0)
+	_row.size = Vector2(_desk.rack.size.x, 2.0 * _row.line)
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_row)
 	_lay_calendar()
 	_row.add_child(_gauge(QUOTA, quota))
+	_row.gives = quota
+	_row.gives_full = _desk.quota_bar.x
+	_row.gives_least = _desk.quota_least
 	_lay_meter(RunCorrections.FAMINE, famine, ScreenKit.GRAIN_BAR, RoomParts.SACK)
 	_lay_meter(RunCorrections.DENUNCIATION, denunciation, ZEAL, RoomParts.SUGGESTION_BOX)
 	coupons.add_theme_font_size_override("font_size", TextSize.px(COUPONS_SIZE))
 	coupons.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	_stand(_booklet)
+	_row.add_child(_booklet)
 	toys["calendar"] = DeskToy.make(_calendar, ThingMotion.Kind.LEAF)
 	toys["booklet"] = DeskToy.make(_booklet, ThingMotion.Kind.RIFFLE)
-	var spare: Control = Control.new()
-	spare.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spare.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_row.add_child(spare)
-	_corner.add_theme_constant_override("separation", roundi(_desk.rack_gap))
-	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_corner)
-	corner_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	corner_room.visible = false
-	_corner.add_child(corner_room)
 	_lay_menu()
-	_corner.resized.connect(_pin_corner)
-	resized.connect(_pin_corner)
+	menu.minimum_size_changed.connect(_pin_corner)
 	_pin_corner()
 
 
-## Menu holds the quiet corner every screen keeps, SIDE from the right edge and TOP from
-## the top, and the rack's row ends a gap short of it.
+## Menu's plate stands as menu_plate() says, its keys beside it, and the rack's row ends a
+## gap short of the keys, or of the room kept for Skip.
 func _pin_corner() -> void:
-	_corner.size = _corner.get_combined_minimum_size()
-	var wide: float = size.x if size.x > 0.0 else get_viewport_rect().size.x
-	var right: float = wide - SIDE
-	_corner.position = Vector2(right - _corner.size.x, TOP)
-	_row.room = _corner.position.x - _desk.rack_gap - _desk.rack.position.x
+	menu.size = menu.get_combined_minimum_size()
+	menu.position = Vector2(
+		TableDesk.plates_right() - menu.size.x, RackLine.rail_line() - menu.size.y / 2.0
+	)
+	var left: float = _keys_left()
+	if _corner_wide > 0.0:
+		left -= _desk.rack_gap + _corner_wide
+	_row.room = left - _desk.rack_gap - _desk.rack.position.x
+
+
+## Where the keys' paint starts, at rest, on screen.
+func _keys_left() -> float:
+	var keys: Rect2 = ArtSilhouette.in_rect(menu.rest_face(), menu.thing_rect())
+	return menu.position.x + keys.position.x
 
 
 func _lay_calendar() -> void:
 	status.add_theme_color_override("font_color", ScreenKit.INK)
 	status.add_theme_font_size_override("font_size", TextSize.px(STATUS_SIZE))
 	status.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.clip_text = true
 	status.resized.connect(_fit_status)
 	_calendar.custom_minimum_size.y = _desk.calendar_tall
 	_calendar.add_child(status)
-	_stand(_calendar)
+	_row.add_child(_calendar)
 
 
 func _lay_menu() -> void:
@@ -132,14 +127,8 @@ func _lay_menu() -> void:
 	menu.tooltip_text = tr("pause.open_tip")
 	menu.set_thing_tall(_desk.keys_tall)
 	RoomKit.set_words([menu] as Array[Control], MENU_SIZE)
-	menu.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_corner.add_child(menu)
-
-
-## Stands a thing on the rack, its foot on the rack's front edge.
-func _stand(thing: Control) -> void:
-	thing.size_flags_vertical = Control.SIZE_SHRINK_END
-	_row.add_child(thing)
+	menu.plate_least = RackLine.plate_size(menu.get_theme_font("font"))
+	add_child(menu)
 
 
 ## Where the run stands and the coupons held. The bars move through sync() and the
@@ -162,18 +151,38 @@ func show_state(state: RunView, rounds: int) -> void:
 
 
 ## The calendar is as wide as its leaf needs for the longest place the run can show at
-## Standard, any Year, Set and round, so it never changes width and the rack keeps its
-## room at every text size.
+## Standard, any Year, Set and round, with calendar_pad of leaf each side, so it never
+## changes width and the rack keeps its room at every text size. The place is centred on
+## the painted leaf both ways, its capitals on the leaf's middle.
 func _fit_calendar(rounds: int) -> void:
+	var font: Font = ScreenKit.DISPLAY_BOLD
 	var widest: float = 0.0
 	for line: String in RunPlace.lines(rounds):
-		var words: Vector2 = ScreenKit.DISPLAY_BOLD.get_string_size(
-			line, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE
-		)
+		var words: Vector2 = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE)
 		widest = maxf(widest, words.x)
-	var leaf: Vector4 = _desk.calendar_leaf
-	_calendar.custom_minimum_size.x = ceilf(widest) + leaf.x + leaf.z
+	var leaf: Vector4 = _calendar_leaf()
+	var pad: float = _desk.calendar_pad
+	_calendar.custom_minimum_size.x = ceilf(widest + leaf.x + leaf.z + 2.0 * pad)
+	var box: StyleBox = _calendar.get_theme_stylebox("panel")
+	var cap_drop: float = WordBox.cap_drop(font, STATUS_SIZE)
+	var caps: float = font.get_ascent(STATUS_SIZE) - cap_drop
+	var room: float = _desk.calendar_tall - leaf.y - leaf.w
+	box.content_margin_left = leaf.x + pad
+	box.content_margin_right = leaf.z + pad
+	box.content_margin_top = leaf.y + (room - caps) / 2.0 - cap_drop
+	box.content_margin_bottom = (
+		_desk.calendar_tall - box.content_margin_top - font.get_height(STATUS_SIZE)
+	)
 	_fit_status()
+
+
+## The calendar's painted leaf in from its control's edges, in pixels, as its sprite is
+## drawn at the calendar's height: left, top, right and foot.
+func _calendar_leaf() -> Vector4:
+	var part: RoomPart = RoomKit.part(RoomParts.CALENDAR)
+	var art: Texture2D = RoomKit.art(RoomParts.CALENDAR)
+	var drawn: float = _desk.calendar_tall / (art.get_height() - part.bleed.y - part.bleed.w)
+	return (_desk.calendar_plate - part.bleed) * drawn
 
 
 ## Where you are grows with the text size only while it fits its leaf (ADR 0034).
@@ -216,6 +225,11 @@ func _fit_none(none: Label) -> void:
 		)
 		return line.x <= _desk.meter_bar.x
 	none.add_theme_font_size_override("font_size", TextSize.fit(NONE_SIZE, NONE_SIZE, fits))
+
+
+## The rack's row of things, for tests.
+func rack() -> RackRow:
+	return _row
 
 
 ## True while a meter is shown as it is, so its changes may be signalled.
@@ -325,7 +339,6 @@ func _gauge(meter: String, bar: Control) -> PanelContainer:
 	var holder: PanelContainer = RoomKit.panel(
 		RoomParts.LABEL, RoomShadow.Kind.STANDS, RoomKit.ROOM.label_inset
 	)
-	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var lines: VBoxContainer = VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 0)
 	var key: String = "keyword.quota.name" if meter == QUOTA else "meter." + meter
@@ -341,7 +354,7 @@ func _gauge(meter: String, bar: Control) -> PanelContainer:
 
 func _lay_meter(meter: String, bar: ProgressBar, color: Color, thing: String) -> void:
 	var standing: TextureRect = RoomKit.thing(thing, _desk.meter_thing)
-	_stand(standing)
+	_row.add_child(standing)
 	var sack: bool = meter == RunCorrections.FAMINE
 	var toy: DeskToy = DeskToy.make(
 		standing, ThingMotion.Kind.SQUEEZE if sack else ThingMotion.Kind.RATTLE
@@ -373,15 +386,15 @@ func _lay_meter(meter: String, bar: ProgressBar, color: Color, thing: String) ->
 	_row.add_child(holder)
 
 
-## Keeps room as wide as wide on the rack just left of Menu, for a quiet control the rack
-## does not own, as the arrival's Skip; none at 0. Returns where that room is on screen,
-## at Menu's height and level; it settles once the rack has been laid out again.
+## Keeps room as wide as wide on the rack one gap left of Menu's keys, for a quiet control
+## the rack does not own, as the arrival's Skip, its plate Menu's twin; none at 0. Returns
+## where that plate stands on screen: Menu's plate's height, on the rack's line.
 func keep_corner(wide: float) -> Rect2:
 	if not is_equal_approx(wide, _corner_wide):
 		_corner_wide = wide
-		corner_room.custom_minimum_size = Vector2(wide, 0.0)
-		corner_room.visible = wide > 0.0
+		_pin_corner()
+	var plate: Rect2 = menu.plate_rect()
 	var at: Vector2 = Vector2(
-		menu.global_position.x - _desk.rack_gap - wide, menu.global_position.y
+		_keys_left() - _desk.rack_gap - wide, menu.position.y + plate.position.y
 	)
-	return Rect2(at, Vector2(wide, menu.size.y))
+	return Rect2(global_position + at, Vector2(wide, plate.size.y))

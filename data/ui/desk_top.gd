@@ -133,19 +133,24 @@ extends Resource
 @export var pencil_at: Vector2 = Vector2(28.0, 270.0)
 
 @export_group("Rack")
-## Where the rack's things stand along it: from its left end to its right, from the
-## screen's top to the rack's front edge, where they stand; a thing taller than the rack
-## rises against the wood behind it.
+## Where the rack's things stand along it: the left end the first thing's paint starts on,
+## and the rack's length. Every thing stands with its middle on the rack's line.
 @export var rack: Rect2 = Rect2(84.0, 0.0, 1752.0, 104.0)
-## Between the rack's things, in pixels.
+## The rows of the top piece where the rack's face is painted: its back edge and its front
+## edge, over the lip. The rack's line, every thing's middle on it, is halfway between.
+@export var rack_face: Vector2 = Vector2(20.0, 91.0)
+## Between the paint of two neighbours on the rack, in pixels.
 @export var rack_gap: float = 18.0
-## How tall the calendar stands.
-@export var calendar_tall: float = 104.0
-## The margins of the calendar's leaf, where the run's place is written: its sides, the
-## rings and red band over it, and the page edges under it. The leaf's painted plate stands
-## 2 px in from the art's left edge and 8 px from its right, so the sides keep 14 px of
-## plate each side of the words.
-@export var calendar_leaf: Vector4 = Vector4(16.0, 31.0, 22.0, 30.0)
+## The narrowest the Quota's bar gives way to when the rack runs out of room, before the
+## gaps narrow.
+@export var quota_least: float = 170.0
+## How tall the calendar stands: its rings and its page edges inside the rack's face.
+@export var calendar_tall: float = 90.0
+## The calendar's painted leaf, in the sprite's own pixels, in from each edge: left, under
+## the rings' red band, right (the page edges beside it), and over the page edges under it.
+@export var calendar_plate: Vector4 = Vector4(6.0, 46.0, 15.0, 21.0)
+## The leaf the run's place keeps each side of its longest line, in pixels.
+@export var calendar_pad: float = 14.0
 ## The Quota's bar, in pixels.
 @export var quota_bar: Vector2 = Vector2(300.0, 30.0)
 ## Each meter's bar, in pixels.
@@ -158,7 +163,7 @@ extends Resource
 @export var bar_ground: Color = Color(0.24, 0.16, 0.09, 0.16)
 ## The rule inked round a meter's bar.
 @export var bar_rule: Color = Color(0.17, 0.11, 0.06, 0.8)
-## How tall the keys hang over the word Menu.
+## How tall the keys hang on their hook beside Menu.
 @export var keys_tall: float = 66.0
 ## Seconds a gauge's bar takes to reach a new value.
 @export var fill_time: float = 0.6

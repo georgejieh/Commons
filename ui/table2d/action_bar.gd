@@ -171,7 +171,7 @@ func hold(box: Rect2) -> void:
 	position = box.position
 	size = box.size
 	var room: float = box.size.x - _desk.things_from
-	var cell: float = floorf((room - _desk.thing_gap.x) / 2.0)
+	var cell: float = TableDesk.control_cell(box)
 	var fits: Callable = func(tried: int) -> bool:
 		for button: PropButton in _all():
 			if _label_width(button, tried) > cell:

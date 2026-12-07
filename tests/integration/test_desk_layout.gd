@@ -246,24 +246,30 @@ func test_the_quota_count_stands_on_its_paper_at_every_text_size() -> void:
 			assert_bool(paper.encloses(words)).override_failure_message(where).is_true()
 
 
-## The calendar's plate keeps 14 px each side of the longest place the run can show, at
-## every text size: the plate is painted 2 px in from the leaf's left and 8 px from its
-## right, and the words never outgrow their room.
+## The calendar's painted leaf keeps calendar_pad (14 px) each side of the longest place the
+## run can show, at every text size, and the words never outgrow their room.
 func test_the_calendar_keeps_room_each_side_of_its_words() -> void:
 	var font: Font = ScreenKit.DISPLAY_BOLD
+	var part: RoomPart = RoomKit.part(RoomParts.CALENDAR)
+	var art: float = RoomKit.art(RoomParts.CALENDAR).get_height() - part.bleed.y - part.bleed.w
+	var pad: float = TableDesk.DESK.calendar_pad
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
 		var table: TableScreen = await _table()
 		var status: Label = table.hud.status
-		var leaf: Rect2 = (status.get_parent() as Control).get_global_rect()
+		var calendar: Rect2 = (status.get_parent() as Control).get_global_rect()
+		var plate: Vector4 = (TableDesk.DESK.calendar_plate - part.bleed) * calendar.size.y / art
+		var leaf: Rect2 = calendar.grow_individual(-plate.x, 0.0, -plate.z, 0.0)
 		var room: Rect2 = status.get_global_rect()
 		var where: String = "text size %d: %s in %s" % [level, room, leaf]
 		(
 			assert_float(room.position.x - leaf.position.x)
 			. override_failure_message(where)
-			. is_greater_equal(16.0)
+			. is_greater_equal(pad - ClipCheck.SLACK)
 		)
-		assert_float(leaf.end.x - room.end.x).override_failure_message(where).is_greater_equal(22.0)
+		assert_float(leaf.end.x - room.end.x).override_failure_message(where).is_greater_equal(
+			pad - ClipCheck.SLACK
+		)
 		for line: String in RunPlace.lines(_app.max_rounds()):
 			var wide: float = (
 				font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, TableHud.STATUS_SIZE).x

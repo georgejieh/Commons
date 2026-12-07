@@ -39,6 +39,11 @@ var stand_tall: float = 0.0:
 var inks: Callable = Callable()
 ## On the desk, the gap between the thing's foot and its label.
 var foot_gap: float = RoomKit.ROOM.label_gap
+## Standing on the shelf, the least size of its label, so two plates can match; none at 0.
+var plate_least: Vector2 = Vector2.ZERO:
+	set(value):
+		plate_least = value
+		_take_margins()
 
 var _rest: Texture2D = null
 var _opened: Texture2D = null
@@ -236,6 +241,10 @@ func _take_margins() -> void:
 	_margins.content_margin_right = boards.z + room.label_inset.z
 	_margins.content_margin_bottom = boards.w + room.label_inset.w
 	end_bulk_theme_override()
+	if plate_least != Vector2.ZERO:
+		var across: float = boards.x + _thing_wide() + boards.z + plate_least.x
+		var thing: float = _thing_tall if _rest != null else 0.0
+		custom_minimum_size = Vector2(across, maxf(plate_least.y + boards.y + boards.w, thing))
 
 
 ## Margins for a thing that lies over its label: the words stand on the label under it,
@@ -263,7 +272,7 @@ func _plate() -> Rect2:
 		return Rect2(0.0, under, size.x, maxf(size.y - under, 0.0))
 	var boards: Vector4 = room.cubby_inset if _cubby != null else Vector4.ZERO
 	var tall: float = get_theme_font("font").get_height(get_theme_font_size("font_size"))
-	tall += room.label_inset.y + room.label_inset.w
+	tall = maxf(tall + room.label_inset.y + room.label_inset.w, plate_least.y)
 	var inside: float = size.y - boards.y - boards.w
 	var left: float = boards.x + _thing_wide()
 	var top: float = boards.y + maxf((inside - tall) / 2.0, 0.0)

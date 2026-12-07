@@ -274,6 +274,18 @@ static func right_line() -> float:
 	return DESK.glass.end.x - DESK.margin
 
 
+## How wide each place among the controls stands in a box of box's width: half the room
+## right of where the things start, less half their gap.
+static func control_cell(box: Rect2) -> float:
+	return floorf((box.size.x - DESK.things_from - DESK.thing_gap.x) / 2.0)
+
+
+## Where the controls' labels end at the right, Pass's, Hint's and Rules': Menu's ends there.
+static func plates_right() -> float:
+	var box: Rect2 = DESK.actions
+	return box.position.x + DESK.things_from + 2.0 * TableDesk.control_cell(box) + DESK.thing_gap.x
+
+
 ## The trick's box on the glass, about the centre line.
 static func pile_rect() -> Rect2:
 	var pile: Vector3 = DESK.pile

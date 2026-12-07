@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## The arrival's Skip stands in the quiet corner the table's Menu keeps (ADR 0026): the
-## Menu's size of words, its margins from the screen's top and right edge, and at the table,
-## where the Menu holds that corner, just left of it on its row, at every text size and at
-## both window shapes. It overlaps nothing on the bar.
+## The arrival's Skip is Menu's twin (ADR 0026, ADR 0046): the same riveted plate, its
+## size and its size of words, its middle on the rack's line; at the table one gap left of
+## Menu's keys, and on a page with no rack in exactly the place Menu's plate holds at the
+## table, at every text size and at both window shapes. It overlaps nothing on the rack.
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion"]
 ## The longest any wait may take, in milliseconds.
@@ -13,8 +13,8 @@ const SLACK: float = 1.0
 static var _save_path: String = TestFolder.of("test_tutorial_skip") + "run.json"
 
 var _app: App = null
-## The Menu's margins from the screen's right edge and top, as measured at the table.
-var _corner: Vector2 = Vector2.ZERO
+## Menu's plate on screen, as measured at the table.
+var _menu_plate: Rect2 = Rect2()
 var _was_size: Vector2i
 var _saved: Dictionary[String, Variant] = {}
 
@@ -66,38 +66,44 @@ func _check_at_the_table(where: String) -> void:
 	assert_object(table).override_failure_message(where).is_not_null()
 	for _frame: int in 3:
 		await await_idle_frame()
-	var skip: Button = _app.arrival.layer.skip_button()
-	var menu: Button = table.hud.menu
-	var at: Rect2 = skip.get_global_rect()
-	var beside: Rect2 = menu.get_global_rect()
-	var said: String = "%s: Skip %s, Menu %s" % [where, at, beside]
-	assert_float(at.position.y).override_failure_message(said).is_equal_approx(
-		beside.position.y, SLACK
+	var skip: PropButton = _app.arrival.layer.skip_button() as PropButton
+	assert_object(skip).override_failure_message(where).is_not_null()
+	var menu: PropButton = table.hud.menu
+	var at: Rect2 = skip.get_global_transform() * skip.plate_rect()
+	_menu_plate = menu.get_global_transform() * menu.plate_rect()
+	var said: String = "%s: Skip %s, Menu %s" % [where, at, _menu_plate]
+	assert_vector(at.size).override_failure_message(said).is_equal_approx(
+		_menu_plate.size, Vector2.ONE * SLACK
 	)
-	assert_float(at.size.y).override_failure_message(said).is_equal_approx(beside.size.y, SLACK)
-	var gap: int = (menu.get_parent() as Control).get_theme_constant("separation")
-	assert_float(beside.position.x - at.end.x).override_failure_message(said).is_equal_approx(
-		gap, SLACK
+	assert_float(at.get_center().y).override_failure_message(said).is_equal_approx(
+		RackLine.rail_line(), SLACK
 	)
-	var screen: Vector2 = get_tree().root.get_visible_rect().size
-	_corner = Vector2(screen.x - beside.end.x, beside.position.y)
+	assert_vector(skip.get_global_rect().size).override_failure_message(said).is_equal_approx(
+		at.size, Vector2.ONE * SLACK
+	)
+	var keys: Rect2 = ArtSilhouette.in_rect(menu.rest_face(), menu.thing_rect())
+	var gap: float = menu.global_position.x + keys.position.x - at.end.x
+	assert_float(gap).override_failure_message(said).is_equal_approx(TableDesk.DESK.rack_gap, SLACK)
 	assert_int(skip.get_theme_font_size("font_size")).is_equal(
 		menu.get_theme_font_size("font_size")
 	)
-	for label: Control in [table.hud.coupons, table.hud.status] as Array[Control]:
-		var other: Rect2 = label.get_global_rect()
+	assert_object(skip.rest_face()).is_null()
+	var hud: TableHud = table.hud
+	for thing: Node in hud.rack().get_children():
+		var other: Rect2 = (thing as Control).get_global_rect()
 		assert_bool(other.intersects(at)).override_failure_message(said).is_false()
 
 
 func _check_in_the_corner(where: String) -> void:
-	var skip: Button = _app.arrival.layer.skip_button()
-	var at: Rect2 = skip.get_global_rect()
-	var screen: Vector2 = get_tree().root.get_visible_rect().size
-	var said: String = "%s: Skip %s on %s" % [where, at, screen]
-	assert_float(screen.x - at.end.x).override_failure_message(said).is_equal_approx(
-		_corner.x, SLACK
+	var skip: PropButton = _app.arrival.layer.skip_button() as PropButton
+	var at: Rect2 = skip.get_global_transform() * skip.plate_rect()
+	var said: String = "%s: Skip %s, Menu at the table %s" % [where, at, _menu_plate]
+	assert_vector(at.position).override_failure_message(said).is_equal_approx(
+		_menu_plate.position, Vector2.ONE * SLACK
 	)
-	assert_float(at.position.y).override_failure_message(said).is_equal_approx(_corner.y, SLACK)
+	assert_vector(at.size).override_failure_message(said).is_equal_approx(
+		_menu_plate.size, Vector2.ONE * SLACK
+	)
 
 
 ## Hurries the table and the follow-ups until a prompt shows.
