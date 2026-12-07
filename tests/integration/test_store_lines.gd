@@ -11,6 +11,8 @@ extends GdUnitTestSuite
 const SEED: int = 4242
 ## Coupons with one, two and three digits.
 const COUNTS: Array[int] = [4, 22, 333]
+## The Campaigns the walk's fullest store frame holds (tools/playtest_room.gd).
+const WALK_CAMPAIGNS: Array[String] = ["grain_loan", "seizure_notice", "mutual_aid"]
 
 var _app: App
 var _was_size: Vector2i
@@ -103,15 +105,22 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 
 ## At every text size a Campaign's leaflet on the cork stands inside the cork's frame, and
 ## its kind's words keep the same room either side and KIND_CLEAR at least, with the
-## longest names held.
+## longest names held, and with what the walk's fullest frame holds: a private leaflet that
+## says "Not now" was 4 px from the painted frame at Largest.
 func test_a_campaigns_leaflet_keeps_clear_of_the_corks_frame() -> void:
-	var held: Array[String] = TableWorstCase.longest_campaigns(_app)
-	_app.controller.run_loop().state.inventory.consumables.assign(held)
+	for held: Array[String] in [TableWorstCase.longest_campaigns(_app), WALK_CAMPAIGNS]:
+		_app.controller.run_loop().state.inventory.consumables.assign(held)
+		await _leaflets_clear_of_the_frame()
+
+
+func _leaflets_clear_of_the_frame() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			var store: StoreScreen = await _open(level, screen, COUNTS[1])
 			var cork: Rect2 = store.blocks()["board"].get_global_rect()
-			cork = cork.grow(-RoomKit.ROOM.board_inset)
+			# The frame as painted: its groove at the foot reads as its edge (fix 8).
+			var frame: Vector4 = RoomKit.ROOM.board_frame
+			cork = cork.grow_individual(-frame.x, -frame.y, -frame.z, -frame.w)
 			var where: String = "text %d %s" % [level, screen]
 			var leaflets: Array[Node] = store.campaign_stall.tray.find_children(
 				"*", "CampaignLeaflet", true, false
@@ -135,6 +144,31 @@ func test_a_campaigns_leaflet_keeps_clear_of_the_corks_frame() -> void:
 					CampaignLeaflet.KIND_CLEAR - 1.0
 				)
 				assert_float(absf(left - right)).override_failure_message(named).is_less_equal(4.0)
+
+
+## What stands on the counter is one width, and its names are set at one size, the least
+## any of them needs (fix 8: "Surplus Sale" stood at 25 px capitals beside two at 19, and
+## the cards were 195 and 215 px wide at Largest), at every text size on both windows.
+func test_the_counters_cards_share_one_width_and_one_name_size() -> void:
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			await _open(level, screen, COUNTS[2])
+			var where: String = "text %d %s" % [level, screen]
+			var sizes: Array[int] = []
+			var widths: Array[float] = []
+			for node: Node in get_tree().get_nodes_in_group(CounterPanel.ROW):
+				var panel: CounterPanel = node as CounterPanel
+				if not panel.is_visible_in_tree():
+					continue
+				widths.append(panel.size.x)
+				if panel.name_label().visible:
+					sizes.append(panel.name_label().get_theme_font_size("font_size"))
+			var seen: String = "%s: widths %s, name sizes %s" % [where, widths, sizes]
+			assert_int(widths.size()).override_failure_message(seen).is_greater(1)
+			for width: float in widths:
+				assert_float(width).override_failure_message(seen).is_equal_approx(widths[0], 0.5)
+			for font_size: int in sizes:
+				assert_int(font_size).override_failure_message(seen).is_equal(sizes[0])
 
 
 ## On the shelf every thing's paint and its label's stand as far from their cubbyhole's

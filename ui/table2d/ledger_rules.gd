@@ -13,6 +13,25 @@ const SEED: int = 6011
 const STROKE: float = 12.0
 
 
+## Where a ledger's margin rule stands, in its own coordinates: ledger_margin_gap left of
+## the ink of the line written furthest left, its first letter's bearing counted, not its
+## advance, so the gap is the one the eye reads (fix 8: 9 to 10 px against 8).
+static func margin_x(ledger: Control) -> float:
+	var least: float = INF
+	for child: Node in ledger.get_children():
+		var label: Label = child as Label
+		if child is HBoxContainer:
+			label = child.get_child(0) as Label
+		if label == null or not label.visible or label.text.strip_edges().is_empty():
+			continue
+		var font: Font = label.get_theme_font("font")
+		var px: int = label.get_theme_font_size("font_size")
+		var start: float = (label.get_global_position() - ledger.get_global_position()).x
+		start += label.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
+		least = minf(least, start + WordBox.bearings(font, px, label.text.left(1)).x)
+	return (least if is_finite(least) else 0.0) - TableDesk.DESK.ledger_margin_gap
+
+
 ## The baselines of a label's lines, top to bottom, in root's coordinates; none for a label
 ## that is not shown or says nothing.
 static func of_label(label: Label, root: Control) -> PackedFloat64Array:

@@ -200,15 +200,25 @@ func test_scores_stand_in_their_column_and_names_right_of_the_margin() -> void:
 				for rule: float in rules:
 					on = on or absf(rule - line) <= 1.0
 				assert_bool(on).override_failure_message("%s, rule %.1f" % [seen, line]).is_true()
+			# The names' ink stands ledger_margin_gap right of the margin rule, the line
+			# furthest left exactly so: the reader of the seventh render measured 9 to 10 px
+			# from the ink when the gap was taken from the letters' advance.
+			var least: float = INF
 			for label: Label in _written(ledger):
 				var box: Rect2 = WordBox.of(label)
+				var px: int = label.get_theme_font_size("font_size")
+				var font: Font = label.get_theme_font("font")
+				var ink: float = box.position.x + WordBox.bearings(font, px, label.text.left(1)).x
+				least = minf(least, ink)
 				var seen: String = "%s: %s at %s, margin %.1f" % [where, label.text, box, margin]
-				(
-					assert_float(box.position.x - margin)
-					. override_failure_message(seen)
-					. is_greater_equal(desk.ledger_margin_gap - ClipCheck.SLACK)
+				assert_float(ink - margin).override_failure_message(seen).is_greater_equal(
+					desk.ledger_margin_gap - ClipCheck.SLACK
 				)
 				if label.get_parent() != ledger:
 					assert_float(box.end.x).override_failure_message(seen).is_less_equal(
 						column + ClipCheck.SLACK
 					)
+			var nearest: String = "%s: nearest ink %.1f, margin %.1f" % [where, least, margin]
+			assert_float(least - margin).override_failure_message(nearest).is_equal_approx(
+				desk.ledger_margin_gap, 0.5
+			)

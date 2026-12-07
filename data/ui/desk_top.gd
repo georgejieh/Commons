@@ -130,7 +130,7 @@ extends Resource
 @export var ledger_inset: Vector4 = Vector4(72.0, 40.0, 36.0, 60.0)
 ## How far under a line's baseline its rule is inked, in pixels.
 @export var ledger_rule_drop: float = 3.0
-## How far right of the margin rule the names start, in pixels.
+## How far right of the margin rule the names' ink starts, in pixels.
 @export var ledger_margin_gap: float = 8.0
 ## How far inside the page's right margin the scores end, in pixels.
 @export var ledger_score_inset: float = 6.0
@@ -140,8 +140,9 @@ extends Resource
 @export var ledger_rule_ink: Color = Color(0.3, 0.42, 0.6, 0.32)
 ## The ink of the margin rule, red.
 @export var ledger_margin_ink: Color = Color(0.66, 0.16, 0.12, 0.36)
-## How broad a hairline (x) and the heavier head rule (y) are, in pixels.
-@export var ledger_rule_width: Vector2 = Vector2(1.0, 2.0)
+## How broad a hairline (x) and the heavier head rule (y) are, in pixels. At 2 px the head
+## rule read no heavier than a hairline across two rows of pixels (the seventh render).
+@export var ledger_rule_width: Vector2 = Vector2(1.0, 3.0)
 ## The share of a rule's strokes that are missing, at no wear (x) and at the most (y).
 @export var ledger_rule_breaks: Vector2 = Vector2(0.03, 0.24)
 ## How far a rule wanders off its line, at no wear (x) and at the most (y), in pixels.
