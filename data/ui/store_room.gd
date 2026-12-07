@@ -164,6 +164,10 @@ extends Resource
 ## The glow behind what the hand is on or what has the focus: a light gold, lighter than
 ## the wall and the shelf by at least 3 to 1, so it reads in grayscale too.
 @export var glow_color: Color = Color("f2d27a")
+## The arrival's light round a thing that lies on cream paper, where the gold above is
+## the paper's own colour and does not show: a deeper amber, darker than the paper, so
+## it reads there in grayscale too.
+@export var glow_paper_color: Color = Color("c8800f")
 ## How far the glow reaches past the thing's shape, in pixels. At 10 px, with rings of
 ## 0.5, 0.26 and 0.12, three fresh readers of the cloud frames of 2026-11-30 took over a
 ## second to find the seat whose turn it was and the thing in focus.

@@ -172,6 +172,7 @@ func _layout() -> void:
 	_slip.visible = showing and not _slip.line().is_empty()
 	var key: String = _director.highlight() if showing else ""
 	_glow.light(_targets(guide, key))
+	_glow.on_paper = _on_paper(guide, key)
 	_call_out(_things(guide, key))
 	# A home holds the slip whatever it says, so a taller line keeps its foot in place.
 	if guide != null and guide.has_method("tutorial_place"):
@@ -236,6 +237,13 @@ func _targets(guide: Object, key: String) -> Array[Rect2]:
 	elif _thing(guide, key) != null:
 		found.append(_thing(guide, key).get_global_rect())
 	return found
+
+
+## True where the screen says what the step lights lies on cream paper.
+func _on_paper(guide: Object, key: String) -> bool:
+	if key.is_empty() or guide == null or not guide.has_method("tutorial_on_paper"):
+		return false
+	return bool(guide.call("tutorial_on_paper", key))
 
 
 ## The control the step lights on the screen shown, where the screen names one in view.
