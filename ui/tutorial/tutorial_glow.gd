@@ -5,8 +5,9 @@ extends Control
 ## ready, following the thing's outline at the same reach and softness, breathing as a
 ## called glow does, and drawn round the outline, never over the thing. A thing that has
 ## its own glow (a control on the desk, a card in the hand, a prop on the shelf, the door)
-## is called to by it instead (RoomGlow.call_out), and then this draws nothing (framed),
-## so one light shows. The light swells once when it moves to a new thing and comes back
+## is called to by it instead (RoomGlow.call_out), as is a red ticket with the focus by its
+## focus light (CommonsTheme.focus_light), and then this draws nothing (framed), so one
+## light shows. The light swells once when it moves to a new thing and comes back
 ## to rest; under reduced motion it stands still. It grows patchy with the wear, as the
 ## plates' glow does, and at later corruption stages it gutters. It takes no input. It is
 ## drawn a ring a pixel wide for each pixel of its reach, each a little fainter than the
@@ -36,7 +37,11 @@ const SEED: int = 4409
 ## 1 when the light has just moved, falling to 0 as the frame closes in.
 var swell: float = 0.0
 ## False while what is lit lights itself: nothing is drawn round it.
-var framed: bool = true
+var framed: bool = true:
+	set(value):
+		if value != framed:
+			framed = value
+			queue_redraw()
 ## True while what is lit lies on cream paper: the light is drawn in the paper's amber
 ## (StoreRoom.glow_paper_color), since the desk's gold is the paper's own colour.
 var on_paper: bool = false:

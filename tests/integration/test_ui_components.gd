@@ -1,11 +1,15 @@
 extends GdUnitTestSuite
 ## The component theme and interface motion: every button kind has every state, focus
-## shows a ring, and motion settles where it started, or skips under reduced motion.
+## shows a ring, or on a red ticket the plates' light, and motion settles where it started,
+## or skips under reduced motion.
 
 const KINDS: Array[String] = [
 	CommonsTheme.PRIMARY, CommonsTheme.SECONDARY, CommonsTheme.COUPON, CommonsTheme.GHOST
 ]
 const STATES: Array[String] = ["normal", "hover", "pressed", "disabled", "focus"]
+## The least a light on paper stands against the paper at its strongest, as the arrival's
+## light on paper (test_room_glow).
+const LEAST_ON_PAPER: float = 2.0
 
 
 func after_test() -> void:
@@ -43,9 +47,34 @@ func test_a_pressed_button_keeps_its_label_in_place() -> void:
 
 
 func test_focus_is_a_visible_ring() -> void:
-	var ring: StyleBoxFlat = CommonsTheme.build().get_stylebox("focus", CommonsTheme.PRIMARY)
+	var ring: StyleBoxFlat = CommonsTheme.build().get_stylebox("focus", CommonsTheme.SECONDARY)
 	assert_bool(ring.draw_center).is_false()
 	assert_int(ring.border_width_left).is_greater(0)
+
+
+## A red ticket's focus is the plates' light, not a ring (fix 9: a flat ring 5 px wide with
+## a hard edge, and Declare's light so weak it read as a stain): no border, no centre, a
+## falloff to nothing at the glow's reach, and on paper its amber at the ticket's edge stands
+## LEAST_ON_PAPER to 1 or more against the paper; on a dark ground it is the desk's gold.
+func test_a_red_tickets_focus_is_the_light() -> void:
+	var light: StyleBoxFlat = CommonsTheme.build().get_stylebox("focus", CommonsTheme.PRIMARY)
+	assert_bool(CommonsTheme.is_light(light)).is_true()
+	assert_bool(light.draw_center).is_false()
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM] as Array[Side]:
+		assert_int(light.get_border_width(side)).is_equal(0)
+		assert_float(light.get_expand_margin(side)).is_equal(0.0)
+	assert_int(light.shadow_size).is_equal(roundi(RoomKit.ROOM.glow_reach))
+	assert_bool(light.shadow_offset == Vector2.ZERO).is_true()
+	var paper: Color = ScreenKit.PAPER
+	var edge: Color = paper.lerp(Color(light.shadow_color, 1.0), light.shadow_color.a)
+	var contrast: float = (_luminance(paper) + 0.05) / (_luminance(edge) + 0.05)
+	assert_float(contrast).is_greater_equal(LEAST_ON_PAPER)
+	var dark: StyleBoxFlat = CommonsTheme.focus_light(false)
+	assert_bool(dark.shadow_color.is_equal_approx(RoomKit.ROOM.glow_color)).is_true()
+	(
+		assert_bool(CommonsTheme.is_light(CommonsTheme.build().get_stylebox("focus", "Button")))
+		. is_false()
+	)
 
 
 ## Every ticket the theme makes is as round as the desk plate in every state, on all four
@@ -60,6 +89,8 @@ func test_every_button_has_the_plate_corner() -> void:
 			var named: String = "%s %s" % [kind, state]
 			if box is StyleBoxFlat:
 				var ring: StyleBoxFlat = box
+				# A light has no gap round its ticket: it starts at the ticket's own edge.
+				var gap: int = 0 if CommonsTheme.is_light(ring) else CommonsTheme.STYLE.focus_gap
 				for corner: Corner in (
 					[CORNER_TOP_LEFT, CORNER_TOP_RIGHT, CORNER_BOTTOM_RIGHT, CORNER_BOTTOM_LEFT]
 					as Array[Corner]
@@ -67,7 +98,7 @@ func test_every_button_has_the_plate_corner() -> void:
 					(
 						assert_int(ring.get_corner_radius(corner))
 						. override_failure_message(named)
-						. is_equal(int(radius) + CommonsTheme.STYLE.focus_gap)
+						. is_equal(int(radius) + gap)
 					)
 				continue
 			var ticket: StyleBoxTexture = box
@@ -284,3 +315,8 @@ func _entered(pieces: Array[Control]) -> bool:
 	var settled: Callable = func(piece: Control) -> bool:
 		return piece.modulate.a >= 0.99 and piece.scale.distance_to(Vector2.ONE) <= 0.01
 	return pieces.all(settled)
+
+
+func _luminance(color: Color) -> float:
+	var linear: Color = color.srgb_to_linear()
+	return 0.2126 * linear.r + 0.7152 * linear.g + 0.0722 * linear.b

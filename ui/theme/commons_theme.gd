@@ -1,9 +1,10 @@
 class_name CommonsTheme
 extends RefCounted
 ## Builds the game's component theme from UiStyle tokens: ticket buttons in four kinds,
-## a gold focus ring, paper sheets, meters, form controls and a type scale. Screens pick
-## a kind with theme_type_variation; nothing styles itself by hand. Its font sizes come
-## from TextSize, so the app builds it again when the text size changes.
+## a gold focus ring (the red ticket's focus is the plates' light instead), paper sheets,
+## meters, form controls and a type scale. Screens pick a kind with theme_type_variation;
+## nothing styles itself by hand. Its font sizes come from TextSize, so the app builds it
+## again when the text size changes.
 
 ## The UI style tokens: the inks, papers and sizes the theme is built from.
 const STYLE: UiStyle = preload("res://data/ui/ui_style.tres")
@@ -46,6 +47,8 @@ const KNOB: int = 26
 const BOX: int = 26
 ## How far a disabled ticket fades.
 const DISABLED_ALPHA: float = 0.45
+## The meta a focus look that is a light, not a ring, carries.
+const LIGHT_META: StringName = &"commons_focus_light"
 
 static var _stock: ImageTexture = null
 
@@ -79,7 +82,10 @@ static func _button(theme: Theme, name: String, ink: Color, text: Color) -> void
 	theme.set_stylebox("pressed", name, _ticket(ink.darkened(PRESS_DARKEN)))
 	theme.set_stylebox("hover_pressed", name, _ticket(ink.darkened(PRESS_DARKEN)))
 	theme.set_stylebox("disabled", name, _ticket(Color(ink, DISABLED_ALPHA)))
-	theme.set_stylebox("focus", name, _focus_ring(STYLE.plate_radius))
+	var focus: StyleBox = _focus_ring(STYLE.plate_radius)
+	if name == PRIMARY:
+		focus = focus_light(true)
+	theme.set_stylebox("focus", name, focus)
 	theme.set_font("font", name, BOLD)
 	theme.set_font_size("font_size", name, TextSize.px(STYLE.button_size))
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
@@ -116,6 +122,30 @@ static func _focus_ring(corner: int = STYLE.radius) -> StyleBoxFlat:
 	ring.set_corner_radius_all(corner + STYLE.focus_gap)
 	ring.set_expand_margin_all(STYLE.focus_gap)
 	return ring
+
+
+## The focus look of a red ticket (ADR 0046): no ring but the plates' light, a soft falloff
+## in the ticket's own rounded shape from full strength at its edge to nothing at the
+## glow's reach (StoreRoom.glow_reach), in the paper's amber on paper
+## (StoreRoom.glow_paper_color, 2.5 to 1 against it) or the desk's gold on a dark ground.
+## One draw: StyleBoxFlat's shadow with no centre and no border.
+static func focus_light(on_paper: bool) -> StyleBoxFlat:
+	var room: StoreRoom = RoomKit.ROOM
+	var light: StyleBoxFlat = StyleBoxFlat.new()
+	light.draw_center = false
+	light.set_border_width_all(0)
+	light.set_corner_radius_all(STYLE.plate_radius)
+	light.shadow_color = room.glow_paper_color if on_paper else room.glow_color
+	light.shadow_size = roundi(room.glow_reach)
+	light.anti_aliasing = true
+	light.set_meta(LIGHT_META, true)
+	return light
+
+
+## True for a focus look that is a light (focus_light), which is the one light on its
+## control: the arrival draws none of its own round it.
+static func is_light(box: StyleBox) -> bool:
+	return box != null and box.has_meta(LIGHT_META)
 
 
 static func _labels(theme: Theme) -> void:
