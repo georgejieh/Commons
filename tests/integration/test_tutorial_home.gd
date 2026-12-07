@@ -1,13 +1,16 @@
 extends GdUnitTestSuite
-## Wang's slip at the table stands in the player's eye line (ADR 0026), on any
-## monitor: centred between the two seats, its foot
-## just over the trick, or over the claim sheet while that is up, and on none of the
-## cards in play, the hand, the action column and its prompt, the ledger, the bar along
-## the top, the seats or the Campaign tray. Where the claim sheet leaves no room over
-## it, the slip stands beside it over Wang's own seat, still clear of all the rest.
-## Held at every line the table steps show, at 1920x1080, 1280x800 and a maximized
-## larger window, at every text size; the larger window plays with the Hint turned off,
-## which the arrival never asks for.
+## Wang's slip at the table stands in the player's eye line (ADR 0026, ADR 0046), on any
+## monitor: in the board's top lane, its top the seat cards' top and its middle the
+## board's centre line; while the claim sheet is up, beside it in the board's right
+## margin under Wang's seat; while the Rules booklet is open, in the empty foot of its
+## right page. It is on none of the cards in play, the hand, the controls and the prompt,
+## the ledger, the bar along the top, the seats, the Campaign tray, an open sheet or what
+## the step lights. "Got it" stands in the same place in the slip on every step; between
+## a step and its follow-up the slip's top left corner stays put while the room round it
+## is the same; and one light shows at a time, the thing's own glow or the light round an
+## outline. Held at every line the table steps show, at 1920x1080, 1280x800 and a
+## maximized larger window, at every text size; the larger window plays with the Hint
+## turned off, which the arrival never asks for.
 
 const SETTINGS: Array[String] = [
 	"content_note_seen", "reduced_motion", TextSize.SETTING, HintSetting.SETTING
@@ -23,6 +26,11 @@ static var _save_path: String = TestFolder.of("test_tutorial_home") + "run.json"
 var _app: App = null
 var _saved: Dictionary[String, Variant] = {}
 var _was_size: Vector2i
+## Where "Got it" stood in the slip, once seen in a walk.
+var _plate: Rect2 = Rect2()
+## Where the slip stood at each line of a walk, with the room it stood in.
+var _corners: Dictionary[String, Vector2] = {}
+var _rooms: Dictionary[String, String] = {}
 
 
 func before_test() -> void:
@@ -60,6 +68,9 @@ func _walk(where: String) -> void:
 	_app = AppKit.make(self)
 	await await_idle_frame()
 	_app.arrival.start()
+	_plate = Rect2()
+	_corners.clear()
+	_rooms.clear()
 	var checked: Dictionary[String, bool] = {}
 	var deadline: int = Time.get_ticks_msec() + WAIT_MSEC
 	while Time.get_ticks_msec() < deadline:
@@ -75,7 +86,7 @@ func _walk(where: String) -> void:
 			checked[key] = true
 			_check(table, "%s %s" % [where, key])
 		if director.phase() == TutorialDirector.Phase.PROMPT:
-			await _answer(director.step())
+			await _answer(director.step(), where)
 		elif director.is_held():
 			director.release()
 		elif table != null:
@@ -87,7 +98,24 @@ func _walk(where: String) -> void:
 	assert_int(checked.size()).override_failure_message(where).is_greater_equal(
 		LAST_TABLE_STEP * 2 - 2
 	)
+	_check_corners(where)
 	_app.arrival.end()
+
+
+## Between a step and its follow-up the slip's top left corner stays put, wherever the
+## room round it is the same: the claim sheet coming up between them moves it aside.
+func _check_corners(where: String) -> void:
+	var paired: int = 0
+	for step: TutorialStep in RunTutorial.SCRIPT.steps:
+		var asks: String = step.prompt_key
+		var then: String = step.then_key
+		if not (_corners.has(asks) and _corners.has(then)) or _rooms[asks] != _rooms[then]:
+			continue
+		paired += 1
+		var at: String = "%s %s to %s: %s, %s" % [where, asks, then, _corners[asks], _corners[then]]
+		var moved: float = _corners[asks].distance_to(_corners[then])
+		assert_float(moved).override_failure_message(at).is_less_equal(ClipCheck.SLACK)
+	assert_int(paired).override_failure_message(where).is_greater(floori(LAST_TABLE_STEP / 2.0))
 
 
 func _check(table: TableScreen, where: String) -> void:
@@ -96,51 +124,95 @@ func _check(table: TableScreen, where: String) -> void:
 	var rect: Rect2 = slip.get_global_rect()
 	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 	assert_bool(screen.encloses(rect)).override_failure_message("%s %s" % [where, rect]).is_true()
+	_check_light(table, where)
+	if slip.go_on.visible:
+		_check_plate(slip, where)
 	var rules: CheatSheet = table.cheat_sheet
 	if rules.visible:
 		return
 	var at: String = "%s: slip %s" % [where, rect]
-	var kept: Dictionary[String, Rect2] = _kept(table)
 	var need: NeedPanel = table.need_panel
-	var sheet: Rect2 = need.get_global_rect()
-	if need.visible and rect.end.y > sheet.position.y:
-		# Beside the sheet, over Wang's seat, which is what it may cover.
-		assert_float(rect.position.x).override_failure_message(at).is_greater(sheet.end.x)
-		assert_float(rect.position.y).override_failure_message(at).is_equal_approx(
-			TableTutorial.HOME_TOP, ClipCheck.SLACK
+	var key: String = _app.arrival.director.line_key()
+	_corners[key] = rect.position
+	_rooms[key] = "sheet" if need.visible else "lane"
+	if need.visible:
+		# Beside the sheet by its gap, under Wang's seat by the same.
+		var sheet: Rect2 = need.get_global_rect()
+		var gap: float = TableTutorial.HOME_GAP - ClipCheck.SLACK
+		assert_float(rect.position.x - sheet.end.x).override_failure_message(at).is_greater_equal(
+			gap
 		)
-		# Wang speaks through the slip there, so his scrap is put away.
-		(
-			assert_str(table.seats[Seats.RIGHT].speech_line.text)
-			. override_failure_message(at)
-			. is_empty()
+		var seat: Rect2 = table.seats[Seats.RIGHT].get_global_rect()
+		assert_float(rect.position.y - seat.end.y).override_failure_message(at).is_greater_equal(
+			gap
 		)
-		kept.erase("seat 1")
+		assert_float(rect.end.x).override_failure_message(at).is_less_equal(
+			TableDesk.right_line() + ClipCheck.SLACK
+		)
 	else:
 		assert_float(rect.get_center().x).override_failure_message(at).is_equal_approx(
 			TableDesk.centre_x(), ClipCheck.SLACK
 		)
-		var pile: Control = table.pile
-		var foot: float = sheet.position.y if need.visible else pile.get_global_rect().position.y
-		# Close over the play: its foot within the gap of what it stands on.
-		assert_float(rect.end.y).override_failure_message(at).is_between(
-			foot - TableTutorial.HOME_GAP - ClipCheck.SLACK, foot
+		assert_float(rect.position.y).override_failure_message(at).is_equal_approx(
+			TableTutorial.HOME_TOP, ClipCheck.SLACK
 		)
+	var kept: Dictionary[String, Rect2] = _kept(table)
 	for piece: String in kept:
 		var over: Rect2 = kept[piece]
 		var clear: bool = not rect.intersects(over)
 		assert_bool(clear).override_failure_message("%s on %s %s" % [at, piece, over]).is_true()
 
 
+## "Got it" stands in one place in the slip on every step, and inside it by the paper's
+## inset.
+func _check_plate(slip: TutorialSlip, where: String) -> void:
+	var plate: Rect2 = slip.plate_rect()
+	(
+		assert_bool(Rect2(Vector2.ZERO, slip.size).encloses(plate))
+		. override_failure_message("%s plate %s in %s" % [where, plate, slip.size])
+		. is_true()
+	)
+	if not _plate.has_area():
+		_plate = plate
+	var moved: float = maxf(
+		plate.position.distance_to(_plate.position), plate.end.distance_to(_plate.end)
+	)
+	assert_float(moved).override_failure_message("%s plate %s" % [where, plate]).is_less_equal(
+		ClipCheck.SLACK
+	)
+
+
+## One light at a time, on what the step names: the things' own glows called, or the
+## light round an outline, never both; and the slip on neither.
+func _check_light(table: TableScreen, where: String) -> void:
+	var layer: TutorialLayer = _app.arrival.layer
+	var called: Array[Rect2] = []
+	for found: Node in table.find_children("*", "RoomGlow", true, false):
+		if (found as RoomGlow).is_called():
+			called.append((found as RoomGlow).thing.get_global_rect())
+	var lit: Array[Rect2] = layer.glow().lit()
+	var framed: bool = layer.glow().framed and not lit.is_empty()
+	var at: String = "%s light: called %s, framed %s" % [where, called, framed]
+	assert_bool(framed and not called.is_empty()).override_failure_message(at).is_false()
+	var slip: Rect2 = layer.slip().get_global_rect()
+	for thing: Rect2 in called + lit:
+		assert_bool(slip.intersects(thing)).override_failure_message(at).is_false()
+
+
 ## Everything the slip must keep clear of at the table, by name.
 func _kept(table: TableScreen) -> Dictionary[String, Rect2]:
 	var kept: Dictionary[String, Rect2] = {}
-	var pile: Control = table.pile
-	kept["trick"] = pile.get_global_rect()
+	var pile: TrickPile = table.pile
+	# The claim sheet lies over the trick's place once a round is over; any card still on
+	# the trick then is kept clear of.
+	if not table.need_panel.visible:
+		kept["trick"] = pile.get_global_rect()
+	for card: CardView in pile.top_views():
+		kept["card in play %d" % card.card_id] = card.get_global_rect()
 	var hand: Control = table.hand_view
 	kept["hand"] = hand.get_global_rect()
-	kept["actions"] = table.actions.get_global_rect()
-	kept["prompt"] = table.actions.reading.get_global_rect()
+	kept["controls"] = table.actions.things_rect()
+	kept["prompt"] = table.actions.slip_rect()
 	var ledger: Control = table.ledger
 	kept["ledger"] = (ledger.get_parent() as Control).get_global_rect()
 	var hud: Control = table.hud
@@ -156,7 +228,7 @@ func _kept(table: TableScreen) -> Dictionary[String, Rect2]:
 	return kept
 
 
-func _answer(step: TutorialStep) -> void:
+func _answer(step: TutorialStep, where: String) -> void:
 	match step.action:
 		TutorialStep.Action.BID_PASS, TutorialStep.Action.PASS:
 			await TestInput.tap_key(self, KEY_SPACE)
@@ -164,5 +236,34 @@ func _answer(step: TutorialStep) -> void:
 			await TestInput.tap_key(self, KEY_ENTER)
 		TutorialStep.Action.BUTTON:
 			await TestInput.tap_key(self, KEY_R)
+			var table: TableScreen = _app.switcher.current() as TableScreen
+			var slip: TutorialSlip = _app.arrival.layer.slip()
+			var then: String = tr(step.then_key)
+			await TestWait.until(
+				self, func() -> bool: return slip.line() == then, "the line by the open Rules"
+			)
 			await await_idle_frame()
+			await await_idle_frame()
+			_check_on_page(table, "%s rules open" % where)
 			await TestInput.tap_key(self, KEY_ESCAPE)
+
+
+## While the Rules booklet is open the slip stands in its right page's empty foot: on no
+## word of the booklet and not on Close, which it lights. Skip dims with Menu there and
+## cannot be pressed.
+func _check_on_page(table: TableScreen, where: String) -> void:
+	var slip: Rect2 = _app.arrival.layer.slip().get_global_rect()
+	var foot: Rect2 = table.cheat_sheet.free_foot().grow(ClipCheck.SLACK)
+	(
+		assert_bool(foot.encloses(slip))
+		. override_failure_message("%s: slip %s in %s" % [where, slip, foot])
+		. is_true()
+	)
+	var close: Rect2 = table.cheat_sheet.close_button().get_global_rect()
+	assert_bool(slip.intersects(close)).override_failure_message(where).is_false()
+	_check_light(table, where)
+	var skip: Button = _app.arrival.layer.skip_button()
+	assert_float(skip.modulate.v).override_failure_message(where).is_less(0.5)
+	assert_int(skip.mouse_filter).override_failure_message(where).is_equal(
+		Control.MOUSE_FILTER_IGNORE
+	)

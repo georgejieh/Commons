@@ -26,9 +26,9 @@ var _begin: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 var _confirm: SkipConfirm = SkipConfirm.new()
 ## The step and target focus was last put on, so it moves only when they change.
 var _focused: String = ""
-## The thing the step lights, whose glows are found once when it changes, not every frame.
-var _called_on: Control = null
-## That thing's own glows, called out in place of the gilt frame.
+## The things the step lights, whose glows are found once when they change, not every frame.
+var _called_on: Array[Control] = []
+## Those things' own glows, called out in place of the light round an outline.
 var _called: Array[RoomGlow] = []
 
 
@@ -66,7 +66,7 @@ func attach(app: App, director: TutorialDirector) -> void:
 func detach() -> void:
 	_director = null
 	_confirm.visible = false
-	_call_out(null)
+	_call_out([])
 	_glow.light([])
 	_slip.say("")
 	_begin.visible = false
@@ -157,6 +157,7 @@ func _layout() -> void:
 	if guide != null and guide.has_method("tutorial_skip"):
 		var held: Rect2 = guide.call("tutorial_skip", plate.size)
 		_skip.position = held.position
+	_dim_skip(guide)
 	_begin.reset_size()
 	_begin.position = size_now - _begin.size - BEGIN_CORNER
 	if guide != null and guide.has_method("tutorial_begin"):
@@ -168,12 +169,13 @@ func _layout() -> void:
 	_slip.visible = showing and not _slip.line().is_empty()
 	var key: String = _director.highlight() if showing else ""
 	_glow.light(_targets(guide, key))
-	_call_out(_thing(guide, key))
+	_call_out(_things(guide, key))
 	# A home holds the slip whatever it says, so a taller line keeps its foot in place.
 	if guide != null and guide.has_method("tutorial_place"):
 		if bool(guide.call("tutorial_place", _slip)):
 			return
 	_slip.set_width(TutorialSlip.WIDTH)
+	_slip.set_most_tall(INF)
 	# A follow-up held between steps lights nothing: it stands by what the next prompt
 	# will light, and on a screen with no such thing it only keeps to the screen.
 	var target: Rect2 = _glow.lit_area()
@@ -224,25 +226,57 @@ func _thing(guide: Object, key: String) -> Control:
 	return control if control != null and control.is_visible_in_tree() else null
 
 
-## Calls the player to thing by its own glows where it is a thing standing in a room (a
-## prop on the shelf, the door), and lets go of the last thing's. A card or a tag keeps the
-## gilt frame: it is a rectangle, and it lies on cream paper, where the glow's gold does
-## not show.
-func _call_out(thing: Control) -> void:
-	var held: Control = _called_on if is_instance_valid(_called_on) else null
-	if thing == held and (thing != null or _called.is_empty()):
+## The things the step lights by their own glows on the screen shown: those the screen
+## names, or the control it names where that is a thing standing in a room (a prop on the
+## shelf, the door). A card or a tag in the store lies on cream paper, where the glow's
+## gold does not show: the light follows its outline instead.
+func _things(guide: Object, key: String) -> Array[Control]:
+	var found: Array[Control] = []
+	if key.is_empty() or guide == null:
+		return found
+	if guide.has_method("tutorial_things"):
+		found.assign(guide.call("tutorial_things", key))
+		return found
+	var thing: Control = _thing(guide, key)
+	if thing is PropButton or thing is RoomDoor:
+		found.append(thing)
+	return found
+
+
+## Calls the player to things by their own glows, and lets go of the last things'. The
+## light round an outline is drawn only while nothing is called, so one light shows.
+func _call_out(things: Array[Control]) -> void:
+	var held: Array[Control] = []
+	for thing: Control in _called_on:
+		if is_instance_valid(thing):
+			held.append(thing)
+	if things == held and held.size() == _called_on.size():
 		return
 	for lamp: RoomGlow in _called:
 		if is_instance_valid(lamp):
 			lamp.call_out(false)
 	_called.clear()
-	_called_on = thing
-	if thing is PropButton or thing is RoomDoor:
+	_called_on = things.duplicate()
+	for thing: Control in things:
 		for found: Node in thing.find_children("*", "RoomGlow", true, false):
 			(found as RoomGlow).call_out(true)
 			_called.append(found as RoomGlow)
 	_glow.framed = _called.is_empty()
 	_glow.queue_redraw()
+
+
+## Skip dims with Menu where the screen's own sheet lays the desk dark over Menu, and
+## cannot be pressed there.
+func _dim_skip(guide: Object) -> void:
+	var dark: Color = Color(CheatSheet.DIM, 0.0)
+	if guide != null and guide.has_method("tutorial_dim"):
+		dark = guide.call("tutorial_dim")
+	var shade: Color = Color.WHITE.lerp(Color(dark, 1.0), dark.a)
+	if _skip.modulate != shade:
+		_skip.modulate = shade
+	var open: bool = dark.a <= 0.0
+	_skip.mouse_filter = Control.MOUSE_FILTER_STOP if open else Control.MOUSE_FILTER_IGNORE
+	_skip.focus_mode = Control.FOCUS_ALL if open else Control.FOCUS_NONE
 
 
 ## Keyboard and gamepad start on the allowed action: the target's own button.

@@ -287,6 +287,15 @@ extends Resource
 ## The tacks holding the placard to the card.
 @export var tack_ink: Color = Color(0.2, 0.14, 0.08, 0.9)
 
+@export_group("Tutor")
+## Wang's slip in the arrival (TutorialSlip): from the scrap's torn edge to his face and
+## his words, the same at every side.
+@export var tutor_pad: float = 18.0
+## Between Wang's face and his words.
+@export var tutor_face_gap: float = 16.0
+## Between the foot of Wang's face and the plate under it.
+@export var tutor_plate_gap: float = 12.0
+
 @export_group("Controls")
 ## The controls' place at the player's right hand: the prompt's slip on the glass, as
 ## wide as prompt_width and ending on the grid's right line, and the things on the wood

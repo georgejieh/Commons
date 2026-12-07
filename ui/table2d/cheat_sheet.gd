@@ -302,6 +302,21 @@ func sheet_rect() -> Rect2:
 	return Rect2(global_position + _home, _book.size)
 
 
+## The empty foot of the open spread's right page on screen where the booklet comes to lie:
+## under its words by a paragraph's gap and over its turned-up corner, as wide as its
+## words. Empty while the page is full. Wang's slip stands there while the booklet is open.
+func free_foot() -> Rect2:
+	var spread: Array[Control] = pages()
+	if spread.size() < 2:
+		return Rect2()
+	var page: Control = spread[1]
+	var at: Vector2 = global_position + _home + page.position
+	var top: float = at.y + page.get_combined_minimum_size().y + _desk.paragraph
+	var bottom: float = maxf(_desk.page_margin.w, _desk.page_corner)
+	var foot: float = global_position.y + _home.y + _book.size.y - bottom
+	return Rect2(at.x, top, page.size.x, maxf(foot - top, 0.0))
+
+
 ## How many spreads the booklet has, and the one open, for tests.
 func spreads() -> int:
 	return _spreads.size()
