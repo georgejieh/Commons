@@ -285,9 +285,9 @@ func rule_ys() -> PackedFloat64Array:
 	return LedgerRules.rules_under(baselines())
 
 
-## Where the margin rule stands, left of the names.
+## Where the margin rule stands, left of the names' ink (LedgerRules.margin_x).
 func margin_x() -> float:
-	return -TableDesk.DESK.ledger_margin_gap
+	return LedgerRules.margin_x(self)
 
 
 ## Where the column rule stands, left of the score column.
