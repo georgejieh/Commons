@@ -131,6 +131,11 @@ func tutorial_avoid() -> Array[Rect2]:
 	return StoreTutorial.kept(self)
 
 
+## Where the arrival's Skip stands here, with the rails cut short of it (StoreTutorial).
+func tutorial_skip(extent: Vector2) -> Rect2:
+	return StoreTutorial.skip_corner(self, extent)
+
+
 ## Where the arrival's way on stands here: on the counter, between the board and what is
 ## for sale.
 func tutorial_begin(extent: Vector2) -> Vector2:

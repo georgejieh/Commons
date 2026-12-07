@@ -153,14 +153,7 @@ static func market_rail(controller: RunController, resentment: Label) -> Control
 	var rail: RoomBox = RoomBox.new(RoomParts.RAIL, RoomShadow.Kind.HANGS)
 	# A rail behind each line of slips: what does not fit the first hangs from a second.
 	var drawn: Callable = func() -> void:
-		var end: float = ReformStrip.RAIL_END
-		var tops: Array[float] = []
-		for slip: Node in row.get_children():
-			var top: float = (slip as Control).position.y
-			if tops.has(top):
-				continue
-			tops.append(top)
-			var line: Rect2 = Rect2(-end, top, row.size.x + end * 2.0, RoomKit.ROOM.rail_height)
+		for line: Rect2 in ReformStrip.rail_lines(row):
 			rail.draw(row.get_canvas_item(), line)
 	row.draw.connect(drawn)
 	return row

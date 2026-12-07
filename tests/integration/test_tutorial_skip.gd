@@ -2,13 +2,18 @@ extends GdUnitTestSuite
 ## The arrival's Skip is Menu's twin (ADR 0026, ADR 0046): the same riveted plate, its
 ## size and its size of words, its middle on the rack's line; at the table one gap left of
 ## Menu's keys, and on a page with no rack in exactly the place Menu's plate holds at the
-## table, at every text size and at both window shapes. It overlaps nothing on the rack.
+## table, at every text size and at both window shapes. It overlaps nothing on the rack,
+## and in both shops the head row's rails, with all that hangs from them, end clear of it.
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion"]
 ## The longest any wait may take, in milliseconds.
 const WAIT_MSEC: int = 20000
 ## How far a measured edge may stray, in pixels.
 const SLACK: float = 1.0
+## Reforms with the longest names, so the rail is full enough to fold.
+const HELD: Array[String] = [
+	"supply_cooperative", "enlarged_committee", "work_point_reform", "unplanned_economy"
+]
 
 static var _save_path: String = TestFolder.of("test_tutorial_skip") + "run.json"
 
@@ -54,6 +59,14 @@ func test_skip_keeps_the_menus_corner() -> void:
 			for _frame: int in 3:
 				await await_idle_frame()
 			_check_in_the_corner(where + " in the store")
+			_check_the_rails_clear(where + " in the store")
+			_app.controller.run_loop().state.reforms.assign(HELD)
+			for shop: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				_app.show_screen(shop, true)
+				for _frame: int in 3:
+					await await_idle_frame()
+				_check_in_the_corner("%s in %s holding Reforms" % [where, shop])
+				_check_the_rails_clear("%s in %s holding Reforms" % [where, shop])
 			_app.arrival.skip()
 			_app.free()
 			_app = null
@@ -104,6 +117,40 @@ func _check_in_the_corner(where: String) -> void:
 	assert_vector(at.size).override_failure_message(said).is_equal_approx(
 		_menu_plate.size, Vector2.ONE * SLACK
 	)
+
+
+## The head row's painted rails, and the plate, notices and name cards on them, keep
+## skip_clear from Skip; every name card still lies inside the rail's place.
+func _check_the_rails_clear(where: String) -> void:
+	var store: StoreScreen = _app.switcher.current() as StoreScreen
+	var skip: PropButton = _app.arrival.layer.skip_button() as PropButton
+	var at: Rect2 = skip.get_global_transform() * skip.plate_rect()
+	var things: Array[Rect2] = StoreTutorial.rails(store)
+	assert_bool(things.is_empty()).override_failure_message(where).is_false()
+	var strip: ReformStrip = store.reform_stall.strip
+	var rows: Array[Control] = [strip]
+	if store.market:
+		rows.append(strip.get_parent().get_child(0) as Control)
+	for row: Control in rows:
+		for hung: Node in row.get_children():
+			if (hung as Control).is_visible_in_tree():
+				things.append((hung as Control).get_global_rect())
+	for index: int in strip.held_count():
+		var tag: Rect2 = strip.tag(index).get_global_rect()
+		var said: String = "%s: name card %s, rail %s" % [where, tag, strip.get_global_rect()]
+		(
+			assert_bool(strip.get_global_rect().grow(SLACK).encloses(tag))
+			. override_failure_message(said)
+			. is_true()
+		)
+	for thing: Rect2 in things:
+		var said: String = "%s: Skip %s, %s" % [where, at, thing]
+		assert_bool(thing.intersects(at)).override_failure_message(said).is_false()
+		var across: float = maxf(at.position.x - thing.end.x, thing.position.x - at.end.x)
+		var down: float = maxf(at.position.y - thing.end.y, thing.position.y - at.end.y)
+		assert_float(maxf(across, down)).override_failure_message(said).is_greater_equal(
+			RoomKit.ROOM.skip_clear - SLACK
+		)
 
 
 ## Hurries the table and the follow-ups until a prompt shows.
