@@ -12,6 +12,15 @@ static func campaign_reason_key(reason: int) -> String:
 	return "campaign.reason." + String(CampaignEffect.Reason.keys()[reason]).to_lower()
 
 
+## The key of every reason a Campaign can be refused.
+static func campaign_reason_keys() -> Array[String]:
+	var keys: Array[String] = []
+	for reason: int in CampaignEffect.Reason.values():
+		if reason != CampaignEffect.Reason.OK:
+			keys.append(RunTexts.campaign_reason_key(reason))
+	return keys
+
+
 func _init(loop: RunLoop) -> void:
 	_loop = loop
 

@@ -22,9 +22,11 @@ static func every(controller: RunController, bidding: bool) -> Array[String]:
 			TranslationServer.translate("table.bid_prompt"),
 			grab.format({"name": longest_seat_name(controller), "cost": WIDE_COST}),
 		]
-	var texts: Array[String] = keyed("hand.reason.")
-	texts.append_array(keyed("campaign.reason."))
-	for key: String in ["hand.hint.pass", "table.must_play"]:
+	var keys: Array[String] = HandModel.reason_keys()
+	keys.append_array(RunTexts.campaign_reason_keys())
+	keys.append_array(["hand.hint.pass", "table.must_play"])
+	var texts: Array[String] = []
+	for key: String in keys:
 		texts.append(TranslationServer.translate(key))
 	var score: String = Strings.score(WIDE_SCORE)
 	var scaled: String = TranslationServer.translate("hand.scaled")
@@ -52,15 +54,3 @@ static func longest_seat_name(controller: RunController) -> String:
 	for name: String in controller.texts.every_surname():
 		longest = name if name.length() > longest.length() else longest
 	return longest
-
-
-## Every string of the table whose key starts with prefix.
-static func keyed(prefix: String) -> Array[String]:
-	var texts: Array[String] = []
-	var table: Translation = TranslationServer.get_translation_object("en")
-	if table == null:
-		return texts
-	for key: String in table.get_message_list():
-		if key.begins_with(prefix):
-			texts.append(TranslationServer.translate(key))
-	return texts
