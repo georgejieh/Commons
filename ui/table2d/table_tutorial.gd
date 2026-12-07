@@ -236,17 +236,27 @@ func tutorial_rect(key: String) -> Rect2:
 				var card: Rect2 = _hand_view.card_rect(card_id)
 				rect = card if not rect.has_area() else rect.merge(card)
 			return rect
-		"rules_close":
-			return _visible_rect(_cheat_sheet.close_button())
-		"declare":
-			return _visible_rect(_need_panel.declare_button())
+	return _visible_rect(_control(key))
+
+
+## The control a step calls by key, which takes the focus as the step starts: Play for the
+## cards to play, or the control named; null for none, or none in view.
+func tutorial_target(key: String) -> Control:
+	var control: Control = _actions.play if key == "cards" else _control(key)
+	return control if control != null and control.is_visible_in_tree() else null
+
+
+## The control key names, shown or not; null for a key that names none.
+func _control(key: String) -> Button:
 	var buttons: Dictionary[String, Button] = {
 		"pass": _actions.pass_turn,
 		"decline": _actions.decline,
 		"call": _actions.call_landlord,
 		"rules": _actions.rules,
+		"rules_close": _cheat_sheet.close_button(),
+		"declare": _need_panel.declare_button(),
 	}
-	return _visible_rect(buttons.get(key, null))
+	return buttons.get(key, null)
 
 
 ## The player's hand, which the slip never covers, unless the rules card covers it, and
@@ -261,7 +271,8 @@ func tutorial_avoid() -> Array[Rect2]:
 
 
 ## The things the step lights by their own glows: the cards still to be put up, or the
-## control to press; none for a sheet's button, which the arrival lights by its outline.
+## control to press. A sheet's button has no glow of its own, and the arrival lights it
+## by its outline.
 func tutorial_things(key: String) -> Array[Control]:
 	var things: Array[Control] = []
 	if key == "cards":
@@ -274,14 +285,7 @@ func tutorial_things(key: String) -> Array[Control]:
 		if things.is_empty() and _actions.play.is_visible_in_tree():
 			things.append(_actions.play)
 		return things
-	var buttons: Dictionary[String, Button] = {
-		"pass": _actions.pass_turn,
-		"decline": _actions.decline,
-		"call": _actions.call_landlord,
-		"rules": _actions.rules,
-		"rules_close": _cheat_sheet.close_button(),
-	}
-	var button: Button = buttons.get(key, null)
+	var button: Button = _control(key)
 	if button != null and button.is_visible_in_tree():
 		things.append(button)
 	return things

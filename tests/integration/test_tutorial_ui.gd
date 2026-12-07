@@ -143,11 +143,20 @@ func test_a_refused_action_changes_nothing_and_marks_the_slip() -> void:
 	await _until_prompt()
 	var director: TutorialDirector = _app.arrival.director
 	assert_int(director.index()).is_equal(0)
-	# Calling is not what the first step asks for: Enter presses Call, which is refused.
-	await TestInput.tap_key(self, KEY_ENTER)
+	# Calling is not what the first step asks for: a click on Call is refused. (Enter now
+	# presses the step's own control, which has the focus.)
+	var table: TableScreen = _app.switcher.current() as TableScreen
+	await TestInput.point_at(self, table.actions.call_landlord)
+	table.actions.call_landlord.grab_focus()
+	table.actions.call_landlord.pressed.emit()
+	await await_idle_frame()
+	await await_idle_frame()
 	assert_int(director.index()).is_equal(0)
 	assert_int(_app.controller.awaiting()).is_equal(RunController.AWAIT_BID)
 	assert_bool(_app.arrival.layer.slip().shows_cross()).is_true()
+	# The click took the focus to Call; the refusal gives it back to the step's control, and
+	# Call does not glow beside the step's light for the pointer resting on it.
+	_check_step_light("refused")
 
 
 ## The whole arrival with the keyboard alone at 1920x1080, then run setup and the
@@ -228,12 +237,20 @@ func _walk(where: String) -> void:
 			break
 		var step: TutorialStep = director.step()
 		_check_slip("%s step %s" % [where, step.id])
+		_check_step_light("%s step %s" % [where, step.id])
 		await _answer(step)
 		await _until_moved(step)
 	assert_bool(_app.arrival.is_running()).override_failure_message(where).is_false()
 
 
+## Answers the step with its keys, the pointer and the focus first put on what it calls,
+## where a click would have left them (as tools/playtest.gd leaves them).
 func _answer(step: TutorialStep) -> void:
+	var clicked: Control = _clicked_for(step)
+	if clicked != null:
+		await TestInput.point_at(self, clicked)
+		# A click takes the focus too.
+		clicked.grab_focus()
 	match step.action:
 		TutorialStep.Action.BID_PASS, TutorialStep.Action.PASS:
 			await TestInput.tap_key(self, KEY_SPACE)
@@ -320,6 +337,7 @@ func _until_prompt() -> void:
 		if director.is_held():
 			await await_idle_frame()
 			_check_held("follow-up %s" % director.line_key())
+			await TestInput.point_at(self, _app.arrival.layer.slip().go_on)
 			director.release()
 		var table: TableScreen = _app.switcher.current() as TableScreen
 		if table != null:
@@ -375,6 +393,71 @@ func _check_one_light(where: String) -> void:
 	var hovered: String = "%s hover on %s" % [where, other.thing.name]
 	assert_array(_lit_glows()).override_failure_message(hovered).is_equal([go_on.glow()])
 	other.thing.mouse_exited.emit()
+
+
+## What a player clicks for step, as tools/tutorial_walk.gd does: at the table the control
+## for its action, elsewhere what it calls.
+func _clicked_for(step: TutorialStep) -> Control:
+	var table: TableScreen = _app.switcher.current() as TableScreen
+	if table == null:
+		return _called_control()
+	var by_action: Dictionary[TutorialStep.Action, Control] = {
+		TutorialStep.Action.BID_CALL: table.actions.call_landlord,
+		TutorialStep.Action.BID_PASS: table.actions.decline,
+		TutorialStep.Action.PASS: table.actions.pass_turn,
+		TutorialStep.Action.PLAY: table.actions.play,
+		TutorialStep.Action.NEED: table.need_panel.declare_button(),
+	}
+	return by_action.get(step.action, _called_control())
+
+
+## The control the step under way calls on the screen shown, which takes the focus as the
+## step starts; null for none that can.
+func _called_control() -> Control:
+	var director: TutorialDirector = _app.arrival.director
+	var screen: Node = _app.switcher.current()
+	if director == null or screen == null:
+		return null
+	var guide: Object = screen
+	if screen is TableScreen:
+		guide = (screen as TableScreen).tutorial
+	var key: String = director.highlight()
+	if key == "begin":
+		return _app.arrival.layer.begin_button()
+	if key.is_empty() or not guide.has_method("tutorial_target"):
+		return null
+	var control: Control = guide.call("tutorial_target", key)
+	if control == null or not control.is_visible_in_tree():
+		return null
+	if not control is Button:
+		var inside: Control = null
+		for found: Node in control.find_children("*", "Button", true, false):
+			if (found as Button).is_visible_in_tree():
+				inside = found as Control
+				break
+		control = inside
+	if control == null or control.focus_mode == Control.FOCUS_NONE:
+		return null
+	return control
+
+
+## While a step calls a thing its light is the only one, with the pointer where the last
+## click left it: the lit glows are the called things', the hand's cursor and the focus on
+## what the step calls, the focus is on it where it can take it, and nothing that is off is
+## lit (fix 9: a refused Play kept the focus and glowed beside the step's Pass).
+func _check_step_light(where: String) -> void:
+	var called: Control = _called_control()
+	if called != null:
+		var focus: Control = get_viewport().gui_get_focus_owner()
+		assert_object(focus).override_failure_message(where + " focus").is_same(called)
+	for glow: RoomGlow in _lit_glows():
+		var named: String = "%s lit %s" % [where, glow.thing.name]
+		var button: BaseButton = glow.thing as BaseButton
+		assert_bool(button != null and button.disabled).override_failure_message(named).is_false()
+		# Beside the called things only a card under the cursor, or the control the step
+		# calls lit by its own focus, as a store's tag inside the card the step lights.
+		var allowed: bool = glow.is_called() or glow.thing is CardView or glow.thing == called
+		assert_bool(allowed).override_failure_message(named).is_true()
 
 
 ## Every glow lit on a thing in view.

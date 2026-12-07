@@ -13,7 +13,8 @@ extends Control
 ## store's slips and seals, the envelope), and below the app's menu. While a follow-up
 ## waits on "Got it", the plate takes the focus and is the one light on the screen: no other
 ## thing glows (RoomGlow.hold) but Skip, and while Skip has the hand or the focus the plate
-## gives it the light.
+## gives it the light. While a step calls a thing, the focus is on it where it can take the
+## focus, and the hand lights no other thing (RoomGlow.steer).
 
 ## Above the highest piece a screen lifts, the envelope overlay's 4.
 const DRAW_ORDER: int = 5
@@ -75,6 +76,7 @@ func attach(app: App, director: TutorialDirector) -> void:
 	_focused = ""
 	director.changed.connect(_on_changed)
 	director.refused.connect(_slip.refuse)
+	director.refused.connect(func() -> void: _focus_target.call_deferred())
 	_slip.set_face(app.seat_portrait(1, TutorialSlip.FACE))
 	visible = true
 	_on_changed()
@@ -84,6 +86,7 @@ func attach(app: App, director: TutorialDirector) -> void:
 func detach() -> void:
 	_director = null
 	RoomGlow.hold([])
+	RoomGlow.steer(false)
 	_confirm.visible = false
 	_call_out([])
 	_glow.light([])
@@ -161,13 +164,14 @@ func _input(event: InputEvent) -> void:
 		_on_go_on()
 
 
-## A layer freed with a follow-up up lets every glow show again.
+## A layer freed with a follow-up or a step up lets every glow show again.
 func _exit_tree() -> void:
 	RoomGlow.hold([])
+	RoomGlow.steer(false)
 
 
 ## The follow-up was taken: what had the focus before "Got it" has it again, as before a
-## follow-up took it, until the next step moves it.
+## follow-up took it, until the next step moves it to what it calls (_focus_target).
 func _give_focus_back() -> void:
 	var back: Control = _before_go_on
 	_before_go_on = null
@@ -227,6 +231,8 @@ func _layout() -> void:
 	_glow.light(_targets(guide, key))
 	_glow.on_paper = _on_paper(guide, key)
 	_call_out(_things(guide, key))
+	# The step's light is the one on the screen: the hand lights nothing else meanwhile.
+	RoomGlow.steer(not _glow.lit().is_empty() or not _called_on.is_empty())
 	# A home holds the slip whatever it says, so a taller line keeps its foot in place.
 	if guide != null and guide.has_method("tutorial_place"):
 		if bool(guide.call("tutorial_place", _slip)):
@@ -360,7 +366,9 @@ func _dim_skip(guide: Object) -> void:
 	_skip.focus_mode = Control.FOCUS_ALL if open else Control.FOCUS_NONE
 
 
-## Keyboard and gamepad start on the allowed action: the target's own button.
+## Keyboard and gamepad start on the allowed action, the target's own button, as a step
+## starts and again after a refused action, so a control pressed by mistake does not keep
+## the focus and its glow beside the step's light.
 func _focus_target() -> void:
 	if _director == null:
 		return

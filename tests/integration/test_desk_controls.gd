@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## The desk's controls say what they do (ADR 0046): the Sort tile's face is the sort in
-## force, through presses and a table built again; a control with the focus glows even
-## when its command is refused; a refused command's words still read on their label; the
+## force, through presses and a table built again; a control whose command is refused never
+## glows, not even with the focus; a refused command's words still read on their label; the
 ## prompt's slip keeps even room round its words.
 
 ## The label's paper as it renders under the lamp at stage 0 (cloud frame
@@ -79,7 +79,9 @@ func test_the_sort_tile_shows_the_sort_in_force() -> void:
 	assert_str(_shows(resumed)).is_equal(_expected(resumed.hand_view.sort_mode))
 
 
-func test_a_refused_control_with_the_focus_glows() -> void:
+## A control that is off never glows, for the focus or the hand (fix 9: a refused Play kept
+## the focus and glowed beside the arrival's light on Pass).
+func test_a_refused_control_never_glows() -> void:
 	var table: TableScreen = await _table()
 	var play: PropButton = table.actions.play
 	table.hand_view.get_viewport().gui_release_focus()
@@ -88,11 +90,11 @@ func test_a_refused_control_with_the_focus_glows() -> void:
 	assert_bool(play.disabled).is_true()
 	play.grab_focus()
 	await await_idle_frame()
-	assert_bool(play.glow().lit()).is_true()
-	# The hand alone on a refused control does not light it.
-	play.release_focus()
+	assert_bool(play.glow().lit()).is_false()
+	play.mouse_entered.emit()
 	await await_idle_frame()
 	assert_bool(play.glow().lit()).is_false()
+	play.mouse_exited.emit()
 
 
 func test_a_refused_word_reads_on_its_label() -> void:

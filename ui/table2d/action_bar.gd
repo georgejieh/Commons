@@ -13,7 +13,7 @@ extends Control
 ## columns and three rows: every label the same size, each row's labels on one line, each thing
 ## centred over its label with its foot thing_foot above it, and the rows as tall whatever is shown,
 ## so nothing moves when the dish comes or goes. A refused command keeps its label and fades its
-## words. Only the control with the focus glows; the hand's glow gives way to it.
+## words and never glows. Only the control with the focus glows; the hand's glow gives way to it.
 
 ## The labels' type at Standard, one size for every label.
 const WORDS_SIZE: int = 22
@@ -144,14 +144,12 @@ func _all() -> Array[PropButton]:
 	return made
 
 
-## A control glows while it holds the focus, refused or not, so the keys and the pad
-## always show where they are; or while the hand is on it, it is not refused and no other
-## control here holds the focus.
+## A control that is not refused glows while it holds the focus, so the keys and the pad
+## show where they are, or while the hand is on it and no other control here holds the
+## focus. A refused one never glows (RoomGlow.lit).
 func _lit(button: PropButton) -> bool:
 	if button.has_focus():
 		return true
-	if button.disabled:
-		return false
 	var holder: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	return button.is_touched() and not (holder is PropButton and holder in _all())
 

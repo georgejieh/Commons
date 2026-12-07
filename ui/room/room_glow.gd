@@ -11,7 +11,9 @@ extends Control
 ## The arrival calls the player to a thing with the same glow (call_out): it reaches
 ## further and breathes, drawn each frame for that one thing, and stands still under
 ## reduced motion. While the arrival holds the player to its "Got it" (hold), only the
-## things it holds to may glow, so no other light shows.
+## things it holds to may glow, so no other light shows. While a step calls the player to a
+## thing (steer), the hand lights no other thing, only the focus does: the step's light is
+## the one on the desk. A control that is off never glows, called or not.
 
 ## The shader that keeps a shape's alpha and gives it the glow's gold.
 const SHADER: Shader = preload("res://shaders/room_glow.gdshader")
@@ -26,6 +28,8 @@ static var _material: ShaderMaterial = null
 static var _paper: ShaderMaterial = null
 ## While not empty, the only things whose glows may show.
 static var _held: Array[Control] = []
+## True while a step calls the player to a thing, so the hand lights no other.
+static var _steered: bool = false
 
 ## Draws the thing's shape on to: shape.call(to: RID, offset: Vector2, strength: Color), the
 ## shape moved by offset in pixels and drawn in strength, whose alpha is how strong.
@@ -35,6 +39,9 @@ var thing: Control
 ## When set, says whether the glow shows in place of the hand and the focus: lit_by.call()
 ## returns a bool. Whoever sets it redraws the glow when its answer changes.
 var lit_by: Callable = Callable()
+## False for a glow the hand never lights, as a card's under the cursor, which a step's call
+## leaves alone.
+var hand_lit: bool = true
 ## Whether the hand is on the thing.
 var _hovered: bool = false
 ## Whether the arrival is calling the player to the thing.
@@ -95,6 +102,17 @@ static func hold(things: Array[Control]) -> void:
 		tree.call_group(GROUP, "queue_redraw")
 
 
+## While on, a step calls the player to a thing: no other thing glows for the hand on it,
+## only for the focus, and every glow is redrawn when it changes.
+static func steer(on: bool) -> void:
+	if on == _steered:
+		return
+	_steered = on
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree != null:
+		tree.call_group(GROUP, "queue_redraw")
+
+
 func _ready() -> void:
 	set_process(_called and not UiMotion.reduced())
 
@@ -113,18 +131,21 @@ func is_called() -> bool:
 	return _called
 
 
-## True while the glow shows: the thing is on and the hand is on it or it has the focus,
-## or the player is called to it; never while the arrival holds the player to other things.
+## True while the glow shows: the thing is on, and the player is called to it, or the hand
+## is on it or it has the focus; while a step calls the player to another thing, only the
+## focus lights it; never while the arrival holds the player to other things.
 func lit() -> bool:
+	var button: BaseButton = thing as BaseButton
+	if button != null and button.disabled:
+		return false
 	if not _held.is_empty() and not _held.has(thing):
 		return false
 	if _called:
 		return true
+	if hand_lit and _steered:
+		return thing.has_focus()
 	if lit_by.is_valid():
 		return bool(lit_by.call())
-	var button: BaseButton = thing as BaseButton
-	if button != null and button.disabled:
-		return false
 	return _hovered or thing.has_focus()
 
 
