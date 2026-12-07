@@ -33,6 +33,36 @@ static func of(label: Label) -> Rect2:
 	return Rect2(rect.position + Vector2(across, down), block)
 
 
+## Narrows a wrapped label to the least width at which it breaks into no more lines than
+## it does now: a paper round it is then as wide as its words, its lines as even as they
+## go. Never narrower than its longest word. Sets its least width too, so a container
+## keeps it.
+static func narrow(label: Label) -> void:
+	var lines: int = label.get_line_count()
+	var font: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	var fits: float = label.size.x
+	var short: float = 0.0
+	for word: String in label.text.replace("\n", " ").split(" ", false):
+		var across: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		short = maxf(short, ceilf(across) - 1.0)
+	while fits - short > 1.0:
+		var tried: float = floorf((fits + short) / 2.0)
+		_set_width(label, tried)
+		if label.get_line_count() > lines:
+			short = tried
+		else:
+			fits = tried
+	_set_width(label, fits)
+	# Its height follows its width, which a container's cached least size does not see.
+	label.update_minimum_size()
+
+
+static func _set_width(label: Label, width: float) -> void:
+	label.custom_minimum_size.x = width
+	label.size.x = width
+
+
 ## How far below a line's top its capitals' tops stand in font at px: the ascent less
 ## the height of a capital H as the font draws it.
 static func cap_drop(font: Font, px: int) -> float:

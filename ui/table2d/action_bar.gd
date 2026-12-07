@@ -184,9 +184,6 @@ func hold(box: Rect2) -> void:
 	_things.position = Vector2(_desk.things_from, 0.0)
 	_things.size = Vector2(room, 0.0)
 	_stand_things()
-	# The prompt wraps at the slip's width from the start, so it can be measured.
-	var edges: float = _slip.get_theme_stylebox("panel").get_minimum_size().x
-	reading.custom_minimum_size.x = _desk.prompt_width - edges
 	_place_slip()
 
 
@@ -228,13 +225,21 @@ func _set_slip_margins(font_size: int) -> void:
 	paper.content_margin_bottom = edge.w + gap.y - font.get_descent(font_size)
 
 
-## The slip at the place's foot, ending on the board's right line, as tall as its prompt.
+## The slip at the place's foot, ending on the board's right line: as tall as its prompt
+## and as wide as its words wrapped in its lane, prompt_width, so it grows left and up.
 func _place_slip() -> void:
+	_wrap()
+	WordBox.narrow(reading)
 	_slip.reset_size()
-	var tall: float = _slip.get_combined_minimum_size().y
-	_slip.size = Vector2(_desk.prompt_width, tall)
-	var left: float = TableDesk.right_line() - _held.position.x - _desk.prompt_width
-	_slip.position = Vector2(left, size.y - tall)
+	_slip.size = _slip.get_combined_minimum_size()
+	_slip.position = Vector2(TableDesk.right_line() - _held.position.x, size.y) - _slip.size
+
+
+## Wraps the prompt at width, or with none at the slip's lane: prompt_width less margins.
+func _wrap(width: float = -1.0) -> void:
+	var lane: float = _desk.prompt_width - _slip.get_theme_stylebox("panel").get_minimum_size().x
+	reading.custom_minimum_size.x = width if width >= 0.0 else lane
+	reading.size.x = reading.custom_minimum_size.x
 
 
 ## Measures the prompt's box from every prompt the line can show, playing and bidding, at
@@ -247,9 +252,8 @@ func size_prompt(prompts: Array[String]) -> void:
 	_fit_prompt()
 
 
-## Shows text on the prompt line, with tip as its tooltip: at the chosen text size, or
-## where that would stand taller than the prompt's box, fitted down into it, never under
-## Standard.
+## Shows text on the prompt line, tip its tooltip: at the chosen text size, or fitted
+## down into the prompt's box where it would stand taller, never under Standard.
 func say(text: String, tip: String = "") -> void:
 	reading.text = text
 	reading.tooltip_text = tip
@@ -289,9 +293,8 @@ func slip_rect() -> Rect2:
 
 
 func _fit_prompt() -> void:
-	var text: String = reading.text
 	var fits: Callable = func(tried: int) -> bool:
-		return _prompt_height(text, tried) <= _prompt_room
+		return _prompt_height(reading.text, tried) <= _prompt_room
 	var font_size: int = TextSize.fit(PROMPT_SIZE, PROMPT_SIZE, fits)
 	reading.add_theme_font_size_override("font_size", font_size)
 	_set_slip_margins(font_size)
@@ -299,15 +302,16 @@ func _fit_prompt() -> void:
 		_place_slip()
 
 
-## How tall the prompt line stands holding text at font_size, at the slip's width. The
-## box and the fit both measure here, so they cannot disagree. It leaves the line's type
-## at font_size: _fit_prompt sets the type after every measurement.
+## How tall the prompt line stands holding text at font_size, wrapped in the slip's lane;
+## the box and the fit both measure here. _fit_prompt sets the type after.
 func _prompt_height(text: String, font_size: int) -> float:
-	var shown: String = reading.text
+	var kept: Array = [reading.text, reading.custom_minimum_size.x]
 	reading.text = text
+	_wrap()
 	reading.add_theme_font_size_override("font_size", font_size)
 	var tall: float = reading.get_minimum_size().y
-	reading.text = shown
+	reading.text = kept[0]
+	_wrap(kept[1])
 	return tall
 
 
@@ -330,9 +334,9 @@ func _label_width(button: PropButton, font_size: int) -> float:
 ## Shows the sort in force on the tile: its banded face with the suits by suit, its plain
 ## face lettered by rank or by groups; turned, it turns over to it.
 func show_sort(mode: HandView.Sort, turned: bool) -> void:
-	var before: String = _tile_letters(_sort_shown)
+	var before: String = tile_letters(_sort_shown)
 	_sort_shown = mode
-	sort.inks = TileInk.draw.bind(_tile_letters(mode), before)
+	sort.inks = TileInk.draw.bind(tile_letters(mode), before)
 	var part: String = RoomParts.TILE_TURNED if mode == HandView.Sort.SUIT else RoomParts.TILE
 	sort.face(part, turned)
 	if turned:
@@ -341,10 +345,6 @@ func show_sort(mode: HandView.Sort, turned: bool) -> void:
 
 ## The letters on the tile's plain face for mode, or none where it shows its banded face.
 func tile_letters(mode: HandView.Sort) -> String:
-	return _tile_letters(mode)
-
-
-func _tile_letters(mode: HandView.Sort) -> String:
 	match mode:
 		HandView.Sort.RANK:
 			return tr("sort.tile.rank")
