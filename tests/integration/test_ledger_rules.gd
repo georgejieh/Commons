@@ -93,6 +93,38 @@ func test_scores_end_on_one_edge_by_their_ink() -> void:
 				assert_float(end).override_failure_message(seen).is_equal_approx(right, 0.5)
 
 
+func test_no_head_breaks_and_the_pool_keeps_its_full_name_at_standard() -> void:
+	var full: String = tr("ledger.commons").to_upper()
+	var short: String = tr("ledger.commons_short").to_upper()
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			var ledger: Ledger = await _ledger(level, screen)
+			var where: String = "size %d %s" % [level, screen]
+			var heads: PackedStringArray = []
+			for label: Label in _written(ledger):
+				if label.theme_type_variation != CommonsTheme.EYEBROW:
+					continue
+				heads.append(label.text)
+				var broken: String = (
+					"%s: %s takes %d lines" % [where, label.text, label.get_line_count()]
+				)
+				assert_int(label.get_line_count()).override_failure_message(broken).is_equal(1)
+			var named: bool = heads.has(full) or heads.has(short)
+			assert_bool(named).override_failure_message(where + " no pool head").is_true()
+			if level == 0:
+				assert_bool(heads.has(full)).override_failure_message(where + " short").is_true()
+			# The short name is taken only where the full one would not hold the line.
+			if heads.has(short):
+				var pool: Label = ledger.scores()[0]
+				var room: float = ledger.size.x - pool.get_combined_minimum_size().x
+				var px: int = TextSize.px(CommonsTheme.STYLE.eyebrow_size)
+				var face: Font = CommonsTheme.tracked()
+				var wide: float = face.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+				assert_float(wide).override_failure_message(where + " short too soon").is_greater(
+					room - 8.0
+				)
+
+
 func test_every_line_has_its_rule_under_it() -> void:
 	var drop: float = TableDesk.DESK.ledger_rule_drop
 	for level: int in TextSize.count():

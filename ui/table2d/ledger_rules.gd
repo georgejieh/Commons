@@ -162,6 +162,19 @@ static func score_width(widest: String, px: int) -> float:
 	return ceilf(across) + TableDesk.DESK.ledger_column_gap
 
 
+## The string key of the Commons pool's head in a row across wide beside score: its full
+## name where that holds one line in the heads' type, else its short one, so the head never
+## breaks and "pool" never reads as a household's name (ADR 0046).
+static func pool_head(row: HBoxContainer, score: Label, across: float) -> String:
+	var room: float = across - score.get_combined_minimum_size().x
+	room -= row.get_theme_constant("separation")
+	var px: int = TextSize.px(CommonsTheme.STYLE.eyebrow_size)
+	var full: String = TranslationServer.translate("ledger.commons").to_upper()
+	var face: Font = CommonsTheme.tracked()
+	var wide: float = face.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return "ledger.commons" if wide <= room else "ledger.commons_short"
+
+
 ## Stands a row's score on the last line of its words, baseline to baseline.
 static func align_score(words: Label, score: Label) -> void:
 	var lines: PackedFloat64Array = of_label(words, words)
