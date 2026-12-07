@@ -79,7 +79,7 @@ static func _button(theme: Theme, name: String, ink: Color, text: Color) -> void
 	theme.set_stylebox("pressed", name, _ticket(ink.darkened(PRESS_DARKEN)))
 	theme.set_stylebox("hover_pressed", name, _ticket(ink.darkened(PRESS_DARKEN)))
 	theme.set_stylebox("disabled", name, _ticket(Color(ink, DISABLED_ALPHA)))
-	theme.set_stylebox("focus", name, _focus_ring())
+	theme.set_stylebox("focus", name, _focus_ring(STYLE.plate_radius))
 	theme.set_font("font", name, BOLD)
 	theme.set_font_size("font_size", name, TextSize.px(STYLE.button_size))
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
@@ -89,10 +89,11 @@ static func _button(theme: Theme, name: String, ink: Color, text: Color) -> void
 	theme.set_color("font_disabled_color", name, Color(text, DISABLED_ALPHA + 0.2))
 
 
-## A printed ticket: the panels' own card stock with its ruled border, dyed with the
-## kind's ink. Every state keeps the label in the same place, in the ticket's middle: a
-## press darkens the stock and the button's own scale gives (UiMotion.hoverable), since a
-## label that sank in a ticket that stayed put read as a button gone off centre.
+## A printed ticket: the panels' own card stock with its ruled border, its corners as round
+## as the desk plate's (TicketStock), dyed with the kind's ink. Every state keeps the label
+## in the same place, in the ticket's middle: a press darkens the stock and the button's own
+## scale gives (UiMotion.hoverable), since a label that sank in a ticket that stayed put
+## read as a button gone off centre.
 static func _ticket(ink: Color) -> StyleBoxTexture:
 	var box: StyleBoxTexture = StyleBoxTexture.new()
 	box.texture = _ticket_stock()
@@ -105,12 +106,14 @@ static func _ticket(ink: Color) -> StyleBoxTexture:
 	return box
 
 
-static func _focus_ring() -> StyleBoxFlat:
+## A gold ring round a control at the focus gap, its corners round about the control's own
+## corner radius, so it follows a round face.
+static func _focus_ring(corner: int = STYLE.radius) -> StyleBoxFlat:
 	var ring: StyleBoxFlat = StyleBoxFlat.new()
 	ring.draw_center = false
 	ring.border_color = STYLE.gold
 	ring.set_border_width_all(STYLE.focus_width)
-	ring.set_corner_radius_all(STYLE.radius + STYLE.focus_gap)
+	ring.set_corner_radius_all(corner + STYLE.focus_gap)
 	ring.set_expand_margin_all(STYLE.focus_gap)
 	return ring
 
@@ -237,13 +240,8 @@ static func _check_box(checked: bool) -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 
-## The sheet's card stock scaled down for buttons, made once.
+## The sheet's card stock scaled down and cut round for buttons, made once.
 static func _ticket_stock() -> ImageTexture:
 	if _stock == null:
-		var image: Image = PANEL_PAPER.get_image()
-		if image.is_compressed():
-			image.decompress()
-		var small: Vector2i = Vector2i(Vector2(image.get_size()) * TICKET_SCALE)
-		image.resize(small.x, small.y, Image.INTERPOLATE_LANCZOS)
-		_stock = ImageTexture.create_from_image(image)
+		_stock = TicketStock.cut(PANEL_PAPER, TICKET_SCALE, STYLE.plate_radius)
 	return _stock
