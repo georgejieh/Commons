@@ -179,11 +179,17 @@ static func align_score(words: Label, score: Label) -> void:
 ## is ledger_score_inset less how far short of its advance that figure's ink ends, set again
 ## whenever it is drawn, so a 5 ends where a 6 does.
 static func hold_edge(score: Label) -> void:
-	score.draw.connect(func() -> void: _ink_edge.call_deferred(score))
+	# Held weakly: the call comes after the draw, by when the table may have freed it.
+	var held: WeakRef = weakref(score)
+	var edge: Callable = func() -> void:
+		var found: Object = held.get_ref()
+		if found is Label:
+			_ink_edge(found as Label)
+	score.draw.connect(edge.call_deferred)
 
 
 static func _ink_edge(score: Label) -> void:
-	if not is_instance_valid(score) or score.text.is_empty():
+	if score.text.is_empty():
 		return
 	var px: int = score.get_theme_font_size("font_size")
 	var short: float = WordBox.bearings(score.get_theme_font("font"), px, score.text.right(1)).y
