@@ -56,6 +56,11 @@ static func label_inset() -> Vector4:
 	return RoomKit.ROOM.booklet_face + Vector4.ONE * RoomKit.ROOM.booklet_margin
 
 
+## The booklet's cover, without the true figures hung under it.
+func cover() -> Control:
+	return _cover
+
+
 ## How many torn leaves are falling, for tests.
 func leaves_falling() -> int:
 	return _falling

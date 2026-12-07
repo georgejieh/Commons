@@ -119,6 +119,11 @@ func show_reforms(controller: RunController) -> void:
 	none_line.visible = _ids.is_empty()
 
 
+## The plate the strip's head is on, at the start of its first line.
+func plate() -> Control:
+	return _plate
+
+
 ## The slip for the Reform enacted index-th, for tests and the pinning.
 func tag(index: int) -> Control:
 	return _tags[index]

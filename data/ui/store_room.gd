@@ -40,9 +40,6 @@ extends Resource
 ## The shelf's cubbyholes: the height they take before the gaps do, and the tallest they
 ## grow to with room to spare.
 @export var shelf_height: Vector2 = Vector2(95.0, 120.0)
-## How far under the sign's top the state store's first rail hangs, at Standard and at
-## Largest: lower while there is room, so the mural's sun is seen over it.
-@export var rail_drop: Vector2 = Vector2(64.0, 28.0)
 ## Inside a cubbyhole, left, top, right and bottom: clear of its boards.
 @export var cubby_inset: Vector4 = Vector4(9.0, 14.0, 9.0, 12.0)
 ## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom: 8 px

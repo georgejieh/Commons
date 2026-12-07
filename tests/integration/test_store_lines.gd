@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## The store's lines (fix 6 of the table desk), at every text size on both windows: the
 ## coupon booklet's label in the middle of its cover's face with its words centred, at
-## one, two and three digits.
+## one, two and three digits; and the head row's sign, booklet and rail's first line on
+## one centre line, the sign's middle, in both shops.
 
 const SEED: int = 4242
 ## Coupons with one, two and three digits.
@@ -54,3 +55,40 @@ func test_the_booklets_label_is_centred_on_its_face() -> void:
 				var store: StoreScreen = await _open(level, screen, coupons)
 				var where: String = "text %d %s %d coupons" % [level, screen, coupons]
 				BookletCheck.check(self, store.blocks()["coupons"], where)
+
+
+## The sign hangs by its chains from the top and is the tallest, so the booklet's cover and
+## the rail's first line (the Reforms plate; in the black market its notes' first slip)
+## come to its middle, unless what hangs under them would end below the sign's foot: then
+## it ends there.
+func test_the_head_row_is_on_one_centre_line() -> void:
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = await _open(level, screen, COUNTS[1], screen_id)
+				var blocks: Dictionary[String, Control] = store.blocks()
+				var sign_box: Rect2 = blocks["heading"].get_global_rect()
+				var booklet: CouponBooklet = blocks["coupons"]
+				var rail: ReformStrip = store.reform_stall.strip
+				var first: Control = rail.plate()
+				var whole: Control = rail
+				if store.market:
+					whole = rail.get_parent()
+					first = whole.get_child(0).get_child(0)
+				var where: String = "%s text %d %s" % [screen_id, level, screen]
+				var pieces: Dictionary[Control, Control] = {booklet.cover(): booklet, first: whole}
+				for piece: Control in pieces:
+					var box: Rect2 = piece.get_global_rect()
+					var hung: Rect2 = pieces[piece].get_global_rect()
+					var top: float = clampf(
+						sign_box.get_center().y - box.size.y / 2.0,
+						sign_box.position.y,
+						maxf(sign_box.end.y - hung.size.y, sign_box.position.y)
+					)
+					(
+						assert_float(box.position.y)
+						. override_failure_message(
+							"%s: %s at %s, sign %s" % [where, piece, box, sign_box]
+						)
+						. is_equal_approx(top, 1.0)
+					)
