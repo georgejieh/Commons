@@ -1,0 +1,180 @@
+class_name LedgerRules
+extends RefCounted
+## The ledger page's rules, inked from the ledger's own lines so they follow the text size
+## (ADR 0046): a hairline a little under every line's baseline, a margin rule left of the
+## names, a column rule left of the scores, and a heavier rule under the title and under
+## the totals. The painted page carries no rules of its own. Nothing is clean: the ink is
+## faint and uneven, with breaks and a little wander, and wears with the stage like the
+## page; it never out-shouts the words.
+
+## The seed the rules' unevenness is drawn from, so the same page is ruled every time.
+const SEED: int = 6011
+## How long one stroke of a rule is before its weight and wander change, in pixels.
+const STROKE: float = 12.0
+
+
+## The baselines of a label's lines, top to bottom, in root's coordinates; none for a label
+## that is not shown or says nothing.
+static func of_label(label: Label, root: Control) -> PackedFloat64Array:
+	var made: PackedFloat64Array = []
+	if not label.is_visible_in_tree() or label.text.strip_edges().is_empty():
+		return made
+	var font: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	var pitch: float = font.get_height(px) + label.get_theme_constant("line_spacing")
+	var lines: int = maxi(label.get_line_count(), 1)
+	var top: float = _top_in(label, root) + label.get_theme_stylebox("normal").get_margin(SIDE_TOP)
+	var spare: float = label.size.y - label.get_minimum_size().y
+	match label.vertical_alignment:
+		VERTICAL_ALIGNMENT_CENTER:
+			top += spare / 2.0
+		VERTICAL_ALIGNMENT_BOTTOM:
+			top += spare
+	for line: int in lines:
+		made.append(top + line * pitch + font.get_ascent(px))
+	return made
+
+
+## The baselines of a play list's lines, in root's coordinates. Its paragraphs alternate:
+## who played what, in head_faces, then the sum, in sum_faces; each line's baseline stands
+## the tallest ascent of its faces under the line's top.
+static func of_plays(
+	plays: RichTextLabel, root: Control, head_ascent: float, sum_ascent: float
+) -> PackedFloat64Array:
+	var made: PackedFloat64Array = []
+	if not plays.is_visible_in_tree() or plays.get_parsed_text().is_empty():
+		return made
+	var top: float = _top_in(plays, root) + plays.get_theme_stylebox("normal").get_margin(SIDE_TOP)
+	for line: int in plays.get_line_count():
+		var first: int = plays.get_line_range(line).x
+		var sum: bool = plays.get_character_paragraph(first) % 2 == 1
+		made.append(top + plays.get_line_offset(line) + (sum_ascent if sum else head_ascent))
+	return made
+
+
+## The tallest ascent of fonts at px.
+static func ascent(fonts: Array[Font], px: int) -> float:
+	var most: float = 0.0
+	for font: Font in fonts:
+		most = maxf(most, font.get_ascent(px))
+	return most
+
+
+## Inks a rule from one point to another on canvas: strokes of uneven weight that wander a
+## little and now and then break, more so as the stage wears the page. key picks its
+## unevenness, so a rule is drawn the same every time.
+static func ink(
+	canvas: CanvasItem, from: Vector2, to: Vector2, colour: Color, width: float, key: int
+) -> void:
+	var desk: DeskTop = TableDesk.DESK
+	var worn: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
+	var shade: Color = BowlGrime.faded(colour, worn).lerp(BowlGrime.TEA, 0.35 * worn)
+	shade.a = colour.a * lerpf(1.0, desk.ledger_rule_fade, worn)
+	var gaps: float = lerpf(desk.ledger_rule_breaks.x, desk.ledger_rule_breaks.y, worn)
+	var wander: float = lerpf(desk.ledger_rule_wander.x, desk.ledger_rule_wander.y, worn)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = SEED + key * 7919
+	var length: float = from.distance_to(to)
+	var along: Vector2 = (to - from) / maxf(length, 1.0)
+	var across: Vector2 = Vector2(-along.y, along.x)
+	var steps: int = maxi(ceili(length / STROKE), 1)
+	var last: Vector2 = from + across * rng.randf_range(-wander, wander)
+	for step: int in steps:
+		var next: Vector2 = from + along * length * (step + 1) / steps
+		next += across * rng.randf_range(-wander, wander)
+		var weight: float = width * rng.randf_range(0.7, 1.15)
+		var stroke: Color = Color(shade, shade.a * rng.randf_range(0.55, 1.0))
+		if rng.randf() >= gaps:
+			canvas.draw_line(last, next, stroke, weight, true)
+		last = next
+
+
+## Inks the ledger's page: a hairline under every line, heavier under the title and the
+## totals, the column rule from the title's rule to the totals', and the margin rule down
+## the page.
+static func draw(ledger: Ledger) -> void:
+	var desk: DeskTop = TableDesk.DESK
+	var lines: PackedFloat64Array = ledger.rule_ys()
+	if lines.is_empty():
+		return
+	var heads: Vector2 = ledger.head_rules()
+	var left: float = ledger.margin_x()
+	for line: int in lines.size():
+		var y: float = lines[line]
+		var heavy: bool = is_equal_approx(y, heads.x) or is_equal_approx(y, heads.y)
+		var width: float = desk.ledger_rule_width.y if heavy else desk.ledger_rule_width.x
+		var from: Vector2 = Vector2(left, y)
+		ink(ledger, from, Vector2(ledger.size.x, y), desk.ledger_rule_ink, width, line)
+	var column: float = ledger.column_x()
+	var ruled: Color = desk.ledger_rule_ink
+	var thin: float = desk.ledger_rule_width.x
+	ink(ledger, Vector2(column, heads.x), Vector2(column, heads.y), ruled, thin, lines.size())
+	var foot: float = maxf(ledger.room, ledger.size.y)
+	var top: Vector2 = Vector2(left, -desk.ledger_margin_gap)
+	var red: Color = desk.ledger_margin_ink
+	ink(ledger, top, Vector2(left, foot), red, thin, lines.size() + 1)
+
+
+## The baseline of every line written on a ledger's page, top to bottom, in its own
+## coordinates: the title, the heads and the rows, then each line of the plays.
+static func baselines(ledger: Ledger) -> PackedFloat64Array:
+	var made: PackedFloat64Array = []
+	for child: Node in ledger.get_children():
+		if child == ledger.plays:
+			var faces: Array[Font] = [ScreenKit.TYPEWRITER, ScreenKit.TYPEWRITER_BOLD]
+			var head: float = ascent(faces, TextSize.px(Ledger.PLAY_SIZE))
+			var sums: Array[Font] = [load(Ledger.SUM_FACE) as Font, load(Ledger.SCORE_FACE) as Font]
+			var sum: float = maxf(head, ascent(sums, TextSize.px(Ledger.SUM_SIZE)))
+			made.append_array(of_plays(ledger.plays, ledger, head, sum))
+		elif child is Label:
+			made.append_array(of_label(child as Label, ledger))
+		elif child is HBoxContainer:
+			made.append_array(of_label(child.get_child(0) as Label, ledger))
+	return made
+
+
+## Where each of lines' rules is inked: ledger_rule_drop under its baseline.
+static func rules_under(lines: PackedFloat64Array) -> PackedFloat64Array:
+	var made: PackedFloat64Array = lines.duplicate()
+	for line: int in made.size():
+		made[line] += TableDesk.DESK.ledger_rule_drop
+	return made
+
+
+## Where a ledger's two heavier rules are inked: under its title (x), its first line, and
+## under its last row of totals (y), the last row that ends in a score.
+static func head_rules(ledger: Ledger) -> Vector2:
+	var title: PackedFloat64Array = of_label(ledger.get_child(0) as Label, ledger)
+	var last: PackedFloat64Array = title
+	for child: Node in ledger.get_children():
+		if child is HBoxContainer and (child as Control).visible:
+			var lines: PackedFloat64Array = of_label(child.get_child(0) as Label, ledger)
+			last = lines if not lines.is_empty() else last
+	var under: Vector2 = Vector2(title[-1], last[-1]) if not title.is_empty() else Vector2.ZERO
+	return under + Vector2.ONE * TableDesk.DESK.ledger_rule_drop
+
+
+## How wide the score column is for the widest score at px: the score and the gap to
+## the column rule.
+static func score_width(widest: String, px: int) -> float:
+	var font: Font = ScreenKit.TYPEWRITER_BOLD
+	var across: float = font.get_string_size(widest, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return ceilf(across) + TableDesk.DESK.ledger_column_gap
+
+
+## Stands a row's score on the last line of its words, baseline to baseline.
+static func align_score(words: Label, score: Label) -> void:
+	var lines: PackedFloat64Array = of_label(words, words)
+	if lines.is_empty():
+		return
+	var px: int = score.get_theme_font_size("font_size")
+	var drop: float = maxf(lines[-1] - score.get_theme_font("font").get_ascent(px), 0.0)
+	var style: StyleBoxEmpty = score.get_theme_stylebox("normal")
+	if absf(style.content_margin_top - drop) > 0.25:
+		style.content_margin_top = drop
+		score.update_minimum_size()
+
+
+## How far a node's top stands below root's, in root's coordinates.
+static func _top_in(item: Control, root: Control) -> float:
+	return (root.get_global_transform().affine_inverse() * item.get_global_position()).y

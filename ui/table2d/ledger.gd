@@ -6,29 +6,39 @@ extends VBoxContainer
 ## alone on a line. Rows are made once and reused, so scoring a play instances nothing. A
 ## seat's total counts up as its play is stamped in. At the stage past the last
 ## the household's small ledger sits at its foot, with the run's true figures (ADR 0022).
+## The page's rules are inked from these lines (LedgerRules): a hairline under each, the
+## margin rule left of the names, the column rule left of the scores.
 
 ## How many of the round's last plays the ledger keeps a row for.
 const MAX_PLAYS: int = 5
 ## A play's Grain × Rate × Zeal line is set in the condensed face at the least size a
 ## player must read, so the whole sum and its score fit one line of the ledger.
 const SUM_SIZE: int = 16
+## The type size of who played what, and of the plays' lines.
+const PLAY_SIZE: int = 18
 ## The condensed face a play's Grain × Rate × Zeal sum is set in.
 const SUM_FACE: String = "res://ui/theme/oswald_medium.tres"
 ## The bold condensed face a play's score is set in.
 const SCORE_FACE: String = "res://ui/theme/oswald_bold.tres"
-## Rows wrap inside the ledger's paper.
-const ROW_WIDTH: float = 270.0
+## Rows wrap inside the ledger's paper: from the names to the paper's right edge.
+const ROW_WIDTH: float = 250.0
+## The widest score the ledger prints (Strings.score keeps every score to as many
+## characters as this one); the score column is as wide as it at every text size.
+const WIDEST_SCORE: float = 999.9e12
 
 ## The household's small ledger, at the panel's foot at the stage past the last.
 var books: SmallLedger = SmallLedger.new()
 ## The most height the ledger's lines may take on its page, or 0 for no limit. Past it the
-## oldest plays shown give way, a whole play at a time; the type is never set smaller.
+## oldest plays shown give way, a whole play at a time, all of them if even the newest
+## would run off the page (the score's tally has shown it); the type is never set smaller.
 var room: float = 0.0
 
 ## The round's plays, a line each.
 var plays: KeywordText = KeywordText.new()
 ## The plays' width they were last laid at: a wrap at another width needs another count.
 var _laid_width: float = -1.0
+## The totals' height above the plays when they were last laid.
+var _laid_board: float = -1.0
 var _pending_type: String = ""
 var _names: Dictionary[int, String] = {}
 var _totals: PackedFloat64Array = PackedFloat64Array()
@@ -39,6 +49,9 @@ var _landlord_head: Label = Label.new()
 var _commons_head: HBoxContainer = HBoxContainer.new()
 var _pool: Label = Label.new()
 var _rule: HSeparator = HSeparator.new()
+var _title: Label = Label.new()
+## How wide the score column is, the widest score with the gap to its rule.
+var _score_width: float = 0.0
 var _plays_head: Label = Label.new()
 var _texts: PackedStringArray = []
 var _counting: Tween = null
@@ -51,12 +64,11 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 6)
 	custom_minimum_size = Vector2(ROW_WIDTH, 0)
-	var title: Label = Label.new()
-	title.text = tr("ledger.title")
-	title.add_theme_font_size_override("font_size", TextSize.px(26))
-	title.add_theme_font_override("font", ScreenKit.TYPEWRITER_BOLD)
-	title.add_theme_color_override("font_color", ScreenKit.INK)
-	add_child(title)
+	_title.text = tr("ledger.title")
+	_title.add_theme_font_size_override("font_size", TextSize.px(26))
+	_title.add_theme_font_override("font", ScreenKit.TYPEWRITER_BOLD)
+	_title.add_theme_color_override("font_color", ScreenKit.INK)
+	add_child(_title)
 	_as_head(_landlord_head, "ledger.landlord")
 	_as_head(_plays_head, "ledger.plays")
 	_as_amount(_pool)
@@ -64,12 +76,15 @@ func _ready() -> void:
 	var commons: Label = Label.new()
 	_as_head(commons, "ledger.commons")
 	commons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	commons.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	commons.tooltip_text = tr("keyword.commons.text")
 	commons.mouse_filter = Control.MOUSE_FILTER_STOP
 	_commons_head.add_child(commons)
 	_commons_head.add_child(_pool)
 	add_child(_commons_head)
 	_add_rows()
+	# The totals end on an inked rule (LedgerRules); the separator only keeps its room.
+	_rule.add_theme_stylebox_override("separator", StyleBoxEmpty.new())
 	add_child(_rule)
 	add_child(_plays_head)
 	_add_plays()
@@ -78,6 +93,7 @@ func _ready() -> void:
 	_foot.visible = false
 	add_child(_foot)
 	add_child(books)
+	sort_children.connect(_align_scores)
 	start_round(Seats.NONE)
 
 
@@ -89,6 +105,7 @@ func _add_rows() -> void:
 		var who: Label = Label.new()
 		_as_text(who)
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(who)
 		var amount: Label = Label.new()
 		_as_amount(amount)
@@ -108,11 +125,12 @@ func _add_plays() -> void:
 		func() -> void:
 			if plays.size.x != _laid_width:
 				_lay_plays()
+			queue_redraw()
 	)
 	plays.add_theme_font_override("normal_font", ScreenKit.TYPEWRITER)
 	plays.add_theme_font_override("bold_font", ScreenKit.TYPEWRITER_BOLD)
-	plays.add_theme_font_size_override("normal_font_size", TextSize.px(18))
-	plays.add_theme_font_size_override("bold_font_size", TextSize.px(18))
+	plays.add_theme_font_size_override("normal_font_size", TextSize.px(PLAY_SIZE))
+	plays.add_theme_font_size_override("bold_font_size", TextSize.px(PLAY_SIZE))
 	plays.add_theme_color_override("default_color", ScreenKit.INK)
 	add_child(plays)
 
@@ -256,6 +274,44 @@ func is_counting() -> bool:
 	return _counting != null and _counting.is_running()
 
 
+## The baseline of every line written on the page, top to bottom, in the ledger's own
+## coordinates: the title, the heads, the rows, then each line of the plays.
+func baselines() -> PackedFloat64Array:
+	return LedgerRules.baselines(self)
+
+
+## Where each line's rule is inked: ledger_rule_drop under its baseline.
+func rule_ys() -> PackedFloat64Array:
+	return LedgerRules.rules_under(baselines())
+
+
+## Where the margin rule stands, left of the names.
+func margin_x() -> float:
+	return -TableDesk.DESK.ledger_margin_gap
+
+
+## Where the column rule stands, left of the score column.
+func column_x() -> float:
+	return size.x - TableDesk.DESK.ledger_score_inset - _score_width
+
+
+## The labels that hold a score: the Commons pool's and each seat's total.
+func scores() -> Array[Label]:
+	var made: Array[Label] = [_pool]
+	made.append_array(_amounts)
+	return made
+
+
+func _draw() -> void:
+	LedgerRules.draw(self)
+
+
+## Where the two heavier rules are inked: under the title (x) and under the last row of
+## totals (y), where the column rule ends.
+func head_rules() -> Vector2:
+	return LedgerRules.head_rules(self)
+
+
 func _show() -> void:
 	# A count still rolling would write over a total that has since changed.
 	UiMotion.end(_counting)
@@ -263,19 +319,28 @@ func _show() -> void:
 	for seat: int in _amounts.size():
 		_amounts[seat].text = Strings.score(_totals[seat])
 	_pool.text = Strings.score(pool())
-	_plays_head.visible = not _texts.is_empty()
-	_rule.visible = not _texts.is_empty()
 	_lay_plays()
 
 
 ## The plays shown, newest last: as many of the last ones as the room holds.
 func _lay_plays() -> void:
 	_laid_width = plays.size.x
+	_laid_board = _board_height()
 	var shown: int = _texts.size()
-	plays.text = "\n".join(_texts)
-	while shown > 1 and _overfull():
+	_write_plays(shown)
+	while shown > 0 and _overfull():
 		shown -= 1
-		plays.text = "\n".join(_texts.slice(_texts.size() - shown))
+		_write_plays(shown)
+	queue_redraw()
+
+
+## Writes the last shown plays, with their head and rule only when there is one.
+func _write_plays(shown: int) -> void:
+	var text: String = "\n".join(_texts.slice(_texts.size() - shown))
+	if plays.text != text:
+		plays.text = text
+	_plays_head.visible = shown > 0
+	_rule.visible = shown > 0
 
 
 ## Whether the ledger's lines stand taller than its room.
@@ -307,3 +372,28 @@ func _as_amount(label: Label) -> void:
 	_as_text(label)
 	label.add_theme_font_override("font", ScreenKit.TYPEWRITER_BOLD)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var style: StyleBoxEmpty = StyleBoxEmpty.new()
+	style.content_margin_right = TableDesk.DESK.ledger_score_inset
+	label.add_theme_stylebox_override("normal", style)
+	_score_width = LedgerRules.score_width(Strings.score(WIDEST_SCORE), TextSize.px(22))
+	label.custom_minimum_size.x = _score_width + style.content_margin_right
+
+
+## Each score stands on its row's last line, its baseline the name's or the head's.
+func _align_scores() -> void:
+	for row: HBoxContainer in [_commons_head] + _rows:
+		LedgerRules.align_score(row.get_child(0) as Label, row.get_child(1) as Label)
+	# The plays are laid again when the totals above them were measured at another height.
+	if _board_height() != _laid_board:
+		_lay_plays.call_deferred()
+	queue_redraw()
+
+
+## How tall the title, the heads and the rows stand, the plays and their head left out.
+func _board_height() -> float:
+	var tall: float = 0.0
+	for child: Node in get_children():
+		if child is HBoxContainer or child == _title:
+			tall += (child as Control).get_combined_minimum_size().y
+	return tall

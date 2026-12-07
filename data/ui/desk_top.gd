@@ -125,7 +125,29 @@ extends Resource
 ## The ledger lying open on the wood right of the glass.
 @export var ledger: Rect2 = Rect2(1560.0, 150.0, 340.0, 480.0)
 ## The ledger page's margins round its lines: the spine's side, top, outer edge, foot.
-@export var ledger_inset: Vector4 = Vector4(60.0, 40.0, 28.0, 60.0)
+## The spine's side leaves the margin rule ledger_margin_gap inside the paper's edge, and
+## the outer edge is the paper's own, so the scores stand on the paper.
+@export var ledger_inset: Vector4 = Vector4(72.0, 40.0, 36.0, 60.0)
+## How far under a line's baseline its rule is inked, in pixels.
+@export var ledger_rule_drop: float = 3.0
+## How far right of the margin rule the names start, in pixels.
+@export var ledger_margin_gap: float = 8.0
+## How far inside the page's right margin the scores end, in pixels.
+@export var ledger_score_inset: float = 6.0
+## The gap between the column rule and the widest score the ledger prints, in pixels.
+@export var ledger_column_gap: float = 6.0
+## The ink of the page's line rules and its column rule: faint blue, as ruled stock is.
+@export var ledger_rule_ink: Color = Color(0.3, 0.42, 0.6, 0.32)
+## The ink of the margin rule, red.
+@export var ledger_margin_ink: Color = Color(0.66, 0.16, 0.12, 0.36)
+## How broad a hairline (x) and the heavier head rule (y) are, in pixels.
+@export var ledger_rule_width: Vector2 = Vector2(1.0, 2.0)
+## The share of a rule's strokes that are missing, at no wear (x) and at the most (y).
+@export var ledger_rule_breaks: Vector2 = Vector2(0.03, 0.24)
+## How far a rule wanders off its line, at no wear (x) and at the most (y), in pixels.
+@export var ledger_rule_wander: Vector2 = Vector2(0.3, 0.9)
+## How much of its ink a rule keeps at the most wear.
+@export var ledger_rule_fade: float = 0.7
 ## How long the pencil in the ledger's gutter lies.
 @export var pencil_long: float = 230.0
 ## Where the pencil's middle lies, from the ledger's top left: on the spine, so in every
