@@ -3,8 +3,9 @@ extends GdUnitTestSuite
 ## coupon booklet's label in the middle of its cover's face with its words centred, at
 ## one, two and three digits; the head row's sign, booklet and rail's first line on one
 ## centre line, the sign's middle, in both shops; a Campaign's leaflet on the cork inside
-## its frame, its kind's words evenly clear of its edges; and price tags in two sizes with
-## their words in the middle of their face.
+## its frame, its kind's words evenly clear of its edges; price tags in two sizes with
+## their words in the middle of their face; on the shelf each thing and label evenly clear
+## of its cubbyhole's boards, the labels and tags on one line.
 
 const SEED: int = 4242
 ## Coupons with one, two and three digits.
@@ -130,6 +131,51 @@ func test_a_campaigns_leaflet_keeps_clear_of_the_corks_frame() -> void:
 					CampaignLeaflet.KIND_CLEAR - 1.0
 				)
 				assert_float(absf(left - right)).override_failure_message(named).is_less_equal(4.0)
+
+
+## On the shelf every thing's paint and its label's stand as far from their cubbyhole's
+## boards, and the labels and the deck cards' price tags share one centre line, in both
+## shops at every text size on both windows.
+func test_the_shelf_keeps_one_line_and_even_boards() -> void:
+	var label: RoomBox = RoomBox.new(RoomParts.LABEL, RoomShadow.Kind.NONE)
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = await _open(level, screen, COUNTS[1], screen_id)
+				var where: String = "%s text %d %s" % [screen_id, level, screen]
+				var line: float = -1.0
+				for found: Node in store.shelf.row.find_children("*", "PropButton", true, false):
+					var prop: PropButton = found
+					if prop.rest_face() == null or not prop.is_visible_in_tree():
+						continue
+					var paint: Rect2 = ArtSilhouette.in_rect(prop.rest_face(), prop.thing_rect())
+					var plate: Rect2 = label.painted_rect(prop.plate_rect())
+					var left: float = paint.position.x
+					var right: float = prop.size.x - plate.end.x
+					(
+						assert_float(left)
+						. override_failure_message(
+							"%s '%s': %.1f | %.1f" % [where, prop.text, left, right]
+						)
+						. is_equal_approx(right, 1.0)
+					)
+					var middle: float = prop.global_position.y + prop.plate_rect().get_center().y
+					if line < 0.0:
+						line = middle
+					(
+						assert_float(middle)
+						. override_failure_message(where + " " + prop.text)
+						. is_equal_approx(line, 1.0)
+					)
+				if store.market:
+					continue
+				for tag: Node in store.deck_goods.strip.find_children("*", "Button", true, false):
+					var middle: float = (tag as Control).get_global_rect().get_center().y
+					(
+						assert_float(middle)
+						. override_failure_message("%s tag '%s'" % [where, (tag as Button).text])
+						. is_equal_approx(line, 1.0)
+					)
 
 
 ## Two sizes of price tag, not four: the large (a stall's card, a Directive) one height and

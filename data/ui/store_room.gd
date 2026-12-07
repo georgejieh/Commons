@@ -43,8 +43,9 @@ extends Resource
 ## Inside a cubbyhole, left, top, right and bottom: clear of its boards.
 @export var cubby_inset: Vector4 = Vector4(9.0, 14.0, 9.0, 12.0)
 ## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom: 8 px
-## of air under its top board and inside its right post.
-@export var rack_inset: Vector4 = Vector4(17.0, 22.0, 17.0, 14.0)
+## of air under its top board and inside its right post, and its middle as far under the
+## cubbyholes' middle as the labels' (cubby_inset), so its tags and the labels share a line.
+@export var rack_inset: Vector4 = Vector4(17.0, 22.0, 17.0, 20.0)
 ## Between a thing in a cubbyhole and its label.
 @export var label_gap: float = 4.0
 ## Inside a label, left, top, right and bottom.
