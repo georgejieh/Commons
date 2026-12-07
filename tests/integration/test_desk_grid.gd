@@ -280,10 +280,11 @@ func test_the_seat_cards_rows_stand_level_in_every_state() -> void:
 
 ## The landlord's placard takes the role row's band and nothing else, at every text size
 ## on both windows, on either seat, with the longest role line on the other card: its top
-## role_gap or more under the fan's foot as drawn, its left edge the name's, inside the
-## band, its word centred on it, the other card's role line centred in the same band, and
-## its shadow placard_rule_clear inside the card's red rule; its word never smaller than the
-## other role line at the same text size.
+## role_gap or more under the fan's foot as drawn, its left edge on the ink of the name's
+## first letter, inside the band, its word centred on it and its capitals' middle the other
+## card's role line's, that line centred in the same band, and its shadow
+## placard_rule_clear inside the card's red rule, none of it left of the board; its word
+## never smaller than the other role line at the same text size.
 func test_the_placard_takes_the_role_row_and_nothing_else() -> void:
 	var desk: DeskTop = TableDesk.DESK
 	for level: int in TextSize.count():
@@ -315,9 +316,14 @@ func test_the_placard_takes_the_role_row_and_nothing_else() -> void:
 					. override_failure_message(seen)
 					. is_greater_equal(desk.role_gap - 0.01)
 				)
-				_on_line(
-					seen, "its left edge", board.position.x, worn.name_label.get_global_position().x
+				var named: Label = worn.name_label
+				var first: Vector2 = WordBox.bearings(
+					named.get_theme_font("font"),
+					named.get_theme_font_size("font_size"),
+					named.text.left(1)
 				)
+				var ink: float = named.get_global_position().x + first.x
+				_on_line(seen, "its left edge, on the name's ink", board.position.x, ink)
 				assert_float(board.size.y).override_failure_message(seen).is_less_equal(
 					band.size.y + 0.01
 				)
@@ -332,8 +338,13 @@ func test_the_placard_takes_the_role_row_and_nothing_else() -> void:
 				var caps: float = worn.banner.get_global_position().y + drop
 				caps += (font.get_ascent(px) - drop) / 2.0
 				_on_line(seen, "its word's capitals' middle", caps, board.get_center().y)
-				# The word is never smaller than the other card's role line.
+				var role_font: Font = other.role.get_theme_font("font")
 				var role_px: int = other.role.get_theme_font_size("font_size")
+				var role_drop: float = WordBox.cap_drop(role_font, role_px)
+				var role_caps: float = WordBox.of(other.role).position.y + role_drop
+				role_caps += (role_font.get_ascent(role_px) - role_drop) / 2.0
+				_on_line(seen, "the other role line's capitals' middle", caps, role_caps)
+				# The word is never smaller than the other card's role line.
 				assert_int(px).override_failure_message(seen).is_greater_equal(role_px)
 				# The other card's role line stands in the same band, centred in it.
 				var line: Rect2 = other.role.get_global_rect()
@@ -351,6 +362,11 @@ func test_the_placard_takes_the_role_row_and_nothing_else() -> void:
 				var inside: Rect2 = card.grow_individual(-rule.x, -rule.y, -rule.z, -rule.w)
 				inside = inside.grow(-desk.placard_rule_clear + 0.01)
 				var shadow: Rect2 = worn.placard.shadow_rect()
+				(
+					assert_float(shadow.position.x)
+					. override_failure_message("%s: shadow %s" % [where, shadow])
+					. is_greater_equal(board.position.x - 0.01)
+				)
 				(
 					assert_bool(inside.encloses(shadow))
 					. override_failure_message("%s: shadow %s in %s" % [where, shadow, inside])

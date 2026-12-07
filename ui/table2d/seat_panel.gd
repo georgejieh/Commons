@@ -150,7 +150,7 @@ func _build_count() -> void:
 
 ## The placard in the role row's band (SeatPlacard).
 func _lay_placard() -> void:
-	placard.lay_in(card, role, fan)
+	placard.lay_in(card, role, fan, name_label)
 
 
 ## Sets the seat this card shows, with the villager's name and portrait.

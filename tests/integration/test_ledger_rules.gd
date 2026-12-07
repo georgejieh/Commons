@@ -57,14 +57,40 @@ func _written(ledger: Ledger) -> Array[Label]:
 	return made
 
 
-## Where a score's figures are inked: right-aligned inside its label's right margin.
+## Where a score's figures are inked: right-aligned inside its label's right margin, from
+## the ink of its first figure to the ink of its last.
 func _score_box(score: Label) -> Rect2:
 	var font: Font = score.get_theme_font("font")
 	var px: int = score.get_theme_font_size("font_size")
 	var across: float = font.get_string_size(score.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var rect: Rect2 = score.get_global_rect()
 	var end: float = rect.end.x - score.get_theme_stylebox("normal").get_margin(SIDE_RIGHT)
-	return Rect2(end - across, rect.position.y, across, rect.size.y)
+	var start: float = end - across + WordBox.bearings(font, px, score.text.left(1)).x
+	end -= WordBox.bearings(font, px, score.text.right(1)).y
+	return Rect2(start, rect.position.y, end - start, rect.size.y)
+
+
+## Scores ending in figures whose ink ends at different places in their advance still end
+## on one edge, ledger_score_inset inside the page's right margin, within a pixel: the
+## reader's 15 among 736, 234 and 219, at every text size on both windows.
+func test_scores_end_on_one_edge_by_their_ink() -> void:
+	var desk: DeskTop = TableDesk.DESK
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			var ledger: Ledger = await _ledger(level, screen)
+			for seat: int in Seats.COUNT:
+				ledger.set_final(seat, [15.0, 736.0, 219.0][seat])
+			for _frame: int in 3:
+				await await_idle_frame()
+			var right: float = ledger.get_global_position().x + ledger.size.x
+			right -= desk.ledger_score_inset
+			for score: Label in ledger.scores():
+				var end: float = _score_box(score).end.x
+				var seen: String = (
+					"size %d %s: %s ends at %.2f, the edge at %.2f"
+					% [level, screen, score.text, end, right]
+				)
+				assert_float(end).override_failure_message(seen).is_equal_approx(right, 0.5)
 
 
 func test_every_line_has_its_rule_under_it() -> void:

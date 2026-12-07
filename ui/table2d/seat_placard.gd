@@ -58,17 +58,30 @@ static func board_wide() -> float:
 	return maxf(desk.placard_width, ceilf(across / lettering))
 
 
-## Lays the board in role, the role row's band, on card: its left edge the band's, its top
-## role_gap under fan's foot as drawn, its foot where its shadow keeps placard_rule_clear
-## inside the card's red rule, and never out of the band.
-func lay_in(card: Control, role: Control, fan: BackFan) -> void:
+## Lays the board in role, the role row's band, on card: its left edge on the ink of
+## named's first letter, its middle where a role line's capitals stand in the band, as on
+## the other card, and as tall as keeps its top role_gap under fan's foot as drawn, its
+## shadow placard_rule_clear inside the card's red rule, and it in the band.
+func lay_in(card: Control, role: Label, fan: BackFan, named: Label) -> void:
 	var to_card: Transform2D = card.get_global_transform().affine_inverse()
 	var row: Rect2 = to_card * role.get_global_rect()
 	var foot: float = (to_card * fan.get_global_rect()).end.y + fan.overhang()
 	var top: float = maxf(row.position.y, ceilf(foot + _desk.role_gap))
 	var cast: float = _desk.placard_shadow.x + _desk.placard_shadow.y
 	var rule_foot: float = card.size.y - _desk.card_rule.w - _desk.placard_rule_clear - cast
-	lay(Vector2(row.position.x, top), minf(row.end.y, floorf(rule_foot)) - top)
+	var bottom: float = minf(row.end.y, floorf(rule_foot))
+	var font: Font = role.get_theme_font("font")
+	var px: int = role.get_theme_font_size("font_size")
+	var drop: float = WordBox.cap_drop(font, px)
+	var middle: float = row.get_center().y - font.get_height(px) / 2.0
+	middle += drop + (font.get_ascent(px) - drop) / 2.0
+	var half: float = minf(middle - top, bottom - middle)
+	var face: Font = named.get_theme_font("font")
+	var ink: float = (
+		WordBox.bearings(face, named.get_theme_font_size("font_size"), named.text.left(1)).x
+	)
+	var left: float = (to_card * named.get_global_position()).x + ink
+	lay(Vector2(left, middle - half), half * 2.0)
 
 
 ## Lays the board with its top left corner at, a point in the card's pixels, tall pixels
@@ -103,7 +116,7 @@ func board_width() -> float:
 ## The board's shadow on the card as drawn, on screen, for tests.
 func shadow_rect() -> Rect2:
 	var cast: Vector2 = _desk.placard_shadow
-	return Rect2(global_position + Vector2(0.0, cast.x), size).grow(cast.y)
+	return Rect2(global_position + Vector2(cast.y, cast.x), size).grow(cast.y)
 
 
 ## Where the word's capitals stand in its line at font_size: how far under the line's top
@@ -126,7 +139,9 @@ func _draw() -> void:
 	var shade: Color = RoomKit.ROOM.shadow
 	_shade.shadow_color = Color(shade, minf(shade.a + RoomShadow.WORN * BowlGrime.wear(), 1.0))
 	_shade.shadow_size = roundi(_desk.placard_shadow.y)
-	_shade.draw(get_canvas_item(), Rect2(Vector2(0.0, _desk.placard_shadow.x), size))
+	# Cast right and down, so nothing of it stands left of the board's edge on the name's.
+	var cast: Vector2 = Vector2(_desk.placard_shadow.y, _desk.placard_shadow.x)
+	_shade.draw(get_canvas_item(), Rect2(cast, size))
 	draw_texture_rect_region(_board, board, painted)
 	var eyelets: Vector3 = _desk.placard_eyelets
 	for across: float in [eyelets.x, eyelets.y]:
