@@ -1,0 +1,156 @@
+extends GdUnitTestSuite
+## The ledger's page rules are inked from its lines (ADR 0046), at every text size on both
+## windows, with the widest score the ledger prints in every total: a rule
+## ledger_rule_drop under every line's baseline, the plays' lines too; every score right
+## of the column rule and ledger_score_inset inside the page's right margin, standing on
+## its row's rule; no name or head starting left of the margin rule, and every line on
+## the page's room.
+
+var _app: App
+var _was_size: Vector2i
+
+
+func before_test() -> void:
+	_was_size = get_tree().root.size
+	AppKit.fresh_saves(self)
+	Settings.set_value("reduced_motion", true)
+	_app = AppKit.make(self)
+	_app.new_run(3)
+
+
+func after_test() -> void:
+	Settings.set_value(TextSize.SETTING, 0)
+	Settings.set_value("reduced_motion", false)
+	get_tree().root.size = _was_size
+	Saves.run_service().delete()
+
+
+## The ledger at level on screen, mid-round, its totals the widest it prints and as many
+## plays as its room holds.
+func _ledger(level: int, screen: Vector2i) -> Ledger:
+	Settings.set_value(TextSize.SETTING, level)
+	get_tree().root.size = screen
+	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
+	await await_idle_frame()
+	table.skip_events()
+	var ledger: Ledger = table.ledger
+	ledger.start_round(1)
+	for play: int in Ledger.MAX_PLAYS:
+		ledger.set_pending(tr("pattern.airplane_pair"))
+		ledger.add_play(play % 3, 888.0, 50.0, 12.5, 99999.0)
+	# The landlord's total and the Commons pool both at the widest.
+	for seat: int in Seats.COUNT:
+		ledger.set_final(seat, Ledger.WIDEST_SCORE / (1.0 if seat == 1 else 2.0))
+	for _frame: int in 4:
+		await await_idle_frame()
+	return ledger
+
+
+## The labels written on the page, top to bottom: the title, the heads and the names.
+func _written(ledger: Ledger) -> Array[Label]:
+	var made: Array[Label] = []
+	for child: Node in ledger.get_children():
+		if child is Label and (child as Label).is_visible_in_tree():
+			made.append(child as Label)
+		elif child is HBoxContainer and (child as Control).is_visible_in_tree():
+			made.append(child.get_child(0) as Label)
+	return made
+
+
+## Where a score's figures are inked: right-aligned inside its label's right margin.
+func _score_box(score: Label) -> Rect2:
+	var font: Font = score.get_theme_font("font")
+	var px: int = score.get_theme_font_size("font_size")
+	var across: float = font.get_string_size(score.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var rect: Rect2 = score.get_global_rect()
+	var end: float = rect.end.x - score.get_theme_stylebox("normal").get_margin(SIDE_RIGHT)
+	return Rect2(end - across, rect.position.y, across, rect.size.y)
+
+
+func test_every_line_has_its_rule_under_it() -> void:
+	var drop: float = TableDesk.DESK.ledger_rule_drop
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			var ledger: Ledger = await _ledger(level, screen)
+			var where: String = "size %d %s" % [level, screen]
+			var lines: PackedFloat64Array = ledger.baselines()
+			var rules: PackedFloat64Array = ledger.rule_ys()
+			var written: bool = not ledger.plays.get_parsed_text().is_empty()
+			var expected: int = ledger.plays.get_line_count() if written else 0
+			for label: Label in _written(ledger):
+				expected += label.get_line_count()
+				# Each label's baselines lie inside it, between its top and its foot.
+				var rect: Rect2 = label.get_rect()
+				var row_top: float = (label.get_parent() as Control).position.y
+				var top: float = (
+					rect.position.y + (row_top if label.get_parent() != ledger else 0.0)
+				)
+				for line: float in LedgerRules.of_label(label, ledger):
+					var seen: String = (
+						"%s: %s baseline %.1f, top %.1f" % [where, label.text, line, top]
+					)
+					assert_float(line).override_failure_message(seen).is_between(
+						top, top + rect.size.y
+					)
+			assert_int(lines.size()).override_failure_message(where).is_equal(expected)
+			assert_int(rules.size()).is_equal(lines.size())
+			for line: int in lines.size():
+				var seen: String = (
+					"%s: line %d at %.1f, rule %.1f" % [where, line, lines[line], rules[line]]
+				)
+				(
+					assert_float(rules[line] - lines[line])
+					. override_failure_message(seen)
+					. is_equal_approx(drop, 0.01)
+				)
+				if line > 0:
+					assert_float(lines[line]).override_failure_message(seen).is_greater(
+						rules[line - 1]
+					)
+			# Every line stands in the page's room.
+			var spill: String = "%s: last rule %.1f, room %.1f" % [where, rules[-1], ledger.room]
+			assert_float(rules[-1]).override_failure_message(spill).is_less_equal(ledger.room + 0.5)
+
+
+func test_scores_stand_in_their_column_and_names_right_of_the_margin() -> void:
+	var desk: DeskTop = TableDesk.DESK
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			var ledger: Ledger = await _ledger(level, screen)
+			var where: String = "size %d %s" % [level, screen]
+			var origin: Vector2 = ledger.get_global_position()
+			var column: float = origin.x + ledger.column_x()
+			var margin: float = origin.x + ledger.margin_x()
+			var right: float = origin.x + ledger.size.x - desk.ledger_score_inset
+			var rules: PackedFloat64Array = ledger.rule_ys()
+			for score: Label in ledger.scores():
+				if not score.is_visible_in_tree():
+					continue
+				var box: Rect2 = _score_box(score)
+				var seen: String = (
+					"%s: score %s at %s, column %.1f" % [where, score.text, box, column]
+				)
+				assert_float(box.position.x).override_failure_message(seen).is_greater_equal(
+					column + desk.ledger_column_gap - ClipCheck.SLACK
+				)
+				assert_float(box.end.x).override_failure_message(seen).is_less_equal(
+					right + ClipCheck.SLACK
+				)
+				# The score stands on its row's rule.
+				var line: float = LedgerRules.of_label(score, ledger)[0] + desk.ledger_rule_drop
+				var on: bool = false
+				for rule: float in rules:
+					on = on or absf(rule - line) <= 1.0
+				assert_bool(on).override_failure_message("%s, rule %.1f" % [seen, line]).is_true()
+			for label: Label in _written(ledger):
+				var box: Rect2 = WordBox.of(label)
+				var seen: String = "%s: %s at %s, margin %.1f" % [where, label.text, box, margin]
+				(
+					assert_float(box.position.x - margin)
+					. override_failure_message(seen)
+					. is_greater_equal(desk.ledger_margin_gap - ClipCheck.SLACK)
+				)
+				if label.get_parent() != ledger:
+					assert_float(box.end.x).override_failure_message(seen).is_less_equal(
+						column + ClipCheck.SLACK
+					)
