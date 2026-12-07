@@ -43,20 +43,23 @@ extends Resource
 ## Inside a cubbyhole, left, top, right and bottom: clear of its boards.
 @export var cubby_inset: Vector4 = Vector4(9.0, 14.0, 9.0, 12.0)
 ## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom: 8 px
-## of air under its top board and inside its right post.
-@export var rack_inset: Vector4 = Vector4(17.0, 22.0, 17.0, 14.0)
+## of air under its top board and inside its right post, and its middle as far under the
+## cubbyholes' middle as the labels' (cubby_inset), so its tags and the labels share a line.
+@export var rack_inset: Vector4 = Vector4(17.0, 22.0, 17.0, 20.0)
 ## Between a thing in a cubbyhole and its label.
 @export var label_gap: float = 4.0
 ## Inside a label, left, top, right and bottom.
 @export var label_inset: Vector4 = Vector4(21.0, 6.0, 21.0, 6.0)
-## Inside a price tag, left (past its eyelet), top, right and bottom: as clear of the
-## eyelet as of the right edge, so the words stand in the middle of the paper between them,
-## and more under than over, as the face's line holds more under its letters.
-@export var tag_inset: Vector4 = Vector4(45.0, 7.0, 17.0, 11.0)
-## Inside a tag on a paper that stands on the counter, left, top, right and bottom.
-@export var small_tag_inset: Vector4 = Vector4(30.0, 2.0, 14.0, 2.0)
-## Inside a tag beside or under a card, left, top, right and bottom.
-@export var card_tag_inset: Vector4 = Vector4(33.0, 6.0, 14.0, 6.0)
+## A price tag's green face, as shares of the tag's drawn height: from its left end to the
+## eyelet's right edge (x), and in from its right end (y). A tag's words stand in the
+## middle of the face at every height.
+@export var tag_face: Vector2 = Vector2(0.53, 0.14)
+## Inside a large price tag, on a stall's card or a Directive: the room beyond its face's
+## edges at left and right, and the room over and under its words, more under than over, as
+## the face's line holds more under its letters.
+@export var tag_inset: Vector4 = Vector4(14.0, 7.0, 14.0, 11.0)
+## Inside a small price tag, on the counter or on the shelf's deck cards: as tag_inset.
+@export var small_tag_inset: Vector4 = Vector4(11.0, 2.0, 11.0, 2.0)
 ## Inside a scrap of paper a heading is lettered on, across and down.
 @export var scrap_inset: Vector2 = Vector2(10.0, 0.0)
 ## Inside the sign's frame, left, top, right and bottom.

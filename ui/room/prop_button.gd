@@ -1,16 +1,15 @@
 class_name PropButton
 extends Button
 ## A control that is a thing in a room (ADR 0044): the thing stands at its left, in a
-## cubbyhole or on the shelf, and its words are on a riveted label at its right; on the
-## desk (ADR 0046) the thing lies over its label, which lies under it. Hovered or focused,
-## the thing shows its open state, as a lid lifts or a curtain draws; a bell shows it while
-## it is pressed, and a thing that is set down (a stamp, a mug) comes back to rest on the
-## press. While the hand is on it or it has the focus, a soft gold glow
-## stands behind the thing and its label, in their own shapes (RoomGlow). Off, the label
-## is a spent one, but on the desk every label is the same paper and only its words fade to
-## a refused ink. Used, a thing on the desk plays its own motion (mover, ThingMotion)
-## beside the command, which never waits on it. Under reduced motion the state changes at
-## once and nothing moves.
+## cubbyhole or on the shelf, and its words are on a riveted label at its right, the
+## thing's paint and the label's as far from the cubbyhole's boards; on the desk (ADR 0046)
+## the thing lies over its label. Hovered or focused, the thing shows its open state, as a
+## lid lifts; a bell shows it while it is pressed, and a thing that is set down (a stamp, a
+## mug) comes back to rest on the press. While the hand is on it or it has the focus, a
+## soft gold glow stands behind the thing and its label, in their own shapes (RoomGlow).
+## Off, the label is a spent one, but on the desk only its words fade to a refused ink.
+## Used, a thing on the desk plays its own motion (mover, ThingMotion) beside the command,
+## which never waits on it. Under reduced motion the state changes at once.
 
 ## How the thing changes: when the hand comes to it, or when it is pressed.
 enum Opens { ON_HOVER, ON_PRESS }
@@ -118,8 +117,7 @@ func _init(
 	button_up.connect(_on_held.bind(false))
 
 
-# The engine redraws the button when it goes off or on, but not what is drawn behind it, and
-# a thing that goes off while open must shut.
+# The engine redraws the button when it goes off or on, but not what is drawn behind it.
 func _draw() -> void:
 	if disabled != _shown_off:
 		_show_state()
@@ -276,7 +274,10 @@ func _plate() -> Rect2:
 	var inside: float = size.y - boards.y - boards.w
 	var left: float = boards.x + _thing_wide()
 	var top: float = boards.y + maxf((inside - tall) / 2.0, 0.0)
-	return Rect2(left, top, size.x - boards.z - left, minf(tall, inside))
+	var made: Rect2 = Rect2(left, top, size.x - boards.z - left, minf(tall, inside))
+	if _cubby != null and made.size.x > 0.0:
+		made.size.x += made.end.x - _label.painted_rect(made).end.x
+	return made
 
 
 ## The room the thing stands in over its label's gap: the row's, or its own height.
@@ -342,7 +343,6 @@ func _draw_boards() -> void:
 
 func _draw_behind() -> void:
 	var to: RID = _behind.get_canvas_item()
-	# On the desk a refused command keeps its paper; only its words fade.
 	_drawn_spent = disabled and not _under
 	var plate: Rect2 = _plate()
 	plate.position.y += _pose.jolt
@@ -395,4 +395,6 @@ func _thing_box() -> Rect2:
 	var extent: Vector2 = _posed().get_size() * _thing_scale() * Vector2(2.0 - give, give)
 	if _under:
 		return Rect2(Vector2((size.x - extent.x) / 2.0, _stand() - extent.y), extent)
+	if _cubby != null:
+		foot.x -= ArtSilhouette.used(_rest).position.x * _thing_scale()
 	return Rect2(foot - Vector2(0.0, extent.y), extent)

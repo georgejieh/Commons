@@ -117,26 +117,27 @@ static func rail_place(rail: ReformStrip, notes: Control = null) -> MarginContai
 ## The head row: the sign, the booklet and the rail's place on one centre line, the sign's
 ## middle. The sign hangs by its chains from the top and is the tallest of the three, so
 ## the booklet's cover and the rail's first line (first, the piece at the top of rail's
-## place) come to it, unless what hangs under them would then end below the sign's foot,
-## as a rail of two lines would: then it ends there.
+## place) come to it, unless what hangs under them would then end below the sign's foot:
+## the booklet's true figures, or a rail of two lines, which the first line keeps room for
+## whether it holds one line or two, so it never moves with what is held.
 static func head_row(
 	board: Control, booklet: CouponBooklet, rail: MarginContainer, first: Control
 ) -> Control:
 	var hung: MarginContainer = MarginContainer.new()
 	hung.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	hung.add_child(booklet)
-	var places: Array[MarginContainer] = [hung, rail]
 	var hang: Callable = func() -> void:
 		var middle: float = board.size.y / 2.0
-		var tops: Array[float] = [
-			middle - booklet.cover().size.y / 2.0, middle - first.size.y / 2.0
-		]
-		for index: int in places.size():
-			# Never lower than the sign's foot, as a rail of two lines would hang.
-			var hangs: float = (places[index].get_child(0) as Control).size.y
-			var top: float = clampf(tops[index], 0.0, maxf(board.size.y - hangs, 0.0))
-			places[index].add_theme_constant_override("margin_top", roundi(top))
-	for piece: Control in [board, booklet.cover(), first, booklet, rail.get_child(0)]:
+		var line: float = maxf(first.size.y, ReformStrip.TAG_HEIGHT + RoomKit.ROOM.slip_drop)
+		var lines: float = line * 2.0 + ReformStrip.GAP.y
+		var tops: Dictionary[MarginContainer, Vector2] = {
+			hung: Vector2(middle - booklet.cover().size.y / 2.0, booklet.size.y),
+			rail: Vector2(middle - first.size.y / 2.0, lines),
+		}
+		for place: MarginContainer in tops:
+			var low: float = maxf(board.size.y - tops[place].y, 0.0)
+			place.add_theme_constant_override("margin_top", roundi(clampf(tops[place].x, 0.0, low)))
+	for piece: Control in [board, booklet, booklet.cover(), first]:
 		piece.resized.connect(hang)
 	return ScreenKit.row([board, hung, rail], roundi(RoomKit.ROOM.header_split))
 

@@ -82,7 +82,7 @@ func fit_beside(beside: Control, gap: float, column: RoomColumn) -> void:
 
 
 ## Sets each document down to the board's width by itself, then all of them together to the
-## room's height: the Rate lines first, then the price tags, then the names. Nothing is set
+## room's height: the Rate lines first, then the names, then the price tags. Nothing is set
 ## further than it takes, and none of it under its Standard size (ADR 0034, rule 5).
 func fit_into(room: Vector2) -> void:
 	_room = room
@@ -98,8 +98,8 @@ func fit_into(room: Vector2) -> void:
 		titles.append(paper.title)
 	var stands: Callable = func() -> bool: return get_combined_minimum_size().y <= _room.y
 	RoomKit.shrink_words(rates, DirectivePaper.LINE_SIZE, stands)
-	RoomKit.shrink_words(tags, DirectivePaper.TAG_SIZE, stands)
 	RoomKit.shrink_words(titles, DirectivePaper.NAME_SIZE, stands)
+	RoomKit.shrink_words(tags, DirectivePaper.TAG_SIZE, stands)
 
 
 ## The documents shown, for tests.

@@ -55,8 +55,8 @@ func _init(controller: RunController, directive_id: String) -> void:
 
 
 ## Sets the words at the chosen size, then what is too wide for a board wide pixels across
-## down as far as it takes: the Rate lines by their own width, the price tag and the name
-## together by theirs.
+## down as far as it takes: the Rate lines by their own width, then the name, and only
+## then the price tag, by theirs.
 func fit_across(wide: float) -> void:
 	var inset: Vector4 = RoomKit.ROOM.clipboard_inset
 	var room: float = wide - inset.x - inset.z
@@ -70,10 +70,10 @@ func fit_across(wide: float) -> void:
 	RoomKit.shrink_words(rates(), LINE_SIZE, lines_fit)
 	var heading_fits: Callable = func() -> bool:
 		return _heading.get_combined_minimum_size().x <= room
-	var stepped: bool = true
-	while stepped and not bool(heading_fits.call()):
-		stepped = RoomKit.step_down([buy], TAG_SIZE)
-		stepped = RoomKit.step_down([title], NAME_SIZE) or stepped
+	# The name gives way first, so the price tag keeps the size of every large tag.
+	while not bool(heading_fits.call()):
+		if not RoomKit.step_down([title], NAME_SIZE) and not RoomKit.step_down([buy], TAG_SIZE):
+			break
 
 
 ## The Rate lines, as words to be set.

@@ -12,7 +12,7 @@ const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
 ## The card's face, which shows the card once the item is dressed.
 var view: CardView = CARD_SCENE.instantiate()
 ## The Buy ticket, disabled and saying "Sold" until the item is dressed.
-var buy: Button = RoomKit.tag_button(RoomKit.ROOM.card_tag_inset)
+var buy: Button = RoomKit.tag_button(RoomKit.ROOM.small_tag_inset)
 
 
 ## Builds the item in row, so the face is in the tree before it shows card, which may be

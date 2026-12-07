@@ -2,8 +2,10 @@ extends GdUnitTestSuite
 ## The store's lines (fix 6 of the table desk), at every text size on both windows: the
 ## coupon booklet's label in the middle of its cover's face with its words centred, at
 ## one, two and three digits; the head row's sign, booklet and rail's first line on one
-## centre line, the sign's middle, in both shops; and a Campaign's leaflet on the cork
-## inside its frame, its kind's words evenly clear of its edges.
+## centre line, the sign's middle, in both shops; a Campaign's leaflet on the cork inside
+## its frame, its kind's words evenly clear of its edges; price tags in two sizes with
+## their words in the middle of their face; on the shelf each thing and label evenly clear
+## of its cubbyhole's boards, the labels and tags on one line.
 
 const SEED: int = 4242
 ## Coupons with one, two and three digits.
@@ -60,8 +62,8 @@ func test_the_booklets_label_is_centred_on_its_face() -> void:
 
 ## The sign hangs by its chains from the top and is the tallest, so the booklet's cover and
 ## the rail's first line (the Reforms plate; in the black market its notes' first slip)
-## come to its middle, unless what hangs under them would end below the sign's foot: then
-## it ends there.
+## come to its middle, unless what hangs under them would end below the sign's foot: the
+## booklet's figures, or a rail of two lines, whether or not it holds two.
 func test_the_head_row_is_on_one_centre_line() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -72,19 +74,22 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 				var booklet: CouponBooklet = blocks["coupons"]
 				var rail: ReformStrip = store.reform_stall.strip
 				var first: Control = rail.plate()
-				var whole: Control = rail
 				if store.market:
-					whole = rail.get_parent()
-					first = whole.get_child(0).get_child(0)
+					first = rail.get_parent().get_child(0).get_child(0)
 				var where: String = "%s text %d %s" % [screen_id, level, screen]
-				var pieces: Dictionary[Control, Control] = {booklet.cover(): booklet, first: whole}
+				var line: float = maxf(
+					first.size.y, ReformStrip.TAG_HEIGHT + RoomKit.ROOM.slip_drop
+				)
+				var lines: float = line * 2.0 + ReformStrip.GAP.y
+				var pieces: Dictionary[Control, float] = {
+					booklet.cover(): booklet.size.y, first: lines
+				}
 				for piece: Control in pieces:
 					var box: Rect2 = piece.get_global_rect()
-					var hung: Rect2 = pieces[piece].get_global_rect()
 					var top: float = clampf(
 						sign_box.get_center().y - box.size.y / 2.0,
 						sign_box.position.y,
-						maxf(sign_box.end.y - hung.size.y, sign_box.position.y)
+						maxf(sign_box.end.y - pieces[piece], sign_box.position.y)
 					)
 					(
 						assert_float(box.position.y)
@@ -129,3 +134,120 @@ func test_a_campaigns_leaflet_keeps_clear_of_the_corks_frame() -> void:
 					CampaignLeaflet.KIND_CLEAR - 1.0
 				)
 				assert_float(absf(left - right)).override_failure_message(named).is_less_equal(4.0)
+
+
+## On the shelf every thing's paint and its label's stand as far from their cubbyhole's
+## boards, and the labels and the deck cards' price tags share one centre line, in both
+## shops at every text size on both windows.
+func test_the_shelf_keeps_one_line_and_even_boards() -> void:
+	var label: RoomBox = RoomBox.new(RoomParts.LABEL, RoomShadow.Kind.NONE)
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = await _open(level, screen, COUNTS[1], screen_id)
+				var where: String = "%s text %d %s" % [screen_id, level, screen]
+				var line: float = -1.0
+				for found: Node in store.shelf.row.find_children("*", "PropButton", true, false):
+					var prop: PropButton = found
+					if prop.rest_face() == null or not prop.is_visible_in_tree():
+						continue
+					var paint: Rect2 = ArtSilhouette.in_rect(prop.rest_face(), prop.thing_rect())
+					var plate: Rect2 = label.painted_rect(prop.plate_rect())
+					var left: float = paint.position.x
+					var right: float = prop.size.x - plate.end.x
+					(
+						assert_float(left)
+						. override_failure_message(
+							"%s '%s': %.1f | %.1f" % [where, prop.text, left, right]
+						)
+						. is_equal_approx(right, 1.0)
+					)
+					var middle: float = prop.global_position.y + prop.plate_rect().get_center().y
+					if line < 0.0:
+						line = middle
+					(
+						assert_float(middle)
+						. override_failure_message(where + " " + prop.text)
+						. is_equal_approx(line, 1.0)
+					)
+				if store.market:
+					continue
+				for tag: Node in store.deck_goods.strip.find_children("*", "Button", true, false):
+					var middle: float = (tag as Control).get_global_rect().get_center().y
+					(
+						assert_float(middle)
+						. override_failure_message("%s tag '%s'" % [where, (tag as Button).text])
+						. is_equal_approx(line, 1.0)
+					)
+
+
+## Two sizes of price tag, not four: the large (a stall's card, a Directive) one height and
+## one type size, the small (the counter, the shelf's deck cards) the same; and on each the
+## words stand in the middle of its green face, in both shops at every text size on both
+## windows.
+func test_tags_come_in_two_sizes_with_their_words_on_the_face() -> void:
+	var face: Vector2 = RoomKit.ROOM.tag_face
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = await _open(level, screen, COUNTS[1], screen_id)
+				var where: String = "%s text %d %s" % [screen_id, level, screen]
+				var kinds: Dictionary[bool, Array] = {true: [], false: []}
+				for found: Node in store.find_children("*", "Button", true, false):
+					var tag: Button = found
+					var box: StyleBox = tag.get_theme_stylebox("normal")
+					if not (box is RoomBox and (box as RoomBox).shows(RoomParts.TAG)):
+						continue
+					if not tag.is_visible_in_tree():
+						continue
+					var large: bool = is_equal_approx(
+						box.content_margin_top, RoomKit.ROOM.tag_inset.y
+					)
+					kinds[large].append(tag)
+					var rect: Rect2 = tag.get_global_rect()
+					var middle: float = (
+						rect.position.x
+						+ (face.x * rect.size.y + rect.size.x - face.y * rect.size.y) / 2.0
+					)
+					var words: Rect2 = _printed(tag)
+					(
+						assert_float(words.get_center().x)
+						. override_failure_message(
+							"%s '%s' %s: words %s" % [where, tag.text, rect, words]
+						)
+						. is_equal_approx(middle, 1.5)
+					)
+				for large: bool in kinds:
+					var tags: Array = kinds[large]
+					for tag: Button in tags:
+						var first: Button = tags[0]
+						var named: String = (
+							"%s large %s '%s' against '%s'" % [where, large, tag.text, first.text]
+						)
+						assert_float(tag.size.y).override_failure_message(named).is_equal_approx(
+							first.size.y, 0.5
+						)
+						(
+							assert_int(tag.get_theme_font_size("font_size"))
+							. override_failure_message(named)
+							. is_equal(first.get_theme_font_size("font_size"))
+						)
+
+
+## Where a button's words are printed on the screen, as its alignment sets them in the room
+## its stylebox leaves.
+func _printed(button: Button) -> Rect2:
+	var font: Font = button.get_theme_font("font")
+	var px: int = button.get_theme_font_size("font_size")
+	var wide: float = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var box: StyleBox = button.get_theme_stylebox("normal")
+	var room: Rect2 = button.get_global_rect().grow_individual(
+		-box.content_margin_left, 0.0, -box.content_margin_right, 0.0
+	)
+	var shares: Dictionary[HorizontalAlignment, float] = {
+		HORIZONTAL_ALIGNMENT_LEFT: 0.0,
+		HORIZONTAL_ALIGNMENT_CENTER: 0.5,
+		HORIZONTAL_ALIGNMENT_RIGHT: 1.0,
+	}
+	var left: float = room.position.x + (room.size.x - wide) * shares[button.alignment]
+	return Rect2(left, room.position.y, wide, room.size.y)
