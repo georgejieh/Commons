@@ -93,3 +93,65 @@ func test_every_prompt_has_even_padding_and_grows_left_and_up() -> void:
 				if one and across <= lane and count > 1:
 					problems.append("%s: fits the lane yet takes %d lines" % [where, count])
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+
+
+## The hint slip's sum with the type, grain, rate, zeal and total given, and percent its cut
+## where one is given.
+func _sum(type: String, figures: Array[String], percent: int = 0) -> String:
+	var keys: Array[String] = ["grain", "rate", "zeal", "total"]
+	var parts: Dictionary = {"type": type, "break": "\n"}
+	for index: int in keys.size():
+		parts[keys[index]] = figures[index]
+	var said: String = tr("hand.sum").format(parts)
+	if percent > 0:
+		said += " " + tr("hand.scaled").format({"percent": percent})
+	return said
+
+
+## The shortest sum the game prints and the longest the prompt is sized for, at each text
+## size on both windows: the total on a line of its own, the factors on one line unless
+## they alone do not fit, then broken after a "×" with the longer part first; and the slip
+## no wider than its longest line.
+func test_a_sum_gives_its_total_a_line_of_its_own() -> void:
+	var wide: String = Strings.score(PromptLines.WIDE_SCORE)
+	var longest: String = _sum(
+		"Four with Two Singles", [wide, wide, wide, wide], PromptLines.WIDE_PERCENT
+	)
+	var shortest: PackedStringArray = ["Single", "9 Grain × 1 Rate × 1 Zeal", "= 9"]
+	var broken: PackedStringArray = [
+		"Four with Two Singles", "1.0M Grain × 1.0M Rate ×", "1.0M Zeal", "= 1.0M (after × 150%)"
+	]
+	var sums: Dictionary[String, PackedStringArray] = {
+		_sum("Single", ["9", "1", "1", "9"]): shortest, longest: broken
+	}
+	var problems: PackedStringArray = []
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			Settings.set_value(TextSize.SETTING, level)
+			get_tree().root.size = screen
+			var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
+			await await_idle_frame()
+			var reading: Label = table.actions.reading
+			for said: String in sums:
+				table.actions.say(said)
+				await await_idle_frame()
+				var where: String = "size %d %s, %s" % [level, screen, said.replace("\n", " / ")]
+				var shown: PackedStringArray = reading.text.replace(SumLines.NO_BREAK, " ").split(
+					"\n"
+				)
+				if shown != sums[said] or reading.get_line_count() != shown.size():
+					problems.append(
+						"%s: %s in %d lines" % [where, " / ".join(shown), reading.get_line_count()]
+					)
+				var font: Font = reading.get_theme_font("font")
+				var px: int = reading.get_theme_font_size("font_size")
+				var widest: float = 0.0
+				for line: String in reading.text.split("\n"):
+					widest = maxf(
+						widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+					)
+				if reading.size.x - widest > TIGHT:
+					problems.append(
+						"%s: %.1f wide round a %.1f line" % [where, reading.size.x, widest]
+					)
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
