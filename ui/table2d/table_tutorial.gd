@@ -178,11 +178,10 @@ func _lane_width(slip: TutorialSlip) -> float:
 		return _lane
 	_lane_for_px = px
 	var lines: Array[String] = []
-	for step: TutorialStep in RunTutorial.SCRIPT.steps:
-		if step.screen == ScreenId.TABLE:
-			for key: String in [step.prompt_key, step.then_key]:
-				if not key.is_empty():
-					lines.append(tr(key))
+	var director: TutorialDirector = _app.arrival.director
+	if director != null:
+		for key: String in director.line_keys(ScreenId.TABLE):
+			lines.append(tr(key))
 	var room: float = TableDesk.pile_rect().position.y - HOME_TOP
 	var seats: float = TableDesk.seat_rect(Seats.RIGHT).position.x
 	var most: float = seats - TableDesk.seat_rect(Seats.LEFT).end.x - HOME_GAP * 2.0

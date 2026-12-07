@@ -122,6 +122,18 @@ func screen() -> String:
 	return _screen
 
 
+## The key of every line the script says on a screen, prompts and follow-ups, in order:
+## a page reads them to give the slip one width for all of them.
+func line_keys(screen_id: String) -> PackedStringArray:
+	var keys: PackedStringArray = []
+	for each: TutorialStep in _script.steps:
+		if each.screen == screen_id:
+			for key: String in [each.prompt_key, each.then_key]:
+				if not key.is_empty():
+					keys.append(key)
+	return keys
+
+
 ## The cards the step asks the player to play, or none.
 func cards() -> PackedInt32Array:
 	if _phase != Phase.PROMPT or step().action != TutorialStep.Action.PLAY:

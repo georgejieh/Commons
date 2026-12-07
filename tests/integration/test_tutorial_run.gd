@@ -246,3 +246,13 @@ func test_a_fault_counts_as_a_refused_bot_action_in_the_run() -> void:
 	var was: int = loop.refused_bot_actions
 	loop.tutorial.on_fault.call()
 	assert_int(loop.refused_bot_actions).is_equal(was + 1)
+
+
+## The director names every line the script says on a screen, each one a string in the
+## table, and names none for a screen the script never stands on.
+func test_the_director_names_each_line_a_screen_says() -> void:
+	var keys: PackedStringArray = TutorialDirector.new().line_keys(ScreenId.TABLE)
+	assert_int(keys.size()).is_greater(0)
+	for key: String in keys:
+		assert_str(tr(key)).is_not_equal(key)
+	assert_int(TutorialDirector.new().line_keys("no such screen").size()).is_equal(0)
