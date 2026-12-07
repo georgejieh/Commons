@@ -1,21 +1,19 @@
 class_name ActionBar
 extends Control
-## What the player can do on their turn, as things on the desk at their right hand (ADR
-## 0046), each lying over its label: the stamp on its pad is Play, the mug Pass, the seed
-## dish Sit out (its husks while the player sits out), the spectacles Hint, the tile Sort
-## and the booklet Rules. Bidding sets Call or Grab in the stamp's place and keeps the mug
-## for Pass; the opening before the first play, where a Campaign may be used, sets Play on
-## there. The selection's reading, or the bid, is on a slip on the glass beside them. The
-## place is held at its foot (ADR 0034): a taller prompt grows the slip up into the empty
-## glass. The prompt has a box as tall as the tallest prompt stands at its Standard type
-## (rule 10): a prompt that would stand taller at a larger text size fits its type down
-## into the box, never under Standard. Play, Pass and Sort act on the press and answer it
-## within press_time; nothing waits on the answer. The things stand on one grid of two
-## columns and three rows: every label the same size, each row's labels on one line, each
-## thing centred over its label with its foot thing_foot above it, and the rows as tall
-## whatever is shown, so nothing moves when the dish comes or goes. A refused command keeps
-## its label and fades its words. Only the control with the focus glows; the hand's glow
-## gives way to it.
+## What the player can do on their turn, as things on the desk at their right hand (ADR 0046), each
+## lying over its label: the stamp on its pad is Play, the mug Pass, the seed dish Sit out (its
+## husks while the player sits out), the spectacles Hint, the tile Sort and the booklet Rules.
+## Bidding sets Call or Grab in the stamp's place and keeps the mug for Pass; the opening before the
+## first play, where a Campaign may be used, sets Play on there. The selection's reading, or the
+## bid, is on a slip on the glass beside them. The place is held at its foot (ADR 0034): a taller
+## prompt grows the slip up into the empty glass. The prompt has a box as tall as the tallest prompt
+## stands at its Standard type (rule 10): a prompt that would stand taller at a larger text size
+## fits its type down into the box, never under Standard. Play, Pass and Sort act on the press and
+## answer it within press_time; nothing waits on the answer. The things stand on one grid of two
+## columns and three rows: every label the same size, each row's labels on one line, each thing
+## centred over its label with its foot thing_foot above it, and the rows as tall whatever is shown,
+## so nothing moves when the dish comes or goes. A refused command keeps its label and fades its
+## words. Only the control with the focus glows; the hand's glow gives way to it.
 
 ## The labels' type at Standard, one size for every label.
 const WORDS_SIZE: int = 22
@@ -56,9 +54,9 @@ var _bidding: bool = false
 var _opening: bool = false
 ## Where the place stands: its left edge, width and foot.
 var _held: Rect2 = Rect2()
-## The prompt's box: how tall the tallest prompt stands at its Standard type. Every prompt
-## fits until size_prompt() measures it.
+## How tall the tallest prompt stands at its Standard type; INF until size_prompt().
 var _prompt_room: float = INF
+var _said: String = ""
 ## The sort the tile shows.
 var _sort_shown: HandView.Sort = HandView.Sort.RANK
 
@@ -229,6 +227,7 @@ func _set_slip_margins(font_size: int) -> void:
 ## and as wide as its words wrapped in its lane, prompt_width, so it grows left and up.
 func _place_slip() -> void:
 	_wrap()
+	reading.text = SumLines.lay(_said, reading)
 	WordBox.narrow(reading)
 	_slip.reset_size()
 	_slip.size = _slip.get_combined_minimum_size()
@@ -255,6 +254,7 @@ func size_prompt(prompts: Array[String]) -> void:
 ## Shows text on the prompt line, tip its tooltip: at the chosen text size, or fitted
 ## down into the prompt's box where it would stand taller, never under Standard.
 func say(text: String, tip: String = "") -> void:
+	_said = text
 	reading.text = text
 	reading.tooltip_text = tip
 	_slip.self_modulate.a = 0.0 if text.is_empty() else 1.0
@@ -294,7 +294,7 @@ func slip_rect() -> Rect2:
 
 func _fit_prompt() -> void:
 	var fits: Callable = func(tried: int) -> bool:
-		return _prompt_height(reading.text, tried) <= _prompt_room
+		return _prompt_height(_said, tried) <= _prompt_room
 	var font_size: int = TextSize.fit(PROMPT_SIZE, PROMPT_SIZE, fits)
 	reading.add_theme_font_size_override("font_size", font_size)
 	_set_slip_margins(font_size)
@@ -306,9 +306,9 @@ func _fit_prompt() -> void:
 ## the box and the fit both measure here. _fit_prompt sets the type after.
 func _prompt_height(text: String, font_size: int) -> float:
 	var kept: Array = [reading.text, reading.custom_minimum_size.x]
-	reading.text = text
 	_wrap()
 	reading.add_theme_font_size_override("font_size", font_size)
+	reading.text = SumLines.lay(text, reading)
 	var tall: float = reading.get_minimum_size().y
 	reading.text = kept[0]
 	_wrap(kept[1])

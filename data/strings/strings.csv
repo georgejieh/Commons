@@ -487,7 +487,7 @@ ledger.plays,Plays
 ledger.play,{who} · {type}
 ledger.equals,= {total}
 ledger.sum,{grain} Grain × {rate} Rate × {zeal} Zeal
-hand.sum,{type}{break}{grain} Grain × {rate} Rate × {zeal} Zeal = {total}
+hand.sum,{type}{break}{grain} Grain × {rate} Rate × {zeal} Zeal = {total}
 action.grab,Grab
 table.grab_prompt,"{name} holds the landlord seat. Grabbing it adds {cost} Resentment."
 table.bid_tip,"The first to call holds the landlord seat. Anyone who hasn't passed may then grab it once, and a caller who was grabbed from may grab it back. Calling an open seat is free. Grabbing a held seat adds Resentment, which makes the villagers play harder against you. Who bids first moves round the table. The landlord keeps the seat until they lose a round or the Quota ends."
