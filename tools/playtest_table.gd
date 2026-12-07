@@ -34,7 +34,7 @@ func tour(table: Node) -> void:
 	await _shot("tour_hint")
 	var hand: Object = app.get("hand")
 	hand.call("clear")
-	await _refusal_frame()
+	await _refusal_frame(table)
 	await _press(actions.get("rules"))
 	await _frames(30)
 	await _shot("tour_rules")
@@ -372,9 +372,10 @@ func _bowl_frames(table: Node) -> void:
 
 ## Under reduced motion the arrival's slip refuses a click with a red border and a cross
 ## for 0.6 s in place of a pulse (ADR 0035). The demo skips the arrival, so the slip is
-## staged over the table with one of its lines, refuses once, and is taken inside that
-## time.
-func _refusal_frame() -> void:
+## staged over the table with one of its lines, stood where the table stands it in the
+## arrival (its tutorial_place, in the board's top lane), refuses once, and is taken
+## inside that time.
+func _refusal_frame(table: Object) -> void:
 	if not options.has(DisplayFlags.REDUCED_MOTION):
 		return
 	var script: GDScript = load("res://ui/tutorial/tutorial_slip.gd")
@@ -384,8 +385,9 @@ func _refusal_frame() -> void:
 	slip.call("set_face", app.call("seat_portrait", 1, face))
 	slip.call("say", tr("tutorial.step.02.say"))
 	await _frames(2)
-	var avoid: Array[Rect2] = []
-	slip.call("place", Rect2(Vector2(1300, 880), Vector2(240, 60)), avoid, Vector2(1920, 1080))
+	var guide: Object = member(table, "tutorial")
+	if invoke(guide, "tutorial_place", [slip]) != true:
+		_fail("the table gave the arrival's slip no place")
 	await _frames(2)
 	slip.call("refuse")
 	if not bool(slip.call("shows_cross")):
