@@ -8,10 +8,18 @@ extends Control
 ## is called to by it instead (RoomGlow.call_out), and then this draws nothing (framed),
 ## so one light shows. The light swells once when it moves to a new thing and comes back
 ## to rest; under reduced motion it stands still. It grows patchy with the wear, as the
-## plates' glow does, and at later corruption stages it gutters. It takes no input.
+## plates' glow does, and at later corruption stages it gutters. It takes no input. It is
+## drawn a ring a pixel wide for each pixel of its reach, each a little fainter than the
+## one inside it, so it falls off with no bands or steps (the seventh render showed 4 px
+## terraces when it was eight rings).
 
-## How many rings the light is drawn in, out from the outline.
-const RINGS: int = 8
+## How many points along its reach the light's patchiness is drawn from, out from the
+## outline: the eight rings it was once drawn in.
+const PATCHES: int = 8
+## How wide each ring of the light is, in pixels.
+const BAND: float = 1.0
+## The most one ring's strength may fall from the ring inside it.
+const STEP_MOST: float = 0.03
 ## How round the light's corners are past its reach, in pixels.
 const CORNER: float = 6.0
 ## Moving to a new thing: seconds the light takes to close in.
@@ -142,25 +150,65 @@ func _draw() -> void:
 		_outline(_rects[index].grow(SWELL_BY * maxf(swell, 0.0)), shine, SEED + index)
 
 
-## The plates' glow round rect's outline: rings out to the called reach, each as strong
-## as the plates' ring that far out, each a little weaker or stronger as the wear makes
-## the light patchy.
+## The plates' glow round rect's outline: a ring a pixel for each pixel of the called
+## reach, each as strong as ring_strengths says.
 func _outline(rect: Rect2, shine: float, seeded: int) -> void:
-	var room: StoreRoom = RoomKit.ROOM
-	var reach: float = room.glow_reach * room.glow_call_reach
-	var band: float = ceilf(reach / RINGS)
-	var copies: Array[Vector3] = RoomGlow.copies_for(seeded)
-	var strongest: float = room.glow_rings[0]
 	var gold: Color = color()
-	for ring: int in RINGS:
-		var out: float = reach * (ring + 0.5) / RINGS
-		var at: float = (room.glow_rings.size() - 1) * float(ring) / (RINGS - 1)
-		var low: int = floori(at)
-		var high: int = mini(low + 1, room.glow_rings.size() - 1)
-		var strength: float = lerpf(room.glow_rings[low], room.glow_rings[high], at - low)
-		# The copies' unevenness, one a ring, as the plates' glow is patchy round its thing.
-		strength *= copies[ring % copies.size()].z / maxf(strongest, 0.01)
-		_ring.border_color = Color(gold, strength * shine)
-		_ring.set_border_width_all(int(band))
+	var strengths: PackedFloat32Array = TutorialGlow.ring_strengths(seeded)
+	for ring: int in strengths.size():
+		var out: float = ring * BAND
+		_ring.border_color = Color(gold, strengths[ring] * shine)
+		_ring.set_border_width_all(int(BAND))
 		_ring.set_corner_radius_all(int(out + CORNER))
-		draw_style_box(_ring, rect.grow(out + band / 2.0))
+		draw_style_box(_ring, rect.grow(out + BAND))
+
+
+## How far the light reaches past the outline, in pixels: the plates' reach, called.
+static func reach() -> float:
+	return RoomKit.ROOM.glow_reach * RoomKit.ROOM.glow_call_reach
+
+
+## The light's strength at distance pixels out from the outline, before its patchiness:
+## the plates' rings (StoreRoom.glow_rings) spread over the called reach, nearest first,
+## from the middle of the first of the eight rings it was once drawn in to the middle of
+## the last, and none past the reach.
+static func falloff(distance: float) -> float:
+	var room: StoreRoom = RoomKit.ROOM
+	var far: float = reach()
+	if distance > far:
+		return 0.0
+	var steps: int = room.glow_rings.size() - 1
+	var along: float = (distance / far * PATCHES - 0.5) / (PATCHES - 1)
+	var at: float = clampf(along, 0.0, 1.0) * steps
+	var low: int = floori(at)
+	var high: int = mini(low + 1, steps)
+	return lerpf(room.glow_rings[low], room.glow_rings[high], at - low)
+
+
+## Each ring's strength, nearest first: the falloff, made patchy as the plates' glow is
+## by the wear (RoomGlow.copies_for, seeded), the patchiness eased between its eight
+## points, and never stronger than the ring inside it nor more than STEP_MOST weaker. Past
+## the reach it fades out at that rate, so its end is no step either.
+static func ring_strengths(seeded: int) -> PackedFloat32Array:
+	# The nearest ring's copies, as strong as the plates' nearest ring less its patchiness.
+	var copies: Array[Vector3] = RoomGlow.copies_for(seeded)
+	var strongest: float = maxf(RoomKit.ROOM.glow_rings[0], 0.01)
+	var patch: PackedFloat32Array = PackedFloat32Array()
+	for point: int in PATCHES:
+		patch.append(clampf(copies[point % copies.size()].z / strongest, 0.0, 1.0))
+	var made: PackedFloat32Array = PackedFloat32Array()
+	var count: int = ceili((reach() + strongest / STEP_MOST) / BAND)
+	for ring: int in count:
+		var distance: float = (ring + 0.5) * BAND
+		var at: float = clampf(distance / reach() * PATCHES - 0.5, 0.0, PATCHES - 1.0)
+		var low: int = floori(at)
+		var high: int = mini(low + 1, PATCHES - 1)
+		var eased: float = lerpf(patch[low], patch[high], smoothstep(0.0, 1.0, at - low))
+		var strength: float = TutorialGlow.falloff(distance) * eased
+		if not made.is_empty():
+			var inside: float = made[made.size() - 1]
+			strength = clampf(strength, inside - STEP_MOST, inside)
+		if strength <= 0.0:
+			break
+		made.append(strength)
+	return made

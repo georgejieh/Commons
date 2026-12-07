@@ -10,7 +10,10 @@ extends Control
 ## targets with tutorial_target(key) or, for the table, tutorial_rects(key); they may
 ## name what the slip must keep clear of, or with tutorial_place(slip) stand the slip at
 ## a home of their own, as the table does. It draws above every piece a screen lifts (the
-## store's slips and seals, the envelope), and below the app's menu.
+## store's slips and seals, the envelope), and below the app's menu. While a follow-up
+## waits on "Got it", the plate takes the focus and is the one light on the screen: no other
+## thing glows (RoomGlow.hold) but Skip, and while Skip has the hand or the focus the plate
+## gives it the light.
 
 ## Above the highest piece a screen lifts, the envelope overlay's 4.
 const DRAW_ORDER: int = 5
@@ -33,6 +36,8 @@ var _called: Array[RoomGlow] = []
 ## The page and step the slip last stood by a prompt on, and its top left corner there.
 var _stood_for: String = ""
 var _stood_at: Vector2 = Vector2.ZERO
+## True from a follow-up's start until "Got it" has been given the focus.
+var _focus_go_on: bool = false
 
 
 func _ready() -> void:
@@ -49,6 +54,14 @@ func _ready() -> void:
 	_begin.pressed.connect(_on_begin)
 	_confirm.skipped.connect(func() -> void: _app.arrival.skip())
 	_slip.go_on.pressed.connect(_on_go_on)
+	# "Got it" lies on the slip's cream paper, where the desk's gold does not show.
+	var ready_glow: RoomGlow = _slip.go_on.glow()
+	ready_glow.material = RoomGlow.on_paper()
+	ready_glow.lit_by = _go_on_lit
+	for changed: Signal in [
+		_skip.mouse_entered, _skip.mouse_exited, _skip.focus_entered, _skip.focus_exited
+	]:
+		changed.connect(ready_glow.queue_redraw)
 	_begin.visible = false
 	visible = false
 
@@ -68,6 +81,7 @@ func attach(app: App, director: TutorialDirector) -> void:
 ## Stops showing the arrival and hides every part of it.
 func detach() -> void:
 	_director = null
+	RoomGlow.hold([])
 	_confirm.visible = false
 	_call_out([])
 	_glow.light([])
@@ -79,6 +93,8 @@ func detach() -> void:
 ## The app showed a screen. Every screen but the table reports where the run stands at
 ## once; the table reports when its events have played out.
 func on_screen(screen_id: String) -> void:
+	# A page takes the focus as it opens: a follow-up still up takes it back.
+	_focus_go_on = _focus_go_on or _slip.go_on.visible
 	if _director != null and screen_id != ScreenId.TABLE and _app.controller.has_run():
 		_director.ready(screen_id, _app.controller.awaiting())
 
@@ -122,6 +138,11 @@ func _on_changed() -> void:
 	var held: bool = _director.is_held()
 	if held != _slip.go_on.visible:
 		_slip.show_go_on(held)
+		_focus_go_on = held
+		var held_to: Array[Control] = []
+		if held:
+			held_to = [_slip.go_on, _skip]
+		RoomGlow.hold(held_to)
 	_layout()
 
 
@@ -134,6 +155,16 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		_on_go_on()
+
+
+## A layer freed with a follow-up up lets every glow show again.
+func _exit_tree() -> void:
+	RoomGlow.hold([])
+
+
+## "Got it" is lit while it shows, unless Skip has the hand or the focus.
+func _go_on_lit() -> bool:
+	return _slip.go_on.is_visible_in_tree() and not (_skip.has_focus() or _skip.is_hovered())
 
 
 func _on_go_on() -> void:
@@ -170,6 +201,9 @@ func _layout() -> void:
 		menu_open = menu_open or bool(guide.call("tutorial_hidden"))
 	var showing: bool = not menu_open and _on_its_screen()
 	_slip.visible = showing and not _slip.line().is_empty()
+	if _focus_go_on and _slip.go_on.is_visible_in_tree():
+		_focus_go_on = false
+		_slip.go_on.grab_focus()
 	var key: String = _director.highlight() if showing else ""
 	_glow.light(_targets(guide, key))
 	_glow.on_paper = _on_paper(guide, key)
