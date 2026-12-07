@@ -2,7 +2,8 @@ extends GdUnitTestSuite
 ## The glow behind what the hand or the focus is on (ADR 0044) differs from its ground in
 ## lightness, not only in hue, so the grayscale walk still shows it: at least 3 to 1 against
 ## the wall and the shelf at every stage the art has. It is copies of the thing's own shape
-## within its reach, never a line, and grows patchier as the village spoils.
+## within its reach, never a line, and grows patchier as the village spoils. The arrival's
+## light round an outline falls off smoothly, with no band or step.
 
 ## The lightest the wall round the prints and the shelf's cubbyholes get, as relative
 ## luminance: the 95th percentile of each, measured on the cloud playtest's frames of the
@@ -52,6 +53,49 @@ func test_a_hold_lets_only_its_things_glow() -> void:
 	assert_bool(glow.lit()).is_true()
 	var amber: Color = RoomGlow.on_paper().get_shader_parameter("glow")
 	assert_bool(amber.is_equal_approx(RoomKit.ROOM.glow_paper_color)).is_true()
+
+
+## The arrival's light falls off with no bands or steps (fix 8: its eight rings showed as
+## 4 px terraces): rings a pixel wide, each no stronger than the one inside it and at most
+## TutorialGlow.STEP_MOST weaker, never stronger than the plates' rings at that distance,
+## at the same strength as the eight rings had at their middles, and fading out at the end.
+func test_the_arrival_light_falls_off_with_no_steps() -> void:
+	var room: StoreRoom = RoomKit.ROOM
+	var reach: float = TutorialGlow.reach()
+	assert_float(TutorialGlow.BAND).is_less_equal(1.5)
+	for old_ring: int in TutorialGlow.PATCHES:
+		var middle: float = reach * (old_ring + 0.5) / TutorialGlow.PATCHES
+		var at: float = (room.glow_rings.size() - 1) * float(old_ring) / (TutorialGlow.PATCHES - 1)
+		var low: int = floori(at)
+		var high: int = mini(low + 1, room.glow_rings.size() - 1)
+		var was: float = lerpf(room.glow_rings[low], room.glow_rings[high], at - low)
+		assert_float(TutorialGlow.falloff(middle)).is_equal_approx(was, 0.001)
+	for stage: int in [0, ArtStages.LAST_STAGE]:
+		ArtStages.stage_override = stage
+		for seeded: int in [TutorialGlow.SEED, TutorialGlow.SEED + 1, 77]:
+			var rings: PackedFloat32Array = TutorialGlow.ring_strengths(seeded)
+			var said: String = "stage %d seed %d: %s" % [stage, seeded, rings]
+			(
+				assert_float(rings.size() * TutorialGlow.BAND)
+				. override_failure_message(said)
+				. is_greater(reach)
+			)
+			assert_float(rings[rings.size() - 1]).override_failure_message(said).is_less_equal(
+				TutorialGlow.STEP_MOST
+			)
+			for ring: int in rings.size():
+				var distance: float = (ring + 0.5) * TutorialGlow.BAND
+				if distance <= reach:
+					assert_float(rings[ring]).override_failure_message(said).is_less_equal(
+						TutorialGlow.falloff(distance) + 0.0001
+					)
+				if ring == 0:
+					continue
+				var step: float = rings[ring - 1] - rings[ring]
+				assert_float(step).override_failure_message(said).is_greater_equal(0.0)
+				assert_float(step).override_failure_message(said).is_less_equal(
+					TutorialGlow.STEP_MOST + 0.0001
+				)
 
 
 func test_the_glow_is_copies_of_the_shape_within_its_reach() -> void:
