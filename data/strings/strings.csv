@@ -482,6 +482,7 @@ keyword.commons.text,"Commons: the pool both peasants' scores go into. When the 
 cheat.keywords,Scoring words
 ledger.landlord,Landlord
 ledger.commons,Commons pool
+ledger.commons_short,Commons
 ledger.you,You
 ledger.plays,Plays
 ledger.play,{who} · {type}

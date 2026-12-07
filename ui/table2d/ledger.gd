@@ -74,7 +74,7 @@ func _ready() -> void:
 	_as_amount(_pool)
 	add_child(_landlord_head)
 	var commons: Label = Label.new()
-	_as_head(commons, "ledger.commons")
+	_as_head(commons, LedgerRules.pool_head(_commons_head, _pool, ROW_WIDTH))
 	commons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	commons.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	commons.tooltip_text = tr("keyword.commons.text")
