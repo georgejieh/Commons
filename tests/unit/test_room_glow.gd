@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## The glow behind what the hand or the focus is on (ADR 0044) differs from its ground in
 ## lightness, not only in hue, so the grayscale walk still shows it: at least 3 to 1 against
 ## the wall and the shelf at every stage the art has. It is copies of the thing's own shape
-## within its reach, never a line, and grows patchier as the village spoils. The arrival's
-## light round an outline falls off smoothly, with no band or step.
+## within its reach, never a line, falls off with no tier, and grows patchier as the village
+## spoils. The arrival's light round an outline falls off smoothly, with no band or step.
 
 ## The lightest the wall round the prints and the shelf's cubbyholes get, as relative
 ## luminance: the 95th percentile of each, measured on the cloud playtest's frames of the
@@ -98,12 +98,49 @@ func test_the_arrival_light_falls_off_with_no_steps() -> void:
 				)
 
 
+## The glow falls off with no tier (fix 9: the called glow on Call showed tiers 6 to 8 px
+## wide with a hard outer step, and scallops between its eight directions): rings at most
+## 1.5 px wide, each tier no stronger than the one inside it and at most
+## GlowFalloff.STEP_MOST weaker, the last no more than that above nothing, at the same reach
+## and at the strength the old rings showed at their middles, called or not; and enough
+## directions that a curve at the called reach scallops no deeper than SCALLOP_MOST.
+func test_the_glow_falls_off_with_no_tiers() -> void:
+	assert_float(GlowFalloff.BAND).is_less_equal(1.5)
+	var far: float = GlowFalloff.reach(true)
+	var scallop: float = far * (1.0 - cos(PI / GlowFalloff.DIRECTIONS))
+	assert_float(scallop).is_less_equal(GlowFalloff.SCALLOP_MOST)
+	for called: bool in [false, true]:
+		var tiers: PackedFloat32Array = GlowFalloff.tiers(called)
+		var wide: float = GlowFalloff.band(called)
+		var said: String = "called %s: %s" % [called, tiers]
+		assert_float(wide).override_failure_message(said).is_less_equal(GlowFalloff.BAND)
+		assert_float(tiers.size() * wide).is_equal_approx(GlowFalloff.reach(called), 0.01)
+		var last: float = tiers[tiers.size() - 1]
+		assert_float(last).override_failure_message(said).is_less_equal(GlowFalloff.STEP_MOST)
+		for tier: int in range(1, tiers.size()):
+			var step: float = tiers[tier - 1] - tiers[tier]
+			assert_float(step).override_failure_message(said).is_greater_equal(0.0)
+			assert_float(step).override_failure_message(said).is_less_equal(
+				GlowFalloff.STEP_MOST + 0.0001
+			)
+		# At each old tier's middle the glow is as strong as it was, within a step.
+		var was: PackedVector2Array = GlowFalloff.was(called)
+		for point: int in was.size() - 1:
+			var tier: int = mini(floori(was[point].x / wide), tiers.size() - 1)
+			assert_float(tiers[tier]).override_failure_message(said).is_equal_approx(
+				was[point].y, GlowFalloff.STEP_MOST
+			)
+	assert_float(GlowFalloff.reach(true)).is_greater(GlowFalloff.reach(false))
+
+
 func test_the_glow_is_copies_of_the_shape_within_its_reach() -> void:
 	var glow: RoomGlow = auto_free(RoomGlow.new())
 	glow.thing = auto_free(Button.new())
 	var copies: Array[Vector3] = glow.copies()
-	var rings: int = RoomKit.ROOM.glow_rings.size()
-	assert_int(copies.size()).is_equal(rings * RoomGlow.DIRECTIONS)
+	var rings: int = GlowFalloff.tiers(false).size()
+	assert_int(copies.size() % GlowFalloff.DIRECTIONS).is_equal(0)
+	assert_int(copies.size()).is_greater(0)
+	assert_int(copies.size()).is_less_equal(rings * GlowFalloff.DIRECTIONS)
 	for copy: Vector3 in copies:
 		assert_float(Vector2(copy.x, copy.y).length()).is_less_equal(RoomKit.ROOM.glow_reach + 0.01)
 		assert_float(copy.z).is_greater(0.0)
@@ -162,13 +199,12 @@ func test_a_called_glow_shows_without_the_hand_and_reaches_further() -> void:
 	assert_bool(glow.lit()).is_false()
 
 
-## How far the first ring's strengths fall below their full strength, at most.
+## How far the first ring's strengths fall below the strongest of them, as a share of it.
 func _spread(copies: Array[Vector3]) -> float:
-	var full: float = RoomKit.ROOM.glow_rings[0]
-	var most: float = 0.0
-	for index: int in RoomGlow.DIRECTIONS:
-		most = maxf(most, full - copies[index].z)
-	return most
+	var strengths: Array[float] = []
+	for index: int in GlowFalloff.DIRECTIONS:
+		strengths.append(copies[index].z)
+	return 1.0 - strengths.min() / strengths.max()
 
 
 func _luminance(color: Color) -> float:

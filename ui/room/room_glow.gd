@@ -3,22 +3,22 @@ extends Control
 ## The soft gold glow behind a pressable thing in a room (ADR 0044) while the hand is on it
 ## or it has the focus: the thing's own shape, drawn a few times round itself in the glow's
 ## gold, nearer copies stronger, behind the thing. So it follows a tag's cut, a seal's round
-## or a door's leaf and is never a line or a box. One small shader keeps only the shape's
-## alpha. It is drawn again only when the thing's state changes; while lit it is one batch
-## of DIRECTIONS copies a ring, about the thing's area each, and nothing while unlit. As
-## the village spoils the glow grows patchy round its thing, as light through dirty glass.
-## A card under the keyboard's or the pad's cursor glows the same way, lit by its own rule.
-## The arrival calls the player to a thing with the same glow (call_out): it reaches
-## further and breathes, drawn each frame for that one thing, and stands still under
-## reduced motion. While the arrival holds the player to its "Got it" (hold), only the
+## or a door's leaf and is never a line or a box. Its rings are a pixel apart, so it falls
+## off with no tier (GlowFalloff). One small shader keeps only the shape's alpha. It is
+## drawn again only when the thing's state changes; while lit it is one batch of
+## GlowFalloff.DIRECTIONS copies a ring, about the thing's area each (140 for the hand's
+## glow, 260 called), and nothing while unlit. As the village spoils the glow grows patchy
+## round its thing, as light through dirty glass. A card under the keyboard's or the pad's
+## cursor glows the same way, lit by its own rule. The arrival calls the player to a thing
+## with the same glow (call_out): it reaches further and breathes, its strength swung by
+## its own modulate each frame and its copies drawn once, and stands still under reduced
+## motion. While the arrival holds the player to its "Got it" (hold), only the
 ## things it holds to may glow, so no other light shows. While a step calls the player to a
 ## thing (steer), the hand lights no other thing, only the focus does: the step's light is
 ## the one on the desk. A control that is off never glows, called or not.
 
 ## The shader that keeps a shape's alpha and gives it the glow's gold.
 const SHADER: Shader = preload("res://shaders/room_glow.gdshader")
-## How many directions round the thing each ring is drawn in.
-const DIRECTIONS: int = 8
 ## The group every glow is in, so a hold redraws them all.
 const GROUP: StringName = &"room_glows"
 
@@ -122,6 +122,7 @@ func _ready() -> void:
 func call_out(on: bool) -> void:
 	_called = on
 	_time = 0.0
+	self_modulate.a = 1.0
 	set_process(on and not UiMotion.reduced())
 	queue_redraw()
 
@@ -154,49 +155,29 @@ func lit() -> bool:
 func copies() -> Array[Vector3]:
 	# Each thing's glow is uneven in its own way, the same each time it is drawn.
 	var button: Button = thing as Button
-	return RoomGlow.copies_for(button.text.hash() if button != null else 0)
+	return GlowFalloff.copies(button.text.hash() if button != null else 0, _called)
 
 
-## The copies of a glow whose unevenness is drawn from seeded, as copies() gives them, for a
-## glow drawn by something that is not a RoomGlow.
+## The copies of a resting glow whose unevenness is drawn from seeded, as copies() gives
+## them, for a glow drawn by something that is not a RoomGlow.
 static func copies_for(seeded: int) -> Array[Vector3]:
-	var room: StoreRoom = RoomKit.ROOM
-	var worn: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
-	var patchy: float = lerpf(room.glow_patchy.x, room.glow_patchy.y, clampf(worn, 0.0, 1.0))
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = seeded
-	var made: Array[Vector3] = []
-	var rings: int = room.glow_rings.size()
-	for ring: int in rings:
-		var reach: float = room.glow_reach * (ring + 1.0) / rings
-		for direction: int in DIRECTIONS:
-			var turn: float = TAU * (direction + 0.5 * (ring % 2)) / DIRECTIONS
-			var at: Vector2 = Vector2.from_angle(turn) * reach
-			var strength: float = room.glow_rings[ring] * (1.0 - patchy * rng.randf())
-			made.append(Vector3(at.x, at.y, strength))
-	return made
+	return GlowFalloff.copies(seeded, false)
 
 
 func _draw() -> void:
 	if not lit() or not shape.is_valid():
 		return
 	var to: RID = get_canvas_item()
-	var room: StoreRoom = RoomKit.ROOM
-	var breath: float = 1.0
-	if is_processing():
-		var swing: float = 0.5 + 0.5 * cos(_time * TAU / room.glow_call_breath)
-		breath = lerpf(room.glow_call_low, 1.0, swing)
 	for copy: Vector3 in copies():
-		var at: Vector2 = Vector2(copy.x, copy.y)
-		var strength: Color = Color(1.0, 1.0, 1.0, copy.z * breath)
-		shape.call(to, at, strength)
-		if _called:
-			shape.call(to, at * room.glow_call_reach, strength)
+		shape.call(to, Vector2(copy.x, copy.y), Color(1.0, 1.0, 1.0, copy.z))
 
 
+## The breath swings the glow's own strength; its copies stay as drawn.
 func _process(delta: float) -> void:
 	_time += delta
-	queue_redraw()
+	var room: StoreRoom = RoomKit.ROOM
+	var swing: float = 0.5 + 0.5 * cos(_time * TAU / room.glow_call_breath)
+	self_modulate.a = lerpf(room.glow_call_low, 1.0, swing)
 
 
 func _hover(on: bool) -> void:

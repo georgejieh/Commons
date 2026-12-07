@@ -186,16 +186,12 @@ static func falloff(distance: float) -> float:
 
 
 ## Each ring's strength, nearest first: the falloff, made patchy as the plates' glow is
-## by the wear (RoomGlow.copies_for, seeded), the patchiness eased between its eight
+## by the wear (GlowFalloff.patches, seeded), the patchiness eased between its eight
 ## points, and never stronger than the ring inside it nor more than STEP_MOST weaker. Past
 ## the reach it fades out at that rate, so its end is no step either.
 static func ring_strengths(seeded: int) -> PackedFloat32Array:
-	# The nearest ring's copies, as strong as the plates' nearest ring less its patchiness.
-	var copies: Array[Vector3] = RoomGlow.copies_for(seeded)
 	var strongest: float = maxf(RoomKit.ROOM.glow_rings[0], 0.01)
-	var patch: PackedFloat32Array = PackedFloat32Array()
-	for point: int in PATCHES:
-		patch.append(clampf(copies[point % copies.size()].z / strongest, 0.0, 1.0))
+	var patch: PackedFloat32Array = GlowFalloff.patches(seeded, PATCHES)
 	var made: PackedFloat32Array = PackedFloat32Array()
 	var count: int = ceili((reach() + strongest / STEP_MOST) / BAND)
 	for ring: int in count:
