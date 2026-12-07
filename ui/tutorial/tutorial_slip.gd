@@ -193,6 +193,18 @@ func place(target: Rect2, avoid: Array[Rect2], screen: Vector2) -> void:
 	global_position = TutorialSlip.spot(size, target, avoid, screen)
 
 
+## Stands with its top left corner at corner, where it is as clear there of target and of
+## avoid as place() keeps it, and says whether it could: a follow-up keeps its step's
+## corner on the same page.
+func stand_at(corner: Vector2, target: Rect2, avoid: Array[Rect2], screen: Vector2) -> bool:
+	reset_size()
+	var rect: Rect2 = Rect2(_kept_on(corner, size, screen), size)
+	if not TutorialSlip.clear(rect, target, avoid):
+		return false
+	global_position = rect.position
+	return true
+
+
 ## Stays where it stands, moved only as far as the screen's edge asks: a line that has
 ## outlived the thing it stood by, and grown, still ends on the screen.
 func keep_on(screen: Vector2) -> void:
@@ -203,8 +215,10 @@ func keep_on(screen: Vector2) -> void:
 ## Where a slip of this size stands beside target, clear of it by GAP and of avoid: right
 ## and left, centred on the target, then lined up with its top or its foot; above and
 ## below, centred on it and then lined up with either of its edges; then above and below
-## slid just past each rect it must keep clear of, nearest the target first. A place the
-## screen's edge pushes back into the gap is not taken.
+## slid just past each rect it must keep clear of, nearest the target first; then, where
+## none of those is clear, any of those lines across with any of those columns, or with a
+## rect's top or foot, as a shelf's, nearest the target first. A place the screen's edge
+## pushes back into the gap is not taken.
 static func spot(extent: Vector2, target: Rect2, avoid: Array[Rect2], screen: Vector2) -> Vector2:
 	var middle: Vector2 = target.get_center()
 	var tries: Array[Vector2] = []
@@ -226,15 +240,30 @@ static func spot(extent: Vector2, target: Rect2, avoid: Array[Rect2], screen: Ve
 		return (a + extent / 2.0).distance_to(middle) < (b + extent / 2.0).distance_to(middle)
 	slid.sort_custom(near)
 	tries.append_array(slid)
-	var blocked: Array[Rect2] = avoid.duplicate()
-	if target.has_area():
-		# Less a pixel, so a slip standing exactly its gap off is clear.
-		blocked.append(target.grow(GAP - 1.0))
+	var xs: Array[float] = [middle.x - extent.x / 2.0, target.position.x, target.end.x - extent.x]
+	var ys: Array[float] = [above, below]
+	for other: Rect2 in avoid:
+		xs.append_array([other.end.x + GAP, other.position.x - GAP - extent.x])
+		ys.append_array([other.position.y - GAP - extent.y, other.end.y + GAP])
+	var across: Array[Vector2] = []
+	for y: float in ys:
+		for x: float in xs:
+			across.append(Vector2(x, y))
+	across.sort_custom(near)
+	tries.append_array(across)
 	for at: Vector2 in tries:
 		var rect: Rect2 = Rect2(_kept_on(at, extent, screen), extent)
-		if not blocked.any(func(other: Rect2) -> bool: return other.intersects(rect)):
+		if TutorialSlip.clear(rect, target, avoid):
 			return rect.position
 	return _kept_on(tries[6], extent, screen)
+
+
+## Whether a slip at rect keeps clear of every rect in avoid and GAP clear of target.
+static func clear(rect: Rect2, target: Rect2, avoid: Array[Rect2]) -> bool:
+	# Less a pixel, so a slip standing exactly its gap off is clear.
+	if target.has_area() and target.grow(GAP - 1.0).intersects(rect):
+		return false
+	return not avoid.any(func(other: Rect2) -> bool: return other.intersects(rect))
 
 
 static func _kept_on(at: Vector2, extent: Vector2, screen: Vector2) -> Vector2:

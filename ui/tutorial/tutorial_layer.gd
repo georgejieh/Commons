@@ -30,6 +30,9 @@ var _focused: String = ""
 var _called_on: Array[Control] = []
 ## Those things' own glows, called out in place of the light round an outline.
 var _called: Array[RoomGlow] = []
+## The page and step the slip last stood by a prompt on, and its top left corner there.
+var _stood_for: String = ""
+var _stood_at: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -187,7 +190,24 @@ func _layout() -> void:
 	var avoid: Array[Rect2] = []
 	if guide != null and guide.has_method("tutorial_avoid"):
 		avoid.assign(guide.call("tutorial_avoid"))
+	# A follow-up on its step's page keeps the step's corner while that stays clear.
+	var prompt: bool = _director.phase() == TutorialDirector.Phase.PROMPT
+	var stood: String = _stood_by()
+	if not prompt and stood == _stood_for and _slip.stand_at(_stood_at, target, avoid, size_now):
+		return
 	_slip.place(target, avoid, size_now)
+	if prompt:
+		_stood_for = stood
+		_stood_at = _slip.global_position
+
+
+## The page shown and the step whose line the slip says: a prompt's, or the follow-up's,
+## which is the step before the one under way unless it waits on a target of its own.
+func _stood_by() -> String:
+	var step: int = _director.index()
+	if _director.phase() in [TutorialDirector.Phase.BETWEEN, TutorialDirector.Phase.DONE]:
+		step -= 1
+	return "%s %d" % [_app.switcher.current_id(), step]
 
 
 func _on_its_screen() -> bool:

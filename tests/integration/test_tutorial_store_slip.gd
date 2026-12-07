@@ -1,0 +1,189 @@
+extends GdUnitTestSuite
+## Wang's slip in the state store and the black market (ADR 0026, ADR 0046), at every text
+## size on both windows: on every line it says there it is clear of every shelf plate,
+## notice, stall, board and door, as of what the step lights, and on the screen; and a
+## step and its follow-up on one page share a top left corner.
+
+const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion", TextSize.SETTING]
+## The pages the shops' lines are said on.
+const SHOPS: Array[String] = [ScreenId.STORE, ScreenId.BLACK_MARKET]
+## The longest any wait may take, in milliseconds.
+const WAIT_MSEC: int = 30000
+
+static var _save_path: String = TestFolder.of("test_tutorial_store_slip") + "run.json"
+
+var _app: App = null
+var _was_size: Vector2i
+var _saved: Dictionary[String, Variant] = {}
+## Where the slip stood at each line said in a shop, and on which page.
+var _corners: Dictionary[String, Vector2] = {}
+var _pages: Dictionary[String, String] = {}
+var _problems: PackedStringArray = []
+
+
+func before_test() -> void:
+	_was_size = get_tree().root.size
+	for key: String in SETTINGS:
+		_saved[key] = Settings.value(key)
+	Settings.set_value("content_note_seen", true)
+	Settings.set_value("reduced_motion", true)
+	Saves.use_run_path(_save_path)
+	Saves.run_service().delete()
+	Saves.profile_service().delete()
+
+
+func after_test() -> void:
+	if _app != null and is_instance_valid(_app):
+		_app.free()
+	get_tree().root.size = _was_size
+	for key: String in _saved:
+		Settings.set_value(key, _saved[key])
+	Saves.run_service().delete()
+	Saves.profile_service().delete()
+
+
+func test_the_slip_keeps_off_the_shops_things_and_its_corner() -> void:
+	var seen: int = 0
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			Settings.set_value(TextSize.SETTING, level)
+			get_tree().root.size = screen
+			await _walk("size %d %s" % [level, screen])
+			seen += _corners.size()
+			_check_corners("size %d %s" % [level, screen])
+	assert_array(_problems).override_failure_message("\n".join(_problems)).is_empty()
+	assert_int(seen).is_greater(TextSize.count() * ClipCheck.SIZES.size() * 3)
+
+
+## Plays the arrival with the keys a player would press, checking the slip at every line
+## it says in a shop.
+func _walk(where: String) -> void:
+	if _app != null and is_instance_valid(_app):
+		_app.free()
+	_app = AppKit.make(self)
+	await await_idle_frame()
+	_app.arrival.start()
+	_corners.clear()
+	_pages.clear()
+	var deadline: int = Time.get_ticks_msec() + WAIT_MSEC * 4
+	while _app.arrival.is_running() and Time.get_ticks_msec() < deadline:
+		var director: TutorialDirector = _app.arrival.director
+		var key: String = director.line_key()
+		var page: String = _app.switcher.current_id()
+		if not key.is_empty() and page in SHOPS and not _corners.has(key):
+			await await_idle_frame()
+			await await_idle_frame()
+			_check("%s %s" % [where, key], key)
+		if director.phase() == TutorialDirector.Phase.PROMPT:
+			await _answer(director.step())
+		elif director.is_held():
+			director.release()
+		var table: TableScreen = _app.switcher.current() as TableScreen
+		if table != null:
+			table.skip_events()
+		await await_idle_frame()
+	assert_bool(_app.arrival.is_running()).override_failure_message(where).is_false()
+
+
+func _answer(step: TutorialStep) -> void:
+	var asked: int = _app.arrival.director.index()
+	var page: String = _app.switcher.current_id()
+	match step.action:
+		TutorialStep.Action.BID_PASS, TutorialStep.Action.PASS:
+			await TestInput.tap_key(self, KEY_SPACE)
+		TutorialStep.Action.BUTTON:
+			if step.button == "rules":
+				await TestInput.tap_key(self, KEY_R)
+				await TestWait.until(
+					self,
+					func() -> bool: return _app.arrival.layer.slip().line() == tr(step.then_key),
+					"the line by the open Rules"
+				)
+				await TestInput.tap_key(self, KEY_ESCAPE)
+				return
+			# The layer puts the focus on what the step lights a frame after it shows.
+			await await_idle_frame()
+			await await_idle_frame()
+			await TestInput.tap_key(self, KEY_ENTER)
+		_:
+			await TestInput.tap_key(self, KEY_ENTER)
+	await TestWait.until(
+		self,
+		func() -> bool:
+			var director: TutorialDirector = _app.arrival.director
+			return (
+				director == null
+				or director.index() != asked
+				or director.phase() != TutorialDirector.Phase.PROMPT
+				or _app.switcher.current_id() != page
+			),
+		"the step taken"
+	)
+
+
+## The slip on the shop shown: on screen, clear of what the step lights and of every
+## plate, notice, stall, board and door there, each named.
+func _check(where: String, key: String) -> void:
+	var store: StoreScreen = _app.switcher.current() as StoreScreen
+	var slip: TutorialSlip = _app.arrival.layer.slip()
+	if store == null or not slip.is_visible_in_tree():
+		return
+	var rect: Rect2 = slip.get_global_rect()
+	_corners[key] = rect.position
+	_pages[key] = _app.switcher.current_id()
+	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
+	if not screen.encloses(rect):
+		_problems.append("%s: %s off the screen" % [where, rect])
+	var lit: Rect2 = _app.arrival.layer.glow().lit_area()
+	var kept: Dictionary[String, Rect2] = _kept(store)
+	if lit.has_area():
+		kept["what it lights"] = lit
+	for named: String in kept:
+		var shared: Rect2 = rect.intersection(kept[named])
+		if shared.size.x > ClipCheck.SLACK and shared.size.y > ClipCheck.SLACK:
+			_problems.append("%s: %s over %s %s" % [where, rect, named, kept[named]])
+
+
+## Every plate, notice, stall, board and door on the shop shown, by name.
+func _kept(store: StoreScreen) -> Dictionary[String, Rect2]:
+	var blocks: Dictionary[String, Control] = store.blocks()
+	var named: Dictionary[String, Control] = {
+		"sign": blocks["heading"],
+		"booklet": blocks["coupons"],
+		"rail and its notices": blocks["notes"].get_parent() as Control,
+		"shelf plates": store.shelf.row,
+		"Deck": store.shelf.deck,
+		"door": store.shelf.door,
+		"board": blocks["board"],
+		"counter": blocks["shelf"],
+		"plot or Directives": blocks["side"],
+	}
+	if store.shelf.curtain != null:
+		named["Black market"] = store.shelf.curtain
+	var index: int = 0
+	for child: Node in store.cadres.row.get_children():
+		index += 1
+		if not child is EmptyPlace:
+			named["Cadre %d" % index] = child as Control
+		for hung: Node in child.get_children() if child is EmptyPlace else []:
+			named["notice in place %d" % index] = hung as Control
+	var kept: Dictionary[String, Rect2] = {"door's notice": store.shelf.door.notice_on_screen()}
+	for each: String in named:
+		var thing: Control = named[each]
+		if thing != null and thing.is_visible_in_tree() and thing.get_global_rect().has_area():
+			kept[each] = thing.get_global_rect()
+	return kept
+
+
+## A step and its follow-up said on one page share a top left corner.
+func _check_corners(where: String) -> void:
+	for step: TutorialStep in RunTutorial.SCRIPT.steps:
+		var asks: String = step.prompt_key
+		var then: String = step.then_key
+		if not (_corners.has(asks) and _corners.has(then)) or _pages[asks] != _pages[then]:
+			continue
+		var moved: float = _corners[asks].distance_to(_corners[then])
+		if moved > ClipCheck.SLACK:
+			_problems.append(
+				"%s: %s at %s, %s at %s" % [where, asks, _corners[asks], then, _corners[then]]
+			)
