@@ -110,6 +110,8 @@ extends Resource
 @export var slip_drop: float = 18.0
 ## How tall the rail is.
 @export var rail_height: float = 34.0
+## How far the head row's rails and what hangs from them stop short of the arrival's Skip.
+@export var skip_clear: float = 18.0
 ## A drawing pin's width on the board.
 @export var pin_width: float = 19.0
 ## The width of the nail's head the booklet hangs on.

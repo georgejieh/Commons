@@ -161,15 +161,23 @@ func _width(text: String) -> float:
 	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_px).x + TAG_PADDING
 
 
-## A rail behind each row of slips, over the whole of the strip.
-func _draw() -> void:
+## Where the rails behind a flow of slips are drawn, in the flow's own space: one behind
+## each line the flow has laid, over the whole of its width and RAIL_END past each end.
+static func rail_lines(row: Control) -> Array[Rect2]:
 	var tops: Array[float] = []
-	for child: Node in get_children():
+	for child: Node in row.get_children():
 		var piece: Control = child as Control
 		if piece != null and piece.visible and not tops.has(piece.position.y):
 			tops.append(piece.position.y)
+	var lines: Array[Rect2] = []
 	for top: float in tops:
-		var rail: Rect2 = Rect2(-RAIL_END, top, size.x + RAIL_END * 2.0, RoomKit.ROOM.rail_height)
+		lines.append(Rect2(-RAIL_END, top, row.size.x + RAIL_END * 2.0, RoomKit.ROOM.rail_height))
+	return lines
+
+
+## A rail behind each row of slips, over the whole of the strip.
+func _draw() -> void:
+	for rail: Rect2 in ReformStrip.rail_lines(self):
 		_rail.draw(get_canvas_item(), rail)
 
 

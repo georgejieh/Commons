@@ -31,7 +31,11 @@ static func plate_size(font: Font) -> Vector2:
 ## Where Menu's plate stands at the table, on screen: on the rack's line, its right edge
 ## over the controls' labels. The arrival's Skip stands here on a page with no rack.
 static func menu_plate(font: Font) -> Rect2:
-	var plate: Vector2 = RackLine.plate_size(font)
+	return RackLine.menu_corner(RackLine.plate_size(font))
+
+
+## Where a plate as big as plate stands in Menu's place at the table, on screen.
+static func menu_corner(plate: Vector2) -> Rect2:
 	var at: Vector2 = Vector2(
 		TableDesk.plates_right() - plate.x, RackLine.rail_line() - plate.y / 2.0
 	)
