@@ -3,7 +3,8 @@ extends GdUnitTestSuite
 ## reason, the reason is said once under the envelope's name, each paper says only that it
 ## cannot be kept, and the explanation does not say it again; the column keeps a margin
 ## from the screen's top and bottom at every text size; and a kept paper's seal lies off
-## its caption, with Take Nothing gone from under it.
+## its caption, with Take Nothing gone from under it. The papers are one width with one
+## gap, and Take Nothing is one size on every sheet.
 
 const SEED: int = 4242
 const WAIT_SECONDS: float = 5.0
@@ -140,3 +141,47 @@ func test_a_kept_seal_lies_off_its_caption_and_take_nothing_goes() -> void:
 		var held: WeakRef = weakref(overlay)
 		var closed: Callable = func() -> bool: return held.get_ref() == null
 		await TestWait.until(self, closed, "the envelope to close", WAIT_SECONDS)
+
+
+## Every paper in an open envelope is one width, with one gap between neighbours, and Take
+## Nothing is one size on every sheet, at every text size on both windows.
+func test_the_papers_are_one_width_with_one_gap() -> void:
+	Settings.set_value("reduced_motion", true)
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			var nothing: Array[Vector2] = []
+			for kind: String in ["directive_envelope", "campaign_envelope", "parcel"]:
+				var overlay: EnvelopeOverlay = await _opened(kind)
+				var where: String = "%s %s text %d" % [kind, screen_size, level]
+				var items: Array[Rect2] = []
+				for paper: ChoicePaper in overlay.papers():
+					items.append((paper.item.get_parent() as Control).get_global_rect())
+				for index: int in items.size():
+					(
+						assert_float(items[index].size.x)
+						. override_failure_message("%s: %s" % [where, items])
+						. is_equal_approx(items[0].size.x, 1.0)
+					)
+					if index > 1:
+						var gap: float = items[index].position.x - items[index - 1].end.x
+						var first: float = items[1].position.x - items[0].end.x
+						(
+							assert_float(gap)
+							. override_failure_message("%s: %s" % [where, items])
+							. is_equal_approx(first, 1.0)
+						)
+				nothing.append(overlay.nothing_button().size)
+				overlay.nothing_button().pressed.emit()
+				await TestWait.until(
+					self,
+					func() -> bool: return not is_instance_valid(overlay) or not overlay.visible,
+					"the envelope to close"
+				)
+			for found: Vector2 in nothing:
+				(
+					assert_vector(found)
+					. override_failure_message("%s text %d: %s" % [screen_size, level, nothing])
+					. is_equal_approx(nothing[0], Vector2.ONE)
+				)
