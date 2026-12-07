@@ -91,6 +91,10 @@ func fit() -> void:
 	RoomKit.shrink_words(props, PropButton.WORDS_SIZE, _stands)
 	RoomKit.shrink_words(tags, CounterPanel.BUY_SIZE, _stands)
 	_share(row)
+	# Trying words larger grows the things past their places; a fit run while the row sorts
+	# has its own sort dropped, so the row sorts again after, or the bell lies over the
+	# curtain until something else moves it.
+	row.queue_sort.call_deferred()
 
 
 ## The things fill the cubbyholes' height, or as much of it as the row's width allows with

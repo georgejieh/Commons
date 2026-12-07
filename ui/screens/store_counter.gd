@@ -14,6 +14,9 @@ const GAP: int = 12
 const HEAD_GAP: int = 4
 ## How far the last easel reaches toward the counter's end, in pixels.
 const END: int = 10
+## The least room, in pixels, between the foot of the tallest leaflet on the cork and the
+## board's frame: a leaflet with its red line under it reaches the tray's foot.
+const LEAF_CLEAR: int = 6
 
 ## The cork board.
 var own: PanelContainer = RoomKit.panel(
@@ -31,7 +34,11 @@ func _init(board: NoticeBoard, tray: CampaignTray, offers: Array[Control]) -> vo
 	held.add_theme_constant_override("separation", HEAD_GAP)
 	held.add_child(RoomKit.on_scrap(ScreenKit.eyebrow(tr("store.shelf"))))
 	held.add_child(board)
-	own.add_child(ScreenKit.row([held, tray], SPLIT))
+	var hung: MarginContainer = MarginContainer.new()
+	hung.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hung.add_theme_constant_override("margin_bottom", LEAF_CLEAR)
+	hung.add_child(tray)
+	own.add_child(ScreenKit.row([held, hung], SPLIT))
 	own.size_flags_vertical = Control.SIZE_SHRINK_END
 	add_child(own)
 	var on_counter: VBoxContainer = VBoxContainer.new()
