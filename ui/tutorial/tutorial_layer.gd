@@ -5,15 +5,16 @@ extends Control
 ## asks, and the "Begin your first year" button for the last step. Skip is Menu's twin, the
 ## same riveted plate with the same size of words (RackLine): on a page with no rack it
 ## stands where Menu's plate stands at the table; at the table, on the rack one gap left of
-## Menu's keys (tutorial_skip). It reads the
-## director and the screen shown; it sends nothing to the run. Screens name their
-## targets with tutorial_target(key) or, for the table, tutorial_rects(key); they may
-## name what the slip must keep clear of, or with tutorial_place(slip) stand the slip at
-## a home of their own, as the table does. It draws above every piece a screen lifts (the
-## store's slips and seals, the envelope), and below the app's menu. While a follow-up
+## Menu's keys (tutorial_skip). It reads the director and the screen shown; it sends nothing
+## to the run. Screens name their targets with tutorial_target(key) or, for the table,
+## tutorial_rects(key); they may name what the slip must keep clear of, or with
+## tutorial_place(slip) stand the slip at a home of their own, as the table does. It draws
+## above every piece a screen lifts (the store's slips and seals, the envelope), and below
+## the app's menu. While a follow-up
 ## waits on "Got it", the plate takes the focus and is the one light on the screen: no other
 ## thing glows (RoomGlow.hold) but Skip, and while Skip has the hand or the focus the plate
-## gives it the light.
+## gives it the light. While a step calls a thing, the focus is on it where it can take the
+## focus, and the hand lights no other thing (RoomGlow.steer).
 
 ## Above the highest piece a screen lifts, the envelope overlay's 4.
 const DRAW_ORDER: int = 5
@@ -38,6 +39,8 @@ var _stood_for: String = ""
 var _stood_at: Vector2 = Vector2.ZERO
 ## True from a follow-up's start until "Got it" has been given the focus.
 var _focus_go_on: bool = false
+## What had the focus when "Got it" took it, given it back when the follow-up is taken.
+var _before_go_on: Control = null
 
 
 func _ready() -> void:
@@ -51,6 +54,8 @@ func _ready() -> void:
 	RoomKit.set_words([_skip] as Array[Control], TableHud.MENU_SIZE)
 	_skip.pressed.connect(_confirm.ask)
 	_begin.text = tr("tutorial.begin")
+	# On the room's dark wood: the desk's gold, not the paper's amber.
+	_begin.add_theme_stylebox_override("focus", CommonsTheme.focus_light(false))
 	_begin.pressed.connect(_on_begin)
 	_confirm.skipped.connect(func() -> void: _app.arrival.skip())
 	_slip.go_on.pressed.connect(_on_go_on)
@@ -73,6 +78,7 @@ func attach(app: App, director: TutorialDirector) -> void:
 	_focused = ""
 	director.changed.connect(_on_changed)
 	director.refused.connect(_slip.refuse)
+	director.refused.connect(func() -> void: _focus_target.call_deferred())
 	_slip.set_face(app.seat_portrait(1, TutorialSlip.FACE))
 	visible = true
 	_on_changed()
@@ -82,6 +88,7 @@ func attach(app: App, director: TutorialDirector) -> void:
 func detach() -> void:
 	_director = null
 	RoomGlow.hold([])
+	RoomGlow.steer(false)
 	_confirm.visible = false
 	_call_out([])
 	_glow.light([])
@@ -139,6 +146,8 @@ func _on_changed() -> void:
 	if held != _slip.go_on.visible:
 		_slip.show_go_on(held)
 		_focus_go_on = held
+		if not held:
+			_give_focus_back()
 		var held_to: Array[Control] = []
 		if held:
 			held_to = [_slip.go_on, _skip]
@@ -157,9 +166,22 @@ func _input(event: InputEvent) -> void:
 		_on_go_on()
 
 
-## A layer freed with a follow-up up lets every glow show again.
+## A layer freed mid-arrival lets every glow show again.
 func _exit_tree() -> void:
 	RoomGlow.hold([])
+	RoomGlow.steer(false)
+
+
+## The follow-up was taken: what had the focus before "Got it" has it again, until the next
+## step moves it to what it calls (_focus_target).
+func _give_focus_back() -> void:
+	var back: Control = _before_go_on
+	_before_go_on = null
+	var owner_now: Control = get_viewport().gui_get_focus_owner()
+	if owner_now != null and owner_now != _slip.go_on:
+		return
+	if is_instance_valid(back) and back.is_visible_in_tree() and back.focus_mode != FOCUS_NONE:
+		back.grab_focus()
 
 
 ## "Got it" is lit while it shows, unless Skip has the hand or the focus.
@@ -199,15 +221,21 @@ func _layout() -> void:
 	var menu_open: bool = _app.menu_is_open()
 	if guide != null and guide.has_method("tutorial_hidden"):
 		menu_open = menu_open or bool(guide.call("tutorial_hidden"))
-	var showing: bool = not menu_open and _on_its_screen()
+	var showing: bool = not menu_open and _app.switcher.current_id() == _director.screen()
 	_slip.visible = showing and not _slip.line().is_empty()
 	if _focus_go_on and _slip.go_on.is_visible_in_tree():
 		_focus_go_on = false
+		var had: Control = get_viewport().gui_get_focus_owner()
+		if had != _slip.go_on:
+			_before_go_on = had
 		_slip.go_on.grab_focus()
 	var key: String = _director.highlight() if showing else ""
 	_glow.light(_targets(guide, key))
 	_glow.on_paper = _on_paper(guide, key)
 	_call_out(_things(guide, key))
+	_glow.framed = _called.is_empty() and not _lights_itself(guide, key)
+	# The step's light is the one on the screen: the hand lights nothing else meanwhile.
+	RoomGlow.steer(not _glow.lit().is_empty() or not _called_on.is_empty())
 	# A home holds the slip whatever it says, so a taller line keeps its foot in place.
 	if guide != null and guide.has_method("tutorial_place"):
 		if bool(guide.call("tutorial_place", _slip)):
@@ -243,10 +271,6 @@ func _stood_by() -> String:
 	if _director.phase() in [TutorialDirector.Phase.BETWEEN, TutorialDirector.Phase.DONE]:
 		step -= 1
 	return "%s %d" % [_app.switcher.current_id(), step]
-
-
-func _on_its_screen() -> bool:
-	return _app.switcher.current_id() == _director.screen()
 
 
 ## What answers for the screen shown: the screen, or for the table its tutorial guide.
@@ -305,8 +329,7 @@ func _things(guide: Object, key: String) -> Array[Control]:
 	return found
 
 
-## Calls the player to things by their own glows, and lets go of the last things'. The
-## light round an outline is drawn only while nothing is called, so one light shows.
+## Calls the player to things by their own glows, and lets go of the last things'.
 func _call_out(things: Array[Control]) -> void:
 	var held: Array[Control] = []
 	for thing: Control in _called_on:
@@ -323,8 +346,15 @@ func _call_out(things: Array[Control]) -> void:
 		for found: Node in thing.find_children("*", "RoomGlow", true, false):
 			(found as RoomGlow).call_out(true)
 			_called.append(found as RoomGlow)
-	_glow.framed = _called.is_empty()
-	_glow.queue_redraw()
+
+
+## True while what the step lights has the focus and a light for its focus look: one light.
+func _lights_itself(guide: Object, key: String) -> bool:
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused == null or not CommonsTheme.is_light(focused.get_theme_stylebox("focus")):
+		return false
+	var target: Control = _begin if key == "begin" else _thing(guide, key)
+	return target != null and (target == focused or target.is_ancestor_of(focused))
 
 
 ## Skip dims with Menu where the screen's own sheet lays the desk dark over Menu, and
@@ -341,7 +371,8 @@ func _dim_skip(guide: Object) -> void:
 	_skip.focus_mode = Control.FOCUS_ALL if open else Control.FOCUS_NONE
 
 
-## Keyboard and gamepad start on the allowed action: the target's own button.
+## Keyboard and gamepad start on the allowed action, the target's own button, as a step
+## starts and after a refused action, so a control pressed by mistake does not keep it.
 func _focus_target() -> void:
 	if _director == null:
 		return

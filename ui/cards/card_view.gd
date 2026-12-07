@@ -135,6 +135,7 @@ func _ready() -> void:
 	frame_panel.material = tilt
 	_glow = RoomGlow.behind(self, _glow_shape)
 	_glow.lit_by = has_cursor
+	_glow.hand_lit = false
 	add_child(tick)
 	_rank_note.add_theme_stylebox_override("normal", _rank_note_tag())
 	_index.texture = _corner_fade()

@@ -5,8 +5,9 @@ extends Control
 ## ready, following the thing's outline at the same reach and softness, breathing as a
 ## called glow does, and drawn round the outline, never over the thing. A thing that has
 ## its own glow (a control on the desk, a card in the hand, a prop on the shelf, the door)
-## is called to by it instead (RoomGlow.call_out), and then this draws nothing (framed),
-## so one light shows. The light swells once when it moves to a new thing and comes back
+## is called to by it instead (RoomGlow.call_out), as is a red ticket with the focus by its
+## focus light (CommonsTheme.focus_light), and then this draws nothing (framed), so one
+## light shows. The light swells once when it moves to a new thing and comes back
 ## to rest; under reduced motion it stands still. It grows patchy with the wear, as the
 ## plates' glow does, and at later corruption stages it gutters. It takes no input. It is
 ## drawn a ring a pixel wide for each pixel of its reach, each a little fainter than the
@@ -36,7 +37,11 @@ const SEED: int = 4409
 ## 1 when the light has just moved, falling to 0 as the frame closes in.
 var swell: float = 0.0
 ## False while what is lit lights itself: nothing is drawn round it.
-var framed: bool = true
+var framed: bool = true:
+	set(value):
+		if value != framed:
+			framed = value
+			queue_redraw()
 ## True while what is lit lies on cream paper: the light is drawn in the paper's amber
 ## (StoreRoom.glow_paper_color), since the desk's gold is the paper's own colour.
 var on_paper: bool = false:
@@ -186,16 +191,12 @@ static func falloff(distance: float) -> float:
 
 
 ## Each ring's strength, nearest first: the falloff, made patchy as the plates' glow is
-## by the wear (RoomGlow.copies_for, seeded), the patchiness eased between its eight
+## by the wear (GlowFalloff.patches, seeded), the patchiness eased between its eight
 ## points, and never stronger than the ring inside it nor more than STEP_MOST weaker. Past
 ## the reach it fades out at that rate, so its end is no step either.
 static func ring_strengths(seeded: int) -> PackedFloat32Array:
-	# The nearest ring's copies, as strong as the plates' nearest ring less its patchiness.
-	var copies: Array[Vector3] = RoomGlow.copies_for(seeded)
 	var strongest: float = maxf(RoomKit.ROOM.glow_rings[0], 0.01)
-	var patch: PackedFloat32Array = PackedFloat32Array()
-	for point: int in PATCHES:
-		patch.append(clampf(copies[point % copies.size()].z / strongest, 0.0, 1.0))
+	var patch: PackedFloat32Array = GlowFalloff.patches(seeded, PATCHES)
 	var made: PackedFloat32Array = PackedFloat32Array()
 	var count: int = ceili((reach() + strongest / STEP_MOST) / BAND)
 	for ring: int in count:
