@@ -119,7 +119,7 @@ static func _labels(theme: Theme) -> void:
 	theme.set_color("font_color", "Label", STYLE.ink)
 	_level(theme, HEADLINE, BOLD, STYLE.headline_size, STYLE.vermilion)
 	_level(theme, TITLE, BOLD, STYLE.title_size, STYLE.ink)
-	_level(theme, EYEBROW, _tracked(), STYLE.eyebrow_size, STYLE.ink_soft)
+	_level(theme, EYEBROW, tracked(), STYLE.eyebrow_size, STYLE.ink_soft)
 	_level(theme, CAPTION, MEDIUM, STYLE.caption_size, STYLE.ink_soft)
 
 
@@ -132,10 +132,10 @@ static func _level(theme: Theme, name: String, font: Font, base: int, color: Col
 
 
 ## The medium face with wide letter spacing, for small uppercase labels.
-static func _tracked() -> FontVariation:
-	var tracked: FontVariation = MEDIUM.duplicate()
-	tracked.spacing_glyph = STYLE.eyebrow_tracking
-	return tracked
+static func tracked() -> FontVariation:
+	var made: FontVariation = MEDIUM.duplicate()
+	made.spacing_glyph = STYLE.eyebrow_tracking
+	return made
 
 
 static func _sheet(theme: Theme) -> void:

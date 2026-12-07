@@ -1,0 +1,95 @@
+extends GdUnitTestSuite
+## The prompt's slip at the bottom right (ADR 0046) on every prompt it can say, at every
+## text size on both windows: as wide as its words need up to its lane (TIGHT narrower,
+## they break again), so its words
+## stand as far from its paper's left edge as from its right, and their capitals as far
+## from its top as their last baseline from its foot; its right edge on the board's right
+## line and its foot where the place holds it whatever it says, so it grows left and up;
+## and a prompt that fits the lane on one line is said on one line.
+
+const SEED: int = 4301
+## How much narrower than its slip's words a label must break again: the label lets a
+## line stand up to a pixel or two past its width as its glyphs round.
+const TIGHT: float = 3.0
+
+var _app: App
+var _was_size: Vector2i
+
+
+func before_test() -> void:
+	_was_size = get_tree().root.size
+	Saves.use_run_path(TestFolder.of("test_prompt_slip") + "run.json")
+	Saves.run_service().delete()
+	_app = AppKit.make(self)
+	_app.new_run(SEED)
+
+
+func after_test() -> void:
+	Settings.set_value(TextSize.SETTING, 0)
+	get_tree().root.size = _was_size
+	Saves.run_service().delete()
+
+
+## Whether the label is as narrow as its words: TIGHT narrower, its lines break again. A
+## single word cannot break, so it holds.
+func _tight(reading: Label) -> bool:
+	var lines: int = reading.get_line_count()
+	var width: float = reading.size.x
+	reading.custom_minimum_size.x = width - TIGHT
+	reading.size.x = width - TIGHT
+	var tight: bool = reading.get_line_count() > lines
+	reading.custom_minimum_size.x = width
+	reading.size.x = width
+	return tight or not reading.text.strip_edges().contains(" ")
+
+
+func test_every_prompt_has_even_padding_and_grows_left_and_up() -> void:
+	var prompts: Array[String] = PromptLines.every(_app.controller, false)
+	prompts.append_array(PromptLines.every(_app.controller, true))
+	var desk: DeskTop = TableDesk.DESK
+	var edge: Vector4 = desk.prompt_edge
+	var problems: PackedStringArray = []
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			Settings.set_value(TextSize.SETTING, level)
+			get_tree().root.size = screen
+			var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
+			await await_idle_frame()
+			var actions: ActionBar = table.actions
+			var reading: Label = actions.reading
+			var foot: float = actions.get_global_rect().end.y
+			for prompt: String in prompts:
+				actions.say(prompt)
+				await await_idle_frame()
+				var where: String = "size %d %s, %s" % [level, screen, prompt.replace("\n", " / ")]
+				var slip: Rect2 = actions.slip_rect()
+				var words: Rect2 = reading.get_global_rect()
+				var font: Font = reading.get_theme_font("font")
+				var px: int = reading.get_theme_font_size("font_size")
+				var left: float = words.position.x - slip.position.x - edge.x
+				var right: float = slip.end.x - edge.z - words.end.x
+				if not _tight(reading):
+					problems.append("%s: its words would fit a narrower slip" % where)
+				var top: float = words.position.y + WordBox.cap_drop(font, px) - slip.position.y
+				var count: int = reading.get_line_count()
+				var pitch: float = font.get_height(px) + reading.get_theme_constant("line_spacing")
+				var baseline: float = words.position.y + (count - 1) * pitch + font.get_ascent(px)
+				var bottom: float = slip.end.y - edge.w - baseline
+				if absf(left - right) > 1.0:
+					problems.append("%s: %.1f left, %.1f right" % [where, left, right])
+				if absf(top - edge.y - bottom) > 1.0:
+					problems.append("%s: %.1f top, %.1f foot" % [where, top - edge.y, bottom])
+				if absf(slip.end.x - TableDesk.right_line()) > ClipCheck.SLACK:
+					problems.append("%s: right edge %.1f" % [where, slip.end.x])
+				if absf(slip.end.y - foot) > ClipCheck.SLACK:
+					problems.append("%s: foot %.1f, held at %.1f" % [where, slip.end.y, foot])
+				if slip.size.x > desk.prompt_width + 0.5:
+					problems.append("%s: %.1f wide, past its lane" % [where, slip.size.x])
+				var lane: float = desk.prompt_width - (slip.size.x - words.size.x)
+				var one: bool = not prompt.contains("\n")
+				var across: float = (
+					font.get_string_size(prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+				)
+				if one and across <= lane and count > 1:
+					problems.append("%s: fits the lane yet takes %d lines" % [where, count])
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()

@@ -282,7 +282,8 @@ func test_the_seat_cards_rows_stand_level_in_every_state() -> void:
 ## on both windows, on either seat, with the longest role line on the other card: its top
 ## role_gap or more under the fan's foot as drawn, its left edge the name's, inside the
 ## band, its word centred on it, the other card's role line centred in the same band, and
-## its shadow placard_rule_clear inside the card's red rule.
+## its shadow placard_rule_clear inside the card's red rule; its word never smaller than the
+## other role line at the same text size.
 func test_the_placard_takes_the_role_row_and_nothing_else() -> void:
 	var desk: DeskTop = TableDesk.DESK
 	for level: int in TextSize.count():
@@ -331,6 +332,9 @@ func test_the_placard_takes_the_role_row_and_nothing_else() -> void:
 				var caps: float = worn.banner.get_global_position().y + drop
 				caps += (font.get_ascent(px) - drop) / 2.0
 				_on_line(seen, "its word's capitals' middle", caps, board.get_center().y)
+				# The word is never smaller than the other card's role line.
+				var role_px: int = other.role.get_theme_font_size("font_size")
+				assert_int(px).override_failure_message(seen).is_greater_equal(role_px)
 				# The other card's role line stands in the same band, centred in it.
 				var line: Rect2 = other.role.get_global_rect()
 				_on_line(seen, "the other role line's band", line.position.y, band.position.y)
