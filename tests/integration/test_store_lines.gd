@@ -146,6 +146,31 @@ func _leaflets_clear_of_the_frame() -> void:
 				assert_float(absf(left - right)).override_failure_message(named).is_less_equal(4.0)
 
 
+## What stands on the counter is one width, and its names are set at one size, the least
+## any of them needs (fix 8: "Surplus Sale" stood at 25 px capitals beside two at 19, and
+## the cards were 195 and 215 px wide at Largest), at every text size on both windows.
+func test_the_counters_cards_share_one_width_and_one_name_size() -> void:
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			await _open(level, screen, COUNTS[2])
+			var where: String = "text %d %s" % [level, screen]
+			var sizes: Array[int] = []
+			var widths: Array[float] = []
+			for node: Node in get_tree().get_nodes_in_group(CounterPanel.ROW):
+				var panel: CounterPanel = node as CounterPanel
+				if not panel.is_visible_in_tree():
+					continue
+				widths.append(panel.size.x)
+				if panel.name_label().visible:
+					sizes.append(panel.name_label().get_theme_font_size("font_size"))
+			var seen: String = "%s: widths %s, name sizes %s" % [where, widths, sizes]
+			assert_int(widths.size()).override_failure_message(seen).is_greater(1)
+			for width: float in widths:
+				assert_float(width).override_failure_message(seen).is_equal_approx(widths[0], 0.5)
+			for font_size: int in sizes:
+				assert_int(font_size).override_failure_message(seen).is_equal(sizes[0])
+
+
 ## On the shelf every thing's paint and its label's stand as far from their cubbyhole's
 ## boards, and the labels and the deck cards' price tags share one centre line, in both
 ## shops at every text size on both windows.

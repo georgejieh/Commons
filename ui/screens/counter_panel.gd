@@ -5,7 +5,8 @@ extends PanelContainer
 ## sealed envelope leaning on one (ADR 0044), with the item's kind as an eyebrow, its name
 ## and its price tag, all in dark type over the grime. Its full rules are in the screen's
 ## DetailSlip, which it asks for while it is hovered or its tag holds focus. Every panel on
-## the counter is one size.
+## the counter is one size, as wide as the widest needs, and sets its name at one size, the
+## least any of their names needs (the seventh render had two sizes in one row at Largest).
 
 ## Hovered or focused: the slip should explain this panel.
 signal described(panel: CounterPanel)
@@ -44,6 +45,8 @@ const LIP: float = 38.0
 const ON_LEDGE: float = 18.0
 ## Clear under the tag for what holds the paper, in pixels.
 const FOOT: int = 30
+## The group every panel on the counter is in, so they share one name size and one width.
+const ROW: StringName = &"counter_panels"
 ## How far down the paper the jaws of an easel's clip come, in pixels.
 const JAWS: float = 13.0
 
@@ -64,10 +67,14 @@ var _which: int = 0
 var _kind: Label = Label.new()
 var _name: Label = Label.new()
 var _sold: Label = Label.new()
+## The size the name would be set at on its own, before the row shares one.
+var _own_size: int = 0
+var _column: VBoxContainer = VBoxContainer.new()
 
 
 func _init() -> void:
 	custom_minimum_size = SIZE
+	add_to_group(ROW)
 	# Every paper on the counter stands as tall as the tallest, with one top.
 	size_flags_vertical = Control.SIZE_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -77,7 +84,7 @@ func _init() -> void:
 	margins.content_margin_top = 22
 	margins.content_margin_bottom = FOOT
 	add_theme_stylebox_override("panel", margins)
-	var column: VBoxContainer = VBoxContainer.new()
+	var column: VBoxContainer = _column
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 2)
 	_kind.theme_type_variation = CommonsTheme.EYEBROW
@@ -180,7 +187,34 @@ func _fit_name(name_text: String) -> void:
 	var font_size: int = NameFit.one_line_size(
 		ScreenKit.DISPLAY_BOLD, name_text, NAME_WIDTH, TextSize.px(NAME_SIZE), least
 	)
+	_own_size = font_size
 	NameFit.apply(_name, name_text, NAME_WIDTH, font_size, TextSize.least(LEAST_NAME))
+	_share_row.call_deferred()
+
+
+## Every panel on the counter sets its name at the least size any of their names needs,
+## and stands as wide as the widest of them needs, its price tag's words and all.
+func _share_row() -> void:
+	if not is_inside_tree():
+		return
+	var row: Array[CounterPanel] = []
+	for node: Node in get_tree().get_nodes_in_group(ROW):
+		var panel: CounterPanel = node as CounterPanel
+		if panel != null and panel.is_visible_in_tree():
+			row.append(panel)
+	var least: int = TextSize.px(NAME_SIZE)
+	for panel: CounterPanel in row:
+		if panel._name.visible and panel._own_size > 0:
+			least = mini(least, panel._own_size)
+	var wide: float = SIZE.x
+	for panel: CounterPanel in row:
+		if panel._name.visible:
+			var floor_size: int = TextSize.least(LEAST_NAME)
+			NameFit.apply(panel._name, panel._name.text, NAME_WIDTH, least, floor_size)
+		var margins: float = panel.get_theme_stylebox("panel").get_minimum_size().x
+		wide = maxf(wide, ceilf(panel._column.get_combined_minimum_size().x + margins))
+	for panel: CounterPanel in row:
+		panel.custom_minimum_size = Vector2(wide, SIZE.y)
 
 
 ## The name the panel's label shows, for tests.
