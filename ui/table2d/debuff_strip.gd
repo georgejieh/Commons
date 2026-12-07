@@ -24,8 +24,13 @@ enum Form { FULL, NAMED, FITTED, COUNTED }
 const FONT_SIZE: int = 20
 ## The group heads' type at Standard.
 const HEAD_SIZE: int = 16
-## Room inside the paper's printed border.
+## Room inside the paper's printed border, at the top and the foot.
 const PADDING: int = 22
+## Room inside the paper at the left and the right: its printed rule stands 2 px nearer
+## the side than the top, and a line's ascent over its capitals sets the words lower at
+## the top and its descent higher at the foot, so the words stand about as far inside the
+## rule at the sides as at the top and the foot (fix 8: 6 px at the left, 11 and 10).
+const SIDE: int = 26
 ## After each name but the last in the named forms: the dot is held to the name before it
 ## by no-break spaces, so a line breaks only after it.
 const SEPARATOR: String = "\u00a0\u00a0·  "
@@ -55,7 +60,10 @@ var _groups: Array[RuleGroup] = [_yours, _boss, _reforms]
 
 
 func _init() -> void:
-	add_theme_stylebox_override("panel", ScreenKit.paper_style(PADDING))
+	var paper: StyleBoxTexture = ScreenKit.paper_style(PADDING)
+	paper.content_margin_left = SIDE
+	paper.content_margin_right = SIDE
+	add_theme_stylebox_override("panel", paper)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.bbcode_enabled = true
 	lines.fit_content = true
