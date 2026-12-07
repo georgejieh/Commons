@@ -81,6 +81,11 @@ extends Resource
 @export var clip_rise: float = 24.0
 ## Inside the cork board's frame, all round.
 @export var board_inset: float = 17.0
+## Where the cork board's frame ends as painted, inside the board's box: left, top, right
+## and bottom, in pixels. The wood is 15 px at the left and top; at the right and the foot
+## a dark groove runs inside the wood and reads as the frame's edge, 19 px in (the atlas's
+## board, rows 236 and 378 of its 399 by 257, less its 2 px of bleed).
+@export var board_frame: Vector4 = Vector4(15.0, 15.0, 19.0, 19.0)
 ## The booklet cover's green face inside the booklet's box: left (right of its rings),
 ## top, right and bottom (over its page curl and its leaves' edges), in pixels. Each lies in
 ## the part's unstretched slice, so it holds at every size.

@@ -11,6 +11,8 @@ extends GdUnitTestSuite
 const SEED: int = 4242
 ## Coupons with one, two and three digits.
 const COUNTS: Array[int] = [4, 22, 333]
+## The Campaigns the walk's fullest store frame holds (tools/playtest_room.gd).
+const WALK_CAMPAIGNS: Array[String] = ["grain_loan", "seizure_notice", "mutual_aid"]
 
 var _app: App
 var _was_size: Vector2i
@@ -103,15 +105,22 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 
 ## At every text size a Campaign's leaflet on the cork stands inside the cork's frame, and
 ## its kind's words keep the same room either side and KIND_CLEAR at least, with the
-## longest names held.
+## longest names held, and with what the walk's fullest frame holds: a private leaflet that
+## says "Not now" was 4 px from the painted frame at Largest.
 func test_a_campaigns_leaflet_keeps_clear_of_the_corks_frame() -> void:
-	var held: Array[String] = TableWorstCase.longest_campaigns(_app)
-	_app.controller.run_loop().state.inventory.consumables.assign(held)
+	for held: Array[String] in [TableWorstCase.longest_campaigns(_app), WALK_CAMPAIGNS]:
+		_app.controller.run_loop().state.inventory.consumables.assign(held)
+		await _leaflets_clear_of_the_frame()
+
+
+func _leaflets_clear_of_the_frame() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			var store: StoreScreen = await _open(level, screen, COUNTS[1])
 			var cork: Rect2 = store.blocks()["board"].get_global_rect()
-			cork = cork.grow(-RoomKit.ROOM.board_inset)
+			# The frame as painted: its groove at the foot reads as its edge (fix 8).
+			var frame: Vector4 = RoomKit.ROOM.board_frame
+			cork = cork.grow_individual(-frame.x, -frame.y, -frame.z, -frame.w)
 			var where: String = "text %d %s" % [level, screen]
 			var leaflets: Array[Node] = store.campaign_stall.tray.find_children(
 				"*", "CampaignLeaflet", true, false
