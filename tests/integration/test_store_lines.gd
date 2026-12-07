@@ -2,10 +2,11 @@ extends GdUnitTestSuite
 ## The store's lines (fix 6 of the table desk), at every text size on both windows: the
 ## coupon booklet's label in the middle of its cover's face with its words centred, at
 ## one, two and three digits; the head row's sign, booklet and rail's first line on one
-## centre line, the sign's middle, in both shops; a Campaign's leaflet on the cork inside
-## its frame, its kind's words evenly clear of its edges; price tags in two sizes with
-## their words in the middle of their face; on the shelf each thing and label evenly clear
-## of its cubbyhole's boards, the labels and tags on one line.
+## centre line, the sign's middle, in both shops; a Campaign's leaflet on the cork
+## inside its frame, its kind's words evenly clear of its edges; the shelf's
+## things one after another, none over the next, with the room staged as the walk does;
+## price tags in two sizes with their words in the middle of their face; on the shelf each
+## thing and label evenly clear of its cubbyhole's boards, the labels and tags on one line.
 
 const SEED: int = 4242
 ## Coupons with one, two and three digits.
@@ -251,3 +252,31 @@ func _printed(button: Button) -> Rect2:
 	}
 	var left: float = room.position.x + (room.size.x - wide) * shares[button.alignment]
 	return Rect2(left, room.position.y, wide, room.size.y)
+
+
+## The shelf's things stand one after another, none reaching over the next, at every text
+## size on both windows, with the store staged as the walk's fullest frame stages it: the
+## walk's "Reroll" lay 6 px over "Black market" at Largest.
+func test_the_shelfs_things_do_not_overlap() -> void:
+	var loop: RunLoop = _app.controller.run_loop()
+	loop.state.inventory.consumables.assign(TableWorstCase.longest_campaigns(_app))
+	loop.state.rationed = true
+	var cut: Array[String] = loop.visit.shop.stock().slice(0, loop.visit.shop.slot_count())
+	loop.visit.shop.stock_with(cut, ["on_combined_brigades", "on_launching_satellites"])
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			var store: StoreScreen = await _open(level, screen, COUNTS[2])
+			var end: float = -INF
+			for child: Node in store.shelf.row.get_children():
+				var thing: Control = child as Control
+				if not thing.visible:
+					continue
+				var box: Rect2 = thing.get_global_rect()
+				var seen: String = (
+					"text %d %s: %s at %s, the last ended at %.1f"
+					% [level, screen, thing.name, box, end]
+				)
+				assert_float(box.position.x).override_failure_message(seen).is_greater_equal(
+					end - 0.5
+				)
+				end = box.end.x
