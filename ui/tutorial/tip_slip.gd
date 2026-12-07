@@ -1,10 +1,11 @@
 class_name TipSlip
 extends Control
-## A one-time tooltip (ADR 0026): a paper slip over a light scrim with one line of text
-## and "Got it", which takes the focus. Dismissing it is what the profile remembers, so
-## each shows once per profile, the first time its subject comes up in a full run. Tips
-## due together show one after another. It stands in the middle of the screen, or of
-## its right half where the screen's own sheet fills the left.
+## A one-time tooltip (ADR 0026): the arrival's torn scrap over a light scrim with one line
+## of text and "Got it" on the desk's brass plate, which takes the focus and glows.
+## Dismissing it is what the profile remembers, so each shows once per profile, the first
+## time its subject comes up in a full run. Tips due together show one after another. It
+## stands in the middle of the screen, or of its right half where the screen's own sheet
+## fills the left.
 
 ## Emitted with the tip's id when the player takes Got it, which the profile remembers.
 signal dismissed(tip_id: String)
@@ -61,15 +62,14 @@ func _ready() -> void:
 		center.anchor_left = 0.5
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	_paper = PanelContainer.new()
-	_paper.add_theme_stylebox_override("panel", ScreenKit.paper_style(22))
+	_paper = TutorialSlip.scrap()
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 16)
 	_paper.add_child(column)
 	_text = ScreenKit.label("", TEXT_SIZE, ScreenKit.INK)
 	_text.custom_minimum_size = Vector2(WIDTH, 0)
 	column.add_child(_text)
-	_got_it = ScreenKit.button(tr("tip.got_it"), CommonsTheme.PRIMARY)
+	_got_it = TutorialSlip.brass_plate(tr("tip.got_it"), TutorialSlip.LABELS)
 	_got_it.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_got_it.pressed.connect(_dismiss)
 	column.add_child(_got_it)
