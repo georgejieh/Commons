@@ -48,6 +48,57 @@ func test_focus_is_a_visible_ring() -> void:
 	assert_int(ring.border_width_left).is_greater(0)
 
 
+## Every ticket the theme makes is as round as the desk plate in every state, on all four
+## corners, and its focus ring is round about the same corner, so no square ring or rule
+## stands behind a round face.
+func test_every_button_has_the_plate_corner() -> void:
+	var theme: Theme = CommonsTheme.build()
+	var radius: float = CommonsTheme.STYLE.plate_radius
+	for kind: String in KINDS:
+		for state: String in STATES + ["hover_pressed"]:
+			var box: StyleBox = theme.get_stylebox(state, kind)
+			var named: String = "%s %s" % [kind, state]
+			if box is StyleBoxFlat:
+				var ring: StyleBoxFlat = box
+				for corner: Corner in (
+					[CORNER_TOP_LEFT, CORNER_TOP_RIGHT, CORNER_BOTTOM_RIGHT, CORNER_BOTTOM_LEFT]
+					as Array[Corner]
+				):
+					(
+						assert_int(ring.get_corner_radius(corner))
+						. override_failure_message(named)
+						. is_equal(int(radius) + CommonsTheme.STYLE.focus_gap)
+					)
+				continue
+			var ticket: StyleBoxTexture = box
+			(
+				assert_float(ticket.texture_margin_left)
+				. override_failure_message(named)
+				. is_greater_equal(radius)
+			)
+			_assert_round_corners(ticket.texture.get_image(), radius, named)
+
+
+## Each corner of the stock fades out beyond a circle of radius and is solid inside it.
+func _assert_round_corners(image: Image, radius: float, named: String) -> void:
+	var far: Vector2i = image.get_size() - Vector2i.ONE
+	for y: int in int(radius):
+		for x: int in int(radius):
+			var off: float = Vector2(x + 0.5, y + 0.5).distance_to(Vector2.ONE * radius)
+			if absf(off - radius) < 1.0:
+				continue
+			var outside: bool = off > radius
+			for at: Vector2i in [
+				Vector2i(x, y), Vector2i(far.x - x, y), Vector2i(x, far.y - y), far - Vector2i(x, y)
+			]:
+				var alpha: float = image.get_pixelv(at).a
+				(
+					assert_bool(alpha < 0.5 if outside else alpha > 0.5)
+					. override_failure_message("%s corner at %s: alpha %.2f" % [named, at, alpha])
+					. is_true()
+				)
+
+
 func test_an_entrance_settles_at_full_size_and_opacity() -> void:
 	var was: bool = bool(Settings.value("reduced_motion"))
 	Settings.set_value("reduced_motion", false)

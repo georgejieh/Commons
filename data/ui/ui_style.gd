@@ -70,6 +70,10 @@ extends Resource
 @export_group("Shape")
 ## Corner radius of buttons and chips, in pixels. Paper panels keep their torn edges.
 @export var radius: int = 3
+## Corner radius of every ticket button and its focus ring, in pixels: the desk's brass
+## plate's corner (its art's 8 px corner, drawn at 0.8), so the old buttons are round where
+## the plates are.
+@export var plate_radius: int = 6
 ## Width of a button's border, in pixels.
 @export var border: int = 2
 ## The focus ring's width, in pixels.
