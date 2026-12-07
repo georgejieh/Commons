@@ -376,6 +376,7 @@ func _as_amount(label: Label) -> void:
 	var style: StyleBoxEmpty = StyleBoxEmpty.new()
 	style.content_margin_right = TableDesk.DESK.ledger_score_inset
 	label.add_theme_stylebox_override("normal", style)
+	LedgerRules.hold_edge(label)
 	_score_width = LedgerRules.score_width(Strings.score(WIDEST_SCORE), TextSize.px(22))
 	label.custom_minimum_size.x = _score_width + style.content_margin_right
 

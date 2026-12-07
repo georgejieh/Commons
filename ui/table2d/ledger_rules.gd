@@ -175,6 +175,24 @@ static func align_score(words: Label, score: Label) -> void:
 		score.update_minimum_size()
 
 
+## Keeps score's ink on the column's right edge whatever figure it ends in: its right margin
+## is ledger_score_inset less how far short of its advance that figure's ink ends, set again
+## whenever it is drawn, so a 5 ends where a 6 does.
+static func hold_edge(score: Label) -> void:
+	score.draw.connect(func() -> void: _ink_edge.call_deferred(score))
+
+
+static func _ink_edge(score: Label) -> void:
+	if not is_instance_valid(score) or score.text.is_empty():
+		return
+	var px: int = score.get_theme_font_size("font_size")
+	var short: float = WordBox.bearings(score.get_theme_font("font"), px, score.text.right(1)).y
+	var margin: float = TableDesk.DESK.ledger_score_inset - short
+	var style: StyleBox = score.get_theme_stylebox("normal")
+	if absf(style.content_margin_right - margin) > 0.1:
+		style.content_margin_right = margin
+
+
 ## How far a node's top stands below root's, in root's coordinates.
 static func _top_in(item: Control, root: Control) -> float:
 	return (root.get_global_transform().affine_inverse() * item.get_global_position()).y

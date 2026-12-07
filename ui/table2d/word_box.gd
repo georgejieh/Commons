@@ -3,6 +3,10 @@ extends RefCounted
 ## Where a label's words are inked, as a box on screen, narrower than the label where its
 ## lines are shorter: what a thing lying over a paper must keep clear of (ADR 0046).
 
+## Each glyph's bearings once read, by font, size and letter: reading them copies a page
+## of the font's cache.
+static var _bearings: Dictionary[String, Vector2] = {}
+
 
 ## The box a label's words take on screen, its lines as wrapped at its width.
 static func of(label: Label) -> Rect2:
@@ -79,6 +83,55 @@ static func cap_drop(font: Font, px: int) -> float:
 		break
 	var ascent: float = font.get_ascent(px)
 	return ascent - cap if cap > 0.0 and cap <= ascent else ascent * 0.3
+
+
+## How far inside its advance the ink of the character letter starts (x), and how far short
+## of its advance it ends (y), in font at px, read from the glyph's own pixels: what lines
+## words up by their ink, not their advance. An edge column counts by how much it covers.
+static func bearings(font: Font, px: int, letter: String) -> Vector2:
+	var key: String = "%d %d %s" % [font.get_instance_id(), px, letter]
+	if not _bearings.has(key):
+		_bearings[key] = _read_bearings(font, px, letter)
+	return _bearings[key]
+
+
+static func _read_bearings(font: Font, px: int, letter: String) -> Vector2:
+	var server: TextServer = TextServerManager.get_primary_interface()
+	# Shaping the letter puts its glyph in the font's cache, so its pixels can be read.
+	var advance: float = font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	for rid: RID in font.get_rids():
+		var glyph: int = server.font_get_glyph_index(rid, px, letter.unicode_at(0), 0)
+		if glyph == 0:
+			continue
+		var at: Vector2i = Vector2i(px, 0)
+		var page: int = server.font_get_glyph_texture_idx(rid, at, glyph)
+		var uv: Rect2i = Rect2i(server.font_get_glyph_uv_rect(rid, at, glyph))
+		if page < 0 or not uv.has_area():
+			return Vector2.ZERO
+		var image: Image = server.font_get_texture_image(rid, at, page)
+		var inked: Vector2 = _inked(image, uv)
+		var scale: float = server.font_get_glyph_size(rid, at, glyph).x / uv.size.x
+		var left: float = server.font_get_glyph_offset(rid, at, glyph).x + inked.x * scale
+		return Vector2(left, advance - left - (inked.y - inked.x) * scale)
+	return Vector2.ZERO
+
+
+## Where the ink in box of image starts (x) and ends (y) across, from box's left: its first
+## and last inked columns, each counted by the most it covers.
+static func _inked(image: Image, box: Rect2i) -> Vector2:
+	var cover: PackedFloat32Array = []
+	cover.resize(box.size.x)
+	for row: int in box.size.y:
+		for column: int in box.size.x:
+			var alpha: float = image.get_pixelv(box.position + Vector2i(column, row)).a
+			cover[column] = maxf(cover[column], alpha)
+	var first: int = 0
+	while first < cover.size() - 1 and cover[first] <= 0.0:
+		first += 1
+	var last: int = cover.size() - 1
+	while last > first and cover[last] <= 0.0:
+		last -= 1
+	return Vector2(first + 1.0 - cover[first], last + cover[last])
 
 
 ## The words of every label shown inside root, as boxes on screen.
