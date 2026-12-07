@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## coupon booklet's label in the middle of its cover's face with its words centred, at
 ## one, two and three digits; the head row's sign, booklet and rail's first line on one
 ## centre line, the sign's middle, in both shops; a Campaign's leaflet on the cork
-## inside its frame, its kind's words evenly clear of its edges; the shelf's
+## LEAF_CLEAR inside its frame, its kind's words evenly clear of its edges; the shelf's
 ## things one after another, none over the next, with the room staged as the walk does;
 ## price tags in two sizes with their words in the middle of their face; on the shelf each
 ## thing and label evenly clear of its cubbyhole's boards, the labels and tags on one line.
@@ -123,7 +123,7 @@ func test_a_campaigns_leaflet_keeps_clear_of_the_corks_frame() -> void:
 					continue
 				var box: Rect2 = leaflet.get_global_rect()
 				(
-					assert_bool(cork.grow(0.5).encloses(box))
+					assert_bool(cork.grow(0.5 - StoreCounter.LEAF_CLEAR).encloses(box))
 					. override_failure_message("%s: %s out of %s" % [where, box, cork])
 					. is_true()
 				)
