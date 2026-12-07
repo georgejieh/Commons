@@ -337,6 +337,7 @@ func _check_held(where: String) -> void:
 	var slip: TutorialSlip = layer.slip()
 	if not slip.is_visible_in_tree():
 		return
+	_check_one_light(where)
 	var rect: Rect2 = slip.get_global_rect()
 	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 	assert_bool(screen.encloses(rect)).override_failure_message(where).is_true()
@@ -348,6 +349,42 @@ func _check_held(where: String) -> void:
 	if next != null and next.is_visible_in_tree():
 		var over: bool = rect.intersects(next.get_global_rect())
 		assert_bool(over).override_failure_message(where + " next target").is_false()
+
+
+## On a follow-up "Got it" has the focus and is the one thing lit: no other thing's glow
+## and no light round an outline, and the hand on another thing lights nothing more
+## (fix 8: Pass and Play kept the step's glow while only "Got it" could be pressed).
+func _check_one_light(where: String) -> void:
+	var layer: TutorialLayer = _app.arrival.layer
+	var go_on: PropButton = layer.slip().go_on
+	var focus: Control = get_viewport().gui_get_focus_owner()
+	assert_object(focus).override_failure_message(where + " focus").is_same(go_on)
+	assert_bool(layer.glow().lit().is_empty()).override_failure_message(where + " light").is_true()
+	assert_array(_lit_glows()).override_failure_message(where + " lit").is_equal([go_on.glow()])
+	var other: RoomGlow = null
+	for found: Node in _app.find_children("*", "RoomGlow", true, false):
+		var thing: Control = (found as RoomGlow).thing
+		if thing == null or thing == go_on or thing == layer.skip_button():
+			continue
+		if thing.is_visible_in_tree():
+			other = found as RoomGlow
+			break
+	if other == null:
+		return
+	other.thing.mouse_entered.emit()
+	var hovered: String = "%s hover on %s" % [where, other.thing.name]
+	assert_array(_lit_glows()).override_failure_message(hovered).is_equal([go_on.glow()])
+	other.thing.mouse_exited.emit()
+
+
+## Every glow lit on a thing in view.
+func _lit_glows() -> Array[RoomGlow]:
+	var lit: Array[RoomGlow] = []
+	for found: Node in _app.find_children("*", "RoomGlow", true, false):
+		var glow: RoomGlow = found as RoomGlow
+		if glow.thing != null and glow.thing.is_visible_in_tree() and glow.lit():
+			lit.append(glow)
+	return lit
 
 
 ## The slip shows Wang's line clear of the lit target and of the hand, on screen, in dark

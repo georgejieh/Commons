@@ -37,6 +37,23 @@ func test_the_light_on_paper_is_darker_than_the_paper() -> void:
 	assert_bool(light.color() == RoomKit.ROOM.glow_paper_color).is_true()
 
 
+## While the arrival holds the player to its "Got it", only the things held to may glow.
+func test_a_hold_lets_only_its_things_glow() -> void:
+	var glow: RoomGlow = auto_free(RoomGlow.new())
+	glow.thing = auto_free(Button.new())
+	var plate: Button = auto_free(Button.new())
+	glow.call_out(true)
+	assert_bool(glow.lit()).is_true()
+	RoomGlow.hold([plate] as Array[Control])
+	assert_bool(glow.lit()).is_false()
+	RoomGlow.hold([plate, glow.thing] as Array[Control])
+	assert_bool(glow.lit()).is_true()
+	RoomGlow.hold([])
+	assert_bool(glow.lit()).is_true()
+	var amber: Color = RoomGlow.on_paper().get_shader_parameter("glow")
+	assert_bool(amber.is_equal_approx(RoomKit.ROOM.glow_paper_color)).is_true()
+
+
 func test_the_glow_is_copies_of_the_shape_within_its_reach() -> void:
 	var glow: RoomGlow = auto_free(RoomGlow.new())
 	glow.thing = auto_free(Button.new())

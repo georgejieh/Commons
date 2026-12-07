@@ -10,15 +10,22 @@ extends Control
 ## A card under the keyboard's or the pad's cursor glows the same way, lit by its own rule.
 ## The arrival calls the player to a thing with the same glow (call_out): it reaches
 ## further and breathes, drawn each frame for that one thing, and stands still under
-## reduced motion.
+## reduced motion. While the arrival holds the player to its "Got it" (hold), only the
+## things it holds to may glow, so no other light shows.
 
 ## The shader that keeps a shape's alpha and gives it the glow's gold.
 const SHADER: Shader = preload("res://shaders/room_glow.gdshader")
 ## How many directions round the thing each ring is drawn in.
 const DIRECTIONS: int = 8
+## The group every glow is in, so a hold redraws them all.
+const GROUP: StringName = &"room_glows"
 
 ## One material for every glow, so all of them batch alike.
 static var _material: ShaderMaterial = null
+## The same for a glow on cream paper, in the paper's amber.
+static var _paper: ShaderMaterial = null
+## While not empty, the only things whose glows may show.
+static var _held: Array[Control] = []
 
 ## Draws the thing's shape on to: shape.call(to: RID, offset: Vector2, strength: Color), the
 ## shape moved by offset in pixels and drawn in strength, whose alpha is how strong.
@@ -45,6 +52,7 @@ static func behind(on: Control, draws: Callable, at: int = 0) -> RoomGlow:
 	made.show_behind_parent = true
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	made.material = RoomGlow.shared()
+	made.add_to_group(GROUP)
 	on.add_child(made)
 	on.move_child(made, at)
 	made.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -66,6 +74,27 @@ static func shared() -> ShaderMaterial:
 	return _material
 
 
+## The material a glow on cream paper draws with: the paper's amber
+## (StoreRoom.glow_paper_color), since the desk's gold is the paper's own colour.
+static func on_paper() -> ShaderMaterial:
+	if _paper == null:
+		_paper = ShaderMaterial.new()
+		_paper.shader = SHADER
+	_paper.set_shader_parameter("glow", RoomKit.ROOM.glow_paper_color)
+	return _paper
+
+
+## Lets only these things' glows show, by their own rules, and redraws every glow; none
+## lets every glow show again.
+static func hold(things: Array[Control]) -> void:
+	if things == _held:
+		return
+	_held = things.duplicate()
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree != null:
+		tree.call_group(GROUP, "queue_redraw")
+
+
 func _ready() -> void:
 	set_process(_called and not UiMotion.reduced())
 
@@ -85,8 +114,10 @@ func is_called() -> bool:
 
 
 ## True while the glow shows: the thing is on and the hand is on it or it has the focus,
-## or the player is called to it.
+## or the player is called to it; never while the arrival holds the player to other things.
 func lit() -> bool:
+	if not _held.is_empty() and not _held.has(thing):
+		return false
 	if _called:
 		return true
 	if lit_by.is_valid():
