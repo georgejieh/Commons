@@ -32,7 +32,8 @@ const PADDING: int = 22
 ## rule at the sides as at the top and the foot (fix 8: 6 px at the left, 11 and 10).
 const SIDE: int = 26
 ## After each name but the last in the named forms: the dot is held to the name before it
-## by no-break spaces, so a line breaks only after it.
+## by no-break spaces, so a line breaks only after it; where it would end a line, the line
+## breaks there in its place (_unhang), so a dot never ends a line nor starts one.
 const SEPARATOR: String = "\u00a0\u00a0·  "
 ## Stands for each space inside a rule's name in the named forms, so a name never breaks.
 const NO_BREAK: String = "\u00a0"
@@ -114,6 +115,8 @@ func refit() -> void:
 			lines.text = _counted()
 			_form = Form.COUNTED
 			_fit_type()
+	if _form in [Form.NAMED, Form.FITTED]:
+		_unhang()
 	# The lines' cached minimum can still be the full form's; thrown out by hand, and the
 	# paper sorted again, so the lines' box never stands taller than the slip.
 	lines.update_minimum_size()
@@ -166,8 +169,10 @@ func _full() -> String:
 
 
 ## The debuffs and the table's rules by name, each group's head beside its names, a
-## lifted debuff struck through, and the line that points to the Rules sheet.
-func _by_name() -> String:
+## lifted debuff struck through, and the line that points to the Rules sheet. Each place
+## between two names whose count is in breaks takes a line break in place of SEPARATOR.
+func _by_name(breaks: Array[int] = []) -> String:
+	var between: int = 0
 	var rows: PackedStringArray = _wild_row()
 	for group: RuleGroup in _groups:
 		if group.rules.is_empty():
@@ -178,11 +183,45 @@ func _by_name() -> String:
 			var rule_name: String = _name(rule.name.replace(" ", NO_BREAK))
 			names += "[s]%s[/s]" % rule_name if rule.lifted else rule_name
 			if index < group.rules.size() - 1:
-				names += SEPARATOR
+				names += "\n" if breaks.has(between) else SEPARATOR
+				between += 1
 		rows.append("%s  %s" % [_head(group.head), names])
 	var one: bool = _named_count() == 1
 	rows.append(Keywords.escape(tr("table.rules_named.one" if one else "table.rules_named")))
 	return "\n".join(rows)
+
+
+## Breaks the named form's lines where a dot would end one, a place at a time from the
+## first, as the label sets them at its width now.
+func _unhang() -> void:
+	var breaks: Array[int] = []
+	for _tried: int in _named_count():
+		_measure()
+		var hanging: int = _hanging(breaks)
+		if hanging < 0:
+			return
+		breaks.append(hanging)
+		lines.text = _by_name(breaks)
+
+
+## The count of the first place between two names whose dot ends a line, or -1 for none;
+## the places in breaks hold no dot.
+func _hanging(breaks: Array[int]) -> int:
+	var parsed: String = lines.get_parsed_text()
+	var place: int = 0
+	var dot: int = parsed.find("·")
+	while dot >= 0:
+		while breaks.has(place):
+			place += 1
+		var next: int = dot + 1
+		while next < parsed.length() and parsed[next] in [" ", NO_BREAK]:
+			next += 1
+		var line: int = lines.get_character_line(dot)
+		if next < parsed.length() and lines.get_character_line(next) != line:
+			return place
+		place += 1
+		dot = parsed.find("·", dot + 1)
+	return -1
 
 
 ## The wild ranks' line and how many rules are in force, with the pointer.

@@ -2,10 +2,10 @@ class_name LedgerRules
 extends RefCounted
 ## The ledger page's rules, inked from the ledger's own lines so they follow the text size
 ## (ADR 0046): a hairline a little under every line's baseline, a margin rule left of the
-## names, a column rule left of the scores, and a heavier rule under the title and under
-## the totals. The painted page carries no rules of its own. Nothing is clean: the ink is
-## faint and uneven, with breaks and a little wander, and wears with the stage like the
-## page; it never out-shouts the words.
+## names, a column rule left of the scores, a heavier rule under the totals and the
+## heaviest under the title. The painted page carries no rules of its own. Nothing is
+## clean: the ink is faint and uneven, with breaks and a little wander, and wears with the
+## stage like the page; it never out-shouts the words.
 
 ## The seed the rules' unevenness is drawn from, so the same page is ruled every time.
 const SEED: int = 6011
@@ -108,9 +108,9 @@ static func ink(
 		last = next
 
 
-## Inks the ledger's page: a hairline under every line, heavier under the title and the
-## totals, the column rule from the title's rule to the totals', and the margin rule down
-## the page.
+## Inks the ledger's page: a hairline under every line, heavier under the totals and
+## heaviest under the title, the column rule from the title's rule to the totals', and the
+## margin rule down the page.
 static func draw(ledger: Ledger) -> void:
 	var desk: DeskTop = TableDesk.DESK
 	var lines: PackedFloat64Array = ledger.rule_ys()
@@ -120,8 +120,11 @@ static func draw(ledger: Ledger) -> void:
 	var left: float = ledger.margin_x()
 	for line: int in lines.size():
 		var y: float = lines[line]
-		var heavy: bool = is_equal_approx(y, heads.x) or is_equal_approx(y, heads.y)
-		var width: float = desk.ledger_rule_width.y if heavy else desk.ledger_rule_width.x
+		var width: float = desk.ledger_rule_width.x
+		if is_equal_approx(y, heads.y):
+			width = desk.ledger_rule_width.y
+		if is_equal_approx(y, heads.x):
+			width = desk.ledger_rule_width.z
 		var from: Vector2 = Vector2(left, y)
 		ink(ledger, from, Vector2(ledger.size.x, y), desk.ledger_rule_ink, width, line)
 	var column: float = ledger.column_x()

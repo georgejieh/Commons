@@ -1,6 +1,7 @@
 extends GdUnitTestSuite
-## The rules-in-force slip named by its rules' names: a line never starts with the dot
-## between two names, and a rule's name never breaks inside, with three two-word names at
+## The rules-in-force slip named by its rules' names: a line never starts nor ends with the
+## dot between two names (fix 9: the first line ended on a hanging dot), and a rule's name
+## never breaks inside, with three two-word names at
 ## every text size on both windows.
 
 ## Three debuffs whose names are two words each.
@@ -73,4 +74,10 @@ func _check(lines: RichTextLabel, where: String) -> void:
 		var seen: String = "%s: a dot starts a line in %s" % [where, shown]
 		var together: bool = lines.get_character_line(dot) == lines.get_character_line(prior)
 		assert_bool(together).override_failure_message(seen).is_true()
+		var next: int = dot + 1
+		while next < shown.length() and shown[next] == " ":
+			next += 1
+		var hangs: String = "%s: a dot ends a line in %s" % [where, shown]
+		var kept: bool = lines.get_character_line(next) == lines.get_character_line(dot)
+		assert_bool(kept).override_failure_message(hangs).is_true()
 		dot = shown.find("·", dot + 1)

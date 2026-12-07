@@ -48,7 +48,7 @@ const BOX: int = 26
 ## How far a disabled ticket fades.
 const DISABLED_ALPHA: float = 0.45
 ## The meta a focus look that is a light, not a ring, carries.
-const LIGHT_META: StringName = &"commons_focus_light"
+const LIGHT_META: StringName = &"focus_light"
 
 static var _stock: ImageTexture = null
 

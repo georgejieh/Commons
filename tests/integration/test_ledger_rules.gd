@@ -3,8 +3,8 @@ extends GdUnitTestSuite
 ## windows, with the widest score the ledger prints in every total: a rule
 ## ledger_rule_drop under every line's baseline, the plays' lines too; every score right
 ## of the column rule and ledger_score_inset inside the page's right margin, standing on
-## its row's rule; no name or head starting left of the margin rule, and every line on
-## the page's room.
+## its row's rule; no name or head starting left of the margin rule, every line on the
+## page's room, and the title's rule the heaviest.
 
 var _app: App
 var _was_size: Vector2i
@@ -123,6 +123,19 @@ func test_no_head_breaks_and_the_pool_keeps_its_full_name_at_standard() -> void:
 				assert_float(wide).override_failure_message(where + " short too soon").is_greater(
 					room - 8.0
 				)
+
+
+## The title's rule is the heaviest on the page, the rule that closes the totals lighter and
+## a hairline lightest (fix 9: the closing rule read heavier than the title's, both 3 px),
+## and the title's rule stands under the title's own line.
+func test_the_titles_rule_is_the_heaviest() -> void:
+	var width: Vector3 = TableDesk.DESK.ledger_rule_width
+	assert_float(width.z).is_greater(width.y)
+	assert_float(width.y).is_greater(width.x)
+	var ledger: Ledger = await _ledger(0, ClipCheck.SIZES[0])
+	var heads: Vector2 = ledger.head_rules()
+	assert_float(heads.x).is_equal_approx(ledger.rule_ys()[0], 0.01)
+	assert_float(heads.y).is_greater(heads.x)
 
 
 func test_every_line_has_its_rule_under_it() -> void:
