@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
 ## The store's lines (fix 6 of the table desk), at every text size on both windows: the
 ## coupon booklet's label in the middle of its cover's face with its words centred, at
-## one, two and three digits; and the head row's sign, booklet and rail's first line on
-## one centre line, the sign's middle, in both shops.
+## one, two and three digits; the head row's sign, booklet and rail's first line on one
+## centre line, the sign's middle, in both shops; and a Campaign's leaflet on the cork
+## inside its frame, its kind's words evenly clear of its edges.
 
 const SEED: int = 4242
 ## Coupons with one, two and three digits.
@@ -92,3 +93,39 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 						)
 						. is_equal_approx(top, 1.0)
 					)
+
+
+## At every text size a Campaign's leaflet on the cork stands inside the cork's frame, and
+## its kind's words keep the same room either side and KIND_CLEAR at least, with the
+## longest names held.
+func test_a_campaigns_leaflet_keeps_clear_of_the_corks_frame() -> void:
+	var held: Array[String] = TableWorstCase.longest_campaigns(_app)
+	_app.controller.run_loop().state.inventory.consumables.assign(held)
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			var store: StoreScreen = await _open(level, screen, COUNTS[1])
+			var cork: Rect2 = store.blocks()["board"].get_global_rect()
+			cork = cork.grow(-RoomKit.ROOM.board_inset)
+			var where: String = "text %d %s" % [level, screen]
+			var leaflets: Array[Node] = store.campaign_stall.tray.find_children(
+				"*", "CampaignLeaflet", true, false
+			)
+			assert_int(leaflets.size()).override_failure_message(where).is_greater(0)
+			for found: Node in leaflets:
+				var leaflet: CampaignLeaflet = found
+				if not leaflet.is_visible_in_tree():
+					continue
+				var box: Rect2 = leaflet.get_global_rect()
+				(
+					assert_bool(cork.grow(0.5).encloses(box))
+					. override_failure_message("%s: %s out of %s" % [where, box, cork])
+					. is_true()
+				)
+				var kind: Rect2 = BookletCheck.printed(leaflet.kind_label())
+				var left: float = kind.position.x - box.position.x
+				var right: float = box.end.x - kind.end.x
+				var named: String = "%s: kind %s in %s" % [where, kind, box]
+				assert_float(minf(left, right)).override_failure_message(named).is_greater_equal(
+					CampaignLeaflet.KIND_CLEAR - 1.0
+				)
+				assert_float(absf(left - right)).override_failure_message(named).is_less_equal(4.0)
