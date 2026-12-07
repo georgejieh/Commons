@@ -4,7 +4,8 @@ extends GdUnitTestSuite
 ## takes a second line; a play's sum and its score share one line of the ledger at a
 ## size that can be read; the claim sheet leaves no half line showing under it; the
 ## Glass Walls pane covers a full hand and its slip never lies on the line over the hand;
-## a board of empty Cadre slots is not shown; and the arrival's Quota is a figure.
+## a board of empty Cadre slots is not shown; the arrival's Quota is a figure; and the claim
+## sheet's Declare stands as far over its inner rule as under the line above it.
 
 const SEED: int = 3
 const TUTORIAL: TutorialScript = preload("res://data/run/tutorial/arrival.tres")
@@ -164,3 +165,29 @@ func test_at_the_largest_text_the_claim_sheet_and_the_line_keep_off_the_hand() -
 	var face: Font = line.get_theme_font("font")
 	var tall: float = face.get_height(line.get_theme_font_size("font_size"))
 	assert_float(line.global_position.y + tall).is_less_equal(hand_top - HandView.LIFT)
+
+
+## Declare stands as far over the claim sheet's inner rule as it stands under the baseline
+## of the line above it, within a pixel, at every text size on both windows.
+func test_declare_has_as_much_room_under_it_as_over_it() -> void:
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			Settings.set_value(TextSize.SETTING, level)
+			get_tree().root.size = screen
+			var table: TableScreen = await _table()
+			var need: NeedPanel = table.need_panel
+			need.visible = true
+			need.ask(9999, "Zhuge", 0.5)
+			for _frame: int in 4:
+				await await_idle_frame()
+			var declare: Rect2 = need.declare_button().get_global_rect()
+			var line: PackedFloat64Array = LedgerRules.of_label(need.note, need)
+			var baseline: float = need.get_global_position().y + line[-1]
+			var rule: float = need.get_global_rect().end.y - NeedPanel.INNER_RULE
+			var over: float = declare.position.y - baseline
+			var under: float = rule - declare.end.y
+			var seen: String = (
+				"size %d %s: %.1f over Declare, %.1f under" % [level, screen, over, under]
+			)
+			assert_float(under).override_failure_message(seen).is_equal_approx(over, 1.0)
+	get_tree().root.size = ClipCheck.SIZES[0]

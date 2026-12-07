@@ -14,6 +14,8 @@ signal declared(need: int)
 const WIDTH: float = 520.0
 ## The Declare button's width, in pixels.
 const DECLARE_WIDTH: float = 240.0
+## How far in from the sheet's edge its printed inner rule stands, in pixels.
+const INNER_RULE: float = 17.0
 
 ## Where the panel's middle sits; it grows and shrinks around this point.
 var center: Vector2 = Vector2.ZERO
@@ -75,7 +77,21 @@ func _ready() -> void:
 	for child: Control in [_pool, _rule, stepper, _preview, note, _declare]:
 		box.add_child(child)
 	add_child(box)
+	box.add_child(_under_declare(box))
 	visible = false
+
+
+## Room under Declare, so it stands as far over the sheet's inner rule as it stands under
+## the baseline of the line above it: the box's gap and that line's descent, less what the
+## sheet's own margin leaves inside its rule.
+func _under_declare(box: VBoxContainer) -> Control:
+	var font: Font = note.get_theme_font("font")
+	var over: float = box.get_theme_constant("separation")
+	over += font.get_descent(note.get_theme_font_size("font_size"))
+	var inside: float = get_theme_stylebox("panel").get_margin(SIDE_BOTTOM) - INNER_RULE
+	var room: Control = Control.new()
+	room.custom_minimum_size.y = maxf(over - inside - box.get_theme_constant("separation"), 0.0)
+	return room
 
 
 ## Starts the choice at the fair need, with the most a declaration may claim and what a
