@@ -5,25 +5,26 @@ extends RefCounted
 ## the arrival when a new deal begins, so a follow-up waits for the villagers' answer it
 ## speaks of. It puts a play step's cards up as chosen with the cursor on the first,
 ## tells the arrival when the rules card closes, and names what the arrival lights and
-## where its slip stands: in the player's eye line, centred between the seats with its
-## foot just over the trick, clear of the cards in play, the hand, the prompt, the
-## ledger and the bar.
+## where its slip stands: in the player's eye line, in the board's top lane between the
+## seats, clear of the seats, the cards in play, the hand, the prompt, the ledger and
+## the bar.
 
 ## The highest the slip's top may stand, level with the seats' tops under the rack
 ## (`DeskTop.seat_top`, ADR 0046).
 const HOME_TOP: float = 146.0
-## The slip's gap over the trick, or over the claim sheet while that is up, in pixels.
+## The gap the slip keeps from a seat, a sheet and the prompt it stands beside, in pixels.
 const HOME_GAP: float = 16.0
 ## The longest a report waits for a play's cards to land, in milliseconds, so a flight
 ## that never ends cannot hold the arrival.
 const LANDING_WAIT_MSEC: int = 3000
 ## No report waits to be sent.
 const NO_REPORT: int = -2
+## How much wider the slip is tried at a time where its lane asks.
+const LANE_STEP: float = 8.0
 
 ## The bar whose Menu's corner the arrival's Skip stands beside; set by the table.
 var hud: TableHud = null
-## Wang's seat, whose scrap is put away while the slip speaks for him over it; set by the
-## table.
+## Wang's seat, which the slip stands under while the claim sheet is up; set by the table.
 var seat: SeatPanel = null
 
 var _app: App
@@ -42,6 +43,9 @@ var _report: int = NO_REPORT
 var _report_by: int = 0
 ## Where the top play's cards stood on the frame before, to see that they have stopped.
 var _pose: Array[Transform2D] = []
+## The slip's width in the top lane, and the type size it was found for.
+var _lane: float = TutorialSlip.WIDTH
+var _lane_for_px: int = 0
 
 
 ## Gives the tutorial guide the app, the action bar, the hand, the need panel, the rules card, the
@@ -141,33 +145,80 @@ func tutorial_rects(key: String) -> Array[Rect2]:
 	return rects
 
 
-## Stands the slip at its home at the table, whatever the step, and returns true; or
-## returns false while the rules card lies over the table, where it has none. Its home is
-## centred on the play area's middle, between the two seats, with its foot just over the
-## trick, or over the claim sheet while that is up, so the eye finds it beside the play.
-## Where the claim sheet leaves no room over it, at the larger text sizes, Wang speaks
-## from his own seat: the slip stands over it, between the sheet and the action column,
-## as narrow as that room, and his scrap under the card is put away, so none of its words
-## shows half under the slip.
+## Stands the slip at its home at the table, whatever the step, and returns true. In the
+## board's top lane its top is the seat cards' top and its middle the board's centre
+## line, so a follow-up's plate grows it down and never moves it. While the claim sheet is
+## up it stands beside the sheet in the board's right margin, under Wang's seat and over
+## the prompt, as wide as that room; while the Rules booklet is open, in the empty foot of
+## its right page. It covers no seat, no sheet's words and no control. Where the booklet's
+## page leaves no room it returns false, and the arrival stands it by the step's target.
 func tutorial_place(slip: TutorialSlip) -> bool:
 	if _cheat_sheet.visible:
-		return false
-	slip.set_width(TutorialSlip.WIDTH)
-	var foot: float = _pile.get_global_rect().position.y
+		return _place_on_page(slip)
 	if _need_panel.visible:
-		var sheet: Rect2 = _need_panel.get_global_rect()
-		foot = sheet.position.y
-		# Over the sheet while it fits there at all, its gap closing up before it moves.
-		if foot - slip.size.y < HOME_TOP:
-			var left: float = sheet.end.x + HOME_GAP
-			slip.set_width(_actions.slip_rect().end.x - left)
-			slip.global_position = Vector2(left, HOME_TOP)
-			if seat != null and not seat.speech_line.text.is_empty():
-				seat.skip_speech()
-				seat.say("")
-			return true
-	var top: float = maxf(HOME_TOP, foot - HOME_GAP - slip.size.y)
-	slip.global_position = Vector2(TableDesk.centre_x() - slip.size.x / 2.0, top)
+		var room: Rect2 = _beside_sheet()
+		slip.set_width(minf(TutorialSlip.WIDTH, room.size.x))
+		slip.set_most_tall(room.size.y)
+		slip.global_position = room.position
+		return true
+	var wide: float = _lane_width(slip)
+	slip.set_width(wide)
+	slip.set_most_tall(TableDesk.pile_rect().position.y - HOME_TOP)
+	slip.global_position = Vector2(TableDesk.centre_x() - wide / 2.0, HOME_TOP)
+	return true
+
+
+## The slip's width in the board's top lane at the text size chosen now: its usual width,
+## or as much wider, up to the room between the seat cards less their gap, as keeps every
+## line the table steps say clear of the trick with "Got it" under it. One width for every
+## step at a size, so the slip never moves its corner between a step and its follow-up.
+func _lane_width(slip: TutorialSlip) -> float:
+	var px: int = TextSize.px(TutorialSlip.TEXT_SIZE)
+	if _lane_for_px == px:
+		return _lane
+	_lane_for_px = px
+	var lines: Array[String] = []
+	for step: TutorialStep in RunTutorial.SCRIPT.steps:
+		if step.screen == ScreenId.TABLE:
+			for key: String in [step.prompt_key, step.then_key]:
+				if not key.is_empty():
+					lines.append(tr(key))
+	var room: float = TableDesk.pile_rect().position.y - HOME_TOP
+	var seats: float = TableDesk.seat_rect(Seats.RIGHT).position.x
+	var most: float = seats - TableDesk.seat_rect(Seats.LEFT).end.x - HOME_GAP * 2.0
+	# A line is over while it stands past the trick and more width would make it shorter.
+	var over: Callable = func(line: String) -> bool:
+		var tall: float = slip.tall_for(line, _lane, true)
+		return tall > room and slip.tall_for(line, most, true) < tall
+	_lane = TutorialSlip.WIDTH
+	while _lane < most and lines.any(over):
+		_lane = minf(_lane + LANE_STEP, most)
+	return _lane
+
+
+## The board's margin right of the claim sheet: from the sheet's edge to the board's right
+## line, from under Wang's seat down to the prompt's slip. The arrival's deals have no
+## rules in force, whose slip would stand under the seat.
+func _beside_sheet() -> Rect2:
+	var sheet: Rect2 = _need_panel.get_global_rect()
+	var top: float = seat.get_global_rect().end.y if seat != null else HOME_TOP
+	var left: float = sheet.end.x + HOME_GAP
+	var foot: float = _actions.slip_rect().position.y - HOME_GAP
+	return Rect2(left, top + HOME_GAP, TableDesk.right_line() - left, foot - top - HOME_GAP)
+
+
+## Stands the slip in the empty foot of the open booklet's right page, its corner on the
+## page's, as wide as the page's words at most; false where the page has no room for it.
+func _place_on_page(slip: TutorialSlip) -> bool:
+	var room: Rect2 = _cheat_sheet.free_foot()
+	if room.size.x <= 0.0:
+		return false
+	slip.set_width(minf(TutorialSlip.WIDTH, room.size.x))
+	slip.set_most_tall(room.size.y)
+	slip.reset_size()
+	if slip.size.y > room.size.y:
+		return false
+	slip.global_position = room.end - slip.size
 	return true
 
 
@@ -203,6 +254,39 @@ func tutorial_avoid() -> Array[Rect2]:
 	if _dressing.notice_rect().has_area():
 		avoid.append(_dressing.notice_rect())
 	return avoid
+
+
+## The things the step lights by their own glows: the cards still to be put up, or the
+## control to press; none for a sheet's button, which the arrival lights by its outline.
+func tutorial_things(key: String) -> Array[Control]:
+	var things: Array[Control] = []
+	if key == "cards":
+		for view: CardView in _hand_view.views():
+			if (
+				view.card_id in _app.arrival.director.cards()
+				and not _hand.is_selected(view.card_id)
+			):
+				things.append(view)
+		if things.is_empty() and _actions.play.is_visible_in_tree():
+			things.append(_actions.play)
+		return things
+	var buttons: Dictionary[String, Button] = {
+		"pass": _actions.pass_turn,
+		"decline": _actions.decline,
+		"call": _actions.call_landlord,
+		"rules": _actions.rules,
+		"rules_close": _cheat_sheet.close_button(),
+	}
+	var button: Button = buttons.get(key, null)
+	if button != null and button.is_visible_in_tree():
+		things.append(button)
+	return things
+
+
+## How dark the table's own sheet lays the desk now, over Menu: the arrival's Skip, its
+## twin, dims as far and cannot be pressed. Clear while no sheet is open.
+func tutorial_dim() -> Color:
+	return CheatSheet.DIM if _cheat_sheet.visible else Color(CheatSheet.DIM, 0.0)
 
 
 ## Where the arrival's Skip stands here: on the rack, one gap left of Menu's keys, its

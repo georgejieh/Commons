@@ -377,11 +377,14 @@ func _check_slip(where: String) -> void:
 			var pile: Control = table.pile
 			var moments: TableMoments = table.moments
 			var kept: Dictionary[String, Rect2] = {
-				"prompt": table.actions.reading.get_global_rect(),
-				"buttons": table.actions.get_global_rect(),
-				"trick": pile.get_global_rect(),
-				"score": moments.sequence.room(),
+				"prompt": table.actions.slip_rect(),
+				"buttons": table.actions.things_rect(),
 			}
+			# The claim sheet lies over the trick's place, and the tally's, once a round is
+			# over: no play is scored while it is up.
+			if not table.need_panel.visible:
+				kept["trick"] = pile.get_global_rect()
+				kept["score"] = moments.sequence.room()
 			for piece: String in kept:
 				var over: bool = rect.intersects(kept[piece])
 				assert_bool(over).override_failure_message("%s %s" % [where, piece]).is_false()

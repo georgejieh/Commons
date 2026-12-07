@@ -1,30 +1,29 @@
 class_name TutorialGlow
 extends Control
-## The arrival's light on what a step asks for (ADR 0026, amended 2026-11-20): a gilt
-## frame (GiltFrame) hugging each button or card, with a vermilion halo that breathes, so
-## the thing itself is lit and nothing is drawn round it by hand. The frame swells once
-## when it moves to a new thing and comes back to rest; under reduced motion it stands
-## still. At later corruption stages the lamp gutters. It takes no input. A thing that
-## stands in a room (a prop on the shelf, the door) is lit by its own glow in its own
-## shape instead (RoomGlow.call_out): the light then keeps the thing's place and its
-## sound, and draws no frame (framed).
+## The arrival's light on what a step asks for where the thing has no glow of its own (ADR
+## 0026, amended by ADR 0046): the soft gold glow the desk's plates wear when they are
+## ready, following the thing's outline at the same reach and softness, breathing as a
+## called glow does, and drawn round the outline, never over the thing. A thing that has
+## its own glow (a control on the desk, a card in the hand, a prop on the shelf, the door)
+## is called to by it instead (RoomGlow.call_out), and then this draws nothing (framed),
+## so one light shows. The light swells once when it moves to a new thing and comes back
+## to rest; under reduced motion it stands still. It grows patchy with the wear, as the
+## plates' glow does, and at later corruption stages it gutters. It takes no input.
 
-## How far the frame stands off the thing.
-const OFF: float = 6.0
-## How far the halo reaches at rest.
-const REACH: float = 14.0
-## How much further the halo reaches at the top of a breath.
-const BREATH_REACH: float = 8.0
-## How long a breath of the halo takes, in seconds.
-const BREATH: float = 1.5
-## Moving to a new thing: seconds the frame takes to close in.
+## How many rings the light is drawn in, out from the outline.
+const RINGS: int = 8
+## How round the light's corners are past its reach, in pixels.
+const CORNER: float = 6.0
+## Moving to a new thing: seconds the light takes to close in.
 const SWELL: float = 0.3
-## How much further out the frame stands when it has just moved to a new thing.
+## How much further out the light stands when it has just moved to a new thing.
 const SWELL_BY: float = 18.0
 ## How deep the lamp gutters per corruption stage.
 const GUTTER_PER_STAGE: float = 0.05
 ## Two sets of things are the same while no corner has moved further than this.
 const SAME: float = 3.0
+## The seed of the light's unevenness, so the same frame is drawn every time.
+const SEED: int = 4409
 
 ## 1 when the light has just moved, falling to 0 as the frame closes in.
 var swell: float = 0.0
@@ -34,11 +33,14 @@ var framed: bool = true
 var _rects: Array[Rect2] = []
 var _time: float = 0.0
 var _closing: Tween = null
+var _ring: StyleBoxFlat = StyleBoxFlat.new()
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	_ring.draw_center = false
+	_ring.anti_aliasing = true
 
 
 func _ready() -> void:
@@ -112,16 +114,40 @@ func _close_in() -> void:
 func _draw() -> void:
 	if not framed:
 		return
+	var room: StoreRoom = RoomKit.ROOM
 	var stage: int = ArtStages.art_stage()
 	var still: bool = UiMotion.reduced()
-	var breath: float = 0.5 if still else 0.5 + 0.5 * sin(_time * TAU / BREATH)
+	var breath: float = 1.0
+	if not still:
+		var swing: float = 0.5 + 0.5 * cos(_time * TAU / room.glow_call_breath)
+		breath = lerpf(room.glow_call_low, 1.0, swing)
 	# A lamp that gutters: the light drops for a moment, more often at later stages.
 	var gutter: float = 0.0
 	if not still and stage > 0:
 		gutter = GUTTER_PER_STAGE * stage * maxf(0.0, sin(_time * 23.0) * sin(_time * 7.3))
-	var shine: float = clampf(1.0 - swell * 0.6 - gutter, 0.0, 1.0)
+	var shine: float = clampf(1.0 - swell * 0.6 - gutter, 0.0, 1.0) * breath
 	for index: int in _rects.size():
-		var off: float = OFF + SWELL_BY * maxf(swell, 0.0)
-		var frame: PackedVector2Array = GiltFrame.path(_rects[index].grow(off))
-		GiltFrame.halo(self, frame, REACH + BREATH_REACH * breath, (0.1 + 0.07 * breath) * shine)
-		GiltFrame.gild(self, frame, shine, index)
+		_outline(_rects[index].grow(SWELL_BY * maxf(swell, 0.0)), shine, SEED + index)
+
+
+## The plates' glow round rect's outline: rings out to the called reach, each as strong
+## as the plates' ring that far out, each a little weaker or stronger as the wear makes
+## the light patchy.
+func _outline(rect: Rect2, shine: float, seeded: int) -> void:
+	var room: StoreRoom = RoomKit.ROOM
+	var reach: float = room.glow_reach * room.glow_call_reach
+	var band: float = ceilf(reach / RINGS)
+	var copies: Array[Vector3] = RoomGlow.copies_for(seeded)
+	var strongest: float = room.glow_rings[0]
+	for ring: int in RINGS:
+		var out: float = reach * (ring + 0.5) / RINGS
+		var at: float = (room.glow_rings.size() - 1) * float(ring) / (RINGS - 1)
+		var low: int = floori(at)
+		var high: int = mini(low + 1, room.glow_rings.size() - 1)
+		var strength: float = lerpf(room.glow_rings[low], room.glow_rings[high], at - low)
+		# The copies' unevenness, one a ring, as the plates' glow is patchy round its thing.
+		strength *= copies[ring % copies.size()].z / maxf(strongest, 0.01)
+		_ring.border_color = Color(room.glow_color, strength * shine)
+		_ring.set_border_width_all(int(band))
+		_ring.set_corner_radius_all(int(out + CORNER))
+		draw_style_box(_ring, rect.grow(out + band / 2.0))

@@ -125,10 +125,12 @@ func tutorial_target(key: String) -> Control:
 	return null
 
 
-## What the arrival's slip keeps clear of here: the cubbyholes and the door's notice, so a
-## slip by the plot's card never stands over the way on or the Deck button.
+## What the arrival's slip keeps clear of here: the cubbyholes, the door's notice and
+## your board with its Campaigns, so a slip by the plot's card never stands over the way
+## on, the Deck button or a heading on the cork.
 func tutorial_avoid() -> Array[Rect2]:
-	return [shelf.row.get_global_rect(), shelf.door.notice_on_screen()]
+	var own: Rect2 = _blocks["board"].get_global_rect()
+	return [shelf.row.get_global_rect(), shelf.door.notice_on_screen(), own]
 
 
 ## Where the arrival's way on stands here: on the counter, between the board and what is

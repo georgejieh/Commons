@@ -60,9 +60,8 @@ var count_row: HBoxContainer = HBoxContainer.new()
 var row: HBoxContainer = HBoxContainer.new()
 var _desk: DeskTop = TableDesk.DESK
 var _scrap: PanelContainer = RoomKit.panel(RoomParts.SCRAP, RoomShadow.Kind.NONE, Vector4.ZERO)
-var _portrait: ColorRect = ColorRect.new()
-var _picture: TextureRect = TextureRect.new()
-var _clip: Control = Control.new()
+var _portrait: ClipPortrait = ClipPortrait.new(PICTURE_BOX)
+var _picture: TextureRect = _portrait.picture
 ## True while the intel waits for an armed Campaign to be used or put down (ADR 0034).
 var _intel_away: bool = false
 var _stack: VBoxContainer = VBoxContainer.new()
@@ -100,7 +99,6 @@ func _init() -> void:
 	_stack.add_child(row)
 	info.add_theme_constant_override("separation", 2)
 	info.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_build_portrait()
 	_build_lines()
 	row.add_child(_portrait)
 	_build_count()
@@ -126,29 +124,6 @@ func _notification(what: int) -> void:
 func _get_minimum_size() -> Vector2:
 	var tall: Vector2 = card.get_combined_minimum_size()
 	return Vector2(tall.x, tall.y + speech_line.room_under())
-
-
-## The portrait on its mount under the card's clip.
-func _build_portrait() -> void:
-	_portrait.custom_minimum_size = PORTRAIT_BOX
-	_portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_portrait.color = ScreenKit.OLD_PAPER
-	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_picture.set_anchors_and_offsets_preset(
-		Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4
-	)
-	_portrait.add_child(_picture)
-	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_clip.draw.connect(_draw_clip)
-	_portrait.add_child(_clip)
-
-
-## The clip holding the portrait to the card, its foot over the portrait's top.
-func _draw_clip() -> void:
-	var foot: Vector2 = Vector2(PORTRAIT_BOX.x / 2.0, _desk.card_clip * 0.6)
-	RailSlip.clip(_clip.get_canvas_item(), foot, _desk.card_clip)
 
 
 ## The name and the role beside the portrait.
@@ -226,7 +201,7 @@ func set_role(is_landlord: bool, teammate: bool) -> void:
 		placard.rotation = 0.0
 	placard.modulate.a = 1.0 if is_landlord else 0.0
 	_lay_placard()
-	_portrait.color = ScreenKit.HINT if is_landlord else ScreenKit.OLD_PAPER
+	_portrait.show_landlord(is_landlord)
 	if is_landlord:
 		_rest_role(tr("table.role.landlord"))
 	elif teammate:
