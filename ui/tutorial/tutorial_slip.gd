@@ -9,9 +9,9 @@ extends Container
 ## is refused. A follow-up line holds with "Got it" under the face until the player takes
 ## it: the desk's brass plate in its ready look, one size for every label at a text size,
 ## always in the same place in the slip, which grows downward to take it and never moves
-## its top. Under reduced motion its border goes red for a moment instead of the pulse,
-## with a cross of two strokes in its top right corner, so the refusal does not rest on
-## colour alone (ADR 0035).
+## its top. Under reduced motion its own paper darkens toward the refusal's red for a
+## moment instead of the pulse, in its torn shape, with a cross of two strokes in its top
+## right corner, so the refusal does not rest on colour alone (ADR 0035).
 
 ## The slip's usual width in pixels.
 const WIDTH: float = 540.0
@@ -27,16 +27,6 @@ const MARGIN: float = 16.0
 const GO_ON_SIZE: int = 18
 ## Every label the plate takes, so it is as wide as the widest of them.
 const LABELS: Array[String] = ["tip.got_it"]
-## The width of the red border under reduced motion.
-const ALARM_WIDTH: float = 5.0
-## Seconds the red border holds under reduced motion.
-const ALARM_SECONDS: float = 0.6
-## The side of the cross's box inside the slip's top right corner.
-const CROSS: float = 22.0
-## How far in from the slip's top right corner the cross sits.
-const CROSS_INSET: float = 12.0
-## The width of the cross's two strokes.
-const CROSS_WIDTH: float = 4.0
 
 ## "Got it" under Wang's face, which holds a follow-up line until the player takes it.
 var go_on: PropButton = PropButton.new("", "", PropButton.Opens.ON_HOVER, false)
@@ -271,7 +261,7 @@ static func _kept_on(at: Vector2, extent: Vector2, screen: Vector2) -> Vector2:
 	return at.clamp(Vector2.ONE * MARGIN, high)
 
 
-## Once per refused action: a pulse, or a red border under reduced motion.
+## Once per refused action: a pulse, or under reduced motion its mark (RefusalMark).
 func refuse() -> void:
 	if not UiMotion.reduced():
 		UiMotion.pulse(self)
@@ -279,7 +269,7 @@ func refuse() -> void:
 	_alarm = true
 	queue_redraw()
 	var tween: Tween = create_tween()
-	tween.tween_interval(ALARM_SECONDS)
+	tween.tween_interval(RefusalMark.SECONDS)
 	tween.tween_callback(_calm)
 
 
@@ -290,12 +280,17 @@ func _calm() -> void:
 
 ## Where the cross is drawn while the slip refuses, in the slip's own pixels.
 func cross_rect() -> Rect2:
-	return Rect2(Vector2(size.x - CROSS_INSET - CROSS, CROSS_INSET), Vector2.ONE * CROSS)
+	return RefusalMark.cross_rect(size)
 
 
-## True while the cross shows: only under reduced motion, for as long as the border.
+## True while the cross shows: only under reduced motion, for as long as the tint.
 func shows_cross() -> bool:
 	return _alarm
+
+
+## What the paper is darkened with now, drawn over it in its own shape; for tests.
+func paper_tint() -> Color:
+	return RefusalMark.tint(_alarm)
 
 
 func _apply_sizes() -> void:
@@ -382,18 +377,4 @@ func _draw() -> void:
 	_paper.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
 	if not _alarm:
 		return
-	var alarm: Color = CommonsTheme.STYLE.vermilion
-	draw_rect(Rect2(Vector2.ZERO, size), alarm, false, ALARM_WIDTH)
-	# Two quick strokes of red pencil, not quite straight and not quite meeting.
-	var box: Rect2 = cross_rect()
-	var ink: Color = BowlGrime.faded(alarm, BowlGrime.wear())
-	var bend: Vector2 = Vector2(1.5, -1.0)
-	draw_polyline(
-		PackedVector2Array([box.position, box.get_center() + bend, box.end]), ink, CROSS_WIDTH, true
-	)
-	var rise: PackedVector2Array = [
-		Vector2(box.end.x + 1.0, box.position.y + 1.0),
-		box.get_center() - bend,
-		Vector2(box.position.x - 1.0, box.end.y),
-	]
-	draw_polyline(rise, ink, CROSS_WIDTH, true)
+	RefusalMark.draw(self, _paper)

@@ -128,17 +128,25 @@ func _slip() -> TutorialSlip:
 	return slip
 
 
+## Under reduced motion a refusal shows the cross and darkens the slip's own paper toward
+## the refusal's red for its moment, in place of a hard square border round the torn paper
+## (fix 9); both go together.
 func test_a_refusal_under_reduced_motion_shows_a_cross_for_its_moment() -> void:
 	Settings.set_value("reduced_motion", true)
 	var slip: TutorialSlip = _slip()
 	await await_idle_frame()
 	assert_bool(slip.shows_cross()).is_false()
+	assert_float(slip.paper_tint().a).is_equal(0.0)
 	slip.refuse()
 	assert_bool(slip.shows_cross()).is_true()
+	var tint: Color = slip.paper_tint()
+	assert_float(tint.a).is_equal_approx(RefusalMark.TINT, 0.001)
+	assert_bool(Color(tint, 1.0).is_equal_approx(CommonsTheme.STYLE.vermilion)).is_true()
 	var inside: Rect2 = Rect2(Vector2.ZERO, slip.size)
 	assert_bool(inside.encloses(slip.cross_rect())).is_true()
 	await TestWait.until(self, func() -> bool: return not slip.shows_cross(), "the cross to go")
 	assert_bool(slip.shows_cross()).is_false()
+	assert_float(slip.paper_tint().a).is_equal(0.0)
 
 
 func test_a_refusal_with_motion_pulses_and_shows_no_cross() -> void:
