@@ -4,8 +4,10 @@ extends Control
 ## lettered LANDLORD in the game's own type, tacked to the card in the role row's band
 ## clear of the fan, its left edge on the name's, while the role line steps aside. Its
 ## shadow lies close under it, inside the card's red rule. It comes down when the seat is
-## open again. Its board is as wide as the word needs at Standard; the word fits down into
-## it, never under Standard. It never takes a click.
+## open again. Its board is as wide as the word needs at the chosen text size, so the
+## word is never smaller than the other card's role line. It never takes a click.
+
+static var _face: FontVariation = null
 
 ## The word on the board.
 var word: Label = Label.new()
@@ -43,6 +45,19 @@ static func band_height() -> float:
 	return roundf(desk.role_room + (desk.role_band - desk.role_room) * TextSize.factor())
 
 
+## How wide the placard's board is at the text size: as wide as its word needs at the
+## chosen size, so it is never smaller than the other card's role line, or placard_width.
+static func board_wide() -> float:
+	var desk: DeskTop = TableDesk.DESK
+	if _face == null:
+		_face = CommonsTheme.tracked()
+	var px: int = TextSize.px(CommonsTheme.STYLE.eyebrow_size)
+	var text: String = TranslationServer.translate("table.landlord").to_upper()
+	var lettering: float = desk.placard_words.size.x / desk.placard_board.size.x
+	var across: float = _face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return maxf(desk.placard_width, ceilf(across / lettering))
+
+
 ## Lays the board in role, the role row's band, on card: its left edge the band's, its top
 ## role_gap under fan's foot as drawn, its foot where its shadow keeps placard_rule_clear
 ## inside the card's red rule, and never out of the band.
@@ -57,15 +72,13 @@ func lay_in(card: Control, role: Control, fan: BackFan) -> void:
 
 
 ## Lays the board with its top left corner at, a point in the card's pixels, tall pixels
-## high: as wide as its word needs at Standard, squashed to that height, its word's
-## capitals fitted into its board's lettering room and centred in it.
+## high: board_wide() wide, squashed to that height, its word's capitals fitted into its
+## board's lettering room and centred in it.
 func lay(at: Vector2, tall: float) -> void:
 	var font: Font = word.get_theme_font("font")
 	var base: int = CommonsTheme.STYLE.eyebrow_size
 	var painted: Rect2 = _desk.placard_board
-	var share: float = _desk.placard_words.size.x / painted.size.x
-	var standard: float = ceilf(_wide(font, TextSize.least(base)) / share)
-	var wide: float = maxf(_desk.placard_width, standard)
+	var wide: float = board_wide()
 	var squash: Vector2 = Vector2(wide, tall) / painted.size
 	var room: Vector2 = _desk.placard_words.size * squash
 	var fits: Callable = func(font_size: int) -> bool:
