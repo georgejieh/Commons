@@ -2,8 +2,9 @@ extends GdUnitTestSuite
 ## The store's lines (fix 6 of the table desk), at every text size on both windows: the
 ## coupon booklet's label in the middle of its cover's face with its words centred, at
 ## one, two and three digits; the head row's sign, booklet and rail's first line on one
-## centre line, the sign's middle, in both shops; and a Campaign's leaflet on the cork
-## inside its frame, its kind's words evenly clear of its edges.
+## centre line, the sign's middle, in both shops; a Campaign's leaflet on the cork inside
+## its frame, its kind's words evenly clear of its edges; and price tags in two sizes with
+## their words in the middle of their face.
 
 const SEED: int = 4242
 ## Coupons with one, two and three digits.
@@ -129,3 +130,75 @@ func test_a_campaigns_leaflet_keeps_clear_of_the_corks_frame() -> void:
 					CampaignLeaflet.KIND_CLEAR - 1.0
 				)
 				assert_float(absf(left - right)).override_failure_message(named).is_less_equal(4.0)
+
+
+## Two sizes of price tag, not four: the large (a stall's card, a Directive) one height and
+## one type size, the small (the counter, the shelf's deck cards) the same; and on each the
+## words stand in the middle of its green face, in both shops at every text size on both
+## windows.
+func test_tags_come_in_two_sizes_with_their_words_on_the_face() -> void:
+	var face: Vector2 = RoomKit.ROOM.tag_face
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
+				var store: StoreScreen = await _open(level, screen, COUNTS[1], screen_id)
+				var where: String = "%s text %d %s" % [screen_id, level, screen]
+				var kinds: Dictionary[bool, Array] = {true: [], false: []}
+				for found: Node in store.find_children("*", "Button", true, false):
+					var tag: Button = found
+					var box: StyleBox = tag.get_theme_stylebox("normal")
+					if not (box is RoomBox and (box as RoomBox).shows(RoomParts.TAG)):
+						continue
+					if not tag.is_visible_in_tree():
+						continue
+					var large: bool = is_equal_approx(
+						box.content_margin_top, RoomKit.ROOM.tag_inset.y
+					)
+					kinds[large].append(tag)
+					var rect: Rect2 = tag.get_global_rect()
+					var middle: float = (
+						rect.position.x
+						+ (face.x * rect.size.y + rect.size.x - face.y * rect.size.y) / 2.0
+					)
+					var words: Rect2 = _printed(tag)
+					(
+						assert_float(words.get_center().x)
+						. override_failure_message(
+							"%s '%s' %s: words %s" % [where, tag.text, rect, words]
+						)
+						. is_equal_approx(middle, 1.5)
+					)
+				for large: bool in kinds:
+					var tags: Array = kinds[large]
+					for tag: Button in tags:
+						var first: Button = tags[0]
+						var named: String = (
+							"%s large %s '%s' against '%s'" % [where, large, tag.text, first.text]
+						)
+						assert_float(tag.size.y).override_failure_message(named).is_equal_approx(
+							first.size.y, 0.5
+						)
+						(
+							assert_int(tag.get_theme_font_size("font_size"))
+							. override_failure_message(named)
+							. is_equal(first.get_theme_font_size("font_size"))
+						)
+
+
+## Where a button's words are printed on the screen, as its alignment sets them in the room
+## its stylebox leaves.
+func _printed(button: Button) -> Rect2:
+	var font: Font = button.get_theme_font("font")
+	var px: int = button.get_theme_font_size("font_size")
+	var wide: float = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var box: StyleBox = button.get_theme_stylebox("normal")
+	var room: Rect2 = button.get_global_rect().grow_individual(
+		-box.content_margin_left, 0.0, -box.content_margin_right, 0.0
+	)
+	var shares: Dictionary[HorizontalAlignment, float] = {
+		HORIZONTAL_ALIGNMENT_LEFT: 0.0,
+		HORIZONTAL_ALIGNMENT_CENTER: 0.5,
+		HORIZONTAL_ALIGNMENT_RIGHT: 1.0,
+	}
+	var left: float = room.position.x + (room.size.x - wide) * shares[button.alignment]
+	return Rect2(left, room.position.y, wide, room.size.y)
