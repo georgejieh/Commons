@@ -62,8 +62,8 @@ func test_the_booklets_label_is_centred_on_its_face() -> void:
 
 ## The sign hangs by its chains from the top and is the tallest, so the booklet's cover and
 ## the rail's first line (the Reforms plate; in the black market its notes' first slip)
-## come to its middle, unless what hangs under them would end below the sign's foot: then
-## it ends there.
+## come to its middle, unless what hangs under them would end below the sign's foot: the
+## booklet's figures, or a rail of two lines, whether or not it holds two.
 func test_the_head_row_is_on_one_centre_line() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -74,19 +74,22 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 				var booklet: CouponBooklet = blocks["coupons"]
 				var rail: ReformStrip = store.reform_stall.strip
 				var first: Control = rail.plate()
-				var whole: Control = rail
 				if store.market:
-					whole = rail.get_parent()
-					first = whole.get_child(0).get_child(0)
+					first = rail.get_parent().get_child(0).get_child(0)
 				var where: String = "%s text %d %s" % [screen_id, level, screen]
-				var pieces: Dictionary[Control, Control] = {booklet.cover(): booklet, first: whole}
+				var line: float = maxf(
+					first.size.y, ReformStrip.TAG_HEIGHT + RoomKit.ROOM.slip_drop
+				)
+				var lines: float = line * 2.0 + ReformStrip.GAP.y
+				var pieces: Dictionary[Control, float] = {
+					booklet.cover(): booklet.size.y, first: lines
+				}
 				for piece: Control in pieces:
 					var box: Rect2 = piece.get_global_rect()
-					var hung: Rect2 = pieces[piece].get_global_rect()
 					var top: float = clampf(
 						sign_box.get_center().y - box.size.y / 2.0,
 						sign_box.position.y,
-						maxf(sign_box.end.y - hung.size.y, sign_box.position.y)
+						maxf(sign_box.end.y - pieces[piece], sign_box.position.y)
 					)
 					(
 						assert_float(box.position.y)
