@@ -96,16 +96,11 @@ static func coupon_text(value: float) -> String:
 
 
 ## The rail's own place on the wall, at the right of the booklet: its first line is at one
-## height whatever hangs from it, and what does not fit hangs from a line below. The state
-## store's is as low as the text size leaves room for two. The black market's notes hang
-## on a rail of their own over it, so its head starts the line its slips hang on.
-static func rail_place(rail: ReformStrip, notes: Control = null) -> Control:
-	var drop: Vector2 = RoomKit.ROOM.rail_drop
-	var sizes: Array[float] = TextSize.PARAMS.text_scales
-	var grown: float = inverse_lerp(sizes[0], sizes[-1], TextSize.factor())
+## height whatever hangs from it, and what does not fit hangs from a line below. The black
+## market's notes hang on a rail of their own over it, so its head starts the line its
+## slips hang on. hang_on_sign sets how far down the first line hangs.
+static func rail_place(rail: ReformStrip, notes: Control = null) -> MarginContainer:
 	var place: MarginContainer = MarginContainer.new()
-	var top: float = 0.0 if notes != null else lerpf(drop.x, drop.y, grown)
-	place.add_theme_constant_override("margin_top", roundi(top))
 	place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	place.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	if notes == null:
@@ -117,6 +112,33 @@ static func rail_place(rail: ReformStrip, notes: Control = null) -> Control:
 	column.add_child(rail)
 	place.add_child(column)
 	return place
+
+
+## The head row: the sign, the booklet and the rail's place on one centre line, the sign's
+## middle. The sign hangs by its chains from the top and is the tallest of the three, so
+## the booklet's cover and the rail's first line (first, the piece at the top of rail's
+## place) come to it, unless what hangs under them would then end below the sign's foot,
+## as a rail of two lines would: then it ends there.
+static func head_row(
+	board: Control, booklet: CouponBooklet, rail: MarginContainer, first: Control
+) -> Control:
+	var hung: MarginContainer = MarginContainer.new()
+	hung.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	hung.add_child(booklet)
+	var places: Array[MarginContainer] = [hung, rail]
+	var hang: Callable = func() -> void:
+		var middle: float = board.size.y / 2.0
+		var tops: Array[float] = [
+			middle - booklet.cover().size.y / 2.0, middle - first.size.y / 2.0
+		]
+		for index: int in places.size():
+			# Never lower than the sign's foot, as a rail of two lines would hang.
+			var hangs: float = (places[index].get_child(0) as Control).size.y
+			var top: float = clampf(tops[index], 0.0, maxf(board.size.y - hangs, 0.0))
+			places[index].add_theme_constant_override("margin_top", roundi(top))
+	for piece: Control in [board, booklet.cover(), first, booklet, rail.get_child(0)]:
+		piece.resized.connect(hang)
+	return ScreenKit.row([board, hung, rail], roundi(RoomKit.ROOM.header_split))
 
 
 ## The black market's slips on a rail of their own: its warning, and its Resentment,

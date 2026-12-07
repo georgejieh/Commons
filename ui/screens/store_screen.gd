@@ -216,9 +216,8 @@ func _header_row() -> Control:
 	var rail: ReformStrip = reform_stall.strip
 	var notes: Control = StoreNotes.market_rail(_app.controller, resentment) if market else null
 	_blocks.merge({"heading": heading, "coupons": _booklet, "notes": rail})
-	return ScreenKit.row(
-		[heading, _booklet, StoreNotes.rail_place(rail, notes)], roundi(RoomKit.ROOM.header_split)
-	)
+	var first: Control = notes.get_child(0) if market else rail.plate()
+	return StoreNotes.head_row(heading, _booklet, StoreNotes.rail_place(rail, notes), first)
 
 
 func _main_row() -> Control:

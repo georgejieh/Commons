@@ -40,9 +40,6 @@ extends Resource
 ## The shelf's cubbyholes: the height they take before the gaps do, and the tallest they
 ## grow to with room to spare.
 @export var shelf_height: Vector2 = Vector2(95.0, 120.0)
-## How far under the sign's top the state store's first rail hangs, at Standard and at
-## Largest: lower while there is room, so the mural's sun is seen over it.
-@export var rail_drop: Vector2 = Vector2(64.0, 28.0)
 ## Inside a cubbyhole, left, top, right and bottom: clear of its boards.
 @export var cubby_inset: Vector4 = Vector4(9.0, 14.0, 9.0, 12.0)
 ## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom: 8 px
@@ -81,8 +78,12 @@ extends Resource
 @export var clip_rise: float = 24.0
 ## Inside the cork board's frame, all round.
 @export var board_inset: float = 17.0
-## Inside the booklet's cover, left (past its rings), top, right and bottom.
-@export var booklet_inset: Vector4 = Vector4(34.0, 22.0, 16.0, 16.0)
+## The booklet cover's green face inside the booklet's box: left (right of its rings),
+## top, right and bottom (over its page curl and its leaves' edges), in pixels. Each lies in
+## the part's unstretched slice, so it holds at every size.
+@export var booklet_face: Vector4 = Vector4(32.0, 6.0, 11.0, 16.0)
+## The room between the booklet's face and the label on it, the same on every side.
+@export var booklet_margin: float = 10.0
 ## How far the slip of true figures is tucked up over the booklet's foot, so that at
 ## Largest it ends over the frames on the shelf.
 @export var books_tuck: float = 20.0

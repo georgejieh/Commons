@@ -6,6 +6,7 @@ extends GdUnitTestSuite
 ## line, its right edge on the controls' labels' right edge, its keys beside it to its left
 ## and nothing of it on the rack's lip; and when the rack runs out of room, with the
 ## longest place, three-digit coupons and Skip's room kept, the Quota's bar gives way first.
+## The booklet's label is centred on its cover's face, as the store's is.
 
 ## Coupons enough for three digits on the booklet.
 const MANY_COUPONS: int = 999
@@ -192,3 +193,18 @@ func test_the_quota_bar_gives_way_first_when_the_rack_is_full() -> void:
 		assert_float(hud.quota.custom_minimum_size.x).override_failure_message(where).is_greater(
 			given
 		)
+
+
+## The rack's booklet keeps the store's rule: its label in the middle of the cover's face
+## with one margin all round and its count centred in it, at one, two and three digits.
+func test_the_booklets_label_is_centred_on_its_face() -> void:
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			for coupons: int in [4, 22, MANY_COUPONS]:
+				_app.controller.run_loop().state.coupons = coupons
+				var table: TableScreen = await _table(level, screen)
+				var booklet: CouponBooklet = (
+					table.hud.rack().find_children("*", "CouponBooklet", false, false)[0]
+				)
+				var where: String = "text %d %s %d coupons" % [level, screen, coupons]
+				BookletCheck.check(self, booklet, where)

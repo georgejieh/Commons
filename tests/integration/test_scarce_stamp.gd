@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
 ## A Cadre that seldom reaches a counter is stamped Scarce, so a rare one cannot
 ## be taken for a routine one: the stamp is on the rare card and no other, it is pressed
-## a beat after the cards arrive, and with motion off it is simply there. The tooltip
-## says what the word means.
+## a beat after the cards arrive, and with motion off it is simply there. Its ink stays
+## inside the picture, clear of the gilt frame. The tooltip says what the word means.
 
 const SEED: int = 4242
 const POOL: CadrePool = preload("res://data/run/cadre_pool.tres")
@@ -118,3 +118,29 @@ func test_with_motion_off_the_stamp_is_simply_there() -> void:
 	assert_int(marked.size()).is_equal(1)
 	assert_float(marked[0].modulate.a).is_equal(1.0)
 	assert_vector(marked[0].scale).is_equal(Vector2.ONE)
+
+
+## The stamp's ink stays inside the picture, CLEAR inside its top and right edges and so
+## clear of the gilt frame round it, at every text size on both windows.
+func test_the_stamp_stays_inside_the_picture() -> void:
+	Settings.set_value("reduced_motion", true)
+	var was: Vector2i = get_tree().root.size
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen
+			var store: StoreScreen = await _store()
+			var stamp: ScarceStamp = _stamps(store.blocks()["counter"].get_child(0))[0]
+			var picture: Control = stamp.get_parent()
+			var laid: Callable = func() -> bool: return picture.size.x > 0.0
+			await TestWait.until(self, laid, "the picture laid out")
+			var inside: Rect2 = picture.get_global_rect().grow(-ScarceStamp.CLEAR)
+			var ink: Rect2 = stamp.ink_rect()
+			ink.position += stamp.global_position
+			(
+				assert_bool(inside.grow(0.5).encloses(ink))
+				. override_failure_message("text %d %s: %s in %s" % [level, screen, ink, inside])
+				. is_true()
+			)
+	Settings.set_value(TextSize.SETTING, 0)
+	get_tree().root.size = was
