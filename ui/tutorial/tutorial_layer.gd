@@ -293,7 +293,7 @@ func _targets(guide: Object, key: String) -> Array[Rect2]:
 	elif guide.has_method("tutorial_rects"):
 		found.assign(guide.call("tutorial_rects", key))
 	elif _thing(guide, key) != null:
-		found.append(_thing(guide, key).get_global_rect())
+		found.append(UiMotion.lifted(_thing(guide, key)))
 	return found
 
 

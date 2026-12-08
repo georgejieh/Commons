@@ -28,6 +28,8 @@ const PULSE_META: StringName = &"ui_motion_pulse"
 ## Marks a control that lifts on hover. Its scale is its hover's, so an entrance only
 ## fades it.
 const LIFTS: StringName = &"ui_motion_lifts"
+## Where a control that lifts keeps the scale it lifts to.
+const LIFT_SCALE: StringName = &"ui_motion_lift_scale"
 ## Marks a control whose pivot follows its size.
 const CENTRED: StringName = &"ui_motion_centred"
 ## Where a rolling label keeps the width it had before the first roll reserved room.
@@ -65,6 +67,7 @@ static func hold(node: Node, key: StringName, tween: Tween) -> Tween:
 ## Lifts a control on hover or focus and sinks it while pressed.
 static func hoverable(control: Control) -> void:
 	control.set_meta(LIFTS, true)
+	control.set_meta(LIFT_SCALE, PRESETS.hover_scale)
 	_center_pivot(control)
 	control.mouse_entered.connect(_scale_to.bind(control, PRESETS.hover_scale))
 	control.mouse_entered.connect(Audio.fill.bind(AudioEvents.MOTION_HOVER))
@@ -75,6 +78,20 @@ static func hoverable(control: Control) -> void:
 	if button != null:
 		button.button_down.connect(_scale_to.bind(control, PRESETS.press_scale))
 		button.button_up.connect(_scale_to.bind(control, PRESETS.hover_scale))
+
+
+## The box control fills on screen lifted by the hand or the focus, about its pivot, so
+## what stands beside it keeps clear of it lifted; its box as it stands where it does not
+## lift, or motion is off.
+static func lifted(control: Control) -> Rect2:
+	var holder: Control = control.get_parent_control()
+	if reduced() or holder == null or not control.has_meta(LIFT_SCALE):
+		return control.get_global_rect()
+	var rest: Rect2 = holder.get_global_transform() * Rect2(control.position, control.size)
+	var pivot: Vector2 = control.pivot_offset + control.size * control.pivot_offset_ratio
+	pivot = rest.position + pivot * rest.size / control.size
+	var grown: float = control.get_meta(LIFT_SCALE)
+	return Rect2(pivot + (rest.position - pivot) * grown, rest.size * grown)
 
 
 ## Fades and settles controls in one after another, slowly enough to be read and with

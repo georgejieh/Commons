@@ -4,7 +4,9 @@ extends GdUnitTestSuite
 ## notice, stall, board and door, as of what the step lights, and on the screen; and on
 ## any page but the table, which has homes of its own, a step and its follow-up share a top
 ## left corner, and so do a follow-up and the step after it (fix 10: the Quota's report
-## moved it 5 px between them).
+## moved it 5 px between them). It plays with motion on, as a player does, so a card the
+## step calls tips toward the hand (fix 11: the store's step moved 23 px off its follow-up's
+## corner as the card tipped).
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion", TextSize.SETTING]
 ## The pages the shops' lines are said on.
@@ -20,6 +22,8 @@ var _saved: Dictionary[String, Variant] = {}
 ## Where the slip stood at each line said off the table, and on which page.
 var _corners: Dictionary[String, Vector2] = {}
 var _pages: Dictionary[String, String] = {}
+## The lines seen on each page, as "page key".
+var _seen: Dictionary[String, bool] = {}
 var _problems: PackedStringArray = []
 
 
@@ -28,7 +32,7 @@ func before_test() -> void:
 	for key: String in SETTINGS:
 		_saved[key] = Settings.value(key)
 	Settings.set_value("content_note_seen", true)
-	Settings.set_value("reduced_motion", true)
+	Settings.set_value("reduced_motion", false)
 	Saves.use_run_path(_save_path)
 	Saves.run_service().delete()
 	Saves.profile_service().delete()
@@ -67,14 +71,18 @@ func _walk(where: String) -> void:
 	_app.arrival.start()
 	_corners.clear()
 	_pages.clear()
+	_seen.clear()
 	var deadline: int = Time.get_ticks_msec() + WAIT_MSEC * 4
 	while _app.arrival.is_running() and Time.get_ticks_msec() < deadline:
 		var director: TutorialDirector = _app.arrival.director
 		var key: String = director.line_key()
 		var page: String = _app.switcher.current_id()
-		if not key.is_empty() and page != ScreenId.TABLE and not _corners.has(key):
+		if not key.is_empty() and not _seen.has("%s %s" % [page, key]):
+			_seen["%s %s" % [page, key]] = true
 			await await_idle_frame()
 			await await_idle_frame()
+			if page != ScreenId.TABLE:
+				await _settled()
 			_check("%s %s" % [where, key], key)
 		if director.phase() == TutorialDirector.Phase.PROMPT:
 			await _answer(director.step())
@@ -103,9 +111,20 @@ func _answer(step: TutorialStep) -> void:
 				)
 				await TestInput.tap_key(self, KEY_ESCAPE)
 				return
-			# The layer puts the focus on what the step lights a frame after it shows.
+			# The layer puts the focus on what the step lights once it shows, or on the way to
+			# the step's page; with motion on, a page may still be coming in.
 			await await_idle_frame()
 			await await_idle_frame()
+			if page == step.screen:
+				await TestWait.until(
+					self, _focus_on.bind(step.button), "the focus on %s" % step.button
+				)
+			# A shop takes no press while a purchase is still being acted out.
+			var store: StoreScreen = _app.switcher.current() as StoreScreen
+			if store != null:
+				await TestWait.until(
+					self, func() -> bool: return not store.is_issuing(), "the sale"
+				)
 			await TestInput.tap_key(self, KEY_ENTER)
 		_:
 			await TestInput.tap_key(self, KEY_ENTER)
@@ -119,8 +138,29 @@ func _answer(step: TutorialStep) -> void:
 				or director.phase() != TutorialDirector.Phase.PROMPT
 				or _app.switcher.current_id() != page
 			),
-		"the step taken"
+		"step %d taken" % asked
 	)
+
+
+## Waits until the slip and what the step lights have come to rest: a called card tips
+## toward the hand as the step gives it the focus.
+func _settled() -> void:
+	var layer: TutorialLayer = _app.arrival.layer
+	var read: Callable = func() -> Array[Rect2]:
+		return [layer.slip().get_global_rect(), layer.glow().lit_area()]
+	await TestWait.still(self, read, "the slip and its light at rest")
+
+
+## True while the focus is on the control the step names, or in it.
+func _focus_on(key: String) -> bool:
+	var guide: Object = _app.switcher.current()
+	var target: Control = _app.arrival.layer.begin_button() if key == "begin" else null
+	if target == null and guide != null and guide.has_method("tutorial_target"):
+		target = guide.call("tutorial_target", key)
+	var owner_now: Control = get_viewport().gui_get_focus_owner()
+	if target == null or owner_now == null:
+		return false
+	return owner_now == target or target.is_ancestor_of(owner_now)
 
 
 ## Where the slip stands off the table; in a shop, on screen, clear of what the step
@@ -128,7 +168,7 @@ func _answer(step: TutorialStep) -> void:
 func _check(where: String, key: String) -> void:
 	var store: StoreScreen = _app.switcher.current() as StoreScreen
 	var slip: TutorialSlip = _app.arrival.layer.slip()
-	if not slip.is_visible_in_tree():
+	if not slip.is_visible_in_tree() or _app.switcher.current_id() == ScreenId.TABLE:
 		return
 	var rect: Rect2 = slip.get_global_rect()
 	_corners[key] = rect.position
