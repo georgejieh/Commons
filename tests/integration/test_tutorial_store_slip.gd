@@ -10,7 +10,8 @@ extends GdUnitTestSuite
 ## lies wholly inside the sheet's inner rule or wholly off the sheet (fix 11: the Quota's
 ## report held the corner it was first placed at, over the sheet's frame). On every page no
 ## line of more than two words, step or follow-up, ends on a laid line of one word (fix 12:
-## "more." stood alone under the tutor's tenth step).
+## "more." stood alone under the tutor's tenth step), nor any laid line on a word of one or
+## two letters (fix 14: lines ended on "so", "I" and "me").
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion", TextSize.SETTING]
 ## The pages the shops' lines are said on.
@@ -223,6 +224,12 @@ func _check_last_line(where: String, slip: TutorialSlip) -> void:
 	var last: String = label.text.substr(span.x, span.y - span.x)
 	if lines > 1 and last.replace(WordBox.NO_BREAK, " ").split(" ", false).size() < 2:
 		_problems.append("%s: its last line is one word, %s" % [where, last])
+	for index: int in lines - 1:
+		span = laid.get_line_range(index)
+		var said: String = label.text.substr(span.x, span.y - span.x)
+		var words: PackedStringArray = said.replace(WordBox.NO_BREAK, " ").split(" ", false)
+		if not words.is_empty() and WordBox.is_short(words[words.size() - 1]):
+			_problems.append("%s: line %d ends on a short word, %s" % [where, index, said])
 
 
 ## The slip at rect lies wholly inside each open sheet's inner rule or wholly off it.
