@@ -42,6 +42,47 @@ func painted_rect(rect: Rect2) -> Rect2:
 	return ArtSilhouette.in_slices(_art, _whole(rect, scale), scale)
 
 
+## How far in from side of the part drawn for a control's box its paint starts, on average
+## along that side from from to to in the control's pixels: a torn edge as it falls beside
+## what stands there.
+func paint_in(rect: Rect2, side: Side, from: float, to: float) -> float:
+	var scale: float = _scale(rect)
+	var box: Rect2 = _whole(rect, scale)
+	var depths: PackedFloat32Array = ArtSilhouette.edge(_art, side)
+	if depths.is_empty():
+		return 0.0
+	var across: bool = side == SIDE_TOP or side == SIDE_BOTTOM
+	var total: float = 0.0
+	var count: int = 0
+	var at: float = from + 0.5
+	while at < to:
+		var line: int = clampi(floori(_source(box, scale, across, at)), 0, depths.size() - 1)
+		total += depths[line]
+		count += 1
+		at += 1.0
+	return total / maxi(count, 1) * scale - _part.bleed[side] * scale
+
+
+## Where a place along the part drawn over box, at in the control's pixels, falls in the
+## sprite's own pixels: across it, or down it.
+func _source(box: Rect2, scale: float, across: bool, at: float) -> float:
+	var axis: int = 0 if across else 1
+	var low: float = _part.slice[axis]
+	var high: float = _part.slice[axis + 2]
+	var full: float = _art.get_size()[axis]
+	var length: float = box.size[axis]
+	var drawn: float = scale * minf(1.0, length / maxf((low + high) * scale, 1.0))
+	var into: float = at - box.position[axis]
+	if into < low * drawn:
+		return into / drawn
+	if into >= length - high * drawn:
+		return full - (length - into) / drawn
+	var middle: float = full - low - high
+	if _part.tiled:
+		return low + fposmod(into - low * drawn, middle * scale) / scale
+	return low + (into - low * drawn) / maxf(length - (low + high) * drawn, 1.0) * middle
+
+
 func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return

@@ -127,6 +127,7 @@ func _check(table: TableScreen, where: String) -> void:
 	_check_light(table, where)
 	if slip.go_on.visible:
 		_check_plate(slip, where)
+	_check_padding(slip, where)
 	var rules: CheatSheet = table.cheat_sheet
 	if rules.visible:
 		return
@@ -180,6 +181,31 @@ func _check_plate(slip: TutorialSlip, where: String) -> void:
 	assert_float(moved).override_failure_message("%s plate %s" % [where, plate]).is_less_equal(
 		ClipCheck.SLACK
 	)
+
+
+## The slip's paper stands one padding round its face at the left and the top and under
+## its lowest thing, measured from its torn paint where it falls beside them, within a
+## pixel (fix 10: 18 at the left, 20 over the face and 16 under the plate).
+func _check_padding(slip: TutorialSlip, where: String) -> void:
+	var paper: RoomBox = RoomBox.new(RoomParts.SCRAP, RoomShadow.Kind.NONE)
+	var whole: Rect2 = Rect2(Vector2.ZERO, slip.size)
+	var face: Rect2 = slip.face_rect()
+	var lowest: Rect2 = face
+	for thing: Rect2 in [slip.words_rect(), slip.plate_rect() if slip.go_on.visible else face]:
+		if thing.end.y > lowest.end.y:
+			lowest = thing
+	var left: float = (
+		face.position.x - paper.paint_in(whole, SIDE_LEFT, face.position.y, face.end.y)
+	)
+	var top: float = face.position.y - paper.paint_in(whole, SIDE_TOP, face.position.x, face.end.x)
+	var foot: float = (
+		whole.end.y
+		- lowest.end.y
+		- paper.paint_in(whole, SIDE_BOTTOM, lowest.position.x, lowest.end.x)
+	)
+	var seen: String = "%s: padding left %.1f, top %.1f, foot %.1f" % [where, left, top, foot]
+	var spread: float = maxf(maxf(left, top), foot) - minf(minf(left, top), foot)
+	assert_float(spread).override_failure_message(seen).is_less_equal(ClipCheck.SLACK)
 
 
 ## One light at a time, on what the step names: the things' own glows called, or the
