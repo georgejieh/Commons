@@ -275,6 +275,12 @@ static func right_line() -> float:
 	return DESK.glass.end.x - DESK.margin
 
 
+## The board's foot line: the prompt's slip's paint ends on it, prompt_foot clear of the
+## glass's lit lower bevel.
+static func foot_line() -> float:
+	return DESK.glass.end.y - DESK.bevel_width * 1.5 - DESK.prompt_foot
+
+
 ## How wide each place among the controls stands in a box of box's width: half the room
 ## right of where the things start, less half their gap.
 static func control_cell(box: Rect2) -> float:

@@ -318,13 +318,15 @@ func test_the_tile_turns_through_its_edge_and_ends_full_size() -> void:
 	assert_object(tile.thing_rect()).is_equal(rest)
 
 
-## Unfolded, the spectacles stand about 22 px over where they rest, at their middle.
-func test_the_spectacles_lift_toward_the_hand() -> void:
+## Unfolded, the spectacles spread across and stand centred over their label, rising no
+## higher than their open picture (fix 11: they lifted 22 px onto Pass's plate).
+func test_the_spectacles_unfold_centred_over_their_label() -> void:
 	var table: TableScreen = await _table()
 	var glasses: PropButton = table.actions.hint
 	var rest: Rect2 = glasses.thing_rect()
 	glasses.mover.at(ThingMotion.Kind.SPECTACLES, 1.0)
 	var held: Rect2 = glasses.thing_rect()
 	glasses.mover.at(ThingMotion.Kind.SPECTACLES, 0.0)
-	var lift: float = rest.get_center().y - held.get_center().y
-	assert_float(lift).is_between(20.0, 24.0)
+	assert_float(held.get_center().x).is_equal_approx(rest.get_center().x, 0.5)
+	assert_float(held.end.y).is_equal_approx(rest.end.y, 0.5)
+	assert_float(held.size.x).is_greater(rest.size.x)

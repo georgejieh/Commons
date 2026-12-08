@@ -313,13 +313,16 @@ extends Resource
 ## of its paint (its art's clear margin is measured, ArtSilhouette), top and foot from its
 ## box.
 @export var prompt_edge: Vector4 = Vector4(2.0, 1.0, 2.0, 3.0)
+## How far the slip's paint stands clear of the glass's lit lower bevel, in pixels.
+@export var prompt_foot: float = 8.0
 ## From the slip's paper to its words: at each side (x), and to the first line's capitals
 ## and from the last line's baseline (y).
 @export var prompt_gap: Vector2 = Vector2(14.0, 12.0)
 ## Where the things start across, from the place's left edge.
 @export var things_from: float = 320.0
-## Between the things, across (x) and down (y).
-@export var thing_gap: Vector2 = Vector2(8.0, 6.0)
+## Between the things, across (x) and down (y): down, so a thing's open picture keeps 8 px
+## from the plate above it.
+@export var thing_gap: Vector2 = Vector2(8.0, 8.0)
 ## The gap between a thing's foot and its label, in pixels.
 @export var thing_foot: float = 6.0
 ## How tall a thing lies over its label.

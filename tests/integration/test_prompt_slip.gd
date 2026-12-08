@@ -1,11 +1,13 @@
 extends GdUnitTestSuite
 ## The prompt's slip at the bottom right (ADR 0046) on every prompt it can say, at every
 ## text size on both windows: as wide as its words need up to its lane (TIGHT narrower,
-## they break again), so its words stand as far from its paper's painted left edge as from
-## its right, and their capitals as far from its top as their last baseline from its foot;
-## its paint's right edge on the board's right line and its foot where the place holds it
-## whatever it says, so it grows left and up; and a prompt that fits the lane on one line
-## is said on one line.
+## they break again); its words' ink the pad inside its paper's paint beside their lines at
+## the left, and a line said alone as far from the paint at its right, a curled corner too
+## (fix 11: 17 left and 14 right), a wrapped prompt's box at least that far; their capitals
+## as far from its top as their last baseline from its foot; its paint's right edge on the
+## board's right line and its paint's foot on the board's foot line, prompt_foot clear of
+## the glass's bevel (fix 11: 6), whatever it says, so it grows left and up; and a prompt
+## that fits the lane on one line is said on one line.
 
 const SEED: int = 4301
 ## How much narrower than its slip's words a label must break again: the label lets a
@@ -72,7 +74,6 @@ func test_every_prompt_has_even_padding_and_grows_left_and_up() -> void:
 			await await_idle_frame()
 			var actions: ActionBar = table.actions
 			var reading: Label = actions.reading
-			var foot: float = actions.get_global_rect().end.y
 			for prompt: String in prompts:
 				actions.say(prompt)
 				await await_idle_frame()
@@ -82,8 +83,7 @@ func test_every_prompt_has_even_padding_and_grows_left_and_up() -> void:
 				var words: Rect2 = reading.get_global_rect()
 				var font: Font = reading.get_theme_font("font")
 				var px: int = reading.get_theme_font_size("font_size")
-				var left: float = words.position.x - paint.position.x - edge.x
-				var right: float = paint.end.x - edge.z - words.end.x
+				var sides: Vector2 = _sides(actions, where)
 				if not _tight(reading):
 					problems.append("%s: its words would fit a narrower slip" % where)
 				var top: float = words.position.y + WordBox.cap_drop(font, px) - slip.position.y
@@ -91,14 +91,20 @@ func test_every_prompt_has_even_padding_and_grows_left_and_up() -> void:
 				var pitch: float = font.get_height(px) + reading.get_theme_constant("line_spacing")
 				var baseline: float = words.position.y + (count - 1) * pitch + font.get_ascent(px)
 				var bottom: float = slip.end.y - edge.w - baseline
-				if absf(left - right) > 1.0:
-					problems.append("%s: %.1f left, %.1f right" % [where, left, right])
+				var gap: float = desk.prompt_gap.x
+				var one_line: bool = count == 1
+				if absf(sides.x - gap) > 1.0 or (one_line and absf(sides.y - gap) > 1.0):
+					problems.append("%s: %.1f left, %.1f right" % [where, sides.x, sides.y])
+				if not one_line and sides.y < gap - 0.5:
+					problems.append(
+						"%s: its box %.1f from the paint at its right" % [where, sides.y]
+					)
 				if absf(top - edge.y - bottom) > 1.0:
 					problems.append("%s: %.1f top, %.1f foot" % [where, top - edge.y, bottom])
 				if absf(paint.end.x - TableDesk.right_line()) > ClipCheck.SLACK:
 					problems.append("%s: its paint's right edge %.1f" % [where, paint.end.x])
-				if absf(slip.end.y - foot) > ClipCheck.SLACK:
-					problems.append("%s: foot %.1f, held at %.1f" % [where, slip.end.y, foot])
+				if absf(paint.end.y - TableDesk.foot_line()) > ClipCheck.SLACK:
+					problems.append("%s: its paint's foot %.1f" % [where, paint.end.y])
 				if slip.size.x > desk.prompt_width + 0.5:
 					problems.append("%s: %.1f wide, past its lane" % [where, slip.size.x])
 				var lane: float = desk.prompt_width - (slip.size.x - words.size.x)
@@ -109,6 +115,36 @@ func test_every_prompt_has_even_padding_and_grows_left_and_up() -> void:
 				if one and across <= lane and count > 1:
 					problems.append("%s: fits the lane yet takes %d lines" % [where, count])
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+
+
+## From the paper's paint beside the prompt's lines, less its painted border, to its words:
+## to their ink at the left (x); at the right (y), to the ink of a line said alone, or to
+## the box of wrapped lines. The paint is read at its deepest from the first line's capitals
+## to the last baseline, where a corner curls in.
+func _sides(actions: ActionBar, where: String) -> Vector2:
+	var reading: Label = actions.reading
+	var slip: Control = reading.get_parent() as Control
+	var paper: RoomBox = slip.get_theme_stylebox("panel") as RoomBox
+	var font: Font = reading.get_theme_font("font")
+	var px: int = reading.get_theme_font_size("font_size")
+	var words: Rect2 = reading.get_global_rect()
+	var at: Rect2 = slip.get_global_rect()
+	var lines: int = reading.get_line_count()
+	var pitch: float = font.get_height(px) + reading.get_theme_constant("line_spacing")
+	var top: float = words.position.y - at.position.y + WordBox.cap_drop(font, px)
+	var foot: float = top - WordBox.cap_drop(font, px) + (lines - 1) * pitch + font.get_ascent(px)
+	var box: Rect2 = Rect2(Vector2.ZERO, at.size)
+	var edge: Vector4 = TableDesk.DESK.prompt_edge
+	var left_paint: float = at.position.x + paper.paint_most(box, SIDE_LEFT, top, foot) + edge.x
+	var right_paint: float = at.end.x - paper.paint_most(box, SIDE_RIGHT, top, foot) - edge.z
+	var said: String = reading.text.strip_edges()
+	assert_bool(said.is_empty()).override_failure_message(where).is_false()
+	var ink_left: float = words.position.x + WordBox.bearings(font, px, said.left(1)).x
+	var ends: float = words.end.x
+	if lines == 1:
+		var across: float = font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		ends = words.position.x + across - WordBox.bearings(font, px, said.right(1)).y
+	return Vector2(ink_left - left_paint, right_paint - ends)
 
 
 ## The hint slip's sum with the type, grain, rate, zeal and total given, and percent its cut
