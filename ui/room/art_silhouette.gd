@@ -42,9 +42,11 @@ static func in_slices(texture: Texture2D, drawn: Rect2, scale: float) -> Rect2:
 static func of(thing: Control) -> Rect2:
 	var whole: Rect2 = Rect2(Vector2.ZERO, thing.size)
 	if thing is PanelContainer:
-		var box: RoomBox = thing.get_theme_stylebox("panel") as RoomBox
-		if box != null:
-			return box.painted_rect(whole)
+		var style: StyleBox = thing.get_theme_stylebox("panel")
+		if style is RoomBox:
+			return (style as RoomBox).painted_rect(whole)
+		if style is StyleBoxTexture:
+			return ArtSilhouette._sheet(style as StyleBoxTexture, whole)
 	if thing is TextureRect and (thing as TextureRect).texture != null:
 		return ArtSilhouette._picture(thing as TextureRect)
 	var found: Rect2 = Rect2()
@@ -56,6 +58,24 @@ static func of(thing: Control) -> Rect2:
 		box.position += held.position
 		found = box if not found.has_area() else found.merge(box)
 	return found if found.has_area() else whole
+
+
+## The painted box of thing on screen, as of() finds it.
+static func on_screen(thing: Control) -> Rect2:
+	return thing.get_global_transform() * ArtSilhouette.of(thing)
+
+
+## A sheet's painted box as its style draws it over whole: its corners at their own size.
+static func _sheet(style: StyleBoxTexture, whole: Rect2) -> Rect2:
+	if style.texture == null:
+		return whole
+	var drawn: Rect2 = whole.grow_individual(
+		style.expand_margin_left,
+		style.expand_margin_top,
+		style.expand_margin_right,
+		style.expand_margin_bottom
+	)
+	return ArtSilhouette.in_slices(style.texture, drawn, 1.0)
 
 
 ## A picture's painted box as its control fits it: kept to its shape and centred.

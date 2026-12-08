@@ -58,7 +58,6 @@ var back: TextureRect = fan.front
 var count_row: HBoxContainer = HBoxContainer.new()
 ## The portrait and the lines beside it.
 var row: HBoxContainer = HBoxContainer.new()
-var _desk: DeskTop = TableDesk.DESK
 var _scrap: PanelContainer = RoomKit.panel(RoomParts.SCRAP, RoomShadow.Kind.NONE, Vector4.ZERO)
 var _portrait: ClipPortrait = ClipPortrait.new(PICTURE_BOX)
 var _picture: TextureRect = _portrait.picture
@@ -80,9 +79,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.theme_type_variation = CommonsTheme.SHEET
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_theme_stylebox_override(
-		"panel", RoomBox.new(RoomParts.CARD, RoomShadow.Kind.STANDS, _desk.card_inset)
-	)
+	card.add_theme_stylebox_override("panel", SeatPanel._card_box())
 	_scrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scrap.add_child(speech_line)
 	_scrap.self_modulate.a = 0.0
@@ -109,6 +106,15 @@ func _init() -> void:
 	speech_line.skipped.connect(func() -> void: speech_skipped.emit(seat))
 	speech_line.finished.connect(func() -> void: speech_finished.emit(seat))
 	speech_line.room_changed.connect(_stand_again)
+
+
+## Where the card's paint lies in a card wide across, its art's clear margin left out.
+static func card_paint(wide: float) -> Rect2:
+	return SeatPanel._card_box().painted_rect(Rect2(0.0, 0.0, wide, wide))
+
+
+static func _card_box() -> RoomBox:
+	return RoomBox.new(RoomParts.CARD, RoomShadow.Kind.STANDS, TableDesk.DESK.card_inset)
 
 
 ## The card above, at the height its lines need, and the scrap tucked under its foot.

@@ -135,9 +135,10 @@ func lay_on(screen: TableScreen) -> void:
 	TableDesk.place(screen, actions, DESK.actions)
 	# Held at its foot: a taller prompt grows up into the empty table, never down.
 	actions.hold(DESK.actions)
-	# The rules slip under the right seat, as wide as the seat's card over it.
-	var slip: Rect2 = TableDesk.seat_rect(Seats.RIGHT)
-	TableDesk.place(screen, screen.debuffs, slip)
+	# The rules slip under the right seat, as wide as the seat's card over it, its paper
+	# ending on the right line.
+	TableDesk.place(screen, screen.debuffs, TableDesk.seat_rect(Seats.RIGHT))
+	screen.debuffs.position.x = TableDesk.meet_line(ArtSilhouette.of(screen.debuffs), true)
 	var need: NeedPanel = screen.need_panel
 	TableDesk.place(screen, need, Rect2(TableDesk.centre_x() - 262.0, 360.0, 524.0, 0.0))
 	need.center = Vector2(TableDesk.centre_x(), DESK.sheet_middle)
@@ -292,13 +293,20 @@ static func pile_rect() -> Rect2:
 	return Rect2(TableDesk.centre_x() - pile.x, pile.y, pile.x * 2.0, pile.z)
 
 
-## A villager's place on the glass: the left one on the board's left line, the right one
-## ending on its right line, so the two mirror about the centre line.
+## A villager's place on the glass: the left card's paint starting on the board's left
+## line, the right one's ending on its right line, so the two mirror about the centre line.
 static func seat_rect(seat: int) -> Rect2:
-	var x: float = TableDesk.left_line()
-	if seat == Seats.RIGHT:
-		x = TableDesk.right_line() - DESK.seat_width
+	var x: float = TableDesk.meet_line(SeatPanel.card_paint(DESK.seat_width), seat == Seats.RIGHT)
 	return Rect2(x, DESK.seat_top, DESK.seat_width, 0.0)
+
+
+## Where a thing's box stands across for its paint, at painted in its own box, to meet the
+## board's line: its left edge on the left line, or with right its right edge on the right
+## line. The lines are met by paint, not by boxes (ADR 0046).
+static func meet_line(painted: Rect2, right: bool) -> float:
+	if right:
+		return TableDesk.right_line() - painted.end.x
+	return TableDesk.left_line() - painted.position.x
 
 
 ## Adds node to screen at rect.

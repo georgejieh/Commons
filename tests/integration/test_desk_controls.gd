@@ -55,6 +55,18 @@ func _expected(mode: HandView.Sort) -> String:
 	return "%s %s" % [letters, named]
 
 
+func test_the_tile_keeps_its_face_under_the_hand() -> void:
+	var table: TableScreen = await _table()
+	var sort: PropButton = table.actions.sort
+	sort.pressed.emit()
+	assert_int(table.hand_view.sort_mode).is_equal(HandView.Sort.SUIT)
+	await TestWait.until(self, func() -> bool: return sort.pose().is_rest(), "the tile to rest")
+	# The focus opens a thing; a tile has no open picture, so it shows the side it turned to.
+	sort.grab_focus()
+	await TestWait.until(self, func() -> bool: return sort.openness() >= 1.0, "the tile lit")
+	assert_object(sort.drawn_face()).is_same(RoomKit.art(RoomParts.TILE_TURNED))
+
+
 func test_the_sort_tile_shows_the_sort_in_force() -> void:
 	var table: TableScreen = await _table()
 	assert_str(_shows(table)).is_equal(_expected(HandView.Sort.RANK))
@@ -144,8 +156,9 @@ func test_the_prompts_slip_keeps_even_room_round_its_words() -> void:
 			var baseline: float = box.position.y + words - font.get_descent(px)
 			var under: float = slip.end.y - edge.w - baseline
 			assert_float(under).override_failure_message(where).is_equal_approx(12.0, 1.0)
-			assert_float(box.position.x - slip.position.x - edge.x).is_equal_approx(14.0, 0.5)
-			assert_float(slip.end.x - edge.z - box.end.x).is_equal_approx(14.0, 0.5)
+			var paint: Rect2 = ArtSilhouette.on_screen(reading.get_parent() as Control)
+			assert_float(box.position.x - paint.position.x - edge.x).is_equal_approx(14.0, 0.5)
+			assert_float(paint.end.x - edge.z - box.end.x).is_equal_approx(14.0, 0.5)
 			assert_bool(count >= 1 and count <= 3).override_failure_message(where).is_true()
 
 

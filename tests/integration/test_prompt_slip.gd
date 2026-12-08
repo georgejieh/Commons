@@ -1,11 +1,11 @@
 extends GdUnitTestSuite
 ## The prompt's slip at the bottom right (ADR 0046) on every prompt it can say, at every
 ## text size on both windows: as wide as its words need up to its lane (TIGHT narrower,
-## they break again), so its words
-## stand as far from its paper's left edge as from its right, and their capitals as far
-## from its top as their last baseline from its foot; its right edge on the board's right
-## line and its foot where the place holds it whatever it says, so it grows left and up;
-## and a prompt that fits the lane on one line is said on one line.
+## they break again), so its words stand as far from its paper's painted left edge as from
+## its right, and their capitals as far from its top as their last baseline from its foot;
+## its paint's right edge on the board's right line and its foot where the place holds it
+## whatever it says, so it grows left and up; and a prompt that fits the lane on one line
+## is said on one line.
 
 const SEED: int = 4301
 ## How much narrower than its slip's words a label must break again: the label lets a
@@ -78,11 +78,12 @@ func test_every_prompt_has_even_padding_and_grows_left_and_up() -> void:
 				await await_idle_frame()
 				var where: String = "size %d %s, %s" % [level, screen, prompt.replace("\n", " / ")]
 				var slip: Rect2 = actions.slip_rect()
+				var paint: Rect2 = ArtSilhouette.on_screen(reading.get_parent() as Control)
 				var words: Rect2 = reading.get_global_rect()
 				var font: Font = reading.get_theme_font("font")
 				var px: int = reading.get_theme_font_size("font_size")
-				var left: float = words.position.x - slip.position.x - edge.x
-				var right: float = slip.end.x - edge.z - words.end.x
+				var left: float = words.position.x - paint.position.x - edge.x
+				var right: float = paint.end.x - edge.z - words.end.x
 				if not _tight(reading):
 					problems.append("%s: its words would fit a narrower slip" % where)
 				var top: float = words.position.y + WordBox.cap_drop(font, px) - slip.position.y
@@ -94,8 +95,8 @@ func test_every_prompt_has_even_padding_and_grows_left_and_up() -> void:
 					problems.append("%s: %.1f left, %.1f right" % [where, left, right])
 				if absf(top - edge.y - bottom) > 1.0:
 					problems.append("%s: %.1f top, %.1f foot" % [where, top - edge.y, bottom])
-				if absf(slip.end.x - TableDesk.right_line()) > ClipCheck.SLACK:
-					problems.append("%s: right edge %.1f" % [where, slip.end.x])
+				if absf(paint.end.x - TableDesk.right_line()) > ClipCheck.SLACK:
+					problems.append("%s: its paint's right edge %.1f" % [where, paint.end.x])
 				if absf(slip.end.y - foot) > ClipCheck.SLACK:
 					problems.append("%s: foot %.1f, held at %.1f" % [where, slip.end.y, foot])
 				if slip.size.x > desk.prompt_width + 0.5:
