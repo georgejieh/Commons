@@ -3,6 +3,9 @@ extends RefCounted
 ## Where a label's words are inked, as a box on screen, narrower than the label where its
 ## lines are shorter: what a thing lying over a paper must keep clear of (ADR 0046).
 
+## The space that does not break a line.
+const NO_BREAK: String = " "
+
 ## Each glyph's bearings once read, by font, size and letter: reading them copies a page
 ## of the font's cache.
 static var _bearings: Dictionary[String, Vector2] = {}
@@ -35,6 +38,15 @@ static func of(label: Label) -> Rect2:
 		VERTICAL_ALIGNMENT_BOTTOM:
 			down = rect.size.y - block.y
 	return Rect2(rect.position + Vector2(across, down), block)
+
+
+## text with its last two words held together by NO_BREAK, so where it wraps its last line
+## is never one word; a text of two words or fewer, or held already, is left alone.
+static func last_two_held(text: String) -> String:
+	var last: int = text.rfind(" ")
+	if last <= 0 or text.left(last).rfind(" ") < 0 or text.find(NO_BREAK, last) >= 0:
+		return text
+	return text.left(last) + NO_BREAK + text.substr(last + 1)
 
 
 ## Narrows a wrapped label to the least width at which it breaks into no more lines than
