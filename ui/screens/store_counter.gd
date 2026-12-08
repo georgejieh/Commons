@@ -12,8 +12,6 @@ const SPLIT: int = 8
 const GAP: int = 12
 ## The gap, in pixels, between a heading and what is under it.
 const HEAD_GAP: int = 4
-## How far the last easel reaches toward the counter's end, in pixels.
-const END: int = 10
 ## The least room, in pixels, between the foot of the tallest leaflet on the cork and the
 ## board's frame as painted (StoreRoom.board_frame), its groove and all: a leaflet with its
 ## red line under it reaches the tray's foot.
@@ -49,7 +47,8 @@ func _init(board: NoticeBoard, tray: CampaignTray, offers: Array[Control]) -> vo
 	head.add_to_group(SlipPlacer.KEEP_CLEAR)
 	on_counter.add_child(head)
 	on_counter.add_child(ScreenKit.row(offers, GAP))
-	shelf.add_theme_constant_override("margin_right", END)
+	# The last easel reaches past its paper: it ends at the counter's end, the doorway's jamb.
+	shelf.add_theme_constant_override("margin_right", ceili(CounterPanel.EASEL.z))
 	shelf.add_child(on_counter)
 	# What is for sale keeps to the counter's end, whatever room the board leaves it.
 	shelf.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END

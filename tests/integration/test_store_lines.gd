@@ -124,7 +124,9 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 
 
 ## The counter's papers paint one width within a pixel, a leaflet, a decree and an
-## envelope alike (fix 10: the envelope painted 197 px beside two of 193 in equal boxes).
+## envelope alike (fix 10: the envelope painted 197 px beside two of 193 in equal boxes),
+## and their paint and their stands' and easels' ends at or left of the doorway's jamb
+## (fix 12: at Largest the envelope's easel reached 1812, the jamb at about 1755).
 func test_the_counters_papers_paint_one_width() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -132,11 +134,19 @@ func test_the_counters_papers_paint_one_width() -> void:
 			await await_idle_frame()
 			var widths: Array[float] = []
 			var looks: Array[int] = []
+			var jamb: float = RoomBackdrop.doorway(store.size).position.x
 			for node: Node in get_tree().get_nodes_in_group(CounterPanel.ROW):
 				var panel: CounterPanel = node as CounterPanel
 				if panel.is_visible_in_tree() and store.is_ancestor_of(panel):
 					widths.append(panel.painted().size.x)
 					looks.append(panel.look())
+					var reach: float = _counter_paint(panel).end.x
+					var past: String = "text %d %s: paint to %.1f, the jamb at %.1f"
+					(
+						assert_float(reach)
+						. override_failure_message(past % [level, screen, reach, jamb])
+						. is_less_equal(jamb)
+					)
 			var where: String = (
 				"text %d %s: widths %s for looks %s" % [level, screen, widths, looks]
 			)
@@ -144,6 +154,15 @@ func test_the_counters_papers_paint_one_width() -> void:
 			assert_float(widths.min()).override_failure_message(where).is_greater(0.0)
 			var spread: float = widths.max() - widths.min()
 			assert_float(spread).override_failure_message(where).is_less_equal(1.0)
+
+
+## The paint of a counter's paper and what holds it, on screen.
+func _counter_paint(panel: CounterPanel) -> Rect2:
+	var easel: bool = panel.look() != CounterPanel.Look.LEAFLET
+	var past: Vector4 = CounterPanel.EASEL if easel else CounterPanel.STAND
+	var held: Rect2 = panel.get_global_rect().grow_individual(past.x, past.y, past.z, past.w)
+	var holder: Texture2D = RoomKit.art(RoomParts.EASEL if easel else RoomParts.STAND)
+	return panel.painted().merge(ArtSilhouette.in_rect(holder, held))
 
 
 ## At every text size a Campaign's leaflet on the cork stands inside the cork's frame, and

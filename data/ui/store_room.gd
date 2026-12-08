@@ -13,8 +13,6 @@ extends Resource
 @export var counter_back: float = 792.0
 ## The counter's near edge, over its front.
 @export var counter_front: float = 856.0
-## Where the counter ends at its near edge, across.
-@export var counter_end: float = 1500.0
 ## The doorway: its frame's outer left, the painting's right edge, its head and its sill.
 @export var doorway: Rect2 = Rect2(1484.0, 238.0, 148.0, 545.0)
 

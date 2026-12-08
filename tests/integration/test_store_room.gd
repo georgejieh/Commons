@@ -76,7 +76,7 @@ func _check_lines(store: StoreScreen, where: String) -> void:
 		)
 	var end: float = blocks["shelf"].get_global_rect().end.x
 	assert_float(end).override_failure_message(where + " counter end").is_less_equal(
-		RoomBackdrop.counter_end(screen)
+		RoomBackdrop.doorway(screen).position.x
 	)
 	var frames: float = blocks["counter"].get_global_rect().end.y
 	var plank: float = blocks["buttons"].get_global_rect().position.y
