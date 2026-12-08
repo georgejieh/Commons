@@ -238,10 +238,7 @@ func _counted() -> String:
 ## A sentence of the slip's own, its last two words held together by NO_BREAK, so where it
 ## breaks its last line is never one word (fix 10: "full." stood alone at Largest).
 func _sentence(text: String) -> String:
-	var last: int = text.rfind(" ")
-	if last > 0:
-		text = text.left(last) + NO_BREAK + text.substr(last + 1)
-	return Keywords.escape(text)
+	return Keywords.escape(WordBox.last_two_held(text))
 
 
 ## The round's wild ranks on one line, "Sevens and Queens are wild", or no row with none.

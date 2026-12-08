@@ -8,7 +8,9 @@ extends GdUnitTestSuite
 ## step calls tips toward the hand (fix 11: the store's step moved 23 px off its follow-up's
 ## corner as the card tipped). On every line said over an open sheet, on any page, the slip
 ## lies wholly inside the sheet's inner rule or wholly off the sheet (fix 11: the Quota's
-## report held the corner it was first placed at, over the sheet's frame).
+## report held the corner it was first placed at, over the sheet's frame). On every page no
+## line of more than two words, step or follow-up, ends on a laid line of one word (fix 12:
+## "more." stood alone under the tutor's tenth step).
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion", TextSize.SETTING]
 ## The pages the shops' lines are said on.
@@ -179,6 +181,7 @@ func _check(where: String, key: String) -> void:
 		return
 	var rect: Rect2 = slip.get_global_rect()
 	_check_sheets(where, rect)
+	_check_last_line(where, slip)
 	if _app.switcher.current_id() == ScreenId.TABLE:
 		return
 	_corners[key] = rect.position
@@ -196,6 +199,30 @@ func _check(where: String, key: String) -> void:
 		var shared: Rect2 = rect.intersection(kept[named])
 		if shared.size.x > ClipCheck.SLACK and shared.size.y > ClipCheck.SLACK:
 			_problems.append("%s: %s over %s %s" % [where, rect, named, kept[named]])
+
+
+## The slip's line, if it has more than two words and wraps, ends on two words or more, as
+## its label lays it.
+func _check_last_line(where: String, slip: TutorialSlip) -> void:
+	if slip.line().split(" ", false).size() <= 2:
+		return
+	var label: Label = slip.find_children("*", "Label", false, false)[0] as Label
+	var laid: TextParagraph = TextParagraph.new()
+	laid.width = label.size.x
+	laid.break_flags = (
+		TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	)
+	var px: int = label.get_theme_font_size("font_size")
+	laid.add_string(label.text, label.get_theme_font("font"), px)
+	var lines: int = laid.get_line_count()
+	if lines != label.get_line_count():
+		_problems.append(
+			"%s: laid in %d lines, the label %d" % [where, lines, label.get_line_count()]
+		)
+	var span: Vector2i = laid.get_line_range(lines - 1)
+	var last: String = label.text.substr(span.x, span.y - span.x)
+	if lines > 1 and last.replace(WordBox.NO_BREAK, " ").split(" ", false).size() < 2:
+		_problems.append("%s: its last line is one word, %s" % [where, last])
 
 
 ## The slip at rect lies wholly inside each open sheet's inner rule or wholly off it.
