@@ -27,6 +27,8 @@ const MARGIN: float = 16.0
 const GO_ON_SIZE: int = 18
 ## Every label the plate takes, so it is as wide as the widest of them.
 const LABELS: Array[String] = ["tip.got_it"]
+## How often the slip is laid again with its torn edge read where its things now stand.
+const TORN_PASSES: int = 2
 
 ## "Got it" under Wang's face, which holds a follow-up line until the player takes it.
 var go_on: PropButton = PropButton.new("", "", PropButton.Opens.ON_HOVER, false)
@@ -127,11 +129,6 @@ func face_rect() -> Rect2:
 ## Where the words stand in the slip's own pixels; for tests.
 func words_rect() -> Rect2:
 	return _rects()["words"]
-
-
-## The room between the paper's torn edge and what stands on it: left, top, right, foot.
-func inset() -> Vector4:
-	return TutorialSlip.paper_inset()
 
 
 ## The room between the scrap's torn edge and what stands on it, the same at every side.
@@ -319,11 +316,7 @@ func _get_minimum_size() -> Vector2:
 ## How tall the slip stands saying spoken at width wide, with the plate or without, its
 ## words at px, or at the text size chosen now at 0.
 func tall_for(spoken: String, wide: float, with_plate: bool, px: int = 0) -> float:
-	var rects: Dictionary[String, Rect2] = _rects_for(spoken, wide, px)
-	var foot: float = maxf(rects["words"].end.y, rects["face"].end.y)
-	if with_plate:
-		foot = maxf(foot, rects["plate"].end.y)
-	return foot + inset().w
+	return _rects_for(spoken, wide, px, with_plate)["paper"].size.y
 
 
 func _notification(what: int) -> void:
@@ -337,13 +330,35 @@ func _notification(what: int) -> void:
 
 ## The face, the plate under it and the words beside them, in the slip's own pixels: the
 ## face at the paper's inset, the plate centred under it, the words to the inset at the
-## right, centred on the face while they are no taller than it.
+## right, centred on the face while they are no taller than it; and the paper round them.
 func _rects() -> Dictionary[String, Rect2]:
-	return _rects_for(_text.text, _wide, text_size())
+	return _rects_for(_text.text, _wide, text_size(), go_on.visible)
 
 
-func _rects_for(spoken: String, wide: float, px: int) -> Dictionary[String, Rect2]:
-	var room: Vector4 = inset()
+## Laid at the scrap's usual inset, then again with its torn edge read beside its things.
+func _rects_for(spoken: String, wide: float, px: int, plate: bool) -> Dictionary[String, Rect2]:
+	var rects: Dictionary[String, Rect2] = _laid(spoken, wide, px, plate, paper_inset())
+	for _again: int in TORN_PASSES:
+		rects = _laid(spoken, wide, px, plate, _torn(rects))
+	return rects
+
+
+## tutor_pad inside the torn paint beside the face and the lowest thing; the right is ragged.
+func _torn(rects: Dictionary[String, Rect2]) -> Vector4:
+	var face: Rect2 = rects["face"]
+	var lowest: Rect2 = rects["lowest"]
+	var pad: float = _desk.tutor_pad
+	return Vector4(
+		_paper.paint_in(rects["paper"], SIDE_LEFT, face.position.y, face.end.y) + pad,
+		_paper.paint_in(rects["paper"], SIDE_TOP, face.position.x, face.end.x) + pad,
+		paper_inset().z,
+		_paper.paint_in(rects["paper"], SIDE_BOTTOM, lowest.position.x, lowest.end.x) + pad
+	)
+
+
+func _laid(
+	spoken: String, wide: float, px: int, plate: bool, room: Vector4
+) -> Dictionary[String, Rect2]:
 	var face: Rect2 = Rect2(Vector2(room.x, room.y), _face.get_combined_minimum_size())
 	var plate_extent: Vector2 = go_on.get_combined_minimum_size()
 	var column: float = maxf(face.size.x, plate_extent.x)
@@ -357,6 +372,11 @@ func _rects_for(spoken: String, wide: float, px: int) -> Dictionary[String, Rect
 	rects["face"] = face
 	rects["plate"] = Rect2(Vector2(plate_x, plate_y), plate_extent)
 	rects["words"] = Rect2(left, top, across, tall)
+	var lowest: Rect2 = face if face.end.y >= rects["words"].end.y else rects["words"]
+	if plate and rects["plate"].end.y > lowest.end.y:
+		lowest = rects["plate"]
+	rects["lowest"] = lowest
+	rects["paper"] = Rect2(0.0, 0.0, wide, lowest.end.y + room.w)
 	return rects
 
 

@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Each sprite's painted box, in its own pixels, found once.
 static var _found: Dictionary[Texture2D, Rect2] = {}
+## Each sprite's edges as edge() reads them, found once.
+static var _edges: Dictionary[Texture2D, Array] = {}
 
 
 ## The box a sprite's painted pixels take, in its own pixels.
@@ -20,6 +22,42 @@ static func used(texture: Texture2D) -> Rect2:
 			box = Rect2(image.get_used_rect())
 		_found[texture] = box
 	return _found[texture]
+
+
+## How far in from side a sprite's paint starts on each of its lines across that side, in
+## its own pixels: the first pixel at least half opaque, so a torn edge is read as it falls.
+static func edge(texture: Texture2D, side: Side) -> PackedFloat32Array:
+	if not _edges.has(texture):
+		var found: Array[PackedFloat32Array] = []
+		var image: Image = texture.get_image()
+		if image != null and image.is_compressed():
+			image.decompress()
+		for each: int in 4:
+			found.append(ArtSilhouette._depths(image, each))
+		_edges[texture] = found
+	return _edges[texture][side]
+
+
+## How far in from side the paint starts on each line of image across that side.
+static func _depths(image: Image, side: int) -> PackedFloat32Array:
+	var depths: PackedFloat32Array = []
+	if image == null or image.is_empty():
+		return depths
+	var extent: Vector2i = image.get_size()
+	var across: bool = side == SIDE_TOP or side == SIDE_BOTTOM
+	var reach: int = extent.y if across else extent.x
+	var far: bool = side == SIDE_RIGHT or side == SIDE_BOTTOM
+	depths.resize(extent.x if across else extent.y)
+	for line: int in depths.size():
+		var depth: int = 0
+		while depth < reach:
+			var into: int = reach - 1 - depth if far else depth
+			var pixel: Vector2i = Vector2i(line, into) if across else Vector2i(into, line)
+			if image.get_pixelv(pixel).a >= 0.5:
+				break
+			depth += 1
+		depths[line] = depth
+	return depths
 
 
 ## The painted box of a sprite drawn stretched over drawn.

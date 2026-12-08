@@ -291,8 +291,8 @@ extends Resource
 @export var tack_ink: Color = Color(0.2, 0.14, 0.08, 0.9)
 
 @export_group("Tutor")
-## Wang's slip in the arrival (TutorialSlip): from the scrap's torn edge to his face and
-## his words, the same at every side.
+## Wang's slip in the arrival (TutorialSlip): from the scrap's torn paint, as it falls beside
+## them, to his face at the left and the top and to what stands lowest at the foot.
 @export var tutor_pad: float = 18.0
 ## Between Wang's face and his words.
 @export var tutor_face_gap: float = 16.0

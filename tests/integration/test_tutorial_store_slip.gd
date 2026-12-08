@@ -1,8 +1,10 @@
 extends GdUnitTestSuite
 ## Wang's slip in the state store and the black market (ADR 0026, ADR 0046), at every text
 ## size on both windows: on every line it says there it is clear of every shelf plate,
-## notice, stall, board and door, as of what the step lights, and on the screen; and a
-## step and its follow-up on one page share a top left corner.
+## notice, stall, board and door, as of what the step lights, and on the screen; and on
+## any page but the table, which has homes of its own, a step and its follow-up share a top
+## left corner, and so do a follow-up and the step after it (fix 10: the Quota's report
+## moved it 5 px between them).
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion", TextSize.SETTING]
 ## The pages the shops' lines are said on.
@@ -15,7 +17,7 @@ static var _save_path: String = TestFolder.of("test_tutorial_store_slip") + "run
 var _app: App = null
 var _was_size: Vector2i
 var _saved: Dictionary[String, Variant] = {}
-## Where the slip stood at each line said in a shop, and on which page.
+## Where the slip stood at each line said off the table, and on which page.
 var _corners: Dictionary[String, Vector2] = {}
 var _pages: Dictionary[String, String] = {}
 var _problems: PackedStringArray = []
@@ -70,7 +72,7 @@ func _walk(where: String) -> void:
 		var director: TutorialDirector = _app.arrival.director
 		var key: String = director.line_key()
 		var page: String = _app.switcher.current_id()
-		if not key.is_empty() and page in SHOPS and not _corners.has(key):
+		if not key.is_empty() and page != ScreenId.TABLE and not _corners.has(key):
 			await await_idle_frame()
 			await await_idle_frame()
 			_check("%s %s" % [where, key], key)
@@ -121,16 +123,18 @@ func _answer(step: TutorialStep) -> void:
 	)
 
 
-## The slip on the shop shown: on screen, clear of what the step lights and of every
-## plate, notice, stall, board and door there, each named.
+## Where the slip stands off the table; in a shop, on screen, clear of what the step
+## lights and of every plate, notice, stall, board and door there, each named.
 func _check(where: String, key: String) -> void:
 	var store: StoreScreen = _app.switcher.current() as StoreScreen
 	var slip: TutorialSlip = _app.arrival.layer.slip()
-	if store == null or not slip.is_visible_in_tree():
+	if not slip.is_visible_in_tree():
 		return
 	var rect: Rect2 = slip.get_global_rect()
 	_corners[key] = rect.position
 	_pages[key] = _app.switcher.current_id()
+	if store == null:
+		return
 	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 	if not screen.encloses(rect):
 		_problems.append("%s: %s off the screen" % [where, rect])
@@ -175,11 +179,15 @@ func _kept(store: StoreScreen) -> Dictionary[String, Rect2]:
 	return kept
 
 
-## A step and its follow-up said on one page share a top left corner.
+## A step and its follow-up said on one page share a top left corner, and so do a
+## follow-up and the next step's line.
 func _check_corners(where: String) -> void:
-	for step: TutorialStep in RunTutorial.SCRIPT.steps:
-		var asks: String = step.prompt_key
-		var then: String = step.then_key
+	var steps: Array[TutorialStep] = RunTutorial.SCRIPT.steps
+	for index: int in steps.size() * 2 - 1:
+		var step: TutorialStep = steps[floori(index / 2.0)]
+		var onward: bool = index % 2 == 1
+		var asks: String = step.then_key if onward else step.prompt_key
+		var then: String = steps[floori(index / 2.0) + 1].prompt_key if onward else step.then_key
 		if not (_corners.has(asks) and _corners.has(then)) or _pages[asks] != _pages[then]:
 			continue
 		var moved: float = _corners[asks].distance_to(_corners[then])

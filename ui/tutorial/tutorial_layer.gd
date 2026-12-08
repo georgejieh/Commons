@@ -34,8 +34,8 @@ var _focused: String = ""
 var _called_on: Array[Control] = []
 ## Those things' own glows, called out in place of the light round an outline.
 var _called: Array[RoomGlow] = []
-## The page and step the slip last stood by a prompt on, and its top left corner there.
-var _stood_for: String = ""
+## The pages and steps the slip's last corner holds for, and that top left corner.
+var _stood_for: Array[String] = []
 var _stood_at: Vector2 = Vector2.ZERO
 ## True from a follow-up's start until "Got it" has been given the focus.
 var _focus_go_on: bool = false
@@ -253,15 +253,15 @@ func _layout() -> void:
 	var avoid: Array[Rect2] = []
 	if guide != null and guide.has_method("tutorial_avoid"):
 		avoid.assign(guide.call("tutorial_avoid"))
-	# A follow-up on its step's page keeps the step's corner while that stays clear.
+	# On one page a follow-up keeps its step's corner while clear, and the next step its own.
 	var prompt: bool = _director.phase() == TutorialDirector.Phase.PROMPT
 	var stood: String = _stood_by()
-	if not prompt and stood == _stood_for and _slip.stand_at(_stood_at, target, avoid, size_now):
-		return
-	_slip.place(target, avoid, size_now)
-	if prompt:
-		_stood_for = stood
+	var kept: bool = _stood_for.has(stood) and (not prompt or _stood_for.size() > 1)
+	if not kept or not _slip.stand_at(_stood_at, target, avoid, size_now):
+		_slip.place(target, avoid, size_now)
 		_stood_at = _slip.global_position
+	var next: String = "%s %d" % [_app.switcher.current_id(), _director.index()]
+	_stood_for.assign([stood] if prompt and not kept else [stood, next])
 
 
 ## The page shown and the step whose line the slip says: a prompt's, or the follow-up's,
