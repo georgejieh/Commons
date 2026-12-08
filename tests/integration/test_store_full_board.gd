@@ -4,9 +4,11 @@ extends GdUnitTestSuite
 ## stands on the counter ends at the doorway's jamb: the fourteenth render's envelope
 ## reached 1802 and its easel 1812 at Largest, the jamb at about 1755, because the row's
 ## least width ran past the room the column gave it. Every cubbyhole's group stands
-## centred between its posts by paint.
+## centred between its posts by paint, and the stall's cards share a top.
 
 const SEED: int = 4242
+## A Cadre whose name takes one line beside one whose name wraps, at Largest at least.
+const MIXED_TITLES: Array[String] = ["iron_and_coal", "poor_peasants_association"]
 
 var _app: App
 var _was_size: Vector2i
@@ -30,11 +32,13 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## The full store at a text size on a window, once it is at rest.
-func _open(level: int, screen: Vector2i) -> StoreScreen:
+## The store at a text size on a window, staged full first unless staged, once it is at
+## rest.
+func _open(level: int, screen: Vector2i, stage: bool = true) -> StoreScreen:
 	Settings.set_value(TextSize.SETTING, level)
 	get_tree().root.size = screen
-	FullStore.stage(_app)
+	if stage:
+		FullStore.stage(_app)
 	var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
 	var laid: Callable = func() -> Array[Rect2]:
 		var rects: Array[Rect2] = []
@@ -104,3 +108,49 @@ func test_the_shelf_stands_centred_between_its_posts() -> void:
 		for screen: Vector2i in ClipCheck.SIZES:
 			var store: StoreScreen = await _open(level, screen)
 			ShelfCheck.check(self, store, "text %d %s" % [level, screen])
+
+
+## Cards in the stall's row are one height, the tallest's: with a one-line title beside a
+## two-line one, their frames share a top and a foot within a pixel and their pictures a
+## top (fix 14: at Largest "Iron and Coal" stood 28 px under "Poor Peasants'
+## Association", their feet level).
+func test_the_stalls_cards_share_a_top() -> void:
+	var wrapped: bool = false
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			FullStore.stage(_app, MIXED_TITLES)
+			var store: StoreScreen = await _open(level, screen, false)
+			var where: String = "text %d %s" % [level, screen]
+			var frames: Array[Rect2] = []
+			var pictures: Array[float] = []
+			var lines: Array[int] = []
+			for place: Node in store.cadres.row.get_children():
+				if place is EmptyPlace:
+					continue
+				frames.append((place as Control).get_global_rect())
+				var card: Control = place.get_child(0)
+				pictures.append((card.get_child(0) as Control).get_global_rect().position.y)
+				var title: Label = card.get_child(1).get_child(0)
+				lines.append(title.get_line_count())
+			assert_int(frames.size()).override_failure_message(where).is_equal(MIXED_TITLES.size())
+			wrapped = wrapped or lines.min() != lines.max()
+			var seen: String = (
+				"%s: frames %s, pictures %s, lines %s" % [where, frames, pictures, lines]
+			)
+			for index: int in frames.size():
+				(
+					assert_float(frames[index].position.y)
+					. override_failure_message(seen)
+					. is_equal_approx(frames[0].position.y, 1.0)
+				)
+				assert_float(frames[index].end.y).override_failure_message(seen).is_equal_approx(
+					frames[0].end.y, 1.0
+				)
+				assert_float(pictures[index]).override_failure_message(seen).is_equal_approx(
+					pictures[0], 1.0
+				)
+	(
+		assert_bool(wrapped)
+		. override_failure_message("no row held a one-line and a two-line title")
+		. is_true()
+	)

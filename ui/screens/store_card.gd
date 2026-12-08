@@ -42,7 +42,9 @@ static func make(
 	var panel: PanelContainer = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", frame)
 	panel.custom_minimum_size = StoreScreen.CARD
-	panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	# One row, one height, the tallest card's: the frames share a top and a foot, and a
+	# shorter card's spare room goes between its words and its tag.
+	panel.size_flags_vertical = Control.SIZE_FILL
 	var card: VBoxContainer = VBoxContainer.new()
 	card.add_theme_constant_override("separation", 6)
 	panel.add_child(card)
