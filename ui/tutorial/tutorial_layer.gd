@@ -1,20 +1,18 @@
 class_name TutorialLayer
 extends Control
-## The arrival over every screen it plays on (ADR 0026): Wang's slip, the light on what
-## the step asks for (TutorialGlow), the Skip button in the corner and the question it
-## asks, and the "Begin your first year" button for the last step. Skip is Menu's twin, the
-## same riveted plate with the same size of words (RackLine): on a page with no rack it
-## stands where Menu's plate stands at the table; at the table, on the rack one gap left of
-## Menu's keys (tutorial_skip). It reads the director and the screen shown; it sends nothing
-## to the run. Screens name their targets with tutorial_target(key) or, for the table,
-## tutorial_rects(key); they may name what the slip must keep clear of, or with
-## tutorial_place(slip) stand the slip at a home of their own, as the table does. It draws
-## above every piece a screen lifts (the store's slips and seals, the envelope), and below
-## the app's menu. While a follow-up
-## waits on "Got it", the plate takes the focus and is the one light on the screen: no other
-## thing glows (RoomGlow.hold) but Skip, and while Skip has the hand or the focus the plate
-## gives it the light. While a step calls a thing, the focus is on it where it can take the
-## focus, and the hand lights no other thing (RoomGlow.steer).
+## The arrival over every screen it plays on (ADR 0026): Wang's slip, the light on what the step
+## asks for (TutorialGlow), the Skip button in the corner and the question it asks, and the "Begin
+## your first year" button for the last step. Skip is Menu's twin, the same riveted plate with the
+## same size of words (RackLine): on a page with no rack it stands where Menu's plate stands at the
+## table; at the table, on the rack one gap left of Menu's keys (tutorial_skip). It reads the
+## director and the screen shown; it sends nothing to the run. Screens name their targets with
+## tutorial_target(key) or, for the table, tutorial_rects(key); they may name what the slip must
+## keep clear of, or with tutorial_place(slip) stand the slip at a home of their own, as the table
+## does. It draws above every piece a screen lifts (the store's slips and seals, the envelope), and
+## below the app's menu. While a follow-up waits on "Got it", the plate takes the focus and is the
+## one light on the screen: no other thing glows (RoomGlow.hold) but Skip, and while Skip has the
+## hand or the focus the plate gives it the light. While a step calls a thing, the focus is on it
+## where it can take the focus, and the hand lights no other thing (RoomGlow.steer).
 
 ## Above the highest piece a screen lifts, the envelope overlay's 4.
 const DRAW_ORDER: int = 5
@@ -34,7 +32,7 @@ var _focused: String = ""
 var _called_on: Array[Control] = []
 ## Those things' own glows, called out in place of the light round an outline.
 var _called: Array[RoomGlow] = []
-## The pages and steps the slip's last corner holds for, and that top left corner.
+## The lines that may keep the slip's last top left corner, and that corner.
 var _stood_for: Array[String] = []
 var _stood_at: Vector2 = Vector2.ZERO
 ## True from a follow-up's start until "Got it" has been given the focus.
@@ -253,15 +251,17 @@ func _layout() -> void:
 	var avoid: Array[Rect2] = []
 	if guide != null and guide.has_method("tutorial_avoid"):
 		avoid.assign(guide.call("tutorial_avoid"))
-	# On one page a follow-up keeps its step's corner while clear, and the next step its own.
+	# A line keeps the corner the line before it on its page held, while clear; else it is
+	# placed afresh every frame as the page settles, and hands its last corner on.
 	var prompt: bool = _director.phase() == TutorialDirector.Phase.PROMPT
-	var stood: String = _stood_by()
-	var kept: bool = _stood_for.has(stood) and (not prompt or _stood_for.size() > 1)
-	if not kept or not _slip.stand_at(_stood_at, target, avoid, size_now):
+	var line: String = _stood_by() + (" ask" if prompt else " then")
+	var onward: String = "%s %d ask" % [_app.switcher.current_id(), _director.index()]
+	onward = _stood_by() + " then" if prompt else onward
+	var kept: bool = _stood_for.has(line) and _slip.stand_at(_stood_at, target, avoid, size_now)
+	if not kept:
 		_slip.place(target, avoid, size_now)
 		_stood_at = _slip.global_position
-	var next: String = "%s %d" % [_app.switcher.current_id(), _director.index()]
-	_stood_for.assign([stood] if prompt and not kept else [stood, next])
+	_stood_for.assign([line, onward] if kept else [onward])
 
 
 ## The page shown and the step whose line the slip says: a prompt's, or the follow-up's,

@@ -270,6 +270,19 @@ func tutorial_avoid() -> Array[Rect2]:
 	return avoid
 
 
+## The table's sheets open now on screen, each keyed to the room inside its printed inner
+## rule: the claim sheet, and the Rules booklet open on its pages.
+func tutorial_sheets() -> Dictionary[Rect2, Rect2]:
+	var sheets: Dictionary[Rect2, Rect2] = {}
+	if _need_panel.visible:
+		var claim: Rect2 = _need_panel.get_global_rect()
+		sheets[claim] = claim.grow(-NeedPanel.INNER_RULE)
+	if _cheat_sheet.visible:
+		var booklet: Rect2 = _cheat_sheet.sheet_rect()
+		sheets[booklet] = booklet.grow(-SheetPad.RULE)
+	return sheets
+
+
 ## The things the step lights by their own glows: the cards still to be put up, or the
 ## control to press. A sheet's button has no glow of its own, and the arrival lights it
 ## by its outline.
