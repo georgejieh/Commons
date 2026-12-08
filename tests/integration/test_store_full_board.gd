@@ -3,7 +3,8 @@ extends GdUnitTestSuite
 ## store_room_full frame is (FullStore), at every text size on both windows (fix 14). What
 ## stands on the counter ends at the doorway's jamb: the fourteenth render's envelope
 ## reached 1802 and its easel 1812 at Largest, the jamb at about 1755, because the row's
-## least width ran past the room the column gave it.
+## least width ran past the room the column gave it. Every cubbyhole's group stands
+## centred between its posts by paint.
 
 const SEED: int = 4242
 
@@ -94,3 +95,12 @@ func test_the_counter_ends_at_the_jamb_with_a_full_board() -> void:
 					)
 					. is_greater_equal(NoticeBoard.LEAST_GAP - 0.5)
 				)
+
+
+## Every cubbyhole's group stands centred between its posts by paint (ShelfCheck), the
+## cards for the deck and their tags as one group.
+func test_the_shelf_stands_centred_between_its_posts() -> void:
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			var store: StoreScreen = await _open(level, screen)
+			ShelfCheck.check(self, store, "text %d %s" % [level, screen])
