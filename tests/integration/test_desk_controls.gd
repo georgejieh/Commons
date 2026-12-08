@@ -156,8 +156,9 @@ func test_the_prompts_slip_keeps_even_room_round_its_words() -> void:
 			var baseline: float = box.position.y + words - font.get_descent(px)
 			var under: float = slip.end.y - edge.w - baseline
 			assert_float(under).override_failure_message(where).is_equal_approx(12.0, 1.0)
-			assert_float(box.position.x - slip.position.x - edge.x).is_equal_approx(14.0, 0.5)
-			assert_float(slip.end.x - edge.z - box.end.x).is_equal_approx(14.0, 0.5)
+			var paint: Rect2 = ArtSilhouette.on_screen(reading.get_parent() as Control)
+			assert_float(box.position.x - paint.position.x - edge.x).is_equal_approx(14.0, 0.5)
+			assert_float(paint.end.x - edge.z - box.end.x).is_equal_approx(14.0, 0.5)
 			assert_bool(count >= 1 and count <= 3).override_failure_message(where).is_true()
 
 

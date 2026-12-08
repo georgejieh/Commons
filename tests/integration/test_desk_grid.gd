@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## The board's grid (ADR 0046, the 2026-12-06 amendment), at every text size on both
 ## windows: the seats, the papers under the left seat and the right seat's rules slip and
-## the prompt's slip on the board's left and right lines; the play, the kitty, the claim
+## the prompt's slip on the board's left and right lines, the seats and the right's papers
+## by their paint; the play, the kitty, the claim
 ## sheet, the audit slip, a callout and the tutor's slip on its centre line; every corner
 ## bracket whole on screen with nothing within 8 px of it; the seat cards' rows level in
 ## every state; and the landlord's placard in the role row's band and nothing else.
@@ -65,9 +66,11 @@ func test_the_outer_lines_hold_the_seats_and_the_papers_beside_them() -> void:
 		for screen: Vector2i in ClipCheck.SIZES:
 			var table: TableScreen = await _table(level, screen)
 			var where: String = "size %d %s" % [level, screen]
-			var west: Rect2 = table.seats[Seats.LEFT].card.get_global_rect()
-			var east: Rect2 = table.seats[Seats.RIGHT].card.get_global_rect()
-			_on_line(where, "left seat", west.position.x, left)
+			# The seats and the right's papers meet the lines by their paint (fix 10: the
+			# right card's art ended 2 px short of the line its box ended on).
+			var west: Rect2 = ArtSilhouette.on_screen(table.seats[Seats.LEFT].card)
+			var east: Rect2 = ArtSilhouette.on_screen(table.seats[Seats.RIGHT].card)
+			_on_line(where, "left seat's paint", west.position.x, left)
 			_on_line(
 				where,
 				"Campaign leaflet",
@@ -79,12 +82,20 @@ func test_the_outer_lines_hold_the_seats_and_the_papers_beside_them() -> void:
 			if notice.has_area():
 				_on_line(where, "brigade notice", notice.position.x, left)
 			_on_line(where, "role strip", table.desk.you_strip.get_global_rect().position.x, left)
-			_on_line(where, "right seat", east.end.x, right)
-			var rules: Rect2 = table.debuffs.get_global_rect()
-			_on_line(where, "rules slip", rules.end.x, right)
-			_on_line(where, "rules slip's width", rules.size.x, east.size.x)
-			_on_line(where, "prompt slip", table.actions.slip_rect().end.x, right)
-			# The seats mirror: equal margins, and the gap between them on the centre line.
+			_on_line(where, "right seat's paint", east.end.x, right)
+			_on_line(
+				where, "rules slip's paint", ArtSilhouette.on_screen(table.debuffs).end.x, right
+			)
+			_on_line(
+				where,
+				"rules slip's width",
+				table.debuffs.get_global_rect().size.x,
+				table.seats[Seats.RIGHT].card.size.x
+			)
+			var prompt: Control = table.actions.reading.get_parent() as Control
+			_on_line(where, "prompt slip's paint", ArtSilhouette.on_screen(prompt).end.x, right)
+			# The seats mirror, paint to paint: equal margins, and the gap between them on
+			# the centre line.
 			_on_line(
 				where, "left margin", west.position.x - glass.position.x, glass.end.x - east.end.x
 			)
