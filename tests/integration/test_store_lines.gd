@@ -121,6 +121,29 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 					)
 
 
+## The counter's papers paint one width within a pixel, a leaflet, a decree and an
+## envelope alike (fix 10: the envelope painted 197 px beside two of 193 in equal boxes).
+func test_the_counters_papers_paint_one_width() -> void:
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			var store: StoreScreen = await _open(level, screen, COUNTS[1])
+			await await_idle_frame()
+			var widths: Array[float] = []
+			var looks: Array[int] = []
+			for node: Node in get_tree().get_nodes_in_group(CounterPanel.ROW):
+				var panel: CounterPanel = node as CounterPanel
+				if panel.is_visible_in_tree() and store.is_ancestor_of(panel):
+					widths.append(panel.painted().size.x)
+					looks.append(panel.look())
+			var where: String = (
+				"text %d %s: widths %s for looks %s" % [level, screen, widths, looks]
+			)
+			assert_int(widths.size()).override_failure_message(where).is_greater(1)
+			assert_float(widths.min()).override_failure_message(where).is_greater(0.0)
+			var spread: float = widths.max() - widths.min()
+			assert_float(spread).override_failure_message(where).is_less_equal(1.0)
+
+
 ## At every text size a Campaign's leaflet on the cork stands inside the cork's frame, and
 ## its kind's words keep the same room either side and KIND_CLEAR at least, with the
 ## longest names held, and with what the walk's fullest frame holds: a private leaflet that

@@ -340,6 +340,24 @@ static func reveal(column: Container) -> void:
 	UiMotion.enter(pieces)
 
 
+## A worn paper's outline stretched across so its outermost points lie on rect's sides: its
+## corners stay out of true, but every paper drawn for one box paints as wide as the box
+## (fix 10: the counter's envelope painted 4 px wider than the papers beside it).
+static func across(points: PackedVector2Array, rect: Rect2) -> PackedVector2Array:
+	var low: float = INF
+	var high: float = -INF
+	for point: Vector2 in points:
+		low = minf(low, point.x)
+		high = maxf(high, point.x)
+	if high <= low:
+		return points
+	var fitted: PackedVector2Array = []
+	for point: Vector2 in points:
+		var share: float = (point.x - low) / (high - low)
+		fitted.append(Vector2(rect.position.x + share * rect.size.x, point.y))
+	return fitted
+
+
 ## A paper-colored edge around text that sits straight on the table, so it stays
 ## readable however dark the room behind it gets.
 static func paper_outline(outlined: Label) -> void:

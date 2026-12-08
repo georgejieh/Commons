@@ -70,6 +70,8 @@ var _sold: Label = Label.new()
 ## The size the name would be set at on its own, before the row shares one.
 var _own_size: int = 0
 var _column: VBoxContainer = VBoxContainer.new()
+## The paper's outline as last drawn, in the panel's own pixels.
+var _body: PackedVector2Array = []
 
 
 func _init() -> void:
@@ -217,6 +219,15 @@ func _share_row() -> void:
 		panel.custom_minimum_size = Vector2(wide, SIZE.y)
 
 
+## The box the paper's outline took as last drawn, on screen; for tests.
+func painted() -> Rect2:
+	var box: Rect2 = Rect2()
+	for index: int in _body.size():
+		var point: Rect2 = Rect2(get_global_transform() * _body[index], Vector2.ZERO)
+		box = point if index == 0 else box.merge(point)
+	return box
+
+
 ## The name the panel's label shows, for tests.
 func shown_name() -> String:
 	return _name.text
@@ -251,11 +262,11 @@ func _draw() -> void:
 
 func _paper(sheet: Rect2, worn: float) -> void:
 	if _look == Look.DECREE:
-		DecreePaper.poster(self, sheet, worn, _which)
+		_body = DecreePaper.poster(self, sheet, worn, _which)
 	elif _look == Look.ENVELOPE:
-		EnvelopePaper.draw(self, sheet, _wrapping, worn, _which)
+		_body = EnvelopePaper.draw(self, sheet, _wrapping, worn, _which)
 	else:
-		CampaignPaper.leaflet(self, sheet, _private, worn, _which, RoomKit.paper())
+		_body = CampaignPaper.leaflet(self, sheet, _private, worn, _which, RoomKit.paper())
 
 
 ## What holds the paper, over its foot: share of holder's height, drawn LIP tall.

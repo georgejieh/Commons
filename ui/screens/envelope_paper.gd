@@ -52,7 +52,7 @@ static func paper(wrapping: EnvelopeDef.Wrapping, worn: float) -> Color:
 	return BowlGrime.aged(clean, worn)
 
 
-## One envelope or parcel filling rect.
+## One envelope or parcel filling rect. Returns its outline.
 static func draw(
 	canvas: CanvasItem,
 	rect: Rect2,
@@ -60,9 +60,9 @@ static func draw(
 	worn: float,
 	which: int,
 	opened: float = 0.0,
-) -> void:
+) -> PackedVector2Array:
 	if rect.size.x < SMALLEST or rect.size.y < SMALLEST:
-		return
+		return []
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = SEED + 131 * which + 17 * wrapping
 	var body: PackedVector2Array = _outline(rect, rng, worn)
@@ -81,6 +81,7 @@ static func draw(
 		else:
 			_tie(canvas, tip, rect, worn, opened)
 	canvas.draw_polyline(body + PackedVector2Array([body[0]]), Color(EDGE, 0.6), 1.4)
+	return body
 
 
 ## The flap: a shallow V from the top corners. Opening lifts it over the top edge and
@@ -235,7 +236,7 @@ static func _outline(rect: Rect2, rng: RandomNumberGenerator, worn: float) -> Pa
 	]
 	for index: int in points.size():
 		points[index] += Vector2(rng.randf_range(-jitter, jitter), rng.randf_range(-jitter, jitter))
-	return points
+	return ScreenKit.across(points, rect)
 
 
 ## A fold across, foxing, a thumbed smudge and a tea ring.
