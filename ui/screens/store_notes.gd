@@ -114,12 +114,13 @@ static func rail_place(rail: ReformStrip, notes: Control = null) -> MarginContai
 	return place
 
 
-## The head row: the sign, the booklet and the rail's place on one centre line, the sign's
-## middle. The sign hangs by its chains from the top and is the tallest of the three, so
-## the booklet's cover and the rail's first line (first, the piece at the top of rail's
-## place) come to it, unless what hangs under them would then end below the sign's foot:
-## the booklet's true figures, or a rail of two lines, which the first line keeps room for
-## whether it holds one line or two, so it never moves with what is held.
+## The head row: the sign, the booklet and the rail's place on one centre line. The sign
+## hangs by its chains from the top and is the tallest of the three, so the booklet's
+## cover comes to the middle of the sign's painted board by its own paint, and the rail's
+## first line (first, the piece at the top of rail's place) to the sign's middle, unless
+## what hangs under them would then end below the sign's foot: the booklet's true figures,
+## or a rail of two lines, which the first line keeps room for whether it holds one line or
+## two, so it never moves with what is held.
 static func head_row(
 	board: Control, booklet: CouponBooklet, rail: MarginContainer, first: Control
 ) -> Control:
@@ -127,12 +128,13 @@ static func head_row(
 	hung.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	hung.add_child(booklet)
 	var hang: Callable = func() -> void:
-		var middle: float = board.size.y / 2.0
+		var middle: float = StoreNotes._painted_middle(board)
+		var cover: Rect2 = ArtSilhouette.of(booklet.cover())
 		var line: float = maxf(first.size.y, ReformStrip.TAG_HEIGHT + RoomKit.ROOM.slip_drop)
 		var lines: float = line * 2.0 + ReformStrip.GAP.y
 		var tops: Dictionary[MarginContainer, Vector2] = {
-			hung: Vector2(middle - booklet.cover().size.y / 2.0, booklet.size.y),
-			rail: Vector2(middle - first.size.y / 2.0, lines),
+			hung: Vector2(middle - cover.get_center().y, booklet.size.y),
+			rail: Vector2(board.size.y / 2.0 - first.size.y / 2.0, lines),
 		}
 		for place: MarginContainer in tops:
 			var low: float = maxf(board.size.y - tops[place].y, 0.0)
@@ -140,6 +142,17 @@ static func head_row(
 	for piece: Control in [board, booklet, booklet.cover(), first]:
 		piece.resized.connect(hang)
 	return ScreenKit.row([board, hung, rail], roundi(RoomKit.ROOM.header_split))
+
+
+## The middle down of a sign's painted board, its chains left out (RoomBox.paint_in).
+static func _painted_middle(board: Control) -> float:
+	var paint: RoomBox = board.get_theme_stylebox("panel") as RoomBox
+	if paint == null:
+		return board.size.y / 2.0
+	var drawn: Rect2 = Rect2(Vector2.ZERO, board.size)
+	var top: float = paint.paint_in(drawn, SIDE_TOP, 0.0, drawn.size.x)
+	var foot: float = drawn.size.y - paint.paint_in(drawn, SIDE_BOTTOM, 0.0, drawn.size.x)
+	return (top + foot) / 2.0
 
 
 ## The black market's slips on a rail of their own: its warning, and its Resentment,

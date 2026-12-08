@@ -63,9 +63,10 @@ func test_the_booklets_label_is_centred_on_its_face() -> void:
 				BookletCheck.check(self, store.blocks()["coupons"], where)
 
 
-## The sign hangs by its chains from the top and is the tallest, so the booklet's cover and
-## the rail's first line (the Reforms plate; in the black market its notes' first slip)
-## come to its middle, unless what hangs under them would end below the sign's foot: the
+## The sign hangs by its chains from the top and is the tallest, so the booklet's cover, by
+## its paint, comes to the middle of the sign's painted board (fix 10: 2 px apart), and the
+## rail's first line (the Reforms plate; in the black market its notes' first slip) to the
+## sign's middle, unless what hangs under them would end below the sign's foot: the
 ## booklet's figures, or a rail of two lines, whether or not it holds two.
 func test_the_head_row_is_on_one_centre_line() -> void:
 	for level: int in TextSize.count():
@@ -87,10 +88,27 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 				var pieces: Dictionary[Control, float] = {
 					booklet.cover(): booklet.size.y, first: lines
 				}
+				var board: RoomBox = blocks["heading"].get_theme_stylebox("panel") as RoomBox
+				var whole: Rect2 = Rect2(Vector2.ZERO, sign_box.size)
+				var painted: float = (
+					sign_box.position.y
+					+ (
+						(
+							board.paint_in(whole, SIDE_TOP, 0.0, whole.size.x)
+							+ whole.size.y
+							- board.paint_in(whole, SIDE_BOTTOM, 0.0, whole.size.x)
+						)
+						/ 2.0
+					)
+				)
 				for piece: Control in pieces:
 					var box: Rect2 = piece.get_global_rect()
+					var middle: float = sign_box.get_center().y - box.size.y / 2.0
+					if piece == booklet.cover():
+						var paint: Rect2 = ArtSilhouette.on_screen(piece)
+						middle = painted - (paint.get_center().y - box.position.y)
 					var top: float = clampf(
-						sign_box.get_center().y - box.size.y / 2.0,
+						middle,
 						sign_box.position.y,
 						maxf(sign_box.end.y - pieces[piece], sign_box.position.y)
 					)
