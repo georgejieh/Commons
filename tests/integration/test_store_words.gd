@@ -346,8 +346,11 @@ func test_the_rails_plate_keeps_its_words_off_its_rivets() -> void:
 				)
 
 
-## The deck's cards stand in their cubbyhole with air over them and their tags clear of its
-## posts, at every text size and both screen shapes.
+## The deck's cards stand in their cubbyhole with air over them, at every text size and
+## both screen shapes. How clear of its posts they stand is read by paint (ShelfCheck,
+## test_store_lines): since fix 14 the group stands centred between the posts by paint, so
+## its boxes keep less than RACK_AIR from the right board while its paint keeps as much
+## from each post.
 func test_the_racks_cards_keep_clear_of_its_boards() -> void:
 	var boards: Vector4 = RoomKit.ROOM.cubby_inset
 	for level: int in TextSize.count():
@@ -361,10 +364,7 @@ func test_the_racks_cards_keep_clear_of_its_boards() -> void:
 			var where: String = "%s text %d" % [screen_size, level]
 			for item: Node in strip.get_children():
 				var stands: Rect2 = (item as Control).get_global_rect()
-				var air: float = minf(
-					stands.position.y - inner.position.y, inner.end.x - stands.end.x
-				)
-				air = minf(air, stands.position.x - inner.position.x)
+				var air: float = stands.position.y - inner.position.y
 				(
 					assert_float(air)
 					. override_failure_message("%s: %s in %s" % [where, stands, inner])
