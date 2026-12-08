@@ -207,3 +207,24 @@ func test_a_sum_gives_its_total_a_line_of_its_own() -> void:
 						"%s: %.1f wide round a %.1f line" % [where, reading.size.x, widest]
 					)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+
+
+## The slip's lane is measured from its paper's paint, so it is no whole number of pixels.
+## A prompt whose longest word is that wide to within two pixels once halved onto its own
+## floor for ever: the walk at Largest hung there on its fifth round (render 12).
+func test_narrowing_ends_when_the_lane_is_a_fraction_wider_than_a_word() -> void:
+	var label: Label = auto_free(Label.new())
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.text = "collectivisation"
+	add_child(label)
+	var font: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	var word: float = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	for over: float in [0.25, 0.5, 0.75, 1.25, 1.5]:
+		var lane: float = ceilf(word) + over
+		label.custom_minimum_size.x = lane
+		label.size.x = lane
+		var lines: int = label.get_line_count()
+		WordBox.narrow(label)
+		assert_int(label.get_line_count()).is_equal(lines)
+		assert_float(label.size.x).is_less_equal(lane)

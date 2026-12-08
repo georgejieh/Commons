@@ -64,6 +64,9 @@ static func narrow(label: Label) -> void:
 		short = maxf(short, ceilf(across) - 1.0)
 	while fits - short > 1.0:
 		var tried: float = floorf((fits + short) / 2.0)
+		# A width that is no whole pixel can halve onto short itself, and never end.
+		if tried <= short:
+			break
 		_set_width(label, tried)
 		if label.get_line_count() > lines:
 			short = tried

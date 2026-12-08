@@ -19,7 +19,10 @@ const WORD_SIZE: int = 34
 const WORD_OUTLINE: int = 10
 ## The note's type at Standard.
 const NOTE_SIZE: int = 18
-## The note's paper padding, in pixels.
+## The note's paper padding over and under its line, in pixels: the words' ink stands one
+## room inside the paper's printed rule on all four sides, as much as this leaves over and
+## under it, and the note grows sideways for it (fix 12: 7 px at the sides, 12 to 15 over
+## and under).
 const NOTE_PADDING: int = 22
 ## How far under the lowest a laid card can reach the note stands, in pixels, so it never
 ## covers one.
@@ -224,12 +227,37 @@ func _show_words(word: String, note: String) -> void:
 	_word.visible = true
 	UiMotion.stamp(_word)
 	_note_text.text = note
+	_pad_note()
 	_note.reset_size()
 	var below: float = _pile.global_position.y + _pile.reach_below() + NOTE_GAP
 	# Under the word, which stands where the kitty's name does.
 	var middle: float = KittyShow.label_at().x
 	_note.position = Vector2(middle - _note.size.x / 2.0, below) - global_position
 	_note.visible = true
+
+
+## Pads the note so its words' ink stands one room inside the paper's printed rule at every
+## side, the note as tall as NOTE_PADDING makes it.
+func _pad_note() -> void:
+	var font: Font = _note_text.get_theme_font("font")
+	var px: int = _note_text.get_theme_font_size("font_size")
+	var line: TextLine = TextLine.new()
+	line.add_string(_note_text.text, font, px)
+	var ink: Rect2 = TypeInk.box(line.get_rid())
+	# Between the line's box and its ink: left, over, right and under.
+	var bare: Vector4 = Vector4(
+		ink.position.x,
+		font.get_ascent(px) + ink.position.y,
+		line.get_size().x - ink.end.x,
+		font.get_descent(px) - ink.end.y
+	)
+	# How far in from the paper's edge the ink stands at every side.
+	var room: float = NOTE_PADDING + (bare.y + bare.w) / 2.0
+	var paper: StyleBox = _note.get_theme_stylebox("panel")
+	paper.content_margin_left = room - bare.x
+	paper.content_margin_top = room - bare.y
+	paper.content_margin_right = room - bare.z
+	paper.content_margin_bottom = room - bare.w
 
 
 func _sweep() -> void:
