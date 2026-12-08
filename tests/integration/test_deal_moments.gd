@@ -185,6 +185,37 @@ func test_the_kitty_seen_lies_face_up_until_the_seat_is_chosen() -> void:
 		assert_bool(beats.kitty_shown()).is_false()
 
 
+## The kitty's note keeps one pad by its words' ink inside the paper's printed rule, at the
+## sides as over and under, at every text size (fix 12: 7 px at the sides, 12 to 15 over
+## and under).
+func test_the_kitty_note_has_one_pad() -> void:
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		var table: TableScreen = await _table()
+		var beats: DealMoments = table.deal_beats
+		beats.on_event(RunEvent.new(RunEvent.Type.KITTY_SEEN, 0, 0, 0.0, KITTY), true)
+		await await_idle_frame()
+		var note: Control = beats.find_children("*", "PanelContainer", false, false)[0]
+		var words: Label = note.find_children("*", "Label", false, false)[0]
+		var font: Font = words.get_theme_font("font")
+		var px: int = words.get_theme_font_size("font_size")
+		var line: TextLine = TextLine.new()
+		line.add_string(words.text, font, px)
+		var ink: Rect2 = TypeInk.box(line.get_rid())
+		ink.position += words.global_position + Vector2(0.0, font.get_ascent(px))
+		var rule: Rect2 = note.get_global_rect().grow(-SheetPad.RULE)
+		var pads: Array[float] = [
+			ink.position.x - rule.position.x,
+			ink.position.y - rule.position.y,
+			rule.end.x - ink.end.x,
+			rule.end.y - ink.end.y,
+		]
+		var said: String = "text %d: pads %s" % [level, pads]
+		assert_float(pads.max() - pads.min()).override_failure_message(said).is_less_equal(2.0)
+		beats.on_event(RunEvent.new(RunEvent.Type.LANDLORD_CHOSEN, 1, 1), false)
+	Settings.set_value(TextSize.SETTING, 0)
+
+
 func test_the_first_deal_lays_its_set_aside_cards_as_the_table_opens() -> void:
 	var table: TableScreen = await _handicap_table()
 	assert_int(_aside().size()).is_equal(HandicapEffect.count_at(HANDICAP.parameters, YEAR))
