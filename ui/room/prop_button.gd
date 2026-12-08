@@ -234,7 +234,7 @@ func _take_margins() -> void:
 	if _under:
 		_take_margins_under()
 		return
-	var boards: Vector4 = room.cubby_inset if _cubby != null else Vector4.ZERO
+	var boards: Vector4 = Cubby.boards(_cubby, self, false)
 	# One change of the theme for the four margins, not one for each.
 	begin_bulk_theme_override()
 	_margins.content_margin_left = boards.x + _thing_wide() + room.label_inset.x
@@ -270,7 +270,7 @@ func _plate() -> Rect2:
 	if _under:
 		var under: float = _stand() + foot_gap
 		return Rect2(0.0, under, size.x, maxf(size.y - under, 0.0))
-	var boards: Vector4 = room.cubby_inset if _cubby != null else Vector4.ZERO
+	var boards: Vector4 = Cubby.boards(_cubby, self, true)
 	var tall: float = get_theme_font("font").get_height(get_theme_font_size("font_size"))
 	tall = maxf(tall + room.label_inset.y + room.label_inset.w, plate_least.y)
 	var inside: float = size.y - boards.y - boards.w
@@ -389,7 +389,7 @@ func _posed() -> Texture2D:
 
 ## Where the thing stands, its foot's left end on the floor or shelf, giving as it changes.
 func _thing_box() -> Rect2:
-	var boards: Vector4 = RoomKit.ROOM.cubby_inset if _cubby != null else Vector4.ZERO
+	var boards: Vector4 = Cubby.boards(_cubby, self, true)
 	var foot: Vector2 = Vector2(boards.x, size.y - boards.w)
 	var give: float = 1.0 - RoomKit.ROOM.give * sin(_open * PI)
 	var extent: Vector2 = _posed().get_size() * _thing_scale() * Vector2(2.0 - give, give)

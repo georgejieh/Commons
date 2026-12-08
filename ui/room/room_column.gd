@@ -70,7 +70,8 @@ func _sort() -> void:
 	holes += clampf(most - holes, 0.0, spare)
 	var shelf: float = foot - tall[3] - lerpf(room.shelf_gap.x, room.shelf_gap.y, share) - holes
 	var wall: float = RoomBackdrop.doorway(size).position.x - room.door_gap - room.side
-	var along: float = RoomBackdrop.counter_end(size) - room.side
+	# What stands on the counter ends at the doorway's jamb; the counter runs on under it.
+	var along: float = RoomBackdrop.doorway(size).position.x - room.side
 	var wide: float = size.x - room.side * 2.0
 	fit_child_in_rect(rows[0], Rect2(room.side, room.top_gap, wide, tall[0]))
 	fit_child_in_rect(rows[1], Rect2(room.side, shelf - tall[1], wall, tall[1]))

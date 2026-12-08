@@ -50,12 +50,6 @@ static func counter(screen: Vector2) -> Vector2:
 	)
 
 
-## Where the counter ends across a screen, at its near edge.
-static func counter_end(screen: Vector2) -> float:
-	var extent: Vector2 = ScreenKit.ART.store.get_size()
-	return on_screen(Vector2(RoomKit.ROOM.counter_end, 0.0), screen, extent).x
-
-
 func _draw() -> void:
 	var room: StoreRoom = RoomKit.ROOM
 	var extent: Vector2 = _art.get_size()

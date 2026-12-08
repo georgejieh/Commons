@@ -13,8 +13,6 @@ extends Resource
 @export var counter_back: float = 792.0
 ## The counter's near edge, over its front.
 @export var counter_front: float = 856.0
-## Where the counter ends at its near edge, across.
-@export var counter_end: float = 1500.0
 ## The doorway: its frame's outer left, the painting's right edge, its head and its sill.
 @export var doorway: Rect2 = Rect2(1484.0, 238.0, 148.0, 545.0)
 
@@ -42,6 +40,12 @@ extends Resource
 @export var shelf_height: Vector2 = Vector2(95.0, 120.0)
 ## Inside a cubbyhole, left, top, right and bottom: clear of its boards.
 @export var cubby_inset: Vector4 = Vector4(9.0, 14.0, 9.0, 12.0)
+## How far in from the cubbyhole sprite's left and right edges its posts' lit faces reach,
+## in the sprite's pixels: a thing and its label may stand over a post's shaded inner side.
+@export var post_face: Vector2 = Vector2(15.0, 16.0)
+## Inside a cubbyhole, the least room between its posts' lit faces and the thing and label
+## that stand between them.
+@export var post_clear: float = 4.0
 ## Inside the cubbyhole the cards for the deck stand in, left, top, right and bottom: 8 px
 ## of air under its top board and inside its right post, and its middle as far under the
 ## cubbyholes' middle as the labels' (cubby_inset), so its tags and the labels share a line.
