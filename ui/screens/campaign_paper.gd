@@ -32,10 +32,10 @@ static func ink(clean: Color, worn: float) -> Color:
 
 
 ## A leaflet sheet filling rect: paper of ground, with a coloured head band, a fold across
-## the middle, foxing, a tea stain and a dog-eared corner.
+## the middle, foxing, a tea stain and a dog-eared corner. Returns its outline.
 static func leaflet(
 	canvas: CanvasItem, rect: Rect2, private: bool, worn: float, which: int, ground: Color
-) -> void:
+) -> PackedVector2Array:
 	var rng: RandomNumberGenerator = _rng(which)
 	var body: PackedVector2Array = _worn_outline(rect, rng, worn)
 	canvas.draw_colored_polygon(body, Color(ground, 1.0))
@@ -46,6 +46,7 @@ static func leaflet(
 	canvas.draw_polyline(
 		body + PackedVector2Array([body[0]]), Color(ScreenKit.PAPER_EDGE, 0.55), 1.5
 	)
+	return body
 
 
 ## A plain scrap for a line of writing: paper of ground with its edges out of true.
@@ -105,7 +106,7 @@ static func _worn_outline(
 		Vector2(rect.end.x - ear, rect.end.y) + _nudge(rng, jitter),
 		Vector2(rect.position.x, rect.end.y) + _nudge(rng, jitter),
 	]
-	return points
+	return ScreenKit.across(points, rect)
 
 
 ## A fold line, foxing specks and a tea ring.

@@ -63,9 +63,10 @@ func test_the_booklets_label_is_centred_on_its_face() -> void:
 				BookletCheck.check(self, store.blocks()["coupons"], where)
 
 
-## The sign hangs by its chains from the top and is the tallest, so the booklet's cover and
-## the rail's first line (the Reforms plate; in the black market its notes' first slip)
-## come to its middle, unless what hangs under them would end below the sign's foot: the
+## The sign hangs by its chains from the top and is the tallest, so the booklet's cover, by
+## its paint, comes to the middle of the sign's painted board (fix 10: 2 px apart), and the
+## rail's first line (the Reforms plate; in the black market its notes' first slip) to the
+## sign's middle, unless what hangs under them would end below the sign's foot: the
 ## booklet's figures, or a rail of two lines, whether or not it holds two.
 func test_the_head_row_is_on_one_centre_line() -> void:
 	for level: int in TextSize.count():
@@ -87,10 +88,27 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 				var pieces: Dictionary[Control, float] = {
 					booklet.cover(): booklet.size.y, first: lines
 				}
+				var board: RoomBox = blocks["heading"].get_theme_stylebox("panel") as RoomBox
+				var whole: Rect2 = Rect2(Vector2.ZERO, sign_box.size)
+				var painted: float = (
+					sign_box.position.y
+					+ (
+						(
+							board.paint_in(whole, SIDE_TOP, 0.0, whole.size.x)
+							+ whole.size.y
+							- board.paint_in(whole, SIDE_BOTTOM, 0.0, whole.size.x)
+						)
+						/ 2.0
+					)
+				)
 				for piece: Control in pieces:
 					var box: Rect2 = piece.get_global_rect()
+					var middle: float = sign_box.get_center().y - box.size.y / 2.0
+					if piece == booklet.cover():
+						var paint: Rect2 = ArtSilhouette.on_screen(piece)
+						middle = painted - (paint.get_center().y - box.position.y)
 					var top: float = clampf(
-						sign_box.get_center().y - box.size.y / 2.0,
+						middle,
 						sign_box.position.y,
 						maxf(sign_box.end.y - pieces[piece], sign_box.position.y)
 					)
@@ -101,6 +119,29 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 						)
 						. is_equal_approx(top, 1.0)
 					)
+
+
+## The counter's papers paint one width within a pixel, a leaflet, a decree and an
+## envelope alike (fix 10: the envelope painted 197 px beside two of 193 in equal boxes).
+func test_the_counters_papers_paint_one_width() -> void:
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			var store: StoreScreen = await _open(level, screen, COUNTS[1])
+			await await_idle_frame()
+			var widths: Array[float] = []
+			var looks: Array[int] = []
+			for node: Node in get_tree().get_nodes_in_group(CounterPanel.ROW):
+				var panel: CounterPanel = node as CounterPanel
+				if panel.is_visible_in_tree() and store.is_ancestor_of(panel):
+					widths.append(panel.painted().size.x)
+					looks.append(panel.look())
+			var where: String = (
+				"text %d %s: widths %s for looks %s" % [level, screen, widths, looks]
+			)
+			assert_int(widths.size()).override_failure_message(where).is_greater(1)
+			assert_float(widths.min()).override_failure_message(where).is_greater(0.0)
+			var spread: float = widths.max() - widths.min()
+			assert_float(spread).override_failure_message(where).is_less_equal(1.0)
 
 
 ## At every text size a Campaign's leaflet on the cork stands inside the cork's frame, and

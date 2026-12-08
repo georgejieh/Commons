@@ -83,9 +83,10 @@ func test_the_outer_lines_hold_the_seats_and_the_papers_beside_them() -> void:
 				_on_line(where, "brigade notice", notice.position.x, left)
 			_on_line(where, "role strip", table.desk.you_strip.get_global_rect().position.x, left)
 			_on_line(where, "right seat's paint", east.end.x, right)
-			_on_line(
-				where, "rules slip's paint", ArtSilhouette.on_screen(table.debuffs).end.x, right
-			)
+			var rules: Rect2 = ArtSilhouette.on_screen(table.debuffs)
+			_on_line(where, "rules slip's paint", rules.end.x, right)
+			# Its paper is painted to its edges: as wide as the card's paint over it.
+			_on_line(where, "rules slip's painted left", rules.position.x, east.position.x)
 			_on_line(
 				where,
 				"rules slip's width",

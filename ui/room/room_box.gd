@@ -42,9 +42,9 @@ func painted_rect(rect: Rect2) -> Rect2:
 	return ArtSilhouette.in_slices(_art, _whole(rect, scale), scale)
 
 
-## How far in from side of the part drawn for a control's box its paint starts, on average
+## How far in from side of the part drawn for a control's box its paint starts, the median
 ## along that side from from to to in the control's pixels: a torn edge as it falls beside
-## what stands there.
+## what stands there, and a sign's board under its chains, which are too few to count.
 func paint_in(rect: Rect2, side: Side, from: float, to: float) -> float:
 	var scale: float = _scale(rect)
 	var box: Rect2 = _whole(rect, scale)
@@ -52,15 +52,16 @@ func paint_in(rect: Rect2, side: Side, from: float, to: float) -> float:
 	if depths.is_empty():
 		return 0.0
 	var across: bool = side == SIDE_TOP or side == SIDE_BOTTOM
-	var total: float = 0.0
-	var count: int = 0
+	var found: PackedFloat32Array = []
 	var at: float = from + 0.5
 	while at < to:
 		var line: int = clampi(floori(_source(box, scale, across, at)), 0, depths.size() - 1)
-		total += depths[line]
-		count += 1
+		found.append(depths[line])
 		at += 1.0
-	return total / maxi(count, 1) * scale - _part.bleed[side] * scale
+	if found.is_empty():
+		return 0.0
+	found.sort()
+	return found[floori(found.size() / 2.0)] * scale - _part.bleed[side] * scale
 
 
 ## Where a place along the part drawn over box, at in the control's pixels, falls in the

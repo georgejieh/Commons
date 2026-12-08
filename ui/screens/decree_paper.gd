@@ -25,9 +25,9 @@ const SMALLEST: float = 12.0
 
 
 ## A decree poster filling rect: band, rules, pin, folds, grime and the faded stamp.
-static func poster(canvas: CanvasItem, rect: Rect2, worn: float, which: int) -> void:
+static func poster(canvas: CanvasItem, rect: Rect2, worn: float, which: int) -> PackedVector2Array:
 	if rect.size.x < SMALLEST or rect.size.y < SMALLEST:
-		return
+		return []
 	var rng: RandomNumberGenerator = _rng(which)
 	var body: PackedVector2Array = _outline(rect, rng, worn)
 	canvas.draw_colored_polygon(body, Color(RoomKit.paper(), 1.0))
@@ -47,6 +47,7 @@ static func poster(canvas: CanvasItem, rect: Rect2, worn: float, which: int) -> 
 	canvas.draw_polyline(
 		body + PackedVector2Array([body[0]]), Color(ScreenKit.PAPER_EDGE, 0.6), 1.4
 	)
+	return body
 
 
 ## A small slip for the rail of Reforms in force: the same paper and band in little, with
@@ -90,7 +91,7 @@ static func _outline(
 		if torn and index >= 1 and index <= 3:
 			continue
 		points[index] += Vector2(rng.randf_range(-jitter, jitter), rng.randf_range(-jitter, jitter))
-	return points
+	return ScreenKit.across(points, rect)
 
 
 ## An office stamp of no real office: two rings and ticks, faded red, low in a corner.
