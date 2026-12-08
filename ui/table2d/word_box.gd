@@ -49,6 +49,28 @@ static func last_two_held(text: String) -> String:
 	return text.left(last) + NO_BREAK + text.substr(last + 1)
 
 
+## text as the tutor's slip sets it: its last two words held together, and each word of
+## one or two letters held to the word after it, so no line of it ends on one where the
+## words would fit another way (fix 14: a line ended on "so", on "I" and on "me").
+static func tutor_held(text: String) -> String:
+	var words: PackedStringArray = text.split(" ")
+	var held: String = ""
+	for index: int in words.size():
+		held += words[index]
+		if index < words.size() - 1:
+			held += NO_BREAK if is_short(words[index]) else " "
+	return last_two_held(held)
+
+
+## True for a word of one or two letters or figures, its punctuation aside.
+static func is_short(word: String) -> bool:
+	var letters: int = 0
+	for character: String in word:
+		if character.to_lower() != character.to_upper() or character.is_valid_int():
+			letters += 1
+	return letters > 0 and letters <= 2
+
+
 ## Narrows a wrapped label to the least width at which it breaks into no more lines than
 ## it does now: a paper round it is then as wide as its words, its lines as even as they
 ## go. Never narrower than its longest word. Sets its least width too, so a container

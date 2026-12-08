@@ -208,3 +208,42 @@ func test_the_booklets_label_is_centred_on_its_face() -> void:
 				)
 				var where: String = "text %d %s %d coupons" % [level, screen, coupons]
 				BookletCheck.check(self, booklet, where)
+
+
+## Each meter plate's words keep one pad from the plate's painted edge on the left, by
+## their ink, and at least that on the right, where a bar wider than the words may leave
+## more (fix 14: at Largest DENUNCIATION was read as 18 px in from the left and 8 from the
+## right).
+func test_the_meter_words_keep_one_pad_in_their_plates() -> void:
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			var table: TableScreen = await _table(level, screen)
+			var where: String = "text %d %s" % [level, screen]
+			var pads: Array[float] = []
+			for child: Node in table.hud.rack().get_children():
+				var plate: PanelContainer = child as PanelContainer
+				var style: RoomBox = null
+				if plate != null:
+					style = plate.get_theme_stylebox("panel") as RoomBox
+				if style == null or not plate.get_child(0) is VBoxContainer:
+					continue
+				var words: Label = plate.get_child(0).get_child(0)
+				var font: Font = words.get_theme_font("font")
+				var px: int = words.get_theme_font_size("font_size")
+				var line: TextLine = TextLine.new()
+				var text: String = words.text.to_upper() if words.uppercase else words.text
+				line.add_string(text, font, px)
+				var ink: Rect2 = TypeInk.box(line.get_rid())
+				var box: StyleBox = words.get_theme_stylebox("normal")
+				ink.position.x += words.global_position.x + box.content_margin_left
+				var paint: Rect2 = style.painted_rect(plate.get_global_rect())
+				var left: float = ink.position.x - paint.position.x
+				var right: float = paint.end.x - ink.end.x
+				var seen: String = "%s '%s': %.1f | %.1f" % [where, text, left, right]
+				assert_float(right).override_failure_message(seen).is_greater_equal(left - 1.0)
+				pads.append(left)
+			var spread: String = "%s: left pads %s" % [where, pads]
+			assert_int(pads.size()).override_failure_message(spread).is_greater_equal(2)
+			assert_float(pads.max() - pads.min()).override_failure_message(spread).is_less_equal(
+				1.0
+			)

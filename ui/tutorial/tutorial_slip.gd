@@ -87,7 +87,7 @@ func set_most_tall(most: float) -> void:
 ## slip that was away comes in.
 func say(spoken: String) -> void:
 	var coming: bool = not visible and not spoken.is_empty()
-	_text.text = WordBox.last_two_held(spoken)
+	_text.text = WordBox.tutor_held(spoken)
 	_apply_sizes()
 	_fit()
 	visible = not spoken.is_empty()
@@ -316,7 +316,7 @@ func _get_minimum_size() -> Vector2:
 ## How tall the slip stands saying spoken at width wide, with the plate or without, its
 ## words at px, or at the text size chosen now at 0.
 func tall_for(spoken: String, wide: float, with_plate: bool, px: int = 0) -> float:
-	return _rects_for(WordBox.last_two_held(spoken), wide, px, with_plate)["paper"].size.y
+	return _rects_for(WordBox.tutor_held(spoken), wide, px, with_plate)["paper"].size.y
 
 
 func _notification(what: int) -> void:
