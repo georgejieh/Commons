@@ -52,6 +52,8 @@ var _quiet: Array[Control] = []
 var _fate_texts: PackedStringArray = []
 var _seat_texts: PackedStringArray = []
 var _next: Button
+## The report's sheet, whose frame the arrival's slip never lies over.
+var _paper: Control = null
 ## The run as the page opened on it, for how its figures show.
 var _state: RunView = null
 ## What the Quota's close paid and cost.
@@ -67,6 +69,7 @@ func open(app: App) -> void:
 	_state = state
 	_closing = QuotaClosing.new(controller.set_events())
 	var sheet: VBoxContainer = SheetPad.over_board(self, SheetPad.BOARD_WIDTH)
+	_paper = ScreenKit.card_panel(sheet)
 	var verdict: Control = ScreenKit.header(
 		tr("set.type.%d" % state.set_type()),
 		tr("summary.met" if ShownFigures.reads_met(_met) else "summary.missed")
@@ -268,13 +271,21 @@ func tutorial_on_paper(key: String) -> bool:
 
 
 ## What the arrival's slip keeps clear of here: every result counted in, so the slip by
-## the way on never stands over a line the Quota's report gives.
+## the way on never stands over a line the Quota's report gives, and the sheet's frame, so
+## it lies wholly inside the sheet's inner rule or wholly off the sheet.
 func tutorial_avoid() -> Array[Rect2]:
 	var avoid: Array[Rect2] = []
 	for piece: Control in after + _quiet:
 		if piece.is_visible_in_tree():
 			avoid.append(piece.get_global_rect())
+	for paper: Rect2 in tutorial_sheets():
+		avoid.append_array(SheetPad.frame_bands(paper, tutorial_sheets()[paper]))
 	return avoid
+
+
+## The report's sheet on screen, keyed to the room inside its printed inner rule.
+func tutorial_sheets() -> Dictionary[Rect2, Rect2]:
+	return {_paper.get_global_rect(): SheetPad.inner_frame(_paper)}
 
 
 ## The overfulfilled seal, for tests.

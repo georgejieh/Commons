@@ -23,6 +23,7 @@ static func tips(panel: Control, box: RoomBox, button: Control) -> void:
 	_pivot(panel, FOOT)
 	# Its scale is its own answer's, so a page's entrance only fades it.
 	panel.set_meta(UiMotion.LIFTS, true)
+	panel.set_meta(UiMotion.LIFT_SCALE, RoomKit.ROOM.tip_scale)
 	for trigger: Control in [panel, button] as Array[Control]:
 		trigger.mouse_entered.connect(_tip.bind(panel, box, true))
 		trigger.focus_entered.connect(_tip.bind(panel, box, true))

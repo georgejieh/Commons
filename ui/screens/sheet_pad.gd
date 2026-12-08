@@ -39,3 +39,19 @@ static func over_board(root: Control, width: float) -> VBoxContainer:
 	panel.offset_left = PageFit.LEAST_PAGE_MARGIN
 	panel.offset_right = PageFit.LEAST_PAGE_MARGIN + width
 	return column(sheet)
+
+
+## The room inside a sheet's printed inner rule on screen, for a sheet drawn in panel.
+static func inner_frame(panel: Control) -> Rect2:
+	return panel.get_global_rect().grow(-RULE)
+
+
+## The four strips of a sheet's frame, from its paper's edge in to its inner rule: what
+## stands over none of them lies wholly inside the rule or wholly off the sheet.
+static func frame_bands(paper: Rect2, inner: Rect2) -> Array[Rect2]:
+	return [
+		Rect2(paper.position, Vector2(paper.size.x, inner.position.y - paper.position.y)),
+		Rect2(paper.position.x, inner.end.y, paper.size.x, paper.end.y - inner.end.y),
+		Rect2(paper.position, Vector2(inner.position.x - paper.position.x, paper.size.y)),
+		Rect2(inner.end.x, paper.position.y, paper.end.x - inner.end.x, paper.size.y),
+	]

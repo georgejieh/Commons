@@ -4,7 +4,11 @@ extends GdUnitTestSuite
 ## notice, stall, board and door, as of what the step lights, and on the screen; and on
 ## any page but the table, which has homes of its own, a step and its follow-up share a top
 ## left corner, and so do a follow-up and the step after it (fix 10: the Quota's report
-## moved it 5 px between them).
+## moved it 5 px between them). It plays with motion on, as a player does, so a card the
+## step calls tips toward the hand (fix 11: the store's step moved 23 px off its follow-up's
+## corner as the card tipped). On every line said over an open sheet, on any page, the slip
+## lies wholly inside the sheet's inner rule or wholly off the sheet (fix 11: the Quota's
+## report held the corner it was first placed at, over the sheet's frame).
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion", TextSize.SETTING]
 ## The pages the shops' lines are said on.
@@ -20,6 +24,10 @@ var _saved: Dictionary[String, Variant] = {}
 ## Where the slip stood at each line said off the table, and on which page.
 var _corners: Dictionary[String, Vector2] = {}
 var _pages: Dictionary[String, String] = {}
+## The lines seen on each page, as "page key".
+var _seen: Dictionary[String, bool] = {}
+## How many lines were said over an open sheet.
+var _over_sheets: int = 0
 var _problems: PackedStringArray = []
 
 
@@ -28,7 +36,7 @@ func before_test() -> void:
 	for key: String in SETTINGS:
 		_saved[key] = Settings.value(key)
 	Settings.set_value("content_note_seen", true)
-	Settings.set_value("reduced_motion", true)
+	Settings.set_value("reduced_motion", false)
 	Saves.use_run_path(_save_path)
 	Saves.run_service().delete()
 	Saves.profile_service().delete()
@@ -55,6 +63,8 @@ func test_the_slip_keeps_off_the_shops_things_and_its_corner() -> void:
 			_check_corners("size %d %s" % [level, screen])
 	assert_array(_problems).override_failure_message("\n".join(_problems)).is_empty()
 	assert_int(seen).is_greater(TextSize.count() * ClipCheck.SIZES.size() * 3)
+	# The claim sheet, the Rules booklet and the Quota's report, at every size.
+	assert_int(_over_sheets).is_greater_equal(TextSize.count() * ClipCheck.SIZES.size() * 3)
 
 
 ## Plays the arrival with the keys a player would press, checking the slip at every line
@@ -67,14 +77,18 @@ func _walk(where: String) -> void:
 	_app.arrival.start()
 	_corners.clear()
 	_pages.clear()
+	_seen.clear()
 	var deadline: int = Time.get_ticks_msec() + WAIT_MSEC * 4
 	while _app.arrival.is_running() and Time.get_ticks_msec() < deadline:
 		var director: TutorialDirector = _app.arrival.director
 		var key: String = director.line_key()
 		var page: String = _app.switcher.current_id()
-		if not key.is_empty() and page != ScreenId.TABLE and not _corners.has(key):
+		if not key.is_empty() and not _seen.has("%s %s" % [page, key]):
+			_seen["%s %s" % [page, key]] = true
 			await await_idle_frame()
 			await await_idle_frame()
+			if page != ScreenId.TABLE:
+				await _settled()
 			_check("%s %s" % [where, key], key)
 		if director.phase() == TutorialDirector.Phase.PROMPT:
 			await _answer(director.step())
@@ -103,9 +117,20 @@ func _answer(step: TutorialStep) -> void:
 				)
 				await TestInput.tap_key(self, KEY_ESCAPE)
 				return
-			# The layer puts the focus on what the step lights a frame after it shows.
+			# The layer puts the focus on what the step lights once it shows, or on the way to
+			# the step's page; with motion on, a page may still be coming in.
 			await await_idle_frame()
 			await await_idle_frame()
+			if page == step.screen:
+				await TestWait.until(
+					self, _focus_on.bind(step.button), "the focus on %s" % step.button
+				)
+			# A shop takes no press while a purchase is still being acted out.
+			var store: StoreScreen = _app.switcher.current() as StoreScreen
+			if store != null:
+				await TestWait.until(
+					self, func() -> bool: return not store.is_issuing(), "the sale"
+				)
 			await TestInput.tap_key(self, KEY_ENTER)
 		_:
 			await TestInput.tap_key(self, KEY_ENTER)
@@ -119,18 +144,43 @@ func _answer(step: TutorialStep) -> void:
 				or director.phase() != TutorialDirector.Phase.PROMPT
 				or _app.switcher.current_id() != page
 			),
-		"the step taken"
+		"step %d taken" % asked
 	)
 
 
-## Where the slip stands off the table; in a shop, on screen, clear of what the step
-## lights and of every plate, notice, stall, board and door there, each named.
+## Waits until the slip and what the step lights have come to rest: a called card tips
+## toward the hand as the step gives it the focus.
+func _settled() -> void:
+	var layer: TutorialLayer = _app.arrival.layer
+	var read: Callable = func() -> Array[Rect2]:
+		return [layer.slip().get_global_rect(), layer.glow().lit_area()]
+	await TestWait.still(self, read, "the slip and its light at rest")
+
+
+## True while the focus is on the control the step names, or in it.
+func _focus_on(key: String) -> bool:
+	var guide: Object = _app.switcher.current()
+	var target: Control = _app.arrival.layer.begin_button() if key == "begin" else null
+	if target == null and guide != null and guide.has_method("tutorial_target"):
+		target = guide.call("tutorial_target", key)
+	var owner_now: Control = get_viewport().gui_get_focus_owner()
+	if target == null or owner_now == null:
+		return false
+	return owner_now == target or target.is_ancestor_of(owner_now)
+
+
+## Where the slip stands: wholly inside or wholly off every sheet open; off the table, its
+## corner; in a shop, on screen, clear of what the step lights and of every plate, notice,
+## stall, board and door there, each named.
 func _check(where: String, key: String) -> void:
 	var store: StoreScreen = _app.switcher.current() as StoreScreen
 	var slip: TutorialSlip = _app.arrival.layer.slip()
 	if not slip.is_visible_in_tree():
 		return
 	var rect: Rect2 = slip.get_global_rect()
+	_check_sheets(where, rect)
+	if _app.switcher.current_id() == ScreenId.TABLE:
+		return
 	_corners[key] = rect.position
 	_pages[key] = _app.switcher.current_id()
 	if store == null:
@@ -146,6 +196,25 @@ func _check(where: String, key: String) -> void:
 		var shared: Rect2 = rect.intersection(kept[named])
 		if shared.size.x > ClipCheck.SLACK and shared.size.y > ClipCheck.SLACK:
 			_problems.append("%s: %s over %s %s" % [where, rect, named, kept[named]])
+
+
+## The slip at rect lies wholly inside each open sheet's inner rule or wholly off it.
+func _check_sheets(where: String, rect: Rect2) -> void:
+	var guide: Object = _app.switcher.current()
+	if guide is TableScreen:
+		guide = (guide as TableScreen).tutorial
+	if guide == null or not guide.has_method("tutorial_sheets"):
+		return
+	var sheets: Dictionary[Rect2, Rect2] = guide.call("tutorial_sheets")
+	for paper: Rect2 in sheets:
+		_over_sheets += 1
+		var inside: bool = sheets[paper].grow(ClipCheck.SLACK).encloses(rect)
+		var shared: Rect2 = rect.intersection(paper)
+		var off: bool = shared.size.x <= ClipCheck.SLACK or shared.size.y <= ClipCheck.SLACK
+		if not (inside or off):
+			_problems.append(
+				"%s: %s over the frame of %s, inside %s" % [where, rect, paper, sheets[paper]]
+			)
 
 
 ## Every plate, notice, stall, board and door on the shop shown, by name.
