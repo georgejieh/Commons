@@ -2,13 +2,16 @@ extends GdUnitTestSuite
 ## The desk's controls say what they do (ADR 0046): the Sort tile's face is the sort in
 ## force, through presses and a table built again; a control whose command is refused never
 ## glows, not even with the focus; a refused command's words still read on their label; the
-## prompt's slip keeps even room over and under its words (its sides by ink: test_prompt_slip).
+## prompt's slip keeps even room over and under its words (its sides by ink: test_prompt_slip);
+## no thing comes within 8 px of a plate not its own.
 
 ## The label's paper as it renders under the lamp at stage 0 (cloud frame
 ## 48_table_focus_play, playtest/table-2).
 const PLATE: Color = Color8(232, 192, 127)
 ## The worst case's run (test_table_worst_case), whose bidding the player can take.
 const WORST_SEED: int = 4301
+## The least room between a thing's paint and a plate not its own, in pixels.
+const CLEAR: float = 8.0
 
 var _app: App
 
@@ -209,3 +212,93 @@ func _check_slips(table: TableScreen, where: String) -> void:
 		assert_bool(on_seat).override_failure_message("%s on seat %s" % [seen, seat]).is_false()
 	var meet: String = "%s: prompt %s on rules %s" % [where, prompt, rules]
 	assert_bool(prompt.intersects(rules)).override_failure_message(meet).is_false()
+
+
+## At each text size on both windows, playing and bidding, no thing's paint comes within
+## CLEAR of a plate not its own: at rest, opened under the hand, or at any point of its
+## motion (fix 11: the opened spectacles lay on Pass's plate, the opening booklet 1 px
+## from Hint's).
+func test_no_thing_comes_near_another_plate() -> void:
+	Settings.set_value(HintSetting.SETTING, true)
+	var problems: PackedStringArray = []
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			Settings.set_value(TextSize.SETTING, level)
+			get_tree().root.size = screen
+			var actions: ActionBar = (await _table()).actions
+			for bidding: bool in [false, true]:
+				actions.show_bidding(bidding)
+				await await_idle_frame()
+				var where: String = "size %d %s bidding %s" % [level, screen, bidding]
+				var motions: Dictionary[PropButton, ThingMotion.Kind] = _motions(actions)
+				for thing: PropButton in _things(actions):
+					if motions.has(thing):
+						for step: int in 11:
+							thing.mover.at(motions[thing], step / 10.0)
+							problems.append_array(_near(actions, thing, "%s, %d" % [where, step]))
+						thing.mover.at(motions[thing], 0.0)
+					# A refused control does not open under the hand.
+					thing.grab_focus()
+					if thing.shows_open():
+						await TestWait.until(
+							self, func() -> bool: return thing.openness() >= 1.0, "open"
+						)
+					problems.append_array(_near(actions, thing, where + ", open"))
+					thing.release_focus()
+	Settings.set_value(TextSize.SETTING, 0)
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+
+
+## Each control's motion, as the table plays it.
+func _motions(actions: ActionBar) -> Dictionary[PropButton, ThingMotion.Kind]:
+	return {
+		actions.play: ThingMotion.Kind.STAMP,
+		actions.call_landlord: ThingMotion.Kind.STAMP,
+		actions.play_on: ThingMotion.Kind.STAMP,
+		actions.pass_turn: ThingMotion.Kind.MUG,
+		actions.decline: ThingMotion.Kind.MUG,
+		actions.sit_out: ThingMotion.Kind.DISH,
+		actions.hint: ThingMotion.Kind.SPECTACLES,
+		actions.sort: ThingMotion.Kind.TILE,
+		actions.rules: ThingMotion.Kind.BOOKLET,
+	}
+
+
+## The things shown among the controls.
+func _things(actions: ActionBar) -> Array[PropButton]:
+	var shown: Array[PropButton] = []
+	for thing: PropButton in [
+		actions.play,
+		actions.pass_turn,
+		actions.sit_out,
+		actions.hint,
+		actions.sort,
+		actions.rules,
+		actions.call_landlord,
+		actions.decline,
+		actions.play_on
+	]:
+		if thing.is_visible_in_tree():
+			shown.append(thing)
+	return shown
+
+
+## Where thing's paint comes within CLEAR of a plate shown that is not its own.
+func _near(actions: ActionBar, thing: PropButton, where: String) -> PackedStringArray:
+	var found: PackedStringArray = []
+	var box: Rect2 = thing.thing_rect()
+	var face: Texture2D = thing.drawn_face()
+	var used: Rect2 = ArtSilhouette.used(face)
+	var scale: Vector2 = box.size / face.get_size()
+	var drawn: Rect2 = Rect2(box.position + used.position * scale, used.size * scale)
+	var paint: Rect2 = thing.get_global_transform() * drawn
+	for other: PropButton in _things(actions):
+		var plate: Rect2 = other.get_global_transform() * other.plate_rect()
+		if other != thing and paint.grow(CLEAR).intersects(plate):
+			found.append(
+				(
+					"%s: %s %s within %.0f of %s's plate %s"
+					% [where, thing.text, paint, CLEAR, other.text, plate]
+				)
+			)
+	return found

@@ -58,9 +58,13 @@ const MUG_LIFT: float = 20.0
 const KEYS_REACH: float = 0.45
 ## Where on their clock the keys reach furthest.
 const KEYS_FURTHEST: float = 0.125
-## How far the spectacles lift toward the hand when they unfold, in pixels; with the
-## taller open picture their middle rises about 22.
-const SPECTACLES_LIFT: float = 10.0
+## How much wider the spectacles stand as they unfold, as a share: across only, so they
+## stay centred over their label and rise no higher than their open picture, clear of
+## the plate above.
+const SPECTACLES_SPREAD: float = 0.06
+## How much the booklet settles as its cover lifts, as a share of its height: its turned
+## corner rises no higher than its open picture.
+const BOOKLET_SETTLE: float = 0.04
 ## The share of its height the tile still shows on edge, its thickness: 10 px of 60.
 const TILE_EDGE: float = 0.17
 
@@ -168,8 +172,9 @@ static func _squeeze(t: float, grow: Vector2) -> ThingPose:
 	return made
 
 
-## A held motion at share t of the way to its end: the spectacles unfold and lift toward
-## the hand, the booklet's cover lifts, the dish is pulled toward the player.
+## A held motion at share t of the way to its end: the spectacles unfold and spread, the
+## booklet's cover lifts as it settles, the dish is pulled toward the player. Neither rises
+## past its open picture, so each keeps clear of the plate above (fix 11).
 static func _held(kind: Kind, t: float) -> ThingPose:
 	var made: ThingPose = ThingPose.new()
 	if t <= 0.0:
@@ -177,12 +182,11 @@ static func _held(kind: Kind, t: float) -> ThingPose:
 	var e: float = _ease(t)
 	match kind:
 		Kind.SPECTACLES:
-			made.offset = Vector2(-6.0, -SPECTACLES_LIFT) * e
-			made.squash = Vector2.ONE * (1.0 + 0.06 * e)
+			made.squash = Vector2(1.0 + SPECTACLES_SPREAD * e, 1.0)
 			made.face = ThingPose.Face.OPEN if t > STRIKE else ThingPose.Face.REST
 		Kind.BOOKLET:
-			made.offset.y = -4.0 * e
 			made.turn = -0.05 * e
+			made.squash = Vector2(1.0, 1.0 - BOOKLET_SETTLE * e)
 			made.face = ThingPose.Face.OPEN if t > STRIKE else ThingPose.Face.REST
 		Kind.DISH:
 			made.offset.y = 10.0 * e

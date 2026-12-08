@@ -320,8 +320,9 @@ extends Resource
 @export var prompt_gap: Vector2 = Vector2(14.0, 12.0)
 ## Where the things start across, from the place's left edge.
 @export var things_from: float = 320.0
-## Between the things, across (x) and down (y).
-@export var thing_gap: Vector2 = Vector2(8.0, 6.0)
+## Between the things, across (x) and down (y): down, so a thing's open picture keeps 8 px
+## from the plate above it.
+@export var thing_gap: Vector2 = Vector2(8.0, 8.0)
 ## The gap between a thing's foot and its label, in pixels.
 @export var thing_foot: float = 6.0
 ## How tall a thing lies over its label.
