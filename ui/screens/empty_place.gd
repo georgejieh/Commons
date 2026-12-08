@@ -40,7 +40,8 @@ static func pin_half() -> float:
 ## A bare place, one sold this visit, or a bare one with note on its slip.
 func _init(sold: bool, note: String = "") -> void:
 	custom_minimum_size = StoreScreen.CARD
-	size_flags_vertical = Control.SIZE_SHRINK_END
+	# As tall as the row's tallest card, the frame it stands for.
+	size_flags_vertical = Control.SIZE_FILL
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ground.shadow_size = roundi(RoomKit.ROOM.bare_feather)
 	if sold:

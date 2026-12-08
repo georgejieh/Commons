@@ -47,6 +47,9 @@ var show_empty: bool = true
 
 ## On a page built as a room, whose paper the leaflets are printed on. Set before setup().
 var in_room: bool = false
+## Pixels along a row of leaflets, between them and before buttons beside them; a shop's
+## counter short of room narrows it, then refreshes the tray.
+var gap: float = GAP
 
 ## The Use button, shown while a Campaign is armed.
 var use: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
@@ -88,15 +91,13 @@ func _ready() -> void:
 	cancel.pressed.connect(disarm)
 
 
-## Gives the tray the run controller it reads held Campaigns from and uses them through, and fills
-## its places.
+## Gives the tray the run controller it reads and uses held Campaigns through; fills it.
 func setup(controller: RunController) -> void:
 	_controller = controller
 	refresh()
 
 
-## A place for every Campaign the player can hold. Leaflets are only ever added: the
-## limit rises with a Reform and never falls.
+## A place for every Campaign the player can hold, only ever added: Reforms raise it.
 func _grow() -> void:
 	while _leaflets.size() < _controller.figures.campaign_slots():
 		var made: CampaignLeaflet = CampaignLeaflet.new()
@@ -105,25 +106,22 @@ func _grow() -> void:
 		made.chosen.connect(_on_chosen)
 		add_child(made)
 		_leaflets.append(made)
-		custom_minimum_size = _tray_size(_leaflets.size(), side_buttons, compact, vertical)
-		size = custom_minimum_size
 
 
-## The tray's size for a number of slots: the head, a row of leaflets, the buttons. A
-## vertical tray is its column alone; its buttons stand to its right.
-static func _tray_size(slots: int, beside: bool, small: bool, column: bool) -> Vector2:
-	var leaf: Vector2 = CampaignLeaflet.leaf_size(small)
-	var head: float = HEAD if small else HEAD_FULL
-	if column:
-		return Vector2(leaf.x, head + slots * leaf.y + (slots - 1) * GAP)
-	var wide: float = slots * leaf.x + (slots - 1) * GAP
-	if beside:
-		return Vector2(wide + GAP + BUTTON.x, head + leaf.y)
+## The tray's size: the head, a row of leaflets (a vertical tray's column) and the buttons.
+func _tray_size() -> Vector2:
+	var leaf: Vector2 = _leaf()
+	var head: float = HEAD if compact else HEAD_FULL
+	var slots: float = _leaflets.size()
+	if vertical:
+		return Vector2(leaf.x, head + slots * leaf.y + (slots - 1.0) * GAP)
+	var wide: float = slots * leaf.x + (slots - 1.0) * gap
+	if side_buttons:
+		return Vector2(wide + gap + BUTTON.x, head + leaf.y)
 	return Vector2(maxf(wide, BUTTON.x * 2.0 + GAP), head + leaf.y + GAP + BUTTON.y)
 
 
-## Shows what is held now, dims each leaflet that cannot be used with its reason, and
-## drops an armed one the run no longer holds.
+## Shows what is held, dims a leaflet that cannot be used with why, drops one not held.
 func refresh() -> void:
 	_grow()
 	var held: Array[String] = _controller.items.held_campaigns()
@@ -159,12 +157,11 @@ func refresh() -> void:
 ## A leaflet whose words need more than its place, as at a larger text size, makes the
 ## tray taller with it, so the leaflet never runs out of the tray onto what is under it.
 func _stand_tall() -> void:
-	var more: float = _tallest_leaf() - _leaf().y
-	var base: Vector2 = _tray_size(_leaflets.size(), side_buttons, compact, vertical)
-	var tall: float = base.y + maxf(more, 0.0) + (_head_extra() if _heading else 0.0)
-	if not is_equal_approx(custom_minimum_size.y, tall):
-		custom_minimum_size.y = tall
-		size.y = tall
+	var base: Vector2 = _tray_size()
+	base.y += maxf(_tallest_leaf() - _leaf().y, 0.0) + (_head_extra() if _heading else 0.0)
+	if not custom_minimum_size.is_equal_approx(base):
+		custom_minimum_size = base
+		size = base
 
 
 ## How many leaflet places the tray has.
@@ -287,7 +284,7 @@ func _held_id(slot: int) -> String:
 func _place(slot: int) -> Vector2:
 	if vertical:
 		return Vector2(0, _head_height() + slot * (_leaf().y + GAP))
-	return Vector2(slot * (_leaf().x + GAP), _head_height())
+	return Vector2(slot * (_leaf().x + gap), _head_height())
 
 
 func _head_height() -> float:

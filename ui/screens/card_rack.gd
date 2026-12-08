@@ -35,9 +35,15 @@ func _layer(drawn: Callable) -> Control:
 	return made
 
 
-func _place() -> Rect2:
-	var top: float = size.y + UNDER - TALL
-	return Rect2(-REACH, top, size.x + REACH * 2.0, TALL)
+## The rack's painted box in its own pixels, as it stands at its own size: it reaches
+## past the card's box at each side.
+func painted() -> Rect2:
+	return ArtSilhouette.in_rect(RoomKit.art(RoomParts.RACK), _place(custom_minimum_size))
+
+
+func _place(extent: Vector2 = size) -> Rect2:
+	var top: float = extent.y + UNDER - TALL
+	return Rect2(-REACH, top, extent.x + REACH * 2.0, TALL)
 
 
 func _draw_back() -> void:

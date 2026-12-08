@@ -42,7 +42,7 @@ extends Resource
 @export var cubby_inset: Vector4 = Vector4(9.0, 14.0, 9.0, 12.0)
 ## How far in from the cubbyhole sprite's left and right edges its posts' lit faces reach,
 ## in the sprite's pixels: a thing and its label may stand over a post's shaded inner side.
-@export var post_face: Vector2 = Vector2(15.0, 16.0)
+@export var post_face: Vector2 = Vector2(15.0, 15.0)
 ## Inside a cubbyhole, the least room between its posts' lit faces and the thing and label
 ## that stand between them.
 @export var post_clear: float = 4.0

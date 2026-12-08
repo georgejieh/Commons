@@ -62,6 +62,7 @@ func add_stalls(desk: PropButton, cards: HBoxContainer) -> void:
 	hole.add_to_group(SlipPlacer.KEEP_CLEAR)
 	hole.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards.sort_children.connect(_centre_cards.bind(hole, cards))
 	cards.visibility_changed.connect(func() -> void: hole.visible = cards.visible)
 	hole.add_child(cards)
 	row.add_child(hole)
@@ -150,3 +151,34 @@ func _on_moved() -> void:
 		return
 	fit()
 	door.stand(get_viewport_rect().size, position)
+
+
+## Stands the cards for the deck and their tags centred as one group between the
+## cubbyhole's posts by paint, not by their boxes: the first card's rack reaches past its
+## card on the left, and the last tag's paint ends inside its box on the right (fix 14:
+## the group stood 4 px from one post and 11 from the other). The room inside the posts,
+## rack_inset's two sides together, is shared so the paint's gaps to the posts match.
+func _centre_cards(hole: PanelContainer, cards: HBoxContainer) -> void:
+	var items: Array[Node] = cards.get_children()
+	if items.is_empty():
+		return
+	var first: Control = items[0]
+	var last: Control = items[items.size() - 1]
+	var rack: CardRack = first.get_child(0) as CardRack
+	var tag: Button = last.get_child(last.get_child_count() - 1) as Button
+	var style: RoomBox = hole.get_theme_stylebox("panel") as RoomBox
+	if rack == null or tag == null or style == null:
+		return
+	var label: RoomBox = tag.get_theme_stylebox("normal") as RoomBox
+	if label == null:
+		return
+	var reach: float = -rack.painted().position.x
+	var extent: Vector2 = tag.get_combined_minimum_size()
+	var past: float = label.painted_rect(Rect2(Vector2.ZERO, extent)).end.x - extent.x
+	var boards: Vector4 = Cubby.boards(style, hole, false)
+	var inset: Vector4 = RoomKit.ROOM.rack_inset
+	var lean: float = (boards.x - boards.z + reach - past) / 2.0
+	var middle: float = (inset.x + inset.z) / 2.0
+	if not is_equal_approx(style.content_margin_left, middle + lean):
+		style.content_margin_left = middle + lean
+		style.content_margin_right = middle - lean
