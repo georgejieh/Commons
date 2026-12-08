@@ -208,35 +208,35 @@ func _stand_things() -> void:
 	_things.position.y = size.y - _things.get_combined_minimum_size().y
 
 
-## The slip's margins round its words at font_size: prompt_gap.x inside its paper at each
-## side, from its paint, the first line's capitals and the last baseline prompt_gap.y.
+## The slip's margins over and under its words at font_size: its first line's capitals and
+## its last baseline prompt_gap.y inside its paper. Its sides are SlipPad's.
 func _set_slip_margins(font_size: int) -> void:
 	var paper: RoomBox = _slip.get_theme_stylebox("panel") as RoomBox
 	var font: Font = reading.get_theme_font("font")
 	var edge: Vector4 = _desk.prompt_edge
-	var gap: Vector2 = _desk.prompt_gap
-	var paint: Rect2 = paper.painted_rect(Rect2(0.0, 0.0, _desk.prompt_width, 1.0))
-	paper.content_margin_left = paint.position.x + edge.x + gap.x
-	paper.content_margin_right = _desk.prompt_width - paint.end.x + edge.z + gap.x
-	paper.content_margin_top = edge.y + gap.y - WordBox.cap_drop(font, font_size)
-	paper.content_margin_bottom = edge.w + gap.y - font.get_descent(font_size)
+	paper.content_margin_top = edge.y + _desk.prompt_gap.y - WordBox.cap_drop(font, font_size)
+	paper.content_margin_bottom = edge.w + _desk.prompt_gap.y - font.get_descent(font_size)
 
 
-## The slip at the place's foot, its paint ending on the board's right line: as tall as its
+## The slip with its paint ending on the board's foot line and its right line: as tall as its
 ## prompt and as wide as its words wrapped in its lane, prompt_width, so it grows left and up.
 func _place_slip() -> void:
 	_wrap()
 	reading.text = SumLines.lay(_said, reading)
 	WordBox.narrow(reading)
+	SlipPad.by_ink(_slip, reading, _desk.prompt_edge, _desk.prompt_gap.x)
 	_slip.reset_size()
 	_slip.size = _slip.get_combined_minimum_size()
-	_slip.position.y = size.y - _slip.size.y
-	_slip.position.x = TableDesk.meet_line(ArtSilhouette.of(_slip), true) - _held.position.x
+	var paint: Rect2 = ArtSilhouette.of(_slip)
+	_slip.position.y = TableDesk.foot_line() - _held.position.y - paint.end.y
+	_slip.position.x = TableDesk.meet_line(paint, true) - _held.position.x
 
 
-## Wraps the prompt at width, or with none at the slip's lane: prompt_width less margins.
+## Wraps the prompt at width, or with none at the slip's lane: its width less its margins at rest.
 func _wrap(width: float = -1.0) -> void:
-	var lane: float = _desk.prompt_width - _slip.get_theme_stylebox("panel").get_minimum_size().x
+	var paper: RoomBox = _slip.get_theme_stylebox("panel") as RoomBox
+	SlipPad.rest(paper, _desk.prompt_width, _desk.prompt_edge, _desk.prompt_gap)
+	var lane: float = _desk.prompt_width - paper.get_minimum_size().x
 	reading.custom_minimum_size.x = width if width >= 0.0 else lane
 	reading.size.x = reading.custom_minimum_size.x
 

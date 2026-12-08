@@ -46,22 +46,32 @@ func painted_rect(rect: Rect2) -> Rect2:
 ## along that side from from to to in the control's pixels: a torn edge as it falls beside
 ## what stands there, and a sign's board under its chains, which are too few to count.
 func paint_in(rect: Rect2, side: Side, from: float, to: float) -> float:
+	var found: PackedFloat32Array = _paint_along(rect, side, from, to)
+	return 0.0 if found.is_empty() else found[floori(found.size() / 2.0)]
+
+
+## How far in from side its paint starts at the deepest, from from to to along it in the
+## control's pixels: a curled corner where it reaches in beside what stands there.
+func paint_most(rect: Rect2, side: Side, from: float, to: float) -> float:
+	var found: PackedFloat32Array = _paint_along(rect, side, from, to)
+	return 0.0 if found.is_empty() else found[found.size() - 1]
+
+
+## How far in from side the paint starts on each line from from to to along it, in the
+## control's pixels, least first.
+func _paint_along(rect: Rect2, side: Side, from: float, to: float) -> PackedFloat32Array:
 	var scale: float = _scale(rect)
 	var box: Rect2 = _whole(rect, scale)
 	var depths: PackedFloat32Array = ArtSilhouette.edge(_art, side)
-	if depths.is_empty():
-		return 0.0
-	var across: bool = side == SIDE_TOP or side == SIDE_BOTTOM
 	var found: PackedFloat32Array = []
+	var across: bool = side == SIDE_TOP or side == SIDE_BOTTOM
 	var at: float = from + 0.5
-	while at < to:
+	while at < to and not depths.is_empty():
 		var line: int = clampi(floori(_source(box, scale, across, at)), 0, depths.size() - 1)
-		found.append(depths[line])
+		found.append((depths[line] - _part.bleed[side]) * scale)
 		at += 1.0
-	if found.is_empty():
-		return 0.0
 	found.sort()
-	return found[floori(found.size() / 2.0)] * scale - _part.bleed[side] * scale
+	return found
 
 
 ## Where a place along the part drawn over box, at in the control's pixels, falls in the

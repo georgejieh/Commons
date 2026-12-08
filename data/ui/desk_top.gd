@@ -313,6 +313,8 @@ extends Resource
 ## of its paint (its art's clear margin is measured, ArtSilhouette), top and foot from its
 ## box.
 @export var prompt_edge: Vector4 = Vector4(2.0, 1.0, 2.0, 3.0)
+## How far the slip's paint stands clear of the glass's lit lower bevel, in pixels.
+@export var prompt_foot: float = 8.0
 ## From the slip's paper to its words: at each side (x), and to the first line's capitals
 ## and from the last line's baseline (y).
 @export var prompt_gap: Vector2 = Vector2(14.0, 12.0)
