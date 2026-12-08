@@ -187,7 +187,7 @@ func _by_name(breaks: Array[int] = []) -> String:
 				between += 1
 		rows.append("%s  %s" % [_head(group.head), names])
 	var one: bool = _named_count() == 1
-	rows.append(Keywords.escape(tr("table.rules_named.one" if one else "table.rules_named")))
+	rows.append(_sentence(tr("table.rules_named.one" if one else "table.rules_named")))
 	return "\n".join(rows)
 
 
@@ -229,10 +229,19 @@ func _counted() -> String:
 	var rows: PackedStringArray = _wild_row()
 	var count: int = _named_count()
 	if count == 1:
-		rows.append(Keywords.escape(tr("table.rules_counted.one")))
+		rows.append(_sentence(tr("table.rules_counted.one")))
 	else:
-		rows.append(Keywords.escape(tr("table.rules_counted").format({"count": count})))
+		rows.append(_sentence(tr("table.rules_counted").format({"count": count})))
 	return "\n".join(rows)
+
+
+## A sentence of the slip's own, its last two words held together by NO_BREAK, so where it
+## breaks its last line is never one word (fix 10: "full." stood alone at Largest).
+func _sentence(text: String) -> String:
+	var last: int = text.rfind(" ")
+	if last > 0:
+		text = text.left(last) + NO_BREAK + text.substr(last + 1)
+	return Keywords.escape(text)
 
 
 ## The round's wild ranks on one line, "Sevens and Queens are wild", or no row with none.

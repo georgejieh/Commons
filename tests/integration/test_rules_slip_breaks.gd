@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
 ## The rules-in-force slip named by its rules' names: a line never starts nor ends with the
-## dot between two names (fix 9: the first line ended on a hanging dot), and a rule's name
-## never breaks inside, with three two-word names at
-## every text size on both windows.
+## dot between two names (fix 9: the first line ended on a hanging dot), a rule's name never
+## breaks inside, and the line that points to the Rules sheet never ends on a line of one
+## word (fix 10: "full." stood alone at Largest), with three two-word names at every text
+## size on both windows.
 
 ## Three debuffs whose names are two words each.
 const TWO_WORDS: Array[String] = ["criticism_meeting", "night_shift", "plot_seized"]
@@ -66,6 +67,19 @@ func _check(lines: RichTextLabel, where: String) -> void:
 		assert_int(last).override_failure_message("%s: %s broke" % [where, rule_name]).is_equal(
 			first
 		)
+	var pointer: String = tr("table.rules_named")
+	var said: int = shown.find(pointer)
+	(
+		assert_int(said)
+		. override_failure_message("%s: %s not shown" % [where, pointer])
+		. is_not_negative()
+	)
+	var last_space: int = pointer.rfind(" ")
+	var last_word: int = said + last_space + 1
+	var word_before: int = said + pointer.left(last_space).rfind(" ") + 1
+	var alone: String = "%s: the pointer's last word stands alone in %s" % [where, shown]
+	var paired: bool = lines.get_character_line(last_word) == lines.get_character_line(word_before)
+	assert_bool(paired).override_failure_message(alone).is_true()
 	var dot: int = shown.find("·")
 	while dot >= 0:
 		var prior: int = dot - 1
