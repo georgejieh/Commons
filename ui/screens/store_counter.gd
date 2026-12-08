@@ -23,10 +23,16 @@ var own: PanelContainer = RoomKit.panel(
 )
 ## What is for sale on the counter.
 var shelf: MarginContainer = MarginContainer.new()
+## The Cadres' board on the cork.
+var board: NoticeBoard
+## The Campaigns' tray on the cork, Use and Cancel beside its leaflets.
+var tray: CampaignTray
 
 
 ## Stands board with tray on the cork, and offers at the right.
-func _init(board: NoticeBoard, tray: CampaignTray, offers: Array[Control]) -> void:
+func _init(cadres: NoticeBoard, campaigns: CampaignTray, offers: Array[Control]) -> void:
+	board = cadres
+	tray = campaigns
 	add_to_group(SlipPlacer.LOW_ROW)
 	add_theme_constant_override("separation", SPLIT)
 	var held: VBoxContainer = VBoxContainer.new()
@@ -54,3 +60,41 @@ func _init(board: NoticeBoard, tray: CampaignTray, offers: Array[Control]) -> vo
 	shelf.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 	shelf.size_flags_vertical = Control.SIZE_SHRINK_END
 	add_child(shelf)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PARENTED and get_parent() is RoomColumn:
+		(get_parent() as RoomColumn).counter_room.connect(fit_along)
+
+
+## Fits the row into wide when it would run on past it. The bare cork gives first: the
+## gaps between the Cadres' cards and along the Campaigns' tray narrow together, as far as
+## NoticeBoard.LEAST_GAP; then the Cadres' cards shrink, keeping their shape. What is for
+## sale and every word keep their size. With room enough the board stays as it was made.
+func fit_along(wide: float) -> void:
+	var slots: int = board.slot_count()
+	# Along the tray: between its leaflets, and before Use and Cancel beside them.
+	var steps: int = tray.campaign_count()
+	var gaps: int = maxi(slots - 1, 0) + steps
+	# Room for the cards and every gap on the cork: the row less all that is neither,
+	# which is the same however the cork is narrowed.
+	var room: float = (
+		wide
+		- get_combined_minimum_size().x
+		+ board.get_combined_minimum_size().x
+		+ tray.gap * steps
+	)
+	var cards: float = board.fitted_tile(slots, INF).x * slots
+	var over: float = cards + NoticeBoard.GAP * gaps - room
+	var gap: int = NoticeBoard.GAP
+	if over > 0.0 and gaps > 0:
+		gap = maxi(NoticeBoard.GAP - ceili(over / gaps), NoticeBoard.LEAST_GAP)
+	var widest: float = INF
+	if cards + gap * gaps > room and slots > 0:
+		# Half a pixel over the whole width the cards take, which the card's size floors.
+		widest = floorf((room - gap * gaps) / slots) + 0.5
+	board.narrow(gap, widest)
+	# A tray not yet set up has no leaflets, and nothing along it to narrow.
+	if steps > 0 and not is_equal_approx(tray.gap, gap):
+		tray.gap = gap
+		tray.refresh()

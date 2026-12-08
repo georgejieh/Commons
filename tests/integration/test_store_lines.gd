@@ -140,7 +140,7 @@ func test_the_counters_papers_paint_one_width() -> void:
 				if panel.is_visible_in_tree() and store.is_ancestor_of(panel):
 					widths.append(panel.painted().size.x)
 					looks.append(panel.look())
-					var reach: float = _counter_paint(panel).end.x
+					var reach: float = FullStore.counter_paint(panel).end.x
 					var past: String = "text %d %s: paint to %.1f, the jamb at %.1f"
 					(
 						assert_float(reach)
@@ -154,15 +154,6 @@ func test_the_counters_papers_paint_one_width() -> void:
 			assert_float(widths.min()).override_failure_message(where).is_greater(0.0)
 			var spread: float = widths.max() - widths.min()
 			assert_float(spread).override_failure_message(where).is_less_equal(1.0)
-
-
-## The paint of a counter's paper and what holds it, on screen.
-func _counter_paint(panel: CounterPanel) -> Rect2:
-	var easel: bool = panel.look() != CounterPanel.Look.LEAFLET
-	var past: Vector4 = CounterPanel.EASEL if easel else CounterPanel.STAND
-	var held: Rect2 = panel.get_global_rect().grow_individual(past.x, past.y, past.z, past.w)
-	var holder: Texture2D = RoomKit.art(RoomParts.EASEL if easel else RoomParts.STAND)
-	return panel.painted().merge(ArtSilhouette.in_rect(holder, held))
 
 
 ## At every text size a Campaign's leaflet on the cork stands inside the cork's frame, and

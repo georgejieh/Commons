@@ -17,6 +17,8 @@ const EMPTY_ALPHA: float = 0.22
 const TILE_SIZE: Vector2 = Vector2(108, 140)
 ## The gap between cards, in pixels.
 const GAP: int = 14
+## The least gap between cards on a board narrowed to fit its row (narrow), in pixels.
+const LEAST_GAP: int = 8
 ## How far a Cadre's card swings on its pin, in radians, when it changes a play's score.
 const JIGGLE: float = 0.1
 ## How far a Cadre's card swells when it changes a play's score, as a scale.
@@ -48,23 +50,46 @@ var _marks: Array[ConfiscatedMark] = []
 var _ids: Array[String] = []
 ## The most room the board may take; zero for none, which keeps full-size cards.
 var _box: Vector2 = Vector2.ZERO
+## The gap between cards now, which narrow sets.
+var _gap: int = GAP
+## The widest a card may be, which narrow sets; INF leaves it to the box.
+var _widest: float = INF
 
 
 ## Makes one slot per Cadre the player can hold, sized to fit box when one is given.
 func setup(slots: int, box: Vector2 = Vector2.ZERO) -> void:
 	_box = box
-	add_theme_constant_override("separation", GAP)
+	add_theme_constant_override("separation", _gap)
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	_grow(slots)
 
 
-## The size of each card for a number of slots: full size, or smaller to fit the box.
+## The size of each card for a number of slots: full size, or smaller to fit the box with
+## GAP between cards, and no wider than narrow allows.
 func tile_size(slots: int) -> Vector2:
+	return fitted_tile(slots, _widest)
+
+
+## The size of each card for a number of slots no wider than widest: full size, or smaller
+## to fit the box with GAP between cards.
+func fitted_tile(slots: int, widest: float) -> Vector2:
 	if _box == Vector2.ZERO or slots <= 0:
 		return TILE_SIZE
-	var wide: float = (_box.x - (slots - 1) * GAP) / slots
+	var wide: float = minf((_box.x - (slots - 1) * GAP) / slots, widest)
 	var fit: float = minf(1.0, minf(wide / TILE_SIZE.x, _box.y / TILE_SIZE.y))
 	return (TILE_SIZE * fit).floor()
+
+
+## Sets the gap between cards and the widest a card may be (INF for what the box allows),
+## as a row too short for the board needs; the cards keep their shape.
+func narrow(gap: int, widest: float) -> void:
+	if gap == _gap and is_equal_approx(widest, _widest):
+		return
+	_gap = gap
+	_widest = widest
+	add_theme_constant_override("separation", _gap)
+	for card: TipHost in cards:
+		card.custom_minimum_size = tile_size(cards.size())
 
 
 ## Adds slots up to the count, and sizes every card for it.

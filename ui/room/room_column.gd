@@ -9,6 +9,9 @@ extends Container
 
 ## The room left for what stands on the shelf changed: what fits itself down fits into it.
 signal shelf_room_changed(tall: float)
+## How wide the counter's row may be, told before every layout: from the room's side to
+## the doorway's jamb. What stands on the counter fits itself into it.
+signal counter_room(wide: float)
 
 ## How many rows a page has.
 const ROWS: int = 4
@@ -51,6 +54,9 @@ func _sort() -> void:
 	if rows.size() != ROWS:
 		return
 	var room: StoreRoom = RoomKit.ROOM
+	# What stands on the counter ends at the doorway's jamb; the counter runs on under it.
+	var along: float = RoomBackdrop.doorway(size).position.x - room.side
+	counter_room.emit(along)
 	var tall: Array[float] = []
 	for row: Control in rows:
 		tall.append(row.get_combined_minimum_size().y)
@@ -70,8 +76,6 @@ func _sort() -> void:
 	holes += clampf(most - holes, 0.0, spare)
 	var shelf: float = foot - tall[3] - lerpf(room.shelf_gap.x, room.shelf_gap.y, share) - holes
 	var wall: float = RoomBackdrop.doorway(size).position.x - room.door_gap - room.side
-	# What stands on the counter ends at the doorway's jamb; the counter runs on under it.
-	var along: float = RoomBackdrop.doorway(size).position.x - room.side
 	var wide: float = size.x - room.side * 2.0
 	fit_child_in_rect(rows[0], Rect2(room.side, room.top_gap, wide, tall[0]))
 	fit_child_in_rect(rows[1], Rect2(room.side, shelf - tall[1], wall, tall[1]))
