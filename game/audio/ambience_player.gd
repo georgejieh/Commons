@@ -4,10 +4,15 @@ extends Node
 ## one looping player per bed on the Ambience bus, made once. DreadLayers passes the
 ## shown layer weights every frame; each bed's gain eases toward what they ask for over
 ## the score's fade_seconds. A bed at zero is paused, so it costs nothing in the mix. It
-## is silent until the table first follows the board, so the title has none.
+## is silent until the table first follows the board, so the title has none, and silent
+## throughout while the score's plays is off.
 
 ## The ambience score: the beds to loop, their gains, and the fade, duck and hush timings.
 const SCORE: AmbienceScore = preload("res://data/audio/ambience_score.tres")
+
+## Whether the beds sound at all, taken from the score when the player is made. Off,
+## follow() leaves every bed silent.
+var plays: bool = SCORE.plays
 
 var _players: Array[AudioStreamPlayer] = []
 var _gains: PackedFloat32Array = []
@@ -78,8 +83,11 @@ func _process(delta: float) -> void:
 		_sound(_players[index], _level(index), SCORE.beds[index].volume_db)
 
 
-## Sets each bed's target from the dread layers' shown weights. No allocation.
+## Sets each bed's target from the dread layers' shown weights, or leaves every bed
+## silent while plays is off. No allocation.
 func follow(board: BoardState, layers: Array[HorrorLayer], intensity: float) -> void:
+	if not plays:
+		return
 	for index: int in SCORE.beds.size():
 		_targets[index] = AmbiencePlayer.gain_for(SCORE.beds[index], board, layers, intensity)
 

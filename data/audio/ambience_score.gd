@@ -6,6 +6,9 @@ extends Resource
 
 ## Every bed.
 @export var beds: Array[AmbienceBed] = []
+## Whether the beds sound at all. Off while the table has no music under it: beds alone
+## in a silent room read as a fault, not as dread.
+@export var plays: bool = true
 ## Seconds a bed takes to fade fully in or out, on top of the board's own easing.
 @export var fade_seconds: float = 4.0
 ## Names of the sound effects the beds dip under.

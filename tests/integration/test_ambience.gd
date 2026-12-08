@@ -2,7 +2,8 @@ extends GdUnitTestSuite
 ## The ambience follows the board: every board state resolves to beds whose loops
 ## load, the clean board is silent, beds crossfade to their targets, dip under hero
 ## effects, the crowd hushes when the player plays, and the beds sit on their own bus
-## under Effects, keyed down by voices.
+## under Effects, keyed down by voices. The score ships with its beds held back until
+## the music is in, so every other case here turns them on for itself.
 
 const SCORE: AmbienceScore = preload("res://data/audio/ambience_score.tres")
 const CONFIG: HorrorConfig = preload("res://data/horror/horror_config.tres")
@@ -34,11 +35,13 @@ var _ambience: AmbiencePlayer
 func before_test() -> void:
 	_ambience = auto_free(AmbiencePlayer.new())
 	add_child(_ambience)
+	_ambience.plays = true
 	# The test steps the fades itself.
 	_ambience.set_process(false)
 
 
 func after_test() -> void:
+	Audio.ambience.plays = SCORE.plays
 	Settings.set_value("horror_intensity", SettingsStore.DEFAULTS.get("horror_intensity"))
 
 
@@ -70,6 +73,26 @@ func test_every_board_state_resolves_to_its_mix() -> void:
 				. override_failure_message("%s should be silent in %s" % [bed_id, state])
 				. is_equal(0.0)
 			)
+
+
+func test_the_beds_wait_for_the_music() -> void:
+	(
+		assert_bool(SCORE.plays)
+		. override_failure_message(
+			"The beds are held back until the music is in; turn them on with the music."
+		)
+		. is_false()
+	)
+	_ambience.plays = SCORE.plays
+	for state: String in BoardState.BOARD_STATES:
+		_settle_on(state, 1.0)
+		for index: int in SCORE.beds.size():
+			(
+				assert_float(_ambience.bed_level(SCORE.beds[index].id))
+				. override_failure_message("%s in %s" % [SCORE.beds[index].id, state])
+				. is_equal(0.0)
+			)
+			assert_bool(_player(index).playing).is_false()
 
 
 func test_a_fresh_player_is_silent_as_on_the_title() -> void:
@@ -185,6 +208,7 @@ func test_the_table_moves_the_beds_and_leaving_it_silences_them() -> void:
 	var materials: Dictionary[String, ShaderMaterial] = {}
 	var seats: Array[SeatPanel] = []
 	dread.setup(materials, dressing, seats)
+	Audio.ambience.plays = true
 	dread.force(90, 90, false)
 	# Stepped: one step as long as a whole fade, so the test waits on no frame of play.
 	Audio.ambience._process(SCORE.fade_seconds + 0.1)

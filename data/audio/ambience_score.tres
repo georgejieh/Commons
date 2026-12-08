@@ -61,5 +61,6 @@ response = PackedVector2Array(0, 0, 0.85, 1)
 [resource]
 script = ExtResource("1")
 beds = Array[ExtResource("2")]([SubResource("hollow"), SubResource("wind"), SubResource("drone"), SubResource("rustle"), SubResource("whispers"), SubResource("clock"), SubResource("crowd")])
+plays = false
 duck_events = Array[String](["bomb_played", "rocket_played", "quota_met", "quota_missed"])
 hush_beds = Array[String](["crowd"])
