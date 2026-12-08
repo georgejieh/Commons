@@ -13,6 +13,8 @@ const SEED: int = 4242
 const COUNTS: Array[int] = [4, 22, 333]
 ## The Campaigns the walk's fullest store frame holds (tools/playtest_room.gd).
 const WALK_CAMPAIGNS: Array[String] = ["grain_loan", "seizure_notice", "mutual_aid"]
+## The least room between a cubbyhole's post and the thing or label beside it.
+const POST_CLEAR: float = 4.0
 
 var _app: App
 var _was_size: Vector2i
@@ -213,10 +215,15 @@ func test_the_counters_cards_share_one_width_and_one_name_size() -> void:
 
 
 ## On the shelf every thing's paint and its label's stand as far from their cubbyhole's
-## boards, and the labels and the deck cards' price tags share one centre line, in both
-## shops at every text size on both windows.
+## posts' lit faces by paint, within a pixel and POST_CLEAR at least
+## (fix 12: each plate ended 1 to 2 px from its right post), and the labels and the deck
+## cards' price tags share one centre line, in both shops at every text size on both
+## windows.
 func test_the_shelf_keeps_one_line_and_even_boards() -> void:
 	var label: RoomBox = RoomBox.new(RoomParts.LABEL, RoomShadow.Kind.NONE)
+	var cubby: RoomPart = RoomKit.part(RoomParts.CUBBY)
+	var face: Vector2 = RoomKit.ROOM.post_face
+	var posts: Vector4 = (Vector4(face.x, 0.0, face.y, 0.0) - cubby.bleed) * cubby.drawn
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
@@ -229,8 +236,13 @@ func test_the_shelf_keeps_one_line_and_even_boards() -> void:
 						continue
 					var paint: Rect2 = ArtSilhouette.in_rect(prop.rest_face(), prop.thing_rect())
 					var plate: Rect2 = label.painted_rect(prop.plate_rect())
-					var left: float = paint.position.x
-					var right: float = prop.size.x - plate.end.x
+					var left: float = paint.position.x - posts.x
+					var right: float = prop.size.x - posts.z - plate.end.x
+					(
+						assert_float(minf(left, right))
+						. override_failure_message("%s '%s' by its posts" % [where, prop.text])
+						. is_greater_equal(POST_CLEAR)
+					)
 					(
 						assert_float(left)
 						. override_failure_message(

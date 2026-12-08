@@ -111,8 +111,14 @@ func _fit_things(props: Array[Control]) -> void:
 	most = maxf(most, room.prop_height.x)
 	wants.emit(most + boards)
 	var tall: float = clampf(size.y - boards, room.prop_height.x, most)
-	for prop: PropButton in props:
-		prop.set_thing_tall(tall)
+	# Each piece rounds its least width, so the share above can leave the row a pixel over
+	# the wall: the things give that pixel too, not the words.
+	while true:
+		for prop: PropButton in props:
+			prop.set_thing_tall(tall)
+		if _stands() or tall <= room.prop_height.x:
+			return
+		tall = maxf(tall - 1.0, room.prop_height.x)
 
 
 ## Shares a row's spare width among its pieces by the width each needs.
