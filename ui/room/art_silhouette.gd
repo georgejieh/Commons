@@ -19,7 +19,10 @@ static func used(texture: Texture2D) -> Rect2:
 		if image != null and not image.is_empty():
 			if image.is_compressed():
 				image.decompress()
-			box = Rect2(image.get_used_rect())
+			# An imported picture can be stored smaller than it is drawn.
+			var ratio: Vector2 = texture.get_size() / Vector2(image.get_size())
+			var found: Rect2 = Rect2(image.get_used_rect())
+			box = Rect2(found.position * ratio, found.size * ratio)
 		_found[texture] = box
 	return _found[texture]
 
@@ -33,30 +36,33 @@ static func edge(texture: Texture2D, side: Side) -> PackedFloat32Array:
 		if image != null and image.is_compressed():
 			image.decompress()
 		for each: int in 4:
-			found.append(ArtSilhouette._depths(image, each))
+			found.append(ArtSilhouette._depths(image, each, texture.get_size()))
 		_edges[texture] = found
 	return _edges[texture][side]
 
 
-## How far in from side the paint starts on each line of image across that side.
-static func _depths(image: Image, side: int) -> PackedFloat32Array:
+## How far in from side the paint starts on each line across that side, in the pixels of a
+## sprite drawn shown big, whatever size its image is stored at.
+static func _depths(image: Image, side: int, shown: Vector2) -> PackedFloat32Array:
 	var depths: PackedFloat32Array = []
 	if image == null or image.is_empty():
 		return depths
 	var extent: Vector2i = image.get_size()
+	var ratio: Vector2 = shown / Vector2(extent)
 	var across: bool = side == SIDE_TOP or side == SIDE_BOTTOM
 	var reach: int = extent.y if across else extent.x
 	var far: bool = side == SIDE_RIGHT or side == SIDE_BOTTOM
-	depths.resize(extent.x if across else extent.y)
+	depths.resize(roundi(shown.x if across else shown.y))
 	for line: int in depths.size():
+		var stored: int = floori(line / (ratio.x if across else ratio.y))
 		var depth: int = 0
 		while depth < reach:
 			var into: int = reach - 1 - depth if far else depth
-			var pixel: Vector2i = Vector2i(line, into) if across else Vector2i(into, line)
+			var pixel: Vector2i = Vector2i(stored, into) if across else Vector2i(into, stored)
 			if image.get_pixelv(pixel).a >= 0.5:
 				break
 			depth += 1
-		depths[line] = depth
+		depths[line] = depth * (ratio.y if across else ratio.x)
 	return depths
 
 
