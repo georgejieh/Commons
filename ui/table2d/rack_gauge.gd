@@ -3,8 +3,9 @@ extends RefCounted
 ## A gauge's plate on the rack (ADR 0046): its name and its bar on the paper face inside
 ## the brass rim, kept one pad from the rim's painted inner rule on every side, by paint:
 ## the bar's left, right and foot, and the name's ink at the top, the name's own gap
-## between it and the bar. The pad clears the rim's rivets, so the name and the bar share
-## a left edge one pad in (fix 16). The plate keeps the width it had with the label's
+## between it and the bar. The pad clears the rim's rivets, so the name's ink and the bar
+## share a left edge one pad in (fix 16; the ink, not the first letter's box, since fix
+## 17). The plate keeps the width it had with the label's
 ## inset, the bar giving what the pads take; it keeps its height too while the bar stays
 ## bar_least tall or more, and grows, about its middle on the rack, by what keeps it so.
 
@@ -20,6 +21,9 @@ static func plate(words: String, bar: Control) -> PanelContainer:
 	lines.add_theme_constant_override("separation", 0)
 	lines.add_child(label)
 	lines.add_child(bar)
+	# The name's ink, not its first letter's side bearing, stands on the bar's left edge.
+	var bearing: float = ink_left(label)
+	lines.sort_children.connect(func() -> void: label.position.x = -bearing)
 	holder.add_child(lines)
 	return holder
 
@@ -48,6 +52,36 @@ static func ink_top(label: Label) -> float:
 	var line: TextLine = TextLine.new()
 	line.add_string(label.text.to_upper() if label.uppercase else label.text, font, px)
 	return font.get_ascent(px) + TypeInk.box(line.get_rid()).position.y
+
+
+## How far right of the label's box its ink starts, in the eyebrow's type as the theme
+## sets it: the first column of the first letter's rendered glyph that is half inked, so
+## by paint and not by the glyph's padded box (TypeInk.box reads a pixel or two left).
+static func ink_left(label: Label) -> float:
+	var font: Font = CommonsTheme.MEDIUM
+	var px: int = TextSize.px(CommonsTheme.STYLE.eyebrow_size)
+	var line: TextLine = TextLine.new()
+	line.add_string(label.text.to_upper() if label.uppercase else label.text, font, px)
+	var server: TextServer = TextServerManager.get_primary_interface()
+	var glyphs: Array[Dictionary] = server.shaped_text_get_glyphs(line.get_rid())
+	if glyphs.is_empty():
+		return 0.0
+	var glyph: Dictionary = glyphs[0]
+	var face: RID = glyph["font_rid"]
+	var at_size: Vector2i = Vector2i(int(glyph["font_size"]), 0)
+	var index: int = glyph["index"]
+	var uv: Rect2 = server.font_get_glyph_uv_rect(face, at_size, index)
+	var sheet: int = server.font_get_glyph_texture_idx(face, at_size, index)
+	var image: Image = server.font_get_texture_image(face, at_size, sheet)
+	var shift: Vector2 = glyph["offset"]
+	var from: float = shift.x + server.font_get_glyph_offset(face, at_size, index).x
+	var step: float = server.font_get_glyph_size(face, at_size, index).x / maxf(uv.size.x, 1.0)
+	for column: int in int(uv.size.x):
+		for row: int in int(uv.size.y):
+			var texel: Vector2i = Vector2i(int(uv.position.x) + column, int(uv.position.y) + row)
+			if image.get_pixelv(texel).a >= 0.5:
+				return from + column * step
+	return from
 
 
 ## What a plate inset by paint gives its bar over one inset by the label's inset: width

@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## plate's painted inner rule on its left, its right and its foot, by paint, and the
 ## gauge's name keeps that pad from the top by its ink. The pad is 12 px, so no letter of
 ## the name and no pixel of the bar comes within 3 px of a rivet's paint (fix 16); the
-## name and the bar share a left edge, and the bar is at least bar_least tall.
+## name's ink and the bar share a left edge, and the bar is at least bar_least tall.
 
 ## How near two pads must be to count as one, in pixels.
 const SAME: float = 1.0
@@ -44,6 +44,46 @@ func _table(level: int, screen: Vector2i) -> TableScreen:
 	for _frame: int in 4:
 		await await_idle_frame()
 	return table
+
+
+## The plate's face starts right inside its rim's inner rule on every side: of the three
+## lines just outside the face, the one next to it is the darkest, along the middle half
+## of each side (fix 17: the foot's face was read three lines up, at the rule's bevel, so
+## the foot's pad by paint was 2 to 3 px more than the sides').
+func test_the_plates_face_starts_at_its_rules_darkest_line() -> void:
+	var image: Image = RoomKit.art(RoomParts.LABEL).get_image()
+	if image.is_compressed():
+		image.decompress()
+	var face: Vector4 = TableDesk.DESK.plate_face
+	var extent: Vector2i = image.get_size()
+	for side: int in 4:
+		var across: bool = side == SIDE_LEFT or side == SIDE_RIGHT
+		var length: int = extent.y if across else extent.x
+		var depth: int = int(face[side])
+		var shades: Array[float] = []
+		for out: int in 3:
+			var line: int = depth - 1 - out
+			var sum: float = 0.0
+			for along: int in range(floori(length / 4.0), floori(length * 0.75)):
+				var at: Vector2i = _at_depth(extent, side, line, along)
+				sum += image.get_pixelv(at).get_luminance()
+			shades.append(sum)
+		(
+			assert_float(shades[0])
+			. override_failure_message("side %d: lines out %s" % [side, shades])
+			. is_less(minf(shades[1], shades[2]))
+		)
+
+
+func _at_depth(extent: Vector2i, side: int, line: int, along: int) -> Vector2i:
+	match side:
+		SIDE_LEFT:
+			return Vector2i(line, along)
+		SIDE_TOP:
+			return Vector2i(along, line)
+		SIDE_RIGHT:
+			return Vector2i(extent.x - 1 - line, along)
+	return Vector2i(along, extent.y - 1 - line)
 
 
 ## The plate's face the pads are read from is where its art paints the rim's inner rule:
@@ -107,6 +147,11 @@ func test_each_bar_keeps_one_pad_from_its_plates_rim() -> void:
 						label.global_position.y + RackGauge.ink_top(label) - inner.position.y
 					)
 					var bar: Rect2 = (lines.get_child(1) as Control).get_global_rect()
+					var ink: float = label.global_position.x + RackGauge.ink_left(label)
+					if absf(ink - bar.position.x) > 0.5:
+						problems.append(
+							"%s: ink left %.2f, bar %.2f" % [where, ink, bar.position.x]
+						)
 					var pads: Array[float] = [
 						bar.position.x - inner.position.x,
 						inner.end.x - bar.end.x,
@@ -189,7 +234,9 @@ func _check_rivets(plate: PanelContainer, where: String, problems: PackedStringA
 		var near: Rect2 = rivet.grow(RIVET_CLEAR)
 		if near.intersects(ink) or near.intersects(bar):
 			problems.append("%s: within %.0f px of the rivet %s" % [named, RIVET_CLEAR, rivet])
-	if absf(ink.position.x - bar.position.x) > SAME:
+	# The ink's left edge by paint (RackGauge.ink_left): the glyph's box is padded.
+	var left: float = label.global_position.x + RackGauge.ink_left(label)
+	if absf(left - bar.position.x) > SAME:
 		problems.append(named + ": the name and the bar do not share a left edge")
 	if bar.size.y < TableDesk.DESK.bar_least - 0.01:
 		problems.append(named + ": the bar is under %.0f px" % TableDesk.DESK.bar_least)

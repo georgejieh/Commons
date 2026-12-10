@@ -182,8 +182,9 @@ extends Resource
 ## Each meter's bar, in pixels.
 @export var meter_bar: Vector2 = Vector2(150.0, 18.0)
 ## A gauge plate's paper face, where its brass rim's inner rule ends, in from each side of
-## its sprite in the sprite's own pixels: left, top, right, bottom (RackGauge).
-@export var plate_face: Vector4 = Vector4(10.0, 10.0, 10.0, 11.0)
+## its sprite in the sprite's own pixels: left, top, right, bottom (RackGauge). Each is the
+## line inside the rule's darkest line; the foot's bevel above its rule is paper's shade.
+@export var plate_face: Vector4 = Vector4(10.0, 10.0, 10.0, 8.0)
 ## The pad a gauge's bar keeps from its plate's face on the left, the right and the foot,
 ## and its name from the top and the left, in pixels: 3 px clear of the rim's rivets. The
 ## bar takes what the plate's room leaves.
