@@ -5,7 +5,8 @@ extends Control
 ## holds, fan_step apart so each shows its own dark edge. The front back is a picture of
 ## its own, which carries the dread's eye (BackEyes); the rest are drawn behind it, turned
 ## a little further each. Each back's corners are cut round as a card's are, scaled to its
-## size (CardStock.CORNERS), and so is the dark edge under it. It never takes a click.
+## size (CardStock.CORNERS) but never under fan_corner, and so is the dark edge under it.
+## It never takes a click.
 
 ## The front back, which carries the dread's eye.
 var front: TextureRect = TextureRect.new()
@@ -67,14 +68,21 @@ func _draw() -> void:
 	_draw_back(Rect2(front.position, back))
 
 
-## One back at face, its corners cut round as a card's are at its size, over its dark edge.
-func _draw_back(face: Rect2) -> void:
-	var share: float = face.size.x / CardStock.CARD.x
-	var radii: Array[float] = []
-	var edged: Array[float] = []
+## The radii a back wide across is cut round at, corner by corner from its top left: a
+## card's own at its size, never under fan_corner.
+static func corners(wide: float) -> Array[float]:
+	var made: Array[float] = []
 	for radius: float in CardStock.CORNERS:
-		radii.append(radius * share)
-		edged.append(radius * share + _desk.fan_edge)
+		made.append(maxf(radius * wide / CardStock.CARD.x, TableDesk.DESK.fan_corner))
+	return made
+
+
+## One back at face, its corners cut round as corners() gives, over its dark edge.
+func _draw_back(face: Rect2) -> void:
+	var radii: Array[float] = corners(face.size.x)
+	var edged: Array[float] = []
+	for radius: float in radii:
+		edged.append(radius + _desk.fan_edge)
 	draw_colored_polygon(PaperCut.rounded(face.grow(_desk.fan_edge), edged), _desk.fan_edge_ink)
 	var outline: PackedVector2Array = PaperCut.rounded(face, radii)
 	var uvs: PackedVector2Array = []

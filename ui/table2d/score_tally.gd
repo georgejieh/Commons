@@ -12,8 +12,11 @@ signal landed(total_text: String)
 
 ## A chit's least size, in pixels.
 const TILE: Vector2 = Vector2(96, 70)
-## A chit's padding inside the paper's printed border, in pixels.
+## A chit's padding over and under its words, from the paper's edge, in pixels.
 const PADDING: int = 18
+## A chit's padding beside its words, from the paper's edge, in pixels: the paper's printed
+## rule ends 17 px in, and the words keep 6 px and more off it at every text size.
+const SIDE: int = 24
 ## The figures' type at Standard.
 const VALUE_SIZE: int = 26
 ## The total's type at Standard.
@@ -222,7 +225,10 @@ func _stop() -> void:
 func _add_tile(caption: String, ink: Color, value_size: int) -> void:
 	var tile: PanelContainer = PanelContainer.new()
 	tile.custom_minimum_size = TILE
-	tile.add_theme_stylebox_override("panel", ScreenKit.paper_style(PADDING))
+	var paper: StyleBoxTexture = ScreenKit.paper_style(PADDING)
+	paper.content_margin_left = SIDE
+	paper.content_margin_right = SIDE
+	tile.add_theme_stylebox_override("panel", paper)
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box: VBoxContainer = VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
