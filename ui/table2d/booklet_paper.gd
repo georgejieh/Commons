@@ -2,9 +2,8 @@ class_name BookletPaper
 extends RefCounted
 ## How the open Rules booklet is drawn (ADR 0046): its shadow on the desk, a red cloth
 ## cover showing round the pages, the stacked edges of the pages under each page at its
-## outer side and foot, two pages of the game's own paper, the fold's shade down the spine,
-## and the index tabs down the right page's fore-edge (IndexTab), the closed ones under the
-## page block and the open one joined to its page. The cover, the stacked edges and the
+## outer side and foot, two pages of the game's own paper and the fold's shade down the
+## spine. The cover, the stacked edges and the
 ## pages are cut round at their outer corners as the sheets are (PaperCut), square only at
 ## the spine. Worn as the village spoils, as every paper is.
 
@@ -12,9 +11,8 @@ extends RefCounted
 const COVER_ROUND: float = 1.4
 
 
-## Draws the booklet whose pages fill size on canvas, its cover reaching past them, with
-## tabs down its fore-edge and the tab open lying open (-1 for none).
-static func draw(canvas: CanvasItem, size: Vector2, tabs: Array[Button], open: int) -> void:
+## Draws the booklet whose pages fill size on canvas, its cover reaching past them.
+static func draw(canvas: CanvasItem, size: Vector2) -> void:
 	var desk: DeskTop = TableDesk.DESK
 	var whole: Rect2 = Rect2(Vector2.ZERO, size)
 	var bound: Rect2 = whole.grow(desk.cover)
@@ -26,7 +24,6 @@ static func draw(canvas: CanvasItem, size: Vector2, tabs: Array[Button], open: i
 	)
 	canvas.draw_colored_polygon(drop, desk.booklet_shadow)
 	_cover(canvas, bound, cover)
-	IndexTab.draw_closed(canvas, tabs, open)
 	var half: float = size.x / 2.0
 	var paper: StyleBox = ScreenKit.paper_style(0)
 	for left: float in [0.0, half]:
@@ -34,14 +31,12 @@ static func draw(canvas: CanvasItem, size: Vector2, tabs: Array[Button], open: i
 		var corners: Array[float] = _page_corners(left > 0.0)
 		_stack(canvas, page, left > 0.0, corners)
 		paper.draw(canvas.get_canvas_item(), page)
-	IndexTab.draw_shadow(canvas, tabs, open, size.x)
 	for left: float in [0.0, half]:
 		var edge: PackedVector2Array = PaperCut.rounded(
 			Rect2(left, 0.0, half, size.y), _page_corners(left > 0.0)
 		)
 		edge.append(edge[0])
 		canvas.draw_polyline(edge, desk.page_edge, 1.0, true)
-	IndexTab.draw_open(canvas, tabs, open, size.x)
 	_fold(canvas, half, size.y)
 
 

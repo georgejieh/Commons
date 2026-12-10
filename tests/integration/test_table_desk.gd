@@ -324,8 +324,8 @@ func test_the_rules_booklet_turns_by_keys_pad_and_mouse() -> void:
 	booklet.corners()[0].pressed.emit()
 	await await_idle_frame()
 	assert_int(booklet.shown()).is_equal(0)
-	# Its tabs open each part.
-	TestInput.press(self, booklet, tr("rules.round.title"))
+	# The names in its running head open each part.
+	TestInput.press(self, booklet, tr("rules.round.title").to_upper())
 	await await_idle_frame()
 	assert_int(booklet.shown()).is_greater(0)
 	# The arrows turn the pages, never the hand's cursor, while it is open.

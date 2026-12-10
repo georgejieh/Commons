@@ -45,7 +45,7 @@ func _draw() -> void:
 	var turned: Vector2 = along + up - tip
 	draw_colored_polygon([along, up, turned], underside())
 	draw_polyline([along, turned, up], _desk.page_edge, 1.0, true)
-	var px: int = TextSize.px(CheatSheet.TAB_SIZE)
+	var px: int = TextSize.px(CheatSheet.SMALL_SIZE)
 	_arrow(ScreenKit.DISPLAY_BOLD, px, ScreenKit.INK, (along + up + turned) / 3.0)
 
 
@@ -54,9 +54,9 @@ static func underside() -> Color:
 	return RoomKit.paper().darkened(0.06)
 
 
-## The type the arrow is drawn at: the tabs', 18 px at Standard.
+## The type the arrow is drawn at: the running head's, 18 px at Standard.
 static func arrow_px() -> int:
-	return TextSize.px(CheatSheet.TAB_SIZE)
+	return TextSize.px(CheatSheet.SMALL_SIZE)
 
 
 func _arrow(font: Font, px: int, ink: Color, centre: Vector2) -> void:
