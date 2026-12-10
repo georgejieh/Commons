@@ -217,7 +217,7 @@ func reach_below() -> float:
 
 ## Hops a card of the top play over seconds as its Grain is counted.
 func tick_card(card_id: int, seconds: float) -> void:
-	var view: CardView = _view_of(card_id)
+	var view: CardView = view_of(card_id)
 	if view != null and not _motion.still and seconds > 0.0:
 		_hop(view, seconds)
 
@@ -226,7 +226,7 @@ func tick_card(card_id: int, seconds: float) -> void:
 ## unless motion is reduced. Returns where it lies on screen, or an empty box when it is
 ## not on the pile.
 func flash_card(card_id: int, seconds: float) -> Rect2:
-	var view: CardView = _view_of(card_id)
+	var view: CardView = view_of(card_id)
 	if view == null:
 		return Rect2()
 	if not _motion.still and seconds > 0.0:
@@ -255,8 +255,8 @@ func _hop(view: CardView, seconds: float) -> void:
 	hop.tween_property(view, "position:y", rest, seconds * 0.6)
 
 
-## The view of a card on the pile, the top play first, or null.
-func _view_of(card_id: int) -> CardView:
+## The view of a card on the pile, the top play first, buried plays after, or null.
+func view_of(card_id: int) -> CardView:
 	for index: int in range(_views.size() - 1, -1, -1):
 		if _views[index].card_id == card_id:
 			return _views[index]

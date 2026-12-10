@@ -6,7 +6,8 @@ extends GdUnitTestSuite
 ## exactly those Landlord's Ledger doubles, in a round with Struggle Session, Levy and a
 ## plot swap in it. A marked card played lands on the pile folded. The fold shows in the
 ## fullest hand, twenty cards, clear of the next card and of the rank, at every text size in
-## both windows. A peasant's hand carries none.
+## both windows. A round saved and resumed folds them again, on the pile too. A peasant's
+## hand carries none.
 
 const SEEDS: Array[int] = [4242, 4301, 5101, 7731, 6011, 3307]
 const LEDGER: String = "landlords_ledger"
@@ -156,6 +157,79 @@ func test_the_marked_cards_are_the_kittys_in_hand_and_the_ones_the_ledger_double
 		self, func() -> bool: return pile.top_ids() == one, "the play on the pile", WAIT_SECONDS
 	)
 	assert_bool(pile.top_views()[0].shows_kitty()).is_true()
+
+
+## A round saved after the landlord played a kitty card and resumed as Continue resumes it
+## (App.resume_to_screen): the table, made again from the save, folds the kitty's cards
+## still held and no other, and the card played lies folded on the pile, under a villager's
+## play that beat it.
+func test_a_resumed_round_folds_the_kittys_cards_again() -> void:
+	var played: Array[int] = await _kitty_card_on_top()
+	(
+		assert_bool(played.is_empty())
+		. override_failure_message("no kitty card held the pile")
+		. is_false()
+	)
+	var held: Array[int] = _kitty_in_hand()
+	assert_int(held.size()).is_equal(2)
+	_app.resume_to_screen()
+	for _frame: int in 3:
+		await await_idle_frame()
+	var resumed: TableScreen = _app.switcher.current() as TableScreen
+	assert_object(resumed).is_not_null()
+	resumed.skip_events()
+	await await_idle_frame()
+	assert_array(_kitty_in_hand()).contains_exactly_in_any_order(held)
+	assert_array(_marked(resumed)).contains_exactly_in_any_order(held)
+	var on_pile: CardView = resumed.pile.view_of(played[0])
+	assert_object(on_pile).is_not_null()
+	assert_bool(on_pile.shows_kitty()).is_true()
+
+
+## Bids for the landlord's seat each time it is offered and keeps the hand, through the
+## run's commands, to the player's first lead as landlord; false if the Set ends first.
+func _lead_as_landlord() -> bool:
+	var controller: RunController = _app.controller
+	var driver: ControllerScript = ControllerScript.new()
+	for _step: int in STEPS:
+		match controller.awaiting():
+			RunController.AWAIT_BID:
+				controller.bid(true)
+			RunController.AWAIT_SWAP:
+				controller.swap([], [])
+			RunController.AWAIT_PLAY:
+				var leads: bool = controller.table.seat_view().public.history.is_empty()
+				if _loop().state.landlord_seat == Seats.PLAYER and leads:
+					return true
+				driver.act(controller)
+			RunController.AWAIT_SET_OVER, RunController.AWAIT_RUN_OVER:
+				return false
+			_:
+				if not driver.act(controller):
+					return false
+	return false
+
+
+## Plays runs by their commands alone, so a save resumes them (the other tests' stage sets
+## the run's state by hand, which a save does not record), until one where the player,
+## landlord, leads a kitty card and it still lies on the pile, beaten or not, when the turn
+## comes back.
+## Returns that card, or nothing.
+func _kitty_card_on_top() -> Array[int]:
+	for seed_value: int in SEEDS:
+		_app.new_run(seed_value)
+		if not _lead_as_landlord():
+			continue
+		var table: TableScreen = await _table()
+		var played: Array[int] = [_marked(table).max()]
+		if _app.controller.play(played) != RunController.OK:
+			return []
+		table.skip_events()
+		await await_idle_frame()
+		var back: bool = _app.controller.awaiting() == RunController.AWAIT_PLAY
+		if back and table.pile.view_of(played[0]) != null:
+			return played
+	return []
 
 
 func test_a_peasants_hand_carries_no_fold() -> void:
