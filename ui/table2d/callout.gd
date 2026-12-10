@@ -40,10 +40,10 @@ const RAY_ALPHA: float = 0.3
 const RAY_SPEED: float = 0.45
 ## The thickness of the trim along the band's edges, in pixels.
 const EDGE: float = 6.0
-## The side of the villager's face on the cloth at most, in pixels; smaller on a band
-## too narrow to hold it with FACE_CLOTH clear of each trim.
+## The side of the villager's photograph, paper edge and all, on the cloth at most, in
+## pixels; smaller on a band too narrow to hold it with FACE_CLOTH clear of each trim.
 const FACE_SIZE: float = 190.0
-## The red cloth kept clear between the face and each trim's inner edge, in pixels.
+## The red cloth kept clear between the photograph and each trim's inner edge, in pixels.
 const FACE_CLOTH: float = 10.0
 ## The space along the band between the face and the words beside it, in pixels.
 const FACE_GAP: float = 56.0
@@ -70,7 +70,7 @@ var _from_left: bool = true
 var _spin: float = 0.0
 var _word: Label = Label.new()
 var _sub: Label = Label.new()
-var _face: TextureRect = TextureRect.new()
+var _face: BannerPhoto = BannerPhoto.new()
 var _tween: Tween = null
 var _held_at: Vector2 = Vector2.ZERO
 var _held_scale: float = 0.0
@@ -87,12 +87,7 @@ func _ready() -> void:
 		add_child(label)
 	_word.add_theme_constant_override("outline_size", 18)
 	_sub.add_theme_constant_override("outline_size", 8)
-	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_face.size = Vector2.ONE * FACE_SIZE
-	_face.pivot_offset = _face.size / 2.0
 	_face.rotation = BAND_TILT
-	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_face)
 	_rest()
 
@@ -295,10 +290,11 @@ func _lay_out(word: String, sub: String, face: Texture2D, held: Vector2) -> void
 		_held_scale = face_side / held.y
 		picture = held.x * _held_scale
 	var room: float = picture + FACE_GAP if picture > 0.0 else 0.0
-	_face.texture = face
-	_face.visible = face != null
-	_face.size = Vector2.ONE * face_side
-	_face.pivot_offset = _face.size / 2.0
+	_face.show_face(face, face_side)
+	# The picture's painted edge across it from its middle: a photograph's worn paper's.
+	var span: Vector2 = Vector2(-picture, picture) / 2.0
+	if face != null:
+		span = _face.painted_span() - Vector2.ONE * face_side / 2.0
 	_word.text = word
 	_word.add_theme_font_size_override(
 		"font_size", _fitted(word, WORD_SIZE[_tier], WORD_ROOM.y, room)
@@ -317,11 +313,12 @@ func _lay_out(word: String, sub: String, face: Texture2D, held: Vector2) -> void
 	var reach: Vector2 = _paint_reach(word_ink, sub_ink)
 	var along: float = 0.0
 	if picture > 0.0:
-		along = -(reach.x + reach.y) / 2.0 - side * (FACE_GAP + picture) / 2.0
+		along = -(reach.x + reach.y) / 2.0 - side * (FACE_GAP + span.y - span.x) / 2.0
 	_set_ink(_word, word_ink, Vector2(along, (word_ink.size.y - block.y) / 2.0))
 	_set_ink(_sub, sub_ink, Vector2(along, (block.y - sub_ink.size.y) / 2.0))
 	var near_end: float = along + (reach.y if side > 0.0 else reach.x)
-	_held_at = _on_band(Vector2(near_end + side * (FACE_GAP + picture / 2.0), 0.0))
+	var middle: float = near_end + side * FACE_GAP - (span.x if side > 0.0 else span.y)
+	_held_at = _on_band(Vector2(middle, 0.0))
 	_face.position = _held_at - _face.size / 2.0
 
 
