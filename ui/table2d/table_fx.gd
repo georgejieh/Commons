@@ -46,8 +46,10 @@ func tag(text: String, around: Rect2, color: Color) -> Label:
 	var label: Label = _tags[_next_tag]
 	_next_tag = (_next_tag + 1) % TAGS
 	_show(label, text, color, TAG_SIZE)
+	# Centred by its ink, which a sign or a figure's bearing sets off its box's middle.
+	var ink: Rect2 = Callout.ink_of(label)
 	var at: Vector2 = Vector2(
-		around.get_center().x - label.size.x / 2.0, around.position.y - TAG_GAP - label.size.y
+		around.get_center().x - ink.get_center().x, around.position.y - TAG_GAP - label.size.y
 	)
 	if at.y < TAG_TOP:
 		at.y = around.end.y + TAG_GAP

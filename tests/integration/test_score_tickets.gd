@@ -8,6 +8,8 @@ extends GdUnitTestSuite
 
 ## How far the words keep from the printed rule at the sides, in pixels.
 const CLEAR: float = 6.0
+## The tag a level's half Zeal floats.
+const ZEAL_TAG: String = "+0.5 Zeal"
 
 var _was_size: Vector2i
 
@@ -64,6 +66,72 @@ func test_the_ticket_row_stands_on_the_boards_centre_line() -> void:
 
 ## The first column of paper inside the panel paper's printed rule, in its art's pixels:
 ## past the last dark column of the double rule down the middle of its left side.
+## A step with no card or Cadre of its own, as a level's Zeal, floats its tag over its
+## ticket, centred on it by ink within 1 px at every text size in both windows, the tally
+## scaled to its room and the ticket caught mid-stamp (fix 18: "+0.5 Zeal" stood 4 px left
+## of its ticket at Standard and 8 px right at Larger).
+func test_a_steps_float_centres_on_its_ticket() -> void:
+	AppKit.fresh_saves(self)
+	var app: App = AppKit.make(self)
+	app.new_run(5)
+	Settings.set_value("reduced_motion", false)
+	var problems: PackedStringArray = []
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			Settings.set_value(TextSize.SETTING, level)
+			get_tree().root.size = screen
+			var table: TableScreen = app.show_screen(ScreenId.TABLE, true)
+			await await_idle_frame()
+			table.skip_events()
+			await await_idle_frame()
+			var moments: TableMoments = table.moments
+			var where: String = "size %d %s" % [level, screen]
+			var seen: Array[bool] = [false]
+			var check: Callable = func(_kind: int, _at: int) -> void:
+				for label: Label in moments.fx.shown_tags():
+					if label.text != ZEAL_TAG:
+						continue
+					seen[0] = true
+					var ink: Rect2 = label.get_global_transform() * Callout.ink_of(label)
+					var chit: Rect2 = moments.tally.drawn_rects()[ScoreStep.Figure.ZEAL]
+					var off: float = ink.get_center().x - chit.get_center().x
+					if absf(off) > 1.0:
+						problems.append(
+							"%s: %s stands %.1f px off its ticket" % [where, ZEAL_TAG, off]
+						)
+			moments.sequence.beat_began.connect(check)
+			moments.on_event(_zeal_step_play())
+			await TestWait.until(
+				self, func() -> bool: return not moments.sequence.is_running(), "the play's score"
+			)
+			moments.sequence.beat_began.disconnect(check)
+			if not seen[0]:
+				problems.append("%s: no %s tag" % [where, ZEAL_TAG])
+	Saves.run_service().delete()
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+
+
+## A played Bomb of fives scored by the engine with a level's half Zeal added after it.
+func _zeal_step_play() -> RunEvent:
+	var cards: Array[CardInstance] = RoundScript.stacked_deal(["5555"], "").hands[0].cards()
+	var rules: RuleSet = RuleSet.default_rules()
+	var pattern: Pattern = RoundScript.classify(cards, rules, Ranks.identity_map()).pattern
+	var score: ScoreBreakdown = Scorer.score_play(
+		cards, pattern, 2, 0, false, ModifierStack.new(), Scorer.DEFAULT_PARAMS, 0, null, true
+	)
+	var zeal: float = score.zeal
+	var level: ScoreStep = ScoreStep.new(
+		ScoreStep.Figure.ZEAL, ScoreStep.Source.MODIFIER, ScoreStep.Op.ADD, 0.5, zeal, zeal + 0.5
+	)
+	var event: RunEvent = RunEvent.new(RunEvent.Type.PLAY_SCORED, 0, 0, score.total)
+	event.grain = score.grain
+	event.rate = score.rate
+	event.zeal = zeal + 0.5
+	event.steps = score.trail
+	event.steps.append(level)
+	return event
+
+
 func _rule_end() -> int:
 	var image: Image = ScreenKit.ART.panel_paper.get_image()
 	if image.is_compressed():
