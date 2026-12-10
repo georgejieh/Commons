@@ -49,7 +49,7 @@ The player's 17 cards: a 9; 10 J Q K A; a pair of 5s; four 3s; three 4s and a pa
 | 7 | Play the four 3s | "Four of a kind is a bomb. Play yours on his queens." | "Nothing he holds answers that." |
 | 8 | Lead 4 4 4 with 6 6 | "Three of a kind can carry a pair. Play them together and you are out." | "You are out first, so our side wins the round." |
 | 9 | Open the Rules sheet, then close it | "Open Rules. It lists every hand and what it scores." | "Close it when you have looked. It is always at the table." |
-| 10 | Declare the true need | "As peasants, what we scored went into the Commons. Claim your household's need, and no more." | The dice roll, and the player's shows a 1. "Your die came up 1, so they checked your claim. It was true, so nothing happened." |
+| 10 | Declare the true need | "As peasants, what we scored went into the Commons, and Zhao paid in for losing. Claim your household's need, and no more." | The dice roll, and the player's shows a 1. "Your die came up 1, so they checked your claim. It was true, so nothing happened." |
 
 ### Round 2: the landlord, alone
 
@@ -71,7 +71,7 @@ The player's 20 cards with the kitty: 3 4 5 6 7 8 9; 8 9 10 J Q K A; three 2s an
 | 14 | Lead the 5 | "You lead again. Get rid of the 5." | "My ace takes it." |
 | 15 | Pass | "Keep your 2s together. Pass." | "So I lead." |
 | 16 | Play 2 2 2 with 4 4 | "I led three 6s with a pair. Play your three 2s with a pair." | "Three 2s beat any three." |
-| 17 | Lead 8 to A | "We both passed. Play your last straight." | "As landlord you kept all of it yourself. Keep winning and the seat stays yours until the Quota ends." |
+| 17 | Lead 8 to A | "We both passed. Play your last straight." | "As landlord you kept all of yours, and we paid you rent for losing. Keep winning and the seat stays yours until the Quota ends." |
 
 ### The Quota's end and the shops
 
@@ -145,3 +145,7 @@ The owner's playtest found the light wrong in the store: the gilt frame is a box
 - **A thing that stands in a room is lit by its own glow,** called out by the arrival (`RoomGlow.call_out`): the curtain with its plate, any prop on the shelf, the door. It is the same glow as under the hand, drawn a second time further out and breathing, still under reduced motion. No frame is drawn round it.
 - **A card or a tag keeps the gilt frame.** It is a rectangle, so the frame is its own edge in gold, and it lies on cream paper, where the glow's gold does not show (the cloud frames of 2026-11-30: the Buy tag's glow could not be found). So do the table's buttons and cards, the Quota report's way on and "Begin your first year".
 - The numbers are the room's (`StoreRoom.glow_call_reach`, `glow_call_breath`, `glow_call_low`).
+
+## Amendment, 2026-12-09: a round has stakes
+
+[ADR 0047](0047-a-round-has-stakes.md) makes the losing side pay the winners a share of its round. Step 10's line now says Zhao paid into the Commons for losing, and step 17's that the peasants paid the player rent. The authored deals, plays and dice are unchanged, and every claim in the arrival is honest, so its audit still catches no lie.

@@ -68,6 +68,17 @@ func deal_waiting() -> bool:
 	return false
 
 
+## The first queued event of type before the next deal, or null: what the round being
+## shown settled, which the run logged with it and the table has not played yet.
+func queued_before_deal(type: RunEvent.Type) -> RunEvent:
+	for event: RunEvent in _queue:
+		if event.type == RunEvent.Type.DEALT or event.type == RunEvent.Type.SET_STARTED:
+			return null
+		if event.type == type:
+			return event
+	return null
+
+
 ## Plays every queued event now, for tests and skipping.
 func flush() -> void:
 	flushing = true

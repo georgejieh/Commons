@@ -186,30 +186,7 @@ func add_play(
 ) -> void:
 	var before: float = _totals[seat]
 	_totals[seat] += total
-	var head: String = tr("ledger.play").format(
-		{"who": _names.get(seat, ""), "type": _pending_type}
-	)
-	var sum: String = (
-		tr("ledger.sum")
-		. format(
-			{
-				"grain": Strings.score(grain),
-				"rate": Strings.factor(rate),
-				"zeal": Strings.factor(zeal),
-			}
-		)
-	)
-	var percent: int = ScoreTally.scale_percent(grain, rate, zeal, total)
-	if percent != ScoreTally.WHOLE:
-		sum += " " + tr("ledger.scaled").format({"percent": percent})
-	var score: String = tr("ledger.equals").format({"total": Strings.score(total)})
-	var faces: Array[String] = [SUM_FACE, Keywords.mark(sum), SCORE_FACE, score]
-	var faced: String = "[font=%s]%s [/font][font=%s]%s[/font]" % faces
-	var line: String = "[font_size=%d]%s[/font_size]" % [TextSize.px(SUM_SIZE), faced]
-	_texts.append("[b]%s[/b]\n%s" % [Keywords.escape(head), line])
-	if _texts.size() > MAX_PLAYS:
-		_texts.remove_at(0)
-	_show()
+	_write(LedgerLines.play(_names.get(seat, ""), _pending_type, grain, rate, zeal, total))
 	var amount: Label = _amounts[seat]
 	if delay <= 0.0 or UiMotion.reduced():
 		UiMotion.stamp(amount)
@@ -227,13 +204,28 @@ func add_play(
 	)
 
 
+## The round's stakes as a row of their own under the plays (ADR 0047): rent the peasants
+## paid the landlord, or what was seized from the landlord, and how much. The totals take it
+## in once the round's final totals arrive.
+func add_stakes(rent: bool, amount: float) -> void:
+	_write(LedgerLines.stakes(rent, amount))
+
+
+## Writes a row under the plays, newest last, the oldest giving way past MAX_PLAYS.
+func _write(row: String) -> void:
+	_texts.append(row)
+	if _texts.size() > MAX_PLAYS:
+		_texts.remove_at(0)
+	_show()
+
+
 ## The table hurried the scored play this total waits on: it arrives speed times sooner.
 func hurry(speed: float) -> void:
 	if _counting != null and _counting.is_valid():
 		_counting.set_speed_scale(speed)
 
 
-## The seat's total once the round's end multipliers are in.
+## The seat's total once the round's end multipliers and stakes are in.
 func set_final(seat: int, total: float) -> void:
 	_totals[seat] = total
 	_show()

@@ -352,7 +352,9 @@ func test_the_booklet_holds_the_old_sheets_lines_and_how_a_round_goes() -> void:
 		assert_str(text).contains(booklet.rate_text(type))
 	assert_str(text).contains(booklet.rank_order_text())
 	for key: String in RulesPages.ROUND + RulesPages.RANKS:
-		if key != "rules.round.chains":
+		if key != "rules.round.chains" and key != "rules.round.stakes":
 			assert_str(text).contains(tr(key))
+	var percent: int = Scorer.DEFAULT_PARAMS.loser_pays_percent
+	assert_str(text).contains(tr("rules.round.stakes").format({"percent": percent}))
 	assert_str(text).contains(tr("cheat.keywords"))
 	assert_str(text).contains(tr("cheat.active"))

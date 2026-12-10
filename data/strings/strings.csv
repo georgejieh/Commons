@@ -177,7 +177,7 @@ settings.voice_volume,Voice
 settings.reduced_motion,Reduced motion
 settings.back,Back
 table.you.bidding,"Bidding for the landlord seat."
-table.you.landlord,"You are the landlord. You bank everything you score."
+table.you.landlord,"You are the landlord. You bank your score, less a share if you lose."
 table.you.peasant,"You are a peasant. Your score goes into the Commons."
 settings.post_process,Print grain and film effects
 title.eyebrow,A Fight the Landlord roguelike
@@ -204,6 +204,8 @@ settings.table_pace.standard,Standard
 settings.table_pace.fast,Fast
 banner.landlord_wins,The landlord wins the round
 banner.peasants_win,The peasants win the round
+banner.rent,The landlord wins and takes {amount} in rent from the peasants
+banner.seized,The peasants win and seize {amount} from the landlord
 sort.rank,Rank
 sort.suit,Suit
 sort.groups,Groups
@@ -478,7 +480,7 @@ keyword.rate.text,Rate: what the hand type multiplies Grain by. Bigger hand type
 keyword.zeal.name,Zeal
 keyword.zeal.text,"Zeal: an extra multiplier from Cadres, debuffs and bosses. It starts at 1. A play scores Grain × Rate × Zeal."
 keyword.commons.name,Commons
-keyword.commons.text,"Commons: the pool both peasants' scores go into. When the round ends it is split by declared need."
+keyword.commons.text,Commons: the pool both peasants' scores go into once the losing side has paid. When the round ends it is split by declared need.
 cheat.keywords,Scoring words
 ledger.landlord,Landlord
 ledger.commons,Commons pool
@@ -487,6 +489,8 @@ ledger.you,You
 ledger.plays,Plays
 ledger.play,{who} · {type}
 ledger.equals,= {total}
+ledger.rent,Rent from the peasants
+ledger.seized,Seized from the landlord
 ledger.sum,{grain} Grain × {rate} Rate × {zeal} Zeal
 hand.sum,{type}{break}{grain} Grain × {rate} Rate × {zeal} Zeal = {total}
 action.grab,Grab
@@ -507,7 +511,7 @@ table.rules_counted,{count} rules in force. Each is on the Rules sheet in full.
 table.rules_counted.one,1 rule in force. It is on the Rules sheet in full.
 modifier.counts_for_teammate,"While you are a peasant, this counts for your teammate's plays too."
 keyword.landlord.name,Landlord
-keyword.landlord.text,"Landlord: plays alone against the other two, takes the kitty and leads first. A landlord banks their own score."
+keyword.landlord.text,"Landlord: plays alone against the other two, takes the kitty and leads first. A landlord banks their own score once the losing side has paid."
 keyword.peasant.name,Peasant
 keyword.peasant.text,Peasant: one of the two players against the landlord. Their scores go into the Commons.
 keyword.kitty.name,Kitty
@@ -991,7 +995,7 @@ tutorial.step.08.say,Three of a kind can carry a pair. Play them together and yo
 tutorial.step.08.then,"You are out first, so our side wins the round."
 tutorial.step.09.say,Open Rules. It lists every hand and what it scores.
 tutorial.step.09.then,Close it when you have looked. It is always at the table.
-tutorial.step.10.say,"As peasants, what we scored went into the Commons. Claim your household's need, and no more."
+tutorial.step.10.say,"As peasants, what we scored went into the Commons, and Zhao paid in for losing. Claim your household's need, and no more."
 tutorial.step.10.then,"Your die came up 1, so they checked your claim. It was true, so nothing happened."
 tutorial.step.11.say,"Zhao lost the last round, so the seat is open again. Call it."
 tutorial.step.11.then,"Calling an open seat costs nothing. I had not passed yet, so I grabbed it from you."
@@ -1006,7 +1010,7 @@ tutorial.step.15.then,So I lead.
 tutorial.step.16.say,I led three 6s with a pair. Play your three 2s with a pair.
 tutorial.step.16.then,Three 2s beat any three.
 tutorial.step.17.say,We both passed. Play your last straight.
-tutorial.step.17.then,As landlord you kept all of it yourself. Keep winning and the seat stays yours until the Quota ends.
+tutorial.step.17.then,"As landlord you kept all of yours, and we paid you rent for losing. Keep winning and the seat stays yours until the Quota ends."
 tutorial.step.18.say,Two rounds were not enough for the Quota. Press Continue.
 tutorial.step.18.then,"When the brigade misses a Quota, Famine rises."
 tutorial.step.19.say,Coupons buy help at the state store. Buy Iron Rice Bowl.
@@ -1314,5 +1318,6 @@ rules.round.ranks,"The 2 ranks above the Ace, the Small Joker above the 2 and th
 rules.round.chains,"A Straight needs at least {straight} ranks in a row, a Pair Run at least {pairs} pairs in a row, an Airplane at least {trios} trios in a row. No chain goes higher than the {top}."
 rules.round.bombs,"A Bomb, four of a kind, beats any other play except a stronger Bomb or the Rocket. The Rocket, both jokers, beats every play unless a rule under In play now says otherwise."
 rules.round.end,"The round ends when a seat plays its last card. The landlord wins only by going out first. If either peasant goes out, both peasants win."
+rules.round.stakes,"The losing side then pays the winners {percent}% of its round's score. Peasants pay it to the landlord as rent; a losing landlord's goes to the peasants, half each."
 rules.page,{page} of {pages}
 rules.turn_tip,Turn the page (Left and Right)
