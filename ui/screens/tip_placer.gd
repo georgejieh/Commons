@@ -41,8 +41,11 @@ static func _is_tooltip(panel: Window) -> bool:
 
 
 ## What a tooltip on control keeps off: the control and every button inside it, which may
-## stand past its edge.
+## stand past its edge; for a SlipTip, what it says it keeps off.
 static func subject(control: Control) -> Rect2:
+	var tipped: SlipTip = control as SlipTip
+	if tipped != null:
+		return tipped.tip_keep()
 	var rect: Rect2 = SlipPlacer.on_screen(control)
 	for node: Node in control.find_children("*", "BaseButton", true, false):
 		var button: Control = node as Control

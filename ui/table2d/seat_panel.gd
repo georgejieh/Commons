@@ -89,6 +89,7 @@ func _init() -> void:
 	add_child(_scrap)
 	add_child(card)
 	add_child(marks.ration)
+	marks.keep_tips_off(card)
 	add_child(placard)
 	placard.modulate.a = 0.0
 	role.item_rect_changed.connect(_lay_placard)

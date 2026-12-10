@@ -57,10 +57,10 @@ func show_for(piece: Control, title: String, rule: String, above: bool = true) -
 	_rule = rule
 	ScreenKit.clear(self)
 	_row = _low_row(piece)
-	var wide: float = Keywords.SLIP_WIDTH
+	var wide: float = Keywords.slip_width()
 	if _row != null:
 		var beside: float = SlipPlacer.on_screen(piece).position.x - GAP - LOW_MARGIN
-		wide = clampf(beside - PADDING * 2.0, Keywords.SLIP_WIDTH, LOW_WIDTH * TextSize.factor())
+		wide = clampf(beside - PADDING * 2.0, wide, LOW_WIDTH * TextSize.factor())
 	var content: Control = Keywords.slip(rule, title, wide)
 	add_child(content)
 	# It only explains: a click goes through it to whatever lies under.

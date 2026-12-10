@@ -37,11 +37,11 @@ const LIFT_TIME: float = 0.2
 
 ## The stamp of a hungry household, open while hungry and solid while starving: the seat
 ## card holds it and lays it beside the name (SeatPanel).
-var ration: Control = Control.new()
+var ration: SlipTip = SlipTip.new()
 ## The slip clipped on while the household is under review.
-var slip: Control = Control.new()
+var slip: SlipTip = SlipTip.new()
 ## The vermilion stamp while it is marked for reeducation.
-var stamp: Control = Control.new()
+var stamp: SlipTip = SlipTip.new()
 
 var _hunger: VillagerStates.Hunger = VillagerStates.Hunger.NONE
 var _watch: VillagerStates.Watch = VillagerStates.Watch.NONE
@@ -141,6 +141,12 @@ func lay_ration(card: Control, named: Label, paint: Rect2) -> void:
 	var edge: Vector2 = to_holder * card.get_global_transform() * Vector2(paint.end.x, 0.0)
 	var right: float = edge.x - _desk.mark_ration_right
 	ration.position = Vector2(right - ration.size.x, middle - ration.size.y / 2.0).round()
+
+
+## Has each mark's tip keep off card, the record card the marks lie on, and all above it.
+func keep_tips_off(card: Control) -> void:
+	for mark: SlipTip in [ration, slip, stamp]:
+		mark.stands_on = card
 
 
 ## The hunger shown now.

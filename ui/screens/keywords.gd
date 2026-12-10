@@ -39,8 +39,6 @@ const INKS: Dictionary[String, String] = {
 }
 ## The ink, as a hex colour, of every keyword that has none in INKS.
 const LINK: String = "2b4a6b"
-## The width a tooltip wraps to, in pixels.
-const SLIP_WIDTH: float = 400.0
 ## Between meanings that stand side by side on a slip wider than a tooltip, in pixels.
 const MEANING_GAP: int = 28
 ## The type size of a tooltip, at Standard text.
@@ -125,16 +123,24 @@ static func wrapped(text: String) -> String:
 	return "\n".join(lines)
 
 
+## The width every slip and tooltip wraps its words at, in pixels (UiStyle.tip_width).
+static func slip_width() -> float:
+	return ScreenKit.STYLE.tip_width
+
+
 ## A tooltip's contents: an optional title, the text with its keywords marked, then
 ## what each keyword means in smaller type. It wraps, so a long rule never runs off
-## the screen; wide is the width it wraps at. Wider than a tooltip, the meanings stand
-## side by side where they fit, so a wide slip is no taller than it must be, and the slip
-## is no wider than its longest line, so a short rule gets a short slip.
-static func slip(text: String, title: String = "", wide: float = SLIP_WIDTH) -> Control:
+## the screen; wide is the width it wraps at, slip_width() when it is less. Wider than a
+## tooltip, the meanings stand side by side where they fit, so a wide slip is no taller
+## than it must be, and the slip is no wider than its longest line, so a short rule gets a
+## short slip.
+static func slip(text: String, title: String = "", wide: float = 0.0) -> Control:
+	var least: float = slip_width()
+	wide = maxf(wide, least)
 	var body: RichTextLabel = _slip_text(mark(text), SLIP_SIZE, ScreenKit.INK, wide)
 	var words: PackedStringArray = found(text)
-	if wide > SLIP_WIDTH:
-		wide = clampf(_unwrapped(body, text, words), SLIP_WIDTH, wide)
+	if wide > least:
+		wide = clampf(_unwrapped(body, text, words), least, wide)
 		body.custom_minimum_size.x = wide
 	var box: VBoxContainer = VBoxContainer.new()
 	box.custom_minimum_size = Vector2(wide, 0)
@@ -150,7 +156,7 @@ static func slip(text: String, title: String = "", wide: float = SLIP_WIDTH) -> 
 		return box
 	box.add_child(HSeparator.new())
 	var meanings: Container = box
-	if wide > SLIP_WIDTH:
+	if wide > least:
 		meanings = HFlowContainer.new()
 		meanings.add_theme_constant_override("h_separation", MEANING_GAP)
 		meanings.add_theme_constant_override("v_separation", box.get_theme_constant("separation"))

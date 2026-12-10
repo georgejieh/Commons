@@ -28,7 +28,7 @@ func _init() -> void:
 	add_theme_stylebox_override("panel", ScreenKit.paper_style(PADDING))
 	# The pointer rests on the paper, so nothing under it is hovered through it.
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_rule.custom_minimum_size = Vector2(Keywords.SLIP_WIDTH, 0)
+	_rule.custom_minimum_size = Vector2(Keywords.slip_width(), 0)
 	_rule.add_theme_font_size_override("normal_font_size", TextSize.px(Keywords.SLIP_SIZE))
 	_rule.add_theme_color_override("default_color", ScreenKit.INK)
 	add_child(_rule)
