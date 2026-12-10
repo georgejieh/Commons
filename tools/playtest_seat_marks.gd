@@ -17,7 +17,11 @@ const STATES: Array[Array] = [
 func frames(table: Node) -> void:
 	var seats: Dictionary = member(table, "seats")
 	var right: Object = seats[Seats.RIGHT]
+	# One placard, on the right card: the round's own may stand on the left, so the left
+	# card is set as the player's teammate under the right's land, as the strip says.
 	right.call("set_role", true, false)
+	var left: Object = seats[Seats.LEFT]
+	left.call("set_role", false, true)
 	for row: Array in STATES:
 		for seat: int in [Seats.LEFT, Seats.RIGHT]:
 			var shown: Array = row[1] if seat == Seats.LEFT else row[2]

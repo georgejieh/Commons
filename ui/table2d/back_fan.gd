@@ -47,6 +47,30 @@ func overhang() -> float:
 	return (back.x / 2.0 + _desk.fan_edge) * sin(turn) + _desk.fan_edge * cos(turn)
 
 
+## The box the fan's paint covers, every back turned as drawn and its dark edge round it,
+## in the fan's own pixels: the first back's turn carries its top past the fan's own box.
+func painted() -> Rect2:
+	var back: Vector2 = front.custom_minimum_size
+	var edge: Rect2 = Rect2(front.position, back).grow(_desk.fan_edge)
+	var box: Rect2 = edge
+	for index: int in _shown - 1:
+		var turn: float = deg_to_rad(
+			-_desk.fan_turn * float(_shown - 1 - index) / maxf(_shown - 1, 1)
+		)
+		var foot: Transform2D = Transform2D(
+			turn, Vector2(index * _desk.fan_step + back.x / 2.0, back.y)
+		)
+		var face: Rect2 = Rect2(Vector2(-back.x / 2.0, -back.y), back).grow(_desk.fan_edge)
+		for corner: Vector2 in [
+			face.position,
+			face.end,
+			Vector2(face.end.x, face.position.y),
+			Vector2(face.position.x, face.end.y)
+		]:
+			box = box.expand(foot * corner)
+	return box
+
+
 ## How many backs the fan shows, for tests.
 func shown() -> int:
 	return _shown if front.visible else 0

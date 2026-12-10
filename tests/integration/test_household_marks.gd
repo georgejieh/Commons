@@ -19,6 +19,9 @@ const WATCHES: Array[VillagerStates.Watch] = [
 ## Each band's mark by its tooltip's key.
 const HUNGER_KEYS: Array[String] = ["", "seat.mark.hungry", "seat.mark.starving"]
 const WATCH_KEYS: Array[String] = ["", "seat.mark.watched", "seat.mark.marked"]
+## The least room, by paint, between a watch mark and the fan, the placard, the role's and
+## the count's words.
+const WATCH_CLEAR: float = 8.0
 
 var _app: App
 var _was_size: Vector2i
@@ -85,14 +88,20 @@ func test_no_mark_reaches_what_the_card_must_show() -> void:
 					panel.name_label, RunPeople.every_surname()
 				)
 				panel.setup(seat, widest)
-				panel.set_role(true, false)
-			for pair: Array in [[2, 2], [1, 1], [2, 1], [1, 2]]:
+			# The placard on, then the role line's words in its place.
+			for landlord: bool in [true, false]:
 				for seat: int in table.seats:
-					table.seats[seat].marks.show_marks(pair[0], pair[1], false)
-				await _frames(3)
-				for seat: int in table.seats:
-					var where: String = "size %d %s seat %d marks %s" % [level, screen, seat, pair]
-					_check_clear(table.seats[seat], where)
+					table.seats[seat].set_role(landlord, not landlord)
+				for pair: Array in [[2, 2], [1, 1], [2, 1], [1, 2]]:
+					for seat: int in table.seats:
+						table.seats[seat].marks.show_marks(pair[0], pair[1], false)
+					await _frames(3)
+					for seat: int in table.seats:
+						var where: String = (
+							"size %d %s seat %d landlord %s marks %s"
+							% [level, screen, seat, landlord, pair]
+						)
+						_check_clear(table.seats[seat], where)
 
 
 func _check_clear(panel: SeatPanel, where: String) -> void:
@@ -130,6 +139,39 @@ func _check_clear(panel: SeatPanel, where: String) -> void:
 				)
 				. is_false()
 			)
+	_check_watch(panel, where)
+
+
+## The watch marks, the slip and the reeducation band, 8 px or more by paint from the fan's
+## backs as drawn, the placard, the role line's words and the count's words.
+func _check_watch(panel: SeatPanel, where: String) -> void:
+	var keep: Dictionary[String, Rect2] = {
+		"fan": panel.fan.get_global_transform() * panel.fan.painted(),
+		"count": WordBox.of(panel.count),
+	}
+	if panel.placard.modulate.a > 0.5:
+		keep["placard"] = panel.placard.get_global_rect()
+	else:
+		keep["role"] = WordBox.of(panel.role)
+	var checked: int = 0
+	for watch: Control in [panel.marks.slip, panel.marks.stamp]:
+		if not watch.is_visible_in_tree():
+			continue
+		checked += 1
+		var rect: Rect2 = watch.get_global_rect()
+		for piece: String in keep:
+			var clear: Rect2 = keep[piece].grow(WATCH_CLEAR)
+			(
+				assert_bool(keep[piece].has_area() and rect.intersects(clear))
+				. override_failure_message(
+					(
+						"%s: %s %s within %d px of the %s %s"
+						% [where, watch.tooltip_text, rect, WATCH_CLEAR, piece, keep[piece]]
+					)
+				)
+				. is_false()
+			)
+	assert_int(checked).override_failure_message(where).is_equal(1)
 
 
 ## The hunger stamp on the card's paper at its top right, beside the name: off the

@@ -30,6 +30,8 @@ const RATION_SLACK: float = 3.0
 const CLIP: float = 22.0
 ## The words' inset from the slip's left, past its clip, in pixels.
 const SLIP_WORDS: float = 14.0
+## The paper past the slip's words at its right end, in pixels.
+const SLIP_END: float = 8.0
 ## Seconds a mark takes to lift once it no longer holds.
 const LIFT_TIME: float = 0.2
 
@@ -62,7 +64,11 @@ func _init() -> void:
 	var rationed: Vector2 = _turned(widest, _desk.mark_ration_tilt)
 	_shape(ration, Rect2(Vector2.ZERO, rationed + Vector2.ONE * RATION_SLACK * 2.0))
 	ration.draw.connect(_draw_ration)
-	_place(slip, _desk.mark_slip)
+	var typed: String = tr("seat.mark.word.watched").to_upper()
+	var font: Font = ScreenKit.DISPLAY_BOLD
+	var words: float = font.get_string_size(typed, HORIZONTAL_ALIGNMENT_LEFT, -1, _desk.mark_type).x
+	var slipped: Vector2 = Vector2(ceilf(SLIP_WORDS + words + SLIP_END), _desk.mark_slip_tall)
+	_place(slip, Rect2(Vector2(0.0, _desk.mark_slip_top), slipped))
 	slip.draw.connect(_draw_slip)
 	var word: String = tr("seat.mark.word.marked").to_upper()
 	var flat: Vector2 = OfficeStamp.band_size(word, _desk.mark_type, BAND_PAD)
@@ -73,6 +79,13 @@ func _init() -> void:
 	ration.tooltip_text = tr("seat.mark.hungry")
 	slip.tooltip_text = tr("seat.mark.watched")
 	stamp.tooltip_text = tr("seat.mark.marked")
+
+
+## The slip ends at the photograph's right edge, inside the portrait's keyline, and hangs
+## off past the photograph's left, and the card's, as far as its words need.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		slip.position.x = size.x - ClipPortrait.KEYLINE - slip.size.x
 
 
 ## The box a flat box takes turned by tilt.
@@ -211,7 +224,7 @@ func _draw_slip() -> void:
 		Vector2(SLIP_WORDS, baseline),
 		word,
 		HORIZONTAL_ALIGNMENT_LEFT,
-		slip.size.x - SLIP_WORDS - 4.0,
+		slip.size.x - SLIP_WORDS,
 		type_size,
 		OfficeStamp.inked(ScreenKit.INK)
 	)
