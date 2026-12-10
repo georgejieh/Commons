@@ -40,12 +40,15 @@ const RAY_ALPHA: float = 0.3
 const RAY_SPEED: float = 0.45
 ## The thickness of the trim along the band's edges, in pixels.
 const EDGE: float = 6.0
-## The side of the villager's face on the cloth, in pixels.
+## The side of the villager's face on the cloth at most, in pixels; smaller on a band
+## too narrow to hold it with FACE_CLOTH clear of each trim.
 const FACE_SIZE: float = 190.0
-## How far from the middle a face sits, in pixels.
-const FACE_OFFSET: float = 520.0
-## How far the word moves over to make room for a face, in pixels.
-const WORD_SHIFT: float = 90.0
+## The red cloth kept clear between the face and each trim's inner edge, in pixels.
+const FACE_CLOTH: float = 10.0
+## The space along the band between the face and the words beside it, in pixels.
+const FACE_GAP: float = 56.0
+## The space between the word's ink and the ink of the line under it, in pixels, per tier.
+const SUB_GAP: Array[float] = [22.0, 30.0]
 ## The cloth is art of a fixed size: the word grows with the text size only while it
 ## fills no more than this share of the band's height and of the screen's width.
 const WORD_ROOM: Vector2 = Vector2(0.9, 0.8)
@@ -56,8 +59,9 @@ var wipe: float = 0.0
 var leave: float = 0.0
 ## How strong the dim and the rays are, from 0 to 1. Tweened; the banner is drawn from it.
 var glow: float = 0.0
-## Where the shout's middle stands across its box, the board's centre line at the table;
-## the box's own middle while it is negative.
+## Where the rays' sun stands across the box, the board's centre line at the table; the
+## box's own middle while it is negative. The band spans the screen, so it and its words
+## stand on the screen's middle whatever this is.
 var middle_x: float = -1.0
 
 var _tier: Tier = Tier.CUT_IN
@@ -181,11 +185,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not visible:
 		return
-	var middle: Vector2 = _middle()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(ScreenKit.INK, DIM[_tier] * glow))
 	if _tier == Tier.TAKEOVER:
-		_draw_rays(middle)
-	draw_set_transform(middle, BAND_TILT)
+		_draw_rays(Vector2(middle_x if middle_x >= 0.0 else size.x / 2.0, size.y / 2.0))
+	draw_set_transform(size / 2.0, BAND_TILT)
 	var half: float = size.x * 0.75
 	var tall: float = BAND_HEIGHT[_tier]
 	var from: float = -half + 2.0 * half * leave
@@ -220,39 +223,103 @@ func _draw_rays(middle: Vector2) -> void:
 		draw_colored_polygon(points, ink)
 
 
-## Where the shout's words lie on screen once they land, so a piece set beside them stays
-## clear: their resting places, whatever scale the slam has them at now.
+## Where the ink of the shout's words lies on screen once they land, so a piece set beside
+## them stays clear: their resting places, whatever scale the slam has them at now.
 func text_rect() -> Rect2:
-	var words: Rect2 = Rect2(_word.position, _word.size).merge(Rect2(_sub.position, _sub.size))
-	return Rect2(global_position + words.position, words.size)
+	var points: PackedVector2Array = []
+	for label: Label in [_word, _sub]:
+		if label.text.is_empty():
+			continue
+		var pivot: Vector2 = label.pivot_offset
+		var rest: Transform2D = (
+			get_global_transform()
+			* Transform2D(BAND_TILT, label.position + pivot)
+			* Transform2D(0.0, -pivot)
+		)
+		var ink: Rect2 = ink_of(label)
+		for corner: Vector2 in [ink.position, ink.end, Vector2(ink.end.x, ink.position.y)]:
+			points.append(rest * corner)
+		points.append(rest * Vector2(ink.position.x, ink.end.y))
+	if points.is_empty():
+		return Rect2(global_position, Vector2.ZERO)
+	var box: Rect2 = Rect2(points[0], Vector2.ZERO)
+	for point: Vector2 in points:
+		box = box.expand(point)
+	return box
 
 
+## The word's label, the line's label and the face, for tests.
+func parts() -> Array[Control]:
+	return [_word, _sub, _face]
+
+
+## The side of a face on the cloth of a tier: FACE_SIZE, or less where the band is too
+## narrow to hold it with FACE_CLOTH clear of each trim's inner edge.
+static func face_size(tier: Tier) -> float:
+	return minf(FACE_SIZE, BAND_HEIGHT[tier] - 6.0 * EDGE - 2.0 * FACE_CLOTH)
+
+
+## The face and the words stand as one group on the band's middle, the screen's: the
+## words' ink, word over line, on the band's centre line, and the face, tilted with the
+## band, at the end of the group on its side.
 func _lay_out(word: String, sub: String, face: Texture2D) -> void:
-	var middle: Vector2 = _middle()
-	var tall: float = BAND_HEIGHT[_tier]
 	var side: float = -1.0 if _from_left else 1.0
+	var face_side: float = face_size(_tier)
+	var room: float = face_side + FACE_GAP if face != null else 0.0
 	_face.texture = face
 	_face.visible = face != null
-	_face.position = middle + Vector2(side * FACE_OFFSET, 0) - _face.size / 2.0
-	var shift: float = -side * WORD_SHIFT if face != null else 0.0
+	_face.size = Vector2.ONE * face_side
+	_face.pivot_offset = _face.size / 2.0
 	_word.text = word
-	_word.add_theme_font_size_override("font_size", _fitted(word, WORD_SIZE[_tier], WORD_ROOM.y))
+	_word.add_theme_font_size_override(
+		"font_size", _fitted(word, WORD_SIZE[_tier], WORD_ROOM.y, room)
+	)
 	_sub.text = sub
-	_sub.add_theme_font_size_override("font_size", _fitted(sub, SUB_SIZE[_tier], 0.4))
+	_sub.add_theme_font_size_override("font_size", _fitted(sub, SUB_SIZE[_tier], 0.4, room))
 	for label: Label in [_word, _sub]:
 		label.reset_size()
 		label.pivot_offset = label.size / 2.0
-	var lift: float = tall * 0.1 if not sub.is_empty() else 0.0
-	_word.position = middle + Vector2(shift, -lift) - _word.size / 2.0
-	_sub.position = middle + Vector2(shift, tall * 0.3) - _sub.size / 2.0
+	var word_ink: Rect2 = ink_of(_word)
+	var sub_ink: Rect2 = ink_of(_sub) if not sub.is_empty() else Rect2()
+	var gap: float = SUB_GAP[_tier] if not sub.is_empty() else 0.0
+	var block: Vector2 = Vector2(
+		maxf(word_ink.size.x, sub_ink.size.x), word_ink.size.y + gap + sub_ink.size.y
+	)
+	var along: float = -side * room / 2.0
+	_set_ink(_word, word_ink, Vector2(along, (word_ink.size.y - block.y) / 2.0))
+	_set_ink(_sub, sub_ink, Vector2(along, (block.y - sub_ink.size.y) / 2.0))
+	var face_at: Vector2 = _on_band(Vector2(side * (block.x + FACE_GAP) / 2.0, 0.0))
+	_face.position = face_at - _face.size / 2.0
+
+
+## The box a label's ink fills in the label's own pixels, before its tilt.
+static func ink_of(label: Label) -> Rect2:
+	var font: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	var line: TextLine = TextLine.new()
+	line.add_string(label.text, font, px)
+	var ink: Rect2 = TypeInk.box(line.get_rid())
+	var offset: Vector2 = label.get_theme_stylebox("normal").get_offset()
+	return Rect2(ink.position + offset + Vector2(0.0, font.get_ascent(px)), ink.size)
+
+
+## Puts label so the middle of its ink, ink, stands at the point at on the band.
+func _set_ink(label: Label, ink: Rect2, at: Vector2) -> void:
+	var from_pivot: Vector2 = (ink.get_center() - label.size / 2.0).rotated(BAND_TILT)
+	label.position = _on_band(at) - from_pivot - label.size / 2.0
+
+
+## A point given along and across the band from its middle, on screen in the box.
+func _on_band(at: Vector2) -> Vector2:
+	return size / 2.0 + at.rotated(BAND_TILT)
 
 
 ## The size text of a Standard size base is shouted at: grown with the text size while it
-## stays inside the screen's width about its middle and the given share of the band's
-## height.
-func _fitted(text: String, base: int, share: float) -> int:
+## stays inside the screen's width, less room for a face beside it, and the given share of
+## the band's height.
+func _fitted(text: String, base: int, share: float, room: float) -> int:
 	var font: Font = _word.get_theme_font("font")
-	var wide: float = 2.0 * minf(_middle().x, size.x - _middle().x) * WORD_ROOM.x
+	var wide: float = size.x * WORD_ROOM.x - room
 	var tall: float = maxf(font.get_height(base), BAND_HEIGHT[_tier] * share)
 	var fits: Callable = func(font_size: int) -> bool:
 		var line: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
@@ -271,7 +338,3 @@ func _rest() -> void:
 	for part: Control in [_word, _sub, _face]:
 		part.modulate.a = 1.0
 		part.scale = Vector2.ONE
-
-
-func _middle() -> Vector2:
-	return Vector2(middle_x if middle_x >= 0.0 else size.x / 2.0, size.y / 2.0)
