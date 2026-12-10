@@ -86,7 +86,7 @@ func test_a_save_from_before_the_count_loads_with_none() -> void:
 		assert_int(int(row[Observations.Kind.SHIFTED_CLAIMS])).is_zero()
 	var resumed: RunLoop = RunRecord.resume(migrated, RunScript.bots(), SetConfig.new())
 	assert_object(resumed).is_not_null()
-	assert_int(SaveService.SCHEMA_VERSION).is_equal(20)
+	assert_int(SaveService.SCHEMA_VERSION).is_equal(21)
 
 
 func test_the_dossier_tells_the_shift_once_it_was_seen() -> void:

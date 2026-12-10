@@ -8,8 +8,8 @@ extends RefCounted
 
 
 ## At a Quota's end with Famine in its high band, while fewer than per_year families have
-## starved this Year, the seated family fed least at the Commons split this Quota dies,
-## the later seat on a tie. Returns its family ID, or "".
+## starved this Year, the hungriest seated family dies (ADR 0048); on a tie the one fed
+## least at the Commons split this Quota, then the later seat. Returns its family ID, or "".
 static func starve(state: RunState, famine: MeterBands, per_year: int, set_log: SetLog) -> String:
 	if state.roster.is_empty() or state.summaries.is_empty():
 		return ""
@@ -18,6 +18,7 @@ static func starve(state: RunState, famine: MeterBands, per_year: int, set_log: 
 	var summary: SetSummary = state.summaries[-1]
 	var chosen: int = Seats.NONE
 	var fewest: int = 0
+	var hungriest: int = 0
 	for seat: int in range(1, mini(state.table.size(), Seats.COUNT)):
 		var family_id: String = state.table[seat]
 		var entry: RosterEntry = Roster.entry(state, family_id)
@@ -26,9 +27,12 @@ static func starve(state: RunState, famine: MeterBands, per_year: int, set_log: 
 		if family_id == state.boss_family:
 			continue
 		var fed: int = summary.count(family_id, SetSummary.Kind.FED)
-		if chosen == Seats.NONE or fed <= fewest:
+		var hunger: int = state.villager_hunger.get(family_id, 0)
+		var hungrier: bool = hunger > hungriest or (hunger == hungriest and fed <= fewest)
+		if chosen == Seats.NONE or hungrier:
 			chosen = seat
 			fewest = fed
+			hungriest = hunger
 	if chosen == Seats.NONE:
 		return ""
 	var dead: RosterEntry = Roster.entry(state, state.table[chosen])

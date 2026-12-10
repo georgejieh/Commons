@@ -196,6 +196,15 @@ static func migrate_from_19(data: Dictionary) -> Dictionary:
 	return data
 
 
+## Version 20 saves predate a villager family's hunger (ADR 0048): no family has gone
+## hungry.
+static func migrate_from_20(data: Dictionary) -> Dictionary:
+	if data.get("checkpoint") is Dictionary:
+		var checkpoint: Dictionary = data["checkpoint"]
+		checkpoint.merge({"villager_hunger": {}})
+	return data
+
+
 ## Every field schema 3 gained while it was written, at the value a run starts with.
 static func _schema_3_defaults() -> Dictionary:
 	return {

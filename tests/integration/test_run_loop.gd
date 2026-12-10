@@ -336,14 +336,16 @@ func test_caught_lies_raise_the_liars_denunciation() -> void:
 	assert_int(player_caught + villagers_caught.size()).is_greater(0)
 	var per_lie: int = RunDefaults.METERS.source(RunMeters.CAUGHT_LIE).amount
 	assert_int(state.denunciation).is_equal(player_caught * per_lie)
+	# A villager's own row is its own (ADR 0048), up to the meter's most.
+	var villager_lie: int = RunDefaults.METERS.source(VillagerStates.CAUGHT_LIE).amount
 	for family_id: String in villagers_caught:
 		assert_int(state.villager_denunciation[family_id]).is_equal(
-			villagers_caught[family_id] * per_lie
+			mini(villagers_caught[family_id] * villager_lie, RunDefaults.PARAMS.meter_max)
 		)
 
 
 ## A run with a roster seats two of its families each Set and plays them by personality;
-## a family whose own Denunciation reached mid leaves for reeducation at the Set's end.
+## a family marked by its own Denunciation leaves for reeducation at the Set's end.
 func test_a_roster_run_seats_families_and_reeducates_the_denounced() -> void:
 	var state: RunState = RunState.new(SEEDS[1])
 	Roster.start(state, RunDefaults.VILLAGE, [])
@@ -354,7 +356,7 @@ func test_a_roster_run_seats_families_and_reeducates_the_denounced() -> void:
 	for family_id: String in seated:
 		assert_int(Roster.entry(state, family_id).status).is_equal(RosterEntry.Status.ACTIVE)
 		assert_int(Roster.entry(state, family_id).sets_seated).is_equal(1)
-	state.villager_denunciation[seated[0]] = RunDefaults.METERS.denunciation.mid
+	state.villager_denunciation[seated[0]] = RunDefaults.METERS.villager_marked
 	RunScript.new().play_until_set_over(loop)
 	assert_int(Roster.entry(state, seated[0]).status).is_equal(RosterEntry.Status.REEDUCATION)
 	assert_int(state.villager_denunciation[seated[0]]).is_equal(0)

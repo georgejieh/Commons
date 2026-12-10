@@ -14,6 +14,9 @@ var _configs: Array[BotConfig]
 var _pools: RunPools
 var _campaigns: RunCampaigns
 var _debuffs: RunDebuffs
+## True when the round last banked was won by its landlord, whose villager is fed at the
+## split that follows (ADR 0048).
+var _landlord_won: bool = false
 
 
 func _init(
@@ -47,6 +50,7 @@ func bank(played: RoundState, scoring: RoundScoring) -> void:
 	var finish: RoundEvent.Finish = played.events()[-1].value as RoundEvent.Finish
 	var winner: int = played.winner()
 	var landlord: int = _state.landlord_seat
+	_landlord_won = winner == landlord
 	var ending: RoundContext = RoundContext.new(landlord, winner, finish)
 	ending.landlord_cards = played.remaining()[landlord]
 	_stack.run_round_end(ending)
@@ -76,7 +80,7 @@ func bank(played: RoundState, scoring: RoundScoring) -> void:
 
 
 ## Splits the Commons among the needs declared, player_need the player's, audits each
-## claim, and answers what the audit found.
+## claim, and answers what the audit found and what each villager was paid.
 func split(player_need: int) -> void:
 	var faces: int = NeedAudit.faces(_state, _pools.audit, _stack)
 	var caught: Array[int] = []
@@ -84,6 +88,7 @@ func split(player_need: int) -> void:
 	# A claim reads the meters as they stand when it is made (ADR 0043).
 	var shifted: Array[int] = TraitShifts.apply(_state, _configs, RunDefaults.VILLAGE, _meters)
 	var claims_from: int = events.size()
+	var pool: int = _state.commons_pool
 	if RoundBanking.split(
 		_state,
 		RunLoop.PLAYER,
@@ -102,7 +107,18 @@ func split(player_need: int) -> void:
 		if seat == RunLoop.PLAYER:
 			_raise(RunMeters.CAUGHT_LIE)
 		else:
-			_denounce_villager(seat)
+			VillagerStates.denounce(_state, seat, _meters, _params.meter_max, events)
+	VillagerStates.after_split(
+		_state,
+		RunLoop.PLAYER,
+		events,
+		claims_from,
+		pool,
+		_params.base_need,
+		_landlord_won,
+		_meters,
+		_params.meter_max
+	)
 	_settle_need(player_need, caught)
 
 
@@ -120,16 +136,6 @@ func _settle_need(player_need: int, caught: Array[int]) -> void:
 			_state, settled.resentment_fall, Resentment.CADRE, RunDefaults.RESENTMENT, _log.events()
 		)
 	RunCadres.announce(_state, _log, RunLoop.PLAYER)
-
-
-## A caught villager's own Denunciation rises by the caught-lie row, as the player's does.
-func _denounce_villager(seat: int) -> void:
-	var family_id: String = _state.table[seat]
-	var before: int = _state.villager_denunciation.get(family_id, 0)
-	var amount: int = _meters.source(RunMeters.CAUGHT_LIE).amount
-	var after: int = clampi(before + amount, 0, _params.meter_max)
-	_state.villager_denunciation[family_id] = after
-	_log.add(RunEvent.new(RunEvent.Type.VILLAGER_DENOUNCED, seat, after - before, 0.0, family_id))
 
 
 ## Moves a meter by a source in the meter table. Callers check death at a boundary.

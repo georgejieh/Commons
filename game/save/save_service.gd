@@ -22,7 +22,7 @@ extends RefCounted
 ## one fate: whole (sealed or not, tampered or not), newer, or unreadable, in that order.
 
 ## The run save's current schema version.
-const SCHEMA_VERSION: int = 20
+const SCHEMA_VERSION: int = 21
 ## The first run save schema that carries a seal.
 const SEALED_FROM: int = 17
 ## Where the run save is kept.
@@ -102,6 +102,7 @@ static func for_run(file_path: String = RUN_PATH) -> SaveService:
 		17: RunRecordMigrations.migrate_from_17,
 		18: RunRecordMigrations.migrate_from_18,
 		19: RunRecordMigrations.migrate_from_19,
+		20: RunRecordMigrations.migrate_from_20,
 	}
 	var service: SaveService = SaveService.new(
 		file_path, migrations, SCHEMA_VERSION, RunRecordCheck.is_valid

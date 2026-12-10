@@ -7,12 +7,14 @@ extends RefCounted
 ## loop calls these.
 
 
-## Seats two families from the roster and plays them by their personalities. A run
-## with no roster keeps the seats and configs it was given.
-static func seat_roster(state: RunState, configs: Array[BotConfig]) -> void:
+## Seats two families from the roster and plays them by their personalities, and returns
+## the families back from reeducation for the Set. A run with no roster keeps the seats and
+## configs it was given.
+static func seat_roster(state: RunState, configs: Array[BotConfig]) -> Array[String]:
 	if state.roster.is_empty():
-		return
-	Roster.prepare_set(state, RunDefaults.VILLAGE, state.streams.stream(RandomStreams.EVENTS))
+		return []
+	var stream: RandomStream = state.streams.stream(RandomStreams.EVENTS)
+	var returned: Array[String] = Roster.prepare_set(state, RunDefaults.VILLAGE, stream)
 	for seat: int in range(1, Seats.COUNT):
 		var entry: RosterEntry = Roster.entry(state, state.table[seat])
 		configs[seat] = Roster.config_for(
@@ -20,6 +22,7 @@ static func seat_roster(state: RunState, configs: Array[BotConfig]) -> void:
 		)
 		if Roster.definition(RunDefaults.VILLAGE, entry).mirrors_player:
 			PlayerStyle.mirror(configs[seat], state.styles, RunPools.BOSSES)
+	return returned
 
 
 ## A boss Set gets its boss: a Purge destroys Cadres now, a risen villager takes seat 1
