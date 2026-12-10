@@ -3,9 +3,11 @@ extends GdUnitTestSuite
 ## state and not otherwise; none reaches the name, the cards left, the placard, the fan
 ## and its eye or the speech slip, and all stay on the card's paint, clear of the turn's
 ## glow round it, at every text size in both windows with the widest name, the placard
-## on and both marks; the hunger stamp lies on the card's paper at its top right, off the
-## photograph, 6 px or more from the name's ink and clear of the count's words, the fan
-## and the role row; each reads by its shape and words in grayscale; reduced motion shows
+## on and both marks; the hunger stamp grows with the text size and lies on the card's
+## paper, 4 px or more inside its painted edge, off the photograph, 8 px or more by paint
+## from the name's ink, the count's words and the fan, and clear of the role row; the
+## starving photograph keeps a tenth of its colour or less; each reads by its shape and
+## words in grayscale; reduced motion shows
 ## a mark with no stamping; the split's events stamp and lift them; and the Set summary,
 ## the Set's sheet and the dossier say the same in words.
 
@@ -22,6 +24,11 @@ const WATCH_KEYS: Array[String] = ["", "seat.mark.watched", "seat.mark.marked"]
 ## The least room, by paint, between a watch mark and the fan, the placard, the role's and
 ## the count's words.
 const WATCH_CLEAR: float = 8.0
+## The least room, by paint, between the hunger stamp and the name's ink, the count's words
+## and the fan.
+const RATION_CLEAR: float = 8.0
+## How far inside the card's painted edge the hunger stamp's ink stays, in pixels.
+const RATION_INSIDE: float = 4.0
 
 var _app: App
 var _was_size: Vector2i
@@ -121,7 +128,7 @@ func _check_clear(panel: SeatPanel, where: String) -> void:
 	}
 	var shown: Dictionary[String, Rect2] = panel.marks.shown()
 	assert_int(shown.size()).override_failure_message(where).is_equal(2)
-	_check_ration(panel, where)
+	_check_ration(panel, paint, where)
 	for mark: String in shown:
 		var rect: Rect2 = shown[mark]
 		(
@@ -174,38 +181,47 @@ func _check_watch(panel: SeatPanel, where: String) -> void:
 	assert_int(checked).override_failure_message(where).is_equal(1)
 
 
-## The hunger stamp on the card's paper at its top right, beside the name: off the
-## photograph and its clip, 6 px or more from the name's ink, clear of the count's words,
-## the fan and the role row, and clear of the watch marks.
-func _check_ration(panel: SeatPanel, where: String) -> void:
+## The hunger stamp on the card's paper: its ink 4 px or more inside the card's painted edge
+## (it may cross the red rule), off the photograph and its clip, 8 px or more by paint from
+## the name's ink, the count's words and the fan's backs as drawn, clear of the role row
+## and the placard, and clear of the watch marks; its type grows with the text size as the
+## role's words do.
+func _check_ration(panel: SeatPanel, paint: Rect2, where: String) -> void:
 	var marks: HouseholdMarks = panel.marks
 	var portrait: ClipPortrait = marks.get_parent()
 	var to_screen: Transform2D = portrait.get_global_transform()
 	var ration: Rect2 = marks.ration.get_global_rect()
-	var named: Rect2 = WordBox.of(panel.name_label)
+	var ink: Rect2 = marks.ration_ink()
+	assert_int(marks.ration_type()).override_failure_message(where).is_equal(
+		TextSize.px(TableDesk.DESK.mark_type)
+	)
+	(
+		assert_bool(paint.grow(-RATION_INSIDE).encloses(ink))
+		. override_failure_message(
+			(
+				"%s: hunger stamp %s within %d px of the card's edge %s"
+				% [where, ink, RATION_INSIDE, paint]
+			)
+		)
+		. is_true()
+	)
 	var keep: Dictionary[String, Rect2] = {
 		"photograph": to_screen * portrait.picture_rect(),
 		"clip": to_screen * portrait.clip_rect(),
-		"name's ink and 6 px": named.grow(6.0),
-		"count": WordBox.of(panel.count),
-		"fan": panel.fan.get_global_rect(),
-		"role row": panel.role.get_global_rect(),
-		"placard": panel.placard.get_global_rect(),
+		"name's ink and 8 px": WordBox.of(panel.name_label).grow(RATION_CLEAR),
+		"count's words and 8 px": WordBox.of(panel.count).grow(RATION_CLEAR),
+		"fan and 8 px": (panel.fan.get_global_transform() * panel.fan.painted()).grow(RATION_CLEAR),
+		"role row": WordBox.of(panel.role) if panel.placard.modulate.a < 0.5 else Rect2(),
+		"placard": panel.placard.get_global_rect() if panel.placard.modulate.a > 0.5 else Rect2(),
 	}
 	for piece: String in keep:
 		(
-			assert_bool(ration.intersects(keep[piece]))
+			assert_bool(keep[piece].has_area() and ink.intersects(keep[piece]))
 			. override_failure_message(
-				"%s: hunger stamp %s on the %s %s" % [where, ration, piece, keep[piece]]
+				"%s: hunger stamp %s on the %s %s" % [where, ink, piece, keep[piece]]
 			)
 			. is_false()
 		)
-	# Beside the name: level with it, right of it.
-	(
-		assert_bool(ration.position.x > named.end.x and ration.position.y < named.end.y)
-		. override_failure_message("%s: hunger stamp %s not beside %s" % [where, ration, named])
-		. is_true()
-	)
 	for watch: Control in [marks.slip, marks.stamp]:
 		var box: Rect2 = watch.get_global_rect()
 		var on: bool = watch.visible and ration.intersects(box)
@@ -240,7 +256,7 @@ func test_the_marks_read_without_colour() -> void:
 	var marked: Vector2 = marks.stamp.size
 	var starving: String = tr("seat.mark.word.starving").to_upper()
 	var band: Vector2 = OfficeStamp.band_size(
-		starving, TableDesk.DESK.mark_type, HouseholdMarks.RATION_PAD
+		starving, marks.ration_type(), HouseholdMarks.RATION_PAD
 	)
 	# The hunger stamp has room for the starving word's band; the slip lies flat and long;
 	# the stamp is turned across the corner.
@@ -248,6 +264,23 @@ func test_the_marks_read_without_colour() -> void:
 	assert_float(marks.ration.size.y).is_greater_equal(band.y)
 	assert_float(watched.x / watched.y).is_greater(3.0)
 	assert_float(marked.y).is_greater(watched.y)
+
+
+## A starving household's photograph keeps a tenth of its colour or less; a hungry one's
+## and a fed one's keep all of it, and a household fed again gets its colour back.
+func test_the_starving_photograph_is_drained() -> void:
+	var table: TableScreen = await _table()
+	var marks: HouseholdMarks = table.seats[Seats.RIGHT].marks
+	var portrait: ClipPortrait = marks.get_parent()
+	for hunger: VillagerStates.Hunger in HUNGERS:
+		marks.show_marks(hunger, VillagerStates.Watch.NONE, false)
+		var kept: float = portrait.colour_kept()
+		if hunger == VillagerStates.Hunger.STARVING:
+			assert_float(kept).override_failure_message("starving keeps %.2f" % kept).is_less_equal(
+				0.1
+			)
+		else:
+			assert_float(kept).override_failure_message("hunger %d" % hunger).is_equal(1.0)
 
 
 func test_reduced_motion_shows_a_mark_with_no_stamping() -> void:

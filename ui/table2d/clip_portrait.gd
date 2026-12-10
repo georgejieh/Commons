@@ -5,6 +5,9 @@ extends ColorRect
 ## bulldog clip, whose foot lies over the keyline's top. Wang's slip in the arrival wears
 ## the same, so the face that speaks there is the one on his card.
 
+## Drains the picture of its colour (shaders/drain.gdshader).
+const DRAIN: Shader = preload("res://shaders/drain.gdshader")
+
 ## The keyline round the picture, in pixels.
 const KEYLINE: float = 4.0
 ## The clip's foot lies this share of its height under the keyline's top.
@@ -37,6 +40,27 @@ func _init(face: Vector2) -> void:
 ## Wears the landlord's gold keyline, or the card's paper.
 func show_landlord(is_landlord: bool) -> void:
 	color = ScreenKit.HINT if is_landlord else ScreenKit.OLD_PAPER
+
+
+## Drains the picture to keep of its colour and dark of its light, or with keep at 1 and
+## dark at 1 shows it as it is.
+func drain(keep: float, dark: float) -> void:
+	if is_equal_approx(keep, 1.0) and is_equal_approx(dark, 1.0):
+		picture.material = null
+		return
+	var drained: ShaderMaterial = picture.material as ShaderMaterial
+	if drained == null:
+		drained = ShaderMaterial.new()
+		drained.shader = DRAIN
+		picture.material = drained
+	drained.set_shader_parameter("keep", keep)
+	drained.set_shader_parameter("dark", dark)
+
+
+## How much of the picture's colour shows now: 1 when it is not drained.
+func colour_kept() -> float:
+	var drained: ShaderMaterial = picture.material as ShaderMaterial
+	return 1.0 if drained == null else float(drained.get_shader_parameter("keep"))
 
 
 ## The box the clip takes, in the portrait's pixels.

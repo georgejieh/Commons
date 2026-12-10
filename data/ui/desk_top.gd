@@ -306,8 +306,9 @@ extends Resource
 ## The type of the words on the slip and the stamp, which are art and keep their size:
 ## TextSize's least.
 @export var mark_type: int = 14
-## The wash over a starving household's photograph: less colour, a little darker.
-@export var mark_drain: Color = Color(0.33, 0.27, 0.21, 0.45)
+## A starving household's photograph drained (ClipPortrait.drain): the share of its colour
+## kept, a tenth or less, and of its light.
+@export var mark_drain: Vector2 = Vector2(0.06, 0.85)
 ## The inner edges of a registration card's red rule, from its left, top, right and foot.
 @export var card_rule: Vector4 = Vector4(18.0, 24.0, 23.0, 26.0)
 ## The role row's band at Standard. Both cards keep it, with or without a role or the

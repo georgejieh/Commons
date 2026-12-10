@@ -29,6 +29,15 @@ const STREAKS: Vector2i = Vector2i(2, 5)
 const STREAK: float = 0.3
 ## Breaks in the open stamp's ruled box, at stage 0 and at the last stage.
 const BREAKS: Vector2i = Vector2i(1, 4)
+## Patches of a band where the ink did not take at all, at stage 0 and at the last stage:
+## a band is a block of ink, and a block shows its missing patches, as a nick in its edge
+## off the band's paper does not.
+const PATCHES: Vector2i = Vector2i(2, 6)
+## A patch's reach at stage 0 (x) and at the last stage (y), in pixels.
+const PATCH: Vector2 = Vector2(2.2, 3.6)
+## How far into the band a bite's middle stands, as a share of its reach, so it takes a
+## notch out of the ink and not only out of the paper beside it.
+const BITE_IN: float = 0.6
 
 
 ## Stamps word in type_size type in a solid band of ink about center, turned by tilt, its
@@ -54,6 +63,7 @@ static func band(
 	canvas.draw_polyline(inner, Color(ScreenKit.PAPER, 0.8), RULE, true)
 	_word(canvas, box, word, type_size, ScreenKit.PAPER)
 	_failed(canvas, box, rng, worn)
+	_patches(canvas, box, rng, worn)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0)
 	return box
 
@@ -157,13 +167,14 @@ static func _failed(
 	for _bite: int in roundi(lerpf(BITES.x, BITES.y, worn)):
 		var near: float = -1.0 if rng.randf() < 0.5 else 1.0
 		var along: float = rng.randf_range(-1.0, 1.0)
+		var reach: float = rng.randf_range(1.0, 1.8 + worn)
 		# Most bites are on the long sides, where there is most edge to nick.
 		var at: Vector2 = (
-			Vector2(along * half.x, near * half.y)
+			Vector2(along * half.x, near * (half.y - reach * BITE_IN))
 			if rng.randf() < 0.7
-			else Vector2(near * half.x, along * half.y)
+			else Vector2(near * (half.x - reach * BITE_IN), along * half.y)
 		)
-		canvas.draw_circle(middle + at, rng.randf_range(1.0, 1.8 + worn), Color(paper, BARE))
+		canvas.draw_circle(middle + at, reach, Color(paper, BARE))
 	for _streak: int in roundi(lerpf(STREAKS.x, STREAKS.y, worn)):
 		var y: float = middle.y + rng.randf_range(-0.8, 0.8) * half.y
 		var from: float = middle.x + rng.randf_range(-1.0, 0.2) * half.x
@@ -173,3 +184,18 @@ static func _failed(
 	for _gap: int in roundi(lerpf(GAPS.x, GAPS.y, worn)):
 		var at: Vector2 = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * half
 		canvas.draw_circle(middle + at, rng.randf_range(0.6, 1.2 + worn * 0.8), Color(paper, BARE))
+
+
+## Patches of a band where the ink did not take: each a few overlapping blots of the paper
+## inside the band, more and wider as the stage wears the rubber.
+static func _patches(
+	canvas: CanvasItem, box: Rect2, rng: RandomNumberGenerator, worn: float
+) -> void:
+	var paper: Color = Color(BowlGrime.aged(ScreenKit.PAPER, worn), BARE)
+	var reach: float = lerpf(PATCH.x, PATCH.y, worn)
+	var inside: Rect2 = box.grow(-reach)
+	for _patch: int in roundi(lerpf(PATCHES.x, PATCHES.y, worn)):
+		var at: Vector2 = inside.position + Vector2(rng.randf(), rng.randf()) * inside.size
+		for _blot: int in 3:
+			var off: Vector2 = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.6, 0.6))
+			canvas.draw_circle(at + off * reach, reach * rng.randf_range(0.4, 0.75), paper)
