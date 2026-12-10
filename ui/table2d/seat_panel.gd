@@ -88,6 +88,7 @@ func _init() -> void:
 	# The scrap first, so the card lies over its top; the placard over the card.
 	add_child(_scrap)
 	add_child(card)
+	add_child(marks.ration)
 	add_child(placard)
 	placard.modulate.a = 0.0
 	role.item_rect_changed.connect(_lay_placard)
@@ -157,9 +158,11 @@ func _build_count() -> void:
 	intel_line.visible = false
 
 
-## The placard in the role row's band (SeatPlacard).
+## The placard in the role row's band (SeatPlacard), and the hunger stamp beside the name.
 func _lay_placard() -> void:
 	placard.lay_in(card, role, fan, name_label)
+	var paint: Rect2 = SeatPanel._card_box().painted_rect(Rect2(Vector2.ZERO, card.size))
+	marks.lay_ration(card, name_label, paint)
 
 
 ## Sets the seat this card shows, with the villager's name and portrait.

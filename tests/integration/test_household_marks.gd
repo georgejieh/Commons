@@ -2,9 +2,10 @@ extends GdUnitTestSuite
 ## A household's marks on its seat card (ADR 0048): each mark and each pair shows for its
 ## state and not otherwise; none reaches the name, the cards left, the placard, the fan
 ## and its eye or the speech slip, and all stay on the card's paint, clear of the turn's
-## glow round it, at every text size in both windows with the longest name, the placard
-## on and both marks; the hunger stamp lies on the photograph clear of its clip and of the
-## watch marks; each reads by its shape and words in grayscale; reduced motion shows
+## glow round it, at every text size in both windows with the widest name, the placard
+## on and both marks; the hunger stamp lies on the card's paper at its top right, off the
+## photograph, 6 px or more from the name's ink and clear of the count's words, the fan
+## and the role row; each reads by its shape and words in grayscale; reduced motion shows
 ## a mark with no stamping; the split's events stamp and lift them; and the Set summary,
 ## the Set's sheet and the dossier say the same in words.
 
@@ -69,7 +70,7 @@ func test_each_mark_and_each_pair_shows_for_its_state_only() -> void:
 				)
 
 
-## The fullest card: the longest name, the placard on, the widest count and words on the
+## The fullest card: the widest name, the placard on, the widest count and words on the
 ## scrap, the dread's eye on the fan, and a mark of each kind.
 func test_no_mark_reaches_what_the_card_must_show() -> void:
 	for level: int in TextSize.count():
@@ -79,7 +80,12 @@ func test_no_mark_reaches_what_the_card_must_show() -> void:
 			var table: TableScreen = await _table()
 			TableWorstCase.fill(_app, table, {})
 			for seat: int in table.seats:
-				table.seats[seat].set_role(true, false)
+				var panel: SeatPanel = table.seats[seat]
+				var widest: String = TableWorstCase.widest(
+					panel.name_label, RunPeople.every_surname()
+				)
+				panel.setup(seat, widest)
+				panel.set_role(true, false)
 			for pair: Array in [[2, 2], [1, 1], [2, 1], [1, 2]]:
 				for seat: int in table.seats:
 					table.seats[seat].marks.show_marks(pair[0], pair[1], false)
@@ -93,8 +99,10 @@ func _check_clear(panel: SeatPanel, where: String) -> void:
 	var box: RoomBox = RoomBox.new(
 		RoomParts.CARD, RoomShadow.Kind.STANDS, TableDesk.DESK.card_inset
 	)
-	var paint: Rect2 = box.painted_rect(Rect2(Vector2.ZERO, panel.card.size))
-	paint.position += panel.card.global_position
+	# The card is drawn scaled to its column: its paint on screen is scaled with it.
+	var paint: Rect2 = (
+		panel.card.get_global_transform() * box.painted_rect(Rect2(Vector2.ZERO, panel.card.size))
+	)
 	var keep: Dictionary[String, Rect2] = {
 		"name": WordBox.of(panel.name_label),
 		"count": WordBox.of(panel.count),
@@ -124,25 +132,37 @@ func _check_clear(panel: SeatPanel, where: String) -> void:
 			)
 
 
-## The hunger stamp on the photograph, under the clip, clear of the watch mark beside it.
+## The hunger stamp on the card's paper at its top right, beside the name: off the
+## photograph and its clip, 6 px or more from the name's ink, clear of the count's words,
+## the fan and the role row, and clear of the watch marks.
 func _check_ration(panel: SeatPanel, where: String) -> void:
 	var marks: HouseholdMarks = panel.marks
 	var portrait: ClipPortrait = marks.get_parent()
 	var to_screen: Transform2D = portrait.get_global_transform()
-	var photo: Rect2 = to_screen * portrait.picture_rect()
-	var clip: Rect2 = to_screen * portrait.clip_rect()
 	var ration: Rect2 = marks.ration.get_global_rect()
-	(
-		assert_bool(photo.encloses(ration))
-		. override_failure_message(
-			"%s: hunger stamp %s off the photograph %s" % [where, ration, photo]
+	var named: Rect2 = WordBox.of(panel.name_label)
+	var keep: Dictionary[String, Rect2] = {
+		"photograph": to_screen * portrait.picture_rect(),
+		"clip": to_screen * portrait.clip_rect(),
+		"name's ink and 6 px": named.grow(6.0),
+		"count": WordBox.of(panel.count),
+		"fan": panel.fan.get_global_rect(),
+		"role row": panel.role.get_global_rect(),
+		"placard": panel.placard.get_global_rect(),
+	}
+	for piece: String in keep:
+		(
+			assert_bool(ration.intersects(keep[piece]))
+			. override_failure_message(
+				"%s: hunger stamp %s on the %s %s" % [where, ration, piece, keep[piece]]
+			)
+			. is_false()
 		)
-		. is_true()
-	)
+	# Beside the name: level with it, right of it.
 	(
-		assert_bool(ration.intersects(clip))
-		. override_failure_message("%s: hunger stamp %s on the clip %s" % [where, ration, clip])
-		. is_false()
+		assert_bool(ration.position.x > named.end.x and ration.position.y < named.end.y)
+		. override_failure_message("%s: hunger stamp %s not beside %s" % [where, ration, named])
+		. is_true()
 	)
 	for watch: Control in [marks.slip, marks.stamp]:
 		var box: Rect2 = watch.get_global_rect()
@@ -157,8 +177,8 @@ func _check_ration(panel: SeatPanel, where: String) -> void:
 
 
 ## Grayscale keeps each mark: its ink stands off its paper by luminance, the two watch marks
-## carry words, and the hunger stamp carries one word when hungry and another, boxed, when
-## starving.
+## carry words, and the hunger stamp carries one word when hungry, open, and another when
+## starving, in a solid band.
 func test_the_marks_read_without_colour() -> void:
 	var paper: Color = CampaignPaper.paper(BowlGrime.wear())
 	assert_float(Contrast.ratio(OfficeStamp.inked(ScreenKit.INK), ScreenKit.OLD_PAPER)).is_greater(
@@ -180,11 +200,10 @@ func test_the_marks_read_without_colour() -> void:
 	var band: Vector2 = OfficeStamp.band_size(
 		starving, TableDesk.DESK.mark_type, HouseholdMarks.RATION_PAD
 	)
-	# The hunger stamp has room for the starving word's band and the rule boxing it; the
-	# slip lies flat and long; the stamp is turned across the corner.
-	var boxed: Vector2 = band + Vector2.ONE * OfficeStamp.BOX_REACH * 2.0
-	assert_float(marks.ration.size.x).is_greater_equal(boxed.x)
-	assert_float(marks.ration.size.y).is_greater_equal(boxed.y)
+	# The hunger stamp has room for the starving word's band; the slip lies flat and long;
+	# the stamp is turned across the corner.
+	assert_float(marks.ration.size.x).is_greater_equal(band.x)
+	assert_float(marks.ration.size.y).is_greater_equal(band.y)
 	assert_float(watched.x / watched.y).is_greater(3.0)
 	assert_float(marked.y).is_greater(watched.y)
 

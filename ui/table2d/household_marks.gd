@@ -1,27 +1,31 @@
 class_name HouseholdMarks
 extends Control
-## What the brigade office has done to a household's record card (ADR 0048), laid over its
-## photograph and the card's margin beside it, in the portrait's pixels, so no mark ever
-## reaches the name, the cards left, the role or its placard at any text size. A hungry
-## household's photograph is stamped HUNGRY in the office's dark ink at its top corner,
-## under the clip; a starving one's STARVING, boxed in a second rule, and its photograph
-## drained. A
-## household under review has a slip clipped across its photograph's foot; one marked for
-## reeducation has the vermilion stamp of a lie caught across the card's corner in its
-## place. Each mark is a shape and a word of its own, so they part in grayscale; each says
-## what it means when hovered. A mark is stamped on when its cause is shown, and is simply
-## there with reduced motion or when the card is set straight from the run.
+## What the brigade office has done to a household's record card (ADR 0048). A hungry
+## household's card is stamped on its own paper at its top right, beside the name, in the
+## office's dark ink: HUNGRY open, a ruled box with ink letters on the bare paper, and
+## STARVING heavy, a solid band with pale letters, its photograph drained, so the two part
+## by weight in grayscale without being read. The card lays that stamp (ration) where its
+## name leaves room; the watch marks are laid over the photograph and the card's margin
+## beside it, in the portrait's pixels. A household under review has a slip clipped across
+## its photograph's foot, ending at the photograph's right edge and hanging off the card's
+## left side; one marked for reeducation has the vermilion stamp of a lie caught across the
+## card's corner in its place. No mark reaches the name, the cards left, the fan, the role
+## or its placard at any text size. Each mark is a shape and a word of its own, so they part
+## in grayscale; each says what it means when hovered, on the table's own slip
+## (Keywords.slip). A mark is stamped on when its cause is shown, and is simply there with
+## reduced motion or when the card is set straight from the run.
 
 ## Where the hunger stamp's ink did not take.
 const RATION_SEED: int = 4813
-## Where the rule boxing a starving household's stamp did not take.
-const BOX_SEED: int = 4817
 ## Where the reeducation stamp's ink did not take.
 const BAND_SEED: int = 4831
 ## Clear of the reeducation band's edges round its word, in pixels.
 const BAND_PAD: Vector2 = Vector2(8.0, 4.0)
-## Clear of the hunger stamp's edges round its word, in pixels: the photograph is narrow.
-const RATION_PAD: Vector2 = Vector2(5.0, 3.0)
+## Clear of the hunger stamp's edges round its word, in pixels.
+const RATION_PAD: Vector2 = Vector2(6.0, 4.0)
+## Room round the hunger stamp's box for its tilt's slack and the nicks in its edge, in
+## pixels.
+const RATION_SLACK: float = 3.0
 ## The slip's clip, in pixels high.
 const CLIP: float = 22.0
 ## The words' inset from the slip's left, past its clip, in pixels.
@@ -29,7 +33,8 @@ const SLIP_WORDS: float = 14.0
 ## Seconds a mark takes to lift once it no longer holds.
 const LIFT_TIME: float = 0.2
 
-## The stamp of a hungry household, its word boxed while starving.
+## The stamp of a hungry household, open while hungry and solid while starving: the seat
+## card holds it and lays it beside the name (SeatPanel).
 var ration: Control = Control.new()
 ## The slip clipped on while the household is under review.
 var slip: Control = Control.new()
@@ -54,9 +59,8 @@ func _init() -> void:
 	var widest: Vector2 = Vector2.ZERO
 	for key: String in ["seat.mark.word.hungry", "seat.mark.word.starving"]:
 		widest = widest.max(OfficeStamp.band_size(tr(key).to_upper(), _desk.mark_type, RATION_PAD))
-	var reach: Vector2 = Vector2.ONE * OfficeStamp.BOX_REACH * 2.0
-	var rationed: Vector2 = _turned(widest + reach, _desk.mark_ration_tilt)
-	_place(ration, Rect2(_desk.mark_ration_at - rationed / 2.0, rationed))
+	var rationed: Vector2 = _turned(widest, _desk.mark_ration_tilt)
+	_shape(ration, Rect2(Vector2.ZERO, rationed + Vector2.ONE * RATION_SLACK * 2.0))
 	ration.draw.connect(_draw_ration)
 	_place(slip, _desk.mark_slip)
 	slip.draw.connect(_draw_slip)
@@ -80,12 +84,16 @@ static func _turned(flat: Vector2, tilt: float) -> Vector2:
 
 
 func _place(mark: Control, box: Rect2) -> void:
+	_shape(mark, box)
+	add_child(mark)
+
+
+func _shape(mark: Control, box: Rect2) -> void:
 	mark.position = box.position
 	mark.size = box.size
 	mark.pivot_offset = box.size / 2.0
 	mark.mouse_filter = Control.MOUSE_FILTER_PASS
 	mark.visible = false
-	add_child(mark)
 
 
 ## Shows the household's marks for hunger and watch; animate stamps on a mark that arrives
@@ -102,6 +110,24 @@ func show_marks(hunger: VillagerStates.Hunger, watch: VillagerStates.Watch, anim
 	_hold(ration, hunger != VillagerStates.Hunger.NONE, hunger != was_hunger, animate)
 	_hold(slip, watch == VillagerStates.Watch.WATCHED, watch != was_watch, animate)
 	_hold(stamp, watch == VillagerStates.Watch.MARKED, watch != was_watch, animate)
+
+
+## Lays the hunger stamp on the card's paper at its top right, as a child of card's parent:
+## its box ending mark_ration_right in from the right edge of paint, the card's paint in
+## its own pixels, across the red rule, and its middle level with the middle of the
+## capitals of named, the household's name.
+func lay_ration(card: Control, named: Label, paint: Rect2) -> void:
+	var holder: Control = card.get_parent_control()
+	var to_holder: Transform2D = holder.get_global_transform().affine_inverse()
+	var line: Rect2 = to_holder * named.get_global_rect()
+	var font: Font = named.get_theme_font("font")
+	var px: int = named.get_theme_font_size("font_size")
+	var top: float = line.get_center().y - font.get_height(px) / 2.0
+	var drop: float = WordBox.cap_drop(font, px)
+	var middle: float = top + drop + (font.get_ascent(px) - drop) / 2.0
+	var edge: Vector2 = to_holder * card.get_global_transform() * Vector2(paint.end.x, 0.0)
+	var right: float = edge.x - _desk.mark_ration_right
+	ration.position = Vector2(right - ration.size.x, middle - ration.size.y / 2.0).round()
 
 
 ## The hunger shown now.
@@ -156,7 +182,7 @@ func _draw_drain() -> void:
 	_drain.draw_rect(Rect2(keyline, size - keyline * 2.0), _desk.mark_drain)
 
 
-## The office's word on the photograph, boxed in a second rule while starving.
+## The office's word on the card's paper: open while hungry, a solid band while starving.
 func _draw_ration() -> void:
 	var starving: bool = _hunger == VillagerStates.Hunger.STARVING
 	var key: String = "seat.mark.word.starving" if starving else "seat.mark.word.hungry"
@@ -165,11 +191,8 @@ func _draw_ration() -> void:
 	var tilt: float = _desk.mark_ration_tilt
 	var word: String = tr(key).to_upper()
 	var type_size: int = _desk.mark_type
-	var box: Rect2 = OfficeStamp.band(
-		ration, middle, tilt, word, type_size, ink, RATION_PAD, RATION_SEED
-	)
-	if starving:
-		OfficeStamp.boxed(ration, middle, tilt, box, ink, BOX_SEED)
+	var stamped: Callable = OfficeStamp.band if starving else OfficeStamp.open
+	stamped.call(ration, middle, tilt, word, type_size, ink, RATION_PAD, RATION_SEED)
 
 
 ## A slip of the office's paper clipped across the photograph's foot, typed with its word.
