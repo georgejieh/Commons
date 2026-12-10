@@ -17,6 +17,8 @@ const MOST_STEPS: int = 40
 var clicks: int = 0
 
 var _refused: bool = false
+## True once the pause menu has been opened over a step at the table and photographed.
+var _paused: bool = false
 ## The surname picked on the surname page, which the profile's first save must hold.
 var _surname: String = ""
 
@@ -50,6 +52,8 @@ func run(folder: String) -> void:
 			break
 		var step: Resource = _director().call("step")
 		await _shot("tutorial_step_%s" % step.get("id"))
+		if not _paused and _screen_id() == ScreenId.TABLE:
+			await _pause_over_step()
 		if not _refused and int(step.get("action")) == TutorialStep.Action.PLAY:
 			await _try_refused()
 		await _take(step)
@@ -101,6 +105,21 @@ func _try_refused() -> void:
 		_index() == before and _director().call("phase") == TutorialDirector.Phase.PROMPT
 	)
 	_clicked(held, "refused moved")
+
+
+## The pause menu opened over the first step at the table, Skip under its dim, then
+## closed with Resume: the step stands as it was.
+func _pause_over_step() -> void:
+	_paused = true
+	var before: int = _index()
+	var table: Node = _current()
+	var hud: Object = member(table, "hud")
+	await _press(hud.get("menu"))
+	await _frames(20)
+	await _shot("tutorial_paused")
+	await _press_text_in(member(table, "pause"), tr("pause.resume"))
+	await _frames(20)
+	_clicked(_index() == before and _prompting(), "the step moved under the pause menu")
 
 
 ## Takes the step with clicks on what it rings.

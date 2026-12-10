@@ -5,8 +5,9 @@ extends GdUnitTestSuite
 ## group on the band's middle, wholly inside the trims with cloth over and under it.
 
 const SEED: int = 5101
-## How far the ink and the group may stand from the band's middle, in pixels.
-const NEAR: float = 3.0
+## How far the ink and the group may stand from the band's middle, in pixels, measured
+## along and across the band: a plain box on the screen round a tilted word is not.
+const NEAR: float = 1.0
 ## Shouts as short and as long as the table makes them.
 const WORDS: Array[String] = ["Bomb!", "Plan overfulfilled"]
 

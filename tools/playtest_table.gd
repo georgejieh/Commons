@@ -308,19 +308,20 @@ func _is_marked(card: CardInstance) -> bool:
 	)
 
 
-## Plays the table's big moments by hand and photographs each a few frames apart, so
-## their look can be checked without watching them move.
+## Plays the table's big moments by hand and photographs each a few frames apart, so their
+## look can be checked without watching them move; a banner, still under reduced motion, once.
 func _moment_frames(table: Node) -> void:
 	var moments: Object = member(table, "moments")
 	var callout: Object = moments.get("callout")
 	var face: Texture2D = app.call("seat_portrait", 1, Vector2.ONE)
 	var red: Color = Color("b02a17")
+	var frames: int = 1 if options.has(DisplayFlags.REDUCED_MOTION) else 4
 	callout.call("shout", "Call!", 0, red, "Wang calls the landlord seat", face, false)
-	for frame: int in 4:
+	for frame: int in frames:
 		await _snap("moment_cut_in_%d" % frame)
 	await tree.create_timer(2.0).timeout
 	callout.call("shout", "Bomb!", 1, red, "Zhao", null, true)
-	for frame: int in 4:
+	for frame: int in frames:
 		await _snap("moment_takeover_%d" % frame)
 	await tree.create_timer(2.0).timeout
 	invoke(moments, "_show_kitty", [1, [3, 20, 51] as Array[int]])
