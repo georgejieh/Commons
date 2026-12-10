@@ -229,8 +229,16 @@ static func _made(
 	return ScoreStep.new(figure, source, op, value, before, ScoreStep.applied(op, before, value))
 
 
-## What a step added, in a few words, such as "+30 Grain" or "×1.5 Zeal".
+## What a step added, in a few words, such as "+30 Grain" or "×1.5 Zeal", named by its
+## label when its modifier gives one, such as "Kitty: +10 Grain".
 static func tag_text(step: ScoreStep) -> String:
+	var plain: String = _plain_tag(step)
+	if step.label_key.is_empty():
+		return plain
+	return TranslationServer.translate(step.label_key).format({"tag": plain})
+
+
+static func _plain_tag(step: ScoreStep) -> String:
 	var name_key: String = "tally.total"
 	if step.figure == ScoreStep.Figure.COUPONS:
 		name_key = "score.step.coupons" if step.value != 1.0 else "score.step.coupon"

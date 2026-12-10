@@ -583,6 +583,7 @@ score.step.times,×{value} {figure}
 score.step.set,{figure} {value}
 score.step.coupon,coupon
 score.step.coupons,coupons
+score.step.kitty,Kitty: {tag}
 ledger.scaled,× {percent}%
 hand.scaled,(after × {percent}%)
 callout.audit,Audit!

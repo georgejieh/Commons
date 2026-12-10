@@ -4,7 +4,8 @@ extends GdUnitTestSuite
 ## doubled, by their own Grain, and the play's total is that arithmetic; as a peasant
 ## nothing is. It holds with Struggle Session swapping a card into the kitty, with Levy
 ## and Redistribution moving kitty cards to a peasant, after a redeal, across rounds the
-## player holds the seat in a row, and over a save resumed mid-round.
+## player holds the seat in a row, and over a save resumed mid-round. Each doubling is
+## logged as the Ledger's CADRE_FIRED for the Grain it added, after the play's score.
 
 const LEDGER: String = "landlords_ledger"
 const STEPS: int = 5000
@@ -90,6 +91,19 @@ func test_the_landlord_doubles_exactly_the_kitty_body_cards_and_a_peasant_nothin
 				as_peasant += 1
 	assert_int(doubled).is_greater(SEEDS)
 	assert_int(as_peasant).is_greater(0)
+
+
+func test_each_doubling_fires_the_ledger_for_the_grain_it_added() -> void:
+	var fired: int = 0
+	for seed_value: int in range(1, 5):
+		var loop: RunLoop = _loop(seed_value)
+		_drive(loop)
+		for play: KittyPlay in _plays(loop):
+			var added: float = play.doubled_grain()
+			assert_int(play.fired).is_equal(roundi(added) if added > 0.0 else -1)
+			if play.fired > 0:
+				fired += 1
+	assert_int(fired).is_greater(0)
 
 
 func test_struggle_sessions_swap_is_the_kitty_the_ledger_doubles() -> void:

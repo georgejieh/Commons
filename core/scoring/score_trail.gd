@@ -184,6 +184,7 @@ static func _named(step: ScoreStep, definition: ModifierDef) -> ScoreStep:
 	if definition != null:
 		step.source_id = definition.id
 		step.modifier_kind = definition.kind
+		step.label_key = definition.step_key
 	return step
 
 

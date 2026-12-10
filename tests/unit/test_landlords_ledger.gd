@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 ## Grain, so a kitty kicker gains nothing; a wild kitty card in the body doubles its
 ## printed Grain and a Model or Sheaf one its marked Grain; another Cadre's flat Grain on
 ## the same card is not doubled, whichever runs first; and the holder as a peasant gains
-## nothing. The trail names each doubling as the Ledger's, on its card.
+## nothing. The trail names each doubling as the Ledger's, on its card, under its label.
 
 const LEDGER: ModifierDef = preload("res://data/modifiers/landlords_ledger.tres")
 const RED_BANNER: ModifierDef = preload("res://data/modifiers/red_banner.tres")
@@ -73,6 +73,7 @@ func _doubled(breakdown: ScoreBreakdown) -> Dictionary[int, float]:
 	for step: ScoreStep in breakdown.trail:
 		if step.source_id == LEDGER.id:
 			found[step.card_id] = step.value
+			assert_str(step.label_key).is_equal(LEDGER.step_key)
 	return found
 
 

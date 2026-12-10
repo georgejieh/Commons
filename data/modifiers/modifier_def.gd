@@ -52,6 +52,9 @@ const PERCENT: float = 100.0
 @export var needs_rank: bool = false
 ## The line that says where a Cadre with run state stands, or empty when it keeps none.
 @export var state_key: String = ""
+## The string key that names its steps in a scored play's trail, with {tag} for what the
+## step added, or empty when the step's figure alone names it.
+@export var step_key: String = ""
 
 
 ## A multiple as rules text prints it: a whole one with no decimal, as "2", and any
