@@ -140,14 +140,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## The room the tally keeps to on screen: under the lowest a laid card can reach, over the
-## top of a lifted card in the hand, and between the pile's left edge and the column.
+## top of a lifted card in the hand, and about the board's centre line, over the played
+## cards it scores, as far each way as the nearer of the pile's left edge and the column
+## allows. (Until fix 17 it spanned the pile's left edge to the column, so the tally stood
+## 67 px right of the line.)
 func room() -> Rect2:
 	var top: float = pile.global_position.y + pile.reach_below() + GAP
 	var lifted: float = HandView.LIFT + HandView.ARMED_LIFT
 	var bottom: float = TableDesk.DESK.hand.position.y - lifted - GAP
-	var left: float = pile.global_position.x
-	var right: float = TableDesk.DESK.actions.position.x - GAP
-	return Rect2(left, top, right - left, bottom - top)
+	var centre: float = TableDesk.centre_x()
+	var half: float = minf(
+		centre - pile.global_position.x, TableDesk.DESK.actions.position.x - GAP - centre
+	)
+	return Rect2(centre - half, top, half * 2.0, bottom - top)
 
 
 ## Centres the tally in its room, smaller only if its motion would not fit there.

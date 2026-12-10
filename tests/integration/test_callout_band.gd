@@ -2,7 +2,9 @@ extends GdUnitTestSuite
 ## The banner's cloth spans the screen, so what is shouted on it stands on the screen's
 ## middle: the word and the line under it are one block, centred by their ink on the band's
 ## centre line, and a villager's face, tilted with the band, stands with the words as one
-## group on the band's middle, wholly inside the trims with cloth over and under it.
+## group on the band's middle, wholly inside the trims with cloth over and under it. Every
+## banner kind the table shouts holds it at every text size, with its line and without
+## (fix 17).
 
 const SEED: int = 5101
 ## How far the ink and the group may stand from the band's middle, in pixels, measured
@@ -10,6 +12,34 @@ const SEED: int = 5101
 const NEAR: float = 1.0
 ## Shouts as short and as long as the table makes them.
 const WORDS: Array[String] = ["Bomb!", "Plan overfulfilled"]
+## Every banner the table shouts: its word's key, its line's key ("" for none) and its tier.
+const KINDS: Array[Array] = [
+	["callout.call", "callout.call.sub", Callout.Tier.CUT_IN],
+	["callout.grab", "callout.grab.you", Callout.Tier.CUT_IN],
+	["callout.audit", "", Callout.Tier.CUT_IN],
+	["callout.seizure", "callout.seizure.sub", Callout.Tier.CUT_IN],
+	["callout.plot_seized", "callout.plot_seized.sub", Callout.Tier.CUT_IN],
+	["callout.call", "callout.wild.sub.two", Callout.Tier.CUT_IN],
+	["callout.bomb", "", Callout.Tier.TAKEOVER],
+	["callout.rocket", "callout.call.sub", Callout.Tier.TAKEOVER],
+	["callout.won", "", Callout.Tier.TAKEOVER],
+	["callout.lost", "callout.quota.sub", Callout.Tier.TAKEOVER],
+	["callout.quota.met", "callout.quota.sub", Callout.Tier.TAKEOVER],
+	["callout.quota.missed", "callout.quota.sub", Callout.Tier.TAKEOVER],
+	["callout.overfulfil", "callout.overfulfil.sub", Callout.Tier.TAKEOVER],
+	["callout.stake.won", "callout.stake.won.sub", Callout.Tier.TAKEOVER],
+	["callout.stake.lost", "callout.stake.lost.sub", Callout.Tier.TAKEOVER],
+]
+## What a line's places are filled with: as long as the table fills them.
+const FILLS: Dictionary = {
+	"name": "Comrade Ouyang",
+	"progress": "99.9K",
+	"target": "99.9K",
+	"times": 9,
+	"amount": "99.9K",
+	"card": "Red Joker",
+	"ranks": "10 and K",
+}
 
 var _app: App
 var _was_size: Vector2i
@@ -53,6 +83,31 @@ func test_the_words_and_the_face_stand_on_the_bands_middle() -> void:
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
+func test_every_banner_kind_stands_on_the_bands_middle() -> void:
+	var problems: PackedStringArray = []
+	var checked: int = 0
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen
+			for kind: Array in KINDS:
+				var word_key: String = kind[0]
+				var line_key: String = kind[1]
+				var word: String = tr(word_key)
+				var line: String = tr(line_key).format(FILLS) if not line_key.is_empty() else ""
+				var tier: Callout.Tier = kind[2]
+				for face: Texture2D in [null, _face]:
+					for from_left: bool in [true, false]:
+						var where: String = (
+							"size %d %s %s/%s face %s left %s"
+							% [level, screen, word_key, line_key, face != null, from_left]
+						)
+						await _check(word, line, tier, face, from_left, where, problems)
+						checked += 1
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size() * KINDS.size() * 4)
+
+
 func _check(
 	word: String,
 	line: String,
@@ -74,7 +129,8 @@ func _check(
 	var parts: Array[Control] = callout.parts()
 	var words: Array[Vector2] = []
 	for label: Control in [parts[0], parts[1]]:
-		words.append_array(_corners(label, Callout.ink_of(label as Label)))
+		if not (label as Label).text.is_empty():
+			words.append_array(_corners(label, Callout.ink_of(label as Label)))
 	var block_along: Vector2 = _span(words, middle, along)
 	var block_across: Vector2 = _span(words, middle, across)
 	if absf(block_across.x + block_across.y) / 2.0 > NEAR:
