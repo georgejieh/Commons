@@ -25,6 +25,10 @@ func settle(panel: Window) -> void:
 	var owner_control: Control = panel.get_parent() as Control
 	if owner_control == null or not owner_control.is_inside_tree():
 		return
+	var tipped: SlipTip = owner_control as SlipTip
+	if tipped != null and tipped.stands_within():
+		panel.position = Vector2i(tipped.tip_at(Vector2(panel.size), GAP).round())
+		return
 	var screen: Rect2 = owner_control.get_viewport().get_visible_rect().grow(-EDGE)
 	var keep: Rect2 = subject(owner_control)
 	var root: Node = owner_control.get_viewport()

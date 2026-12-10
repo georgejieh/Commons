@@ -32,6 +32,8 @@ const CLIP: float = 22.0
 const SLIP_WORDS: float = 14.0
 ## The paper past the slip's words at its right end, in pixels.
 const SLIP_END: float = 8.0
+## How far a mark's tip keeps inside the board's brackets, in pixels.
+const TIP_CLEAR: float = 8.0
 ## Seconds a mark takes to lift once it no longer holds.
 const LIFT_TIME: float = 0.2
 
@@ -142,10 +144,13 @@ func lay_ration(card: Control, named: Label, paint: Rect2) -> void:
 	ration.position = Vector2(right - ration.size.x, middle - ration.size.y / 2.0).round()
 
 
-## Has each mark's tip keep off card, the record card the marks lie on, and all above it.
+## Has each mark's tip keep off card, the record card the marks lie on, and all above it,
+## and stand under it on the board inside its brackets (TIP_CLEAR clear), on the card's
+## line: the board is the glass, in the table's pixels, which are the screen's.
 func keep_tips_off(card: Control) -> void:
 	for mark: SlipTip in [ration, slip, stamp]:
 		mark.stands_on = card
+		mark.within = TableDesk.DESK.glass.grow(-TIP_CLEAR)
 
 
 ## The hunger shown now.
