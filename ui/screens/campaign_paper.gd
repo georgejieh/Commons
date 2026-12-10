@@ -19,6 +19,11 @@ const SEED: int = 7907
 const FOXING: Vector2i = Vector2i(6, 40)
 ## The fewest tea rings a sheet carries, at corruption stage 0, and the most, at the worst.
 const STAINS: Vector2i = Vector2i(1, 4)
+## The radius each corner of a sheet's outline is worn round to, in pixels, in the order
+## of its points from the top left; no corner of village paper is square.
+const CORNERS: Array[float] = [5.0, 4.0, 3.0, 3.0, 5.5]
+## How many straight steps each worn corner is drawn in.
+const CORNER_STEPS: int = 4
 
 
 ## The paper's colour after handling: never white, darker as the stage deepens.
@@ -92,8 +97,8 @@ static func note(canvas: CanvasItem, rect: Rect2, worn: float) -> void:
 	)
 
 
-## The sheet's outline, its corners a little out of true and the bottom right one worn
-## or dog-eared, more so as the stage deepens.
+## The sheet's outline, its corners a little out of true and worn round, and the bottom
+## right one dog-eared, more so as the stage deepens.
 static func _worn_outline(
 	rect: Rect2, rng: RandomNumberGenerator, worn: float
 ) -> PackedVector2Array:
@@ -106,7 +111,26 @@ static func _worn_outline(
 		Vector2(rect.end.x - ear, rect.end.y) + _nudge(rng, jitter),
 		Vector2(rect.position.x, rect.end.y) + _nudge(rng, jitter),
 	]
-	return ScreenKit.across(points, rect)
+	return ScreenKit.across(_rounded(points), rect)
+
+
+## The outline with each corner worn round to its CORNERS radius, or less where its sides
+## are short.
+static func _rounded(points: PackedVector2Array) -> PackedVector2Array:
+	var made: PackedVector2Array = []
+	var count: int = points.size()
+	for index: int in count:
+		var at: Vector2 = points[index]
+		var before: Vector2 = points[posmod(index - 1, count)]
+		var after: Vector2 = points[(index + 1) % count]
+		var room: float = minf(at.distance_to(before), at.distance_to(after)) / 2.0
+		var radius: float = minf(CORNERS[index % CORNERS.size()], room)
+		var from: Vector2 = at + (before - at).normalized() * radius
+		var to: Vector2 = at + (after - at).normalized() * radius
+		for step: int in CORNER_STEPS + 1:
+			var share: float = float(step) / CORNER_STEPS
+			made.append(from.lerp(at, share).lerp(at.lerp(to, share), share))
+	return made
 
 
 ## A fold line, foxing specks and a tea ring.

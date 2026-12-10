@@ -42,8 +42,6 @@ const ART_BOX: Vector4 = Vector4(5, 5, 115, 163)
 const FADE_SIZE: Vector2 = Vector2(92, 136)
 ## The size of that corner for a joker's word.
 const JOKER_FADE_SIZE: Vector2 = Vector2(120, 78)
-## How far in from the edge of the corner the fade stays solid, as a share of it.
-const FADE_SOLID: float = 0.45
 ## A paper edge around a picture card's rank, so it reads over any art.
 const RANK_OUTLINE: int = 6
 ## Where a stamp's chop sits: at the foot of the left edge, the strip a fanned hand
@@ -87,13 +85,9 @@ const RANK_KEYS: PackedStringArray = [
 
 ## Tests may swap the parts; null means the shipped art.
 static var art_override: CardArt = null
-## What every view draws the same, made once and shared: the card stock for the frame art
-## it was made from, the rank note's tag, and the picture card's corner fade. Nothing
-## changes them once made; each view keeps its own tilt material.
-static var _stock: StyleBoxTexture = null
-static var _stock_of: Texture2D = null
+## The rank note's tag, made once and shared; the card stock and the corner fade are
+## CardStock's. Nothing changes them once made; each view keeps its own tilt material.
 static var _note_tag: StyleBoxFlat = null
-static var _fade: GradientTexture2D = null
 
 ## The id of the card shown, or -1 while the view is unbound.
 var card_id: int = -1
@@ -138,7 +132,7 @@ func _ready() -> void:
 	_glow.hand_lit = false
 	add_child(tick)
 	_rank_note.add_theme_stylebox_override("normal", _rank_note_tag())
-	_index.texture = _corner_fade()
+	_index.texture = CardStock.corner_fade()
 	rank_label.add_theme_color_override("font_outline_color", ScreenKit.CARD_STOCK)
 	for mark: CardMark in [chop, badge]:
 		frame_panel.add_child(mark)
@@ -300,15 +294,9 @@ func _lay_out_face(pip: bool, joker: bool) -> void:
 	_index.size = JOKER_FADE_SIZE if joker else FADE_SIZE
 
 
-## The frame's card stock for the art in use at this stage, lit; made again only when
-## that art is another.
+## The frame's card stock for the art in use at this stage, lit and cut round.
 static func _card_stock() -> StyleBoxTexture:
-	var frame: Texture2D = ArtStages.resolve(parts().frame)
-	if _stock == null or _stock_of != frame:
-		_stock = StyleBoxTexture.new()
-		_stock.texture = Lighting.lit(frame)
-		_stock_of = frame
-	return _stock
+	return CardStock.frame(ArtStages.resolve(parts().frame))
 
 
 ## The rank note's red tag.
@@ -318,25 +306,6 @@ static func _rank_note_tag() -> StyleBoxFlat:
 		_note_tag.bg_color = ScreenKit.SEAL
 		_note_tag.set_corner_radius_all(4)
 	return _note_tag
-
-
-## Card stock that is solid in the top left corner and fades out toward the art.
-static func _corner_fade() -> GradientTexture2D:
-	if _fade != null:
-		return _fade
-	var fade: Gradient = Gradient.new()
-	fade.set_color(0, ScreenKit.CARD_STOCK)
-	fade.set_color(1, Color(ScreenKit.CARD_STOCK, 0.0))
-	fade.add_point(FADE_SOLID, Color(ScreenKit.CARD_STOCK, 0.92))
-	var corner: GradientTexture2D = GradientTexture2D.new()
-	corner.gradient = fade
-	corner.fill = GradientTexture2D.FILL_RADIAL
-	corner.fill_from = Vector2.ZERO
-	corner.fill_to = Vector2(1.0, 1.0)
-	corner.width = 64
-	corner.height = 64
-	_fade = corner
-	return corner
 
 
 ## Selected cards lift and get a red edge, which turns bright gold once the selection

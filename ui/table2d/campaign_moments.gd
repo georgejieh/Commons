@@ -384,5 +384,7 @@ func _draw_note() -> void:
 func _draw_ticket(ticket: Control) -> void:
 	var worn: float = BowlGrime.wear()
 	var rect: Rect2 = Rect2(Vector2.ZERO, TICKET)
-	ticket.draw_rect(rect, CampaignPaper.ink(ScreenKit.COUPON_ON_DARK, worn))
-	ticket.draw_rect(rect.grow(-3.0), Color(CampaignPaper.paper(worn), 0.5), false, 1.0)
+	var coupon: Color = CampaignPaper.ink(ScreenKit.COUPON_ON_DARK, worn)
+	ticket.draw_style_box(PaperCut.slip(coupon, coupon, 0), rect)
+	var rule: Color = Color(CampaignPaper.paper(worn), 0.5)
+	ticket.draw_style_box(PaperCut.slip(Color.TRANSPARENT, rule, 1), rect.grow(-3.0))
