@@ -36,6 +36,8 @@ var _player: EventPlayer
 var _names: Dictionary[int, String] = {}
 ## The cards the open picker plays.
 var _picking: Array[int] = []
+## True while the player can act on the prompt: their turn, the bid or the opening.
+var _acting: bool = false
 
 
 ## Wires the action bar, the need panel, the hand and the event queue to the run controller, and
@@ -126,9 +128,15 @@ func refresh() -> void:
 
 
 ## The prompt's slip is there only while what it asks can be done now (free: the player
-## is not sitting out): never while events play, a sheet waits or another seat plays.
+## is not sitting out): never while events play, a sheet waits or another seat plays. As
+## each turn begins the focus starts where it started the first, never on the last thing
+## pressed.
 func _stand_prompt(free: bool) -> void:
-	_actions.show_prompt(free and _player.is_idle() and _controller.awaiting() in ASKS)
+	var acting: bool = free and _player.is_idle() and _controller.awaiting() in ASKS
+	if acting and not _acting:
+		PointerFocus.drop_within(_actions)
+	_acting = acting
+	_actions.show_prompt(acting)
 
 
 ## Calling is free and opens the seat; a grab takes it from whoever called.
