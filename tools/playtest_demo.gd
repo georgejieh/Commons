@@ -264,7 +264,8 @@ func _check_unlit(table: Node) -> void:
 	var actions: Object = table.get("actions")
 	for named: String in ["play", "pass_turn", "sit_out", "hint", "sort", "rules"]:
 		var thing: Control = actions.get(named)
-		if thing.is_visible_in_tree() and bool(thing.call("glow").call("lit")):
+		var glow: Object = thing.call("glow")
+		if thing.is_visible_in_tree() and bool(glow.call("lit")):
 			_fail("LIT AT TURN START %s round %d turn %d" % [named, _rounds_seen, _turns_in_round])
 
 
