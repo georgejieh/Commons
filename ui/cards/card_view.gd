@@ -9,8 +9,8 @@ extends Control
 ## face and fading to bare card stock in the corner, where the rank and suit are printed
 ## straight on, as on a playing card.
 ## A wild card (ADR 0029) carries a red ribbon down the same edge, under the index. A
-## card the player took from the kitty as landlord has its top left corner turned down
-## (KittyFold), and says so when hovered.
+## card the player took from the kitty as landlord has a slip of the ledger's paper tucked
+## behind it, standing above its top edge at the left (KittySlip), and says so when hovered.
 ## A note under the index says when a debuff makes the card rank as another, or what a
 ## played wild card stands in for. The parts
 ## come from CardArt, so no face is baked. bind() is the only way to show a card; views
@@ -104,7 +104,7 @@ var chop: CardMark = CardMark.new(CardMark.Kind.STAMP)
 var _cursor_on: bool = false
 var _glow: RoomGlow = null
 var _ribbon: WildRibbon = WildRibbon.new()
-var _fold: KittyFold = KittyFold.new()
+var _slip: KittySlip = KittySlip.new()
 
 ## Every tween moving this view, so a reused view can stop them all.
 var _tweens: Array[Tween] = []
@@ -140,7 +140,9 @@ func _ready() -> void:
 	for mark: CardMark in [chop, badge]:
 		frame_panel.add_child(mark)
 	frame_panel.add_child(_ribbon)
-	frame_panel.add_child(_fold)
+	# Behind the face, so only what stands above the card's top edge shows.
+	add_child(_slip)
+	move_child(_slip, frame_panel.get_index())
 	chop.position = CHOP_AT
 	badge.position = ENHANCEMENT_AT
 
@@ -245,17 +247,22 @@ func set_wild(on: bool) -> void:
 	_place_marks()
 
 
-## Turns the card's corner down as one the player took from the kitty, or back up; while it
-## is down, hovering the card says so.
+## Tucks the kitty's slip behind the card as one the player took from the kitty, or takes
+## it out; while it shows, hovering the card says so.
 func set_kitty(on: bool) -> void:
-	if on != _fold.visible:
-		_fold.show_on(on, card_id)
+	if on != _slip.visible:
+		_slip.show_on(on, card_id)
 	tooltip_text = tr("card.kitty") if on else ""
 
 
-## True while the card's corner is turned down as the kitty's; for tests.
+## True while the kitty's slip stands behind the card; for tests.
 func shows_kitty() -> bool:
-	return _fold.visible
+	return _slip.visible
+
+
+## The kitty's slip, for tests and the walk.
+func kitty_slip() -> KittySlip:
+	return _slip
 
 
 ## True while the wild card's ribbon hangs on the card; for tests.

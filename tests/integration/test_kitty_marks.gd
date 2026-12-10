@@ -1,13 +1,14 @@
 extends GdUnitTestSuite
 ## The kitty's cards at the table: once the player takes the kitty as landlord, its cards in
-## the hand have their top left corner turned down (KittyFold), learned from the round's
-## KITTY_TAKEN event, and say "From the kitty." when hovered; a kitty card that left the
-## hand, by a Levy trade or a plot swap, takes no mark with it, and the marked cards are
-## exactly those Landlord's Ledger doubles, in a round with Struggle Session, Levy and a
-## plot swap in it. A marked card played lands on the pile folded. The fold shows in the
-## fullest hand, twenty cards, clear of the next card and of the rank, at every text size in
-## both windows. A round saved and resumed folds them again, on the pile too. A peasant's
-## hand carries none.
+## the hand carry a slip of the ledger's paper tucked behind them (KittySlip), learned from
+## the round's KITTY_TAKEN event, and say "From the kitty." when hovered; a kitty card that
+## left the hand, by a Levy trade or a plot swap, takes no mark with it, and the marked
+## cards are exactly those Landlord's Ledger doubles, in a round with Struggle Session, Levy
+## and a plot swap in it. A marked card played lands on the pile with its slip. In the
+## fullest hand, twenty cards, every slip shows whole, above its card's top edge, under no
+## other card and on the screen, at every text size in both windows, and a marked card
+## lifted by the cursor or picked keeps its slip off the role strip's words. A round saved
+## and resumed marks them again, on the pile too. A peasant's hand carries none.
 
 const SEEDS: Array[int] = [4242, 4301, 5101, 7731, 6011, 3307]
 const LEDGER: String = "landlords_ledger"
@@ -26,6 +27,7 @@ func before_test() -> void:
 
 func after_test() -> void:
 	Settings.set_value(TextSize.SETTING, 0)
+	Settings.set_value("reduced_motion", false)
 	get_tree().root.size = _was_size
 	Saves.run_service().delete()
 
@@ -149,7 +151,7 @@ func test_the_marked_cards_are_the_kittys_in_hand_and_the_ones_the_ledger_double
 		var said: String = tr("card.kitty") if view.shows_kitty() else ""
 		assert_str(view.tooltip_text).is_equal(said)
 	assert_str(tr("card.kitty")).is_equal("From the kitty.")
-	# Played, a marked card lands on the pile folded.
+	# Played, a marked card lands on the pile with its slip.
 	var one: Array[int] = [marked[0]]
 	assert_int(_app.controller.play(one)).is_equal(RunController.OK)
 	var pile: TrickPile = table.pile
@@ -160,10 +162,10 @@ func test_the_marked_cards_are_the_kittys_in_hand_and_the_ones_the_ledger_double
 
 
 ## A round saved after the landlord played a kitty card and resumed as Continue resumes it
-## (App.resume_to_screen): the table, made again from the save, folds the kitty's cards
-## still held and no other, and the card played lies folded on the pile, under a villager's
-## play that beat it.
-func test_a_resumed_round_folds_the_kittys_cards_again() -> void:
+## (App.resume_to_screen): the table, made again from the save, marks the kitty's cards
+## still held and no other, and the card played lies on the pile with its slip, under a
+## villager's play that beat it.
+func test_a_resumed_round_marks_the_kittys_cards_again() -> void:
 	var played: Array[int] = await _kitty_card_on_top()
 	(
 		assert_bool(played.is_empty())
@@ -232,7 +234,7 @@ func _kitty_card_on_top() -> Array[int]:
 	return []
 
 
-func test_a_peasants_hand_carries_no_fold() -> void:
+func test_a_peasants_hand_carries_no_slip() -> void:
 	_app.new_run(SEEDS[0])
 	var driver: ControllerScript = ControllerScript.new()
 	for _step: int in STEPS:
@@ -249,21 +251,18 @@ func test_a_peasants_hand_carries_no_fold() -> void:
 
 
 ## The fullest hand, the landlord's twenty cards with all three of the kitty's in it: at
-## every text size in both windows exactly those three show the fold, and the fold, were it
-## turned down on any card of the hand, would lie inside the card's cut corner, in the
-## strip the next card leaves showing, and above and left of the rank's ink, for every
-## rank and both jokers.
-func test_the_fold_shows_in_the_fullest_hand_clear_of_the_rank() -> void:
+## every text size in both windows exactly those three carry the slip, and each slip shows
+## whole: on the screen, standing above its card's top edge and under none of the cards
+## laid over it. At rest and lifted by the cursor, while the role strip stands, it keeps
+## off the strip's words; picked, it rises with its card and the strip stands down.
+func test_the_slips_show_whole_in_the_fullest_hand() -> void:
+	Settings.set_value("reduced_motion", true)
 	assert_bool(_stage(false)).is_true()
 	var kitty: Array[int] = _kitty()
 	assert_int(kitty.size()).is_equal(3)
-	assert_float(KittyFold.CORNER).is_equal(CardStock.CORNERS[0])
-	for point: Vector2 in KittyFold.corner() + KittyFold.flap():
-		(
-			assert_bool(_in_outline(point))
-			. override_failure_message("%s off the card" % point)
-			. is_true()
-		)
+	assert_float(KittySlip.shown().end.y).is_equal(0.0)
+	assert_float(KittySlip.STANDS.y).is_greater_equal(12.0)
+	assert_float(KittySlip.STANDS.x).is_less_equal(14.0)
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			Settings.set_value(TextSize.SETTING, level)
@@ -277,46 +276,77 @@ func test_the_fold_shows_in_the_fullest_hand_clear_of_the_rank() -> void:
 				. override_failure_message(where)
 				. contains_exactly_in_any_order(kitty)
 			)
+			var checked: int = 0
 			for index: int in views.size():
-				var next: CardView = views[index + 1] if index + 1 < views.size() else null
-				_check_fold(views[index], next, "%s card %d" % [where, index])
-			# Every rank's ink, jokers' words too, whichever the kitty held.
-			var last: CardView = views[-1]
-			for rank: int in Ranks.COUNT:
-				var id: int = (
-					rank * 4 if rank < Ranks.SMALL_JOKER else 52 + rank - Ranks.SMALL_JOKER
+				if views[index].shows_kitty():
+					await _check_lifts(table, views, index, "%s card %d" % [where, index])
+					checked += 1
+			assert_int(checked).override_failure_message(where).is_equal(3)
+
+
+## The marked card at index at rest, under the cursor's lift and picked.
+func _check_lifts(table: TableScreen, views: Array[CardView], index: int, where: String) -> void:
+	var view: CardView = views[index]
+	var strip: Control = table.desk.you_strip
+	assert_bool(strip.is_visible_in_tree()).override_failure_message(where).is_true()
+	var words: Rect2 = WordBox.of(table.you)
+	var rest: Vector2 = view.position
+	for lift: float in [0.0, CardView.CURSOR_LIFT]:
+		view.position = rest - Vector2(0.0, lift)
+		var said: String = "%s lifted %d" % [where, lift]
+		_check_slip(table, views, index, said)
+		var slip: Rect2 = _slip_on_screen(view)
+		(
+			assert_bool(slip.intersects(words))
+			. override_failure_message(
+				"%s: slip %s on the role strip's words %s" % [said, slip, words]
+			)
+			. is_false()
+		)
+	view.position = rest
+	_app.hand.select_only([view.card_id] as Array[int])
+	await await_idle_frame()
+	assert_float(view.position.y).override_failure_message(where).is_less(rest.y)
+	assert_bool(view.shows_kitty()).override_failure_message(where).is_true()
+	assert_bool(strip.is_visible_in_tree()).override_failure_message(where).is_false()
+	_check_slip(table, views, index, "%s picked" % where)
+	_app.hand.clear()
+	await await_idle_frame()
+
+
+## The slip's showing part on the screen, as the box round its corners.
+func _slip_on_screen(view: CardView) -> Rect2:
+	var shown: Rect2 = KittySlip.shown()
+	var to_screen: Transform2D = view.get_global_transform()
+	var box: Rect2 = Rect2(to_screen * shown.position, Vector2.ZERO)
+	for corner: Vector2 in [
+		shown.end, Vector2(shown.end.x, shown.position.y), Vector2(shown.position.x, shown.end.y)
+	]:
+		box = box.expand(to_screen * corner)
+	return box
+
+
+## Points across the slip's showing part, on a grid: each on the screen, outside its own
+## card and under none of the cards laid over it.
+func _check_slip(table: TableScreen, views: Array[CardView], index: int, where: String) -> void:
+	var view: CardView = views[index]
+	var shown: Rect2 = KittySlip.shown()
+	var to_screen: Transform2D = view.get_global_transform()
+	var screen: Rect2 = table.get_viewport().get_visible_rect()
+	for row: int in 5:
+		for column: int in 5:
+			var at: Vector2 = shown.position + shown.size * Vector2(column, row) / 4.0
+			var on: Vector2 = to_screen * at
+			(
+				assert_bool(screen.has_point(on))
+				. override_failure_message("%s: slip at %s off the screen" % [where, on])
+				. is_true()
+			)
+			for later: int in range(index + 1, views.size()):
+				var over: CardView = views[later]
+				var local: Vector2 = over.get_global_transform().affine_inverse() * on
+				(
+					assert_bool(Rect2(Vector2.ZERO, over.size).has_point(local))
+					. override_failure_message("%s: slip at %s under card %d" % [where, on, later])
+					. is_false()
 				)
-				last.bind(CardInstance.new(id, rank, 0, CardInstance.Origin.DECK))
-				_check_fold(last, null, "%s rank %d" % [where, rank])
-
-
-## Whether a point in card pixels lies inside the card's outline at its top left, where the
-## corner is cut round (CardStock.CORNERS).
-func _in_outline(point: Vector2) -> bool:
-	var radius: float = CardStock.CORNERS[0]
-	if not Rect2(Vector2.ZERO, CardStock.CARD).has_point(point):
-		return false
-	if point.x >= radius or point.y >= radius:
-		return true
-	return point.distance_to(Vector2(radius, radius)) <= radius + 0.01
-
-
-func _check_fold(view: CardView, next: CardView, where: String) -> void:
-	# The rank's ink on the card, in card pixels: its capitals' tops and its first letter's
-	# left edge, as the font draws them.
-	var rank: Label = view.rank_label
-	var px: int = rank.get_theme_font_size("font_size")
-	var font: Font = rank.get_theme_font("font")
-	var ink_top: float = rank.position.y + WordBox.cap_drop(font, px)
-	var ink_left: float = rank.position.x + WordBox.bearings(font, px, rank.text.left(1)).x
-	var to_screen: Transform2D = view.frame_panel.get_global_transform()
-	for point: Vector2 in KittyFold.flap():
-		for shifted: Vector2 in [point, point + KittyFold.SHADOW]:
-			var on_rank: bool = shifted.x >= ink_left and shifted.y >= ink_top
-			assert_bool(on_rank).override_failure_message("%s: fold on the rank" % where).is_false()
-			if next != null:
-				var on_next: Vector2 = (
-					next.get_global_transform().affine_inverse() * (to_screen * shifted)
-				)
-				var covered: bool = Rect2(Vector2.ZERO, next.size).has_point(on_next)
-				assert_bool(covered).override_failure_message("%s: fold covered" % where).is_false()
