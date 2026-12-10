@@ -16,7 +16,6 @@ const SeatMarks := preload("res://tools/playtest_seat_marks.gd")
 
 ## True once the hint's tick has been photographed on a hand with a play to make.
 var hint_shot: bool = false
-
 var _title: Title = Title.new()
 
 
@@ -108,6 +107,7 @@ func _desk_frames(table: Node) -> void:
 	await _sitting_out_frame(actions)
 	await _placard_frame(table)
 	await SeatMarks.new().frames(table)
+	await preload("res://tools/playtest_kitty.gd").new().frames(table)
 	await Motion.new().frames(table)
 
 

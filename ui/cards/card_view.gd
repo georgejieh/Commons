@@ -8,7 +8,9 @@ extends Control
 ## faintly in the corner; a court card or joker is a picture card, its art filling the
 ## face and fading to bare card stock in the corner, where the rank and suit are printed
 ## straight on, as on a playing card.
-## A wild card (ADR 0029) carries a red ribbon down the same edge, under the index.
+## A wild card (ADR 0029) carries a red ribbon down the same edge, under the index. A
+## card the player took from the kitty as landlord has its top left corner turned down
+## (KittyFold), and says so when hovered.
 ## A note under the index says when a debuff makes the card rank as another, or what a
 ## played wild card stands in for. The parts
 ## come from CardArt, so no face is baked. bind() is the only way to show a card; views
@@ -102,6 +104,7 @@ var chop: CardMark = CardMark.new(CardMark.Kind.STAMP)
 var _cursor_on: bool = false
 var _glow: RoomGlow = null
 var _ribbon: WildRibbon = WildRibbon.new()
+var _fold: KittyFold = KittyFold.new()
 
 ## Every tween moving this view, so a reused view can stop them all.
 var _tweens: Array[Tween] = []
@@ -137,6 +140,7 @@ func _ready() -> void:
 	for mark: CardMark in [chop, badge]:
 		frame_panel.add_child(mark)
 	frame_panel.add_child(_ribbon)
+	frame_panel.add_child(_fold)
 	chop.position = CHOP_AT
 	badge.position = ENHANCEMENT_AT
 
@@ -199,6 +203,7 @@ func bind(card: CardInstance) -> void:
 	_seal.visible = card.seal_id() != CardInstance.NO_ID
 	chop.visible = card.owner_stamp() != CardInstance.NO_OWNER
 	_ribbon.show_on(false)
+	set_kitty(false)
 	set_rank_note("")
 	set_marked(false, false)
 
@@ -238,6 +243,19 @@ func set_wild(on: bool) -> void:
 		return
 	_ribbon.show_on(on, card_id)
 	_place_marks()
+
+
+## Turns the card's corner down as one the player took from the kitty, or back up; while it
+## is down, hovering the card says so.
+func set_kitty(on: bool) -> void:
+	if on != _fold.visible:
+		_fold.show_on(on, card_id)
+	tooltip_text = tr("card.kitty") if on else ""
+
+
+## True while the card's corner is turned down as the kitty's; for tests.
+func shows_kitty() -> bool:
+	return _fold.visible
 
 
 ## True while the wild card's ribbon hangs on the card; for tests.

@@ -48,6 +48,28 @@ func show_hand() -> void:
 	_hand_view.show_cards()
 
 
+## Follows a round's events for the cards on the table: once you take the kitty as landlord
+## its cards in your hand and on the pile have their corner turned down, until the round
+## ends, from the IDs the KITTY_TAKEN event names, which the whole table saw; a villager
+## landlord's kitty marks nothing. A play flies to the pile.
+func on_round(pile: TrickPile, event: RoundEvent) -> void:
+	match event.type:
+		RoundEvent.Type.KITTY_TAKEN:
+			var yours: Array[int] = []
+			if event.seat == Seats.PLAYER:
+				yours = event.card_ids.duplicate()
+			_mark_kitty(pile, yours)
+		RoundEvent.Type.ROUND_ENDED:
+			_mark_kitty(pile, [])
+		RoundEvent.Type.PLAYED:
+			show_play(pile, event)
+
+
+func _mark_kitty(pile: TrickPile, ids: Array[int]) -> void:
+	pile.kitty_ids = ids.duplicate()
+	_hand_view.mark_kitty(ids)
+
+
 ## A play flies to the pile from the seat that made it; yours leaves from your hand. Only
 ## your cards of a wild rank land wild: the ranks are yours alone (ADR 0039).
 func show_play(pile: TrickPile, event: RoundEvent) -> void:

@@ -40,6 +40,9 @@ var sort_mode: Sort = Sort.RANK
 ## The round's wild ranks as the table's events have named them (ADR 0029): their cards
 ## carry the ribbon.
 var wild_ranks: Array[int] = []
+## The cards the player took from the kitty as landlord this round, by ID, as the round's
+## KITTY_TAKEN named them: those in the hand have their corner turned down.
+var kitty_ids: Array[int] = []
 
 var _hinted: Array[int] = []
 var _model: HandModel
@@ -77,6 +80,7 @@ func show_cards() -> void:
 		view.bind(card)
 		_note_fold(view, card)
 		view.set_wild(wild_ranks.has(card.base_rank()))
+		view.set_kitty(kitty_ids.has(card.id()))
 		view.pressed.connect(_on_pressed)
 		view.hovered.connect(_on_hovered)
 		_views.append(view)
@@ -174,6 +178,14 @@ func mark_wild(ranks: Array[int]) -> void:
 		for held: CardInstance in _model.cards():
 			if held.id() == card:
 				view.set_wild(wild_ranks.has(held.base_rank()))
+
+
+## Turns down the corner of these cards, the kitty's, and puts the rest back up, without
+## dealing the fan again.
+func mark_kitty(ids: Array[int]) -> void:
+	kitty_ids = ids.duplicate()
+	for view: CardView in _views:
+		view.set_kitty(kitty_ids.has(view.card_id))
 
 
 ## The views in the fan, left to right, as shown now. The array is the hand's own, so a
