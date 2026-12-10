@@ -115,7 +115,7 @@ extends Resource
 ## lightness it is darkened to, and how much of a second coat of it is laid: ink with
 ## light behind its cloth stands darker on it. Little enough that the brush's dry patches
 ## still show.
-@export var cloth_lit_ink: Vector2 = Vector2(0.75, 0.5)
+@export var cloth_lit_ink: Vector2 = Vector2(0.65, 0.5)
 ## What the lit cloth's picture is drawn in while the cloth is held down: the warm brown
 ## of the cloth's own folds in shadow, dark enough to stand under the cloth at rest, as
 ## a pressed board stands under a board at rest, with its glow still round it. A plain
@@ -206,12 +206,12 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 ## How far a board's glow reaches, as a multiple of the room's: less, since another board
 ## is close by.
 @export var plank_glow: float = 0.8
-## How far the cloth's glow reaches, as a multiple of the room's: further, since the
-## cloth is the largest thing on the page.
-@export var cloth_glow: float = 1.5
+## What the lit cloth's picture is drawn in, a lift over its own lightness: the cloth has
+## no glow round it, so the light in it says it is lit.
+@export var cloth_lift: float = 1.1
 ## The cloth's silhouette read from the painting (ClothSilhouette): the least lightness
 ## of the cloth's own paint, under which a pixel is the ink drawn round it, a hand's shade or
 ## the banner behind; and how far, in the painting's pixels, the silhouette is grown over
-## that ink, and only that ink. Its glow is that shape grown by one even margin.
+## that ink, and only that ink. The lit picture is cut to that shape.
 @export var cloth_lightness: float = 0.6
 @export var cloth_ink_width: int = 3
