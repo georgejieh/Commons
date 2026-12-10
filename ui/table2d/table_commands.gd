@@ -6,6 +6,11 @@ extends RefCounted
 ## asks the gate first; during the arrival only the step's own action passes, and a
 ## refused press does nothing (ADR 0026).
 
+## The run's moments the player can act on now, where the prompt's slip stands up.
+const ASKS: Array[int] = [
+	RunController.AWAIT_PLAY, RunController.AWAIT_BID, RunController.AWAIT_OPENING
+]
+
 ## What the prompt line says in place of the hand's reading while sitting out, or "" to
 ## leave the reading. Asked first, before campaign_prompt; unset, it says nothing.
 var sit_out_prompt: Callable = Callable()
@@ -67,7 +72,8 @@ func set_names(names: Dictionary[int, String]) -> void:
 	_names = names
 
 
-## Sets the buttons and the reading for the turn, the bid or the selection.
+## Sets the buttons and the reading for the turn, the bid or the selection, and stands the
+## prompt's slip up only while the player can act on it.
 func refresh() -> void:
 	var my_turn: bool = _player.is_idle() and _controller.awaiting() == RunController.AWAIT_PLAY
 	var was_off: bool = _actions.play.disabled
@@ -78,7 +84,9 @@ func refresh() -> void:
 	if was_off and not _actions.play.disabled:
 		UiMotion.pulse(_actions.play)
 	_actions.pass_turn.disabled = not (my_turn and _hand.can_pass())
-	var asked: String = sit_out_prompt.call() if sit_out_prompt.is_valid() else ""
+	var sitting: String = sit_out_prompt.call() if sit_out_prompt.is_valid() else ""
+	_stand_prompt(sitting.is_empty())
+	var asked: String = sitting
 	if asked.is_empty() and campaign_prompt.is_valid():
 		asked = campaign_prompt.call()
 	if not asked.is_empty():
@@ -115,6 +123,12 @@ func refresh() -> void:
 		if percent != ScoreTally.WHOLE:
 			text += " " + tr("hand.scaled").format({"percent": percent})
 	_actions.say(text, Keywords.tip(text))
+
+
+## The prompt's slip is there only while what it asks can be done now (free: the player
+## is not sitting out): never while events play, a sheet waits or another seat plays.
+func _stand_prompt(free: bool) -> void:
+	_actions.show_prompt(free and _player.is_idle() and _controller.awaiting() in ASKS)
 
 
 ## Calling is free and opens the seat; a grab takes it from whoever called.

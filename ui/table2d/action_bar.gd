@@ -261,6 +261,16 @@ func say(text: String, tip: String = "") -> void:
 	_fit_prompt()
 
 
+## Stands the prompt's slip up while the player can do what it asks now, else down (SlipPad).
+func show_prompt(on: bool) -> void:
+	SlipPad.stand(_slip, on)
+
+
+## True while the prompt's slip stands up or is coming up, for tests and the walks.
+func prompt_up() -> bool:
+	return SlipPad.stands(_slip)
+
+
 ## How tall the slip stands over the place's foot with the prompt's box in it, bidding
 ## or not: the room the glass beside the things must leave it.
 func tallest(_bidding_now: bool) -> float:
@@ -334,23 +344,13 @@ func _label_width(button: PropButton, font_size: int) -> float:
 ## Shows the sort in force on the tile: its banded face with the suits by suit, its plain
 ## face lettered by rank or by groups; turned, it turns over to it.
 func show_sort(mode: HandView.Sort, turned: bool) -> void:
-	var before: String = tile_letters(_sort_shown)
+	var before: String = TileInk.face_letters(_sort_shown)
 	_sort_shown = mode
-	sort.inks = TileInk.draw.bind(tile_letters(mode), before)
+	sort.inks = TileInk.draw.bind(TileInk.face_letters(mode), before)
 	var part: String = RoomParts.TILE_TURNED if mode == HandView.Sort.SUIT else RoomParts.TILE
 	sort.face(part, turned)
 	if turned:
 		sort.play(ThingMotion.Kind.TILE)
-
-
-## The letters on the tile's plain face for mode, or none where it shows its banded face.
-func tile_letters(mode: HandView.Sort) -> String:
-	match mode:
-		HandView.Sort.RANK:
-			return tr("sort.tile.rank")
-		HandView.Sort.GROUPS:
-			return tr("sort.tile.groups")
-	return ""
 
 
 ## Swaps Call and Pass in for the turn's controls while on, and hides Play on either way.

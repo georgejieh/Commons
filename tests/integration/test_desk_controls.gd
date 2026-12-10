@@ -43,7 +43,7 @@ func _shows(table: TableScreen) -> String:
 	var face: Texture2D = actions.sort.rest_face()
 	var banded: bool = face == RoomKit.art(RoomParts.TILE_TURNED)
 	var mode: HandView.Sort = table.hand_view.sort_mode
-	var letters: String = "pips" if banded else actions.tile_letters(mode)
+	var letters: String = "pips" if banded else TileInk.face_letters(mode)
 	return "%s %s" % [letters, actions.sort.text]
 
 

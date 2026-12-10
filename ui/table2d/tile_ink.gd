@@ -12,6 +12,16 @@ const LETTERS: float = 0.42
 const PIP: float = 0.3
 
 
+## The letters on the tile's plain face for mode, or none where it shows its banded face.
+static func face_letters(mode: HandView.Sort) -> String:
+	match mode:
+		HandView.Sort.RANK:
+			return TranslationServer.translate("sort.tile.rank")
+		HandView.Sort.GROUPS:
+			return TranslationServer.translate("sort.tile.groups")
+	return ""
+
+
 ## Inks face, a tile's picture drawn in box, on to: the pips on the banded face, and on the
 ## plain one letters now, or letters_before while the face shown is the one it turned from.
 static func draw(
