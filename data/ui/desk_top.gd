@@ -270,6 +270,9 @@ extends Resource
 @export var fan_step: float = 9.0
 ## The most backs the fan shows, however many cards are left.
 @export var fan_most: int = 7
+## The least radius a back's corners are cut round at in the fan, in pixels: a card's own,
+## scaled to the back's size, comes out under a pixel and reads square.
+@export var fan_corner: float = 4.0
 ## The dark edge round each back, in pixels.
 @export var fan_edge: float = 1.0
 ## The ink of the dark edge round each back.
