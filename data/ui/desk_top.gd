@@ -182,8 +182,9 @@ extends Resource
 ## Each meter's bar, in pixels.
 @export var meter_bar: Vector2 = Vector2(150.0, 18.0)
 ## A gauge plate's paper face, where its brass rim's inner rule ends, in from each side of
-## its sprite in the sprite's own pixels: left, top, right, bottom (RackGauge).
-@export var plate_face: Vector4 = Vector4(10.0, 10.0, 10.0, 11.0)
+## its sprite in the sprite's own pixels: left, top, right, bottom (RackGauge). Each is the
+## line inside the rule's darkest line; the foot's bevel above its rule is paper's shade.
+@export var plate_face: Vector4 = Vector4(10.0, 10.0, 10.0, 8.0)
 ## The pad a gauge's bar keeps from its plate's face on the left, the right and the foot,
 ## and its name from the top and the left, in pixels: 3 px clear of the rim's rivets. The
 ## bar takes what the plate's room leaves.
@@ -232,8 +233,8 @@ extends Resource
 ## The gap between the cover's foot and the Close plate under the book.
 @export var close_gap: float = 12.0
 ## The running head's rule under the open part's name (RunningHead): its share of the
-## name's width, and its weight in pixels.
-@export var head_rule: Vector2 = Vector2(0.5, 2.0)
+## name's width, all of it, and its weight in pixels, twice a link's.
+@export var head_rule: Vector2 = Vector2(1.0, 2.0)
 ## The body's type at Standard: one size through the booklet.
 @export var body_size: int = 20
 ## A heading's type at Standard: one size through the booklet.
