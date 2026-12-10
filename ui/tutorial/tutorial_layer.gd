@@ -211,14 +211,14 @@ func _layout() -> void:
 	if guide != null and guide.has_method("tutorial_skip"):
 		var held: Rect2 = guide.call("tutorial_skip", plate.size)
 		_skip.position = held.position
-	_dim_skip(guide)
+	var menu_open: bool = _app.menu_is_open()
+	if guide != null and guide.has_method("tutorial_hidden"):
+		menu_open = menu_open or bool(guide.call("tutorial_hidden"))
+	_dim_skip(guide, menu_open)
 	_begin.reset_size()
 	_begin.position = size_now - _begin.size - BEGIN_CORNER
 	if guide != null and guide.has_method("tutorial_begin"):
 		_begin.position = guide.call("tutorial_begin", _begin.size)
-	var menu_open: bool = _app.menu_is_open()
-	if guide != null and guide.has_method("tutorial_hidden"):
-		menu_open = menu_open or bool(guide.call("tutorial_hidden"))
 	var showing: bool = not menu_open and _app.switcher.current_id() == _director.screen()
 	_slip.visible = showing and not _slip.line().is_empty()
 	if _focus_go_on and _slip.go_on.is_visible_in_tree():
@@ -358,15 +358,15 @@ func _lights_itself(guide: Object, key: String) -> bool:
 
 
 ## Skip dims with Menu where the screen's own sheet lays the desk dark over Menu, and
-## cannot be pressed there.
-func _dim_skip(guide: Object) -> void:
+## cannot be pressed there; under a menu (covered), which draws over it, it takes nothing.
+func _dim_skip(guide: Object, covered: bool) -> void:
 	var dark: Color = Color(CheatSheet.DIM, 0.0)
 	if guide != null and guide.has_method("tutorial_dim"):
 		dark = guide.call("tutorial_dim")
 	var shade: Color = Color.WHITE.lerp(Color(dark, 1.0), dark.a)
 	if _skip.modulate != shade:
 		_skip.modulate = shade
-	var open: bool = dark.a <= 0.0
+	var open: bool = dark.a <= 0.0 and not covered
 	_skip.mouse_filter = Control.MOUSE_FILTER_STOP if open else Control.MOUSE_FILTER_IGNORE
 	_skip.focus_mode = Control.FOCUS_ALL if open else Control.FOCUS_NONE
 

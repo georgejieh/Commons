@@ -155,6 +155,9 @@ func lay_over(screen: TableScreen, pool_parent: Control) -> void:
 	for sheet: Control in [screen.cheat_sheet, screen.pause]:
 		screen.add_child(sheet)
 		sheet.set_deferred("size", STAGE)
+	# The menu lies over the arrival's layer too, as the app's own menu does, so its dim
+	# covers Skip with the rest of the table (TutorialLayer).
+	screen.pause.z_index = TutorialLayer.DRAW_ORDER + 1
 	TableDesk.place(screen, pool_parent, Rect2(-4000, -4000, 0, 0))
 	pool_parent.visible = false
 	TableDesk.place(screen, screen.pile, TableDesk.pile_rect())
