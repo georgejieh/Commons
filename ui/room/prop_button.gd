@@ -6,7 +6,8 @@ extends Button
 ## the thing lies over its label. Hovered or focused, the thing shows its open state, as a
 ## lid lifts; a bell shows it while it is pressed, and a thing that is set down (a stamp, a
 ## mug) comes back to rest on the press. While the hand is on it or it has the focus, a
-## soft gold glow stands behind the thing and its label, in their own shapes (RoomGlow).
+## soft gold glow stands behind the thing and its label, in their own shapes (RoomGlow); a
+## press with the pointer leaves no focus behind it (PointerFocus).
 ## Off, the label is a spent one, but on the desk only its words fade to a refused ink.
 ## Used, a thing on the desk plays its own motion (mover, ThingMotion) beside the command,
 ## which never waits on it. Under reduced motion the state changes at once.
@@ -113,6 +114,7 @@ func _init(
 	focus_exited.connect(_show_state)
 	button_down.connect(_on_held.bind(true))
 	button_up.connect(_on_held.bind(false))
+	gui_input.connect(PointerFocus.drop.bind(self))
 
 
 # The engine redraws the button when it goes off or on, but not what is drawn behind it.
@@ -184,7 +186,7 @@ func set_thing_tall(tall: float) -> void:
 
 ## How far the words are from their label's edge at the nearer side, in pixels, for tests.
 func words_clear() -> float:
-	var plate: Rect2 = _plate()
+	var plate: Rect2 = plate_rect()
 	var font: Font = get_theme_font("font")
 	var px: int = get_theme_font_size("font_size")
 	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
@@ -262,10 +264,6 @@ func _take_margins_under() -> void:
 
 ## Where the label's plate lies, in the button's own pixels.
 func plate_rect() -> Rect2:
-	return _plate()
-
-
-func _plate() -> Rect2:
 	var room: StoreRoom = RoomKit.ROOM
 	if _under:
 		var under: float = _stand() + foot_gap
@@ -346,7 +344,7 @@ func _draw_boards() -> void:
 func _draw_behind() -> void:
 	var to: RID = _behind.get_canvas_item()
 	_drawn_spent = disabled and not _under
-	var plate: Rect2 = _plate()
+	var plate: Rect2 = plate_rect()
 	plate.position.y += _pose.jolt
 	(_label_off if _drawn_spent else _label).draw(to, plate)
 	if _rest != null:
@@ -363,7 +361,7 @@ func _draw_behind() -> void:
 
 ## The thing and its label in their own shapes, moved by offset, for the glow.
 func _draw_shape(to: RID, offset: Vector2, strength: Color) -> void:
-	var plate: Rect2 = _plate()
+	var plate: Rect2 = plate_rect()
 	_label.draw_shape(to, Rect2(plate.position + offset, plate.size), strength)
 	if _rest != null:
 		var box: Rect2 = _thing_box()
