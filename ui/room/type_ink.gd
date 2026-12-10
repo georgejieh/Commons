@@ -7,14 +7,16 @@ extends RefCounted
 
 ## The box the ink of a shaped line fills when the line starts at the origin of its
 ## baseline: every glyph's own box, merged. shaped is a TextLine's RID, or one line of a
-## TextParagraph's.
-static func box(shaped: RID) -> Rect2:
+## TextParagraph's. Given the outline size a label strokes its type at, the box holds the
+## outline's paint too, as the font's rasteriser strokes each glyph: the eye's measure of
+## outlined type, where a share of the outline size is only a guess at it.
+static func box(shaped: RID, outline: int = 0) -> Rect2:
 	var server: TextServer = TextServerManager.get_primary_interface()
 	var ink: Rect2 = Rect2()
 	var pen: float = 0.0
 	for glyph: Dictionary in server.shaped_text_get_glyphs(shaped):
 		var face: RID = glyph["font_rid"]
-		var at_size: Vector2i = Vector2i(int(glyph["font_size"]), 0)
+		var at_size: Vector2i = Vector2i(int(glyph["font_size"]), outline)
 		var index: int = glyph["index"]
 		var offset: Vector2 = glyph["offset"]
 		var extent: Vector2 = server.font_get_glyph_size(face, at_size, index)

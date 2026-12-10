@@ -4,7 +4,10 @@ extends GdUnitTestSuite
 ## centre line, and a villager's face, tilted with the band, stands with the words as one
 ## group on the band's middle, wholly inside the trims with cloth over and under it. Every
 ## banner kind the table shouts holds it at every text size, with its line and without
-## (fix 17).
+## (fix 17). A group is measured as the eye takes it, by paint: the words' ink with the
+## outline the font's rasteriser strokes round it, read from the outlined glyphs themselves
+## (fix 19: a share of the outline size taken for it stood CALL! with its face 2 px off
+## along the band, 5 px on the screen).
 
 const SEED: int = 5101
 ## How far the ink and the group may stand from the band's middle, in pixels, measured
@@ -154,7 +157,7 @@ func _check_torn(
 	var points: Array[Vector2] = []
 	for label: Control in [parts[0], parts[1]]:
 		if not (label as Label).text.is_empty():
-			points.append_array(_corners(label, Callout.paint_of(label as Label)))
+			points.append_array(_corners(label, _paint(label as Label)))
 	var room: float = (
 		Callout.BAND_HEIGHT[Callout.Tier.CUT_IN] / 2.0 - 3.0 * Callout.EDGE - TRIM_CLOTH
 	)
@@ -203,7 +206,7 @@ func _check(
 	for label: Control in [parts[0], parts[1]]:
 		if not (label as Label).text.is_empty():
 			words.append_array(_corners(label, Callout.ink_of(label as Label)))
-			painted_words.append_array(_corners(label, Callout.paint_of(label as Label)))
+			painted_words.append_array(_corners(label, _paint(label as Label)))
 	var block_along: Vector2 = _span(words, middle, along)
 	var block_across: Vector2 = _span(words, middle, across)
 	if absf(block_across.x + block_across.y) / 2.0 > NEAR:
@@ -226,6 +229,18 @@ func _check(
 	if absf(group.x + group.y) / 2.0 > NEAR:
 		problems.append("%s: the group spans %s along the band" % [where, group])
 	callout.queue_free()
+
+
+## The box a label's paint fills in its own pixels, before its tilt: its glyphs as the
+## font strokes them at the label's outline size, outline and all, merged.
+func _paint(label: Label) -> Rect2:
+	var font: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	var line: TextLine = TextLine.new()
+	line.add_string(label.text, font, px)
+	var paint: Rect2 = TypeInk.box(line.get_rid(), label.get_theme_constant("outline_size"))
+	var offset: Vector2 = label.get_theme_stylebox("normal").get_offset()
+	return Rect2(paint.position + offset + Vector2(0.0, font.get_ascent(px)), paint.size)
 
 
 ## The corners of a box in a control's own pixels, on screen as the control is turned.

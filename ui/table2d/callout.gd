@@ -280,8 +280,10 @@ static func face_size(tier: Tier) -> float:
 ## The face, or a picture held up, and the words stand as one group on the band's middle,
 ## the screen's: the words' ink, word over line, on the band's centre line, and the
 ## picture, tilted with the band and as tall as a face, at the end of the group on its
-## side, FACE_GAP from the words' paint, their outline with it (fix 18: spaced from their
-## ink, a faced group stood half the word's outline toward the words).
+## side, FACE_GAP from the words' paint. The group is centred by what is painted: the
+## words' outline as the font strokes it and the picture's painted edge (fix 19: half the
+## outline size taken for the outline's reach stood CALL! with its face 2 px off along the
+## band). Words alone stand centred by their ink.
 func _lay_out(word: String, sub: String, face: Texture2D, held: Vector2) -> void:
 	var side: float = -1.0 if _from_left else 1.0
 	var face_side: float = face_size(_tier)
@@ -312,31 +314,52 @@ func _lay_out(word: String, sub: String, face: Texture2D, held: Vector2) -> void
 	var block: Vector2 = Vector2(
 		maxf(word_ink.size.x, sub_ink.size.x), word_ink.size.y + gap + sub_ink.size.y
 	)
-	var along: float = -side * room / 2.0
+	var reach: Vector2 = _paint_reach(word_ink, sub_ink)
+	var along: float = 0.0
+	if picture > 0.0:
+		along = -(reach.x + reach.y) / 2.0 - side * (FACE_GAP + picture) / 2.0
 	_set_ink(_word, word_ink, Vector2(along, (word_ink.size.y - block.y) / 2.0))
 	_set_ink(_sub, sub_ink, Vector2(along, (block.y - sub_ink.size.y) / 2.0))
-	var painted: float = paint_of(_word).size.x
-	if not sub.is_empty():
-		painted = maxf(painted, paint_of(_sub).size.x)
-	_held_at = _on_band(Vector2(side * (painted + FACE_GAP) / 2.0, 0.0))
+	var near_end: float = along + (reach.y if side > 0.0 else reach.x)
+	_held_at = _on_band(Vector2(near_end + side * (FACE_GAP + picture / 2.0), 0.0))
 	_face.position = _held_at - _face.size / 2.0
+
+
+## How far the words' paint reaches either way along the band from the middle of their
+## ink, (least, most): the word's and the line's, each centred on that middle.
+func _paint_reach(word_ink: Rect2, sub_ink: Rect2) -> Vector2:
+	var reach: Vector2 = Vector2(INF, -INF)
+	for pair: Array in [[_word, word_ink], [_sub, sub_ink]]:
+		var label: Label = pair[0]
+		var ink: Rect2 = pair[1]
+		if label.text.is_empty():
+			continue
+		var paint: Rect2 = paint_of(label)
+		reach.x = minf(reach.x, paint.position.x - ink.get_center().x)
+		reach.y = maxf(reach.y, paint.end.x - ink.get_center().x)
+	return reach
 
 
 ## The box a label's ink fills in the label's own pixels, before its tilt.
 static func ink_of(label: Label) -> Rect2:
+	return _type_box(label, 0)
+
+
+## The box a label's paint fills in its own pixels, before its tilt: its glyphs as the font
+## strokes them at the label's outline size, the outline the eye takes for part of the word.
+static func paint_of(label: Label) -> Rect2:
+	return _type_box(label, label.get_theme_constant("outline_size"))
+
+
+## The box a label's glyphs fill at an outline size, in the label's own pixels.
+static func _type_box(label: Label, outline: int) -> Rect2:
 	var font: Font = label.get_theme_font("font")
 	var px: int = label.get_theme_font_size("font_size")
 	var line: TextLine = TextLine.new()
 	line.add_string(label.text, font, px)
-	var ink: Rect2 = TypeInk.box(line.get_rid())
+	var ink: Rect2 = TypeInk.box(line.get_rid(), outline)
 	var offset: Vector2 = label.get_theme_stylebox("normal").get_offset()
 	return Rect2(ink.position + offset + Vector2(0.0, font.get_ascent(px)), ink.size)
-
-
-## The box a label's paint fills in its own pixels, before its tilt: its ink and the
-## outline round it, which the eye takes for part of the word.
-static func paint_of(label: Label) -> Rect2:
-	return ink_of(label).grow(label.get_theme_constant("outline_size") / 2.0)
 
 
 ## Puts label so the middle of its ink, ink, stands at the point at on the band.
