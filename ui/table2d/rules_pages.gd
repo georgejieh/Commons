@@ -8,7 +8,7 @@ extends RefCounted
 ## and the scoring words. Set in one measure, one body size and one heading size.
 
 ## The keywords the booklet spells out; the rest explain themselves on hover.
-const WORDS: PackedStringArray = ["grain", "rate", "zeal", "commons", "kitty", "kicker"]
+const WORDS: PackedStringArray = ["grain", "rate", "zeal", "commons", "audit", "kitty", "kicker"]
 ## The ranks, the chains, the Bomb and the Rocket, facing the hand types.
 const RANKS: PackedStringArray = ["rules.round.ranks", "rules.round.chains", "rules.round.bombs"]
 ## How a round goes, line by line, in the order it is played; RANKS are told beside the

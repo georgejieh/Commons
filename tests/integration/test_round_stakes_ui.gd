@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## The table says what a round's stakes moved (ADR 0047): the round's close names it in
 ## the one line under the result, and the ledger writes it as a row of its own, so the
-## totals it shows once the round is banked add up to the plays above and the row.
+## totals it shows once the round is banked add up to the plays above and the row. The
+## audit slip shows a caught claim paid nothing, and a pool the brigade took.
 
 
 func after_test() -> void:
@@ -95,3 +96,31 @@ func test_the_ledger_writes_the_stakes_as_a_row_and_its_totals_add_up() -> void:
 		ledger.set_final(seat, totals[seat])
 	assert_float(ledger.total_of(0)).is_equal(60.0 + moved)
 	assert_float(ledger.pool()).is_equal(120.0 - moved)
+
+
+func test_the_audit_slip_shows_a_caught_claim_paid_nothing_and_a_pool_taken() -> void:
+	var made: Array[Node] = _moments()
+	var moments: TableMoments = made[0]
+	var slip: AuditSlip = moments.slip
+	moments.on_event(RunEvent.new(RunEvent.Type.NEED_DECLARED, 0, 30))
+	moments.on_event(RunEvent.new(RunEvent.Type.NEED_DECLARED, 2, 10))
+	moments.on_event(RunEvent.new(RunEvent.Type.AUDITED, 0, 1))
+	moments.on_event(RunEvent.new(RunEvent.Type.SHARE_PAID, 0, 0))
+	moments.on_event(RunEvent.new(RunEvent.Type.SHARE_PAID, 2, 600))
+	assert_str(slip.title_text()).is_equal(tr("audit.title"))
+	assert_str(slip.row_text(0)).contains(tr("audit.caught"))
+	assert_str(slip.row_text(0)).contains(tr("audit.paid").format({"amount": Strings.score(0)}))
+	assert_str(slip.row_text(2)).contains(tr("audit.paid").format({"amount": Strings.score(600)}))
+	# Both caught: the brigade takes the pool, and the next split is the Commons' again.
+	moments.on_event(RunEvent.new(RunEvent.Type.NEED_DECLARED, 0, 30))
+	moments.on_event(RunEvent.new(RunEvent.Type.NEED_DECLARED, 2, 30))
+	moments.on_event(RunEvent.new(RunEvent.Type.AUDITED, 0, 1))
+	moments.on_event(RunEvent.new(RunEvent.Type.AUDITED, 2, 1))
+	moments.on_event(RunEvent.new(RunEvent.Type.COMMONS_FORFEITED, Seats.NONE, 600))
+	moments.on_event(RunEvent.new(RunEvent.Type.SHARE_PAID, 0, 0))
+	moments.on_event(RunEvent.new(RunEvent.Type.SHARE_PAID, 2, 0))
+	assert_str(slip.title_text()).is_equal(tr("audit.forfeit"))
+	for seat: int in [0, 2]:
+		assert_str(slip.row_text(seat)).contains(tr("audit.caught"))
+	slip.clear()
+	assert_str(slip.title_text()).is_equal(tr("audit.title"))

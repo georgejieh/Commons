@@ -23,6 +23,7 @@ var _seals: Array[Panel] = []
 var _results: Array[Label] = []
 var _paid: Array[Label] = []
 var _names: Dictionary[int, String] = {}
+var _title: Label = null
 
 
 func _ready() -> void:
@@ -31,7 +32,8 @@ func _ready() -> void:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.custom_minimum_size = Vector2(WIDTH, 0)
 	box.add_theme_constant_override("separation", 10)
-	box.add_child(ScreenKit.styled(tr("audit.title"), CommonsTheme.TITLE))
+	_title = ScreenKit.styled(tr("audit.title"), CommonsTheme.TITLE)
+	box.add_child(_title)
 	for _index: int in ROWS:
 		var claim_line: Label = ScreenKit.label("", 24)
 		claim_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -130,8 +132,21 @@ func pay(seat: int, amount: int) -> void:
 	UiMotion.pulse(_paid[row])
 
 
+## Every claim was caught, so nobody is paid and the brigade takes the pool (ADR 0047): the
+## slip's title says so, over the claims' caught stamps and their nothing paid.
+func forfeit() -> void:
+	_title.text = tr("audit.forfeit")
+	_fit.call_deferred()
+
+
+## The slip's title: the Commons split, or taken by the brigade.
+func title_text() -> String:
+	return _title.text
+
+
 ## Empties both rows and forgets the claims, ready for the next audit.
 func clear() -> void:
+	_title.text = tr("audit.title")
 	for row: int in ROWS:
 		_claims[row].text = ""
 		_results[row].text = ""

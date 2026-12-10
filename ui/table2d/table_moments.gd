@@ -152,6 +152,8 @@ func on_event(event: RunEvent, quiet: bool = false) -> void:
 				slip.pay(event.seat, event.value)
 				if event.seat == Seats.PLAYER:
 					_gain(float(event.value), slip.center)
+		RunEvent.Type.COMMONS_FORFEITED:
+			slip.forfeit()
 		RunEvent.Type.STAKES_PAID:
 			_ledger.add_stakes(event.value == 1, event.amount)
 		RunEvent.Type.BANKED:

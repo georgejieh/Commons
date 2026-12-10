@@ -153,6 +153,8 @@ func test_the_centre_line_holds_the_play_the_kitty_and_the_sheets() -> void:
 			var audit: AuditSlip = table.moments.slip
 			audit.claim(Seats.PLAYER, 10)
 			audit.claim(Seats.RIGHT, 10)
+			# Its longest title: every claim caught, the pool taken (ADR 0047).
+			audit.forfeit()
 			await TestWait.still(self, audit.get_global_rect, "the audit slip to settle")
 			_on_line(where, "the audit slip", audit.get_global_rect().get_center().x, centre)
 			audit.clear()
