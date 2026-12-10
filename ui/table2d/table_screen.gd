@@ -302,6 +302,7 @@ func _on_event(event: RunEvent) -> void:
 
 
 func _on_round_event(event: RoundEvent) -> void:
+	_cards.on_round(pile, event)
 	match event.type:
 		RoundEvent.Type.ROUND_STARTED:
 			# A kept seat is never bid for again, so the round itself names the landlord.
@@ -312,7 +313,6 @@ func _on_round_event(event: RoundEvent) -> void:
 		RoundEvent.Type.KITTY_TAKEN:
 			seat_row.count_cards(event.seat, event.card_ids.size())
 		RoundEvent.Type.PLAYED:
-			_cards.show_play(pile, event)
 			seat_row.count_cards(event.seat, -event.cards.size())
 			if event.seat == Seats.PLAYER:
 				_close.own_play(event)

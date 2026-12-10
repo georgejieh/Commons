@@ -489,8 +489,10 @@ ledger.you,You
 ledger.plays,Plays
 ledger.play,{who} · {type}
 ledger.equals,= {total}
-ledger.rent,Rent from the peasants
-ledger.seized,Seized from the landlord
+ledger.rent,Rent · Peasants
+ledger.seized,Seized · Landlord
+ledger.rent_to,{amount} to the landlord
+ledger.seized_to,{amount} to the Commons
 ledger.sum,{grain} Grain × {rate} Rate × {zeal} Zeal
 hand.sum,{type}{break}{grain} Grain × {rate} Rate × {zeal} Zeal = {total}
 action.grab,Grab
@@ -812,6 +814,7 @@ envelope.card.model.name,Model Plot Card
 envelope.card.model.text,"A {card} for your private plot, marked Model. A Model card scores {model_times} times its Grain."
 envelope.card.model.caption,Model. Scores {model_times} times its Grain.
 card.name,{rank} of {suit}
+card.kitty,From the kitty.
 suit.spades,Spades
 suit.hearts,Hearts
 suit.clubs,Clubs
@@ -870,6 +873,8 @@ seat.mark.watched,Under review after a caught claim. Claims above its need less 
 seat.mark.marked,Marked for reeducation. Sent away for a Set when this Quota ends.
 seat.mark.word.watched,Under review
 seat.mark.word.marked,Reeducation
+seat.mark.word.hungry,Hungry
+seat.mark.word.starving,Starving
 callout.plot_seized,Plot Seized
 callout.plot_seized.sub,The {card} in your plot is destroyed for the run
 store.short_supply,Short Supply: {count} fewer Cadres on the counter.

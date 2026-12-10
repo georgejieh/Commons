@@ -1,18 +1,22 @@
 class_name OfficeStamp
 extends RefCounted
 ## The brigade office's stamps, drawn from one source: a word in a ruled band of ink, as
-## Confiscation strikes a Cadre (ADR 0023) and the office marks a household for reeducation
-## (ADR 0048), and a round stamp with a picture in it, as it marks a household hungry. The
+## Confiscation strikes a Cadre (ADR 0023) and the office marks a household hungry or for
+## reeducation (ADR 0048), boxed in a second rule when it means more, as starving. The
 ## rubber never prints whole: paper shows through where the ink did not take, a little at
 ## stage 0 and more with every stage (BowlGrime.wear()), and the ink fades a little,
 ## never so far that the word stops reading.
 
-## The width of the rule cut inside a band or round a stamp, in pixels.
+## The width of the rule cut inside a band, and of the rule boxing one, in pixels.
 const RULE: float = 2.0
 ## Where the ink did not take, at stage 0 (x) and at the last stage (y).
 const GAPS: Vector2i = Vector2i(3, 10)
 ## The paper showing through the ink.
 const BARE: float = 0.75
+## The paper between a boxed band and the rule round it, in pixels.
+const BOX_GAP: float = 2.0
+## How far a boxed band's rule reaches past the band, in pixels.
+const BOX_REACH: float = BOX_GAP + RULE
 
 
 ## Stamps word in type_size type in a band of ink about center, turned by tilt, its word
@@ -49,32 +53,15 @@ static func band_size(word: String, type_size: int, pad: Vector2) -> Vector2:
 	return font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, type_size) + pad * 2.0
 
 
-## A round stamp's ring of ink about center, radius out, turned by tilt, with its rule
-## cut inside it; whatever is drawn in it after is drawn turned with it, until
-## end() is called. which seeds where the ink missed.
-static func ring(
-	canvas: CanvasItem, center: Vector2, radius: float, tilt: float, ink: Color, which: int
+## A rule of ink round a band already in place, BOX_GAP clear of it, turned by tilt about
+## center: the office's second impression, boxing a word it means more.
+static func boxed(
+	canvas: CanvasItem, center: Vector2, tilt: float, box: Rect2, ink: Color, which: int
 ) -> void:
 	canvas.draw_set_transform(center, tilt)
-	canvas.draw_arc(Vector2.ZERO, radius - RULE, 0.0, TAU, 40, ink, RULE * 2.0, true)
-	canvas.draw_arc(Vector2.ZERO, radius - RULE * 4.0, 0.0, TAU, 36, ink, RULE * 0.6, true)
-	_gaps(canvas, Vector2.ONE * radius * 0.7, which)
-
-
-## A second impression struck across a stamp already in place: two bars of ink through its
-## middle, turned by tilt about center, half long each side.
-static func strike(
-	canvas: CanvasItem, center: Vector2, half: float, tilt: float, ink: Color, which: int
-) -> void:
-	canvas.draw_set_transform(center, tilt)
-	for row: float in [-RULE * 2.5, RULE * 2.5]:
-		canvas.draw_line(Vector2(-half, row), Vector2(half, row), ink, RULE * 2.0, true)
-	_gaps(canvas, Vector2(half, RULE * 3.0), which)
-	canvas.draw_set_transform(Vector2.ZERO, 0.0)
-
-
-## Puts the canvas back square after a stamp drawn turned.
-static func end(canvas: CanvasItem) -> void:
+	var frame: Rect2 = box.grow(BOX_GAP + RULE / 2.0)
+	canvas.draw_rect(frame, ink, false, RULE)
+	_gaps(canvas, frame.size / 2.0, which)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0)
 
 

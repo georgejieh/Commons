@@ -4,7 +4,8 @@ extends GdUnitTestSuite
 ## ledger_rule_drop under every line's baseline, the plays' lines too; every score right
 ## of the column rule and ledger_score_inset inside the page's right margin, standing on
 ## its row's rule; no name or head starting left of the margin rule, every line on the
-## page's room, and the title's rule the heaviest.
+## page's room, and the title's rule the heaviest. The round's stakes take a name line and
+## a sum line, as a play does, under a rule as heavy as the one closing the totals.
 
 var _app: App
 var _was_size: Vector2i
@@ -25,9 +26,10 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## The ledger at level on screen, mid-round, its totals the widest it prints and as many
-## plays as its room holds, the round's stakes under them.
-func _ledger(level: int, screen: Vector2i) -> Ledger:
+## The ledger at level on screen, mid-round, its totals and plays the widest it prints, or
+## a round's ordinary ones, as many plays as its room holds, the round's stakes under
+## them: what was seized, or rent.
+func _ledger(level: int, screen: Vector2i, rent: bool = false, widest: bool = true) -> Ledger:
 	Settings.set_value(TextSize.SETTING, level)
 	get_tree().root.size = screen
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
@@ -36,13 +38,18 @@ func _ledger(level: int, screen: Vector2i) -> Ledger:
 	var ledger: Ledger = table.ledger
 	ledger.start_round(1)
 	for play: int in Ledger.MAX_PLAYS:
-		ledger.set_pending(tr("pattern.airplane_pair"))
-		ledger.add_play(play % 3, 888.0, 50.0, 12.5, 99999.0)
+		if widest:
+			ledger.set_pending(tr("pattern.airplane_pair"))
+			ledger.add_play(play % 3, 888.0, 50.0, 12.5, 99999.0)
+		else:
+			ledger.set_pending(tr("pattern.single"))
+			ledger.add_play(play % 3, 8.0, 1.0, 1.0, 8.0)
 	# The round's stakes are a row of their own, newest, at the widest (ADR 0047).
-	ledger.add_stakes(false, Ledger.WIDEST_SCORE / 2.0)
+	ledger.add_stakes(rent, Ledger.WIDEST_SCORE / 2.0)
 	# The landlord's total and the Commons pool both at the widest.
 	for seat: int in Seats.COUNT:
-		ledger.set_final(seat, Ledger.WIDEST_SCORE / (1.0 if seat == 1 else 2.0))
+		var total: float = Ledger.WIDEST_SCORE / (1.0 if seat == 1 else 2.0)
+		ledger.set_final(seat, total if widest else 913.0)
 	for _frame: int in 4:
 		await await_idle_frame()
 	return ledger
@@ -138,6 +145,49 @@ func test_the_titles_rule_is_the_heaviest() -> void:
 	var heads: Vector2 = ledger.head_rules()
 	assert_float(heads.x).is_equal_approx(ledger.rule_ys()[0], 0.01)
 	assert_float(heads.y).is_greater(heads.x)
+
+
+## The stakes take one name line and one sum line in the fullest ledger and in a round's
+## ordinary one; where a play stands over them, and at Standard one does, the rule between
+## is the heavier.
+func test_the_stakes_take_a_name_line_and_a_sum_line_under_a_heavier_rule() -> void:
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			for rent: bool in [false, true]:
+				for widest: bool in [true, false]:
+					var ledger: Ledger = await _ledger(level, screen, rent, widest)
+					var where: String = (
+						"size %d %s rent %s widest %s" % [level, screen, rent, widest]
+					)
+					var above: bool = _check_stakes(ledger, where)
+					if level == 0 and not widest:
+						assert_bool(above).override_failure_message(where).is_true()
+
+
+## Checks the stakes' row and its rule; says whether a play stands over it.
+func _check_stakes(ledger: Ledger, where: String) -> bool:
+	var plays: RichTextLabel = ledger.plays
+	var paragraphs: PackedStringArray = plays.get_parsed_text().split("\n")
+	var head: int = paragraphs.size() - 2
+	assert_bool(LedgerLines.is_transfer(paragraphs[head])).override_failure_message(where).is_true()
+	var lines: Array[int] = [0, 0]
+	for line: int in plays.get_line_count():
+		var paragraph: int = plays.get_character_paragraph(plays.get_line_range(line).x)
+		if paragraph >= head:
+			lines[paragraph - head] += 1
+	assert_array(lines).override_failure_message("%s: %s" % [where, lines]).is_equal([1, 1])
+	# With a play above it, the rule between them is the totals' closing weight.
+	var above: bool = head > 0
+	var rules: PackedFloat64Array = LedgerRules.transfer_rules(ledger)
+	assert_int(rules.size()).override_failure_message(where).is_equal(1 if above else 0)
+	if not above:
+		return false
+	var under: PackedFloat64Array = ledger.rule_ys()
+	var index: int = under.find(rules[0])
+	assert_int(index).override_failure_message(where).is_greater(0)
+	var heads: Vector2 = ledger.head_rules()
+	assert_float(rules[0]).override_failure_message(where).is_greater(heads.y)
+	return true
 
 
 func test_every_line_has_its_rule_under_it() -> void:

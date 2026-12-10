@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## The table says what a round's stakes moved (ADR 0047): the round's close names it in
-## the one line under the result, and the ledger writes it as a row of its own, so the
-## totals it shows once the round is banked add up to the plays above and the row. The
+## the one line under the result, and the ledger writes it as a row of its own, who paid
+## over how much went to whom, so the totals it shows once the round is banked add up to
+## the plays above and the row. The
 ## audit slip shows a caught claim paid nothing, and a pool the brigade took.
 
 
@@ -78,7 +79,9 @@ func test_the_ledger_writes_the_stakes_as_a_row_and_its_totals_add_up() -> void:
 	var rows: PackedStringArray = ledger.row_texts()
 	assert_int(rows.size()).is_equal(4)
 	assert_str(rows[-1]).contains(tr("ledger.seized"))
-	assert_str(rows[-1]).contains(tr("ledger.equals").format({"total": Strings.score(moved)}))
+	# Its line under the head says how much went to whom, in words the row holds alone.
+	var to: String = tr("ledger.seized_to").format({"amount": Strings.score(moved)})
+	assert_str(ledger.plays.get_parsed_text()).ends_with(to)
 	for seat: int in Seats.COUNT:
 		ledger.set_final(seat, totals[seat])
 	assert_float(ledger.total_of(0)).is_equal(60.0 - moved)
@@ -92,6 +95,8 @@ func test_the_ledger_writes_the_stakes_as_a_row_and_its_totals_add_up() -> void:
 	moved = RoundTotals.stakes(totals, 0, 0)
 	moments.on_event(RunEvent.new(RunEvent.Type.STAKES_PAID, 0, 1, moved), true)
 	assert_str(ledger.row_texts()[-1]).contains(tr("ledger.rent"))
+	to = tr("ledger.rent_to").format({"amount": Strings.score(moved)})
+	assert_str(ledger.plays.get_parsed_text()).ends_with(to)
 	for seat: int in Seats.COUNT:
 		ledger.set_final(seat, totals[seat])
 	assert_float(ledger.total_of(0)).is_equal(60.0 + moved)

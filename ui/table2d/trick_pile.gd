@@ -45,6 +45,9 @@ const FLASH: Color = Color(1.45, 1.35, 1.15)
 ## lands with its ribbon on when the seat that played it holds the rank wild. The ranks are
 ## the player's alone (ADR 0039), so a villager's card of one lands plain.
 var wild_ranks: Array[int] = []
+## The cards the player took from the kitty as landlord this round, by ID: one the player
+## plays lands with its corner turned down, as it was in the hand.
+var kitty_ids: Array[int] = []
 
 var _pool: CardPool
 var _pool_parent: Control
@@ -67,7 +70,7 @@ func setup(pool: CardPool, pool_parent: Control, motion: TableMotion) -> void:
 ## given, is where each card starts, as when the player's cards leave the hand. The cards
 ## lie in PlayOrder. With the play's reading, a wild card standing in names the rank it
 ## stands for (ADR 0029). wild is false for cards whose seat does not hold the wild ranks,
-## a villager's, which land plain (ADR 0039).
+## a villager's, which land plain (ADR 0039), and with no kitty's corner turned down.
 func show_play(
 	cards: Array[CardInstance],
 	from: Vector2,
@@ -101,6 +104,7 @@ func show_play(
 		view.reparent(self, false)
 		view.bind(cards[index])
 		_mark_wild(view, cards[index], stands[index] if index < stands.size() else -1, wild)
+		view.set_kitty(wild and kitty_ids.has(cards[index].id()))
 		view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		view.pivot_offset = Vector2.ZERO
 		var along: float = order * spacing
@@ -213,7 +217,7 @@ func reach_below() -> float:
 
 ## Hops a card of the top play over seconds as its Grain is counted.
 func tick_card(card_id: int, seconds: float) -> void:
-	var view: CardView = _view_of(card_id)
+	var view: CardView = view_of(card_id)
 	if view != null and not _motion.still and seconds > 0.0:
 		_hop(view, seconds)
 
@@ -222,7 +226,7 @@ func tick_card(card_id: int, seconds: float) -> void:
 ## unless motion is reduced. Returns where it lies on screen, or an empty box when it is
 ## not on the pile.
 func flash_card(card_id: int, seconds: float) -> Rect2:
-	var view: CardView = _view_of(card_id)
+	var view: CardView = view_of(card_id)
 	if view == null:
 		return Rect2()
 	if not _motion.still and seconds > 0.0:
@@ -251,8 +255,8 @@ func _hop(view: CardView, seconds: float) -> void:
 	hop.tween_property(view, "position:y", rest, seconds * 0.6)
 
 
-## The view of a card on the pile, the top play first, or null.
-func _view_of(card_id: int) -> CardView:
+## The view of a card on the pile, the top play first, buried plays after, or null.
+func view_of(card_id: int) -> CardView:
 	for index: int in range(_views.size() - 1, -1, -1):
 		if _views[index].card_id == card_id:
 			return _views[index]

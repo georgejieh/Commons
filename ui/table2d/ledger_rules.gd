@@ -117,11 +117,12 @@ static func draw(ledger: Ledger) -> void:
 	if lines.is_empty():
 		return
 	var heads: Vector2 = ledger.head_rules()
+	var transfers: PackedFloat64Array = transfer_rules(ledger)
 	var left: float = ledger.margin_x()
 	for line: int in lines.size():
 		var y: float = lines[line]
 		var width: float = desk.ledger_rule_width.x
-		if is_equal_approx(y, heads.y):
+		if is_equal_approx(y, heads.y) or _among(y, transfers):
 			width = desk.ledger_rule_width.y
 		if is_equal_approx(y, heads.x):
 			width = desk.ledger_rule_width.z
@@ -143,16 +144,46 @@ static func baselines(ledger: Ledger) -> PackedFloat64Array:
 	var made: PackedFloat64Array = []
 	for child: Node in ledger.get_children():
 		if child == ledger.plays:
-			var faces: Array[Font] = [ScreenKit.TYPEWRITER, ScreenKit.TYPEWRITER_BOLD]
-			var head: float = ascent(faces, TextSize.px(Ledger.PLAY_SIZE))
-			var sums: Array[Font] = [load(Ledger.SUM_FACE) as Font, load(Ledger.SCORE_FACE) as Font]
-			var sum: float = maxf(head, ascent(sums, TextSize.px(Ledger.SUM_SIZE)))
-			made.append_array(of_plays(ledger.plays, ledger, head, sum))
+			made.append_array(_plays_lines(ledger))
 		elif child is Label:
 			made.append_array(of_label(child as Label, ledger))
 		elif child is HBoxContainer:
 			made.append_array(of_label(child.get_child(0) as Label, ledger))
 	return made
+
+
+## The baselines of a ledger's plays, in its own coordinates.
+static func _plays_lines(ledger: Ledger) -> PackedFloat64Array:
+	var faces: Array[Font] = [ScreenKit.TYPEWRITER, ScreenKit.TYPEWRITER_BOLD]
+	var head: float = ascent(faces, TextSize.px(Ledger.PLAY_SIZE))
+	var sums: Array[Font] = [load(Ledger.SUM_FACE) as Font, load(Ledger.SCORE_FACE) as Font]
+	var sum: float = maxf(head, ascent(sums, TextSize.px(Ledger.SUM_SIZE)))
+	return of_plays(ledger.plays, ledger, head, sum)
+
+
+## Where a ledger's plays close above a transfer, the round's stakes (ADR 0047): the rule
+## under the line before its head, inked as heavy as the one closing the totals, so the
+## row reads apart from the plays. None for a transfer with no play above it.
+static func transfer_rules(ledger: Ledger) -> PackedFloat64Array:
+	var made: PackedFloat64Array = []
+	var plays: RichTextLabel = ledger.plays
+	var lines: PackedFloat64Array = _plays_lines(ledger)
+	var paragraphs: PackedStringArray = plays.get_parsed_text().split("\n")
+	var last: int = -1
+	for line: int in lines.size():
+		var paragraph: int = plays.get_character_paragraph(plays.get_line_range(line).x)
+		var opens: bool = paragraph != last and paragraph % 2 == 0 and line > 0
+		if opens and LedgerLines.is_transfer(paragraphs[paragraph]):
+			made.append(lines[line - 1] + TableDesk.DESK.ledger_rule_drop)
+		last = paragraph
+	return made
+
+
+static func _among(y: float, ys: PackedFloat64Array) -> bool:
+	for each: float in ys:
+		if is_equal_approx(y, each):
+			return true
+	return false
 
 
 ## Where each of lines' rules is inked: ledger_rule_drop under its baseline.

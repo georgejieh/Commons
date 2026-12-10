@@ -39,6 +39,17 @@ func show_landlord(is_landlord: bool) -> void:
 	color = ScreenKit.HINT if is_landlord else ScreenKit.OLD_PAPER
 
 
+## The box the clip takes, in the portrait's pixels.
+func clip_rect() -> Rect2:
+	var clip: float = TableDesk.DESK.card_clip
+	return RailSlip.clip_rect(Vector2(size.x / 2.0, clip * CLIP_FOOT), clip)
+
+
+## The picture inside the keyline, in the portrait's pixels.
+func picture_rect() -> Rect2:
+	return Rect2(Vector2.ONE * KEYLINE, size - Vector2.ONE * KEYLINE * 2.0)
+
+
 ## The clip holding the portrait to its paper, its foot over the portrait's top.
 func _draw_clip() -> void:
 	var clip: float = TableDesk.DESK.card_clip

@@ -282,10 +282,10 @@ extends Resource
 ## The width of the clip holding the portrait to the card.
 @export var card_clip: float = 34.0
 ## Where the middle of a household's hunger stamp sits on its record card (ADR 0048),
-## in the portrait's pixels: over the photograph's top left corner and the card's margin.
-@export var mark_bowl_at: Vector2 = Vector2(6.0, 10.0)
-## The hunger stamp's radius, in pixels.
-@export var mark_bowl_radius: float = 21.0
+## in the portrait's pixels: on the photograph's top left corner, under the clip's foot.
+@export var mark_ration_at: Vector2 = Vector2(47.0, 44.0)
+## The hunger stamp's tilt, in radians: its left end up, away from the clip.
+@export var mark_ration_tilt: float = 0.08
 ## The slip clipped across the photograph's foot while a household is under review, in
 ## the portrait's pixels.
 @export var mark_slip: Rect2 = Rect2(-18.0, 108.0, 140.0, 28.0)
