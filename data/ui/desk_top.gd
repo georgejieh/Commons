@@ -228,22 +228,9 @@ extends Resource
 @export var page_corner: float = 64.0
 ## The gap between the cover's foot and the Close plate under the book.
 @export var close_gap: float = 12.0
-## The index tabs down the right page's fore-edge (IndexTab): the first tab's top under
-## the page's top, and the gap between one tab and the next.
-@export var tab_from: float = 44.0
-@export var tab_gap: float = 6.0
-## How much shorter a closed tab stands out than the open one.
-@export var tab_shorter: float = 5.0
-## How far a closed tab's inner end runs under the page.
-@export var tab_tuck: float = 12.0
-## How far the open tab's paper runs over the page's own worn rim, so no line shows at the join.
-@export var tab_join: float = 3.0
-## The words' room on a tab: before and after them, and over and under them.
-@export var tab_pad: Vector2 = Vector2(12.0, 7.0)
-## The widest a tab's words stand on one line before they take a second.
-@export var tab_words: float = 132.0
-## How far the page's soft shadow falls across the closed tabs under its edge.
-@export var tab_shadow: float = 10.0
+## The running head's rule under the open part's name (RunningHead): its share of the
+## name's width, and its weight in pixels.
+@export var head_rule: Vector2 = Vector2(0.5, 2.0)
 ## The body's type at Standard: one size through the booklet.
 @export var body_size: int = 20
 ## A heading's type at Standard: one size through the booklet.

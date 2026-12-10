@@ -13,6 +13,8 @@ const HEADING: StringName = &"booklet_heading"
 var spreads: Array[Array] = []
 ## The spread each part starts on.
 var starts: Array[int] = []
+## How far down each left page its lines start, under the running head, in pixels.
+var left_top: float = 0.0
 var _book: Control
 var _desk: DeskTop = TableDesk.DESK
 
@@ -26,9 +28,10 @@ func measure() -> float:
 	return _book.size.x / 2.0 - _desk.page_margin.x - _desk.page_margin.z
 
 
-## How tall a page's lines may stand.
-func room() -> float:
-	return _book.size.y - _desk.page_margin.y - _desk.page_margin.w
+## How tall a page's lines may stand: a left page's less the running head over it.
+func room(page: Control) -> float:
+	var whole: float = _book.size.y - _desk.page_margin.y - _desk.page_margin.w
+	return whole - (left_top if page.position.x < _book.size.x / 2.0 else 0.0)
 
 
 ## Lays a part: each group from a page of its own, the first from a new spread's left page.
@@ -42,13 +45,13 @@ func lay_part(groups: Array[Array], even: bool) -> void:
 		for block: Control in groups[index]:
 			page.add_child(block)
 			var tall: float = page.get_combined_minimum_size().y
-			if tall > room() and page.get_child_count() > 1:
+			if tall > room(page) and page.get_child_count() > 1:
 				page.remove_child(block)
 				page = _new_page()
 				page.add_child(block)
 	var first: Array = spreads[starts.back()]
 	var left: Control = first[0]
-	if even or left.get_combined_minimum_size().y < room() / 3.0:
+	if even or left.get_combined_minimum_size().y < room(left) / 3.0:
 		_even(first)
 
 
@@ -86,7 +89,7 @@ func _better(
 ) -> bool:
 	_move(from, to, block, onto_end)
 	var now: float = absf(_tall(from) - _tall(to))
-	if now < was and _tall(to) <= room():
+	if now < was and _tall(to) <= room(to):
 		return true
 	_move(to, from, block, not onto_end)
 	return false
@@ -121,7 +124,9 @@ func _page_for(right: bool) -> VBoxContainer:
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var margin: Vector4 = _desk.page_margin
 	var half: float = _book.size.x / 2.0
-	page.position = Vector2(half + margin.z if right else margin.x, margin.y)
+	page.position = (
+		Vector2(half + margin.z, margin.y) if right else Vector2(margin.x, margin.y + left_top)
+	)
 	page.size = Vector2(measure(), 0.0)
 	_book.add_child(page)
 	return page

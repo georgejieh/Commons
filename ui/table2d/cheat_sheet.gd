@@ -1,25 +1,25 @@
 class_name CheatSheet
 extends Control
 ## The Rules booklet (ADR 0046), open on the darkened desk as a two-page spread in a red
-## cloth cover (BookletPaper), its index tabs down the right page's fore-edge. Its tabs are
-## its three parts, each a spread using both pages: the hand types with a small example of
-## each and its Rate at the run's level for it, naming the level once a Directive has
-## raised it, facing the rank order and the ranks, chains, Bomb and Rocket; how a round
-## goes, across both pages broken at a paragraph; and what is in play now, with the wild
-## ranks while one is wild (ADR 0029), facing the scoring words. The pages turn by the
-## tabs, by the turned-up corners at the pages' feet (PageCorner), by Left and Right and by
-## the pad's shoulders; the page count stands at the left page's foot and Close is a plate
-## on the wood under the book. While open it redraws on every run event, so a changed rule
-## shows the frame it changes. A part longer than its spread runs onto another spread,
-## never drawn smaller (ADR 0034). It comes up from the booklet among the controls; a
-## click off it closes it.
+## cloth cover (BookletPaper), the names of its three parts printed at the head of the left
+## page (RunningHead), the open one marked. Its parts are each a spread using both pages:
+## the hand types with a small example of each and its Rate at the run's level for it,
+## naming the level once a Directive has raised it, facing the rank order and the ranks,
+## chains, Bomb and Rocket; how a round goes, across both pages broken at a paragraph; and
+## what is in play now, with the wild ranks while one is wild (ADR 0029), facing the
+## scoring words. The pages turn by the running head's names, by the turned-up corners at
+## the pages' feet (PageCorner), by Left and Right and by the pad's shoulders; the page
+## count stands at the left page's foot and Close is a plate on the wood under the book.
+## While open it redraws on every run event, so a changed rule shows the frame it changes.
+## A part longer than its spread runs onto another spread, never drawn smaller (ADR
+## 0034). It comes up from the booklet among the controls; a click off it closes it.
 
 ## How dark the desk goes behind the open booklet.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.72)
-## The three parts, by their tabs' words.
+## The three parts, by their names' words.
 const PARTS: PackedStringArray = ["cheat.title", "rules.round.title", "cheat.active"]
-## The type of the tabs and the page count, at Standard.
-const TAB_SIZE: int = 18
+## The type of the running head, the page count and the corners' arrows, at Standard.
+const SMALL_SIZE: int = 18
 ## The stage's height the spread is placed for; a taller screen centres it.
 const STAGE_TALL: float = 1080.0
 
@@ -45,7 +45,7 @@ var _spreads: Array[Array] = []
 ## The spread each part starts on.
 var _starts: Array[int] = []
 var _shown: int = 0
-var _tabs: Array[Button] = []
+var _head: RunningHead = RunningHead.new(PARTS, SMALL_SIZE)
 var _turns: Array[PageCorner] = [PageCorner.new(-1), PageCorner.new(1)]
 var _count: Label = Label.new()
 var _close: PropButton = PropButton.new("", "", PropButton.Opens.ON_HOVER, false, true)
@@ -66,20 +66,13 @@ func _ready() -> void:
 	_book.mouse_filter = Control.MOUSE_FILTER_STOP
 	_book.draw.connect(_draw_book)
 	add_child(_book)
-	# The tabs stand down the right page's fore-edge (IndexTab), laid with the spread.
-	for index: int in PARTS.size():
-		var tab: Button = _small_button(tr(PARTS[index]))
-		tab.toggle_mode = true
-		tab.pressed.connect(_turn_to_part.bind(index))
-		IndexTab.dress(tab)
-		for changed: Signal in [tab.mouse_entered, tab.mouse_exited]:
-			changed.connect(_book.queue_redraw)
-		_book.add_child(tab)
-		_tabs.append(tab)
+	# The parts' names stand at the head of the left page, laid with the pages (reflow).
+	_head.chosen.connect(_turn_to_part)
+	_book.add_child(_head)
 	for corner: PageCorner in _turns:
 		corner.pressed.connect(_turn.bind(corner.step))
 		_book.add_child(corner)
-	_count.add_theme_font_size_override("font_size", TextSize.px(TAB_SIZE))
+	_count.add_theme_font_size_override("font_size", TextSize.px(SMALL_SIZE))
 	_count.add_theme_color_override("font_color", ScreenKit.INK)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_book.add_child(_count)
@@ -101,29 +94,14 @@ func _ready() -> void:
 	visible = false
 
 
-func _small_button(words: String) -> Button:
-	var made: Button = Button.new()
-	made.text = words
-	made.theme_type_variation = CommonsTheme.GHOST
-	made.add_theme_font_size_override("font_size", TextSize.px(TAB_SIZE))
-	made.focus_mode = Control.FOCUS_NONE
-	return made
-
-
-## The spread centred on the screen, its tabs down its right edge, its corners and the
-## page count at its pages' feet, and Close on the wood under it.
+## The spread centred on the screen, its corners and the page count at its pages' feet,
+## and Close on the wood under it.
 func _place() -> void:
 	var spread: Rect2 = _desk.spread
 	spread.position.y += (size.y - STAGE_TALL) / 2.0
-	# The tabs' ends keep the margin the book keeps over its cover; where the room right of
-	# the book is short of it, the book moves left, staying whole.
-	var reach: float = IndexTab.lay(_tabs, spread.size.x)
-	var margin: float = _desk.spread.position.y - _desk.cover
-	var over: float = spread.end.x + reach - (size.x - margin)
-	spread.position.x -= clampf(over, 0.0, maxf(spread.position.x - _desk.cover, 0.0))
 	_home = spread.position
 	_book.position = spread.position
-	rise.set_home(_home, reach)
+	rise.set_home(_home)
 	_book.size = spread.size
 	_book.pivot_offset = spread.size / 2.0
 	var foot: float = spread.size.y - _desk.page_margin.w / 2.0
@@ -222,6 +200,8 @@ func reflow() -> void:
 		for page: Control in spread:
 			page.queue_free()
 	var flow: BookletFlow = BookletFlow.new(_book)
+	_head.position = Vector2(_desk.page_margin.x, _desk.page_margin.y)
+	flow.left_top = _head.lay(flow.measure()) + _desk.paragraph
 	var printer: RulesPages = RulesPages.new(flow.measure())
 	var rules: RuleSet = _controller.table.player_table().rules
 	_rates.clear()
@@ -254,25 +234,17 @@ func turn_to(spread: int) -> void:
 	for index: int in _spreads.size():
 		for page: Control in _spreads[index]:
 			page.visible = index == spread
-	for part: int in _tabs.size():
-		var last: int = _starts[part + 1] - 1 if part + 1 < _starts.size() else _spreads.size() - 1
-		_tabs[part].set_pressed_no_signal(spread >= _starts[part] and spread <= last)
-	_book.queue_redraw()
+	var part: int = 0
+	while part + 1 < _starts.size() and spread >= _starts[part + 1]:
+		part += 1
+	_head.open(part)
 	_turns[0].disabled = spread == 0
 	_turns[1].disabled = spread == _spreads.size() - 1
 	_count.text = tr("rules.page").format({"page": spread + 1, "pages": _spreads.size()})
 
 
 func _draw_book() -> void:
-	BookletPaper.draw(_book, _book.size, _tabs, _open_part())
-
-
-## The part whose tab lies open, for the spread shown.
-func _open_part() -> int:
-	for part: int in _tabs.size():
-		if _tabs[part].button_pressed:
-			return part
-	return -1
+	BookletPaper.draw(_book, _book.size)
 
 
 ## Every rule in force now: the Cadres', the boss's for the Set (ADR 0043) and the player's
@@ -367,9 +339,9 @@ func rate_text(type: int) -> String:
 	return _rates[type].text
 
 
-## The index tabs, in the parts' order, for tests.
-func tabs() -> Array[Button]:
-	return _tabs
+## The running head over the left page, its names in the parts' order, for tests.
+func running_head() -> RunningHead:
+	return _head
 
 
 ## The Close button, which the arrival points at (ADR 0026).
