@@ -181,15 +181,17 @@ static func scale_percent(grain: float, rate: float, zeal: float, total: float) 
 	return roundi(WHOLE * total / product)
 
 
-## Where a chit sits on screen, its middle.
+## Where a chit sits on screen, its middle, as the tally's scale and the chit's own stamp
+## have it now (fix 18: its unscaled half size stood a tag 4 px left of the Zeal chit at
+## Standard, caught mid-stamp, and 8 px right at Larger, where the tally is scaled down).
 func tile_center(index: int) -> Vector2:
 	var tile: Control = _tiles[index]
-	return tile.global_position + tile.size / 2.0
+	return tile.get_global_transform() * (tile.size / 2.0)
 
 
-## Where the total sits on screen, its middle.
-func total_center() -> Vector2:
-	return tile_center(TOTAL)
+## The total's chit on screen as it is drawn now, its scale included.
+func total_rect() -> Rect2:
+	return drawn_rects()[TOTAL]
 
 
 ## Each chit's box on screen as it is drawn now, its scale included, for tests.

@@ -13,6 +13,8 @@ const FLIERS: int = 6
 const FLY_SIZE: int = 38
 ## Seconds a figure takes to fly from the tally to the ledger.
 const FLY_TIME: float = 0.5
+## A flying figure's scale as it leaves (x) and as it lands (y).
+const FLY_SCALE: Vector2 = Vector2(1.3, 0.7)
 ## How many tags are made, so that many can show at once.
 const TAGS: int = 6
 ## A tag's type at Standard.
@@ -46,8 +48,10 @@ func tag(text: String, around: Rect2, color: Color) -> Label:
 	var label: Label = _tags[_next_tag]
 	_next_tag = (_next_tag + 1) % TAGS
 	_show(label, text, color, TAG_SIZE)
+	# Centred by its ink, which a sign or a figure's bearing sets off its box's middle.
+	var ink: Rect2 = Callout.ink_of(label)
 	var at: Vector2 = Vector2(
-		around.get_center().x - label.size.x / 2.0, around.position.y - TAG_GAP - label.size.y
+		around.get_center().x - ink.get_center().x, around.position.y - TAG_GAP - label.size.y
 	)
 	if at.y < TAG_TOP:
 		at.y = around.end.y + TAG_GAP
@@ -83,18 +87,44 @@ func shown_tags() -> Array[Label]:
 func fly(text: String, from: Vector2, to: Vector2, color: Color) -> void:
 	if UiMotion.reduced():
 		return
+	var label: Label = _flier(text, color)
+	_launch(label, from - label.pivot_offset, to)
+
+
+## Sends text off a ticket to a point on screen: it leaves centred on the ticket by its ink
+## and TAG_GAP clear above the ticket's top, as a step's tag stands, so it never stands on
+## the ticket's own figure, and rises from there (fix 19: the total's figure started on its
+## ticket's middle, over the figure it repeats). Reduced motion skips it.
+func fly_off(text: String, ticket: Rect2, to: Vector2, color: Color) -> void:
+	if UiMotion.reduced():
+		return
+	var label: Label = _flier(text, color)
+	var ink: Rect2 = Callout.ink_of(label)
+	# The label is scaled about its pivot, so its ink's place from the pivot scales too.
+	var middle: float = (ink.get_center().x - label.pivot_offset.x) * FLY_SCALE.x
+	var foot: float = (ink.end.y - label.pivot_offset.y) * FLY_SCALE.x
+	var pivot: Vector2 = Vector2(ticket.get_center().x - middle, ticket.position.y - TAG_GAP - foot)
+	_launch(label, pivot - label.pivot_offset, to)
+
+
+## The next flying figure, showing text in color at its leaving scale.
+func _flier(text: String, color: Color) -> Label:
 	Audio.fill(AudioEvents.MOTION_FLY)
 	var label: Label = _fliers[_next_flier]
 	_next_flier = (_next_flier + 1) % FLIERS
 	_show(label, text, color, FLY_SIZE)
-	var half: Vector2 = label.size / 2.0
-	label.position = from - global_position - half
-	label.scale = Vector2.ONE * 1.3
+	label.scale = Vector2.ONE * FLY_SCALE.x
+	return label
+
+
+## Flies label from start, its box's corner on screen, to centre on to, shrinking as it lands.
+func _launch(label: Label, start: Vector2, to: Vector2) -> void:
+	label.position = start - global_position
 	var tween: Tween = label.create_tween().set_parallel(true)
 	_tweens[label] = tween
 	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tween.tween_property(label, "position", to - global_position - half, FLY_TIME)
-	tween.tween_property(label, "scale", Vector2.ONE * 0.7, FLY_TIME)
+	tween.tween_property(label, "position", to - global_position - label.pivot_offset, FLY_TIME)
+	tween.tween_property(label, "scale", Vector2.ONE * FLY_SCALE.y, FLY_TIME)
 	tween.chain().tween_callback(label.hide)
 
 

@@ -269,7 +269,7 @@ func _on_landed(total_text: String) -> void:
 	if _scoring == Seats.NONE or _ledger == null:
 		return
 	var to: Vector2 = _ledger.amount_center(_scoring)
-	fx.fly("+" + total_text, tally.total_center(), to, Color(Keywords.INKS["grain"]))
+	fx.fly_off("+" + total_text, tally.total_rect(), to, Color(Keywords.INKS["grain"]))
 
 
 ## Work points reach the player: the number flies to the Quota bar, which fills as it

@@ -4,7 +4,11 @@ extends GdUnitTestSuite
 ## centre line, and a villager's face, tilted with the band, stands with the words as one
 ## group on the band's middle, wholly inside the trims with cloth over and under it. Every
 ## banner kind the table shouts holds it at every text size, with its line and without
-## (fix 17).
+## (fix 17). A face is a photograph with a paper edge, and the paper is its painted edge
+## (fix 19). A group is measured as the eye takes it, by paint: the words' ink with the
+## outline the font's rasteriser strokes round it, read from the outlined glyphs themselves
+## (fix 19: a share of the outline size taken for it stood CALL! with its face 2 px off
+## along the band, 5 px on the screen).
 
 const SEED: int = 5101
 ## How far the ink and the group may stand from the band's middle, in pixels, measured
@@ -154,7 +158,7 @@ func _check_torn(
 	var points: Array[Vector2] = []
 	for label: Control in [parts[0], parts[1]]:
 		if not (label as Label).text.is_empty():
-			points.append_array(_corners(label, Callout.paint_of(label as Label)))
+			points.append_array(_corners(label, _paint(label as Label)))
 	var room: float = (
 		Callout.BAND_HEIGHT[Callout.Tier.CUT_IN] / 2.0 - 3.0 * Callout.EDGE - TRIM_CLOTH
 	)
@@ -203,7 +207,7 @@ func _check(
 	for label: Control in [parts[0], parts[1]]:
 		if not (label as Label).text.is_empty():
 			words.append_array(_corners(label, Callout.ink_of(label as Label)))
-			painted_words.append_array(_corners(label, Callout.paint_of(label as Label)))
+			painted_words.append_array(_corners(label, _paint(label as Label)))
 	var block_along: Vector2 = _span(words, middle, along)
 	var block_across: Vector2 = _span(words, middle, across)
 	if absf(block_across.x + block_across.y) / 2.0 > NEAR:
@@ -211,8 +215,9 @@ func _check(
 	# A face's group is judged by paint, the words' outline with them, as the eye takes it.
 	var group: Vector2 = _span(painted_words, middle, along) if face != null else block_along
 	if face != null:
-		var picture: Control = parts[2]
-		var painted: Array[Vector2] = _corners(picture, Rect2(Vector2.ZERO, picture.size))
+		var picture: BannerPhoto = parts[2] as BannerPhoto
+		_check_edge(picture, tier, where, problems)
+		var painted: Array[Vector2] = _on_screen(picture, picture.outline())
 		var face_across: Vector2 = _span(painted, middle, across)
 		var room: float = Callout.BAND_HEIGHT[tier] / 2.0 - 3.0 * Callout.EDGE - 10.0
 		if face_across.x < -room - 0.5 or face_across.y > room + 0.5:
@@ -226,6 +231,58 @@ func _check(
 	if absf(group.x + group.y) / 2.0 > NEAR:
 		problems.append("%s: the group spans %s along the band" % [where, group])
 	callout.queue_free()
+
+
+## A face is a printed photograph (fix 19: a bare square of the portrait let its red sun
+## run into the red band): the picture stands inside a paper edge on every side, 4 px on a
+## cut-in's and as much of the side on a takeover's, and the paper is painted round it.
+func _check_edge(
+	photo: BannerPhoto, tier: Callout.Tier, where: String, problems: PackedStringArray
+) -> void:
+	var side: float = Callout.face_size(tier)
+	if not photo.size.is_equal_approx(Vector2.ONE * side):
+		problems.append("%s: the photograph is %s, not %.1f square" % [where, photo.size, side])
+	var edge: float = BannerPhoto.edge_for(side)
+	if tier == Callout.Tier.CUT_IN and not is_equal_approx(edge, 4.0):
+		problems.append("%s: a cut-in's photograph has a %.2f px edge" % [where, edge])
+	var inner: Rect2 = photo.picture.get_rect()
+	var expected: Rect2 = Rect2(Vector2.ZERO, photo.size).grow(-edge)
+	if (
+		not inner.position.is_equal_approx(expected.position)
+		or not inner.size.is_equal_approx(expected.size)
+	):
+		problems.append("%s: the picture is %s inside its paper, not %s" % [where, inner, expected])
+	var paper: Rect2 = Rect2(photo.outline()[0], Vector2.ZERO)
+	for point: Vector2 in photo.outline():
+		paper = paper.expand(point)
+	if (
+		not paper.grow(0.01).encloses(inner)
+		or paper.size.x < side - 2.0 * BannerPhoto.WANDER.y - 1.0
+	):
+		problems.append(
+			"%s: the paper %s does not run round the picture %s" % [where, paper, inner]
+		)
+
+
+## Points in a control's own pixels, on screen as the control is turned.
+func _on_screen(thing: Control, points: PackedVector2Array) -> Array[Vector2]:
+	var turn: Transform2D = thing.get_global_transform()
+	var placed: Array[Vector2] = []
+	for point: Vector2 in points:
+		placed.append(turn * point)
+	return placed
+
+
+## The box a label's paint fills in its own pixels, before its tilt: its glyphs as the
+## font strokes them at the label's outline size, outline and all, merged.
+func _paint(label: Label) -> Rect2:
+	var font: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	var line: TextLine = TextLine.new()
+	line.add_string(label.text, font, px)
+	var paint: Rect2 = TypeInk.box(line.get_rid(), label.get_theme_constant("outline_size"))
+	var offset: Vector2 = label.get_theme_stylebox("normal").get_offset()
+	return Rect2(paint.position + offset + Vector2(0.0, font.get_ascent(px)), paint.size)
 
 
 ## The corners of a box in a control's own pixels, on screen as the control is turned.
