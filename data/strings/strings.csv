@@ -489,8 +489,10 @@ ledger.you,You
 ledger.plays,Plays
 ledger.play,{who} · {type}
 ledger.equals,= {total}
-ledger.rent,Rent from the peasants
-ledger.seized,Seized from the landlord
+ledger.rent,Rent · Peasants
+ledger.seized,Seized · Landlord
+ledger.rent_to,{amount} to the landlord
+ledger.seized_to,{amount} to the Commons
 ledger.sum,{grain} Grain × {rate} Rate × {zeal} Zeal
 hand.sum,{type}{break}{grain} Grain × {rate} Rate × {zeal} Zeal = {total}
 action.grab,Grab
