@@ -2,10 +2,12 @@ class_name ClothSilhouette
 extends RefCounted
 ## A cloth's own silhouette, read from its painting by paint (fix 15b): the cloth flooded
 ## from its middle across every pixel lighter than the ink drawn round it, kept inside the
-## outline traced round it, its folds and stains inside filled in, then grown by the width
-## of that ink, so the silhouette is the cloth with its inked edge and no hand, sleeve or
-## pole beside it. Its glow is this shape grown by one even margin. Read once for each
-## painting, as the stages swap it.
+## outline traced round it, its folds and stains inside filled in, then grown over that
+## ink by its width, so the silhouette is the cloth with its inked edge and no hand, sleeve
+## or pole beside it. The growth takes only ink, never a pixel as light as the cloth: where
+## a fist or a thumb lies against the cloth, the ink between them is thinner than the
+## width, and the skin past it is as light as the cloth (fix 16). Its glow is this shape
+## grown by one even margin. Read once for each painting, as the stages swap it.
 
 ## Painting, outline and middle already read, by their key.
 static var _read: Dictionary[String, Image] = {}
@@ -27,12 +29,13 @@ static func of(
 		image.decompress()
 	var region: Image = image.get_region(box)
 	region.convert(Image.FORMAT_RGBA8)
+	var light: PackedByteArray = _lighter(region, least_light)
 	var inside: PackedByteArray = _rasterized(outline, box)
-	var cloth: PackedByteArray = _flood(
-		region, inside, Vector2i(middle) - box.position, least_light
-	)
+	for at: int in light.size():
+		inside[at] &= light[at]
+	var cloth: PackedByteArray = _flood(inside, box.size.x, Vector2i(middle) - box.position)
 	_fill_holes(cloth, box.size)
-	var made: Image = _grown(cloth, box.size, ink_width)
+	var made: Image = _grown(cloth, light, box.size, ink_width)
 	_read[key] = made
 	return made
 
@@ -68,19 +71,21 @@ static func _rasterized(outline: PackedVector2Array, box: Rect2i) -> PackedByteA
 	return made
 
 
-## 1 for each pixel reached from start across pixels inside and lighter than least_light.
-static func _flood(
-	region: Image, inside: PackedByteArray, start: Vector2i, least_light: float
-) -> PackedByteArray:
-	var wide: int = region.get_width()
-	var tall: int = region.get_height()
+## 1 for each pixel of region lighter than least_light, row by row.
+static func _lighter(region: Image, least_light: float) -> PackedByteArray:
 	var data: PackedByteArray = region.get_data()
-	var light: PackedByteArray = PackedByteArray()
-	light.resize(wide * tall)
+	var made: PackedByteArray = PackedByteArray()
+	made.resize(region.get_width() * region.get_height())
 	var least: float = least_light * 255.0 * 1000.0
-	for at: int in wide * tall:
+	for at: int in made.size():
 		var lit: float = 299.0 * data[at * 4] + 587.0 * data[at * 4 + 1] + 114.0 * data[at * 4 + 2]
-		light[at] = 1 if inside[at] == 1 and lit > least else 0
+		made[at] = 1 if lit > least else 0
+	return made
+
+
+## 1 for each pixel reached from start across the pixels open marks, in rows wide long.
+static func _flood(open: PackedByteArray, wide: int, start: Vector2i) -> PackedByteArray:
+	var tall: int = int(open.size() / float(wide))
 	var made: PackedByteArray = PackedByteArray()
 	made.resize(wide * tall)
 	var queue: PackedInt32Array = PackedInt32Array([start.y * wide + start.x])
@@ -93,7 +98,7 @@ static func _flood(
 		for next: int in [
 			at - 1 if x > 0 else -1, at + 1 if x < wide - 1 else -1, at - wide, at + wide
 		]:
-			if next >= 0 and next < wide * tall and made[next] == 0 and light[next] == 1:
+			if next >= 0 and next < wide * tall and made[next] == 0 and open[next] == 1:
 				made[next] = 1
 				queue.append(next)
 	return made
@@ -129,15 +134,17 @@ static func _fill_holes(cloth: PackedByteArray, extent: Vector2i) -> void:
 			cloth[at] = 1
 
 
-## The cloth grown by width pixels each way, over its ink, as a white mask: across each
-## row, then down each column.
-static func _grown(cloth: PackedByteArray, extent: Vector2i, width: int) -> Image:
+## The cloth grown by width pixels each way over its ink, the pixels light does not mark,
+## as a white mask: across each row, then down each column.
+static func _grown(
+	cloth: PackedByteArray, light: PackedByteArray, extent: Vector2i, width: int
+) -> Image:
 	var across: PackedByteArray = _spread(cloth, extent.y, extent.x, 1, extent.x, width)
 	var down: PackedByteArray = _spread(across, extent.x, extent.y, extent.x, 1, width)
 	var data: PackedByteArray = PackedByteArray()
 	data.resize(down.size() * 2)
 	for at: int in down.size():
-		if down[at] == 1:
+		if cloth[at] == 1 or (down[at] == 1 and light[at] == 0):
 			data[at * 2] = 255
 			data[at * 2 + 1] = 255
 	return Image.create_from_data(extent.x, extent.y, false, Image.FORMAT_LA8, data)
