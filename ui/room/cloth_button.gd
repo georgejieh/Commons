@@ -1,12 +1,13 @@
 class_name ClothButton
 extends Button
 ## A control that is a cloth painted in the page's own picture (ADR 0045). At rest it is the
-## painting itself. While the pointer or the focus is on it, it is lit as every lit thing in a
-## room is: a soft glow stands round it in its own shape (RoomGlow), the cloth's silhouette as
-## painted (ClothSilhouette) grown by one even margin. Within the glow the same cloth has light
-## in it: its lit picture, painted for it at every stage the painting has with the painting's
-## own folds and stains kept, is laid over the cloth. Held down, that picture darkens under the
-## cloth at rest and the glow stays, as a pressed board has it.
+## painting itself. While the pointer or the focus is on it, the cloth has light in it and
+## nothing round it does: its lit picture, painted for it at every stage the painting has with
+## the painting's own folds and stains kept, is laid over the cloth, lifted lighter still, and
+## cut to the cloth's silhouette as painted (ClothSilhouette), so no light falls on the hands
+## that hold it, the arms or the sky past its edge. It has no glow round it: a glow kept off
+## the painting's light paint broke into flecks on the clouds behind its top (fix 17). Held
+## down, that picture darkens under the cloth at rest, as a pressed board does.
 ## Its words are part of the cloth and not laid over it: lettering brushed on the cloth by
 ## the painting's own hand, kept as ink alone and laid over the cloth in every state. Lit,
 ## the lettering shown has the cloth's weave drawn through its ink, and its ink is drawn a
@@ -22,6 +23,9 @@ var _hovered: bool = false
 var _shown: float = 0.0
 ## The lit picture is drawn here, under the lettering.
 var _behind: Control = Control.new()
+## Holds the lit picture to the cloth's silhouette: it draws the silhouette and shows only
+## what its children draw within it.
+var _clip: Control = Control.new()
 var _lit_art: Texture2D = null
 ## The lettering is drawn here, over the lit picture.
 var _inked: Control = Control.new()
@@ -29,19 +33,17 @@ var _inked: Control = Control.new()
 var _lettering: Texture2D = null
 var _lit_lettering: Texture2D = null
 ## While the cloth is lit: what share of its own lightness the lettering's ink is drawn
-## at, and how much of a second coat of it is laid. While it is held down: what its lit
-## picture is drawn in.
+## at, and how much of a second coat of it is laid. What its lit picture is drawn in while
+## it is lit, a lift over its own lightness, and while it is held down.
 var _lit_ink: Vector2 = Vector2(1.0, 0.0)
+var _lift: float = 1.0
 var _press: Color = Color.WHITE.darkened(CommonsTheme.PRESS_DARKEN)
 ## The cloth's outline, in pixels from this button's corner.
 var _outline: PackedVector2Array = []
-## The cloth's silhouette as painted, which its glow is drawn from, and where it lies in
-## this button's pixels.
+## The cloth's silhouette as painted, which its lit picture is cut to, and where it lies
+## in this button's pixels.
 var _silhouette: ImageTexture = null
 var _silhouette_at: Rect2 = Rect2()
-## How far the glow reaches, as a multiple of the room's.
-var _far: float = 1.0
-var _glow: RoomGlow = null
 ## True once its light is put out for good.
 var _out: bool = false
 
@@ -49,8 +51,8 @@ var _out: bool = false
 ## A cloth that says words, with the picture of it lit, its lettering and its lettering
 ## as the lit cloth shows it, each cut to the box that holds the cloth's outline. answer
 ## is how it answers the hand: lit, the share of its own lightness the lettering's ink is
-## drawn at and how much of a second coat is laid (x, y), and how far its glow reaches,
-## as a multiple of the room's (z). press is what the lit picture is drawn in while the
+## drawn at and how much of a second coat is laid (x, y), and how far its lit picture is
+## lifted over its own lightness (z). press is what the lit picture is drawn in while the
 ## cloth is held down.
 func _init(
 	words: String,
@@ -65,7 +67,7 @@ func _init(
 	_lit_lettering = lit_brushed
 	_lit_ink = Vector2(answer.x, answer.y)
 	_press = press
-	_far = answer.z
+	_lift = answer.z
 	text = words
 	theme_type_variation = CommonsTheme.PRIMARY
 	for state: String in RoomKit.STATES + PackedStringArray(["focus"]):
@@ -77,11 +79,13 @@ func _init(
 	set_meta(UiMotion.LIFTS, true)
 	_behind.draw.connect(_draw_lit)
 	_inked.draw.connect(_draw_lettering)
-	for layer: Control in [_behind, _inked] as Array[Control]:
+	_clip.draw.connect(_draw_silhouette)
+	_clip.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	_clip.add_child(_behind)
+	for layer: Control in [_clip, _behind, _inked] as Array[Control]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for layer: Control in [_clip, _inked] as Array[Control]:
 		add_child(layer)
-	_glow = RoomGlow.behind(self, _draw_shape)
-	_glow.lit_by = lit
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
 	focus_entered.connect(_show_state)
@@ -91,7 +95,8 @@ func _init(
 
 
 ## Hangs the button on a cloth of a painting: its outline, in the parent's pixels, and its
-## silhouette as painted (ClothSilhouette), painted, a mask lying at lies in the parent's pixels.
+## silhouette as painted (ClothSilhouette), painted, a mask lying at lies in the parent's
+## pixels, which the lit picture is cut to.
 func hang(outline: PackedVector2Array, painted: Image, lies: Rect2) -> void:
 	var box: Rect2 = Rect2(outline[0], Vector2.ZERO)
 	for point: Vector2 in outline:
@@ -103,12 +108,10 @@ func hang(outline: PackedVector2Array, painted: Image, lies: Rect2) -> void:
 		_outline[index] -= box.position
 	position = box.position
 	size = box.size
-	for layer: Control in [_behind, _inked] as Array[Control]:
+	for layer: Control in [_clip, _behind, _inked] as Array[Control]:
 		layer.position = Vector2.ZERO
 		layer.size = box.size
 		layer.queue_redraw()
-	# The glow fills the button by its own anchors.
-	_glow.queue_redraw()
 
 
 ## True while the cloth is lit: the pointer or the focus is on it, and its light is not out.
@@ -126,12 +129,7 @@ func lit_picture() -> Texture2D:
 	return _lit_art
 
 
-## The glow round the cloth, for its page to set its light and for tests.
-func glow() -> RoomGlow:
-	return _glow
-
-
-## The silhouette the glow is drawn from, for tests.
+## The silhouette the lit picture is cut to, for tests.
 func silhouette() -> Texture2D:
 	return _silhouette
 
@@ -139,11 +137,6 @@ func silhouette() -> Texture2D:
 ## Where the silhouette lies, in this button's pixels, for tests.
 func silhouette_rect() -> Rect2:
 	return _silhouette_at
-
-
-## How far the glow reaches past the silhouette, as a multiple of the room's, for tests.
-func glow_far() -> float:
-	return _far
 
 
 ## The cloth's lettering, for tests.
@@ -172,10 +165,20 @@ func picture_on_screen() -> Rect2:
 	return _behind.get_global_transform() * Rect2(Vector2.ZERO, _behind.size)
 
 
-## What the lit picture is drawn in: itself, or its press's ink while the cloth is held
-## down.
+## What the lit picture is drawn in: itself lifted lighter, or its press's ink while the
+## cloth is held down.
 func picture_ink() -> Color:
-	return _press if is_pressed() else Color.WHITE
+	return _press if is_pressed() else Color(_lift, _lift, _lift)
+
+
+## What draws the lit picture, for tests.
+func picture_layer() -> Control:
+	return _behind
+
+
+## What holds the lit picture to the cloth's silhouette, for tests.
+func picture_clip() -> Control:
+	return _clip
 
 
 ## Puts the cloth's light out for good, as when its page is left.
@@ -215,7 +218,6 @@ func _set_shown(share: float) -> void:
 	_shown = share
 	_behind.queue_redraw()
 	_inked.queue_redraw()
-	_glow.queue_redraw()
 
 
 func _draw_lit() -> void:
@@ -237,10 +239,7 @@ func _draw_lettering() -> void:
 		_inked.draw_texture_rect(_lit_lettering, box, false, Color(ink.x, ink.x, ink.x, ink.y))
 
 
-## The cloth in its own shape, its silhouette as painted, moved by offset, for its glow:
-## the same reach past it on every side.
-func _draw_shape(to: RID, offset: Vector2, strength: Color) -> void:
-	if _silhouette == null:
-		return
-	var box: Rect2 = Rect2(_silhouette_at.position + offset * _far, _silhouette_at.size)
-	RenderingServer.canvas_item_add_texture_rect(to, box, _silhouette.get_rid(), false, strength)
+## The cloth's silhouette as painted, which only the lit picture within it shows through.
+func _draw_silhouette() -> void:
+	if _silhouette != null:
+		_clip.draw_texture_rect(_silhouette, _silhouette_at, false)

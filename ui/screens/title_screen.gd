@@ -75,12 +75,8 @@ func _make_cloth() -> ClothButton:
 	var brushed: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS)
 	var woven: Texture2D = RoomKit.art(RoomParts.CLOTH_WORDS_LIT)
 	var ink: Vector2 = PAGE.cloth_lit_ink
-	var answer: Vector3 = Vector3(ink.x, ink.y, PAGE.cloth_glow)
-	var made: ClothButton = ClothButton.new(
-		tr("title.new_run"), lit, brushed, woven, answer, PAGE.cloth_press
-	)
-	made.glow().material = _light
-	return made
+	var answer: Vector3 = Vector3(ink.x, ink.y, PAGE.cloth_lift)
+	return ClothButton.new(tr("title.new_run"), lit, brushed, woven, answer, PAGE.cloth_press)
 
 
 ## The boards down the post, in order: Continue while a run is saved, the collection, the
@@ -189,7 +185,7 @@ func _stand_stamp() -> void:
 	_stamp.stand(_poster.on_screen(foot).round(), _poster.on_screen(Vector2(0.0, PAGE.sun_foot)).y)
 
 
-## The cloth where the painting has it, its glow drawn from its silhouette as painted.
+## The cloth where the painting has it, its lit picture cut to its silhouette as painted.
 func _hang_cloth() -> void:
 	var outline: PackedVector2Array = []
 	for point: Vector2 in PAGE.cloth:

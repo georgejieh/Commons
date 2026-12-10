@@ -126,12 +126,11 @@ func test_continue_resumes_the_saved_run() -> void:
 	assert_bool(_app.controller.has_run()).is_true()
 
 
-## While the pointer or the focus is on it the cloth is lit as a board is: a glow stands
-## round it in its own shape, its silhouette as painted, in the page's light. Within
-## the glow it shows its lit picture, laid exactly over the cloth in the painting, and
-## none of it when both have gone. Held down it keeps the glow and the picture, darkened
-## under the cloth at rest, as a pressed board is. Nothing of the cloth is moved, stretched
-## or glowed over.
+## While the pointer or the focus is on it the cloth has light in it: its lit picture,
+## lifted lighter, laid exactly over the cloth in the painting and cut to its silhouette as
+## painted, with no glow round it, and none of it when both have gone. Held down it keeps
+## the picture, darkened under the cloth at rest, as a pressed board is. Nothing of the
+## cloth is moved, stretched or glowed over.
 func test_the_cloth_shows_its_lit_picture_under_the_hand() -> void:
 	var title: TitleScreen = await _show()
 	var cloth: ClothButton = title.cloth()
@@ -139,7 +138,9 @@ func test_the_cloth_shows_its_lit_picture_under_the_hand() -> void:
 	assert_bool(cloth.has_focus()).is_true()
 	assert_bool(cloth.lit()).is_true()
 	assert_float(cloth.lit_share()).is_equal(1.0)
-	assert_bool(cloth.picture_ink() == Color.WHITE).is_true()
+	var lift: float = PAGE.cloth_lift
+	assert_bool(cloth.picture_ink() == Color(lift, lift, lift)).is_true()
+	assert_float(lift).is_greater(1.0)
 	var box: Rect2 = Rect2(PAGE.cloth[0], Vector2.ZERO)
 	for point: Vector2 in PAGE.cloth:
 		box = box.expand(point)
@@ -149,22 +150,19 @@ func test_the_cloth_shows_its_lit_picture_under_the_hand() -> void:
 	var wanted: Rect2 = poster.box_on_screen(box)
 	assert_float(lies.position.distance_to(wanted.position)).is_less(0.05)
 	assert_float(lies.end.distance_to(wanted.end)).is_less(0.05)
-	var glow: RoomGlow = cloth.glow()
-	assert_bool(glow.lit()).is_true()
-	assert_bool(glow.show_behind_parent).is_true()
-	assert_object(glow.material).is_same(title.boards()[0].glow().material)
-	# The glow is drawn from the cloth's silhouette as painted, lying where the painting's
-	# box round the cloth does (fix 15b: it was the traced outline, put out at each hand).
+	# The cloth has no glow round it (fix 17), and its lit picture is cut to its
+	# silhouette as painted, lying where the painting's box round the cloth does.
+	assert_array(cloth.find_children("*", "RoomGlow", true, false)).is_empty()
+	assert_int(cloth.picture_clip().clip_children).is_equal(CanvasItem.CLIP_CHILDREN_ONLY)
+	assert_bool(cloth.picture_clip().is_ancestor_of(cloth.picture_layer())).is_true()
 	var mask_at: Rect2 = poster.box_on_screen(Rect2(ClothSilhouette.box_of(PAGE.cloth)))
 	var at: Rect2 = cloth.silhouette_rect()
 	assert_float((cloth.position + at.position).distance_to(mask_at.position)).is_less(0.05)
 	assert_float(at.size.distance_to(mask_at.size)).is_less(0.05)
-	assert_float(cloth.glow_far()).is_equal(PAGE.cloth_glow)
 	var lit_outline: PackedVector2Array = cloth.outline_on_screen()
 	title.boards()[0].grab_focus()
 	await await_idle_frame()
 	assert_bool(cloth.lit()).is_false()
-	assert_bool(glow.lit()).is_false()
 	assert_float(cloth.lit_share()).is_equal(0.0)
 	var outline: PackedVector2Array = cloth.outline_on_screen()
 	for index: int in outline.size():
@@ -177,7 +175,6 @@ func test_the_cloth_shows_its_lit_picture_under_the_hand() -> void:
 	assert_bool(cloth.is_pressed()).is_true()
 	assert_bool(cloth.has_focus()).is_true()
 	assert_float(cloth.lit_share()).is_equal(1.0)
-	assert_bool(glow.lit()).is_true()
 	assert_bool(cloth.picture_ink() == PAGE.cloth_press).is_true()
 	assert_float(PAGE.cloth_press.get_luminance()).is_less(1.0 - CommonsTheme.PRESS_DARKEN)
 
@@ -349,7 +346,6 @@ func test_the_page_is_left_down_the_road_once() -> void:
 	assert_int(title.find_children("*", "RoomLeaving", false, false).size()).is_equal(1)
 	# Nothing is lit on the page while it is left, though the focus is where it was.
 	assert_bool(title.cloth().lit()).is_false()
-	assert_bool(title.cloth().glow().lit()).is_false()
 	for board: SignBoard in title.boards():
 		assert_bool(board.glow().lit()).override_failure_message(board.text).is_false()
 		assert_bool(board.shows_turned()).override_failure_message(board.text).is_false()
