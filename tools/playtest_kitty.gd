@@ -1,12 +1,14 @@
 extends WalkBase
 ## The landlord's kitty cards in the hand with the ledger's oxblood tab tucked behind each
 ## (KittyTab), staged as the landlord's table since the walk may sit as a peasant: the line
-## over the hand says landlord, neither villager wears the placard, the hand holds twenty
+## over the hand says landlord, neither villager wears the placard, the Work Points book
+## sets the player under LANDLORD and the villagers under the Commons with no play yet, as
+## a round stands when the landlord has just taken the kitty, the hand holds twenty
 ## cards with the round's kitty in it, and three of them carry the tab, two neighbours in
 ## the fan (the fullest state); then one of them picked, raised with its tab. When the
 ## player truly holds the seat, the round's own kitty is marked. The walk's second pass
-## takes the same frames at the largest text size. The hand, the line and the cards are set
-## back as the run has them after.
+## takes the same frames at the largest text size. The hand, the line, the cards and the
+## book are set back as the run has them after.
 ## Development only; tools/ never ships.
 
 ## Where along the fan the lone marked card stands when the round gives none: early.
@@ -24,6 +26,8 @@ func frames(table: Node) -> void:
 	real.assign(member(hand, "kitty_ids"))
 	var model: Object = app.get("hand")
 	var landlord: int = _loop().state.landlord_seat
+	var ledger: Object = member(table, "ledger")
+	var books: Array = [member(ledger, "_totals"), member(ledger, "_texts")]
 	if real.is_empty():
 		_stage_landlord(table, model, hand)
 	var views: Array = hand.call("views")
@@ -50,13 +54,22 @@ func frames(table: Node) -> void:
 	var row_of_seats: Object = member(table, "seat_row")
 	row_of_seats.call("refresh", _controller(), member(table, "moments"))
 	invoke(table, "_show_you", [landlord])
+	if real.is_empty():
+		ledger.call("start_round", landlord)
+		assign(ledger, "_totals", books[0])
+		assign(ledger, "_texts", books[1])
+		invoke(ledger, "_show")
 	await _frames(4)
 
 
 ## The table as the landlord's: the line over the hand says landlord, both villagers are
-## peasants with no placard, and the hand holds the round's kitty beside its own cards.
+## peasants with no placard, the book sets the player under LANDLORD and the villagers
+## under the Commons with nothing played yet (fix 19: it still listed Wang as landlord with
+## a play of 476), and the hand holds the round's kitty beside its own cards.
 func _stage_landlord(table: Node, model: Object, hand: Object) -> void:
 	invoke(table, "_show_you", [Seats.PLAYER])
+	var ledger: Object = member(table, "ledger")
+	ledger.call("start_round", Seats.PLAYER)
 	var seats: Dictionary = member(table, "seats")
 	for seat: int in seats:
 		var panel: Object = seats[seat]
