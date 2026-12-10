@@ -22,8 +22,6 @@ const BACKS: int = 4
 const NOTE_SIZE: int = 18
 ## The note's paper padding, in pixels.
 const NOTE_PADDING: int = 22
-## How far above the moving cards' middle the note stands, in pixels.
-const NOTE_LIFT: float = 110.0
 ## How far a full hand's fan reaches past the hand's box at each end.
 const GLASS_REACH: float = 72.0
 ## Between the end of the line over the hand and the Glass Walls slip beside it.
@@ -189,7 +187,7 @@ func _pass_cards(event: RunEvent) -> void:
 ## The slip by the moving cards: which debuff moved them, and what moved, in plain words.
 func _say(event: RunEvent, card_ids: Array[int]) -> void:
 	var names: Dictionary[int, String] = _table.names()
-	var text: String = tr("beat.redistribution").format({"count": card_ids.size()})
+	var text: String = Strings.count("beat.redistribution", card_ids.size())
 	if _controller.items.active_debuff_ids().has("levy") and not card_ids.is_empty():
 		var card: CardInstance = _cards.card(card_ids[0])
 		var shown: String = CardName.of(card) if card != null else ""
@@ -199,8 +197,11 @@ func _say(event: RunEvent, card_ids: Array[int]) -> void:
 		text = tr(key).format({"card": shown, "name": other})
 	_note_text.text = text
 	note.reset_size()
-	var middle: Vector2 = (_cards.point(event.seat) + _cards.point(event.value)) / 2.0
-	var at: Vector2 = middle - Vector2(note.size.x / 2.0, NOTE_LIFT) - global_position
+	# On the board's centre line over the middle of the pile's room, which is bare while
+	# cards pass, clear of the leaflets, the notice and the seats (fix 18: midway between
+	# the two seats it lay over a leaflet and a seat card).
+	var middle: Vector2 = Vector2(TableDesk.centre_x(), TableDesk.pile_rect().get_center().y)
+	var at: Vector2 = middle - note.size / 2.0 - global_position
 	var room: Vector2 = get_viewport_rect().size - note.size
 	note.position = at.clamp(Vector2.ZERO, room.max(Vector2.ZERO))
 	note.visible = true

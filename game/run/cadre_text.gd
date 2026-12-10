@@ -4,14 +4,29 @@ extends RefCounted
 ## a decimal as a decimal. A value is a rank when its name is "rank", starts with
 ## "rank" or ends with "_rank".
 
+## The values that count things in a rules text: when one is 1, the text's ".one" form is
+## shown where the table has it.
+const ONE_COUNTS: Array[String] = ["cards", "count"]
+
 
 ## The modifier's rules with its parameters filled in, and any values the run supplies,
 ## such as the hand type a Slogan names.
 static func rules(definition: ModifierDef, extra: Dictionary[String, Variant] = {}) -> String:
-	var text: String = TranslationServer.translate(definition.text_key)
 	var values: Dictionary[String, Variant] = definition.text_values()
 	values.merge(extra, true)
-	return text.format(words(values))
+	return TranslationServer.translate(_text_key(definition.text_key, values)).format(words(values))
+
+
+## The key of a rules text for its values: its ".one" form where the table has one and the
+## count it names (ONE_COUNTS) is 1, so one card reads "1 card", else the key itself.
+static func _text_key(key: String, values: Dictionary[String, Variant]) -> String:
+	var one: String = key + ".one"
+	if TranslationServer.translate(one) == one:
+		return key
+	for count: String in ONE_COUNTS:
+		if values.get(count) is int and int(values[count]) == 1:
+			return one
+	return key
 
 
 ## The values with every rank written as its label and every decimal as text.
