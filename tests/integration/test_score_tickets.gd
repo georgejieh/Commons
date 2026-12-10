@@ -2,7 +2,9 @@ extends GdUnitTestSuite
 ## The scoring's four tickets keep their words off the paper's printed rule (fix 16): at
 ## every text size each ticket's figure and caption stand at least CLEAR px inside the
 ## rule on the left and the right, by ink against the rule as the paper's art paints it.
-## WORK POINTS, the widest caption, stood 2 px from it.
+## WORK POINTS, the widest caption, stood 2 px from it. The row of tickets stands on the
+## board's centre line, over the played cards it scores (fix 17: it was centred between the
+## pile's left edge and the controls' column, 67 px right of the line).
 
 ## How far the words keep from the printed rule at the sides, in pixels.
 const CLEAR: float = 6.0
@@ -19,6 +21,45 @@ func after_test() -> void:
 	Settings.set_value(TextSize.SETTING, 0)
 	Settings.set_value("reduced_motion", false)
 	get_tree().root.size = _was_size
+
+
+## At every text size in both windows, the tickets' row, all four filled, stands on the
+## board's centre line within half a pixel, inside the room the sequence gives it.
+func test_the_ticket_row_stands_on_the_boards_centre_line() -> void:
+	AppKit.fresh_saves(self)
+	var app: App = AppKit.make(self)
+	app.new_run(5)
+	var problems: PackedStringArray = []
+	var checked: int = 0
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			Settings.set_value(TextSize.SETTING, level)
+			get_tree().root.size = screen
+			var table: TableScreen = app.show_screen(ScreenId.TABLE, true)
+			await await_idle_frame()
+			table.skip_events()
+			await await_idle_frame()
+			var sequence: ScoreSequence = table.moments.sequence
+			var tally: ScoreTally = sequence.tally
+			tally.begin(1.5)
+			for index: int in 3:
+				tally.figure(index, "99.9", false)
+			tally.figure(ScoreTally.TOTAL, "99.9K", false)
+			tally.show()
+			await await_idle_frame()
+			sequence.place()
+			var natural: Vector2 = tally.get_combined_minimum_size()
+			var row: Rect2 = tally.get_global_transform() * Rect2(Vector2.ZERO, natural)
+			var where: String = "size %d %s: row %s" % [level, screen, row]
+			if absf(row.get_center().x - TableDesk.centre_x()) > 0.5:
+				problems.append("%s off the centre line %.1f" % [where, TableDesk.centre_x()])
+			if not sequence.room().grow(0.5).encloses(row):
+				problems.append("%s outside its room %s" % [where, sequence.room()])
+			tally.clear()
+			checked += 1
+	Saves.run_service().delete()
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size())
 
 
 ## The first column of paper inside the panel paper's printed rule, in its art's pixels:
