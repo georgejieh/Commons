@@ -219,8 +219,8 @@ NEED_DECLARED seat=2 value=10
 AUDIT_ROLLED seat=0 value=1 amount=1.000
 AUDIT_ROLLED seat=2 value=3 amount=1.000
 AUDITED seat=0 value=1
-SHARE_PAID seat=0 value=929
-SHARE_PAID seat=2 value=928
+SHARE_PAID seat=0 value=0
+SHARE_PAID seat=2 value=1857
 METER_CHANGED seat=0 value=3 denunciation
 SEAT_LOST seat=1 value=0
 DEBUFF_ADDED seat=0 value=1 slogan_of_the_week
@@ -364,8 +364,97 @@ AUDIT_ROLLED seat=2 value=2 amount=1.000
 SHARE_PAID seat=0 value=215
 SHARE_PAID seat=2 value=178
 SEAT_KEPT seat=1 value=0
-SET_ENDED seat=-1 value=1 amount=1680.000
-end progress=1680.000 coupons=4 famine=0 plot=0
+DEBUFF_ADDED seat=0 value=3 short_supply
+DEALT seat=-1 value=3
+CARDS_PASSED seat=0 value=2 41,45
+CARDS_PASSED seat=2 value=1 29,5
+CARDS_PASSED seat=1 value=0 42,52
+  ROUND_STARTED seat=1
+  KITTY_TAKEN seat=1 cards=[3, 8, 9]
+  PLAYED seat=1 cards=[0, 3, 5, 6, 8, 9, 13, 14] pattern=PAIR_CHAIN main=0 chain=4 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=252.000
+  PASSED seat=2
+  PASSED seat=0
+  TRICK_WON seat=1
+  PLAYED seat=1 cards=[21, 22] pattern=PAIR main=5 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=48.000
+  PLAYED seat=2 cards=[33, 34] pattern=PAIR main=8 chain=1 kickers=[]
+PLAY_SCORED seat=2 value=0 amount=66.000
+  PASSED seat=0
+  PASSED seat=1
+  TRICK_WON seat=2
+  PLAYED seat=2 cards=[12, 15] pattern=PAIR main=3 chain=1 kickers=[]
+PLAY_SCORED seat=2 value=0 amount=36.000
+  PASSED seat=0
+  PLAYED seat=1 cards=[25, 26] pattern=PAIR main=6 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=54.000
+  PLAYED seat=2 cards=[41, 43] pattern=PAIR main=10 chain=1 kickers=[]
+PLAY_SCORED seat=2 value=0 amount=78.000
+  PASSED seat=0
+  PASSED seat=1
+  TRICK_WON seat=2
+  PLAYED seat=2 cards=[7] pattern=SINGLE main=1 chain=1 kickers=[]
+PLAY_SCORED seat=2 value=0 amount=4.000
+  PASSED seat=0
+  PLAYED seat=1 cards=[10] pattern=SINGLE main=2 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=5.000
+  PLAYED seat=2 cards=[17] pattern=SINGLE main=4 chain=1 kickers=[]
+PLAY_SCORED seat=2 value=0 amount=7.000
+  PASSED seat=0
+  PLAYED seat=1 cards=[38] pattern=SINGLE main=9 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=12.000
+  PASSED seat=2
+  PLAYED seat=0 cards=[52] pattern=SINGLE main=13 chain=1 kickers=[]
+PLAY_SCORED seat=0 value=0 amount=16.000
+  PASSED seat=1
+  PASSED seat=2
+  TRICK_WON seat=0
+  PLAYED seat=0 cards=[16, 19] pattern=PAIR main=4 chain=1 kickers=[]
+PLAY_SCORED seat=0 value=0 amount=42.000
+  PASSED seat=1
+  PASSED seat=2
+  TRICK_WON seat=0
+  PLAYED seat=0 cards=[20, 24, 31, 32, 36, 42, 44] pattern=STRAIGHT main=5 chain=7 kickers=[]
+PLAY_SCORED seat=0 value=0 amount=539.000
+  PASSED seat=1
+  PASSED seat=2
+  TRICK_WON seat=0
+  PLAYED seat=0 cards=[2] pattern=SINGLE main=0 chain=1 kickers=[]
+PLAY_SCORED seat=0 value=0 amount=3.000
+  PLAYED seat=1 cards=[18] pattern=SINGLE main=4 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=7.000
+  PLAYED seat=2 cards=[23] pattern=SINGLE main=5 chain=1 kickers=[]
+PLAY_SCORED seat=2 value=0 amount=8.000
+  PASSED seat=0
+  PLAYED seat=1 cards=[40] pattern=SINGLE main=10 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=13.000
+  PASSED seat=2
+  PLAYED seat=0 cards=[49] pattern=SINGLE main=12 chain=1 kickers=[]
+PLAY_SCORED seat=0 value=0 amount=15.000
+  PLAYED seat=1 cards=[53] pattern=SINGLE main=14 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=17.000
+  PASSED seat=2
+  PASSED seat=0
+  TRICK_WON seat=1
+  PLAYED seat=1 cards=[28, 29, 30] pattern=TRIO main=7 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=180.000
+  TRICK_WON seat=1
+  ROUND_ENDED seat=1 value=0
+STAKES_PAID seat=1 value=1 amount=267.000
+ROUND_SCORED seat=0 value=0 amount=413.000
+ROUND_SCORED seat=1 value=0 amount=1149.000
+ROUND_SCORED seat=2 value=0 amount=134.000
+BANKED seat=1 value=0 amount=1149.000
+NEED_DECLARED seat=0 value=12
+NEED_DECLARED seat=2 value=10
+AUDIT_ROLLED seat=0 value=6 amount=1.000
+AUDIT_ROLLED seat=2 value=4 amount=1.000
+SHARE_PAID seat=0 value=299
+SHARE_PAID seat=2 value=248
+SEAT_KEPT seat=1 value=0
+METER_CHANGED seat=0 value=10 famine
+SET_ENDED seat=-1 value=0 amount=1050.000
+end progress=1050.000 coupons=0 famine=10 plot=0
 set 3503
 SET_STARTED seat=-1 value=0 amount=1500.000 paperwork,short_supply,criticism_meeting
 DEALT seat=-1 value=0

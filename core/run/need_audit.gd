@@ -4,7 +4,7 @@ extends RefCounted
 ## on the audit stream, and a face at or below the audit faces means its claim is
 ## checked. The faces are the base, plus one for an informer in the village, then the
 ## audit hook, and never every face. A checked declaration above true need is a caught
-## lie, and the split uses the true need in its place.
+## lie, and it stands at nothing in the split (ADR 0047).
 
 
 ## How many faces of the die mean an audit this split: from none to max_faces.
@@ -34,7 +34,7 @@ static func informer_present(state: RunState, params: AuditParams) -> bool:
 	return false
 
 
-## Checks each declaration in place: needs[i] falls to true_need when seats[i] is caught.
+## Checks each declaration in place: needs[i] falls to 0 when seats[i] is caught.
 ## Every seat rolls once, so the stream moves the same whether or not anyone lied. Each
 ## roll is logged as AUDIT_ROLLED, value the face shown and amount the audit faces, and
 ## all of them come before any AUDITED. Returns the caught seats. shown, when it holds a
@@ -65,6 +65,6 @@ static func run(
 		var lied: bool = needs[index] > true_need
 		events.append(RunEvent.new(RunEvent.Type.AUDITED, seats[index], 1 if lied else 0))
 		if lied:
-			needs[index] = true_need
+			needs[index] = 0
 			caught.append(seats[index])
 	return caught
