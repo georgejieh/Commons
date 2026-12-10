@@ -38,6 +38,8 @@ static var options: ToolOptions
 static var shots: int = 0
 static var misses: int = 0
 static var layout_found: int = 0
+## True while the walk's last input was a key, so a control may hold the keys' focus.
+static var keyed: bool = false
 static var _audit: RefCounted = null
 
 
@@ -202,6 +204,7 @@ func _mouse_click(at: Vector2) -> void:
 
 
 func _mouse_move(at: Vector2, mask: int) -> void:
+	keyed = false
 	var move: InputEventMouseMotion = InputEventMouseMotion.new()
 	move.position = at
 	move.button_mask = mask
@@ -223,6 +226,7 @@ func _mouse_button(at: Vector2, pressed: bool) -> void:
 
 ## Presses and lets go of key, as a player at the keyboard does.
 func _press_key(key: Key) -> void:
+	keyed = true
 	for pressed: bool in [true, false]:
 		var event: InputEventKey = InputEventKey.new()
 		event.keycode = key

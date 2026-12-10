@@ -2,7 +2,9 @@ extends GdUnitTestSuite
 ## A press with the pointer leaves no glow and no focus behind it (fix 15b): Pass clicked
 ## with the mouse is not lit, and holds no focus, when the player's turn comes round again,
 ## and nothing else in the action bar is. Pressed from the keys, the focus starts the next
-## turn where it started the first. The hand's hover still lights the thing under it.
+## turn where it started the first. The hand's hover still lights the thing under it, but
+## only once the pointer moves over it after it comes back (fix 16): a pointer left resting
+## where it pressed lights nothing.
 
 ## Seeds tried for a turn where the player follows and may pass.
 const SEEDS: Array[int] = [3, 5, 7, 11, 13, 17, 19, 23]
@@ -129,6 +131,35 @@ func test_a_clicked_pass_is_not_lit_on_the_next_turn() -> void:
 	await _pointer(AWAY)
 	await _next_turn()
 	assert_array(_lit_or_held()).override_failure_message("%s" % [_lit_or_held()]).is_empty()
+
+
+## Waits for the player's next turn on which Pass is offered, the pointer left where it is.
+func _next_pass() -> bool:
+	for _turn: int in 12:
+		await _next_turn()
+		var mine: bool = _app.controller.awaiting() == RunController.AWAIT_PLAY
+		if mine and not _table.actions.pass_turn.disabled:
+			return true
+		if not _driver.act(_app.controller):
+			return false
+	return false
+
+
+func test_a_pointer_resting_on_pass_does_not_light_it_on_the_next_turn() -> void:
+	assert_bool(await _to_a_pass()).is_true()
+	var mug: PropButton = _table.actions.pass_turn
+	var at: Vector2 = mug.get_global_transform_with_canvas() * (mug.size / 2.0)
+	# Pressed at its middle and left there, as a hand does.
+	await _pointer(at)
+	await _pointer(at, true)
+	await _pointer(at, false)
+	assert_bool(await _next_pass()).is_true()
+	await await_idle_frame()
+	assert_array(_lit_or_held()).override_failure_message("%s" % [_lit_or_held()]).is_empty()
+	assert_bool(mug.shows_open()).is_false()
+	# The first motion over it lights it.
+	await _pointer(at + Vector2(2.0, 0.0))
+	assert_bool(mug.glow().lit()).is_true()
 
 
 func test_the_keys_start_each_turn_where_the_first_did() -> void:
