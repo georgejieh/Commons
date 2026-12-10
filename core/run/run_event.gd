@@ -112,6 +112,13 @@ enum Type {
 	## The player's information Cadre showed them the kitty before the bid (ADR 0043): text
 	## is its cards' IDs, joined by commas.
 	KITTY_SEEN,
+	## The losing side gave the side that won its share of the round (ADR 0047): seat is
+	## the landlord, value 1 when the landlord won and took rent from the peasants and 0
+	## when the peasants won and seized it from the landlord, amount what moved.
+	STAKES_PAID,
+	## Every claim on the Commons was caught, so the split paid nobody and the brigade
+	## took the pool (ADR 0047): value is the pool lost.
+	COMMONS_FORFEITED,
 }
 
 ## Which Type this is, which decides what the other fields hold.

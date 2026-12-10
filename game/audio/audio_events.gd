@@ -63,6 +63,10 @@ const RUN_NAMES: Dictionary[RunEvent.Type, String] = {
 	# What the deal shows before the bid comes with the deal's own sound (ADR 0043).
 	RunEvent.Type.CARDS_SET_ASIDE: "",
 	RunEvent.Type.KITTY_SEEN: "",
+	# The round's close says what changed hands on its callout, which sounds (ADR 0047).
+	RunEvent.Type.STAKES_PAID: "",
+	# A forfeited pool lands with the audit's seals, which sound.
+	RunEvent.Type.COMMONS_FORFEITED: "",
 }
 ## The sound name for each RoundEvent type, used when a ROUND event wraps one.
 const ROUND_NAMES: Dictionary[RoundEvent.Type, String] = {

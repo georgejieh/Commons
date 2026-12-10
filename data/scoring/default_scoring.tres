@@ -16,3 +16,4 @@ min_zeal = 0.5
 first_out_multiplier = 1.5
 spring_multiplier = 2.0
 anti_spring_multiplier = 2.0
+loser_pays_percent = 33

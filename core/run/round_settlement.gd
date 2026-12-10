@@ -40,8 +40,9 @@ func _init(
 	_debuffs = debuffs
 
 
-## Banks played, the round just over: the hooks at its end, its scores totalled and paid, the
-## Commons it pays into, and the meters its debuffs move.
+## Banks played, the round just over: the hooks at its end, its scores totalled, the losing
+## side's share paid to the winners, the totals banked, the Commons they pay into, and the
+## meters its debuffs move.
 func bank(played: RoundState, scoring: RoundScoring) -> void:
 	var finish: RoundEvent.Finish = played.events()[-1].value as RoundEvent.Finish
 	var winner: int = played.winner()
@@ -60,6 +61,11 @@ func bank(played: RoundState, scoring: RoundScoring) -> void:
 	var totals: PackedFloat64Array = RoundTotals.totals(
 		scoring.scores(), landlord, winner, finish, _table.rules_for(landlord)
 	)
+	# The losers pay before any Cadre, Campaign or debuff reads the totals (ADR 0047).
+	var moved: float = RoundTotals.stakes(totals, landlord, winner)
+	if moved > 0.0:
+		var rent: int = 1 if winner == landlord else 0
+		_log.add(RunEvent.new(RunEvent.Type.STAKES_PAID, landlord, rent, moved))
 	RunCadres.scale_commons(totals, landlord, ending.commons_scale)
 	RunCadres.announce(_state, _log, RunLoop.PLAYER)
 	_campaigns.settle(totals, landlord, winner)
