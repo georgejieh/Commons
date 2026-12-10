@@ -501,7 +501,7 @@ need.pool,The Commons holds {pool} this round.
 need.rule,You and {name} each claim a share of it. Equal claims split it evenly.
 need.preview,"If {name} claims a fair half: you get {yours}, {name} gets {theirs}."
 need.honest,A fair claim. Audit chance: {chance}%.
-need.lie,"More than your half. Audit chance: {chance}%. If caught, you get your fair half and {rise} Denunciation."
+need.lie,"More than your half. Audit chance: {chance}%. If caught, you are paid nothing and take {rise} Denunciation."
 need.less,Less than your half. {name} gets more of the pool.
 need.percent,{percent}%
 table.rules_reforms,Your Reforms
@@ -525,7 +525,7 @@ keyword.rocket.text,Rocket: both jokers together. It beats every play.
 keyword.quota.name,Quota
 keyword.quota.text,Quota: the work points you must reach over a set of rounds. Meeting it pays coupons.
 keyword.audit.name,Audit
-keyword.audit.text,"Audit: a check of one claim on the Commons. Each claim rolls a die. A 1 means an audit. With an informer in the village, so does a 2. A claim caught above its fair share is cut back to it, and adds Denunciation."
+keyword.audit.text,"Audit: a check of one claim on the Commons. Each claim rolls a die. A 1 means an audit. With an informer in the village, so does a 2. A claim caught above its fair share is paid nothing from that split, and adds Denunciation. If every claim is caught, the brigade takes the Commons."
 keyword.resentment.name,Resentment
 keyword.resentment.text,"Resentment: what the village holds against your private gains. Villagers play harder against you as it rises, and it adds Denunciation when a Quota ends."
 keyword.denunciation.name,Denunciation
@@ -537,6 +537,7 @@ bid.grab,Grabbed the seat
 bid.pass,Passed on the seat
 stamp.pass,Pass
 audit.title,The Commons is split
+audit.forfeit,The brigade takes the Commons
 audit.claim,{name} claimed {percent}%
 audit.rolling,Audit?
 audit.clear,Not audited

@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
 ## Each declaring seat rolls the audit die once, and a face at or below the audit
 ## faces checks its claim. The faces are base + informer + the audit hook, capped below
-## certain; a checked lie is caught and replaced by the true need, so the split is made
-## on honest needs.
+## certain; a checked lie is caught and stands at nothing, so the split is made among the
+## claims left standing (ADR 0047).
 
 const PARAMS: AuditParams = preload("res://data/run/audit.tres")
 const TRUE_NEED: int = 10
@@ -66,7 +66,7 @@ func test_every_seat_rolls_and_every_roll_comes_before_any_audit() -> void:
 	)
 	# Every face is an audit face here, so both claims are checked.
 	assert_array(caught).contains_exactly([0])
-	assert_int(needs[0]).is_equal(TRUE_NEED)
+	assert_int(needs[0]).is_equal(0)
 	assert_int(events.size()).is_equal(4)
 	assert_int(events[0].type).is_equal(RunEvent.Type.AUDIT_ROLLED)
 	assert_int(events[1].type).is_equal(RunEvent.Type.AUDIT_ROLLED)
@@ -149,7 +149,7 @@ func test_the_audit_share_comes_to_the_faces_over_the_sides() -> void:
 		assert_float(share).is_between(expected - 0.015, expected + 0.015)
 
 
-func test_the_split_after_a_caught_lie_uses_honest_needs() -> void:
+func test_the_split_after_a_caught_lie_pays_the_liar_nothing() -> void:
 	var state: RunState = RunState.new(7)
 	state.landlord_seat = 1
 	state.commons_pool = 1000
@@ -158,16 +158,13 @@ func test_the_split_after_a_caught_lie_uses_honest_needs() -> void:
 	var params: RunParams = RunDefaults.PARAMS
 	RoundBanking.split(state, 0, 90, RunScript.bots(), params, events, PARAMS.die_sides, caught)
 	assert_array(caught).contains([0])
-	var honest: PackedInt64Array = Banking.split(
-		1000, PackedInt64Array([params.base_need, params.base_need])
-	)
-	assert_float(state.set_progress).is_equal(float(honest[0]))
+	assert_float(state.set_progress).is_equal(0.0)
 
 
 ## Over 10,000 splits, every bot lies and the player declares above true need. Checked
 ## declarations come to the faces over the sides within a point and a half, the shares
-## paid always equal a split of the needs left standing, and a lone caught liar's share
-## falls.
+## paid always equal a split among the claims left standing, nothing when none stands, and
+## a lone caught liar is paid nothing.
 func _simulate(faces: int) -> float:
 	var state: RunState = RunState.new(77)
 	state.landlord_seat = 1
@@ -183,26 +180,20 @@ func _simulate(faces: int) -> float:
 		var caught: Array[int] = []
 		RoundBanking.split(state, 0, TRUE_NEED + 20, configs, params, events, faces, caught)
 		var standing: PackedInt64Array = PackedInt64Array()
-		var lied: PackedInt64Array = PackedInt64Array()
 		var paid: PackedInt64Array = PackedInt64Array()
 		for event: RunEvent in events:
 			match event.type:
 				RunEvent.Type.NEED_DECLARED:
 					declared += 1
-					lied.append(event.value)
 					standing.append(event.value)
 				RunEvent.Type.AUDITED:
 					checked += 1
 				RunEvent.Type.SHARE_PAID:
 					paid.append(event.value)
 		var seats: Array[int] = [0, 2]
-		for slot: int in seats.size():
-			if caught.has(seats[slot]):
-				standing[slot] = params.base_need
-		assert_array(Array(paid)).is_equal(Array(Banking.split(10000, standing)))
+		assert_array(Array(paid)).is_equal(_standing_split(seats, standing, caught))
 		if caught.size() == 1:
-			var slot: int = seats.find(caught[0])
-			assert_int(paid[slot]).is_less(Banking.split(10000, lied)[slot])
+			assert_int(paid[seats.find(caught[0])]).is_equal(0)
 	return float(checked) / declared
 
 
@@ -221,3 +212,20 @@ func _roll(seed_value: int, faces: int) -> Array[RunEvent]:
 	var stream: RandomStream = RandomStream.new(seed_value)
 	NeedAudit.run(seats, needs, TRUE_NEED, faces, PARAMS.die_sides, stream, events)
 	return events
+
+
+## What a split of 10,000 pays each seat when the claims not caught share it by need.
+func _standing_split(seats: Array[int], needs: PackedInt64Array, caught: Array[int]) -> Array:
+	var paid: Array = [0, 0]
+	var standing: PackedInt64Array = PackedInt64Array()
+	var slots: Array[int] = []
+	for slot: int in seats.size():
+		if not caught.has(seats[slot]):
+			standing.append(needs[slot])
+			slots.append(slot)
+	if slots.is_empty():
+		return paid
+	var split: PackedInt64Array = Banking.split(10000, standing)
+	for index: int in slots.size():
+		paid[slots[index]] = split[index]
+	return paid

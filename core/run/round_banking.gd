@@ -1,7 +1,8 @@
 class_name RoundBanking
 extends RefCounted
 ## Banks a finished round. The landlord keeps their own total. Peasant totals go into
-## the Commons pool, which is then split by declared need and emptied. Only what reaches
+## the Commons pool, which is then split by declared need, a caught lie paid nothing, and
+## emptied. Only what reaches
 ## the player counts toward the Set's target.
 
 
@@ -25,10 +26,12 @@ static func bank(
 ## Bots declare on the ai stream. The player's need counts only when they are a peasant.
 ## A debuff's cut takes from the player's share before it counts (ADR 0023).
 ## Declarations are then audited: each seat rolls the audit die, and a face at or
-## below audit_faces checks its claim. Caught seats are appended to caught, and their
-## true need replaces the lie. Returns true when the pool fell short of the needs that
-## stand, a Commons shortfall. The audit's shown faces, when it names any, are the faces
-## the dice show: the arrival's authored rolls (ADR 0026).
+## below audit_faces checks its claim. Caught seats are appended to caught and are paid
+## nothing; the pool is split among the claims left standing (ADR 0047), and when none
+## stands nobody is paid and COMMONS_FORFEITED is logged. Returns true when the pool fell
+## short of the needs that stand, or no claim stood, a Commons shortfall. The audit's shown
+## faces, when it names any, are the faces the dice show: the arrival's authored rolls (ADR
+## 0026).
 static func split(
 	state: RunState,
 	player: int,
@@ -58,23 +61,26 @@ static func split(
 		needs.append(need)
 		events.append(RunEvent.new(RunEvent.Type.NEED_DECLARED, seat, need))
 	var stream: RandomStream = state.streams.stream(RandomStreams.AUDIT)
-	caught.append_array(
-		NeedAudit.run(
-			peasants,
-			needs,
-			params.base_need,
-			audit_faces,
-			audit.die_sides,
-			stream,
-			events,
-			audit.shown_faces
-		)
+	var caught_now: Array[int] = NeedAudit.run(
+		peasants,
+		needs,
+		params.base_need,
+		audit_faces,
+		audit.die_sides,
+		stream,
+		events,
+		audit.shown_faces
 	)
+	caught.append_array(caught_now)
 	var declared: int = 0
 	for need: int in needs:
 		declared += clampi(need, 0, Banking.MAX_NEED)
-	var short: bool = state.commons_pool < declared
-	var shares: PackedInt64Array = Banking.split(state.commons_pool, needs)
+	# Every claim caught: nobody is fed from the Commons, and the brigade takes it.
+	var forfeited: bool = caught_now.size() == peasants.size()
+	var short: bool = forfeited or state.commons_pool < declared
+	if forfeited:
+		events.append(RunEvent.new(RunEvent.Type.COMMONS_FORFEITED, Seats.NONE, state.commons_pool))
+	var shares: PackedInt64Array = _shares(state.commons_pool, peasants, needs, caught_now)
 	for index: int in peasants.size():
 		events.append(RunEvent.new(RunEvent.Type.SHARE_PAID, peasants[index], shares[index]))
 		state.commons_paid = mini(state.commons_paid + shares[index], Banking.MAX_POOL)
@@ -86,3 +92,24 @@ static func split(
 			state.commons_received = mini(state.commons_received + shares[index], Banking.MAX_POOL)
 	state.commons_pool = 0
 	return short
+
+
+## Each claim's share of pool: the claims not caught split it by need, a caught claim gets
+## nothing, and with every claim caught nobody gets anything.
+static func _shares(
+	pool: int, peasants: Array[int], needs: PackedInt64Array, caught: Array[int]
+) -> PackedInt64Array:
+	var shares: PackedInt64Array = PackedInt64Array()
+	shares.resize(peasants.size())
+	var standing: PackedInt64Array = PackedInt64Array()
+	var slots: Array[int] = []
+	for index: int in peasants.size():
+		if not caught.has(peasants[index]):
+			standing.append(needs[index])
+			slots.append(index)
+	if slots.is_empty():
+		return shares
+	var divided: PackedInt64Array = Banking.split(pool, standing)
+	for index: int in slots.size():
+		shares[slots[index]] = divided[index]
+	return shares
