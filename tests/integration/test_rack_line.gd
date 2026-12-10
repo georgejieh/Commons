@@ -181,11 +181,11 @@ func test_the_quota_bar_gives_way_first_when_the_rack_is_full() -> void:
 		where += ", the Quota's bar %.0f" % given
 		prints("RACK WORST", where)
 		# A gap narrows only once the bar has given all it can.
-		if given > TableDesk.DESK.quota_least:
+		if given > hud.rack().gives_least:
 			assert_float(hud.rack().gap).override_failure_message(where).is_equal(
 				TableDesk.DESK.rack_gap
 			)
-		assert_float(given).override_failure_message(where).is_less(TableDesk.DESK.quota_bar.x)
+		assert_float(given).override_failure_message(where).is_less(hud.rack().gives_full)
 		# Skip's room given back, the bar takes back what it gave.
 		hud.keep_corner(0.0)
 		for _frame: int in 4:

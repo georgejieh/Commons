@@ -176,10 +176,17 @@ extends Resource
 @export var calendar_plate: Vector4 = Vector4(6.0, 46.0, 15.0, 21.0)
 ## The leaf the run's place keeps each side of its longest line, in pixels.
 @export var calendar_pad: float = 14.0
-## The Quota's bar, in pixels.
+## The Quota's bar, in pixels, in a plate inset by the label's inset; a plate inset by paint
+## (RackGauge) gives it more width and takes some height.
 @export var quota_bar: Vector2 = Vector2(300.0, 30.0)
 ## Each meter's bar, in pixels.
 @export var meter_bar: Vector2 = Vector2(150.0, 18.0)
+## A gauge plate's paper face, where its brass rim's inner rule ends, in from each side of
+## its sprite in the sprite's own pixels: left, top, right, bottom (RackGauge).
+@export var plate_face: Vector4 = Vector4(10.0, 10.0, 10.0, 11.0)
+## The pad a gauge's bar keeps from its plate's face on the left, the right and the foot,
+## and its name's ink from the top, in pixels. The bar takes what the plate's room leaves.
+@export var plate_pad: float = 5.0
 ## The width of the seal stamped on the Quota bar once it is met.
 @export var seal_width: float = 92.0
 ## How tall the grain sack and the suggestion box stand beside their gauges.

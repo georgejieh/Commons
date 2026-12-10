@@ -75,10 +75,12 @@ func _ready() -> void:
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_row)
 	_lay_calendar()
-	_row.add_child(_gauge(QUOTA, quota))
+	var quota_plate: PanelContainer = _gauge(QUOTA, quota)
+	var more: float = RackGauge.room_of(quota_plate).x
+	_row.add_child(quota_plate)
 	_row.gives = quota
-	_row.gives_full = _desk.quota_bar.x
-	_row.gives_least = _desk.quota_least
+	_row.gives_full = _desk.quota_bar.x + more
+	_row.gives_least = _desk.quota_least + more
 	_lay_meter(RunCorrections.FAMINE, famine, ScreenKit.GRAIN_BAR, RoomParts.SACK)
 	_lay_meter(RunCorrections.DENUNCIATION, denunciation, ZEAL, RoomParts.SUGGESTION_BOX)
 	coupons.add_theme_font_size_override("font_size", TextSize.px(COUPONS_SIZE))
@@ -223,7 +225,7 @@ func _fit_none(none: Label) -> void:
 		var line: Vector2 = font.get_string_size(
 			none.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
 		)
-		return line.x <= _desk.meter_bar.x
+		return line.x <= none.custom_minimum_size.x
 	none.add_theme_font_size_override("font_size", TextSize.fit(NONE_SIZE, NONE_SIZE, fits))
 
 
@@ -336,19 +338,13 @@ static func _holder(bar: Control) -> Control:
 
 ## A gauge: a paper strip in a brass holder, the bar's name over it in ink.
 func _gauge(meter: String, bar: Control) -> PanelContainer:
-	var holder: PanelContainer = RoomKit.panel(
-		RoomParts.LABEL, RoomShadow.Kind.STANDS, RoomKit.ROOM.label_inset
-	)
-	var lines: VBoxContainer = VBoxContainer.new()
-	lines.add_theme_constant_override("separation", 0)
 	var key: String = "keyword.quota.name" if meter == QUOTA else "meter." + meter
-	var label: Label = ScreenKit.eyebrow(tr(key))
-	label.add_theme_color_override("font_color", ScreenKit.INK)
-	lines.add_child(label)
+	var holder: PanelContainer = RackGauge.plate(tr(key), bar)
+	var room: Vector2 = RackGauge.room_of(holder)
 	if bar == quota:
-		quota.setup(_desk.quota_bar, _desk.seal_width, QUOTA_SIZE)
-	lines.add_child(bar)
-	holder.add_child(lines)
+		quota.setup(_desk.quota_bar + room, _desk.seal_width, QUOTA_SIZE)
+	else:
+		bar.custom_minimum_size = _desk.meter_bar + room
 	return holder
 
 
@@ -361,7 +357,6 @@ func _lay_meter(meter: String, bar: ProgressBar, color: Color, thing: String) ->
 	)
 	toy.strength = DeskToy.meter_strength.bind(bar, sack)
 	toys[meter] = toy
-	bar.custom_minimum_size = _desk.meter_bar
 	bar.show_percentage = false
 	var ground: StyleBoxFlat = StyleBoxFlat.new()
 	ground.bg_color = _desk.bar_ground
@@ -376,7 +371,7 @@ func _lay_meter(meter: String, bar: ProgressBar, color: Color, thing: String) ->
 	# The same width as the bar, so the strip keeps its size when the words replace it.
 	var none: Label = Label.new()
 	none.text = ShownFigures.none_reported()
-	none.custom_minimum_size = Vector2(_desk.meter_bar.x, 0)
+	none.custom_minimum_size = Vector2(bar.custom_minimum_size.x, 0)
 	none.add_theme_color_override("font_color", ScreenKit.INK)
 	none.add_theme_font_size_override("font_size", TextSize.px(NONE_SIZE))
 	none.visible = false
