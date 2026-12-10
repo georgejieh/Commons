@@ -863,6 +863,12 @@ table.must_play,Night Shift: you can't pass yet. You hold a play that beats the 
 table.glass_walls,Glass Walls: both other players see your hand
 table.confiscated,Confiscated
 table.confiscated_tip,Confiscated. It does nothing this round.
+seat.mark.hungry,Hungry. Claims above its need more often.
+seat.mark.starving,"Starving. Claims above its need most of the time, and may starve if a Quota ends in high Famine."
+seat.mark.watched,Under review after a caught claim. Claims above its need less often.
+seat.mark.marked,Marked for reeducation. Sent away for a Set when this Quota ends.
+seat.mark.word.watched,Under review
+seat.mark.word.marked,Reeducation
 callout.plot_seized,Plot Seized
 callout.plot_seized.sub,The {card} in your plot is destroyed for the run
 store.short_supply,Short Supply: {count} fewer Cadres on the counter.
@@ -877,6 +883,7 @@ beat.redistribution,Redistribution: everyone passes {count} cards to the left.
 beat.set_aside,{name}: {cards} set aside for the round.
 summary.starved,The {name} household did not come to the Commons.
 summary.deposed,{name} was put out of the landlord's seat.
+summary.reeducated,The {name} household was sent for reeducation.
 summary.stood_by,Famine rose by {rise} for {count} Quotas in a row without the landlord's seat.
 summary.stood_by_last,"{count} Quotas in a row without the landlord's seat. Hold it in one round of the next Quota, or Famine rises."
 menu.abandon,Abandon run
@@ -884,6 +891,7 @@ menu.abandon.confirm,Abandon this run? It will not be recorded.
 menu.abandon.yes,Abandon
 menu.abandon.no,Keep playing
 intro.seated,At the table: {names}.
+intro.returned,The {name} household is back from reeducation.
 ending.secret_contract.title,The Secret Contract
 ending.secret_contract.text,"That winter the households met after dark and divided the brigade's land between them. They marked the paper with thumbprints and seals. The next harvest was the largest the village had brought in, and the report to the commune did not say why. The paper also said who would raise the leaders' children if the leaders were taken away."
 ending.the_commons.title,The Commons

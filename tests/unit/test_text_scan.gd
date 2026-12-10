@@ -31,6 +31,9 @@ const ALLOWED: Dictionary[String, String] = {
 	"The Sort tile's letters are its picture's, as a rank is.",
 	"sizes res://ui/table2d/confiscated_mark.gd":
 	"A stamp is art; on a small card it shrinks no further than TextSize.least.",
+	"sizes res://ui/table2d/office_stamp.gd": "A stamp is art.",
+	"sizes res://ui/table2d/household_marks.gd":
+	"The office's marks on a seat card are art, the size of the photograph they lie on.",
 	"sizes res://ui/screens/name_fit.gd":
 	"Sets the sizes its callers took from TextSize; every NameFit call is scanned.",
 	"sizes res://ui/theme/commons_theme.tres":

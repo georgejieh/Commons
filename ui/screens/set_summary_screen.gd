@@ -211,7 +211,8 @@ func _bookkeeper(controller: RunController) -> String:
 	return controller.texts.modifier_name(QuotaClosing.BOOKKEEPER)
 
 
-## One line per family this Quota's end took from the village: starved, or deposed.
+## One line per family this Quota's end took from the village: starved, deposed, or sent
+## for reeducation (ADR 0048).
 func _fates(controller: RunController) -> Array[Label]:
 	var lines: Array[Label] = []
 	for event: RunEvent in controller.set_events():
@@ -220,6 +221,8 @@ func _fates(controller: RunController) -> Array[Label]:
 			key = "summary.starved"
 		elif event.type == RunEvent.Type.DEPOSED:
 			key = "summary.deposed"
+		elif _reeducated(event):
+			key = "summary.reeducated"
 		if key.is_empty():
 			continue
 		var surname: String = tr(controller.seats.family_name_key(event.text))
@@ -229,6 +232,11 @@ func _fates(controller: RunController) -> Array[Label]:
 		lines.append(line)
 		_fate_texts.append(text)
 	return lines
+
+
+static func _reeducated(event: RunEvent) -> bool:
+	var changed: bool = event.type == RunEvent.Type.ROSTER_CHANGED
+	return changed and event.value == RosterEntry.Status.REEDUCATION
 
 
 ## What leaving the landlord's seat to others came to at this Quota's end: the Famine it

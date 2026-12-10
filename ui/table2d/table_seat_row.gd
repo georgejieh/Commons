@@ -11,13 +11,19 @@ var seats: Dictionary[int, SeatPanel] = {}
 var _counts: Dictionary[int, int] = {}
 
 
-## Lays both cards on screen, each with its villager's name and portrait.
-func build(screen: Control, app: App) -> void:
+## Lays both cards on screen, each with its villager's name, portrait and marks, and keeps
+## the marks in step with player's events.
+func build(screen: Control, app: App, player: EventPlayer) -> void:
 	for seat: int in [Seats.RIGHT, Seats.LEFT]:
 		var panel: SeatPanel = SeatPanel.new()
 		panel.setup(seat, app.seat_name(seat), app.seat_portrait(seat, SeatPanel.PICTURE_BOX))
 		TableDesk.place(screen, panel, TableDesk.seat_rect(seat))
 		seats[seat] = panel
+	show_marks(app.controller)
+	# A replay flushes the queue, so its marks are set with no stamping.
+	player.played.connect(
+		func(event: RunEvent) -> void: on_event(event, app.controller, player.flushing)
+	)
 
 
 ## Each seat's name at the table, the player's "You".
@@ -79,4 +85,28 @@ func refresh(controller: RunController, moments: TableMoments) -> int:
 			var bid: String = moments.bid_key(seat)
 			if not bid.is_empty():
 				panel.set_bid(panel.tr(bid))
+	show_marks(controller)
 	return landlord
+
+
+## Each household's marks as the run stands (ADR 0048), set straight, with no stamping:
+## a household that sits down carrying a state has its marks from the start.
+func show_marks(controller: RunController) -> void:
+	for seat: int in seats:
+		var marks: HouseholdMarks = seats[seat].marks
+		marks.show_marks(
+			controller.seats.seat_hunger(seat), controller.seats.seat_watch(seat), false
+		)
+
+
+## Stamps a household's mark on, or lifts it, as the split that moved it is shown; quiet
+## sets it with no motion, as on a replay.
+func on_event(event: RunEvent, controller: RunController, quiet: bool) -> void:
+	if not seats.has(event.seat) or not controller.seats.has_village():
+		return
+	var marks: HouseholdMarks = seats[event.seat].marks
+	var value: int = roundi(event.amount)
+	if event.type == RunEvent.Type.VILLAGER_HUNGER:
+		marks.show_marks(controller.seats.hunger_at(value), marks.shown_watch(), not quiet)
+	elif event.type == RunEvent.Type.VILLAGER_DENOUNCED:
+		marks.show_marks(marks.shown_hunger(), controller.seats.watch_at(value), not quiet)
