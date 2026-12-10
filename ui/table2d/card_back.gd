@@ -34,9 +34,10 @@ func _draw() -> void:
 	var inks: CardBackDef = design if design != null else CardBacks.POOL.backs[0]
 	var worn: float = BowlGrime.wear()
 	var rect: Rect2 = Rect2(Vector2.ZERO, size)
-	draw_rect(rect, BowlGrime.aged(inks.paper, worn))
-	var border: Color = BowlGrime.faded(inks.border, worn)
-	draw_rect(rect.grow(-BORDER * 0.5), border, false, BORDER)
+	var stock: StyleBoxFlat = _stock()
+	stock.bg_color = BowlGrime.aged(inks.paper, worn)
+	stock.border_color = BowlGrime.faded(inks.border, worn)
+	draw_style_box(stock, rect)
 	var line: Color = Color(BowlGrime.faded(inks.lattice, worn), LATTICE_ALPHA)
 	var inner: Rect2 = rect.grow(-BORDER * 2.0)
 	var x: float = inner.position.x
@@ -47,4 +48,19 @@ func _draw() -> void:
 	while y < inner.end.y:
 		draw_line(Vector2(inner.position.x, y), Vector2(inner.end.x, y), line, 1.0)
 		y += LATTICE
-	draw_rect(rect, Color(BowlGrime.TEA, 0.08 + 0.14 * worn))
+	stock.bg_color = Color(BowlGrime.TEA, 0.08 + 0.14 * worn)
+	stock.set_border_width_all(0)
+	draw_style_box(stock, rect)
+
+
+## The back's stock, its corners cut round as a card face's are (CardStock), at its size.
+func _stock() -> StyleBoxFlat:
+	var stock: StyleBoxFlat = StyleBoxFlat.new()
+	stock.set_border_width_all(int(BORDER))
+	stock.anti_aliasing = true
+	var share: float = size.x / CardStock.CARD.x
+	stock.corner_radius_top_left = roundi(CardStock.CORNERS[0] * share)
+	stock.corner_radius_top_right = roundi(CardStock.CORNERS[1] * share)
+	stock.corner_radius_bottom_right = roundi(CardStock.CORNERS[2] * share)
+	stock.corner_radius_bottom_left = roundi(CardStock.CORNERS[3] * share)
+	return stock

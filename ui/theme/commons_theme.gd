@@ -174,7 +174,7 @@ static func tracked() -> FontVariation:
 static func _sheet(theme: Theme) -> void:
 	theme.set_type_variation(SHEET, "PanelContainer")
 	var paper: StyleBoxTexture = StyleBoxTexture.new()
-	paper.texture = PANEL_PAPER
+	paper.texture = PaperCut.sheet(PANEL_PAPER)
 	paper.set_texture_margin_all(SHEET_BORDER)
 	paper.set_content_margin_all(STYLE.gap + 6)
 	theme.set_stylebox("panel", SHEET, paper)

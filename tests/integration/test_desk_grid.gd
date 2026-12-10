@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## windows: the seats, the papers under the left seat and the right seat's rules slip and
 ## the prompt's slip on the board's left and right lines, the seats and the right's papers
 ## by their paint; the play, the kitty, the claim
-## sheet, the audit slip, a callout and the tutor's slip on its centre line; every corner
+## sheet, the audit slip and the tutor's slip on its centre line; every corner
 ## bracket whole on screen with nothing within 8 px of it; the seat cards' rows level in
 ## every state; and the landlord's placard in the role row's band and nothing else.
 
@@ -116,7 +116,7 @@ func _middle(rects: Array[Rect2]) -> float:
 	return whole.get_center().x
 
 
-func test_the_centre_line_holds_the_play_the_kitty_the_sheets_and_the_callout() -> void:
+func test_the_centre_line_holds_the_play_the_kitty_and_the_sheets() -> void:
 	var centre: float = TableDesk.centre_x()
 	assert_float(centre).is_equal(TableDesk.DESK.glass.get_center().x)
 	for level: int in TextSize.count():
@@ -156,10 +156,8 @@ func test_the_centre_line_holds_the_play_the_kitty_the_sheets_and_the_callout() 
 			await TestWait.still(self, audit.get_global_rect, "the audit slip to settle")
 			_on_line(where, "the audit slip", audit.get_global_rect().get_center().x, centre)
 			audit.clear()
-			var callout: Callout = table.moments.callout
-			callout.shout("Bomb!", Callout.Tier.TAKEOVER, ScreenKit.RED, "Zhao")
-			await await_idle_frame()
-			_on_line(where, "a callout", callout.text_rect().get_center().x, centre)
+			# The callout's cloth spans the screen, so its words stand on the screen's
+			# middle, not the board's: test_callout_band holds them there.
 			var slip: TutorialSlip = auto_free(TutorialSlip.new())
 			table.add_child(slip)
 			assert_bool(table.tutorial.tutorial_place(slip)).is_true()

@@ -308,7 +308,7 @@ static func cover(texture: Texture2D) -> TextureRect:
 ## Aged card stock with its ink border kept at the edges, for panels drawn by hand.
 static func paper_style(margin: int = 18) -> StyleBoxTexture:
 	var style: StyleBoxTexture = StyleBoxTexture.new()
-	style.texture = ArtStages.resolve(ART.panel_paper)
+	style.texture = PaperCut.sheet(ArtStages.resolve(ART.panel_paper))
 	style.set_texture_margin_all(CommonsTheme.SHEET_BORDER)
 	style.set_content_margin_all(margin)
 	return style
