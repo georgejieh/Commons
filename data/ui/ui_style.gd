@@ -88,6 +88,9 @@ extends Resource
 @export var pad_y: int = 12
 ## The gap between neighbours in a row or column, in pixels.
 @export var gap: int = 16
+## The width every slip and tooltip wraps its words at, in pixels: a keyword's slip, a
+## Cadre's tooltip and a mark's on a seat card alike.
+@export var tip_width: float = 400.0
 
 @export_group("Type")
 ## Font size of running text at the Standard text size, in pixels.

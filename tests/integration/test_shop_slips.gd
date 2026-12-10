@@ -230,7 +230,7 @@ func test_a_short_rule_on_the_counter_gets_a_short_slip() -> void:
 		await _check_slip(store, store.slip, panel.get_global_rect(), reform)
 		wide[reform] = store.slip.size.x
 		store.slip.hide_slip()
-	var least: float = Keywords.SLIP_WIDTH + DetailSlip.PADDING * 2.0
+	var least: float = Keywords.slip_width() + DetailSlip.PADDING * 2.0
 	assert_float(wide["supply_cooperative"]).is_between(least, wide["unplanned_economy"] - 200.0)
 
 

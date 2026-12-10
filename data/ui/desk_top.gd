@@ -281,14 +281,18 @@ extends Resource
 @export var fan_turn: float = 9.0
 ## The width of the clip holding the portrait to the card.
 @export var card_clip: float = 34.0
-## Where the middle of a household's hunger stamp sits on its record card (ADR 0048),
-## in the portrait's pixels: on the photograph's top left corner, under the clip's foot.
-@export var mark_ration_at: Vector2 = Vector2(47.0, 44.0)
+## How far in from the right edge of a household's record card's paint its hunger stamp's
+## box ends (ADR 0048), in pixels: across the card's red rule into its margin, as a careless
+## stamp lies, with its middle level with the middle of the name's capitals.
+@export var mark_ration_right: float = 5.0
 ## The hunger stamp's tilt, in radians: its left end up, away from the clip.
 @export var mark_ration_tilt: float = 0.08
-## The slip clipped across the photograph's foot while a household is under review, in
-## the portrait's pixels.
-@export var mark_slip: Rect2 = Rect2(-18.0, 108.0, 140.0, 28.0)
+## The top of the slip clipped across the photograph's foot while a household is under
+## review, in the portrait's pixels; it ends at the photograph's right edge and is as long
+## as its words need.
+@export var mark_slip_top: float = 108.0
+## The slip's height, in pixels.
+@export var mark_slip_tall: float = 28.0
 ## Where the reeducation stamp's box starts, across the card's bottom left corner, in the
 ## portrait's pixels: its left edge, and its foot.
 @export var mark_band_corner: Vector2 = Vector2(-16.0, 140.0)
