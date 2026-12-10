@@ -4,7 +4,12 @@ extends RefCounted
 ## ink stands gap inside the paper's painted edge beside their own lines, so a torn edge or
 ## a curled corner keeps the pad a flat edge does. A line said alone stands as far from
 ## the paper at its left as at its right; a wrapped prompt's right is ragged, and only its
-## longest line's box keeps the pad there.
+## longest line's box keeps the pad there. A slip stands up or down where it lies (stand).
+
+## Where a slip keeps the tween that stands it up or down.
+const STAND_META: StringName = &"slip_pad_stand"
+## Where a slip keeps whether it is standing up.
+const UP_META: StringName = &"slip_pad_up"
 
 
 ## The slip's side margins before its words are laid, so its lane is the room it can give
@@ -42,3 +47,27 @@ static func by_ink(slip: Control, reading: Label, edge: Vector4, gap: float) -> 
 		var ink_end: float = across - WordBox.bearings(font, px, said.right(1)).y
 		right -= reading.get_combined_minimum_size().x - ink_end
 	paper.content_margin_right = right
+
+
+## Stands slip up or takes it down where it lies, fading at the choosing's pace as the role
+## strip does, and at once under reduced motion or out of the tree. Its box never changes,
+## so nothing beside it moves; down, it is hidden and takes no hover or click.
+static func stand(slip: Control, up: bool) -> void:
+	if slip.has_meta(UP_META) and stands(slip) == up:
+		return
+	slip.set_meta(UP_META, up)
+	var shown: float = 1.0 if up else 0.0
+	UiMotion.hold(slip, STAND_META, null)
+	if UiMotion.reduced() or not slip.is_inside_tree():
+		slip.modulate.a = shown
+		slip.visible = up
+		return
+	slip.visible = true
+	var tween: Tween = UiMotion.hold(slip, STAND_META, slip.create_tween())
+	tween.tween_property(slip, "modulate:a", shown, UiMotion.PRESETS.select)
+	tween.tween_callback(slip.set_visible.bind(up))
+
+
+## True while slip stands up or is coming up; a slip never stood is up.
+static func stands(slip: Control) -> bool:
+	return bool(slip.get_meta(UP_META, true))
