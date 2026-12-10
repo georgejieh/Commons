@@ -211,6 +211,7 @@ func _play_turn(table: Node) -> void:
 	_turns_in_round += 1
 	if _turns_in_round == 1 or _turns_in_round % SHOT_EVERY == 0:
 		await _shot("round%d_turn%d" % [_rounds_seen, _turns_in_round])
+		_check_unlit(table)
 	if _turns_in_round == LEDGER_FULL_AT and not _ledger_shot:
 		# Far enough into a round that the ledger's page holds all the plays it shows.
 		_ledger_shot = true
@@ -253,6 +254,18 @@ func _play_turn(table: Node) -> void:
 		for card_id: int in ids:
 			hand.call("set_selected", card_id, true)
 	await _press(play)
+
+
+## At the start of the player's turn nothing in the action bar glows, the thing last pressed
+## with the pointer included, unless the walk's last input was a key (fix 16).
+func _check_unlit(table: Node) -> void:
+	if keyed:
+		return
+	var actions: Object = table.get("actions")
+	for named: String in ["play", "pass_turn", "sit_out", "hint", "sort", "rules"]:
+		var thing: Control = actions.get(named)
+		if thing.is_visible_in_tree() and bool(thing.call("glow").call("lit")):
+			_fail("LIT AT TURN START %s round %d turn %d" % [named, _rounds_seen, _turns_in_round])
 
 
 ## True when the walk has stood on one page, not the table, for more steps than any page

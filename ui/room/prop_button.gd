@@ -7,7 +7,8 @@ extends Button
 ## lid lifts; a bell shows it while it is pressed, and a thing that is set down (a stamp, a
 ## mug) comes back to rest on the press. While the hand is on it or it has the focus, a
 ## soft gold glow stands behind the thing and its label, in their own shapes (RoomGlow); a
-## press with the pointer leaves no focus behind it (PointerFocus).
+## press with the pointer leaves no focus behind it (PointerFocus), and a pointer left resting
+## on it as it comes back on lights nothing until it moves (RestingHand).
 ## Off, the label is a spent one, but on the desk only its words fade to a refused ink.
 ## Used, a thing on the desk plays its own motion (mover, ThingMotion) beside the command,
 ## which never waits on it. Under reduced motion the state changes at once.
@@ -115,6 +116,7 @@ func _init(
 	button_down.connect(_on_held.bind(true))
 	button_up.connect(_on_held.bind(false))
 	gui_input.connect(PointerFocus.drop.bind(self))
+	RestingHand.new(self)
 
 
 # The engine redraws the button when it goes off or on, but not what is drawn behind it.
