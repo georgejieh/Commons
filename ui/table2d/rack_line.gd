@@ -21,11 +21,7 @@ static func plate_size(font: Font) -> Vector2:
 	for key: String in ["pause.open", "tutorial.skip"]:
 		var words: String = TranslationServer.translate(key)
 		widest = maxf(widest, font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
-	var eyebrow: float = CommonsTheme.MEDIUM.get_height(
-		TextSize.px(CommonsTheme.STYLE.eyebrow_size)
-	)
-	var tall: float = eyebrow + TableDesk.DESK.meter_bar.y + inset.y + inset.w
-	return Vector2(ceilf(widest + inset.x + inset.z), ceilf(tall))
+	return Vector2(ceilf(widest + inset.x + inset.z), ceilf(RackGauge.meter_tall()))
 
 
 ## Where Menu's plate stands at the table, on screen: on the rack's line, its right edge

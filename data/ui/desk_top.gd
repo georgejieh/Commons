@@ -185,8 +185,11 @@ extends Resource
 ## its sprite in the sprite's own pixels: left, top, right, bottom (RackGauge).
 @export var plate_face: Vector4 = Vector4(10.0, 10.0, 10.0, 11.0)
 ## The pad a gauge's bar keeps from its plate's face on the left, the right and the foot,
-## and its name's ink from the top, in pixels. The bar takes what the plate's room leaves.
-@export var plate_pad: float = 5.0
+## and its name from the top and the left, in pixels: 3 px clear of the rim's rivets. The
+## bar takes what the plate's room leaves.
+@export var plate_pad: float = 12.0
+## The least a gauge's bar stands, in pixels; a plate too short for it grows (RackGauge).
+@export var bar_least: float = 10.0
 ## The width of the seal stamped on the Quota bar once it is met.
 @export var seal_width: float = 92.0
 ## How tall the grain sack and the suggestion box stand beside their gauges.

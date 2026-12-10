@@ -340,11 +340,10 @@ static func _holder(bar: Control) -> Control:
 func _gauge(meter: String, bar: Control) -> PanelContainer:
 	var key: String = "keyword.quota.name" if meter == QUOTA else "meter." + meter
 	var holder: PanelContainer = RackGauge.plate(tr(key), bar)
-	var room: Vector2 = RackGauge.room_of(holder)
 	if bar == quota:
-		quota.setup(_desk.quota_bar + room, _desk.seal_width, QUOTA_SIZE)
+		quota.setup(RackGauge.bar_size(holder, _desk.quota_bar), _desk.seal_width, QUOTA_SIZE)
 	else:
-		bar.custom_minimum_size = _desk.meter_bar + room
+		bar.custom_minimum_size = RackGauge.bar_size(holder, _desk.meter_bar)
 	return holder
 
 
