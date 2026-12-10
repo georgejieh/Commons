@@ -4,7 +4,8 @@ extends Control
 ## 0046): one back for each card, at most fan_most, as many as the room beside the count
 ## holds, fan_step apart so each shows its own dark edge. The front back is a picture of
 ## its own, which carries the dread's eye (BackEyes); the rest are drawn behind it, turned
-## a little further each. It never takes a click.
+## a little further each. Each back's corners are cut round as a card's are, scaled to its
+## size (CardStock.CORNERS), and so is the dark edge under it. It never takes a click.
 
 ## The front back, which carries the dread's eye.
 var front: TextureRect = TextureRect.new()
@@ -18,6 +19,9 @@ func _init(back_size: Vector2) -> void:
 	front.size = back_size
 	front.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	front.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	# The fan draws the front back itself, cut round; the picture holds its place and the
+	# eye drawn over it.
+	front.self_modulate = Color.TRANSPARENT
 	add_child(front)
 	custom_minimum_size = back_size
 
@@ -58,8 +62,22 @@ func _draw() -> void:
 		var foot: Vector2 = Vector2(index * _desk.fan_step + back.x / 2.0, back.y)
 		draw_set_transform(foot, turn)
 		var face: Rect2 = Rect2(Vector2(-back.x / 2.0, -back.y), back)
-		draw_rect(face.grow(_desk.fan_edge), _desk.fan_edge_ink)
-		draw_texture_rect(front.texture, face, false)
+		_draw_back(face)
 	draw_set_transform(Vector2.ZERO)
-	# The front back's edge, under its picture.
-	draw_rect(Rect2(front.position, back).grow(_desk.fan_edge), _desk.fan_edge_ink)
+	_draw_back(Rect2(front.position, back))
+
+
+## One back at face, its corners cut round as a card's are at its size, over its dark edge.
+func _draw_back(face: Rect2) -> void:
+	var share: float = face.size.x / CardStock.CARD.x
+	var radii: Array[float] = []
+	var edged: Array[float] = []
+	for radius: float in CardStock.CORNERS:
+		radii.append(radius * share)
+		edged.append(radius * share + _desk.fan_edge)
+	draw_colored_polygon(PaperCut.rounded(face.grow(_desk.fan_edge), edged), _desk.fan_edge_ink)
+	var outline: PackedVector2Array = PaperCut.rounded(face, radii)
+	var uvs: PackedVector2Array = []
+	for point: Vector2 in outline:
+		uvs.append((point - face.position) / face.size)
+	draw_colored_polygon(outline, Color.WHITE, uvs, front.texture)

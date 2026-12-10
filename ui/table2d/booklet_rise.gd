@@ -2,8 +2,9 @@ class_name BookletRise
 extends RefCounted
 ## How the Rules booklet's spread grows out of the booklet among the controls and runs back
 ## into it (ADR 0046 and its amendment of 2026-12-05). The spread is drawn small at the
-## booklet and grows to where it lies; started on screen, it stays on screen, since its
-## corners move in a line. at() holds any point of the way, for the tests and the frames.
+## booklet and grows to where it lies; started on screen, it stays on screen with its index
+## tabs out past its right edge, since its corners move in a line. at() holds any point of
+## the way, for the tests and the frames.
 
 ## Where the sheet keeps the tween that moves the spread.
 const META: StringName = &"cheat_sheet_rise"
@@ -18,6 +19,8 @@ var _desk: DeskTop = TableDesk.DESK
 ## Where the spread lies open, and where it starts from, in the sheet's pixels.
 var _home: Vector2 = Vector2.ZERO
 var _from: Vector2 = Vector2.ZERO
+## How far the index tabs reach past the spread's right edge, in its pixels.
+var _reach: float = 0.0
 
 
 func _init(sheet: Control, book: Control) -> void:
@@ -25,17 +28,19 @@ func _init(sheet: Control, book: Control) -> void:
 	_book = book
 
 
-## Where the spread lies open.
-func set_home(home: Vector2) -> void:
+## Where the spread lies open, and how far its tabs reach past its right edge.
+func set_home(home: Vector2, reach: float = 0.0) -> void:
 	_home = home
 	_from = home
+	_reach = reach
 
 
 ## Starts the spread from the booklet, from, a point in the sheet's pixels.
 func start_at(from: Vector2) -> void:
 	var small: float = _desk.rise_from
 	var pivot: Vector2 = _book.pivot_offset
-	var on_screen: Vector2 = from.clamp(pivot * small, _sheet.size - (_book.size - pivot) * small)
+	var right: Vector2 = _book.size + Vector2(_reach, 0.0) - pivot
+	var on_screen: Vector2 = from.clamp(pivot * small, _sheet.size - right * small)
 	_from = on_screen - pivot
 
 

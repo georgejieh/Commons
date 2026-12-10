@@ -1,7 +1,7 @@
 class_name CheatSheet
 extends Control
 ## The Rules booklet (ADR 0046), open on the darkened desk as a two-page spread in a red
-## cloth cover (BookletPaper), its index tabs joined to the cover's top edge. Its tabs are
+## cloth cover (BookletPaper), its index tabs down the right page's fore-edge. Its tabs are
 ## its three parts, each a spread using both pages: the hand types with a small example of
 ## each and its Rate at the run's level for it, naming the level once a Directive has
 ## raised it, facing the rank order and the ranks, chains, Bomb and Rocket; how a round
@@ -66,19 +66,16 @@ func _ready() -> void:
 	_book.mouse_filter = Control.MOUSE_FILTER_STOP
 	_book.draw.connect(_draw_book)
 	add_child(_book)
-	var tabs: HBoxContainer = HBoxContainer.new()
-	tabs.position = Vector2(_desk.page_margin.x, 0.0)
-	tabs.add_theme_constant_override("separation", 4)
+	# The tabs stand down the right page's fore-edge (IndexTab), laid with the spread.
 	for index: int in PARTS.size():
 		var tab: Button = _small_button(tr(PARTS[index]))
 		tab.toggle_mode = true
 		tab.pressed.connect(_turn_to_part.bind(index))
 		IndexTab.dress(tab)
-		tabs.add_child(tab)
+		for changed: Signal in [tab.mouse_entered, tab.mouse_exited]:
+			changed.connect(_book.queue_redraw)
+		_book.add_child(tab)
 		_tabs.append(tab)
-	_book.add_child(tabs)
-	# The tabs stand on the cover's top edge, joined to it.
-	tabs.resized.connect(func() -> void: tabs.position.y = -_desk.cover - tabs.size.y)
 	for corner: PageCorner in _turns:
 		corner.pressed.connect(_turn.bind(corner.step))
 		_book.add_child(corner)
@@ -113,14 +110,20 @@ func _small_button(words: String) -> Button:
 	return made
 
 
-## The spread centred on the screen, its tabs over it, its corners and the page count at
-## its pages' feet, and Close on the wood under it.
+## The spread centred on the screen, its tabs down its right edge, its corners and the
+## page count at its pages' feet, and Close on the wood under it.
 func _place() -> void:
 	var spread: Rect2 = _desk.spread
 	spread.position.y += (size.y - STAGE_TALL) / 2.0
+	# The tabs' ends keep the margin the book keeps over its cover; where the room right of
+	# the book is short of it, the book moves left, staying whole.
+	var reach: float = IndexTab.lay(_tabs, spread.size.x)
+	var margin: float = _desk.spread.position.y - _desk.cover
+	var over: float = spread.end.x + reach - (size.x - margin)
+	spread.position.x -= clampf(over, 0.0, maxf(spread.position.x - _desk.cover, 0.0))
 	_home = spread.position
 	_book.position = spread.position
-	rise.set_home(_home)
+	rise.set_home(_home, reach)
 	_book.size = spread.size
 	_book.pivot_offset = spread.size / 2.0
 	var foot: float = spread.size.y - _desk.page_margin.w / 2.0
@@ -254,13 +257,22 @@ func turn_to(spread: int) -> void:
 	for part: int in _tabs.size():
 		var last: int = _starts[part + 1] - 1 if part + 1 < _starts.size() else _spreads.size() - 1
 		_tabs[part].set_pressed_no_signal(spread >= _starts[part] and spread <= last)
+	_book.queue_redraw()
 	_turns[0].disabled = spread == 0
 	_turns[1].disabled = spread == _spreads.size() - 1
 	_count.text = tr("rules.page").format({"page": spread + 1, "pages": _spreads.size()})
 
 
 func _draw_book() -> void:
-	BookletPaper.draw(_book, _book.size)
+	BookletPaper.draw(_book, _book.size, _tabs, _open_part())
+
+
+## The part whose tab lies open, for the spread shown.
+func _open_part() -> int:
+	for part: int in _tabs.size():
+		if _tabs[part].button_pressed:
+			return part
+	return -1
 
 
 ## Every rule in force now: the Cadres', the boss's for the Set (ADR 0043) and the player's
@@ -353,6 +365,11 @@ func _rate_text(type: int) -> String:
 ## The Rate shown for a hand type, a Pattern.Type value, for tests.
 func rate_text(type: int) -> String:
 	return _rates[type].text
+
+
+## The index tabs, in the parts' order, for tests.
+func tabs() -> Array[Button]:
+	return _tabs
 
 
 ## The Close button, which the arrival points at (ADR 0026).

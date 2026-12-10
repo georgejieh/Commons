@@ -13,6 +13,9 @@ const SHEET_CORNERS: Array[float] = [10.0, 9.0, 11.0, 9.5]
 ## to, in pixels, clockwise from the top left.
 const SLIP_CORNERS: Array[int] = [4, 3, 5, 4]
 
+## How many straight steps a corner drawn in code is worn round in.
+const CORNER_STEPS: int = 4
+
 static var _sheets: Dictionary[Texture2D, ImageTexture] = {}
 
 
@@ -74,3 +77,37 @@ static func _cut(image: Image, corner: int, radius: float) -> void:
 			var color: Color = image.get_pixel(x, y)
 			color.a *= keep
 			image.set_pixel(x, y, color)
+
+
+## The outline through points with each corner worn round to its radius in radii, taken in
+## turn and from the start again when there are fewer, or less where its sides are short; a
+## radius of 0 keeps a corner square, as a page's at the spine.
+static func round_corners(points: PackedVector2Array, radii: Array[float]) -> PackedVector2Array:
+	var made: PackedVector2Array = []
+	var count: int = points.size()
+	for index: int in count:
+		var at: Vector2 = points[index]
+		var before: Vector2 = points[posmod(index - 1, count)]
+		var after: Vector2 = points[(index + 1) % count]
+		var room: float = minf(at.distance_to(before), at.distance_to(after)) / 2.0
+		var radius: float = minf(radii[index % radii.size()], room)
+		if radius <= 0.0:
+			made.append(at)
+			continue
+		var from: Vector2 = at + (before - at).normalized() * radius
+		var to: Vector2 = at + (after - at).normalized() * radius
+		for step: int in CORNER_STEPS + 1:
+			var share: float = float(step) / CORNER_STEPS
+			made.append(from.lerp(at, share).lerp(at.lerp(to, share), share))
+	return made
+
+
+## A rect's outline with its corners worn round to radii, clockwise from the top left.
+static func rounded(rect: Rect2, radii: Array[float]) -> PackedVector2Array:
+	var corners: PackedVector2Array = [
+		rect.position,
+		Vector2(rect.end.x, rect.position.y),
+		rect.end,
+		Vector2(rect.position.x, rect.end.y)
+	]
+	return round_corners(corners, radii)
