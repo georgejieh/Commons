@@ -17,10 +17,11 @@ func handed_back(deal: DealResult) -> void:
 	_deal = deal
 
 
-## Doubles the Grain of a kitty card the landlord holder plays.
+## Doubles the Grain of a kitty card the landlord holder plays: its own Grain is added
+## again, so another hook's flat Grain on the card is not doubled, whichever runs first.
 func card_scored(context: CardContext) -> void:
 	if context.is_landlord and _in_kitty(context.card.id()):
-		context.grain *= 2.0
+		context.grain += context.own_grain
 
 
 func _in_kitty(card_id: int) -> bool:
