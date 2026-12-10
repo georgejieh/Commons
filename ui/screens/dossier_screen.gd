@@ -2,8 +2,8 @@ class_name DossierScreen
 extends Control
 ## What you have seen each villager at the table do this run: bids and calls,
 ## bombs, passes, plays over a teammate, first-out finishes and rounds as landlord, and,
-## once seen, claims a trait shift made larger (ADR 0043). It reads the run's observations
-## and never names a personality.
+## once seen, claims a trait shift made larger (ADR 0043), and the marks its card carries
+## now (ADR 0048). It reads the run's observations and never names a personality.
 
 ## Each line's string key and the observation it reports.
 const LINES: Dictionary[String, Observations.Kind] = {
@@ -71,6 +71,9 @@ func _villager(app: App, state: RunView, seat: int) -> Control:
 	var shifted: String = app.controller.seats.shift_line(seat)
 	if not shifted.is_empty():
 		lines.append(shifted)
+	# What the household's card carries, in the words its marks say (ADR 0048).
+	for key: String in app.controller.seats.mark_keys(seat):
+		lines.append(tr(key))
 	_entries[seat] = lines
 	for text: String in lines:
 		sheet.add_child(ScreenKit.label(text, LINE_SIZE))

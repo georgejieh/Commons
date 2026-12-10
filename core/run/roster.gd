@@ -18,14 +18,17 @@ static func start(state: RunState, book: VillageBook, unlocked: Array[String]) -
 			state.roster.append(RosterEntry.new(family.id))
 
 
-## Readies the roster for a Set and seats its opponents.
-static func prepare_set(state: RunState, book: VillageBook, stream: RandomStream) -> void:
+## Readies the roster for a Set and seats its opponents. Returns the families back from
+## reeducation for it, in roster order.
+static func prepare_set(state: RunState, book: VillageBook, stream: RandomStream) -> Array[String]:
+	var returned: Array[String] = []
 	for found: RosterEntry in state.roster:
 		if found.status == RosterEntry.Status.REEDUCATION:
 			found.return_timer -= 1
 			if found.return_timer <= 0:
 				found.status = RosterEntry.Status.ACTIVE
 				found.return_timer = 0
+				returned.append(found.family_id)
 	var open: Array[RosterEntry] = available(state)
 	while open.size() < book.opponents:
 		open.append(_spawn_youth(state, book, stream))
@@ -36,6 +39,7 @@ static func prepare_set(state: RunState, book: VillageBook, stream: RandomStream
 		pick.sets_seated += 1
 		table.append(pick.family_id)
 	state.table = table
+	return returned
 
 
 ## The roster entries that are active, so can be seated.

@@ -58,6 +58,8 @@ var back: TextureRect = fan.front
 var count_row: HBoxContainer = HBoxContainer.new()
 ## The portrait and the lines beside it.
 var row: HBoxContainer = HBoxContainer.new()
+## The office's marks on the household's record, over its photograph (ADR 0048).
+var marks: HouseholdMarks = HouseholdMarks.new()
 var _scrap: PanelContainer = RoomKit.panel(RoomParts.SCRAP, RoomShadow.Kind.NONE, Vector4.ZERO)
 var _portrait: ClipPortrait = ClipPortrait.new(PICTURE_BOX)
 var _picture: TextureRect = _portrait.picture
@@ -98,6 +100,7 @@ func _init() -> void:
 	info.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_build_lines()
 	row.add_child(_portrait)
+	_portrait.add_child(marks)
 	_build_count()
 	for child: Control in [name_label, count_row, SeatPlacard.band(role)]:
 		info.add_child(child)

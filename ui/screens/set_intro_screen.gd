@@ -70,11 +70,26 @@ func _add_notes(column: VBoxContainer, controller: RunController, shown: bool) -
 			[controller.seats.seated_full_name(1), controller.seats.seated_full_name(2)]
 		)
 		column.add_child(ScreenKit.label(tr("intro.seated").format({"names": names}), LINE_SIZE))
+		for line: String in returned_lines(controller):
+			column.add_child(ScreenKit.label(line, LINE_SIZE))
 	if not controller.items.boss().is_empty():
 		column.add_child(_boss_line(controller))
 	var reforms: Label = _reforms_line(controller)
 	if reforms != null:
 		column.add_child(reforms)
+
+
+## One line for each household back from reeducation for this Set (ADR 0048).
+static func returned_lines(controller: RunController) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	for event: RunEvent in controller.set_events():
+		var changed: bool = event.type == RunEvent.Type.ROSTER_CHANGED
+		if changed and event.value == RosterEntry.Status.ACTIVE:
+			var surname: String = TranslationServer.translate(
+				controller.seats.family_name_key(event.text)
+			)
+			lines.append(TranslationServer.translate("intro.returned").format({"name": surname}))
+	return lines
 
 
 ## The debuff ladder, one card a round, two by two; returns the cards.

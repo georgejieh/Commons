@@ -118,7 +118,7 @@ func _wire_play(app: App) -> void:
 	Settings.changed.connect(_on_setting)
 	pile.setup(pool, _pool_parent, motion)
 	hand_view.motion = motion
-	seat_row.build(self, app)
+	seat_row.build(self, app, player)
 	_cards = TableCards.new(_controller, _hand, hand_view, seats)
 	add_child(turn)
 	# Under the seats: the glow stands out round a sheet and never over its border.

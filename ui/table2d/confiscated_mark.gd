@@ -4,8 +4,8 @@ extends Control
 ## darkened, struck through in thin red strokes and stamped CONFISCATED across its middle
 ## in seal ink, at a tilt, so it reads at a glance at the board's small card size while
 ## its art and any name on it stay legible. The ink is worn from corruption stage 0 and
-## fades further with BowlGrime.wear(). Drawn, not a label, so the board's only words
-## stay in its tooltips and on its badges.
+## fades further with BowlGrime.wear(); the band is the office's own stamp (OfficeStamp).
+## Drawn, not a label, so the board's only words stay in its tooltips and on its badges.
 
 ## How dark the card is shaded, from 0 to 1.
 const SHADE: float = 0.38
@@ -22,10 +22,10 @@ const FIT: float = 0.8
 const STAMP_TILT: float = -0.36
 ## Room kept between the stamp's word and its band's edges, in pixels.
 const BAND_PAD: Vector2 = Vector2(7.0, 4.0)
-## The width of the rule drawn inside the stamp's band, in pixels.
-const RULE: float = 2.0
 ## How far in from the card's corners the red strikes start, in pixels.
 const INSET: float = 8.0
+## Seeds where the stamp's ink did not take, so it prints the same each time.
+const SEED: int = 2309
 
 
 func _ready() -> void:
@@ -61,12 +61,4 @@ func _draw() -> void:
 	):
 		type_size -= 1
 		wide = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, type_size)
-	draw_set_transform(size / 2.0, STAMP_TILT)
-	var band: Rect2 = Rect2(-wide / 2.0, wide).grow_individual(
-		BAND_PAD.x, BAND_PAD.y, BAND_PAD.x, BAND_PAD.y
-	)
-	draw_rect(band, ink)
-	draw_rect(band.grow(-RULE * 1.5), Color(ScreenKit.PAPER, 0.85), false, RULE)
-	var baseline: Vector2 = Vector2(-wide.x / 2.0, font.get_ascent(type_size) - wide.y / 2.0)
-	draw_string(font, baseline, word, HORIZONTAL_ALIGNMENT_LEFT, -1, type_size, ScreenKit.PAPER)
-	draw_set_transform(Vector2.ZERO, 0.0)
+	OfficeStamp.band(self, size / 2.0, STAMP_TILT, word, type_size, ink, BAND_PAD, SEED)

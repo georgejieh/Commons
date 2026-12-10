@@ -235,8 +235,15 @@ func start_set() -> Reason:
 	state.quota_corruption.clear()
 	RunBooks.start_quota(state)
 	record.mark(state)
-	RunSeating.seat_roster(state, _configs)
+	var returned: Array[String] = RunSeating.seat_roster(state, _configs)
 	set_log.start_set(state, state.set_number())
+	# A family back from reeducation is named as the Set begins (ADR 0048).
+	for family_id: String in returned:
+		set_log.add(
+			RunEvent.new(
+				RunEvent.Type.ROSTER_CHANGED, Seats.NONE, RosterEntry.Status.ACTIVE, 0.0, family_id
+			)
+		)
 	_move(RunFlow.State.SET_INTRO)
 	state.round_index = 0
 	state.set_progress = 0.0

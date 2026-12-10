@@ -67,6 +67,8 @@ const RUN_NAMES: Dictionary[RunEvent.Type, String] = {
 	RunEvent.Type.STAKES_PAID: "",
 	# A forfeited pool lands with the audit's seals, which sound.
 	RunEvent.Type.COMMONS_FORFEITED: "",
+	# A household's hunger is stamped on its card as the split lands, which sounds.
+	RunEvent.Type.VILLAGER_HUNGER: "",
 }
 ## The sound name for each RoundEvent type, used when a ROUND event wraps one.
 const ROUND_NAMES: Dictionary[RoundEvent.Type, String] = {

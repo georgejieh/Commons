@@ -94,6 +94,50 @@ func shift_line(seat: int) -> String:
 	return tr(shift.seen_key).format({"count": count, "at": at})
 
 
+## How hungry the family in a villager's seat is (ADR 0048); none in a run without a
+## roster, whose villagers are never moved.
+func seat_hunger(seat: int) -> VillagerStates.Hunger:
+	var family_id: String = _seated_id(seat)
+	if family_id.is_empty():
+		return VillagerStates.Hunger.NONE
+	return VillagerStates.hunger(_loop.state, family_id, RunDefaults.METERS)
+
+
+## How closely the brigade watches the family in a villager's seat; none without a roster.
+func seat_watch(seat: int) -> VillagerStates.Watch:
+	var family_id: String = _seated_id(seat)
+	if family_id.is_empty():
+		return VillagerStates.Watch.NONE
+	return VillagerStates.watch(_loop.state, family_id, RunDefaults.METERS)
+
+
+## The hunger band a household's hunger of value is in, as an event reports it.
+func hunger_at(value: int) -> VillagerStates.Hunger:
+	return VillagerStates.hunger_at(value, RunDefaults.METERS)
+
+
+## The watch band a household's own Denunciation of value is in, as an event reports it.
+func watch_at(value: int) -> VillagerStates.Watch:
+	return VillagerStates.watch_at(value, RunDefaults.METERS)
+
+
+## The string keys of what a villager's seat card carries, hunger first: what the dossier
+## says of the household in words.
+func mark_keys(seat: int) -> Array[String]:
+	var keys: Array[String] = []
+	match seat_hunger(seat):
+		VillagerStates.Hunger.HUNGRY:
+			keys.append("seat.mark.hungry")
+		VillagerStates.Hunger.STARVING:
+			keys.append("seat.mark.starving")
+	match seat_watch(seat):
+		VillagerStates.Watch.WATCHED:
+			keys.append("seat.mark.watched")
+		VillagerStates.Watch.MARKED:
+			keys.append("seat.mark.marked")
+	return keys
+
+
 ## The run's history, family by family, as the village's history page lists it, with
 ## name_of giving a family's name (HistoryView.run_lines).
 func history_lines(name_of: Callable) -> PackedStringArray:
@@ -112,3 +156,11 @@ func _seated(seat: int) -> RosterEntry:
 		return null
 	var entry: RosterEntry = Roster.entry(state, state.table[seat])
 	return null if entry == null else RosterEntry.from_dict(entry.to_dict())
+
+
+## The family ID in a villager's seat in a run with a roster, or "".
+func _seated_id(seat: int) -> String:
+	var state: RunState = _loop.state
+	if state.roster.is_empty() or seat <= 0 or seat >= state.table.size():
+		return ""
+	return state.table[seat]

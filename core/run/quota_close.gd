@@ -116,15 +116,15 @@ func _overfulfil(sets: SetConfig, steps: int) -> void:
 	_state.over_steps = steps
 
 
-## A family whose own Denunciation reached mid is sent to reeducation, and its count
-## starts again.
+## A family marked by its own Denunciation (ADR 0048) is sent to reeducation, and its
+## count starts again.
 func _reeducate_villagers() -> void:
 	# In name order: a save sorts its keys, so insertion order would not survive one.
 	var families: Array[String] = []
 	families.assign(_state.villager_denunciation.keys())
 	families.sort()
 	for family_id: String in families:
-		if _state.villager_denunciation[family_id] < _meters.denunciation.mid:
+		if VillagerStates.watch(_state, family_id, _meters) != VillagerStates.Watch.MARKED:
 			continue
 		var entry: RosterEntry = Roster.entry(_state, family_id)
 		if entry == null or entry.status != RosterEntry.Status.ACTIVE:

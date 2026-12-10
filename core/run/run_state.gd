@@ -60,6 +60,9 @@ var seatless_sets: int = 0
 var wild_ranks: Array[int] = []
 ## Each villager family's own Denunciation, from lies caught at audit.
 var villager_denunciation: Dictionary[String, int] = {}
+## Each villager family's hunger, 0 to the meter's most, moved at the Commons split (ADR
+## 0048); a family not listed has none.
+var villager_hunger: Dictionary[String, int] = {}
 ## Commons shares paid to the player this run.
 var commons_received: int = 0
 ## Commons shares paid to every peasant this run, the player's included.
@@ -201,6 +204,8 @@ static func from_dict(data: Dictionary) -> RunState:
 		state.styles.append(PlayerStyle.from_dict(style_data))
 	for family_id: String in data["villager_denunciation"]:
 		state.villager_denunciation[family_id] = int(data["villager_denunciation"][family_id])
+	for family_id: String in data["villager_hunger"]:
+		state.villager_hunger[family_id] = int(data["villager_hunger"][family_id])
 	state.table.assign(data["table"])
 	for entry_data: Dictionary in data["roster"]:
 		state.roster.append(RosterEntry.from_dict(entry_data))
@@ -274,6 +279,7 @@ func to_dict() -> Dictionary:
 		"boss_family": boss_family,
 		"styles": styles.map(func(style: PlayerStyle) -> Dictionary: return style.to_dict()),
 		"villager_denunciation": villager_denunciation.duplicate(),
+		"villager_hunger": villager_hunger.duplicate(),
 		"roster": roster_data,
 		"table": table.duplicate(),
 		"inventory": inventory.to_dict(),

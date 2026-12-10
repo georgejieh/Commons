@@ -288,6 +288,24 @@ extends Resource
 @export var fan_turn: float = 9.0
 ## The width of the clip holding the portrait to the card.
 @export var card_clip: float = 34.0
+## Where the middle of a household's hunger stamp sits on its record card (ADR 0048),
+## in the portrait's pixels: over the photograph's top left corner and the card's margin.
+@export var mark_bowl_at: Vector2 = Vector2(6.0, 10.0)
+## The hunger stamp's radius, in pixels.
+@export var mark_bowl_radius: float = 21.0
+## The slip clipped across the photograph's foot while a household is under review, in
+## the portrait's pixels.
+@export var mark_slip: Rect2 = Rect2(-18.0, 108.0, 140.0, 28.0)
+## Where the reeducation stamp's box starts, across the card's bottom left corner, in the
+## portrait's pixels: its left edge, and its foot.
+@export var mark_band_corner: Vector2 = Vector2(-16.0, 140.0)
+## The reeducation stamp's tilt, in radians.
+@export var mark_band_tilt: float = -0.2
+## The type of the words on the slip and the stamp, which are art and keep their size:
+## TextSize's least.
+@export var mark_type: int = 14
+## The wash over a starving household's photograph: less colour, a little darker.
+@export var mark_drain: Color = Color(0.33, 0.27, 0.21, 0.45)
 ## The inner edges of a registration card's red rule, from its left, top, right and foot.
 @export var card_rule: Vector4 = Vector4(18.0, 24.0, 23.0, 26.0)
 ## The role row's band at Standard. Both cards keep it, with or without a role or the

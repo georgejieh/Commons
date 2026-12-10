@@ -30,7 +30,8 @@ enum Type {
 	RESENTMENT,
 	## A declared need was checked: value 1 when it was a lie, 0 when honest.
 	AUDITED,
-	## A villager's own Denunciation changed; value is the change.
+	## A villager's own Denunciation changed; value is the change, amount the count it
+	## reached (ADR 0048), text the family.
 	VILLAGER_DENOUNCED,
 	## A family's roster status changed: value is the status, text the family.
 	ROSTER_CHANGED,
@@ -119,6 +120,9 @@ enum Type {
 	## Every claim on the Commons was caught, so the split paid nobody and the brigade
 	## took the pool (ADR 0047): value is the pool lost.
 	COMMONS_FORFEITED,
+	## A villager family's hunger moved at a Commons split (ADR 0048): seat is where it
+	## sits, value the change, amount the hunger it reached, text the family.
+	VILLAGER_HUNGER,
 }
 
 ## Which Type this is, which decides what the other fields hold.

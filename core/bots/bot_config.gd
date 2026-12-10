@@ -75,6 +75,13 @@ func take_traits(personality: Personality) -> void:
 	grudge = TABLE.grudge[personality.grudge]
 
 
+## Claims at honesty's level from now on, its lie's share with it; the rest is left as it
+## is. A villager's hunger and Denunciation use it (ADR 0048).
+func take_honesty(level: Personality.Level) -> void:
+	honesty = TABLE.honesty[level]
+	lie_share = TABLE.lie_share[level]
+
+
 ## A copy that shares nothing the run changes, for a search that reads it on another
 ## thread. The weights and script are shared: nothing changes them in play.
 func copy() -> BotConfig:
