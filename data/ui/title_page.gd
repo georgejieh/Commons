@@ -212,6 +212,6 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 ## The cloth's silhouette read from the painting (ClothSilhouette): the least lightness
 ## of the cloth's own paint, under which a pixel is the ink drawn round it, a hand's shade or
 ## the banner behind; and how far, in the painting's pixels, the silhouette is grown over
-## that ink. Its glow is that shape grown by one even margin.
+## that ink, and only that ink. Its glow is that shape grown by one even margin.
 @export var cloth_lightness: float = 0.6
 @export var cloth_ink_width: int = 3
