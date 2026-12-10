@@ -45,22 +45,21 @@ var stamp: SlipTip = SlipTip.new()
 
 var _hunger: VillagerStates.Hunger = VillagerStates.Hunger.NONE
 var _watch: VillagerStates.Watch = VillagerStates.Watch.NONE
-var _drain: Control = Control.new()
 ## Each mark's lift while it fades, by the mark, so one that holds again keeps its ink.
 var _lifts: Dictionary[Control, Tween] = {}
 var _desk: DeskTop = TableDesk.DESK
+## The hunger stamp's type: it carries meaning, so it grows with the text size as the card's
+## role words do (TextSize), where the watch marks are art that keeps its size.
+var _ration_type: int = 0
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_drain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_drain.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_drain.draw.connect(_draw_drain)
-	add_child(_drain)
+	_ration_type = TextSize.px(_desk.mark_type)
 	var widest: Vector2 = Vector2.ZERO
 	for key: String in ["seat.mark.word.hungry", "seat.mark.word.starving"]:
-		widest = widest.max(OfficeStamp.band_size(tr(key).to_upper(), _desk.mark_type, RATION_PAD))
+		widest = widest.max(OfficeStamp.band_size(tr(key).to_upper(), _ration_type, RATION_PAD))
 	var rationed: Vector2 = _turned(widest, _desk.mark_ration_tilt)
 	_shape(ration, Rect2(Vector2.ZERO, rationed + Vector2.ONE * RATION_SLACK * 2.0))
 	ration.draw.connect(_draw_ration)
@@ -118,7 +117,7 @@ func show_marks(hunger: VillagerStates.Hunger, watch: VillagerStates.Watch, anim
 	_watch = watch
 	var starving: bool = hunger == VillagerStates.Hunger.STARVING
 	ration.tooltip_text = tr("seat.mark.starving" if starving else "seat.mark.hungry")
-	_drain.queue_redraw()
+	_drain_photograph(starving)
 	ration.queue_redraw()
 	_hold(ration, hunger != VillagerStates.Hunger.NONE, hunger != was_hunger, animate)
 	_hold(slip, watch == VillagerStates.Watch.WATCHED, watch != was_watch, animate)
@@ -159,6 +158,19 @@ func shown_watch() -> VillagerStates.Watch:
 	return _watch
 
 
+## The hunger stamp's type size at the text size the card was made at, for tests.
+func ration_type() -> int:
+	return _ration_type
+
+
+## The box the hunger stamp's ink can cover on screen, its tilt and its edge's nicks in
+## it: the stamp's box less the slack kept round it, for tests.
+func ration_ink() -> Rect2:
+	return ration.get_global_rect().grow(
+		-RATION_SLACK * ration.get_global_transform().get_scale().x
+	)
+
+
 ## Each mark showing now, by its tooltip, with its box on screen, for tests.
 func shown() -> Dictionary[String, Rect2]:
 	var boxes: Dictionary[String, Rect2] = {}
@@ -193,12 +205,14 @@ func _hold(mark: Control, holds: bool, changed: bool, animate: bool) -> void:
 	lift.tween_callback(func() -> void: mark.visible = mark.modulate.a > 0.5)
 
 
-## The photograph drained while the household is starving.
-func _draw_drain() -> void:
-	if _hunger != VillagerStates.Hunger.STARVING:
+## The photograph drained to a tenth of its colour or less while the household is starving
+## (DeskTop.mark_drain), and shown as it is otherwise.
+func _drain_photograph(starving: bool) -> void:
+	var portrait: ClipPortrait = get_parent() as ClipPortrait
+	if portrait == null:
 		return
-	var keyline: Vector2 = Vector2.ONE * ClipPortrait.KEYLINE
-	_drain.draw_rect(Rect2(keyline, size - keyline * 2.0), _desk.mark_drain)
+	var drained: Vector2 = _desk.mark_drain if starving else Vector2.ONE
+	portrait.drain(drained.x, drained.y)
 
 
 ## The office's word on the card's paper: open while hungry, a solid band while starving.
@@ -209,7 +223,7 @@ func _draw_ration() -> void:
 	var middle: Vector2 = ration.size / 2.0
 	var tilt: float = _desk.mark_ration_tilt
 	var word: String = tr(key).to_upper()
-	var type_size: int = _desk.mark_type
+	var type_size: int = _ration_type
 	var stamped: Callable = OfficeStamp.band if starving else OfficeStamp.open
 	stamped.call(ration, middle, tilt, word, type_size, ink, RATION_PAD, RATION_SEED)
 
