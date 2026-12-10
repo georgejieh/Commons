@@ -814,7 +814,6 @@ envelope.card.model.name,Model Plot Card
 envelope.card.model.text,"A {card} for your private plot, marked Model. A Model card scores {model_times} times its Grain."
 envelope.card.model.caption,Model. Scores {model_times} times its Grain.
 card.name,{rank} of {suit}
-card.kitty,From the kitty.
 suit.spades,Spades
 suit.hearts,Hearts
 suit.clubs,Clubs
