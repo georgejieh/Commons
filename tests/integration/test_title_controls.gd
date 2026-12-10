@@ -127,7 +127,7 @@ func test_continue_resumes_the_saved_run() -> void:
 
 
 ## While the pointer or the focus is on it the cloth is lit as a board is: a glow stands
-## round it in its own shape, in the page's light, out at each hand that holds it. Within
+## round it in its own shape, its silhouette as painted, in the page's light. Within
 ## the glow it shows its lit picture, laid exactly over the cloth in the painting, and
 ## none of it when both have gone. Held down it keeps the glow and the picture, darkened
 ## under the cloth at rest, as a pressed board is. Nothing of the cloth is moved, stretched
@@ -153,20 +153,13 @@ func test_the_cloth_shows_its_lit_picture_under_the_hand() -> void:
 	assert_bool(glow.lit()).is_true()
 	assert_bool(glow.show_behind_parent).is_true()
 	assert_object(glow.material).is_same(title.boards()[0].glow().material)
-	var shows: PackedFloat32Array = cloth.free_of_hands()
-	assert_int(shows.size()).is_equal(PAGE.cloth.size())
-	var whole: int = 0
-	for index: int in shows.size():
-		var near: float = INF
-		for held: Vector2 in PAGE.cloth_held:
-			near = minf(near, PAGE.cloth[index].distance_to(held))
-		var said: String = "point %d, %.0f px from a hand" % [index, near]
-		if near <= PAGE.glow_hand.x:
-			assert_float(shows[index]).override_failure_message(said).is_equal(0.0)
-		elif near >= PAGE.glow_hand.y:
-			assert_float(shows[index]).override_failure_message(said).is_equal(1.0)
-			whole += 1
-	assert_float(float(whole)).is_greater(PAGE.cloth.size() * 0.25)
+	# The glow is drawn from the cloth's silhouette as painted, lying where the painting's
+	# box round the cloth does (fix 15b: it was the traced outline, put out at each hand).
+	var mask_at: Rect2 = poster.box_on_screen(Rect2(ClothSilhouette.box_of(PAGE.cloth)))
+	var at: Rect2 = cloth.silhouette_rect()
+	assert_float((cloth.position + at.position).distance_to(mask_at.position)).is_less(0.05)
+	assert_float(at.size.distance_to(mask_at.size)).is_less(0.05)
+	assert_float(cloth.glow_far()).is_equal(PAGE.cloth_glow)
 	var lit_outline: PackedVector2Array = cloth.outline_on_screen()
 	title.boards()[0].grab_focus()
 	await await_idle_frame()

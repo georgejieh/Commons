@@ -1,11 +1,11 @@
 class_name ClothButton
 extends Button
-## A control that is a cloth painted in the page's own picture (ADR 0045). At rest it is
-## the painting itself. While the pointer or the focus is on it, it is lit as every lit
-## thing in a room is: a soft glow stands round it in its own shape (RoomGlow), out at
-## each hand that holds it. Within the glow the same cloth has light in it: its lit
-## picture, painted for it at every stage the painting has with the painting's own folds
-## and stains kept, is laid over the cloth. Held down, that picture darkens under the
+## A control that is a cloth painted in the page's own picture (ADR 0045). At rest it is the
+## painting itself. While the pointer or the focus is on it, it is lit as every lit thing in a
+## room is: a soft glow stands round it in its own shape (RoomGlow), the cloth's silhouette as
+## painted (ClothSilhouette) grown by one even margin. Within the glow the same cloth has light
+## in it: its lit picture, painted for it at every stage the painting has with the painting's
+## own folds and stains kept, is laid over the cloth. Held down, that picture darkens under the
 ## cloth at rest and the glow stays, as a pressed board has it.
 ## Its words are part of the cloth and not laid over it: lettering brushed on the cloth by
 ## the painting's own hand, kept as ink alone and laid over the cloth in every state. Lit,
@@ -35,8 +35,10 @@ var _lit_ink: Vector2 = Vector2(1.0, 0.0)
 var _press: Color = Color.WHITE.darkened(CommonsTheme.PRESS_DARKEN)
 ## The cloth's outline, in pixels from this button's corner.
 var _outline: PackedVector2Array = []
-## How much of the glow shows at each point of the outline, from 0 at a hand to 1.
-var _free: PackedFloat32Array = []
+## The cloth's silhouette as painted, which its glow is drawn from, and where it lies in
+## this button's pixels.
+var _silhouette: ImageTexture = null
+var _silhouette_at: Rect2 = Rect2()
 ## How far the glow reaches, as a multiple of the room's.
 var _far: float = 1.0
 var _glow: RoomGlow = null
@@ -88,13 +90,14 @@ func _init(
 	button_up.connect(_behind.queue_redraw)
 
 
-## Hangs the button on a cloth of a painting: its outline, in the parent's pixels, and
-## how free of a holding hand each point of it is, from 0 at a fist to 1.
-func hang(outline: PackedVector2Array, free: PackedFloat32Array) -> void:
+## Hangs the button on a cloth of a painting: its outline, in the parent's pixels, and its
+## silhouette as painted (ClothSilhouette), painted, a mask lying at lies in the parent's pixels.
+func hang(outline: PackedVector2Array, painted: Image, lies: Rect2) -> void:
 	var box: Rect2 = Rect2(outline[0], Vector2.ZERO)
 	for point: Vector2 in outline:
 		box = box.expand(point)
-	_free = free
+	_silhouette = ImageTexture.create_from_image(painted)
+	_silhouette_at = Rect2(lies.position - box.position, lies.size)
 	_outline = outline.duplicate()
 	for index: int in _outline.size():
 		_outline[index] -= box.position
@@ -128,10 +131,19 @@ func glow() -> RoomGlow:
 	return _glow
 
 
-## How much of the glow shows at each point of the outline, from 0 at a hand to 1. For
-## tests.
-func free_of_hands() -> PackedFloat32Array:
-	return _free
+## The silhouette the glow is drawn from, for tests.
+func silhouette() -> Texture2D:
+	return _silhouette
+
+
+## Where the silhouette lies, in this button's pixels, for tests.
+func silhouette_rect() -> Rect2:
+	return _silhouette_at
+
+
+## How far the glow reaches past the silhouette, as a multiple of the room's, for tests.
+func glow_far() -> float:
+	return _far
 
 
 ## The cloth's lettering, for tests.
@@ -225,15 +237,10 @@ func _draw_lettering() -> void:
 		_inked.draw_texture_rect(_lit_lettering, box, false, Color(ink.x, ink.x, ink.x, ink.y))
 
 
-## The cloth in its own shape, moved by offset, for its glow: whole where the cloth is
-## free and nothing at a hand that holds it.
+## The cloth in its own shape, its silhouette as painted, moved by offset, for its glow:
+## the same reach past it on every side.
 func _draw_shape(to: RID, offset: Vector2, strength: Color) -> void:
-	if _outline.is_empty():
+	if _silhouette == null:
 		return
-	var drawn: PackedVector2Array = _outline.duplicate()
-	var shows: PackedColorArray = []
-	shows.resize(drawn.size())
-	for index: int in drawn.size():
-		drawn[index] += offset * _far
-		shows[index] = Color(strength, strength.a * _free[index])
-	RenderingServer.canvas_item_add_polygon(to, drawn, shows)
+	var box: Rect2 = Rect2(_silhouette_at.position + offset * _far, _silhouette_at.size)
+	RenderingServer.canvas_item_add_texture_rect(to, box, _silhouette.get_rid(), false, strength)
