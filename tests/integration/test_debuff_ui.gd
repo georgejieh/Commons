@@ -243,7 +243,9 @@ func test_the_role_line_names_the_players_role_in_the_round() -> void:
 	assert_str(table.you.text).is_equal(tr(role))
 
 
-func test_a_seized_plot_card_is_torn_unless_motion_is_reduced() -> void:
+## The seized card shows on the band with or without motion (fix 18: reduced motion showed
+## nothing, which left the band's room for it bare), already torn when motion is reduced.
+func test_a_seized_plot_card_is_held_up_torn_on_the_band() -> void:
 	for reduced: bool in [false, true]:
 		Settings.set_value("reduced_motion", reduced)
 		_app.show_screen(ScreenId.TABLE, true)
@@ -257,9 +259,8 @@ func test_a_seized_plot_card_is_torn_unless_motion_is_reduced() -> void:
 			get_tree().root.size = screen_size
 			await await_idle_frame()
 			beats.on_event(seized, false)
-			assert_bool(beats.torn.visible).is_equal(not reduced)
-			if reduced:
-				continue
+			assert_bool(beats.torn.visible).is_true()
+			assert_float(beats.torn.parted()).is_equal(1.0 if reduced else 0.0)
 			# The torn card is held clear of the cut-in's words.
 			var moments: TableMoments = table.moments
 			var words: Rect2 = moments.callout.text_rect()

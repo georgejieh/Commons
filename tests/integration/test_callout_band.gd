@@ -10,6 +10,8 @@ const SEED: int = 5101
 ## How far the ink and the group may stand from the band's middle, in pixels, measured
 ## along and across the band: a plain box on the screen round a tilted word is not.
 const NEAR: float = 1.0
+## The band's cloth kept clear over and under a picture on it, in pixels.
+const TRIM_CLOTH: float = 10.0
 ## Shouts as short and as long as the table makes them.
 const WORDS: Array[String] = ["Bomb!", "Plan overfulfilled"]
 ## Every banner the table shouts: its word's key, its line's key ("" for none) and its tier.
@@ -108,6 +110,75 @@ func test_every_banner_kind_stands_on_the_bands_middle() -> void:
 	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size() * KINDS.size() * 4)
 
 
+## Plot Seized holds up the torn card on the band as a face is held (fix 18: it stood
+## upright about 120 px out of the band's top and the group centred 169 px left of the
+## middle): played through the table's own beat, once the card has torn, both halves are
+## tilted with the band, wholly between the trims with TRIM_CLOTH of cloth over and under
+## every corner, the card whole across them with its tear between, and the halves and the
+## words stand as one group on the band's middle, at every text size in both windows.
+func test_the_torn_card_stands_on_the_band() -> void:
+	Settings.set_value("reduced_motion", false)
+	var problems: PackedStringArray = []
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen
+			var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
+			for _frame: int in 3:
+				await await_idle_frame()
+			table.skip_events()
+			var named: String = "%d,%d" % [Ranks.QUEEN, 1]
+			var seized: RunEvent = RunEvent.new(
+				RunEvent.Type.PLOT_SEIZED, Seats.PLAYER, CardInstance.FIRST_PLOT_ID, 0.0, named
+			)
+			table.debuff_beats.on_event(seized, false)
+			var torn: TornCard = table.debuff_beats.torn
+			var parted: Callable = func() -> bool: return torn.parted() >= 1.0
+			await TestWait.until(self, parted, "the seized card to tear")
+			var where: String = "size %d %s" % [level, screen]
+			_check_torn(table.moments.callout, table.debuff_beats.torn, where, problems)
+			table.moments.callout.dismiss()
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+
+
+func _check_torn(
+	callout: Callout, torn: TornCard, where: String, problems: PackedStringArray
+) -> void:
+	if not callout.is_showing():
+		problems.append("%s: the banner is down" % where)
+		return
+	var middle: Vector2 = callout.get_global_rect().get_center()
+	var along: Vector2 = Vector2.from_angle(Callout.BAND_TILT)
+	var across: Vector2 = along.orthogonal()
+	var parts: Array[Control] = callout.parts()
+	var points: Array[Vector2] = []
+	for label: Control in [parts[0], parts[1]]:
+		if not (label as Label).text.is_empty():
+			points.append_array(_corners(label, Callout.paint_of(label as Label)))
+	var room: float = (
+		Callout.BAND_HEIGHT[Callout.Tier.CUT_IN] / 2.0 - 3.0 * Callout.EDGE - TRIM_CLOTH
+	)
+	var halves: Array[Control] = torn.halves()
+	var spans: Array[Vector2] = []
+	for half: Control in halves:
+		if not half.is_visible_in_tree() or half.modulate.a < 0.5:
+			problems.append("%s: a half of the torn card is not shown" % where)
+			return
+		var painted: Array[Vector2] = _corners(half, Rect2(Vector2.ZERO, half.size))
+		var span: Vector2 = _span(painted, middle, across)
+		if span.x < -room - 0.5 or span.y > room + 0.5:
+			problems.append("%s: a half spans %s across, room %.1f" % [where, span, room])
+		if not is_equal_approx(half.get_global_transform().get_rotation(), Callout.BAND_TILT):
+			problems.append("%s: a half is not tilted with the band" % where)
+		spans.append(_span(painted, middle, along))
+		points.append_array(painted)
+	if spans.size() == 2 and spans[1].x - spans[0].y < 1.0:
+		problems.append("%s: no tear between the halves %s %s" % [where, spans[0], spans[1]])
+	var group: Vector2 = _span(points, middle, along)
+	if absf(group.x + group.y) / 2.0 > NEAR:
+		problems.append("%s: the card and the words span %s along the band" % [where, group])
+
+
 func _check(
 	word: String,
 	line: String,
@@ -128,14 +199,17 @@ func _check(
 	var across: Vector2 = along.orthogonal()
 	var parts: Array[Control] = callout.parts()
 	var words: Array[Vector2] = []
+	var painted_words: Array[Vector2] = []
 	for label: Control in [parts[0], parts[1]]:
 		if not (label as Label).text.is_empty():
 			words.append_array(_corners(label, Callout.ink_of(label as Label)))
+			painted_words.append_array(_corners(label, Callout.paint_of(label as Label)))
 	var block_along: Vector2 = _span(words, middle, along)
 	var block_across: Vector2 = _span(words, middle, across)
 	if absf(block_across.x + block_across.y) / 2.0 > NEAR:
 		problems.append("%s: the words stand %s across the band" % [where, block_across])
-	var group: Vector2 = block_along
+	# A face's group is judged by paint, the words' outline with them, as the eye takes it.
+	var group: Vector2 = _span(painted_words, middle, along) if face != null else block_along
 	if face != null:
 		var picture: Control = parts[2]
 		var painted: Array[Vector2] = _corners(picture, Rect2(Vector2.ZERO, picture.size))
