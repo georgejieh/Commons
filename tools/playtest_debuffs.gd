@@ -73,19 +73,15 @@ func rules() -> void:
 
 
 ## Puts a debuff in force from the round under way to the Quota's end, as if it had
-## arrived with this round. A Set's first round is always clean, so there the stack takes
-## it straight and the ladder's next step carries it on.
+## arrived with this round. A Set's first round is always clean, so no player meets a debuff
+## there: a sandbox that starts in one, as a redeal in round 1 leaves it, stands in the
+## second round instead, where the table shows the debuff in force, its note, its beat and
+## under reduced motion its still (fix 19: render 22's access walk showed the beats with no
+## Debuffs note). The save taken before puts the round back.
 func _force_debuff(loop: RunLoop, debuff_id: String) -> void:
-	var round_index: int = loop.state.round_index
-	loop.state.debuff_ladder[maxi(round_index, 1)] = debuff_id
+	loop.state.round_index = maxi(loop.state.round_index, 1)
+	loop.state.debuff_ladder[loop.state.round_index] = debuff_id
 	invoke(loop, "rebuild_modifiers")
-	if round_index >= 1:
-		return
-	var stack: ModifierStack = member(loop, "_stack")
-	for definition: ModifierDef in RunPools.DEBUFFS.debuffs:
-		if definition.id == debuff_id:
-			loop.campaigns.flags.round_debuff = stack.add(definition, RunLoop.PLAYER)
-	loop.debuffs.rebuilt()
 
 
 func _beat(debuff_id: String, driver: Object) -> void:
