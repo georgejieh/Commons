@@ -3,8 +3,10 @@ extends RefCounted
 ## A gauge's plate on the rack (ADR 0046): its name and its bar on the paper face inside
 ## the brass rim, kept one pad from the rim's painted inner rule on every side, by paint:
 ## the bar's left, right and foot, and the name's ink at the top, the name's own gap
-## between it and the bar. The plate keeps the size and place it had with the label's
-## inset; what the tighter pads give, the bar takes, wider and thinner.
+## between it and the bar. The pad clears the rim's rivets, so the name and the bar share
+## a left edge one pad in (fix 16). The plate keeps the width it had with the label's
+## inset, the bar giving what the pads take; it keeps its height too while the bar stays
+## bar_least tall or more, and grows, about its middle on the rack, by what keeps it so.
 
 
 ## A plate holding words over bar, its inset by paint.
@@ -57,3 +59,32 @@ static func room_of(holder: PanelContainer) -> Vector2:
 		was.x + was.z - box.content_margin_left - box.content_margin_right,
 		was.y + was.w - box.content_margin_top - box.content_margin_bottom
 	)
+
+
+## The bar's size in holder: base with what the plate's pads give or take (room_of), at
+## least bar_least tall, and as much taller again as stands the plate a whole pixel tall.
+static func bar_size(holder: PanelContainer, base: Vector2) -> Vector2:
+	var made: Vector2 = base + room_of(holder)
+	made.y = maxf(made.y, TableDesk.DESK.bar_least)
+	var tall: float = _pads_tall(holder) + made.y
+	made.y += ceilf(tall) - tall
+	return made
+
+
+## How tall a meter's plate stands: its name, its bar and the pads round them. Menu's plate
+## and Skip's stand as tall (RackLine.plate_size).
+static func meter_tall() -> float:
+	var words: String = TranslationServer.translate("meter." + RunCorrections.FAMINE)
+	var holder: PanelContainer = RackGauge.plate(words, Control.new())
+	var tall: float = _pads_tall(holder) + bar_size(holder, TableDesk.DESK.meter_bar).y
+	holder.free()
+	return tall
+
+
+## How tall a plate's pads and name stand, without its bar.
+static func _pads_tall(holder: PanelContainer) -> float:
+	var box: StyleBox = holder.get_theme_stylebox("panel")
+	var name_tall: float = CommonsTheme.MEDIUM.get_height(
+		TextSize.px(CommonsTheme.STYLE.eyebrow_size)
+	)
+	return box.content_margin_top + name_tall + box.content_margin_bottom
