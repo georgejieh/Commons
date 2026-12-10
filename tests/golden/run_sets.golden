@@ -47,16 +47,17 @@ PLAY_SCORED seat=1 value=0 amount=15.000
 PLAY_SCORED seat=1 value=0 amount=60.000
   TRICK_WON seat=1
   ROUND_ENDED seat=1 value=0
-ROUND_SCORED seat=0 value=0 amount=189.000
-ROUND_SCORED seat=1 value=0 amount=1240.500
-ROUND_SCORED seat=2 value=0 amount=10.000
-BANKED seat=0 value=0 amount=189.000
+STAKES_PAID seat=0 value=0 amount=62.000
+ROUND_SCORED seat=0 value=0 amount=127.000
+ROUND_SCORED seat=1 value=0 amount=1271.500
+ROUND_SCORED seat=2 value=0 amount=41.000
+BANKED seat=0 value=0 amount=127.000
 NEED_DECLARED seat=1 value=10
 NEED_DECLARED seat=2 value=10
 AUDIT_ROLLED seat=1 value=6 amount=1.000
 AUDIT_ROLLED seat=2 value=3 amount=1.000
-SHARE_PAID seat=1 value=625
-SHARE_PAID seat=2 value=625
+SHARE_PAID seat=1 value=656
+SHARE_PAID seat=2 value=656
 SEAT_LOST seat=0 value=0
 DEBUFF_ADDED seat=0 value=1 morning_meeting
 DEALT seat=-1 value=1
@@ -126,23 +127,24 @@ PLAY_SCORED seat=0 value=0 amount=1650.000
 PLAY_SCORED seat=0 value=0 amount=84.000
   TRICK_WON seat=0
   ROUND_ENDED seat=0 value=0
-ROUND_SCORED seat=0 value=0 amount=3040.500
-ROUND_SCORED seat=1 value=0 amount=271.000
-ROUND_SCORED seat=2 value=0 amount=422.000
-BANKED seat=0 value=0 amount=3040.500
+STAKES_PAID seat=0 value=1 amount=228.000
+ROUND_SCORED seat=0 value=0 amount=3268.500
+ROUND_SCORED seat=1 value=0 amount=182.000
+ROUND_SCORED seat=2 value=0 amount=283.000
+BANKED seat=0 value=0 amount=3268.500
 NEED_DECLARED seat=1 value=10
 NEED_DECLARED seat=2 value=10
 AUDIT_ROLLED seat=1 value=1 amount=1.000
 AUDIT_ROLLED seat=2 value=1 amount=1.000
 AUDITED seat=1 value=0
 AUDITED seat=2 value=0
-SHARE_PAID seat=1 value=347
-SHARE_PAID seat=2 value=346
+SHARE_PAID seat=1 value=233
+SHARE_PAID seat=2 value=232
 SEAT_KEPT seat=0 value=0
 RESENTMENT seat=-1 value=4 overfulfilment
-SET_ENDED seat=-1 value=1 amount=3229.500
+SET_ENDED seat=-1 value=1 amount=3395.500
 OVERFULFILLED seat=0 value=4
-end progress=3229.500 coupons=12 famine=0 plot=0
+end progress=3395.500 coupons=12 famine=0 plot=0
 set 3502
 SET_STARTED seat=-1 value=0 amount=1500.000 slogan_of_the_week,redistribution,short_supply
 DEALT seat=-1 value=0
@@ -207,17 +209,18 @@ PLAY_SCORED seat=2 value=0 amount=12.000
 PLAY_SCORED seat=0 value=0 amount=14.000
   TRICK_WON seat=0
   ROUND_ENDED seat=0 value=0
-ROUND_SCORED seat=0 value=0 amount=975.000
-ROUND_SCORED seat=1 value=0 amount=655.000
-ROUND_SCORED seat=2 value=0 amount=666.000
-BANKED seat=1 value=0 amount=655.000
+STAKES_PAID seat=1 value=0 amount=216.000
+ROUND_SCORED seat=0 value=0 amount=1083.000
+ROUND_SCORED seat=1 value=0 amount=439.000
+ROUND_SCORED seat=2 value=0 amount=774.000
+BANKED seat=1 value=0 amount=439.000
 NEED_DECLARED seat=0 value=12
 NEED_DECLARED seat=2 value=10
 AUDIT_ROLLED seat=0 value=1 amount=1.000
 AUDIT_ROLLED seat=2 value=3 amount=1.000
 AUDITED seat=0 value=1
-SHARE_PAID seat=0 value=821
-SHARE_PAID seat=2 value=820
+SHARE_PAID seat=0 value=929
+SHARE_PAID seat=2 value=928
 METER_CHANGED seat=0 value=3 denunciation
 SEAT_LOST seat=1 value=0
 DEBUFF_ADDED seat=0 value=1 slogan_of_the_week
@@ -275,16 +278,17 @@ PLAY_SCORED seat=2 value=0 amount=396.000
 PLAY_SCORED seat=2 value=0 amount=14.000
   TRICK_WON seat=2
   ROUND_ENDED seat=2 value=0
-ROUND_SCORED seat=0 value=0
-ROUND_SCORED seat=1 value=0 amount=503.000
-ROUND_SCORED seat=2 value=0 amount=817.500
-BANKED seat=1 value=0 amount=503.000
+STAKES_PAID seat=1 value=0 amount=165.000
+ROUND_SCORED seat=0 value=0 amount=83.000
+ROUND_SCORED seat=1 value=0 amount=338.000
+ROUND_SCORED seat=2 value=0 amount=899.500
+BANKED seat=1 value=0 amount=338.000
 NEED_DECLARED seat=0 value=12
 NEED_DECLARED seat=2 value=10
 AUDIT_ROLLED seat=0 value=4 amount=1.000
 AUDIT_ROLLED seat=2 value=5 amount=1.000
-SHARE_PAID seat=0 value=446
-SHARE_PAID seat=2 value=371
+SHARE_PAID seat=0 value=536
+SHARE_PAID seat=2 value=446
 SEAT_LOST seat=1 value=0
 DEBUFF_ADDED seat=0 value=2 redistribution
 DEALT seat=-1 value=2
@@ -348,19 +352,20 @@ PLAY_SCORED seat=0 value=0 amount=3.000
 PLAY_SCORED seat=1 value=0 amount=12.000
   TRICK_WON seat=1
   ROUND_ENDED seat=1 value=0
-ROUND_SCORED seat=0 value=0 amount=230.000
-ROUND_SCORED seat=1 value=0 amount=1464.000
-ROUND_SCORED seat=2 value=0 amount=355.000
-BANKED seat=1 value=0 amount=1464.000
+STAKES_PAID seat=1 value=1 amount=192.000
+ROUND_SCORED seat=0 value=0 amount=155.000
+ROUND_SCORED seat=1 value=0 amount=1656.000
+ROUND_SCORED seat=2 value=0 amount=238.000
+BANKED seat=1 value=0 amount=1656.000
 NEED_DECLARED seat=0 value=12
 NEED_DECLARED seat=2 value=10
 AUDIT_ROLLED seat=0 value=5 amount=1.000
 AUDIT_ROLLED seat=2 value=2 amount=1.000
-SHARE_PAID seat=0 value=320
-SHARE_PAID seat=2 value=265
+SHARE_PAID seat=0 value=215
+SHARE_PAID seat=2 value=178
 SEAT_KEPT seat=1 value=0
-SET_ENDED seat=-1 value=1 amount=1587.000
-end progress=1587.000 coupons=4 famine=0 plot=0
+SET_ENDED seat=-1 value=1 amount=1680.000
+end progress=1680.000 coupons=4 famine=0 plot=0
 set 3503
 SET_STARTED seat=-1 value=0 amount=1500.000 paperwork,short_supply,criticism_meeting
 DEALT seat=-1 value=0
@@ -427,16 +432,17 @@ PLAY_SCORED seat=0 value=0 amount=36.000
 PLAY_SCORED seat=1 value=0 amount=84.000
   TRICK_WON seat=1
   ROUND_ENDED seat=1 value=0
-ROUND_SCORED seat=0 value=0 amount=201.000
-ROUND_SCORED seat=1 value=0 amount=984.000
-ROUND_SCORED seat=2 value=0 amount=39.000
-BANKED seat=0 value=0 amount=201.000
+STAKES_PAID seat=0 value=0 amount=66.000
+ROUND_SCORED seat=0 value=0 amount=135.000
+ROUND_SCORED seat=1 value=0 amount=1017.000
+ROUND_SCORED seat=2 value=0 amount=72.000
+BANKED seat=0 value=0 amount=135.000
 NEED_DECLARED seat=1 value=10
 NEED_DECLARED seat=2 value=10
 AUDIT_ROLLED seat=1 value=6 amount=1.000
 AUDIT_ROLLED seat=2 value=5 amount=1.000
-SHARE_PAID seat=1 value=512
-SHARE_PAID seat=2 value=511
+SHARE_PAID seat=1 value=545
+SHARE_PAID seat=2 value=544
 SEAT_LOST seat=0 value=0
 DEBUFF_ADDED seat=0 value=1 paperwork
 DEALT seat=-1 value=1
@@ -508,16 +514,17 @@ PLAY_SCORED seat=0 value=0 amount=6.000
 PLAY_SCORED seat=1 value=0 amount=11.000
   TRICK_WON seat=1
   ROUND_ENDED seat=1 value=0
-ROUND_SCORED seat=0 value=0 amount=382.000
-ROUND_SCORED seat=1 value=0 amount=945.000
-ROUND_SCORED seat=2 value=0 amount=38.000
-BANKED seat=0 value=0 amount=382.000
+STAKES_PAID seat=0 value=0 amount=126.000
+ROUND_SCORED seat=0 value=0 amount=256.000
+ROUND_SCORED seat=1 value=0 amount=1008.000
+ROUND_SCORED seat=2 value=0 amount=101.000
+BANKED seat=0 value=0 amount=256.000
 NEED_DECLARED seat=1 value=10
 NEED_DECLARED seat=2 value=10
 AUDIT_ROLLED seat=1 value=3 amount=1.000
 AUDIT_ROLLED seat=2 value=4 amount=1.000
-SHARE_PAID seat=1 value=492
-SHARE_PAID seat=2 value=491
+SHARE_PAID seat=1 value=555
+SHARE_PAID seat=2 value=554
 SEAT_LOST seat=0 value=0
 DEBUFF_ADDED seat=0 value=2 short_supply
 DEALT seat=-1 value=2
@@ -583,16 +590,17 @@ PLAY_SCORED seat=0 value=0 amount=9.000
 PLAY_SCORED seat=2 value=0 amount=11.000
   TRICK_WON seat=2
   ROUND_ENDED seat=2 value=0
-ROUND_SCORED seat=0 value=0 amount=309.000
-ROUND_SCORED seat=1 value=0 amount=78.000
-ROUND_SCORED seat=2 value=0 amount=1116.000
-BANKED seat=2 value=0 amount=1116.000
+STAKES_PAID seat=2 value=1 amount=126.000
+ROUND_SCORED seat=0 value=0 amount=208.000
+ROUND_SCORED seat=1 value=0 amount=53.000
+ROUND_SCORED seat=2 value=0 amount=1242.000
+BANKED seat=2 value=0 amount=1242.000
 NEED_DECLARED seat=0 value=12
 NEED_DECLARED seat=1 value=10
 AUDIT_ROLLED seat=0 value=5 amount=1.000
 AUDIT_ROLLED seat=1 value=4 amount=1.000
-SHARE_PAID seat=0 value=212
-SHARE_PAID seat=1 value=175
+SHARE_PAID seat=0 value=143
+SHARE_PAID seat=1 value=118
 SEAT_KEPT seat=2 value=0
 DEBUFF_ADDED seat=0 value=3 criticism_meeting
 DEALT seat=-1 value=3
@@ -650,19 +658,20 @@ PLAY_SCORED seat=0 value=0 amount=756.000
 PLAY_SCORED seat=0 value=0 amount=13.000
   TRICK_WON seat=0
   ROUND_ENDED seat=0 value=0
-ROUND_SCORED seat=0 value=0 amount=1264.500
-ROUND_SCORED seat=1 value=0 amount=594.000
-ROUND_SCORED seat=2 value=0 amount=224.000
-BANKED seat=2 value=0 amount=224.000
+STAKES_PAID seat=2 value=0 amount=73.000
+ROUND_SCORED seat=0 value=0 amount=1301.500
+ROUND_SCORED seat=1 value=0 amount=630.000
+ROUND_SCORED seat=2 value=0 amount=151.000
+BANKED seat=2 value=0 amount=151.000
 NEED_DECLARED seat=0 value=12
 NEED_DECLARED seat=1 value=10
 AUDIT_ROLLED seat=0 value=2 amount=1.000
 AUDIT_ROLLED seat=1 value=4 amount=1.000
-SHARE_PAID seat=0 value=1014
-SHARE_PAID seat=1 value=844
+SHARE_PAID seat=0 value=1054
+SHARE_PAID seat=1 value=877
 SEAT_LOST seat=2 value=0
-SET_ENDED seat=-1 value=1 amount=1809.000
-end progress=1809.000 coupons=4 famine=0 plot=0
+SET_ENDED seat=-1 value=1 amount=1588.000
+end progress=1588.000 coupons=4 famine=0 plot=0
 set 3504
 SET_STARTED seat=-1 value=0 amount=1500.000 grain_tax,work_point_audit,paperwork
 DEALT seat=-1 value=0
@@ -710,16 +719,17 @@ PLAY_SCORED seat=2 value=0 amount=546.000
 PLAY_SCORED seat=2 value=0 amount=16.000
   TRICK_WON seat=2
   ROUND_ENDED seat=2 value=0
-ROUND_SCORED seat=0 value=0 amount=126.000
-ROUND_SCORED seat=1 value=0 amount=361.000
-ROUND_SCORED seat=2 value=0 amount=1572.000
-BANKED seat=2 value=0 amount=1572.000
+STAKES_PAID seat=2 value=1 amount=160.000
+ROUND_SCORED seat=0 value=0 amount=85.000
+ROUND_SCORED seat=1 value=0 amount=242.000
+ROUND_SCORED seat=2 value=0 amount=1732.000
+BANKED seat=2 value=0 amount=1732.000
 NEED_DECLARED seat=0 value=12
 NEED_DECLARED seat=1 value=10
 AUDIT_ROLLED seat=0 value=3 amount=1.000
 AUDIT_ROLLED seat=1 value=4 amount=1.000
-SHARE_PAID seat=0 value=266
-SHARE_PAID seat=1 value=221
+SHARE_PAID seat=0 value=179
+SHARE_PAID seat=1 value=148
 SEAT_KEPT seat=2 value=0
 DEBUFF_ADDED seat=0 value=1 grain_tax
 DEALT seat=-1 value=1
@@ -785,18 +795,19 @@ PLAY_SCORED seat=1 value=0 amount=315.000
 PLAY_SCORED seat=1 value=0 amount=12.000
   TRICK_WON seat=1
   ROUND_ENDED seat=1 value=0
-ROUND_SCORED seat=0 value=0 amount=437.000
-ROUND_SCORED seat=1 value=0 amount=1435.500
-ROUND_SCORED seat=2 value=0 amount=610.000
-BANKED seat=2 value=0 amount=610.000
+STAKES_PAID seat=2 value=0 amount=201.000
+ROUND_SCORED seat=0 value=0 amount=538.000
+ROUND_SCORED seat=1 value=0 amount=1535.500
+ROUND_SCORED seat=2 value=0 amount=409.000
+BANKED seat=2 value=0 amount=409.000
 NEED_DECLARED seat=0 value=12
 NEED_DECLARED seat=1 value=10
 AUDIT_ROLLED seat=0 value=4 amount=1.000
 AUDIT_ROLLED seat=1 value=1 amount=1.000
 AUDITED seat=1 value=0
-SHARE_PAID seat=0 value=1022
-GRAIN_TAXED seat=0 value=20 amount=205.000
-SHARE_PAID seat=1 value=850
+SHARE_PAID seat=0 value=1131
+GRAIN_TAXED seat=0 value=20 amount=227.000
+SHARE_PAID seat=1 value=942
 SEAT_LOST seat=2 value=0
 DEBUFF_ADDED seat=0 value=2 work_point_audit
 DEALT seat=-1 value=2
@@ -899,17 +910,18 @@ PLAY_SCORED seat=2 value=0 amount=15.000
 PLAY_SCORED seat=2 value=0 amount=16.000
   TRICK_WON seat=2
   ROUND_ENDED seat=2 value=0
-ROUND_SCORED seat=0 value=0
-ROUND_SCORED seat=1 value=0 amount=501.000
-ROUND_SCORED seat=2 value=0 amount=820.500
-BANKED seat=1 value=0 amount=501.000
+STAKES_PAID seat=1 value=0 amount=165.000
+ROUND_SCORED seat=0 value=0 amount=83.000
+ROUND_SCORED seat=1 value=0 amount=336.000
+ROUND_SCORED seat=2 value=0 amount=902.500
+BANKED seat=1 value=0 amount=336.000
 NEED_DECLARED seat=0 value=12
 NEED_DECLARED seat=2 value=10
 AUDIT_ROLLED seat=0 value=6 amount=1.000
 AUDIT_ROLLED seat=2 value=1 amount=1.000
 AUDITED seat=2 value=0
-SHARE_PAID seat=0 value=448
-SHARE_PAID seat=2 value=372
+SHARE_PAID seat=0 value=538
+SHARE_PAID seat=2 value=447
 SEAT_LOST seat=1 value=0
 DEBUFF_ADDED seat=0 value=1 grain_tax
 DEALT seat=-1 value=1
@@ -990,17 +1002,18 @@ PLAY_SCORED seat=1 value=0 amount=17.000
 PLAY_SCORED seat=1 value=0 amount=13.000
   TRICK_WON seat=1
   ROUND_ENDED seat=1 value=0
-ROUND_SCORED seat=0 value=0 amount=225.000
-ROUND_SCORED seat=1 value=0 amount=1108.500
-ROUND_SCORED seat=2 value=0 amount=1016.000
-BANKED seat=2 value=0 amount=1016.000
+STAKES_PAID seat=2 value=0 amount=335.000
+ROUND_SCORED seat=0 value=0 amount=393.000
+ROUND_SCORED seat=1 value=0 amount=1275.500
+ROUND_SCORED seat=2 value=0 amount=681.000
+BANKED seat=2 value=0 amount=681.000
 NEED_DECLARED seat=0 value=12
 NEED_DECLARED seat=1 value=10
 AUDIT_ROLLED seat=0 value=6 amount=1.000
 AUDIT_ROLLED seat=1 value=4 amount=1.000
-SHARE_PAID seat=0 value=728
-GRAIN_TAXED seat=0 value=20 amount=146.000
-SHARE_PAID seat=1 value=605
+SHARE_PAID seat=0 value=910
+GRAIN_TAXED seat=0 value=20 amount=182.000
+SHARE_PAID seat=1 value=758
 SEAT_LOST seat=2 value=0
 DEBUFF_ADDED seat=0 value=2 levy
 DEALT seat=-1 value=2
@@ -1108,18 +1121,19 @@ PLAY_SCORED seat=0 value=0 amount=90.000
 PLAY_SCORED seat=0 value=0 amount=12.000
   TRICK_WON seat=0
   ROUND_ENDED seat=0 value=0
-ROUND_SCORED seat=0 value=0 amount=801.000
-ROUND_SCORED seat=1 value=0
-ROUND_SCORED seat=2 value=0 amount=629.000
-BANKED seat=2 value=0 amount=629.000
+STAKES_PAID seat=2 value=0 amount=207.000
+ROUND_SCORED seat=0 value=0 amount=905.000
+ROUND_SCORED seat=1 value=0 amount=103.000
+ROUND_SCORED seat=2 value=0 amount=422.000
+BANKED seat=2 value=0 amount=422.000
 NEED_DECLARED seat=0 value=12
 NEED_DECLARED seat=1 value=10
 AUDIT_ROLLED seat=0 value=2 amount=1.000
 AUDIT_ROLLED seat=1 value=6 amount=1.000
-SHARE_PAID seat=0 value=437
-GRAIN_TAXED seat=0 value=20 amount=88.000
-SHARE_PAID seat=1 value=364
+SHARE_PAID seat=0 value=550
+GRAIN_TAXED seat=0 value=20 amount=110.000
+SHARE_PAID seat=1 value=458
 SEAT_LOST seat=2 value=0
 METER_CHANGED seat=0 value=10 famine
-SET_ENDED seat=-1 value=0 amount=1379.000
-end progress=1379.000 coupons=0 famine=13 plot=0
+SET_ENDED seat=-1 value=0 amount=1706.000
+end progress=1706.000 coupons=0 famine=13 plot=0

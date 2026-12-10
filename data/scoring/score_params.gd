@@ -29,6 +29,10 @@ extends Resource
 ## What a won round's score is multiplied by when it ends in an anti-spring, if the
 ## rules count one.
 @export var anti_spring_multiplier: float
+## The share of its round's total, in whole percent, that the losing side gives the side
+## that won once the round's multipliers are in (ADR 0047): rent from each peasant to a
+## winning landlord, or the landlord's share seized for the peasants.
+@export var loser_pays_percent: int = 33
 
 
 ## type is a Pattern.Type value. level runs from 1 to max_level.

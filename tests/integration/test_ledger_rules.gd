@@ -26,7 +26,7 @@ func after_test() -> void:
 
 
 ## The ledger at level on screen, mid-round, its totals the widest it prints and as many
-## plays as its room holds.
+## plays as its room holds, the round's stakes under them.
 func _ledger(level: int, screen: Vector2i) -> Ledger:
 	Settings.set_value(TextSize.SETTING, level)
 	get_tree().root.size = screen
@@ -38,6 +38,8 @@ func _ledger(level: int, screen: Vector2i) -> Ledger:
 	for play: int in Ledger.MAX_PLAYS:
 		ledger.set_pending(tr("pattern.airplane_pair"))
 		ledger.add_play(play % 3, 888.0, 50.0, 12.5, 99999.0)
+	# The round's stakes are a row of their own, newest, at the widest (ADR 0047).
+	ledger.add_stakes(false, Ledger.WIDEST_SCORE / 2.0)
 	# The landlord's total and the Commons pool both at the widest.
 	for seat: int in Seats.COUNT:
 		ledger.set_final(seat, Ledger.WIDEST_SCORE / (1.0 if seat == 1 else 2.0))

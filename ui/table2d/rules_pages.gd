@@ -24,6 +24,7 @@ const ROUND: PackedStringArray = [
 	"rules.round.pass",
 	"rules.round.trick",
 	"rules.round.end",
+	"rules.round.stakes",
 ]
 
 ## A space no line breaks at.
@@ -134,8 +135,11 @@ func round_lines(rules: RuleSet) -> Array[Control]:
 	return made
 
 
-## A rule's paragraph, with the chains' lengths as the player's rules have them.
+## A rule's paragraph, with the chains' lengths as the player's rules have them and the
+## losers' share as the scoring data has it (ADR 0047).
 func _rule_text(key: String, rules: RuleSet) -> String:
+	if key == "rules.round.stakes":
+		return tr(key).format({"percent": Scorer.DEFAULT_PARAMS.loser_pays_percent})
 	if key != "rules.round.chains":
 		return tr(key)
 	return (

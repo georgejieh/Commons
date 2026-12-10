@@ -152,6 +152,8 @@ func on_event(event: RunEvent, quiet: bool = false) -> void:
 				slip.pay(event.seat, event.value)
 				if event.seat == Seats.PLAYER:
 					_gain(float(event.value), slip.center)
+		RunEvent.Type.STAKES_PAID:
+			_ledger.add_stakes(event.value == 1, event.amount)
 		RunEvent.Type.BANKED:
 			if not quiet and event.seat == Seats.PLAYER:
 				_gain(event.amount, _ledger.amount_center(Seats.PLAYER))
@@ -223,10 +225,20 @@ func _on_round_event(event: RoundEvent, quiet: bool) -> void:
 			_clear_tally()
 			var landlord_won: bool = event.seat == _landlord
 			var player_won: bool = landlord_won == (_landlord == Seats.PLAYER)
-			var line: String = tr("banner.landlord_wins" if landlord_won else "banner.peasants_win")
+			var line: String = _close_line(landlord_won)
 			var cloth: Color = ScreenKit.RED if player_won else ScreenKit.LOSS
 			var word: String = tr("callout.won" if player_won else "callout.lost")
 			_shout(word, Callout.Tier.TAKEOVER, cloth, line, Seats.NONE)
+
+
+## The round's result in one line: who won, and what the losers paid them, which the run
+## logged with the round's end (ADR 0047).
+func _close_line(landlord_won: bool) -> String:
+	var paid: RunEvent = _player.queued_before_deal(RunEvent.Type.STAKES_PAID)
+	if paid == null:
+		return tr("banner.landlord_wins" if landlord_won else "banner.peasants_win")
+	var key: String = "banner.rent" if landlord_won else "banner.seized"
+	return tr(key).format({"amount": Strings.score(paid.amount)})
 
 
 ## Acts a play's score out under the trick, then sends it to the ledger. The queue waits
