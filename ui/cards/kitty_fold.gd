@@ -14,7 +14,7 @@ extends Control
 ## How far along the card's top and left edges the fold line meets them, in card pixels.
 const LEG: float = 14.0
 ## The radius the card's top left corner is cut at (CardStock), which the flap carries over.
-const CORNER: float = 9.0
+const CORNER: float = CardStock.CORNERS[0]
 ## Points along the cut corner's curve, each way.
 const ARC_STEPS: int = 6
 ## How far the flap's shadow falls, down and to the right, in card pixels.

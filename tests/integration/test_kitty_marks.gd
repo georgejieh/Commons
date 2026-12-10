@@ -33,11 +33,12 @@ func _loop() -> RunLoop:
 	return _app.controller.run_loop()
 
 
-## A run holding the Ledger and a plot card, under Struggle Session and with Levy from the
-## second round, played to the player's first lead as landlord from the second round on,
-## having swapped a kitty card still in hand into the plot. Round one is played as dealt,
-## since its modifiers were built before these were given.
-func _stage() -> bool:
+## A run holding the Ledger and a plot card, under Struggle Session, played to the
+## player's first lead as landlord from the second round on. When swap is true Levy stands
+## in the third round and a kitty card still in hand has gone into the plot; when false the
+## hand holds all three of the kitty's cards. Round one is played as dealt, since its
+## modifiers were built before these were given.
+func _stage(swap: bool = true) -> bool:
 	for seed_value: int in SEEDS:
 		_app.new_run(seed_value)
 		var state: RunState = _loop().state
@@ -50,9 +51,10 @@ func _stage() -> bool:
 		var ladder: Array[String] = []
 		for _round: int in _loop().sets().max_rounds():
 			ladder.append(RunState.NO_DEBUFF)
-		ladder[2] = "levy"
+		if swap:
+			ladder[2] = "levy"
 		state.debuff_ladder = ladder
-		if _to_lead(state, plot.id()):
+		if _to_lead(state, plot.id() if swap else -1):
 			return true
 	return false
 
@@ -69,14 +71,15 @@ func _to_lead(state: RunState, plot_id: int) -> bool:
 				var kept: Array[int] = _kitty_in_hand()
 				var out: Array[int] = []
 				var into: Array[int] = []
-				if later and not kept.is_empty():
+				if later and not kept.is_empty() and plot_id >= 0:
 					out.append(kept[0])
 					into.append(plot_id)
 				controller.swap(out, into)
 			RunController.AWAIT_PLAY:
 				var leads: bool = controller.table.seat_view().public.history.is_empty()
 				if later and state.landlord_seat == Seats.PLAYER and leads:
-					return _kitty_in_hand().size() < _kitty().size()
+					var held: int = _kitty_in_hand().size()
+					return held < _kitty().size() if plot_id >= 0 else held == _kitty().size()
 				driver.act(controller)
 			RunController.AWAIT_SET_OVER, RunController.AWAIT_RUN_OVER:
 				return false
@@ -171,10 +174,22 @@ func test_a_peasants_hand_carries_no_fold() -> void:
 	assert_array(_marked(table)).is_empty()
 
 
-## The fullest hand, the landlord's twenty cards: each marked card's fold lies in the strip
-## the next card leaves showing, and above and left of the rank's ink.
+## The fullest hand, the landlord's twenty cards with all three of the kitty's in it: at
+## every text size in both windows exactly those three show the fold, and the fold, were it
+## turned down on any card of the hand, would lie inside the card's cut corner, in the
+## strip the next card leaves showing, and above and left of the rank's ink, for every
+## rank and both jokers.
 func test_the_fold_shows_in_the_fullest_hand_clear_of_the_rank() -> void:
-	assert_bool(_stage()).is_true()
+	assert_bool(_stage(false)).is_true()
+	var kitty: Array[int] = _kitty()
+	assert_int(kitty.size()).is_equal(3)
+	assert_float(KittyFold.CORNER).is_equal(CardStock.CORNERS[0])
+	for point: Vector2 in KittyFold.corner() + KittyFold.flap():
+		(
+			assert_bool(_in_outline(point))
+			. override_failure_message("%s off the card" % point)
+			. is_true()
+		)
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			Settings.set_value(TextSize.SETTING, level)
@@ -182,10 +197,34 @@ func test_the_fold_shows_in_the_fullest_hand_clear_of_the_rank() -> void:
 			var table: TableScreen = await _table()
 			var views: Array[CardView] = table.hand_view.views()
 			assert_int(views.size()).is_equal(20)
+			var where: String = "size %d %s" % [level, screen]
+			(
+				assert_array(_marked(table))
+				. override_failure_message(where)
+				. contains_exactly_in_any_order(kitty)
+			)
 			for index: int in views.size():
-				if views[index].shows_kitty():
-					var next: CardView = views[index + 1] if index + 1 < views.size() else null
-					_check_fold(views[index], next, "size %d %s card %d" % [level, screen, index])
+				var next: CardView = views[index + 1] if index + 1 < views.size() else null
+				_check_fold(views[index], next, "%s card %d" % [where, index])
+			# Every rank's ink, jokers' words too, whichever the kitty held.
+			var last: CardView = views[-1]
+			for rank: int in Ranks.COUNT:
+				var id: int = (
+					rank * 4 if rank < Ranks.SMALL_JOKER else 52 + rank - Ranks.SMALL_JOKER
+				)
+				last.bind(CardInstance.new(id, rank, 0, CardInstance.Origin.DECK))
+				_check_fold(last, null, "%s rank %d" % [where, rank])
+
+
+## Whether a point in card pixels lies inside the card's outline at its top left, where the
+## corner is cut round (CardStock.CORNERS).
+func _in_outline(point: Vector2) -> bool:
+	var radius: float = CardStock.CORNERS[0]
+	if not Rect2(Vector2.ZERO, CardStock.CARD).has_point(point):
+		return false
+	if point.x >= radius or point.y >= radius:
+		return true
+	return point.distance_to(Vector2(radius, radius)) <= radius + 0.01
 
 
 func _check_fold(view: CardView, next: CardView, where: String) -> void:
