@@ -232,8 +232,8 @@ extends Resource
 ## The gap between the cover's foot and the Close plate under the book.
 @export var close_gap: float = 12.0
 ## The running head's rule under the open part's name (RunningHead): its share of the
-## name's width, and its weight in pixels.
-@export var head_rule: Vector2 = Vector2(0.5, 2.0)
+## name's width, all of it, and its weight in pixels, twice a link's.
+@export var head_rule: Vector2 = Vector2(1.0, 2.0)
 ## The body's type at Standard: one size through the booklet.
 @export var body_size: int = 20
 ## A heading's type at Standard: one size through the booklet.

@@ -2,21 +2,31 @@ class_name RunningHead
 extends Control
 ## The Rules booklet's running head (fix 16), printed at the head of its left page as a
 ## booklet prints one: the three parts' names in the booklet's small capitals, a centred dot
-## between each two. The open part's name is in full ink with a short printed rule under
-## it; the others are in the page's faded ink, underlined as a keyword link is (the font's
-## own underline, as RichTextLabel draws a link's). Under the hand or the focus a name
-## inks full, with its link's underline. Each name is a flat button that turns to its part
-## from the pointer, the keys or the pad, in the order they read. It is print: no box and
-## no paper of its own. Where the three do not fit the page's measure, the line breaks
-## after a dot and the next line starts flush, as the page's other lines do.
+## between each two. The open part's name is in full ink with a printed rule under it, its
+## word's whole width at twice a link's weight, in the same full ink (fix 17: a short rule
+## left it the least marked of the three in grayscale); the others are in the page's faded
+## ink, underlined as a keyword link is, at one pixel in that faded ink. Under the hand or
+## the focus a link's name and its underline ink full. Each name is a flat button that
+## turns to its part from the pointer, the keys or the pad, in the order they read. It is
+## print: no box and no paper of its own. Where the three do not fit the page's measure,
+## the line breaks after a dot and the next line starts flush, as the page's other lines
+## do.
 
 ## A name was pressed: the part it names, counted from 0.
 signal chosen(part: int)
 
 ## Between a name and the dot after it, each side, as the words' own spaces.
 const DOT: String = " · "
-## The seed the open part's rule is inked from (LedgerRules.ink).
-const RULE_KEY: int = 31
+## A link's underline, in pixels: a hairline under the open part's heavier rule.
+const LINK_WEIGHT: float = 1.0
+## The rules are printed in strokes this long, each pressed a little unevenly.
+const STROKE: float = 6.0
+## How much ink a stroke may lack on a clean page.
+const PRESS: float = 0.15
+## The share of strokes lost on the most worn page.
+const LOST: float = 0.2
+## The seed the rules' press is drawn from.
+const SEED: int = 3131
 
 var _names: Array[Button] = []
 var _dots: Array[Label] = []
@@ -114,29 +124,46 @@ func _touched(name_button: Button) -> bool:
 	return name_button.has_focus() or name_button.is_hovered()
 
 
-# Under each name: the open one's short printed rule, and the link's underline under the
-# others and under any name the hand or the focus is on.
+## The rule under the name of part index, in this head's pixels: its words' width, from
+## the font's underline down by its weight; the open part's at head_rule's weight, a link's
+## at LINK_WEIGHT.
+func rule_box(index: int) -> Rect2:
+	var name_button: Button = _names[index]
+	var font: Font = name_button.get_theme_font("font")
+	var px: int = name_button.get_theme_font_size("font_size")
+	var words: float = font.get_string_size(name_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var box: Rect2 = Rect2(name_button.position, name_button.size)
+	var baseline: float = box.position.y + (box.size.y - font.get_height(px)) / 2.0
+	baseline += font.get_ascent(px)
+	var weight: float = _desk.head_rule.y if index == _open else LINK_WEIGHT
+	var top: float = roundf(baseline + font.get_underline_position(px))
+	var wide: float = words * (_desk.head_rule.x if index == _open else 1.0)
+	return Rect2(box.get_center().x - wide / 2.0, top, wide, weight)
+
+
+## The ink of the rule under the name of part index: the name's own, full on the open part
+## and on a name under the hand or the focus, faint on the other links.
+func rule_ink(index: int) -> Color:
+	return BowlGrime.faded(_names[index].get_theme_color("font_color"), _worn())
+
+
+func _worn() -> float:
+	return inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
+
+
+# Under each name its rule, as a press prints it: in strokes a little unevenly inked, and
+# with strokes lost as the village wears the page.
 func _draw() -> void:
+	var worn: float = _worn()
 	for index: int in _names.size():
-		var name_button: Button = _names[index]
-		var font: Font = name_button.get_theme_font("font")
-		var px: int = name_button.get_theme_font_size("font_size")
-		var words: float = (
-			font.get_string_size(name_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		)
-		var box: Rect2 = Rect2(name_button.position, name_button.size)
-		var left: float = box.get_center().x - words / 2.0
-		var baseline: float = box.position.y + (box.size.y - font.get_height(px)) / 2.0
-		baseline += font.get_ascent(px)
-		if index == _open:
-			var rule: float = words * _desk.head_rule.x
-			var under: float = baseline + _desk.head_rule.y * 2.0 + font.get_underline_position(px)
-			var from: Vector2 = Vector2(box.get_center().x - rule / 2.0, under)
-			LedgerRules.ink(
-				self, from, from + Vector2(rule, 0.0), ScreenKit.INK, _desk.head_rule.y, RULE_KEY
-			)
-		if index != _open or _touched(name_button):
-			var ink: Color = name_button.get_theme_color("font_color")
-			var y: float = baseline + font.get_underline_position(px)
-			var thick: float = maxf(font.get_underline_thickness(px), 1.0)
-			draw_line(Vector2(left, y), Vector2(left + words, y), ink, thick)
+		var rule: Rect2 = rule_box(index)
+		var ink: Color = rule_ink(index)
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = SEED + index
+		var at: float = rule.position.x
+		while at < rule.end.x:
+			var piece: float = minf(STROKE, rule.end.x - at)
+			var pressed: Color = Color(ink, ink.a * rng.randf_range(1.0 - PRESS, 1.0))
+			if rng.randf() >= LOST * worn:
+				draw_rect(Rect2(at, rule.position.y, piece, rule.size.y), pressed)
+			at += piece
