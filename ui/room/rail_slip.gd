@@ -42,9 +42,14 @@ static func paper_of(box: Rect2) -> Rect2:
 
 ## Draws a bulldog clip tall pixels high whose jaws' foot is at a point.
 static func clip(to: RID, foot: Vector2, tall: float) -> void:
+	RoomKit.art(RoomParts.CLIP).draw_rect(to, clip_rect(foot, tall), false)
+
+
+## The box a bulldog clip tall pixels high takes with its jaws' foot at a point.
+static func clip_rect(foot: Vector2, tall: float) -> Rect2:
 	var sprite: Texture2D = RoomKit.art(RoomParts.CLIP)
 	var extent: Vector2 = Vector2(tall * sprite.get_width() / sprite.get_height(), tall)
-	sprite.draw_rect(to, Rect2(foot - Vector2(extent.x / 2.0, extent.y), extent), false)
+	return Rect2(foot - Vector2(extent.x / 2.0, extent.y), extent)
 
 
 func _draw() -> void:

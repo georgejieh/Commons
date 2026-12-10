@@ -3,7 +3,8 @@ extends GdUnitTestSuite
 ## state and not otherwise; none reaches the name, the cards left, the placard, the fan
 ## and its eye or the speech slip, and all stay on the card's paint, clear of the turn's
 ## glow round it, at every text size in both windows with the longest name, the placard
-## on and both marks; each reads by its shape and words in grayscale; reduced motion shows
+## on and both marks; the hunger stamp lies on the photograph clear of its clip and of the
+## watch marks; each reads by its shape and words in grayscale; reduced motion shows
 ## a mark with no stamping; the split's events stamp and lift them; and the Set summary,
 ## the Set's sheet and the dossier say the same in words.
 
@@ -103,6 +104,7 @@ func _check_clear(panel: SeatPanel, where: String) -> void:
 	}
 	var shown: Dictionary[String, Rect2] = panel.marks.shown()
 	assert_int(shown.size()).override_failure_message(where).is_equal(2)
+	_check_ration(panel, where)
 	for mark: String in shown:
 		var rect: Rect2 = shown[mark]
 		(
@@ -122,8 +124,41 @@ func _check_clear(panel: SeatPanel, where: String) -> void:
 			)
 
 
+## The hunger stamp on the photograph, under the clip, clear of the watch mark beside it.
+func _check_ration(panel: SeatPanel, where: String) -> void:
+	var marks: HouseholdMarks = panel.marks
+	var portrait: ClipPortrait = marks.get_parent()
+	var to_screen: Transform2D = portrait.get_global_transform()
+	var photo: Rect2 = to_screen * portrait.picture_rect()
+	var clip: Rect2 = to_screen * portrait.clip_rect()
+	var ration: Rect2 = marks.ration.get_global_rect()
+	(
+		assert_bool(photo.encloses(ration))
+		. override_failure_message(
+			"%s: hunger stamp %s off the photograph %s" % [where, ration, photo]
+		)
+		. is_true()
+	)
+	(
+		assert_bool(ration.intersects(clip))
+		. override_failure_message("%s: hunger stamp %s on the clip %s" % [where, ration, clip])
+		. is_false()
+	)
+	for watch: Control in [marks.slip, marks.stamp]:
+		var box: Rect2 = watch.get_global_rect()
+		var on: bool = watch.visible and ration.intersects(box)
+		(
+			assert_bool(on)
+			. override_failure_message(
+				"%s: hunger stamp %s on %s %s" % [where, ration, watch.tooltip_text, box]
+			)
+			. is_false()
+		)
+
+
 ## Grayscale keeps each mark: its ink stands off its paper by luminance, the two watch marks
-## carry words, and the bowl is the one round mark, struck through when starving.
+## carry words, and the hunger stamp carries one word when hungry and another, boxed, when
+## starving.
 func test_the_marks_read_without_colour() -> void:
 	var paper: Color = CampaignPaper.paper(BowlGrime.wear())
 	assert_float(Contrast.ratio(OfficeStamp.inked(ScreenKit.INK), ScreenKit.OLD_PAPER)).is_greater(
@@ -132,14 +167,24 @@ func test_the_marks_read_without_colour() -> void:
 	assert_float(Contrast.ratio(OfficeStamp.inked(ScreenKit.INK), paper)).is_greater(4.5)
 	assert_float(Contrast.ratio(OfficeStamp.inked(ScreenKit.SEAL), ScreenKit.PAPER)).is_greater(4.5)
 	assert_str(tr("seat.mark.word.watched")).is_not_equal("seat.mark.word.watched")
-	assert_str(tr("seat.mark.word.marked")).is_not_equal("seat.mark.word.marked")
+	for key: String in [
+		"seat.mark.word.marked", "seat.mark.word.hungry", "seat.mark.word.starving"
+	]:
+		assert_str(tr(key)).is_not_equal(key)
+	assert_str(tr("seat.mark.word.hungry")).is_not_equal(tr("seat.mark.word.starving"))
 	var table: TableScreen = await _table()
 	var marks: HouseholdMarks = table.seats[Seats.RIGHT].marks
 	var watched: Vector2 = marks.slip.size
 	var marked: Vector2 = marks.stamp.size
-	var bowl: Vector2 = marks.bowl.size
-	# The bowl is round; the slip lies flat and long; the stamp is turned across the corner.
-	assert_float(bowl.x).is_equal(bowl.y)
+	var starving: String = tr("seat.mark.word.starving").to_upper()
+	var band: Vector2 = OfficeStamp.band_size(
+		starving, TableDesk.DESK.mark_type, HouseholdMarks.RATION_PAD
+	)
+	# The hunger stamp has room for the starving word's band and the rule boxing it; the
+	# slip lies flat and long; the stamp is turned across the corner.
+	var boxed: Vector2 = band + Vector2.ONE * OfficeStamp.BOX_REACH * 2.0
+	assert_float(marks.ration.size.x).is_greater_equal(boxed.x)
+	assert_float(marks.ration.size.y).is_greater_equal(boxed.y)
 	assert_float(watched.x / watched.y).is_greater(3.0)
 	assert_float(marked.y).is_greater(watched.y)
 
@@ -149,17 +194,17 @@ func test_reduced_motion_shows_a_mark_with_no_stamping() -> void:
 	var marks: HouseholdMarks = table.seats[Seats.LEFT].marks
 	Settings.set_value("reduced_motion", true)
 	marks.show_marks(VillagerStates.Hunger.HUNGRY, VillagerStates.Watch.MARKED, true)
-	for mark: Control in [marks.bowl, marks.stamp]:
+	for mark: Control in [marks.ration, marks.stamp]:
 		assert_bool(mark.visible).is_true()
 		assert_float(mark.modulate.a).is_equal(1.0)
 		assert_vector(mark.scale).is_equal(Vector2.ONE)
 		assert_float(mark.rotation).is_equal(0.0)
 	marks.show_marks(VillagerStates.Hunger.NONE, VillagerStates.Watch.NONE, true)
-	assert_bool(marks.bowl.visible).is_false()
+	assert_bool(marks.ration.visible).is_false()
 	assert_bool(marks.stamp.visible).is_false()
 	Settings.set_value("reduced_motion", false)
 	marks.show_marks(VillagerStates.Hunger.HUNGRY, VillagerStates.Watch.NONE, true)
-	assert_vector(marks.bowl.scale).is_not_equal(Vector2.ONE)
+	assert_vector(marks.ration.scale).is_not_equal(Vector2.ONE)
 
 
 ## The split's events stamp a household's marks on and lift them, as the table plays them;

@@ -3,8 +3,9 @@ extends Control
 ## What the brigade office has done to a household's record card (ADR 0048), laid over its
 ## photograph and the card's margin beside it, in the portrait's pixels, so no mark ever
 ## reaches the name, the cards left, the role or its placard at any text size. A hungry
-## household's card carries a round stamp of an empty bowl in the office's dark ink; a
-## starving one's has that stamp struck through by a second, and its photograph drained. A
+## household's photograph is stamped HUNGRY in the office's dark ink at its top corner,
+## under the clip; a starving one's STARVING, boxed in a second rule, and its photograph
+## drained. A
 ## household under review has a slip clipped across its photograph's foot; one marked for
 ## reeducation has the vermilion stamp of a lie caught across the card's corner in its
 ## place. Each mark is a shape and a word of its own, so they part in grayscale; each says
@@ -12,13 +13,15 @@ extends Control
 ## there with reduced motion or when the card is set straight from the run.
 
 ## Where the hunger stamp's ink did not take.
-const BOWL_SEED: int = 4813
-## Where the second stamp's ink did not take, striking a starving household's bowl.
-const STRIKE_SEED: int = 4817
+const RATION_SEED: int = 4813
+## Where the rule boxing a starving household's stamp did not take.
+const BOX_SEED: int = 4817
 ## Where the reeducation stamp's ink did not take.
 const BAND_SEED: int = 4831
 ## Clear of the reeducation band's edges round its word, in pixels.
 const BAND_PAD: Vector2 = Vector2(8.0, 4.0)
+## Clear of the hunger stamp's edges round its word, in pixels: the photograph is narrow.
+const RATION_PAD: Vector2 = Vector2(5.0, 3.0)
 ## The slip's clip, in pixels high.
 const CLIP: float = 22.0
 ## The words' inset from the slip's left, past its clip, in pixels.
@@ -26,8 +29,8 @@ const SLIP_WORDS: float = 14.0
 ## Seconds a mark takes to lift once it no longer holds.
 const LIFT_TIME: float = 0.2
 
-## The round stamp of an empty bowl, struck through while starving.
-var bowl: Control = Control.new()
+## The stamp of a hungry household, its word boxed while starving.
+var ration: Control = Control.new()
 ## The slip clipped on while the household is under review.
 var slip: Control = Control.new()
 ## The vermilion stamp while it is marked for reeducation.
@@ -48,24 +51,32 @@ func _init() -> void:
 	_drain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_drain.draw.connect(_draw_drain)
 	add_child(_drain)
-	var radius: float = _desk.mark_bowl_radius
-	_place(bowl, Rect2(_desk.mark_bowl_at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0))
-	bowl.draw.connect(_draw_bowl)
+	var widest: Vector2 = Vector2.ZERO
+	for key: String in ["seat.mark.word.hungry", "seat.mark.word.starving"]:
+		widest = widest.max(OfficeStamp.band_size(tr(key).to_upper(), _desk.mark_type, RATION_PAD))
+	var reach: Vector2 = Vector2.ONE * OfficeStamp.BOX_REACH * 2.0
+	var rationed: Vector2 = _turned(widest + reach, _desk.mark_ration_tilt)
+	_place(ration, Rect2(_desk.mark_ration_at - rationed / 2.0, rationed))
+	ration.draw.connect(_draw_ration)
 	_place(slip, _desk.mark_slip)
 	slip.draw.connect(_draw_slip)
 	var word: String = tr("seat.mark.word.marked").to_upper()
 	var flat: Vector2 = OfficeStamp.band_size(word, _desk.mark_type, BAND_PAD)
-	var tilt: float = _desk.mark_band_tilt
-	var turned: Vector2 = Vector2(
-		absf(flat.x * cos(tilt)) + absf(flat.y * sin(tilt)),
-		absf(flat.x * sin(tilt)) + absf(flat.y * cos(tilt))
-	)
+	var turned: Vector2 = _turned(flat, _desk.mark_band_tilt)
 	var corner: Vector2 = _desk.mark_band_corner
 	_place(stamp, Rect2(Vector2(corner.x, corner.y - turned.y), turned))
 	stamp.draw.connect(_draw_stamp)
-	bowl.tooltip_text = tr("seat.mark.hungry")
+	ration.tooltip_text = tr("seat.mark.hungry")
 	slip.tooltip_text = tr("seat.mark.watched")
 	stamp.tooltip_text = tr("seat.mark.marked")
+
+
+## The box a flat box takes turned by tilt.
+static func _turned(flat: Vector2, tilt: float) -> Vector2:
+	return Vector2(
+		absf(flat.x * cos(tilt)) + absf(flat.y * sin(tilt)),
+		absf(flat.x * sin(tilt)) + absf(flat.y * cos(tilt))
+	)
 
 
 func _place(mark: Control, box: Rect2) -> void:
@@ -85,10 +96,10 @@ func show_marks(hunger: VillagerStates.Hunger, watch: VillagerStates.Watch, anim
 	_hunger = hunger
 	_watch = watch
 	var starving: bool = hunger == VillagerStates.Hunger.STARVING
-	bowl.tooltip_text = tr("seat.mark.starving" if starving else "seat.mark.hungry")
+	ration.tooltip_text = tr("seat.mark.starving" if starving else "seat.mark.hungry")
 	_drain.queue_redraw()
-	bowl.queue_redraw()
-	_hold(bowl, hunger != VillagerStates.Hunger.NONE, hunger != was_hunger, animate)
+	ration.queue_redraw()
+	_hold(ration, hunger != VillagerStates.Hunger.NONE, hunger != was_hunger, animate)
 	_hold(slip, watch == VillagerStates.Watch.WATCHED, watch != was_watch, animate)
 	_hold(stamp, watch == VillagerStates.Watch.MARKED, watch != was_watch, animate)
 
@@ -106,7 +117,7 @@ func shown_watch() -> VillagerStates.Watch:
 ## Each mark showing now, by its tooltip, with its box on screen, for tests.
 func shown() -> Dictionary[String, Rect2]:
 	var boxes: Dictionary[String, Rect2] = {}
-	for mark: Control in [bowl, slip, stamp]:
+	for mark: Control in [ration, slip, stamp]:
 		if mark.is_visible_in_tree() and mark.modulate.a > 0.5:
 			boxes[mark.tooltip_text] = mark.get_global_rect()
 	return boxes
@@ -122,8 +133,8 @@ func _hold(mark: Control, holds: bool, changed: bool, animate: bool) -> void:
 		var arriving: bool = not mark.visible or mark.modulate.a < 1.0
 		mark.visible = true
 		mark.modulate.a = 1.0
-		# A bowl that turns starving is struck again.
-		if moving and (arriving or mark == bowl):
+		# A hungry household's stamp that turns starving is stamped again.
+		if moving and (arriving or mark == ration):
 			UiMotion.stamp(mark)
 		return
 	if not mark.visible:
@@ -145,24 +156,20 @@ func _draw_drain() -> void:
 	_drain.draw_rect(Rect2(keyline, size - keyline * 2.0), _desk.mark_drain)
 
 
-## A round stamp with an empty bowl in it, struck through while starving.
-func _draw_bowl() -> void:
+## The office's word on the photograph, boxed in a second rule while starving.
+func _draw_ration() -> void:
+	var starving: bool = _hunger == VillagerStates.Hunger.STARVING
+	var key: String = "seat.mark.word.starving" if starving else "seat.mark.word.hungry"
 	var ink: Color = OfficeStamp.inked(ScreenKit.INK)
-	var middle: Vector2 = bowl.size / 2.0
-	var radius: float = _desk.mark_bowl_radius
-	OfficeStamp.ring(bowl, middle, radius, -0.18, ink, BOWL_SEED)
-	var wide: float = radius * 0.62
-	var rim: float = -radius * 0.08
-	# The bowl's rim, its body below it and its foot, with nothing in it.
-	bowl.draw_line(Vector2(-wide, rim), Vector2(wide, rim), ink, OfficeStamp.RULE * 1.2, true)
-	bowl.draw_arc(Vector2(0.0, rim), wide, 0.0, PI, 16, ink, OfficeStamp.RULE * 1.4, true)
-	var foot: float = rim + wide + OfficeStamp.RULE
-	bowl.draw_line(
-		Vector2(-wide * 0.35, foot), Vector2(wide * 0.35, foot), ink, OfficeStamp.RULE * 1.4, true
+	var middle: Vector2 = ration.size / 2.0
+	var tilt: float = _desk.mark_ration_tilt
+	var word: String = tr(key).to_upper()
+	var type_size: int = _desk.mark_type
+	var box: Rect2 = OfficeStamp.band(
+		ration, middle, tilt, word, type_size, ink, RATION_PAD, RATION_SEED
 	)
-	OfficeStamp.end(bowl)
-	if _hunger == VillagerStates.Hunger.STARVING:
-		OfficeStamp.strike(bowl, middle, radius * 1.05, 0.62, ink, STRIKE_SEED)
+	if starving:
+		OfficeStamp.boxed(ration, middle, tilt, box, ink, BOX_SEED)
 
 
 ## A slip of the office's paper clipped across the photograph's foot, typed with its word.

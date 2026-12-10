@@ -871,6 +871,8 @@ seat.mark.watched,Under review after a caught claim. Claims above its need less 
 seat.mark.marked,Marked for reeducation. Sent away for a Set when this Quota ends.
 seat.mark.word.watched,Under review
 seat.mark.word.marked,Reeducation
+seat.mark.word.hungry,Hungry
+seat.mark.word.starving,Starving
 callout.plot_seized,Plot Seized
 callout.plot_seized.sub,The {card} in your plot is destroyed for the run
 store.short_supply,Short Supply: {count} fewer Cadres on the counter.
