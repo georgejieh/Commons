@@ -841,6 +841,7 @@ modifier.glass_walls.name,Glass Walls
 modifier.glass_walls.text,Both other players see your hand.
 modifier.redistribution.name,Redistribution
 modifier.redistribution.text,"Each round, after the kitty is taken, every player passes {cards} cards drawn at random to the player on their left."
+modifier.redistribution.text.one,"Each round, after the kitty is taken, every player passes {cards} card drawn at random to the player on their left."
 modifier.overtime.name,Overtime
 modifier.overtime.text,You bank a round's score only if your side goes out first.
 modifier.big_character_poster.name,Big-Character Poster
@@ -885,6 +886,7 @@ round.voided,"Overtime: your side lost, so you banked nothing."
 beat.levy.given,Levy: your {card} goes to {name}.
 beat.levy.taken,Levy: you take {name}'s {card}.
 beat.redistribution,Redistribution: everyone passes {count} cards to the left.
+beat.redistribution.one,Redistribution: everyone passes {count} card to the left.
 beat.set_aside,{name}: {cards} set aside for the round.
 summary.starved,The {name} household did not come to the Commons.
 summary.deposed,{name} was put out of the landlord's seat.

@@ -72,6 +72,8 @@ var _word: Label = Label.new()
 var _sub: Label = Label.new()
 var _face: TextureRect = TextureRect.new()
 var _tween: Tween = null
+var _held_at: Vector2 = Vector2.ZERO
+var _held_scale: float = 0.0
 
 
 func _ready() -> void:
@@ -96,20 +98,24 @@ func _ready() -> void:
 
 
 ## Shouts word across the screen on cloth of a color, with a line under it and, for a
-## villager, their face on the side they sit. Returns the seconds it takes the screen.
+## villager, their face on the side they sit. A picture another node holds up on the band,
+## as Plot Seized's torn card, is given by its size, held, in its own pixels: the band
+## keeps it room as it keeps a face, and held_place and held_scale say where it stands.
+## Returns the seconds it takes the screen.
 func shout(
 	word: String,
 	tier: Tier,
 	cloth: Color,
 	sub: String = "",
 	face: Texture2D = null,
-	from_left: bool = true
+	from_left: bool = true,
+	held: Vector2 = Vector2.ZERO
 ) -> float:
 	_rest()
 	_tier = tier
 	_cloth = cloth
 	_from_left = from_left
-	_lay_out(word.to_upper(), sub, face)
+	_lay_out(word.to_upper(), sub, face, held)
 	visible = true
 	set_process(true)
 	var hold: float = UiMotion.seconds(HOLD[tier])
@@ -248,6 +254,18 @@ func text_rect() -> Rect2:
 	return box
 
 
+## Where a picture held up on the band stands, on screen: its middle at the origin, turned
+## with the band. Laid by the last shout given a size to hold.
+func held_place() -> Transform2D:
+	return get_global_transform() * Transform2D(BAND_TILT, _held_at)
+
+
+## The scale a picture held up on the band is shown at, to stand as tall as a face does;
+## 0 when the last shout held none.
+func held_scale() -> float:
+	return _held_scale
+
+
 ## The word's label, the line's label and the face, for tests.
 func parts() -> Array[Control]:
 	return [_word, _sub, _face]
@@ -259,13 +277,22 @@ static func face_size(tier: Tier) -> float:
 	return minf(FACE_SIZE, BAND_HEIGHT[tier] - 6.0 * EDGE - 2.0 * FACE_CLOTH)
 
 
-## The face and the words stand as one group on the band's middle, the screen's: the
-## words' ink, word over line, on the band's centre line, and the face, tilted with the
-## band, at the end of the group on its side.
-func _lay_out(word: String, sub: String, face: Texture2D) -> void:
+## The face, or a picture held up, and the words stand as one group on the band's middle,
+## the screen's: the words' ink, word over line, on the band's centre line, and the
+## picture, tilted with the band and as tall as a face, at the end of the group on its
+## side, FACE_GAP from the words' paint, their outline with it (fix 18: spaced from their
+## ink, a faced group stood half the word's outline toward the words).
+func _lay_out(word: String, sub: String, face: Texture2D, held: Vector2) -> void:
 	var side: float = -1.0 if _from_left else 1.0
 	var face_side: float = face_size(_tier)
-	var room: float = face_side + FACE_GAP if face != null else 0.0
+	var picture: float = 0.0
+	_held_scale = 0.0
+	if face != null:
+		picture = face_side
+	elif held.x > 0.0 and held.y > 0.0:
+		_held_scale = face_side / held.y
+		picture = held.x * _held_scale
+	var room: float = picture + FACE_GAP if picture > 0.0 else 0.0
 	_face.texture = face
 	_face.visible = face != null
 	_face.size = Vector2.ONE * face_side
@@ -288,8 +315,11 @@ func _lay_out(word: String, sub: String, face: Texture2D) -> void:
 	var along: float = -side * room / 2.0
 	_set_ink(_word, word_ink, Vector2(along, (word_ink.size.y - block.y) / 2.0))
 	_set_ink(_sub, sub_ink, Vector2(along, (block.y - sub_ink.size.y) / 2.0))
-	var face_at: Vector2 = _on_band(Vector2(side * (block.x + FACE_GAP) / 2.0, 0.0))
-	_face.position = face_at - _face.size / 2.0
+	var painted: float = paint_of(_word).size.x
+	if not sub.is_empty():
+		painted = maxf(painted, paint_of(_sub).size.x)
+	_held_at = _on_band(Vector2(side * (painted + FACE_GAP) / 2.0, 0.0))
+	_face.position = _held_at - _face.size / 2.0
 
 
 ## The box a label's ink fills in the label's own pixels, before its tilt.
@@ -301,6 +331,12 @@ static func ink_of(label: Label) -> Rect2:
 	var ink: Rect2 = TypeInk.box(line.get_rid())
 	var offset: Vector2 = label.get_theme_stylebox("normal").get_offset()
 	return Rect2(ink.position + offset + Vector2(0.0, font.get_ascent(px)), ink.size)
+
+
+## The box a label's paint fills in its own pixels, before its tilt: its ink and the
+## outline round it, which the eye takes for part of the word.
+static func paint_of(label: Label) -> Rect2:
+	return ink_of(label).grow(label.get_theme_constant("outline_size") / 2.0)
 
 
 ## Puts label so the middle of its ink, ink, stands at the point at on the band.

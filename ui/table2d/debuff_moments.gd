@@ -3,10 +3,11 @@ extends Control
 ## The debuffs of ADR 0023 acted out at the table, from the run's events, each as a local
 ## beat (art/STYLE.md, Motion): cards a Levy or Redistribution moves slide to the seat on
 ## the left, the player's own face up and a villager's face down; a confiscated Cadre's
-## card is struck through and stamped on the notice board; a seized plot card is torn in
-## two beside a cut-in's words. A slip of paper by the moving cards says which debuff moved
-## them and what moved. Glass Walls lays its glass over the hand while it is in force.
-## Reduced motion and quiet events, from a replay or a skip, leave only the end state. It
+## card is struck through and stamped on the notice board; a seized plot card is held up on
+## a cut-in's band beside its words and torn in two there. A slip of paper by the moving
+## cards says which debuff moved them and what moved. Glass Walls lays its glass over the
+## hand while it is in force. Reduced motion and quiet events, from a replay or a skip,
+## leave only the end state. It
 ## listens to the table's event player itself, after the table has rendered each event.
 
 ## Seconds a card takes to slide to the next seat.
@@ -21,18 +22,14 @@ const BACKS: int = 4
 const NOTE_SIZE: int = 18
 ## The note's paper padding, in pixels.
 const NOTE_PADDING: int = 22
-## How far above the moving cards' middle the note stands, in pixels.
-const NOTE_LIFT: float = 110.0
 ## How far a full hand's fan reaches past the hand's box at each end.
 const GLASS_REACH: float = 72.0
 ## Between the end of the line over the hand and the Glass Walls slip beside it.
 const STATUS_GAP: float = 16.0
-## Room between a seized card and the cut-in's words.
-const TORN_GAP: float = 48.0
 
 ## Over the hand, while the villagers see it.
 var glass: GlassPane = GlassPane.new()
-## The seized plot card, torn in two beside the cut-in's words.
+## The seized plot card, held up on the cut-in's band and torn in two.
 var torn: TornCard = TornCard.new()
 ## What moved and why, while cards are in flight.
 var note: PanelContainer = PanelContainer.new()
@@ -190,7 +187,7 @@ func _pass_cards(event: RunEvent) -> void:
 ## The slip by the moving cards: which debuff moved them, and what moved, in plain words.
 func _say(event: RunEvent, card_ids: Array[int]) -> void:
 	var names: Dictionary[int, String] = _table.names()
-	var text: String = tr("beat.redistribution").format({"count": card_ids.size()})
+	var text: String = Strings.count("beat.redistribution", card_ids.size())
 	if _controller.items.active_debuff_ids().has("levy") and not card_ids.is_empty():
 		var card: CardInstance = _cards.card(card_ids[0])
 		var shown: String = CardName.of(card) if card != null else ""
@@ -200,8 +197,11 @@ func _say(event: RunEvent, card_ids: Array[int]) -> void:
 		text = tr(key).format({"card": shown, "name": other})
 	_note_text.text = text
 	note.reset_size()
-	var middle: Vector2 = (_cards.point(event.seat) + _cards.point(event.value)) / 2.0
-	var at: Vector2 = middle - Vector2(note.size.x / 2.0, NOTE_LIFT) - global_position
+	# On the board's centre line over the middle of the pile's room, which is bare while
+	# cards pass, clear of the leaflets, the notice and the seats (fix 18: midway between
+	# the two seats it lay over a leaflet and a seat card).
+	var middle: Vector2 = Vector2(TableDesk.centre_x(), TableDesk.pile_rect().get_center().y)
+	var at: Vector2 = middle - note.size / 2.0 - global_position
 	var room: Vector2 = get_viewport_rect().size - note.size
 	note.position = at.clamp(Vector2.ZERO, room.max(Vector2.ZERO))
 	note.visible = true
@@ -228,7 +228,7 @@ func _flier(card_id: int, face_up: bool, index: int) -> Control:
 	return view
 
 
-## The seized plot card is torn in two in the middle of the table, under a cut-in.
+## The seized plot card is held up on a cut-in's band, where a face would be, and torn.
 func _seize(event: RunEvent) -> void:
 	var parts: PackedStringArray = event.text.split(",")
 	if parts.size() < 2:
@@ -237,16 +237,19 @@ func _seize(event: RunEvent) -> void:
 		event.value, parts[0].to_int(), parts[1].to_int(), CardInstance.Origin.PLOT
 	)
 	var sub: String = tr("callout.plot_seized.sub").format({"card": CardName.of(card)})
-	var shout: float = _table.callout.shout(
-		tr("callout.plot_seized"), Callout.Tier.CUT_IN, ScreenKit.LOSS, sub
+	# The card is held up on the band left of the words, where a face would be.
+	var callout: Callout = _table.callout
+	var shout: float = callout.shout(
+		tr("callout.plot_seized"),
+		Callout.Tier.CUT_IN,
+		ScreenKit.LOSS,
+		sub,
+		null,
+		true,
+		torn.held_size()
 	)
-	# The card is held up at the left end of the cloth, clear of the words.
-	var words: Rect2 = _table.callout.text_rect()
-	var wide: float = torn.shown_size().x
-	var middle: Vector2 = Vector2(words.position.x - TORN_GAP - wide / 2.0, words.get_center().y)
-	middle.x = maxf(middle.x, wide / 2.0)
 	beats_played += 1
-	_player.hold(maxf(shout, torn.tear(card, middle)))
+	_player.hold(torn.tear(card, callout.held_place(), callout.held_scale(), shout))
 
 
 func _start_beat() -> Tween:
