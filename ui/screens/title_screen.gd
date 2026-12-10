@@ -189,17 +189,16 @@ func _stand_stamp() -> void:
 	_stamp.stand(_poster.on_screen(foot).round(), _poster.on_screen(Vector2(0.0, PAGE.sun_foot)).y)
 
 
-## The cloth where the painting has it, its glow out at each hand that holds it.
+## The cloth where the painting has it, its glow drawn from its silhouette as painted.
 func _hang_cloth() -> void:
 	var outline: PackedVector2Array = []
-	var free: PackedFloat32Array = []
 	for point: Vector2 in PAGE.cloth:
 		outline.append(_poster.on_screen(point))
-		var near: float = INF
-		for held: Vector2 in PAGE.cloth_held:
-			near = minf(near, point.distance_to(held))
-		free.append(smoothstep(PAGE.glow_hand.x, PAGE.glow_hand.y, near))
-	_cloth.hang(outline, free)
+	var silhouette: Image = ClothSilhouette.of(
+		_poster.art, PAGE.cloth, PAGE.cloth_middle, PAGE.cloth_lightness, PAGE.cloth_ink_width
+	)
+	var lies: Rect2 = _poster.box_on_screen(Rect2(ClothSilhouette.box_of(PAGE.cloth)))
+	_cloth.hang(outline, silhouette, lies)
 
 
 ## The family's file's card, while the file holds an entry: behind the boards, whose first

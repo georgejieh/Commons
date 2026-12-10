@@ -122,7 +122,7 @@ extends Resource
 ## grey as dark turned the cream cloth grey-green, off the poster's inks.
 @export var cloth_press: Color = Color(0.82, 0.67, 0.5)
 ## Where hands hold the cloth: the fist at each upper corner, and the hand on its foot.
-## The lettering keeps clear of them, and the cloth's glow is out at them.
+## The lettering keeps clear of them.
 @export
 var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vector2(666, 672)]
 
@@ -209,6 +209,9 @@ var cloth_held: PackedVector2Array = [Vector2(452, 515), Vector2(1012, 532), Vec
 ## How far the cloth's glow reaches, as a multiple of the room's: further, since the
 ## cloth is the largest thing on the page.
 @export var cloth_glow: float = 1.5
-## How near a holding hand the cloth's glow is out, and how far from one it is whole, in
-## the painting's pixels: no light lies over a fist.
-@export var glow_hand: Vector2 = Vector2(36.0, 140.0)
+## The cloth's silhouette read from the painting (ClothSilhouette): the least lightness
+## of the cloth's own paint, under which a pixel is the ink drawn round it, a hand's shade or
+## the banner behind; and how far, in the painting's pixels, the silhouette is grown over
+## that ink. Its glow is that shape grown by one even margin.
+@export var cloth_lightness: float = 0.6
+@export var cloth_ink_width: int = 3
