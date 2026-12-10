@@ -116,6 +116,15 @@ func test_a_tag_says_what_a_step_added() -> void:
 	)
 	assert_str(ScoreSequence.tag_text(cut)).is_equal("−0.5 " + tr("keyword.zeal.name"))
 	assert_that(ScoreSequence.ink_of(cut)).is_equal(ScreenKit.LOSS)
+	# A step whose modifier names it, as Landlord's Ledger's doubling of a kitty card, is
+	# printed under that name, its figure kept.
+	var kitty: ScoreStep = ScoreStep.new(
+		ScoreStep.Figure.GRAIN, ScoreStep.Source.MODIFIER, ScoreStep.Op.ADD, 10.0, 10.0, 20.0
+	)
+	kitty.label_key = "score.step.kitty"
+	var named: String = tr("score.step.kitty").format({"tag": "+10 " + tr("keyword.grain.name")})
+	assert_str(ScoreSequence.tag_text(kitty)).is_equal(named)
+	assert_str(named).is_equal("Kitty: +10 Grain")
 
 
 func test_the_table_waits_for_the_sequence_and_a_click_hurries_it() -> void:

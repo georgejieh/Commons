@@ -35,6 +35,9 @@ var source_id: String = ""
 var modifier_kind: int = -1
 ## The card the step scored on, or -1 when it was the play's.
 var card_id: int = -1
+## The string key that names the step, with {tag} for what it added, from its modifier's
+## step_key; empty when the figure alone names it.
+var label_key: String = ""
 
 
 func _init(

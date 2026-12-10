@@ -123,6 +123,9 @@ func test_the_validator_catches_a_cadre_missing_its_state_line_or_rank() -> void
 	var stray: ModifierDef = _load_def("canteen").duplicate()
 	stray.state_key = "modifier.canteen.text"
 	assert_str(" ".join(ModifierValidator.validate(stray, keys))).contains("state key without")
+	var unnamed: ModifierDef = _load_def("landlords_ledger").duplicate()
+	unnamed.step_key = "score.step.nothing"
+	assert_str(" ".join(ModifierValidator.validate(unnamed, keys))).contains("score.step.nothing")
 	var no_rank: ModifierDef = _load_def("planned_allocation").duplicate()
 	no_rank.parameters = {"percent": 200}
 	assert_str(" ".join(ModifierValidator.validate(no_rank, keys))).contains("rank")
