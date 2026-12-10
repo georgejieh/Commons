@@ -8,6 +8,8 @@ extends GdUnitTestSuite
 
 ## How far the words keep from the printed rule at the sides, in pixels.
 const CLEAR: float = 6.0
+## How far the total's flying figure stands clear above its ticket's top, by ink, in px.
+const FLOAT_CLEAR: float = 4.0
 ## The tag a level's half Zeal floats.
 const ZEAL_TAG: String = "+0.5 Zeal"
 
@@ -109,6 +111,76 @@ func test_a_steps_float_centres_on_its_ticket() -> void:
 				problems.append("%s: no %s tag" % [where, ZEAL_TAG])
 	Saves.run_service().delete()
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+
+
+## The total's figure leaves its ticket from above it, never on it (fix 19: "+567" stood on
+## the WORK POINTS ticket's own 567 until it had risen): from its first frame to its last,
+## the flying figure's ink stands FLOAT_CLEAR px or more above the ticket's painted top,
+## and on its first it is centred on the ticket by ink within 1 px, at every text size in
+## both windows.
+func test_the_totals_float_starts_clear_of_its_ticket() -> void:
+	AppKit.fresh_saves(self)
+	var app: App = AppKit.make(self)
+	app.new_run(5)
+	Settings.set_value("reduced_motion", false)
+	var problems: PackedStringArray = []
+	for level: int in TextSize.count():
+		for screen: Vector2i in ClipCheck.SIZES:
+			Settings.set_value(TextSize.SETTING, level)
+			get_tree().root.size = screen
+			var table: TableScreen = app.show_screen(ScreenId.TABLE, true)
+			await await_idle_frame()
+			table.skip_events()
+			await await_idle_frame()
+			var moments: TableMoments = table.moments
+			var where: String = "size %d %s" % [level, screen]
+			var first: Array[bool] = [true]
+			var seen: Array[bool] = [false]
+			var check: Callable = func() -> void:
+				var ticket: Rect2 = moments.tally.drawn_rects()[ScoreTally.TOTAL]
+				for label: Label in _fliers(moments.fx):
+					seen[0] = true
+					var ink: Rect2 = label.get_global_transform() * Callout.ink_of(label)
+					var clear: float = ticket.position.y - ink.end.y
+					if clear < FLOAT_CLEAR - 0.01:
+						problems.append(
+							(
+								"%s: %s stands %.1f px over its ticket's top"
+								% [where, label.text, clear]
+							)
+						)
+					var off: float = ink.get_center().x - ticket.get_center().x
+					if first[0] and absf(off) > 1.0:
+						problems.append(
+							"%s: %s starts %.1f px off its ticket" % [where, label.text, off]
+						)
+					first[0] = false
+			var on_landed: Callable = check.unbind(1)
+			moments.tally.landed.connect(on_landed)
+			moments.on_event(_zeal_step_play())
+			await TestWait.until(
+				self, func() -> bool: return not moments.sequence.is_running(), "the play's score"
+			)
+			for _frame: int in 40:
+				if _fliers(moments.fx).is_empty():
+					break
+				check.call()
+				await await_idle_frame()
+			moments.tally.landed.disconnect(on_landed)
+			if not seen[0]:
+				problems.append("%s: the total did not fly" % where)
+	Saves.run_service().delete()
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+
+
+## The figures in flight over the table: its shown labels that are not tags.
+func _fliers(fx: TableFx) -> Array[Label]:
+	var flying: Array[Label] = []
+	for child: Node in fx.get_children():
+		var label: Label = child as Label
+		if label != null and label.visible and not fx.shown_tags().has(label):
+			flying.append(label)
+	return flying
 
 
 ## A played Bomb of fives scored by the engine with a level's half Zeal added after it.
