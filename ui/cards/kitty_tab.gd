@@ -10,9 +10,12 @@ extends Control
 ## in the fan, rises with it when the card is picked and lands with it on the pile. It is
 ## never wider than the fan's pitch in the fullest hand less 2 px, so two kitty cards side
 ## by side each show their whole word; the word grows with the text size only as far as
-## that allows. Nothing in the village is new (art/STYLE.md): at stage 0 the cloth is
-## rubbed at its corners, scuffed and its edge uneven, and each stage dulls it toward tea
-## brown, scuffs it more and rubs its corners further.
+## that allows. Nothing in the village is new (art/STYLE.md): at stage 0 the cloth's two
+## free corners are worn round, its top edge wanders by a pixel or so, seeded by the card so
+## it holds still, a weave of threads of uneven strength runs over it, it is scuffed and one
+## corner is rubbed thin, and each stage dulls it toward tea brown, scuffs it more and rubs
+## the corner further. Every mark of wear keeps to the cloth (fix 19: weave and rubbing
+## painted past the rounded corners, and the tab read as a square badge).
 
 ## How far in from the card's left edge the tab's left edge stands, in card pixels.
 const LEFT: float = 1.0
@@ -33,17 +36,24 @@ const SHADOW: Vector2 = Vector2(1.0, 1.5)
 ## The shadow's ink.
 const SHADOW_ALPHA: float = 0.35
 ## How far the tab's edge wanders off true at stage 0 (x) and at the last stage (y), in px.
-const WANDER: Vector2 = Vector2(0.4, 1.1)
+const WANDER: Vector2 = Vector2(0.9, 1.1)
 ## Between the points the edge wanders at, in card pixels.
 const EDGE_STEP: float = 3.0
 ## How far toward tea brown the cloth is dulled at the last stage.
 const DULL: float = 0.3
-## How much the rubbed corners show the board under the cloth, at stage 0 and at the last.
+## How much the rubbed corner shows the board under the cloth, at stage 0 and at the last.
 const RUB: Vector2 = Vector2(0.25, 0.55)
+## The rubbed patch's radius at stage 0 and at the last stage, in card pixels; with RUB_IN
+## it stays inside PAD, off the word.
+const RUB_SIZE: Vector2 = Vector2(2.4, 3.4)
+## How far in from its corner the rubbed patch's middle stands, each way, in card pixels.
+const RUB_IN: float = 1.0
 ## Scuffs across the cloth at stage 0 and at the last stage.
 const SCUFFS: Vector2i = Vector2i(2, 7)
 ## The cloth's weave: a faint darker thread every this many pixels.
 const WEAVE: float = 2.5
+## A weave thread's strength, the faintest (x) and the strongest (y), each drawn between.
+const WEAVE_ALPHA: Vector2 = Vector2(0.1, 0.32)
 ## Seeds the tab's random wear, so a card draws the same each time.
 const SEED: int = 6151
 
@@ -143,8 +153,8 @@ func _draw() -> void:
 	draw_colored_polygon(shadow, Color(ScreenKit.INK, SHADOW_ALPHA))
 	var colour: Color = KittyTab.cloth_colour(worn)
 	draw_colored_polygon(edge, colour)
-	_draw_weave(box, colour)
-	_draw_rubbed(box, rng, worn, colour)
+	_draw_weave(box, edge, rng, colour)
+	_draw_rubbed(box, edge, rng, worn, colour)
 	_draw_word(box, worn)
 
 
@@ -175,29 +185,39 @@ static func _worn_edge(box: Rect2, rng: RandomNumberGenerator, wander: float) ->
 	return made
 
 
-## The bookcloth's weave: faint darker threads on the slant across the tab.
-func _draw_weave(box: Rect2, colour: Color) -> void:
-	var thread: Color = Color(colour.darkened(0.35), 0.35)
+## The bookcloth's weave: faint darker threads on the slant across the tab, each of its
+## own strength, cut to the cloth's outline.
+func _draw_weave(
+	box: Rect2, edge: PackedVector2Array, rng: RandomNumberGenerator, colour: Color
+) -> void:
 	var x: float = box.position.x - box.size.y
 	while x < box.end.x:
-		var from: Vector2 = Vector2(maxf(x, box.position.x), box.position.y)
-		var start_y: float = box.position.y + (from.x - x)
-		var to_x: float = minf(x + box.size.y, box.end.x)
-		var to: Vector2 = Vector2(to_x, box.position.y + (to_x - x))
-		if to.x > from.x + 1.0:
-			draw_line(Vector2(from.x, start_y), to, thread, 1.0)
+		var thread: Color = Color(
+			colour.darkened(0.4), rng.randf_range(WEAVE_ALPHA.x, WEAVE_ALPHA.y)
+		)
+		var line: PackedVector2Array = [
+			Vector2(x, box.position.y), Vector2(x + box.size.y, box.end.y)
+		]
+		_draw_on_cloth(line, edge, thread)
 		x += WEAVE
 
 
-## The corners rubbed to the board under the cloth, and scuffs across it, more of each as
-## the stage wears it.
-func _draw_rubbed(box: Rect2, rng: RandomNumberGenerator, worn: float, colour: Color) -> void:
+## One corner, the card's own, rubbed thin to the board under the cloth, and scuffs across
+## it, more of each as the stage wears it, all cut to the cloth's outline.
+func _draw_rubbed(
+	box: Rect2, edge: PackedVector2Array, rng: RandomNumberGenerator, worn: float, colour: Color
+) -> void:
+	var at_left: bool = rng.randf() < 0.5
+	var corner: Vector2 = Vector2(
+		box.position.x + RUB_IN if at_left else box.end.x - RUB_IN, box.position.y + RUB_IN
+	)
+	var radius: float = lerpf(RUB_SIZE.x, RUB_SIZE.y, worn)
+	var patch: PackedVector2Array = []
+	for step: int in 12:
+		patch.append(corner + Vector2.from_angle(TAU * step / 12.0) * radius)
 	var rubbed: Color = Color(BowlGrime.CLAY, lerpf(RUB.x, RUB.y, worn))
-	for corner: Vector2 in [
-		box.position + Vector2(CORNER, CORNER) * 0.7,
-		Vector2(box.end.x, box.position.y) + Vector2(-CORNER, CORNER) * 0.7,
-	]:
-		draw_circle(corner, rng.randf_range(1.6, 2.4 + worn), rubbed)
+	for part: PackedVector2Array in Geometry2D.intersect_polygons(patch, edge):
+		draw_colored_polygon(part, rubbed)
 	var scuff: Color = Color(colour.lightened(0.3), 0.4)
 	for _scuff: int in roundi(lerpf(SCUFFS.x, SCUFFS.y, worn)):
 		var at: Vector2 = (
@@ -207,7 +227,13 @@ func _draw_rubbed(box: Rect2, rng: RandomNumberGenerator, worn: float, colour: C
 		var run: Vector2 = (
 			Vector2.from_angle(rng.randf_range(-0.4, 0.4)) * rng.randf_range(2.0, 5.0)
 		)
-		draw_line(at, at + run, scuff, 1.0)
+		_draw_on_cloth(PackedVector2Array([at, at + run]), edge, scuff)
+
+
+## Draws a line only where it lies on the cloth, so no wear paints past the tab's edge.
+func _draw_on_cloth(line: PackedVector2Array, edge: PackedVector2Array, ink: Color) -> void:
+	for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(line, edge):
+		draw_polyline(part, ink, 1.0)
 
 
 ## KITTY across the part of the tab that stands above the card, centred by its ink.
