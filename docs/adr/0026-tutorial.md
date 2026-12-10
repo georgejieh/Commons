@@ -49,7 +49,7 @@ The player's 17 cards: a 9; 10 J Q K A; a pair of 5s; four 3s; three 4s and a pa
 | 7 | Play the four 3s | "Four of a kind is a bomb. Play yours on his queens." | "Nothing he holds answers that." |
 | 8 | Lead 4 4 4 with 6 6 | "Three of a kind can carry a pair. Play them together and you are out." | "You are out first, so our side wins the round." |
 | 9 | Open the Rules sheet, then close it | "Open Rules. It lists every hand and what it scores." | "Close it when you have looked. It is always at the table." |
-| 10 | Declare the true need | "As peasants, what we scored went into the Commons, and Zhao paid in for losing. Claim your household's need, and no more." | The dice roll, and the player's shows a 1. "Your die came up 1, so they checked your claim. It was true, so nothing happened." |
+| 10 | Declare the true need | "As peasants, what we scored went into the Commons. Claim your household's need, and no more." | The dice roll, and the player's shows a 1. "Your die came up 1, so they checked your claim. It was true, so nothing happened." |
 
 ### Round 2: the landlord, alone
 
@@ -148,4 +148,4 @@ The owner's playtest found the light wrong in the store: the gilt frame is a box
 
 ## Amendment, 2026-12-09: a round has stakes
 
-[ADR 0047](0047-a-round-has-stakes.md) makes the losing side pay the winners a share of its round. Step 10's line now says Zhao paid into the Commons for losing, and step 17's that the peasants paid the player rent. The authored deals, plays and dice are unchanged, and every claim in the arrival is honest, so its audit still catches no lie.
+[ADR 0047](0047-a-round-has-stakes.md) makes the losing side pay the winners a share of its round. Step 17's follow-up now says the peasants paid the player rent. Step 10's line keeps its one idea, the claim, so the stake is told once, where the player has just won as landlord. The authored deals, plays and dice are unchanged, and every claim in the arrival is honest, so its audit still catches no lie.

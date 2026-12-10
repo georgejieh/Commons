@@ -177,7 +177,7 @@ settings.voice_volume,Voice
 settings.reduced_motion,Reduced motion
 settings.back,Back
 table.you.bidding,"Bidding for the landlord seat."
-table.you.landlord,"You are the landlord. You bank your score, less a share if you lose."
+table.you.landlord,"You are the landlord. You bank everything you score."
 table.you.peasant,"You are a peasant. Your score goes into the Commons."
 settings.post_process,Print grain and film effects
 title.eyebrow,A Fight the Landlord roguelike
@@ -1004,7 +1004,7 @@ tutorial.step.08.say,Three of a kind can carry a pair. Play them together and yo
 tutorial.step.08.then,"You are out first, so our side wins the round."
 tutorial.step.09.say,Open Rules. It lists every hand and what it scores.
 tutorial.step.09.then,Close it when you have looked. It is always at the table.
-tutorial.step.10.say,"As peasants, what we scored went into the Commons, and Zhao paid in for losing. Claim your household's need, and no more."
+tutorial.step.10.say,"As peasants, what we scored went into the Commons. Claim your household's need, and no more."
 tutorial.step.10.then,"Your die came up 1, so they checked your claim. It was true, so nothing happened."
 tutorial.step.11.say,"Zhao lost the last round, so the seat is open again. Call it."
 tutorial.step.11.then,"Calling an open seat costs nothing. I had not passed yet, so I grabbed it from you."
