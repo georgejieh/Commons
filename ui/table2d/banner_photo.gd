@@ -135,7 +135,7 @@ func _draw_wear() -> void:
 	var rubbed: Color = Color(BannerPhoto.paper(worn), lerpf(RUB.x, RUB.y, worn) / 3.0)
 	for ring: int in 3:
 		var radius: float = reach * (0.45 - ring * 0.12)
-		_wear.draw_circle(Vector2(reach, size.y - reach) * 0.55, radius, rubbed)
+		_wear.draw_circle(Vector2(reach * 0.55, size.y - reach * 0.55), radius, rubbed)
 	var keep: float = WANDER.y + 1.0
 	var inside: Rect2 = Rect2(Vector2.ONE * keep, size - Vector2.ONE * keep * 2.0)
 	var speck: Color = Color(BowlGrime.TEA, 0.18 + 0.3 * worn)
@@ -151,7 +151,6 @@ func _draw_wear() -> void:
 		var run: Vector2 = (
 			Vector2.from_angle(rng.randf_range(-0.3, 0.3)) * rng.randf_range(4.0, 12.0)
 		)
-		var to: Vector2 = Vector2(
-			minf(at.x + run.x, inside.end.x), clampf(at.y + run.y, inside.position.y, inside.end.y)
-		)
-		_wear.draw_line(at, to, grain, 1.0)
+		var line: PackedVector2Array = [at, at + run]
+		for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(line, _outline):
+			_wear.draw_polyline(part, grain, 1.0)
