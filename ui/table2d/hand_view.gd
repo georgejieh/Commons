@@ -223,9 +223,14 @@ func deal_in() -> void:
 		tween.tween_property(view, "modulate:a", 1.0, seconds * 0.6).set_delay(delay)
 
 
+## How far apart the cards of a fan of count stand across a hand width wide, card to card.
+static func pitch(count: int, width: float) -> float:
+	return minf(MAX_SPACING, width / maxf(1.0, count))
+
+
 ## Where card index sits for n cards: x, y and rotation. Pure, for tests.
 static func fan_slot(index: int, count: int, width: float) -> Vector3:
-	var spacing: float = minf(MAX_SPACING, width / maxf(1.0, count))
+	var spacing: float = HandView.pitch(count, width)
 	var offset: float = index - (count - 1) / 2.0
 	var x: float = width / 2.0 + offset * spacing
 	var y: float = ARC_DROP * offset * offset

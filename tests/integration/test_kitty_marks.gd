@@ -1,14 +1,16 @@
 extends GdUnitTestSuite
 ## The kitty's cards at the table: once the player takes the kitty as landlord, its cards in
-## the hand carry a slip of the ledger's paper tucked behind them (KittySlip), learned from
-## the round's KITTY_TAKEN event, and say "From the kitty." when hovered; a kitty card that
-## left the hand, by a Levy trade or a plot swap, takes no mark with it, and the marked
+## the hand carry a tab of the ledger's oxblood cover tucked behind them with KITTY on it
+## (KittyTab), learned from the round's KITTY_TAKEN event, and need no tip; a kitty card
+## that left the hand, by a Levy trade or a plot swap, takes no mark with it, and the marked
 ## cards are exactly those Landlord's Ledger doubles, in a round with Struggle Session, Levy
-## and a plot swap in it. A marked card played lands on the pile with its slip. In the
-## fullest hand, twenty cards, every slip shows whole, above its card's top edge, under no
-## other card and on the screen, at every text size in both windows, and a marked card
-## lifted by the cursor or picked keeps its slip off the role strip's words. A round saved
-## and resumed marks them again, on the pile too. A peasant's hand carries none.
+## and a plot swap in it. A marked card played lands on the pile with its tab. In the
+## fullest hand, twenty cards, every tab shows whole, above its card's top edge, under no
+## other card and on the screen, never wider than the fan's pitch less 2 px, at every text
+## size in both windows, and a marked card lifted by the cursor or picked keeps its tab off
+## the role strip's words. The tab stands off the poster's palest sky and its word off the
+## tab, in colour and in gray. A round saved and resumed marks them again, on the pile too.
+## A peasant's hand carries none.
 
 const SEEDS: Array[int] = [4242, 4301, 5101, 7731, 6011, 3307]
 const LEDGER: String = "landlords_ledger"
@@ -147,11 +149,11 @@ func test_the_marked_cards_are_the_kittys_in_hand_and_the_ones_the_ledger_double
 	assert_array(marked).contains_exactly_in_any_order(_doubled())
 	assert_int(marked.size()).is_less(_kitty().size())
 	assert_bool(marked.is_empty()).is_false()
+	# The tab says what it is: no card carries a tip for it.
 	for view: CardView in table.hand_view.views():
-		var said: String = tr("card.kitty") if view.shows_kitty() else ""
-		assert_str(view.tooltip_text).is_equal(said)
-	assert_str(tr("card.kitty")).is_equal("From the kitty.")
-	# Played, a marked card lands on the pile with its slip.
+		assert_str(view.tooltip_text).is_empty()
+	assert_str(KittyTab.word()).is_equal("KITTY")
+	# Played, a marked card lands on the pile with its tab.
 	var one: Array[int] = [marked[0]]
 	assert_int(_app.controller.play(one)).is_equal(RunController.OK)
 	var pile: TrickPile = table.pile
@@ -163,7 +165,7 @@ func test_the_marked_cards_are_the_kittys_in_hand_and_the_ones_the_ledger_double
 
 ## A round saved after the landlord played a kitty card and resumed as Continue resumes it
 ## (App.resume_to_screen): the table, made again from the save, marks the kitty's cards
-## still held and no other, and the card played lies on the pile with its slip, under a
+## still held and no other, and the card played lies on the pile with its tab, under a
 ## villager's play that beat it.
 func test_a_resumed_round_marks_the_kittys_cards_again() -> void:
 	var played: Array[int] = await _kitty_card_on_top()
@@ -234,7 +236,7 @@ func _kitty_card_on_top() -> Array[int]:
 	return []
 
 
-func test_a_peasants_hand_carries_no_slip() -> void:
+func test_a_peasants_hand_carries_no_tab() -> void:
 	_app.new_run(SEEDS[0])
 	var driver: ControllerScript = ControllerScript.new()
 	for _step: int in STEPS:
@@ -251,18 +253,18 @@ func test_a_peasants_hand_carries_no_slip() -> void:
 
 
 ## The fullest hand, the landlord's twenty cards with all three of the kitty's in it: at
-## every text size in both windows exactly those three carry the slip, and each slip shows
-## whole: on the screen, standing above its card's top edge and under none of the cards
-## laid over it. At rest and lifted by the cursor, while the role strip stands, it keeps
-## off the strip's words; picked, it rises with its card and the strip stands down.
-func test_the_slips_show_whole_in_the_fullest_hand() -> void:
+## every text size in both windows exactly those three carry the tab, and each tab shows
+## whole: on the screen, standing about 20 px above its card's top edge, no wider than the
+## fan's pitch less 2 px, and under none of the cards laid over it. At rest and lifted by
+## the cursor, while the role strip stands, it keeps off the strip's words; picked, it
+## rises with its card and the strip stands down.
+func test_the_tabs_show_whole_in_the_fullest_hand() -> void:
 	Settings.set_value("reduced_motion", true)
 	assert_bool(_stage(false)).is_true()
 	var kitty: Array[int] = _kitty()
 	assert_int(kitty.size()).is_equal(3)
-	assert_float(KittySlip.shown().end.y).is_equal(0.0)
-	assert_float(KittySlip.STANDS.y).is_greater_equal(12.0)
-	assert_float(KittySlip.STANDS.x).is_less_equal(14.0)
+	assert_float(KittyTab.shown().end.y).is_equal(0.0)
+	assert_float(KittyTab.STANDS).is_equal_approx(20.0, 2.0)
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			Settings.set_value(TextSize.SETTING, level)
@@ -271,6 +273,7 @@ func test_the_slips_show_whole_in_the_fullest_hand() -> void:
 			var views: Array[CardView] = table.hand_view.views()
 			assert_int(views.size()).is_equal(20)
 			var where: String = "size %d %s" % [level, screen]
+			_check_width(views, where)
 			(
 				assert_array(_marked(table))
 				. override_failure_message(where)
@@ -294,12 +297,12 @@ func _check_lifts(table: TableScreen, views: Array[CardView], index: int, where:
 	for lift: float in [0.0, CardView.CURSOR_LIFT]:
 		view.position = rest - Vector2(0.0, lift)
 		var said: String = "%s lifted %d" % [where, lift]
-		_check_slip(table, views, index, said)
-		var slip: Rect2 = _slip_on_screen(view)
+		_check_tab(table, views, index, said)
+		var tab: Rect2 = _tab_on_screen(view)
 		(
-			assert_bool(slip.intersects(words))
+			assert_bool(tab.intersects(words))
 			. override_failure_message(
-				"%s: slip %s on the role strip's words %s" % [said, slip, words]
+				"%s: tab %s on the role strip's words %s" % [said, tab, words]
 			)
 			. is_false()
 		)
@@ -309,14 +312,14 @@ func _check_lifts(table: TableScreen, views: Array[CardView], index: int, where:
 	assert_float(view.position.y).override_failure_message(where).is_less(rest.y)
 	assert_bool(view.shows_kitty()).override_failure_message(where).is_true()
 	assert_bool(strip.is_visible_in_tree()).override_failure_message(where).is_false()
-	_check_slip(table, views, index, "%s picked" % where)
+	_check_tab(table, views, index, "%s picked" % where)
 	_app.hand.clear()
 	await await_idle_frame()
 
 
-## The slip's showing part on the screen, as the box round its corners.
-func _slip_on_screen(view: CardView) -> Rect2:
-	var shown: Rect2 = KittySlip.shown()
+## The tab's showing part on the screen, as the box round its corners.
+func _tab_on_screen(view: CardView) -> Rect2:
+	var shown: Rect2 = KittyTab.shown()
 	var to_screen: Transform2D = view.get_global_transform()
 	var box: Rect2 = Rect2(to_screen * shown.position, Vector2.ZERO)
 	for corner: Vector2 in [
@@ -326,11 +329,11 @@ func _slip_on_screen(view: CardView) -> Rect2:
 	return box
 
 
-## Points across the slip's showing part, on a grid: each on the screen, outside its own
+## Points across the tab's showing part, on a grid: each on the screen, outside its own
 ## card and under none of the cards laid over it.
-func _check_slip(table: TableScreen, views: Array[CardView], index: int, where: String) -> void:
+func _check_tab(table: TableScreen, views: Array[CardView], index: int, where: String) -> void:
 	var view: CardView = views[index]
-	var shown: Rect2 = KittySlip.shown()
+	var shown: Rect2 = KittyTab.shown()
 	var to_screen: Transform2D = view.get_global_transform()
 	var screen: Rect2 = table.get_viewport().get_visible_rect()
 	for row: int in 5:
@@ -339,7 +342,7 @@ func _check_slip(table: TableScreen, views: Array[CardView], index: int, where: 
 			var on: Vector2 = to_screen * at
 			(
 				assert_bool(screen.has_point(on))
-				. override_failure_message("%s: slip at %s off the screen" % [where, on])
+				. override_failure_message("%s: tab at %s off the screen" % [where, on])
 				. is_true()
 			)
 			for later: int in range(index + 1, views.size()):
@@ -347,6 +350,48 @@ func _check_slip(table: TableScreen, views: Array[CardView], index: int, where: 
 				var local: Vector2 = over.get_global_transform().affine_inverse() * on
 				(
 					assert_bool(Rect2(Vector2.ZERO, over.size).has_point(local))
-					. override_failure_message("%s: slip at %s under card %d" % [where, on, later])
+					. override_failure_message("%s: tab at %s under card %d" % [where, on, later])
 					. is_false()
 				)
+
+
+## The tab no wider than the fan's pitch less 2 px, its word whole on it with its pads, and
+## the word as large as that bound allows at the text size now: never past the Standard
+## size's growth.
+func _check_width(views: Array[CardView], where: String) -> void:
+	var pitch: float = views[1].position.x - views[0].position.x
+	var wide: float = KittyTab.cloth().size.x
+	(
+		assert_float(wide)
+		. override_failure_message("%s: tab %.1f wide, pitch %.1f" % [where, wide, pitch])
+		. is_less_equal(pitch - KittyTab.PITCH_ROOM + 0.01)
+	)
+	var font: Font = ScreenKit.DISPLAY_BOLD
+	var type: int = KittyTab.type_size()
+	var said: float = font.get_string_size(KittyTab.word(), HORIZONTAL_ALIGNMENT_LEFT, -1, type).x
+	(
+		assert_float(said + KittyTab.PAD * 2.0)
+		. override_failure_message("%s: word %.1f does not fit %.1f" % [where, said, wide])
+		. is_less_equal(wide + 0.01)
+	)
+	assert_int(type).override_failure_message(where).is_less_equal(TextSize.px(KittyTab.TYPE))
+	var caps: float = font.get_ascent(type) - WordBox.cap_drop(font, type)
+	print("KITTY TAB %s: %d px type, %.1f px capitals, %.1f px wide" % [where, type, caps, wide])
+
+
+## The tab's cloth stands off the poster's palest sky behind the hand at 4:1 or more, and
+## its word off the cloth at 4.5:1 or more, at stage 0 and at the most wear; contrast by
+## luminance, so it holds in gray as in colour.
+func test_the_tab_and_its_word_stand_off_the_sky() -> void:
+	# The palest sky behind the hand in the twenty-first render, at Standard.
+	var sky: Color = Color8(250, 228, 185)
+	for worn: float in [BowlGrime.BASE_WEAR, 1.0]:
+		var cloth: Color = KittyTab.cloth_colour(worn)
+		var on_sky: float = Contrast.ratio(cloth, sky)
+		var word: float = Contrast.ratio(KittyTab.word_colour(worn), cloth)
+		print("KITTY TAB wear %.2f: cloth on sky %.2f, word on cloth %.2f" % [worn, on_sky, word])
+		assert_float(on_sky).is_greater_equal(4.0)
+		assert_float(word).is_greater_equal(4.5)
+	# Not the signal's vermilion: darker by luminance, plainly.
+	var vermilion: float = Contrast.ratio(TableDesk.DESK.ledger_cover, ScreenKit.RED)
+	assert_float(vermilion).is_greater(1.3)

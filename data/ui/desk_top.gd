@@ -140,6 +140,10 @@ extends Resource
 @export var ledger_rule_ink: Color = Color(0.3, 0.42, 0.6, 0.32)
 ## The ink of the margin rule, red.
 @export var ledger_margin_ink: Color = Color(0.66, 0.16, 0.12, 0.36)
+## The oxblood of the Work Points ledger's cloth cover where it lies in shadow, read from
+## its stage-0 art (the darkest twentieth of its red, 841613): the kitty's tab is cut from
+## it (KittyTab), a red far darker than the vermilion that means a signal.
+@export var ledger_cover: Color = Color(0.518, 0.086, 0.075)
 ## How broad a hairline (x), the rule that closes the totals (y) and the title's rule (z)
 ## are, in pixels: the title's is the heaviest on the page. At 2 px a heavier rule read no
 ## heavier than a hairline across two rows of pixels (the seventh render), and at 3 px the
