@@ -152,6 +152,14 @@ func lay_over(screen: TableScreen, pool_parent: Control) -> void:
 	TableDesk.place(screen, screen.moments, Rect2(Vector2.ZERO, STAGE))
 	screen.pause.at_table = true
 	screen.add_child(screen.swap_sheet)
+	# The sheet comes up over the ledger's foot: a line it cuts shows not at all (fix 17).
+	var swap: PlotSwapSheet = screen.swap_sheet
+	var cover: Callable = func() -> void:
+		var paper: Rect2 = swap.paper().get_global_rect() if swap.visible else Rect2()
+		LedgerRules.cover(screen.ledger, paper)
+	swap.visibility_changed.connect(cover)
+	swap.paper().item_rect_changed.connect(cover)
+	screen.ledger.sort_children.connect(cover)
 	for sheet: Control in [screen.cheat_sheet, screen.pause]:
 		screen.add_child(sheet)
 		sheet.set_deferred("size", STAGE)

@@ -3,7 +3,8 @@ extends GdUnitTestSuite
 ## hand, the round's most swaps and the plot at its largest, as the data sets them, on
 ## both screens at every text size (ADR 0034). Everything on it is on the screen, its
 ## three places stand apart in order, every card is inside the paper and the buttons
-## clear the cards.
+## clear the cards. The ledger beside it, as full as a round makes it, shows each of its
+## lines whole or not at all where the sheet's paper comes up over it (fix 17).
 
 const SEED: int = 4301
 const LANDLORD_HAND: int = 20
@@ -97,6 +98,44 @@ func test_a_full_hand_and_plot_fit_on_both_screens_at_every_text_size() -> void:
 			await await_idle_frame()
 			await await_idle_frame()
 			_check(table, "level %d %s" % [level, screen_size])
+
+
+func test_the_ledger_shows_each_line_whole_or_not_at_all_under_the_sheet() -> void:
+	var table: TableScreen = await _to_swap()
+	var checked: int = 0
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			table = _app.show_screen(ScreenId.TABLE, true)
+			await await_idle_frame()
+			_fill(table)
+			var ledger: Ledger = table.ledger
+			for play: int in Ledger.MAX_PLAYS:
+				ledger.add_play(play % 3, 99.0, 9.0, 1.5, 1336.5)
+			ledger.add_stakes(true, 999.0)
+			for _frame: int in 3:
+				await await_idle_frame()
+			var paper: Rect2 = _sheet(table).paper().get_global_rect()
+			var shown: int = 0
+			for node: Node in ledger.get_children():
+				var line: Control = node as Control
+				if line == null or not line.is_visible_in_tree() or line.size.y <= 0.0:
+					continue
+				if line.modulate.a <= 0.01:
+					continue
+				shown += 1
+				var rect: Rect2 = line.get_global_rect()
+				(
+					assert_bool(rect.intersects(paper))
+					. override_failure_message(
+						"level %d %s: %s at %s under %s" % [level, screen_size, line, rect, paper]
+					)
+					. is_false()
+				)
+			assert_int(shown).is_greater(0)
+			checked += 1
+	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size())
 
 
 func _check(table: TableScreen, where: String) -> void:

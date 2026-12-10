@@ -265,6 +265,17 @@ static func _ink_edge(score: Label) -> void:
 		style.content_margin_right = margin
 
 
+## Shows each of the ledger's lines whole or not at all under a sheet's paper lying at
+## over on screen: a line the paper comes up over is put out, the rest shown. An empty
+## rect shows them all.
+static func cover(ledger: Ledger, over: Rect2) -> void:
+	for node: Node in ledger.get_children():
+		var line: Control = node as Control
+		if line != null:
+			var under: bool = over.has_area() and line.get_global_rect().intersects(over)
+			line.modulate.a = 0.0 if under else 1.0
+
+
 ## How far a node's top stands below root's, in root's coordinates.
 static func _top_in(item: Control, root: Control) -> float:
 	return (root.get_global_transform().affine_inverse() * item.get_global_position()).y
