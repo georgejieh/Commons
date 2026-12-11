@@ -1,53 +1,61 @@
 extends GdUnitTestSuite
-## A villager family's own hunger and Denunciation (ADR 0048): the split moves a seated
-## villager's hunger by what it was paid against its fair share, a winning villager
-## landlord is fed, both counts stay between none and the most, each has two bands, and
-## the bands move the honesty the family claims at, with Qin's own shift taking the lower.
+## A villager family's own hunger and Denunciation (ADR 0048): a household's own Quota is
+## a share of the curve's target with no norm, file or boss on it, for the rounds the
+## Quota ran; what reached it is what it banked as landlord and was paid at the splits;
+## at the close its hunger falls when it met that Quota and rises when it missed, the
+## player, a boss and a run with no roster left alone; both counts stay between none and
+## the most, each has two bands, and the bands move the honesty the family claims at, with
+## Qin's own shift taking the lower.
 
 const VILLAGE: VillageBook = preload("res://data/villagers/village.tres")
 const METERS: MeterTable = preload("res://data/run/meters.tres")
 const POOL: int = 1000
-## The player's claim when it lies: far above the true need.
-const LIE: int = 90
 ## The villager in seat 2, honest in every claim it makes.
 const VILLAGER: String = "wang"
 ## The landlord in seat 1.
 const LANDLORD: String = "zhao"
+## The first small Quota's own target on the curve, and its rounds.
+const TARGET: float = 1500.0
+const ROUNDS: int = 4
 
 
-## A roster run with the player in seat 0, the landlord in seat 1 and Wang in seat 2.
+## A roster run with the player in seat 0, the landlord in seat 1 and Wang in seat 2, in
+## the first small Quota after all its rounds.
 func _state() -> RunState:
 	var state: RunState = RunState.new(7)
 	Roster.start(state, VILLAGE, [])
 	state.table.assign([RunState.DEFAULT_TABLE[0], LANDLORD, VILLAGER])
 	state.landlord_seat = 1
 	state.commons_pool = POOL
+	state.year = 1
+	state.set_type = RunState.SetType.SMALL
+	state.round_index = ROUNDS
 	return state
-
-
-## Splits state's pool with the player claiming need and Wang honest, every claim audited
-## when audited, and moves the villagers' hunger as the settlement does.
-func _split(state: RunState, need: int, audited: bool, landlord_won: bool = false) -> void:
-	var configs: Array[BotConfig] = RunScript.bots()
-	configs[2].honesty = 1.0
-	var events: Array[RunEvent] = []
-	var faces: int = RunPools.AUDIT.die_sides if audited else 0
-	var pool: int = state.commons_pool
-	RoundBanking.split(state, 0, need, configs, RunDefaults.PARAMS, events, faces)
-	var most: int = RunDefaults.PARAMS.meter_max
-	var fair: int = RunDefaults.PARAMS.base_need
-	VillagerStates.after_split(state, 0, events, 0, pool, fair, landlord_won, METERS, most)
 
 
 func _row(id: String) -> int:
 	return METERS.source(id).amount
 
 
+## The events of a Quota in which the landlord banked banked and Wang was paid paid.
+func _quota(banked: float, paid: int) -> Array[RunEvent]:
+	var events: Array[RunEvent] = []
+	events.append(RunEvent.new(RunEvent.Type.BANKED, 1, 0, banked))
+	events.append(RunEvent.new(RunEvent.Type.SHARE_PAID, 0, 300))
+	events.append(RunEvent.new(RunEvent.Type.SHARE_PAID, 2, paid))
+	return events
+
+
+func _close(state: RunState, events: Array[RunEvent]) -> void:
+	var most: int = RunDefaults.PARAMS.meter_max
+	VillagerStates.close_quota(state, 0, SetConfig.new(), events, METERS, most)
+
+
 func test_the_rows_and_bands_are_data() -> void:
 	assert_int(_row(VillagerStates.CAUGHT_LIE)).is_equal(25)
-	assert_int(_row(VillagerStates.FED)).is_equal(-10)
-	assert_int(_row(VillagerStates.SHORT)).is_equal(15)
-	assert_int(_row(VillagerStates.UNPAID)).is_equal(25)
+	assert_int(_row(VillagerStates.MET)).is_equal(-20)
+	assert_int(_row(VillagerStates.MISSED)).is_equal(40)
+	assert_int(METERS.villager_quota_percent).is_equal(50)
 	assert_int(METERS.villager_watched).is_equal(25)
 	assert_int(METERS.villager_marked).is_equal(METERS.denunciation.mid)
 	assert_int(METERS.villager_hungry).is_equal(40)
@@ -56,28 +64,58 @@ func test_the_rows_and_bands_are_data() -> void:
 	assert_int(_row(RunMeters.CAUGHT_LIE)).is_equal(3)
 
 
-func test_a_fair_share_feeds_the_villager() -> void:
+## Half the curve's target, for the rounds the Quota ran of the most it may.
+func test_a_households_quota_is_half_the_curves_target_for_the_rounds_run() -> void:
+	var sets: SetConfig = SetConfig.new()
+	assert_float(sets.target(1, RunState.SetType.SMALL)).is_equal(TARGET)
+	assert_int(sets.max_rounds()).is_equal(ROUNDS)
+	var small: RunState.SetType = RunState.SetType.SMALL
+	assert_float(VillagerStates.household_quota(sets, 1, small, 4, 50)).is_equal(750.0)
+	assert_float(VillagerStates.household_quota(sets, 1, small, 2, 50)).is_equal(375.0)
+	assert_float(VillagerStates.household_quota(sets, 1, small, 1, 50)).is_equal(187.5)
+	var boss: float = sets.target(2, RunState.SetType.BOSS)
+	var asked: float = VillagerStates.household_quota(sets, 2, RunState.SetType.BOSS, 3, 40)
+	assert_float(asked).is_equal_approx(boss * 0.4 * 3.0 / 4.0, 1e-6)
+
+
+## What the landlord banked and the shares a villager was paid are its take; the player's
+## seat is left out, and a caught claim's nothing adds nothing.
+func test_the_take_counts_the_landlords_bank_and_the_peasants_shares() -> void:
+	var events: Array[RunEvent] = _quota(400.5, 120)
+	events.append(RunEvent.new(RunEvent.Type.BANKED, 2, 0, 80.0))
+	events.append(RunEvent.new(RunEvent.Type.SHARE_PAID, 2, 0))
+	events.append(RunEvent.new(RunEvent.Type.BANKED, 0, 0, 999.0))
+	events.append(RunEvent.new(RunEvent.Type.ROUND_SCORED, 2, 0, 5000.0))
+	var table: Array[String] = [RunState.DEFAULT_TABLE[0], LANDLORD, VILLAGER]
+	var took: Dictionary[String, float] = VillagerStates.takes(events, table, 0)
+	assert_float(took[LANDLORD]).is_equal(400.5)
+	assert_float(took[VILLAGER]).is_equal(200.0)
+	assert_bool(took.has(RunState.DEFAULT_TABLE[0])).is_false()
+
+
+## At or over its own Quota a household's hunger falls by the met row; under it, it rises
+## by the missed row; each family once, logged with the change and the hunger reached.
+func test_a_met_quota_lowers_hunger_and_a_missed_one_raises_it() -> void:
 	var state: RunState = _state()
-	state.villager_hunger[VILLAGER] = 30
-	_split(state, RunDefaults.PARAMS.base_need, false)
-	assert_int(state.villager_hunger[VILLAGER]).is_equal(30 + _row(VillagerStates.FED))
+	state.villager_hunger[LANDLORD] = 60
+	state.villager_hunger[VILLAGER] = 10
+	var events: Array[RunEvent] = _quota(750.0, 749)
+	_close(state, events)
+	assert_int(state.villager_hunger[LANDLORD]).is_equal(60 + _row(VillagerStates.MET))
+	assert_int(state.villager_hunger[VILLAGER]).is_equal(10 + _row(VillagerStates.MISSED))
+	var moves: Array[RunEvent] = _moves(events)
+	assert_int(moves.size()).is_equal(2)
+	assert_int(moves[0].seat).is_equal(1)
+	assert_int(moves[0].value).is_equal(_row(VillagerStates.MET))
+	assert_float(moves[0].amount).is_equal(40.0)
+	assert_str(moves[0].text).is_equal(LANDLORD)
+	assert_int(moves[1].value).is_equal(_row(VillagerStates.MISSED))
+	assert_float(moves[1].amount).is_equal(50.0)
 
 
-func test_a_share_under_the_fair_one_leaves_the_villager_short() -> void:
-	var state: RunState = _state()
-	_split(state, LIE, false)
-	assert_int(state.villager_hunger[VILLAGER]).is_equal(_row(VillagerStates.SHORT))
-
-
-## The player caught: Wang is paid the whole pool, more than its fair half, so it is fed.
-func test_the_villager_paid_more_than_its_fair_share_is_fed() -> void:
-	var state: RunState = _state()
-	state.villager_hunger[VILLAGER] = 5
-	_split(state, LIE, true)
-	assert_int(state.villager_hunger[VILLAGER]).is_equal(0)
-
-
-func test_a_caught_villager_is_paid_nothing_and_goes_hungrier() -> void:
+## A caught claim is paid nothing, so a household caught at every split takes nothing
+## from the Commons and misses its Quota.
+func test_a_household_caught_every_split_misses_its_quota() -> void:
 	var state: RunState = _state()
 	var configs: Array[BotConfig] = RunScript.bots()
 	configs[2].honesty = 0.0
@@ -87,81 +125,87 @@ func test_a_caught_villager_is_paid_nothing_and_goes_hungrier() -> void:
 	var fair: int = RunDefaults.PARAMS.base_need
 	RoundBanking.split(state, 0, fair, configs, RunDefaults.PARAMS, events, sides, caught)
 	assert_array(caught).contains_exactly([2])
-	var most: int = RunDefaults.PARAMS.meter_max
-	VillagerStates.after_split(state, 0, events, 0, POOL, fair, false, METERS, most)
-	assert_int(state.villager_hunger[VILLAGER]).is_equal(_row(VillagerStates.UNPAID))
+	assert_float(VillagerStates.takes(events, state.table, 0).get(VILLAGER, 0.0)).is_equal(0.0)
+	_close(state, events)
+	assert_int(state.villager_hunger[VILLAGER]).is_equal(_row(VillagerStates.MISSED))
 
 
-## Every claim caught, or nothing in the pool: nobody is paid, and the villager goes hungrier.
-func test_a_lost_or_empty_pool_leaves_the_villager_unpaid() -> void:
-	var lost: RunState = _state()
-	var configs: Array[BotConfig] = RunScript.bots()
-	configs[2].honesty = 0.0
-	var events: Array[RunEvent] = []
-	var sides: int = RunPools.AUDIT.die_sides
-	RoundBanking.split(lost, 0, LIE, configs, RunDefaults.PARAMS, events, sides)
-	var most: int = RunDefaults.PARAMS.meter_max
-	var fair: int = RunDefaults.PARAMS.base_need
-	VillagerStates.after_split(lost, 0, events, 0, POOL, fair, false, METERS, most)
-	assert_int(lost.villager_hunger[VILLAGER]).is_equal(_row(VillagerStates.UNPAID))
-	var empty: RunState = _state()
-	empty.commons_pool = 0
-	_split(empty, fair, false)
-	assert_int(empty.villager_hunger[VILLAGER]).is_equal(_row(VillagerStates.UNPAID))
+## The household's Quota is the curve's: a norm raised by overfulfilment, the family's
+## file and a False Report move the player's target and not the household's.
+func test_the_households_quota_has_no_norm_or_file_on_it() -> void:
+	var state: RunState = _state()
+	state.norm_steps = 3
+	state.identity.file_entries = 4
+	state.books.norm_in_force = 20
+	var raised: float = RunBooks.raised_target(SetConfig.new().normed(TARGET, 3), state)
+	assert_float(raised).is_greater(TARGET)
+	_close(state, _quota(750.0, 750))
+	assert_int(state.villager_hunger[LANDLORD]).is_equal(0)
+	assert_int(state.villager_hunger[VILLAGER]).is_equal(0)
 
 
-func test_a_villager_landlord_is_fed_when_it_wins_and_not_moved_when_it_loses() -> void:
-	var won: RunState = _state()
-	won.villager_hunger[LANDLORD] = 50
-	_split(won, RunDefaults.PARAMS.base_need, false, true)
-	assert_int(won.villager_hunger[LANDLORD]).is_equal(50 + _row(VillagerStates.FED))
-	var lost: RunState = _state()
-	lost.villager_hunger[LANDLORD] = 50
-	_split(lost, RunDefaults.PARAMS.base_need, false, false)
-	assert_int(lost.villager_hunger[LANDLORD]).is_equal(50)
+## A Quota closed in two rounds of four asks half as much of a household.
+func test_a_quick_quota_asks_less() -> void:
+	var quick: RunState = _state()
+	quick.round_index = 2
+	_close(quick, _quota(375.0, 374))
+	assert_int(quick.villager_hunger[LANDLORD]).is_equal(0)
+	assert_int(quick.villager_hunger[VILLAGER]).is_equal(_row(VillagerStates.MISSED))
 
 
-## The player's seat and every family not seated keep what they had; a run with no roster
-## moves nobody.
-func test_only_seated_villagers_are_moved() -> void:
+## The player's seat, a boss's seat and every family not seated keep what they had; a run
+## with no roster moves nobody.
+func test_only_seated_villagers_that_are_not_a_boss_are_moved() -> void:
 	var state: RunState = _state()
 	state.villager_hunger["li"] = 45
-	_split(state, LIE, false)
+	state.boss_family = LANDLORD
+	state.villager_hunger[LANDLORD] = 20
+	var events: Array[RunEvent] = _quota(0.0, 0)
+	_close(state, events)
 	assert_int(state.villager_hunger["li"]).is_equal(45)
+	assert_int(state.villager_hunger[LANDLORD]).is_equal(20)
 	assert_bool(state.villager_hunger.has(RunState.DEFAULT_TABLE[0])).is_false()
+	assert_int(_moves(events).size()).is_equal(1)
 	var bare: RunState = _state()
 	bare.roster.clear()
-	_split(bare, LIE, false)
+	var none: Array[RunEvent] = _quota(0.0, 0)
+	_close(bare, none)
 	assert_bool(bare.villager_hunger.is_empty()).is_true()
+	assert_int(_moves(none).size()).is_equal(0)
 
 
 func test_hunger_stays_between_none_and_the_most() -> void:
 	var fed: RunState = _state()
-	_split(fed, RunDefaults.PARAMS.base_need, false)
+	var events: Array[RunEvent] = _quota(TARGET, POOL)
+	_close(fed, events)
 	assert_int(fed.villager_hunger[VILLAGER]).is_equal(0)
+	assert_int(_moves(events)[1].value).is_equal(0)
 	var most: int = RunDefaults.PARAMS.meter_max
 	var starved: RunState = _state()
 	starved.villager_hunger[VILLAGER] = most - 1
-	_split(starved, LIE, false)
+	_close(starved, _quota(0.0, 0))
 	assert_int(starved.villager_hunger[VILLAGER]).is_equal(most)
 
 
-## Each move is logged with the change, the hunger reached and the family.
-func test_each_move_is_logged() -> void:
+## One missed Quota marks a household hungry and a second running starving (0, 40, 80);
+## met Quotas bring it down by 20 each, so from 80 the first leaves it hungry at 60, the
+## second still hungry at 40, and the third at 20 no longer hungry.
+func test_the_bands_over_consecutive_quotas() -> void:
 	var state: RunState = _state()
-	state.villager_hunger[VILLAGER] = 4
-	var events: Array[RunEvent] = []
-	RoundBanking.split(state, 0, 10, RunScript.bots(), RunDefaults.PARAMS, events)
-	var most: int = RunDefaults.PARAMS.meter_max
-	VillagerStates.after_split(state, 0, events, 0, POOL, 10, true, METERS, most)
-	var moves: Array[RunEvent] = events.filter(
+	var bands: Array[VillagerStates.Hunger] = []
+	for met: bool in [false, false, true, true, true, false]:
+		_close(state, _quota(0.0, 750 if met else 0))
+		bands.append(VillagerStates.hunger(state, VILLAGER, METERS))
+	var none: VillagerStates.Hunger = VillagerStates.Hunger.NONE
+	var hungry: VillagerStates.Hunger = VillagerStates.Hunger.HUNGRY
+	var starving: VillagerStates.Hunger = VillagerStates.Hunger.STARVING
+	assert_array(bands).is_equal([hungry, starving, hungry, hungry, none, hungry])
+
+
+func _moves(events: Array[RunEvent]) -> Array[RunEvent]:
+	return events.filter(
 		func(event: RunEvent) -> bool: return event.type == RunEvent.Type.VILLAGER_HUNGER
 	)
-	assert_int(moves.size()).is_equal(2)
-	for event: RunEvent in moves:
-		assert_str(event.text).is_equal(state.table[event.seat])
-		assert_float(event.amount).is_equal(float(state.villager_hunger[event.text]))
-	assert_int(moves[0].value).is_equal(-4)
 
 
 func test_the_two_bands_of_each_count() -> void:

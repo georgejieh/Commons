@@ -14,9 +14,6 @@ var _configs: Array[BotConfig]
 var _pools: RunPools
 var _campaigns: RunCampaigns
 var _debuffs: RunDebuffs
-## True when the round last banked was won by its landlord, whose villager is fed at the
-## split that follows (ADR 0048).
-var _landlord_won: bool = false
 
 
 func _init(
@@ -50,7 +47,6 @@ func bank(played: RoundState, scoring: RoundScoring) -> void:
 	var finish: RoundEvent.Finish = played.events()[-1].value as RoundEvent.Finish
 	var winner: int = played.winner()
 	var landlord: int = _state.landlord_seat
-	_landlord_won = winner == landlord
 	var ending: RoundContext = RoundContext.new(landlord, winner, finish)
 	ending.landlord_cards = played.remaining()[landlord]
 	_stack.run_round_end(ending)
@@ -80,7 +76,7 @@ func bank(played: RoundState, scoring: RoundScoring) -> void:
 
 
 ## Splits the Commons among the needs declared, player_need the player's, audits each
-## claim, and answers what the audit found and what each villager was paid.
+## claim, and answers what the audit found.
 func split(player_need: int) -> void:
 	var faces: int = NeedAudit.faces(_state, _pools.audit, _stack)
 	var caught: Array[int] = []
@@ -88,7 +84,6 @@ func split(player_need: int) -> void:
 	# A claim reads the meters as they stand when it is made (ADR 0043).
 	var shifted: Array[int] = TraitShifts.apply(_state, _configs, RunDefaults.VILLAGE, _meters)
 	var claims_from: int = events.size()
-	var pool: int = _state.commons_pool
 	if RoundBanking.split(
 		_state,
 		RunLoop.PLAYER,
@@ -108,17 +103,6 @@ func split(player_need: int) -> void:
 			_raise(RunMeters.CAUGHT_LIE)
 		else:
 			VillagerStates.denounce(_state, seat, _meters, _params.meter_max, events)
-	VillagerStates.after_split(
-		_state,
-		RunLoop.PLAYER,
-		events,
-		claims_from,
-		pool,
-		_params.base_need,
-		_landlord_won,
-		_meters,
-		_params.meter_max
-	)
 	_settle_need(player_need, caught)
 
 
