@@ -208,6 +208,15 @@ extends Resource
 @export var bar_ground: Color = Color(0.24, 0.16, 0.09, 0.16)
 ## The rule inked round a meter's bar.
 @export var bar_rule: Color = Color(0.17, 0.11, 0.06, 0.8)
+## The Famine and the Denunciation bars' ink, grain and the Zeal's red, dark enough to stand
+## 3:1 against the ground in colour and in grayscale at any length.
+@export var meter_inks: PackedColorArray = PackedColorArray([Color("7a5210"), Color("a82b18")])
+## The ticks inked across a meter's bar at its bands, quieter than its fill.
+@export var bar_tick: Color = Color(0.17, 0.11, 0.06, 0.5)
+## How far a meter's bar reaches up into the room under its name's capitals, in pixels.
+@export var meter_rise: int = 2
+## Seconds after a table opens before a meter's change made while it was away plays.
+@export var catch_up_after: float = 0.6
 ## How tall the keys hang on their hook beside Menu.
 @export var keys_tall: float = 66.0
 ## Seconds a gauge's bar takes to reach a new value.

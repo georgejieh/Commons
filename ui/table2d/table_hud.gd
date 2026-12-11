@@ -9,15 +9,14 @@ extends Control
 ## between neighbours (RackRow), the room they leave shared between the gaps up to Menu's
 ## keys; Menu's plate is a meter plate's height, on that line, ending as far inside the
 ## painted shelf's right end as the calendar starts inside its left end (RackLine).
+## A meter's change swells its holder as its bar fills, and a ticket says the amount
+## (RackMeter); one made while the table was away, as in the shops, plays after a table
+## built again opens, from what the table last showed in the run (MeterMemory, fix 22).
 ## It reads the run through its view and never changes it. Each figure shows as
 ## ShownFigures says (ADR 0022): a dark meter is "None reported" in place of its bar and
-## never pulses, a dark norm hides the Quota's target, and at the stage past the last
-## every figure reads as a success.
+## never pulses or says its change, a dark norm hides the Quota's target, and at the stage
+## past the last every figure reads as a success.
 
-## The ink of the Denunciation meter's bar.
-const ZEAL: Color = Color("c8341e")
-## The size of "None reported" where a meter's bar would be.
-const NONE_SIZE: int = 18
 ## The status line's type at Standard; fitted down, never under Standard, to its leaf.
 const STATUS_SIZE: int = 26
 ## The coupons' type at Standard.
@@ -36,9 +35,11 @@ var coupons: Label = Label.new()
 ## The Quota as a bar that fills as work points reach you, sealed when met.
 var quota: QuotaBar = QuotaBar.new()
 ## The Famine meter's bar.
-var famine: ProgressBar = ProgressBar.new()
+var famine: MeterStrip = MeterStrip.new(TableDesk.DESK.meter_inks[0], RunDefaults.METERS.famine)
 ## The Denunciation meter's bar.
-var denunciation: ProgressBar = ProgressBar.new()
+var denunciation: MeterStrip = MeterStrip.new(
+	TableDesk.DESK.meter_inks[1], RunDefaults.METERS.denunciation
+)
 ## Menu's plate, the keys on their hook beside it: they open the pause menu.
 var menu: PropButton = PropButton.new(
 	RoomParts.KEYS, RoomParts.KEYS_SWUNG, PropButton.Opens.ON_HOVER, false, false
@@ -50,11 +51,12 @@ var _desk: DeskTop = TableDesk.DESK
 var _target: float = 1.0
 ## The width of the room kept left of Menu's keys, as for the arrival's Skip; none at 0.
 var _corner_wide: float = 0.0
-## Each meter's bar and the words shown in its place while it is not shown as it is.
-var _bars: Dictionary[String, ProgressBar] = {}
-var _none: Dictionary[String, Label] = {}
-## The run as the last show_state() read it, or null before it.
+## Each meter on the rack, by name.
+var _meters: Dictionary[String, RackMeter] = {}
+## The run as the last show_state() or sync() read it, or null before them.
 var _state: RunView = null
+## True once the table's first sync has caught the meters up with the run.
+var _caught_up: bool = false
 ## Where each bar is heading: the Quota's progress and both meters.
 var _goals: Dictionary[String, float] = {
 	QUOTA: 0.0, RunCorrections.FAMINE: 0.0, RunCorrections.DENUNCIATION: 0.0
@@ -76,14 +78,14 @@ func _ready() -> void:
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_row)
 	_lay_calendar()
-	var quota_plate: PanelContainer = _gauge(QUOTA, quota)
+	var quota_plate: PanelContainer = _gauge()
 	var more: float = RackGauge.room_of(quota_plate).x
 	_row.add_child(quota_plate)
 	_row.gives = quota
 	_row.gives_full = _desk.quota_bar.x + more
 	_row.gives_least = _desk.quota_least + more
-	_lay_meter(RunCorrections.FAMINE, famine, ScreenKit.GRAIN_BAR, RoomParts.SACK)
-	_lay_meter(RunCorrections.DENUNCIATION, denunciation, ZEAL, RoomParts.SUGGESTION_BOX)
+	_lay_meter(RunCorrections.FAMINE, famine, RoomParts.SACK)
+	_lay_meter(RunCorrections.DENUNCIATION, denunciation, RoomParts.SUGGESTION_BOX)
 	coupons.add_theme_font_size_override("font_size", TextSize.px(COUPONS_SIZE))
 	coupons.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
 	_row.add_child(_booklet)
@@ -145,12 +147,8 @@ func show_state(state: RunView, rounds: int) -> void:
 	_fit_calendar(rounds)
 	_state = state
 	quota.show_as(QuotaBar.mode_for(state))
-	for meter: String in _bars:
-		var shown: bool = ShownFigures.is_true(state, meter)
-		_bars[meter].visible = shown
-		_none[meter].visible = not shown
-		if not shown:
-			_fit_none(_none[meter])
+	for meter: String in _meters:
+		_meters[meter].show_as(ShownFigures.is_true(state, meter))
 
 
 ## The calendar is as wide as its leaf needs for the longest place the run can show at
@@ -218,18 +216,6 @@ func _fit_coupons(counted: String) -> void:
 	)
 
 
-## Fits the words shown where a meter's bar would be down, never under Standard, to the
-## bar's width, so the rack keeps its room at every text size (ADR 0034).
-func _fit_none(none: Label) -> void:
-	var font: Font = none.get_theme_font("font")
-	var fits: Callable = func(font_size: int) -> bool:
-		var line: Vector2 = font.get_string_size(
-			none.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
-		)
-		return line.x <= none.custom_minimum_size.x
-	none.add_theme_font_size_override("font_size", TextSize.fit(NONE_SIZE, NONE_SIZE, fits))
-
-
 ## The rack's row of things, for tests.
 func rack() -> RackRow:
 	return _row
@@ -237,7 +223,12 @@ func rack() -> RackRow:
 
 ## True while a meter is shown as it is, so its changes may be signalled.
 func shows_meter(meter: String) -> bool:
-	return not _bars.has(meter) or _bars[meter].visible
+	return not _meters.has(meter) or _meters[meter].bar.visible
+
+
+## The ticket that says how far meter moved, for tests.
+func ticket(meter: String) -> MeterTicket:
+	return _meters[meter].ticket
 
 
 ## The Set's end as the call-out writes it under its word: the work points against the
@@ -249,13 +240,36 @@ func end_line(progress: float, target: float) -> String:
 
 
 ## Puts every bar where the run says it is, at once, unless it is already heading there.
+## The table's first sync plays a meter's change made while it was away instead.
 func sync(state: RunView, target: float) -> void:
+	_state = state
 	if not is_equal_approx(_target, maxf(target, 1.0)):
 		_target = maxf(target, 1.0)
 		quota.set_target(_target)
 	_move(QUOTA, state.set_progress(), false)
-	_move(RunCorrections.FAMINE, state.famine(), false)
-	_move(RunCorrections.DENUNCIATION, state.denunciation(), false)
+	var meters: Dictionary[String, float] = {
+		RunCorrections.FAMINE: state.famine(), RunCorrections.DENUNCIATION: state.denunciation()
+	}
+	for meter: String in meters:
+		if _caught_up:
+			_move(meter, meters[meter], false)
+		else:
+			_catch_up(state, meter, meters[meter])
+	_caught_up = true
+
+
+## A meter the table last showed otherwise in this run starts there and fills to value
+## after the table's entrance, saying its change; with nothing to compare, or a meter not
+## shown as it is, it stands at value at once (fix 22).
+func _catch_up(state: RunView, meter: String, value: float) -> void:
+	var last: float = MeterMemory.last(state, meter)
+	if is_nan(last) or is_equal_approx(last, value) or not ShownFigures.is_true(state, meter):
+		_move(meter, value, false)
+		MeterMemory.note(state, meter, value)
+		return
+	_goals[meter] = last
+	_show(last, meter)
+	_move(meter, value, true, _desk.catch_up_after)
 
 
 ## A new Quota: the bar empties and takes its target.
@@ -299,14 +313,18 @@ func _move(bar: String, value: float, animate: bool, delay: float = 0.0) -> void
 		return
 	var from: float = maxf(_goals[bar], 0.0)
 	_goals[bar] = value
+	if bar != QUOTA and _state != null:
+		MeterMemory.note(_state, bar, value)
 	UiMotion.end(_tweens.get(bar))
 	if not animate or UiMotion.reduced():
 		_show(value, bar)
+		if animate:
+			_say(bar, value - from)
 		return
 	var tween: Tween = create_tween()
 	_tweens[bar] = tween
 	tween.tween_interval(delay)
-	tween.tween_callback(_swell.bind(bar))
+	tween.tween_callback(_swell.bind(bar, value - from))
 	var fill: MethodTweener = tween.tween_method(_show.bind(bar), from, value, _desk.fill_time)
 	fill.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 
@@ -320,13 +338,18 @@ func _show(value: float, bar: String) -> void:
 		quota.show_value(value)
 
 
-func _swell(bar: String) -> void:
+func _swell(bar: String, change: float) -> void:
 	var moved: Control = quota
-	if bar == RunCorrections.FAMINE:
-		moved = famine
-	elif bar == RunCorrections.DENUNCIATION:
-		moved = denunciation
+	if _meters.has(bar):
+		moved = _meters[bar].bar
 	UiMotion.pulse(_holder(moved))
+	_say(bar, change)
+
+
+## A meter's ticket says change, to the whole point, as it starts to move.
+func _say(bar: String, change: float) -> void:
+	if _meters.has(bar) and roundi(change) != 0:
+		_meters[bar].say(roundi(change))
 
 
 ## The brass holder a bar's strip stands in.
@@ -337,48 +360,17 @@ static func _holder(bar: Control) -> Control:
 	return holder as Control if holder != null else bar
 
 
-## A gauge: a paper strip in a brass holder, the bar's name over it in ink.
-func _gauge(meter: String, bar: Control) -> PanelContainer:
-	var key: String = "keyword.quota.name" if meter == QUOTA else "meter." + meter
-	var holder: PanelContainer = RackGauge.plate(tr(key), bar)
-	if bar == quota:
-		quota.setup(RackGauge.bar_size(holder, _desk.quota_bar), _desk.seal_width, QUOTA_SIZE)
-	else:
-		bar.custom_minimum_size = RackGauge.bar_size(holder, _desk.meter_bar)
+## The Quota's gauge: a paper strip in a brass holder, its name over its bar in ink.
+func _gauge() -> PanelContainer:
+	var holder: PanelContainer = RackGauge.plate(tr("keyword.quota.name"), quota)
+	quota.setup(RackGauge.bar_size(holder, _desk.quota_bar), _desk.seal_width, QUOTA_SIZE)
 	return holder
 
 
-func _lay_meter(meter: String, bar: ProgressBar, color: Color, thing: String) -> void:
-	var standing: TextureRect = RoomKit.thing(thing, _desk.meter_thing)
-	_row.add_child(standing)
-	var sack: bool = meter == RunCorrections.FAMINE
-	var toy: DeskToy = DeskToy.make(
-		standing, ThingMotion.Kind.SQUEEZE if sack else ThingMotion.Kind.RATTLE
-	)
-	toy.strength = DeskToy.meter_strength.bind(bar, sack)
-	toys[meter] = toy
-	bar.show_percentage = false
-	var ground: StyleBoxFlat = StyleBoxFlat.new()
-	ground.bg_color = _desk.bar_ground
-	ground.border_color = _desk.bar_rule
-	ground.set_border_width_all(1)
-	bar.add_theme_stylebox_override("background", ground)
-	bar.max_value = 100
-	var fill: StyleBoxFlat = StyleBoxFlat.new()
-	fill.bg_color = color
-	bar.add_theme_stylebox_override("fill", fill)
-	var holder: PanelContainer = _gauge(meter, bar)
-	# The same width as the bar, so the strip keeps its size when the words replace it.
-	var none: Label = Label.new()
-	none.text = ShownFigures.none_reported()
-	none.custom_minimum_size = Vector2(bar.custom_minimum_size.x, 0)
-	none.add_theme_color_override("font_color", ScreenKit.INK)
-	none.add_theme_font_size_override("font_size", TextSize.px(NONE_SIZE))
-	none.visible = false
-	holder.get_child(0).add_child(none)
-	_bars[meter] = bar
-	_none[meter] = none
-	_row.add_child(holder)
+## A meter's thing and gauge on the rack, its ticket over it.
+func _lay_meter(meter: String, bar: MeterStrip, thing: String) -> void:
+	_meters[meter] = RackMeter.new(meter, bar, thing, _row, self)
+	toys[meter] = _meters[meter].toy
 
 
 ## Keeps room as wide as wide in the rack's row before Menu's keys, for a quiet control the
