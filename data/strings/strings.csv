@@ -106,6 +106,8 @@ set.type.1,Large Quota
 set.type.2,Boss Quota
 meter.famine,Famine
 meter.denunciation,Denunciation
+meter.rise,+{amount}
+meter.fall,−{amount}
 ledger.title,Work Points
 action.play,Play
 action.pass,Pass
