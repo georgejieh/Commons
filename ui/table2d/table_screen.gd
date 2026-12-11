@@ -119,7 +119,7 @@ func _wire_play(app: App) -> void:
 	pile.setup(pool, _pool_parent, motion)
 	hand_view.motion = motion
 	seat_row.build(self, app, player)
-	_cards = TableCards.new(_controller, _hand, hand_view, seats)
+	_cards = TableCards.new(_controller, _hand, hand_view, seats, player)
 	add_child(turn)
 	# Under the seats: the glow stands out round a sheet and never over its border.
 	move_child(turn, mini(seats[Seats.RIGHT].get_index(), seats[Seats.LEFT].get_index()))
@@ -337,8 +337,7 @@ func _new_deal() -> void:
 	_landlord = Seats.NONE
 	speech.skip_all()
 	seat_row.deal()
-	_hand.refresh()
-	hand_view.show_cards()
+	_cards.show_hand()
 	hand_view.deal_in()
 
 
@@ -358,8 +357,7 @@ func _on_drained() -> void:
 			_app.seat_name(Seats.teammate(Seats.PLAYER, _landlord)),
 			_controller.figures.audit_chance()
 		)
-	_hand.refresh()
-	hand_view.show_cards()
+	_cards.show_hand()
 	campaigns.refresh()
 	_commands.refresh()
 	columns.fit()

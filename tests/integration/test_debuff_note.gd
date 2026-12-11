@@ -6,6 +6,8 @@ const SEED: int = 4303
 const SCREENS_AT: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
 ## The least room, in pixels, between the debuff note and the pieces it keeps off.
 const NOTE_CLEAR: float = 8.0
+## A villager's name longer than any the village gives, so the note is tried at its widest.
+const LONG_NAME: String = "Comrade Ouyang"
 
 var _app: App
 var _was_size: Vector2i
@@ -29,8 +31,9 @@ func after_test() -> void:
 ## The debuff note that says which debuff moved cards stands on the board's centre line,
 ## NOTE_CLEAR or more from the Campaign leaflets, the Brigade notice, the seat cards and
 ## their speech scraps, the Cadre board and the kitty's tabs, in the fullest table at
-## every text size in both windows, and one card reads "1 card" (fix 18: it stood over a
-## leaflet and a seat card and said "1 cards").
+## every text size in both windows (fix 18: it stood over a leaflet and a seat card), at
+## its fullest: Redistribution's most cards, the two jokers, given to the longest name, on
+## two lines where one would run past the pile's room (fix 20).
 func test_the_debuff_note_stands_clear_on_the_centre_line() -> void:
 	var problems: PackedStringArray = []
 	for level: int in TextSize.count():
@@ -45,17 +48,41 @@ func test_the_debuff_note_stands_clear_on_the_centre_line() -> void:
 			await await_idle_frame()
 			Settings.set_value("reduced_motion", false)
 			var where: String = "size %d %s" % [level, screen]
-			var one: String = str(held[3].id())
-			var passed: RunEvent = RunEvent.new(RunEvent.Type.CARDS_PASSED, 2, 1, 0.0, one)
+			var named: String = _longest_name()
+			table.moments.names()[2] = named
+			var jokers: Array[int] = _jokers()
+			var ids: String = "%d,%d" % [jokers[0], jokers[1]]
+			var passed: RunEvent = RunEvent.new(RunEvent.Type.CARDS_PASSED, 0, 2, 0.0, ids)
 			table.debuff_beats.on_event(passed, false)
-			_check_note(table, where, problems)
+			_check_note(table, where, named, problems)
 			table.debuff_beats.on_event(RunEvent.new(RunEvent.Type.SET_STARTED), false)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-func _check_note(table: TableScreen, where: String, problems: PackedStringArray) -> void:
+## The longer of the village's longest name and LONG_NAME.
+func _longest_name() -> String:
+	var longest: String = PromptLines.longest_seat_name(_app.controller)
+	return longest if longest.length() > LONG_NAME.length() else LONG_NAME
+
+
+## The two jokers' card IDs, the Big Joker first.
+func _jokers() -> Array[int]:
+	var ids: Array[int] = []
+	var deck: Deck = Deck.new()
+	for rank: int in [Ranks.BIG_JOKER, Ranks.SMALL_JOKER]:
+		for card_id: int in Deck.SIZE:
+			if deck.card(card_id).base_rank() == rank:
+				ids.append(card_id)
+				break
+	return ids
+
+
+func _check_note(
+	table: TableScreen, where: String, named: String, problems: PackedStringArray
+) -> void:
 	var beats: DebuffMoments = table.debuff_beats
-	var said: String = tr("beat.redistribution.one").format({"count": 1})
+	var cards: String = "%s, %s" % [tr("rank.big_joker"), tr("rank.small_joker")]
+	var said: String = tr("beat.redistribution.given").format({"cards": cards, "name": named})
 	if beats.note_text() != said:
 		problems.append("%s: the note says %s" % [where, beats.note_text()])
 	var note: Rect2 = beats.note.get_global_rect()
@@ -84,6 +111,7 @@ func _check_note(table: TableScreen, where: String, problems: PackedStringArray)
 			)
 	if not Rect2(Vector2.ZERO, Vector2(get_tree().root.get_visible_rect().size)).encloses(note):
 		problems.append("%s: the note %s is off screen" % [where, note])
+	ClipCheck.check(beats.note, where, problems)
 	print("DEBUFF NOTE %s %s" % [where, note])
 
 

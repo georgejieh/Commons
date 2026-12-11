@@ -1,0 +1,197 @@
+extends GdUnitTestSuite
+## Levy and Redistribution played from a real round through the table's own event queue,
+## frame by frame until it drains, with motion and without (fix 20): the note never stands
+## before the kitty's event has played, a card is drawn in one place (never in the fan and
+## in flight at once, never in the fan before it comes or after it leaves), a landlord
+## player's kitty is in the hand before the first move, each note stands its hold, and the
+## hand ends as the run holds it. Redistribution passes the most cards the pool's has it pass.
+
+const SEED: int = 4242
+## The most frames a round's moves are watched for.
+const MOST_FRAMES: int = 3000
+## The least a note may stand, in seconds, a frame short of its hold.
+const NOTE_LEAST: float = 1.1
+
+var _app: App
+## The moves the command _play_into_moves stopped on made, in order.
+var _round_moves: Array[RunEvent] = []
+
+
+func before_test() -> void:
+	AppKit.fresh_saves(self)
+	_app = AppKit.make(self)
+	_app.new_run(SEED)
+	_app.controller.start_run(SEED, RunScript.bots(), DebuffScript.hard_sets())
+
+
+func after_test() -> void:
+	Settings.set_value("reduced_motion", false)
+	Saves.run_service().delete()
+
+
+func _loop() -> RunLoop:
+	return _app.controller.run_loop()
+
+
+func test_a_levy_draws_each_card_in_one_place() -> void:
+	await _check_debuff("levy")
+
+
+func test_a_redistribution_draws_each_card_in_one_place() -> void:
+	var most: int = DebuffScript.definition("redistribution").parameters[RedistributionEffect.CARDS]
+	assert_int(most).is_greater_equal(2)
+	await _check_debuff("redistribution")
+
+
+## The debuff in force from the Set's second round: that round watched with motion, the
+## third without.
+func _check_debuff(debuff_id: String) -> void:
+	var ladder: Array[String] = [RunState.NO_DEBUFF, debuff_id, RunState.NO_DEBUFF]
+	while ladder.size() < _loop().sets().max_rounds():
+		ladder.append(RunState.NO_DEBUFF)
+	_loop().state.debuff_ladder.assign(ladder)
+	for round_index: int in [1, 2]:
+		var reduced: bool = round_index == 2
+		Settings.set_value("reduced_motion", reduced)
+		var where: String = "%s %s" % [debuff_id, "reduced" if reduced else "motion"]
+		var table: TableScreen = await _play_into_moves(round_index)
+		assert_object(table).override_failure_message(where + ": never reached").is_not_null()
+		if table == null:
+			return
+		var problems: PackedStringArray = await _watch(table, where)
+		assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+
+
+## Plays the player's seat, the table skipped, until a command makes the round's moves, and
+## returns the table they are queued on, unplayed; null if no command does.
+func _play_into_moves(round_index: int) -> TableScreen:
+	var driver: ControllerScript = ControllerScript.new()
+	_app.show_screen(ScreenId.TABLE, true)
+	await await_idle_frame()
+	for _turn: int in 800:
+		if _app.switcher.current_id() != ScreenId.TABLE:
+			return null
+		var table: TableScreen = _app.switcher.current()
+		var made: int = _moves().size()
+		if not driver.act(_app.controller):
+			return null
+		if _loop().state.round_index == round_index and _moves().size() > made:
+			_round_moves = _moves().slice(made)
+			return table
+		table.skip_events()
+		await await_idle_frame()
+	return null
+
+
+## The Set's CARDS_PASSED events so far.
+func _moves() -> Array[RunEvent]:
+	var found: Array[RunEvent] = []
+	for event: RunEvent in _app.controller.set_events():
+		if event.type == RunEvent.Type.CARDS_PASSED:
+			found.append(event)
+	return found
+
+
+## Lets the table play its queue in real time and reads every frame until it drains.
+func _watch(table: TableScreen, where: String) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	var beats: DebuffMoments = table.debuff_beats
+	var coming: Array[int] = []
+	for event: RunEvent in _round_moves:
+		if event.value == Seats.PLAYER:
+			coming.append_array(event.listed())
+	var gone: Array[int] = []
+	var kitty: Array[int] = []
+	var seen: Dictionary[String, bool] = {"kitty": false, "yours": false, "moved": false}
+	var heard: Callable = func(event: RunEvent) -> void:
+		_heard(event, _fan(table), [coming, gone, kitty], seen, where, problems)
+	table.player.played.connect(heard)
+	var stood: Dictionary[String, Vector2] = {}
+	for _frame: int in MOST_FRAMES:
+		await await_idle_frame()
+		var fan: Array[int] = _fan(table)
+		var at: String = "%s at %d ms" % [where, Time.get_ticks_msec()]
+		for card_id: int in beats.flying_ids():
+			if fan.has(card_id):
+				problems.append("%s: card %d in the fan and in flight" % [at, card_id])
+		for card_id: int in fan:
+			if coming.has(card_id) or gone.has(card_id):
+				problems.append(
+					"%s: card %d in the fan before it came or after it left" % [at, card_id]
+				)
+		var text: String = beats.note_text()
+		if not text.is_empty():
+			if not seen["kitty"]:
+				problems.append("%s: the note %s stands before the kitty" % [at, text])
+			var now: float = Time.get_ticks_msec() / 1000.0
+			stood[text] = Vector2(stood.get(text, Vector2(now, now)).x, now)
+		if table.player.is_idle() and not beats.is_playing() and text.is_empty():
+			break
+	table.player.played.disconnect(heard)
+	_check_stood(stood, beats, where, problems)
+	var held: Array[int] = []
+	for card: CardInstance in _app.controller.table.player_cards():
+		held.append(card.id())
+	held.sort()
+	var fan_now: Array[int] = _fan(table)
+	fan_now.sort()
+	if fan_now != held:
+		problems.append("%s: the hand ends as %s, the run holds %s" % [where, fan_now, held])
+	return problems
+
+
+## As each event plays: a move's cards leave the lists of those not yet shown arriving, a
+## given card joins those that must not show again, and the kitty is in a landlord
+## player's hand before the first move.
+## lists holds the cards still to come, those gone and the kitty's, in that order.
+func _heard(
+	event: RunEvent,
+	fan: Array[int],
+	lists: Array[Array],
+	seen: Dictionary[String, bool],
+	where: String,
+	problems: PackedStringArray
+) -> void:
+	if event.type == RunEvent.Type.ROUND:
+		if event.round_event.type == RoundEvent.Type.KITTY_TAKEN:
+			seen["kitty"] = true
+			seen["yours"] = event.round_event.seat == Seats.PLAYER
+			lists[2].assign(event.round_event.card_ids)
+		return
+	if event.type != RunEvent.Type.CARDS_PASSED:
+		return
+	if not seen["kitty"]:
+		problems.append("%s: a move played before the kitty" % where)
+	if seen["yours"] and not seen["moved"]:
+		for card_id: int in lists[2]:
+			if not fan.has(card_id) and not event.listed().has(card_id):
+				problems.append("%s: kitty card %d not in the hand at the move" % [where, card_id])
+	seen["moved"] = true
+	for card_id: int in event.listed():
+		lists[0].erase(card_id)
+		if event.seat == Seats.PLAYER:
+			lists[1].append(card_id)
+
+
+## Every note of the player's moves stood its hold, and there was one for each.
+func _check_stood(
+	stood: Dictionary[String, Vector2],
+	beats: DebuffMoments,
+	where: String,
+	problems: PackedStringArray
+) -> void:
+	if stood.size() < 2:
+		problems.append("%s: %d notes stood, %d said" % [where, stood.size(), beats.notes_said])
+	for text: String in stood:
+		var seconds: float = stood[text].y - stood[text].x
+		if seconds < NOTE_LEAST:
+			problems.append("%s: the note %s stood %.2f s" % [where, text, seconds])
+
+
+## The card IDs shown in the fan now.
+func _fan(table: TableScreen) -> Array[int]:
+	var ids: Array[int] = []
+	for view: CardView in table.hand_view.views():
+		if view.visible and view.modulate.a > 0.01:
+			ids.append(view.card_id)
+	return ids

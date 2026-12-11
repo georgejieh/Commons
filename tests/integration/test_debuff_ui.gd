@@ -149,6 +149,10 @@ func _play_until(check: Callable, turns: int = 600) -> bool:
 	return false
 
 
+## A Levy's and a Redistribution's moves: the note names the debuff, the cards and the
+## seat, with motion or without (fix 20: reduced motion said nothing of what moved); with
+## motion the cards slide, a villager's face down as the backs in the seats' fans are, and
+## a move between villagers puts up no note of its own.
 func test_levy_and_redistribution_slide_cards_left_or_leave_the_end_state() -> void:
 	for reduced: bool in [false, true]:
 		Settings.set_value("reduced_motion", reduced)
@@ -157,7 +161,7 @@ func test_levy_and_redistribution_slide_cards_left_or_leave_the_end_state() -> v
 		var table: TableScreen = _app.switcher.current()
 		var beats: DebuffMoments = table.debuff_beats
 		var mine: CardInstance = _app.controller.table.player_cards()[0]
-		# A Levy in force: the slip names it, the card and where it goes.
+		# A Levy in force: the note names it, the card and where it goes.
 		_ladder("levy")
 		_loop().state.round_index = 1
 		var given: RunEvent = RunEvent.new(RunEvent.Type.CARDS_PASSED, 0, 2, 0.0, str(mine.id()))
@@ -166,26 +170,37 @@ func test_levy_and_redistribution_slide_cards_left_or_leave_the_end_state() -> v
 		var said: String = tr("beat.levy.given").format(
 			{"card": CardName.of(mine), "name": _app.seat_name(2)}
 		)
-		assert_str(beats.note_text()).is_equal("" if reduced else said)
-		_check_note(beats, reduced)
-		# Redistribution: between two villagers the cards fly face down.
+		assert_str(beats.note_text()).is_equal(said)
+		_check_note(beats)
+		# Between two villagers the cards fly face down, as the seats' backs, under the note
+		# already up; under reduced motion nothing shows.
 		_ladder("redistribution")
 		beats.on_event(RunEvent.new(RunEvent.Type.CARDS_PASSED, 2, 1, 0.0, "40,41"), false)
-		var backs: int = 0
-		for node: Node in beats.find_children("*", "CardBack", true, false):
-			backs += 1 if (node as CanvasItem).visible else 0
-		assert_int(backs).is_equal(0 if reduced else 2)
-		said = tr("beat.redistribution").format({"count": 2})
-		assert_str(beats.note_text()).is_equal("" if reduced else said)
-		_check_note(beats, reduced)
+		var backs: Array[BackFan] = []
+		for node: Node in beats.find_children("*", "BackFan", true, false):
+			if (node as CanvasItem).visible:
+				backs.append(node)
+		assert_int(backs.size()).is_equal(0 if reduced else 2)
+		for back: BackFan in backs:
+			assert_object(back.front.texture).is_same(CardBacks.picture(CardBacks.current()))
+			assert_vector(back.size).is_equal(SeatPanel.BACK_SIZE)
+		assert_str(beats.note_text()).is_equal(said)
+		# Redistribution names the cards as Levy does.
+		var taken: RunEvent = RunEvent.new(RunEvent.Type.CARDS_PASSED, 1, 0, 0.0, "40,41")
+		beats.on_event(taken, false)
+		var names: String = ", ".join(
+			[CardName.of(Deck.new().card(40)), CardName.of(Deck.new().card(41))]
+		)
+		said = tr("beat.redistribution.taken").format({"cards": names, "name": _app.seat_name(1)})
+		assert_str(beats.note_text()).is_equal(said)
+		_check_note(beats)
+		beats.on_event(RunEvent.new(RunEvent.Type.DEALT), false)
 		_loop().state.round_index = 0
 
 
-## The slip by moving cards: dark type at 16 px or more, whole on screen.
-func _check_note(beats: DebuffMoments, reduced: bool) -> void:
-	assert_bool(beats.note.visible).is_equal(not reduced)
-	if reduced:
-		return
+## The note by moving cards: dark type at 16 px or more, whole on screen.
+func _check_note(beats: DebuffMoments) -> void:
+	assert_bool(beats.note.visible).is_true()
 	var label: Label = beats.note.get_child(0)
 	assert_int(label.get_theme_font_size("font_size")).is_greater_equal(READABLE)
 	assert_float(label.get_theme_color("font_color").get_luminance()).is_less(0.3)
