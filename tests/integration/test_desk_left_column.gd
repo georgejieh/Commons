@@ -88,7 +88,7 @@ func test_the_leaflets_never_cover_the_notices_words() -> void:
 		for screen: Vector2i in ClipCheck.SIZES:
 			get_tree().root.size = screen
 			var table: TableScreen = await _table()
-			table.dressing.post_notice(DreadDressing.notice_key(1, 0))
+			table.dressing.post_notice(table.dressing.tallest_notice())
 			var you: Label = table.you
 			you.text = TableWorstCase.widest(you, TableWorstCase.texts_of("table.you."))
 			for held: Array in hands:
