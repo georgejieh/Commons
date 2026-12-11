@@ -15,7 +15,7 @@ Each touches a rule that later ADRs settled: the deck is a keyed structure every
 
 ## The Handicap
 
-**The rule.** "Each round, before the bid, cards drawn at random from your hand are set aside face up until it ends: {cards} this Year." It is a boss twist (`data/modifiers/bosses/the_handicap.tres`, `HandicapEffect`), an official in `data/run/boss_pool.tres` beside the other four, so it binds the player's seat, which holds every boss twist.
+**The rule.** "Before each bid, {cards} cards this Year are drawn at random from your hand and set aside face up, out of play until the round ends." (Reworded 2026-12-11 at the owner's word that the first wording, "... set aside face up until it ends: {cards} this Year.", did not make sense; a `.one` form reads "1 card ... is".) It is a boss twist (`data/modifiers/bosses/the_handicap.tres`, `HandicapEffect`), an official in `data/run/boss_pool.tres` beside the other four, so it binds the player's seat, which holds every boss twist.
 
 **How many.** `cards` 1 and `years_per_card` 3: the count is `cards + (Year - 1) / years_per_card`, so 1 card in Years 1 to 3, 2 in Years 4 to 6 and 3 in Year 7. Year 8's boss is always the New Landlord. The rules text fills in the count for the Year in play.
 

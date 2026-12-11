@@ -92,6 +92,40 @@ func test_every_debuff_reads_in_full_on_the_set_intro() -> void:
 	)
 
 
+## Every boss's name and full rule on the Set intro, inside the screen at every text size
+## on both screens without clipping; the Handicap in Year 1, its one-card form, and in
+## Year 7, the most cards it sets aside (ADR 0043).
+func test_every_boss_reads_in_full_on_the_set_intro() -> void:
+	var state: RunState = _loop().state
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen_size: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen_size
+			for boss: ModifierDef in RunPools.BOSSES.all():
+				for year: int in [1, 7] if boss.id == "the_handicap" else [1]:
+					state.boss_id = boss.id
+					state.year = year
+					var intro: Control = _app.show_screen(ScreenId.SET_INTRO, true)
+					await await_idle_frame()
+					await await_idle_frame()
+					var where: String = "%s Year %d %s" % [boss.id, year, screen_size]
+					var texts: RunTexts = _app.controller.texts
+					var said: Dictionary = {
+						"name": texts.modifier_name(boss.id), "rule": texts.modifier_text(boss.id)
+					}
+					var line: String = tr("intro.boss").format(said)
+					var shown: bool = false
+					for node: Node in intro.find_children("*", "Label", true, false):
+						var label: Label = node
+						if label.text == line:
+							shown = true
+							_inside(label, where)
+					assert_bool(shown).override_failure_message(where).is_true()
+					_clips(intro, where)
+	state.year = 1
+	state.boss_id = RunState.NO_BOSS
+
+
 ## Each debuff alone on the rules slip, no intel on the seat: in full at Standard on both
 ## screens, and at every size in full or by name, never cut (ADR 0034, rule 7).
 func test_every_debuff_reads_in_full_in_the_table_strip() -> void:

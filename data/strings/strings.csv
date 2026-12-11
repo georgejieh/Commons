@@ -486,7 +486,8 @@ modifier.risen_villager.text,A villager who held the landlord seat for a whole S
 modifier.new_landlord.name,New Landlord
 modifier.new_landlord.text,"Your opponent favors the hand types you played most, and calls the landlord seat about as often as you did, over your last three Sets."
 modifier.the_handicap.name,The Handicap
-modifier.the_handicap.text,"Each round, before the bid, cards drawn at random from your hand are set aside face up until it ends: {cards} this Year."
+modifier.the_handicap.text,"Before each bid, {cards} cards this Year are drawn at random from your hand and set aside face up, out of play until the round ends."
+modifier.the_handicap.text.one,"Before each bid, {cards} card this Year is drawn at random from your hand and set aside face up, out of play until the round ends."
 modifier.planned_allocation.name,Planned Allocation
 modifier.planned_allocation.text,Pick a rank when you buy this. Each card of that rank is twice as likely to be dealt to you.
 modifier.red_ink.name,Red Ink
