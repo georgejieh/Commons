@@ -38,6 +38,9 @@ func test_the_notice_grows_upward_and_keeps_clear_at_every_size() -> void:
 	for level: int in TextSize.count():
 		var table: TableScreen = await _table_at(level)
 		var dressing: DreadDressing = table.dressing
+		dressing.post_notice(dressing.tallest_notice())
+		await await_idle_frame()
+		await await_idle_frame()
 		var notice: Rect2 = dressing.notice_rect()
 		var at: String = "size %d: %s" % [level, notice]
 		assert_float(notice.end.y).override_failure_message(at).is_equal(
@@ -102,26 +105,106 @@ func test_each_redaction_bar_lies_over_a_line_of_the_notice() -> void:
 				)
 
 
-## The wall changes: a different notice from one deal to the next, from another set in the
-## middle Years and another in the last, each a real string, and none standing taller
-## than the first, so nothing laid out round the notice moves when it changes.
-func test_the_notice_changes_with_the_deal_and_the_years() -> void:
-	var seen: Dictionary[String, bool] = {}
-	for year: int in [1, 2, 3, 5, 6, 8]:
-		for turn: int in DreadDressing.NOTICES:
-			var key: String = DreadDressing.notice_key(year, turn)
-			assert_str(tr(key)).override_failure_message(key).is_not_equal(key)
-			seen[key] = true
-	assert_int(seen.size()).is_equal(DreadDressing.NOTICES * 3)
-	assert_str(DreadDressing.notice_key(1, 0)).is_not_equal(DreadDressing.notice_key(1, 1))
-	assert_str(DreadDressing.notice_key(2, 5)).is_equal(DreadDressing.notice_key(1, 1))
-	assert_str(DreadDressing.notice_key(3, 0)).contains(".mid.")
-	assert_str(DreadDressing.notice_key(6, 0)).contains(".late.")
+## Every deal of a run, in order, as year, Set and round.
+func _deals() -> Array[Vector3i]:
+	var deals: Array[Vector3i] = []
+	var rounds: int = SetConfig.DEFAULT_PARAMS.max_rounds
+	for year: int in range(1, SetConfig.DEFAULT_PARAMS.years + 1):
+		for set_index: int in SetConfig.SETS_PER_YEAR:
+			for round_index: int in rounds:
+				deals.append(Vector3i(year, set_index, round_index))
+	return deals
+
+
+## The notices a run started from run_seed posts, deal by deal.
+func _sequence(run_seed: int) -> Array[String]:
+	var keys: Array[String] = []
+	for deal: Vector3i in _deals():
+		keys.append(BrigadeNotices.key(run_seed, deal.x, deal.y, deal.z))
+	return keys
+
+
+## A Year's stretch is its own for its first two Quotas; its boss Quota posts from the
+## next stretch along, and the last stretch is the last.
+func test_the_stretch_follows_the_year_and_steps_on_at_the_boss() -> void:
+	var expected: Dictionary[Vector2i, int] = {
+		Vector2i(1, 0): 0,
+		Vector2i(1, 1): 0,
+		Vector2i(1, 2): 1,
+		Vector2i(2, 1): 0,
+		Vector2i(2, 2): 1,
+		Vector2i(3, 0): 1,
+		Vector2i(3, 2): 2,
+		Vector2i(5, 1): 1,
+		Vector2i(5, 2): 2,
+		Vector2i(6, 0): 2,
+		Vector2i(6, 2): 2,
+		Vector2i(8, 2): 2,
+	}
+	for at: Vector2i in expected:
+		var stretch: int = BrigadeNotices.stretch_of(at.x, at.y)
+		assert_int(stretch).override_failure_message(str(at)).is_equal(expected[at])
+		var key: String = BrigadeNotices.key(SEED, at.x, at.y, 0)
+		var middle: String = ".%s." % BrigadeNotices.STRETCHES[expected[at]]
+		assert_str(key).override_failure_message(key).contains(middle)
+
+
+## Within a stretch each pass through its pool posts every notice once, two deals in a row
+## never post the same one, and every key is a real string.
+func test_no_notice_comes_again_until_its_pool_is_used_up() -> void:
+	for run_seed: int in [SEED, 7, 90210]:
+		var by_stretch: Dictionary[int, Array] = {}
+		var last: String = ""
+		for deal: Vector3i in _deals():
+			var key: String = BrigadeNotices.key(run_seed, deal.x, deal.y, deal.z)
+			assert_str(key).override_failure_message(key).is_not_equal(last)
+			last = key
+			var stretch: int = BrigadeNotices.stretch_of(deal.x, deal.y)
+			if not by_stretch.has(stretch):
+				by_stretch[stretch] = []
+			var posted: Array = by_stretch[stretch]
+			posted.append(key)
+		for stretch: int in by_stretch:
+			var keys: Array = by_stretch[stretch]
+			for start: int in range(0, keys.size(), BrigadeNotices.NOTICES):
+				var one_pass: Array = keys.slice(start, start + BrigadeNotices.NOTICES)
+				var seen: Dictionary[String, bool] = {}
+				for key: String in one_pass:
+					seen[key] = true
+				var at: String = "seed %d stretch %d pass from %d" % [run_seed, stretch, start]
+				assert_int(seen.size()).override_failure_message(at).is_equal(one_pass.size())
+	for key: String in BrigadeNotices.keys():
+		assert_str(tr(key)).override_failure_message(key).is_not_equal(key)
+	assert_int(BrigadeNotices.keys().size()).is_greater_equal(30)
+
+
+## Two runs post their notices in different orders; the same run posts the same order.
+func test_each_run_has_its_own_order() -> void:
+	assert_array(_sequence(SEED)).is_equal(_sequence(SEED))
+	assert_array(_sequence(SEED)).is_not_equal(_sequence(SEED + 1))
+
+
+## A table opened on a resumed run posts the notice it posted before the save.
+func test_a_resumed_table_posts_the_same_notice() -> void:
+	var table: TableScreen = await _table_at(0)
+	var posted: String = table.dressing.notice_text()
+	assert_str(posted).is_equal(tr(BrigadeNotices.key(SEED, 1, 0, 0)))
+	assert_bool(_app.continue_run()).is_true()
+	table = await _table_at(0)
+	assert_str(table.dressing.notice_text()).is_equal(posted)
+
+
+## No notice of any pool stands taller than the first at any text size, so nothing laid
+## out round the notice moves when it changes.
+func test_no_notice_stands_taller_than_the_first() -> void:
 	for level: int in TextSize.count():
 		var table: TableScreen = await _table_at(level)
 		var dressing: DreadDressing = table.dressing
+		dressing.post_notice(BrigadeNotices.FIRST_NOTICE)
+		await await_idle_frame()
+		await await_idle_frame()
 		var first: float = dressing.notice_rect().size.y
-		for key: String in seen:
+		for key: String in BrigadeNotices.keys():
 			dressing.post_notice(key)
 			await await_idle_frame()
 			await await_idle_frame()

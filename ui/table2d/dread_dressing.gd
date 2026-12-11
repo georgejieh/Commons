@@ -37,13 +37,6 @@ const CHAIR_PARTS: Array[Rect2] = [
 ]
 ## How many redaction bars lie over the brigade notice, one a line.
 const REDACTION_LINES: int = 3
-## The brigade notice changes with every deal: this many notices for each stretch of a
-## run.
-const NOTICES: int = 4
-## The last Year of the early stretch of a run, whose notices are plain and welcome.
-const EARLY_UNTIL: int = 2
-## The last Year of the middle stretch of a run, whose notices are a notch wrong.
-const MID_UNTIL: int = 5
 ## A redaction bar's height as a share of a line of the notice's text.
 const BAR_SHARE: float = 22.0 / 28.0
 ## How far a redaction bar starts left of the words, in pixels.
@@ -115,18 +108,6 @@ func notice_rect() -> Rect2:
 	return notice_paper.get_global_rect()
 
 
-## The key of the notice the brigade has posted: plain and welcome in a run's early
-## Years, a notch wrong in the middle ones and further wrong in the last. turn counts on
-## with each Set and round, so the desk is not the same from one deal to the next.
-static func notice_key(year: int, turn: int) -> String:
-	var stretch: String = "late"
-	if year <= EARLY_UNTIL:
-		stretch = "early"
-	elif year <= MID_UNTIL:
-		stretch = "mid"
-	return "dread.notice.%s.%d" % [stretch, posmod(turn, NOTICES)]
-
-
 ## Posts a notice by its key; its redaction bars follow its words.
 func post_notice(key: String) -> void:
 	var text: String = tr(key)
@@ -137,6 +118,13 @@ func post_notice(key: String) -> void:
 	_notice_words.update_minimum_size()
 	notice_paper.update_minimum_size()
 	_fit_notice()
+
+
+## Of every pool's notices, the key of the one that wraps tallest on the paper, for tests.
+func tallest_notice() -> String:
+	var px: int = _notice_words.get_theme_font_size("font_size")
+	var measure: float = NOTICE_BOX.size.x - 2 * NOTICE_SIDE
+	return BrigadeNotices.tallest(_notice_words.get_theme_font("font"), px, measure)
 
 
 ## The words on the notice now, for tests.
@@ -274,7 +262,7 @@ func _add_notice() -> void:
 	notice.position = notice_at().position
 	notice.custom_minimum_size = NOTICE_BOX.size
 	var words: Label = _notice_words
-	words.text = tr(DreadDressing.notice_key(1, 0))
+	words.text = tr(BrigadeNotices.FIRST_NOTICE)
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.custom_minimum_size = Vector2(NOTICE_BOX.size.x - 2 * NOTICE_SIDE, 0)
 	# The words' block stands in the paper's middle, as wide as its widest line, so the

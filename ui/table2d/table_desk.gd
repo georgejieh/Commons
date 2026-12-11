@@ -184,7 +184,7 @@ func lay_over(screen: TableScreen, pool_parent: Control) -> void:
 func drained(screen: TableScreen, controller: RunController, arrival: bool) -> void:
 	var state: RunView = controller.run
 	screen.dressing.post_notice(
-		DreadDressing.notice_key(state.year(), state.set_index() + state.round_index())
+		BrigadeNotices.key(state.run_seed(), state.year(), state.set_index(), state.round_index())
 	)
 	screen.board.show_cadres(controller)
 	# A row of empty slots says nothing: the board stands once a Cadre is held.
