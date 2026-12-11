@@ -256,8 +256,9 @@ func _check(
 
 
 ## A face is a printed photograph (fix 19: a bare square of the portrait let its red sun
-## run into the red band): the picture stands inside a paper edge on every side, 4 px on a
-## cut-in's and as much of the side on a takeover's, and the paper is painted round it.
+## run into the red band): the picture stands inside a paper edge on every side, 5 px on a
+## cut-in's and as much of the side on a takeover's (fix 20: 4 px, which the wear could not
+## wander in), and the paper is painted round it.
 func _check_edge(
 	photo: BannerPhoto, tier: Callout.Tier, where: String, problems: PackedStringArray
 ) -> void:
@@ -265,7 +266,7 @@ func _check_edge(
 	if not photo.size.is_equal_approx(Vector2.ONE * side):
 		problems.append("%s: the photograph is %s, not %.1f square" % [where, photo.size, side])
 	var edge: float = BannerPhoto.edge_for(side)
-	if tier == Callout.Tier.CUT_IN and not is_equal_approx(edge, 4.0):
+	if tier == Callout.Tier.CUT_IN and not is_equal_approx(edge, 5.0):
 		problems.append("%s: a cut-in's photograph has a %.2f px edge" % [where, edge])
 	var inner: Rect2 = photo.picture.get_rect()
 	var expected: Rect2 = Rect2(Vector2.ZERO, photo.size).grow(-edge)
