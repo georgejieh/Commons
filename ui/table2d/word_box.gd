@@ -133,6 +133,9 @@ static func bearings(font: Font, px: int, letter: String) -> Vector2:
 
 
 static func _read_bearings(font: Font, px: int, letter: String) -> Vector2:
+	# No letter has no ink to read.
+	if letter.is_empty():
+		return Vector2.ZERO
 	var server: TextServer = TextServerManager.get_primary_interface()
 	# Shaping the letter puts its glyph in the font's cache, so its pixels can be read.
 	var advance: float = font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
