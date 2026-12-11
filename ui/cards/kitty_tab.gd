@@ -10,12 +10,15 @@ extends Control
 ## in the fan, rises with it when the card is picked and lands with it on the pile. It is
 ## never wider than the fan's pitch in the fullest hand less 2 px, so two kitty cards side
 ## by side each show their whole word; the word grows with the text size only as far as
-## that allows. Nothing in the village is new (art/STYLE.md): at stage 0 the cloth's two
-## free corners are worn round, its top edge wanders by a pixel or so, seeded by the card so
-## it holds still, a weave of threads of uneven strength runs over it, it is scuffed and one
-## corner is rubbed thin, and each stage dulls it toward tea brown, scuffs it more and rubs
-## the corner further. Every mark of wear keeps to the cloth (fix 19: weave and rubbing
-## painted past the rounded corners, and the tab read as a square badge).
+## that allows. Nothing in the village is new (art/STYLE.md), and the wear is drawn large
+## enough to read through the film (fix 20: corners of 1 to 2 px, no rubbed corner and no
+## weave could be measured): at stage 0 the cloth's two free corners are worn round at
+## about 4 px, the curve itself true, its top edge wanders by a pixel or so, seeded by the
+## card so it holds still, two or three thread ends stand proud of it, a weave of threads of
+## uneven strength runs over it, it is scuffed, and the top corner of the card's own is
+## rubbed pale in a patch that stays off the word; each stage dulls it toward tea brown,
+## scuffs it more and rubs the corner further. Every other mark of wear keeps to the cloth
+## (fix 19: weave and rubbing painted past the rounded corners).
 
 ## How far in from the card's left edge the tab's left edge stands, in card pixels.
 const LEFT: float = 1.0
@@ -25,8 +28,11 @@ const STANDS: float = 20.0
 const TUCKED: float = 12.0
 ## The cloth beside the word at each side, in card pixels.
 const PAD: float = 5.0
-## The radius of the tab's two free corners, at its top, in card pixels.
-const CORNER: float = 3.5
+## The radius of the tab's two free corners, at its top, in card pixels: about 4 px as a
+## card in the hand is drawn at Standard.
+const CORNER: float = 4.5
+## Points along each rounded corner.
+const ARC_STEPS: int = 6
 ## The word's type at Standard: TextSize's least, so its capitals stand about 11 px.
 const TYPE: int = 14
 ## The room the tab leaves the next card's edge in the fan, in pixels.
@@ -41,13 +47,17 @@ const WANDER: Vector2 = Vector2(0.9, 1.1)
 const EDGE_STEP: float = 3.0
 ## How far toward tea brown the cloth is dulled at the last stage.
 const DULL: float = 0.3
-## How much the rubbed corner shows the board under the cloth, at stage 0 and at the last.
-const RUB: Vector2 = Vector2(0.25, 0.55)
-## The rubbed patch's radius at stage 0 and at the last stage, in card pixels; with RUB_IN
-## it stays inside PAD, off the word.
-const RUB_SIZE: Vector2 = Vector2(2.4, 3.4)
-## How far in from its corner the rubbed patch's middle stands, each way, in card pixels.
-const RUB_IN: float = 1.0
+## How far the rubbed corner's cloth is worn pale toward its threads' own colour, at its
+## heart, at stage 0 and at the last stage.
+const RUB: Vector2 = Vector2(0.3, 0.42)
+## How far the rubbed patch reaches along the top and down the side from its corner, at
+## stage 0 and at the last stage, in card pixels: its slant edge stays clear of the word's
+## capitals, which start PAD in and about 4 px down.
+const RUB_SIZE: Vector2 = Vector2(8.5, 9.0)
+## Thread ends standing proud of the top edge, how many at most: two or three.
+const FRAYS: int = 3
+## How far proud of the top edge each thread end stands, least and most, in card pixels.
+const FRAY: Vector2 = Vector2(1.2, 2.0)
 ## Scuffs across the cloth at stage 0 and at the last stage.
 const SCUFFS: Vector2i = Vector2i(2, 7)
 ## The cloth's weave: a faint darker thread every this many pixels.
@@ -121,7 +131,9 @@ static func cloth() -> Rect2:
 ## The box the tab and its shadow cover, in card pixels, for the layout tests.
 static func reach() -> Rect2:
 	var box: Rect2 = KittyTab.cloth()
-	return box.merge(Rect2(box.position + SHADOW, box.size)).grow(WANDER.y)
+	var covered: Rect2 = box.merge(Rect2(box.position + SHADOW, box.size)).grow(WANDER.y)
+	# The thread ends stand proud of the top only.
+	return covered.grow_side(SIDE_TOP, maxf(FRAY.y - WANDER.y, 0.0))
 
 
 ## The part of the tab that shows, standing above the card's top edge, with its shadow, in
@@ -153,24 +165,24 @@ func _draw() -> void:
 	draw_colored_polygon(shadow, Color(ScreenKit.INK, SHADOW_ALPHA))
 	var colour: Color = KittyTab.cloth_colour(worn)
 	draw_colored_polygon(edge, colour)
+	_draw_frays(box, rng, colour)
 	_draw_weave(box, edge, rng, colour)
 	_draw_rubbed(box, edge, rng, worn, colour)
 	_draw_word(box, worn)
 
 
-## The tab's outline, its two top corners rounded, every point wandering a little inward
-## off true, a point every EDGE_STEP pixels.
+## The tab's outline, its two top corners rounded true, every point between them wandering
+## a little inward off true, a point every EDGE_STEP pixels.
 static func _worn_edge(box: Rect2, rng: RandomNumberGenerator, wander: float) -> PackedVector2Array:
-	var round_top: PackedVector2Array = []
-	var arc: int = 4
-	for step: int in arc + 1:
-		var angle: float = PI + PI / 2.0 * step / arc
-		round_top.append(box.position + Vector2.ONE * CORNER + Vector2.from_angle(angle) * CORNER)
-	for step: int in arc + 1:
-		var angle: float = -PI / 2.0 + PI / 2.0 * step / arc
+	var corners: PackedVector2Array = []
+	for step: int in ARC_STEPS + 1:
+		var angle: float = PI + PI / 2.0 * step / ARC_STEPS
+		corners.append(box.position + Vector2.ONE * CORNER + Vector2.from_angle(angle) * CORNER)
+	for step: int in ARC_STEPS + 1:
+		var angle: float = -PI / 2.0 + PI / 2.0 * step / ARC_STEPS
 		var middle: Vector2 = Vector2(box.end.x - CORNER, box.position.y + CORNER)
-		round_top.append(middle + Vector2.from_angle(angle) * CORNER)
-	var corners: PackedVector2Array = round_top
+		corners.append(middle + Vector2.from_angle(angle) * CORNER)
+	var arcs: int = corners.size()
 	corners.append(box.end)
 	corners.append(Vector2(box.position.x, box.end.y))
 	var made: PackedVector2Array = []
@@ -178,11 +190,28 @@ static func _worn_edge(box: Rect2, rng: RandomNumberGenerator, wander: float) ->
 	for side: int in corners.size():
 		var from: Vector2 = corners[side]
 		var to: Vector2 = corners[(side + 1) % corners.size()]
+		# Along a rounded corner the curve is kept true: a wander there squares it off.
+		if side < arcs - 1 and side != ARC_STEPS:
+			made.append(from)
+			continue
 		var steps: int = maxi(ceili(from.distance_to(to) / EDGE_STEP), 1)
 		for step: int in steps:
 			var at: Vector2 = from.lerp(to, float(step) / steps)
-			made.append(at + (middle_of - at).normalized() * rng.randf_range(0.0, wander))
+			var stray: float = 0.0 if step == 0 and side < arcs else rng.randf_range(0.0, wander)
+			made.append(at + (middle_of - at).normalized() * stray)
 	return made
+
+
+## Two or three thread ends of a pixel standing proud of the top edge, between its rounded
+## corners, a shade paler than the cloth.
+func _draw_frays(box: Rect2, rng: RandomNumberGenerator, colour: Color) -> void:
+	var thread: Color = colour.lightened(0.15)
+	for _fray: int in rng.randi_range(FRAYS - 1, FRAYS):
+		var x: float = rng.randf_range(box.position.x + CORNER + 1.0, box.end.x - CORNER - 1.0)
+		var lean: float = rng.randf_range(-0.6, 0.6)
+		var proud: float = rng.randf_range(FRAY.x, FRAY.y)
+		var foot: Vector2 = Vector2(x, box.position.y + 1.0)
+		draw_line(foot, Vector2(x + lean, box.position.y - proud), thread, 1.0)
 
 
 ## The bookcloth's weave: faint darker threads on the slant across the tab, each of its
@@ -208,16 +237,19 @@ func _draw_rubbed(
 	box: Rect2, edge: PackedVector2Array, rng: RandomNumberGenerator, worn: float, colour: Color
 ) -> void:
 	var at_left: bool = rng.randf() < 0.5
-	var corner: Vector2 = Vector2(
-		box.position.x + RUB_IN if at_left else box.end.x - RUB_IN, box.position.y + RUB_IN
-	)
-	var radius: float = lerpf(RUB_SIZE.x, RUB_SIZE.y, worn)
-	var patch: PackedVector2Array = []
-	for step: int in 12:
-		patch.append(corner + Vector2.from_angle(TAU * step / 12.0) * radius)
-	var rubbed: Color = Color(BowlGrime.CLAY, lerpf(RUB.x, RUB.y, worn))
-	for part: PackedVector2Array in Geometry2D.intersect_polygons(patch, edge):
-		draw_colored_polygon(part, rubbed)
+	var corner: Vector2 = Vector2(box.position.x if at_left else box.end.x, box.position.y)
+	var inward: float = 1.0 if at_left else -1.0
+	var spread: float = lerpf(RUB_SIZE.x, RUB_SIZE.y, worn)
+	var pale: float = lerpf(RUB.x, RUB.y, worn)
+	# Worn palest at the corner and less toward the patch's slant edge, cut to the cloth.
+	for ring: int in 3:
+		var leg: float = spread * (1.0 - ring * 0.25)
+		var patch: PackedVector2Array = [
+			corner, corner + Vector2(inward * leg, 0.0), corner + Vector2(0.0, leg)
+		]
+		var rubbed: Color = Color(colour.lightened(pale), 0.55 if ring == 0 else 0.45)
+		for part: PackedVector2Array in Geometry2D.intersect_polygons(patch, edge):
+			draw_colored_polygon(part, rubbed)
 	var scuff: Color = Color(colour.lightened(0.3), 0.4)
 	for _scuff: int in roundi(lerpf(SCUFFS.x, SCUFFS.y, worn)):
 		var at: Vector2 = (
