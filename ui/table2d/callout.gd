@@ -113,12 +113,11 @@ func shout(
 	_lay_out(word.to_upper(), sub, face, held)
 	visible = true
 	set_process(true)
-	var hold: float = UiMotion.seconds(HOLD[tier])
 	_tween = create_tween().set_parallel(true)
 	if UiMotion.reduced():
 		wipe = 1.0
 		glow = 1.0
-		_tween.tween_interval(hold)
+		_tween.tween_interval(seconds_for(tier))
 		_tween.chain().tween_callback(_rest)
 		queue_redraw()
 		return seconds_for(tier)
@@ -139,7 +138,7 @@ func shout(
 	slam.set_delay(WHIP_IN * 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(_word, "modulate:a", 1.0, SLAM * 0.4).set_delay(WHIP_IN * 0.5)
 	_tween.tween_property(_sub, "modulate:a", 1.0, SLAM).set_delay(WHIP_IN + SLAM * 0.5)
-	_tween.chain().tween_interval(hold)
+	_tween.chain().tween_interval(HOLD[tier])
 	var out: PropertyTweener = _tween.chain().tween_property(self, "leave", 1.0, WHIP_OUT)
 	out.set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	_tween.tween_property(self, "glow", 0.0, WHIP_OUT)
@@ -151,11 +150,10 @@ func shout(
 
 
 ## The seconds a shout of this tier takes the screen, so a moment can plan around one.
+## Reduced motion drops the whips and the slam, never the time to read: the banner stands
+## still for as long (it had stood 0.28 s, a third of its hold, too short for its line).
 static func seconds_for(tier: Tier) -> float:
-	var hold: float = UiMotion.seconds(HOLD[tier])
-	if UiMotion.reduced():
-		return hold
-	return WHIP_IN + SLAM + hold + WHIP_OUT
+	return WHIP_IN + SLAM + HOLD[tier] + WHIP_OUT
 
 
 ## Takes the banner down at once.

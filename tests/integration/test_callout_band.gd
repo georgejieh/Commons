@@ -114,6 +114,27 @@ func test_every_banner_kind_stands_on_the_bands_middle() -> void:
 	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size() * KINDS.size() * 4)
 
 
+## Reduced motion drops the banner's motion, never the time to read it (render 23: a still
+## banner stood a third of its hold, 0.28 s for a cut-in, and Plot Seized's line is the only
+## place the card lost is named): it stands as long as the show takes with motion, and is
+## still up once the hold alone has passed.
+func test_a_still_banner_stands_as_long_as_a_moving_one() -> void:
+	var callout: Callout = auto_free(Callout.new())
+	_app.add_child(callout)
+	callout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await await_idle_frame()
+	for tier: Callout.Tier in [Callout.Tier.CUT_IN, Callout.Tier.TAKEOVER]:
+		var still: float = callout.shout("Bomb!", tier, ScreenKit.RED)
+		Settings.set_value("reduced_motion", false)
+		var moving: float = Callout.seconds_for(tier)
+		Settings.set_value("reduced_motion", true)
+		assert_float(still).is_equal(moving)
+		await get_tree().create_timer(Callout.HOLD[tier]).timeout
+		assert_bool(callout.is_showing()).is_true()
+		var down: Callable = func() -> bool: return not callout.is_showing()
+		await TestWait.until(self, down, "the still banner to come down")
+
+
 ## Plot Seized holds up the torn card on the band as a face is held (fix 18: it stood
 ## upright about 120 px out of the band's top and the group centred 169 px left of the
 ## middle): played through the table's own beat, once the card has torn, both halves are
