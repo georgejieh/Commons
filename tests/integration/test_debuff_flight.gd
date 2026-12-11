@@ -9,8 +9,8 @@ extends GdUnitTestSuite
 const SEED: int = 4242
 ## The most frames a round's moves are watched for.
 const MOST_FRAMES: int = 3000
-## The least a note may stand, in seconds, a frame short of its hold.
-const NOTE_LEAST: float = 1.1
+## How far short of its hold a note's counted time may fall, in seconds: rounding only.
+const CLOCK_SLACK: float = 0.001
 ## The words a debuff's note starts with, by its ID.
 const NAMES: Dictionary[String, String] = {"levy": "Levy", "redistribution": "Redistribution"}
 
@@ -139,7 +139,9 @@ func _watch(table: TableScreen, where: String) -> PackedStringArray:
 	var heard: Callable = func(event: RunEvent) -> void:
 		_heard(event, _fan(table), [coming, gone, kitty], seen, where, problems)
 	table.player.played.connect(heard)
-	var stood: Dictionary[String, Vector2] = {}
+	var stood: Dictionary[String, float] = {}
+	var up: String = ""
+	var last_frame: float = 0.0
 	for _frame: int in MOST_FRAMES:
 		await await_idle_frame()
 		var fan: Array[int] = _fan(table)
@@ -153,11 +155,17 @@ func _watch(table: TableScreen, where: String) -> PackedStringArray:
 					"%s: card %d in the fan before it came or after it left" % [at, card_id]
 				)
 		var text: String = beats.note_text()
-		if not text.is_empty():
-			if not seen["kitty"]:
-				problems.append("%s: the note %s stands before the kitty" % [at, text])
-			var now: float = Time.get_ticks_msec() / 1000.0
-			stood[text] = Vector2(stood.get(text, Vector2(now, now)).x, now)
+		if not text.is_empty() and not seen["kitty"]:
+			problems.append("%s: the note %s stands before the kitty" % [at, text])
+		# A note is timed on the game's clock, the frames' own lengths added up from the
+		# frame that put it up to the last it stood through, as its hold is counted: a slow
+		# frame, which the wall clock reads as a note cut short, cannot fail it.
+		if text != up and not text.is_empty():
+			stood[text] = last_frame
+		up = text
+		if not up.is_empty():
+			stood[up] += get_process_delta_time()
+		last_frame = get_process_delta_time()
 		if table.player.is_idle() and not beats.is_playing() and text.is_empty():
 			break
 	table.player.played.disconnect(heard)
@@ -208,7 +216,7 @@ func _heard(
 
 ## Every note of the player's moves stood its hold, and there was one for each.
 func _check_stood(
-	stood: Dictionary[String, Vector2],
+	stood: Dictionary[String, float],
 	beats: DebuffMoments,
 	where: String,
 	problems: PackedStringArray
@@ -216,9 +224,8 @@ func _check_stood(
 	if stood.size() < 2:
 		problems.append("%s: %d notes stood, %d said" % [where, stood.size(), beats.notes_said])
 	for text: String in stood:
-		var seconds: float = stood[text].y - stood[text].x
-		if seconds < NOTE_LEAST:
-			problems.append("%s: the note %s stood %.2f s" % [where, text, seconds])
+		if stood[text] < UiMotion.PRESETS.debuff_note_hold - CLOCK_SLACK:
+			problems.append("%s: the note %s stood %.3f s" % [where, text, stood[text]])
 
 
 ## The card IDs shown in the fan now.
