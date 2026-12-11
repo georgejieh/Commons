@@ -1,12 +1,14 @@
 class_name BalanceQuota
 extends RefCounted
 ## One Quota a harness run played to its end (ADR 0027): where it stood in the run, what
-## the player banked against its target, and what they held after it. A row of
+## the player banked against its target, what they held after it, and how many seated
+## villager households met and missed their own Quota at its close (ADR 0048). A row of
 ## reports/balance_quotas.csv.
 
 const HEADER: String = (
 	"seed,strategy,quota,year,kind,target,progress,met,rounds,coupons_before_shop,"
-	+ "coupons_after_shop,cadres,hand_levels,famine,denunciation,resentment"
+	+ "coupons_after_shop,cadres,hand_levels,famine,denunciation,resentment,"
+	+ "households_met,households_missed"
 )
 ## RunState.SetType by name.
 const KINDS: Array[String] = ["small", "large", "boss"]
@@ -30,6 +32,9 @@ var hand_levels: int = 0
 var famine: int = 0
 var denunciation: int = 0
 var resentment: int = 0
+## Seated villager households that met and missed their own Quota at its close.
+var households_met: int = 0
+var households_missed: int = 0
 
 
 ## The row for the Quota state has just ended, against the target it was played for.
@@ -51,6 +56,13 @@ static func of(state: RunState, quota_target: float) -> BalanceQuota:
 	row.denunciation = state.denunciation
 	row.resentment = state.resentment
 	return row
+
+
+## True when a household's VILLAGER_HUNGER at a close says it met its own Quota: its
+## hunger fell, or stood at none where the met row could not lower it. A rise, or no
+## change at the most, is a miss. Holds while the met row lowers and the missed row raises.
+static func met_own(event: RunEvent) -> bool:
+	return event.value < 0 or (event.value == 0 and event.amount <= 0.0)
 
 
 ## Progress as a share of the target.
@@ -82,5 +94,7 @@ func csv(seed_value: int, strategy: String) -> String:
 		str(famine),
 		str(denunciation),
 		str(resentment),
+		str(households_met),
+		str(households_missed),
 	]
 	return ",".join(cells)

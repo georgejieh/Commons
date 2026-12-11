@@ -34,9 +34,16 @@ var earned: Dictionary[String, int] = {}
 var spent: Dictionary[String, int] = {}
 ## The run's own SET_STARTED and SET_ENDED events, in order, for the tests.
 var events: Array[RunEvent] = []
+## Over the run, the households a close left hungry or starving, each counted once a
+## Quota (ADR 0048).
+var hungry_quotas: int = 0
+var starving_quotas: int = 0
 
 ## Coupons as the Set under way started.
 var _set_start: int = 0
+## Households that met and missed their own Quota at the close under way (ADR 0048).
+var _met: int = 0
+var _missed: int = 0
 
 
 func _init() -> void:
@@ -54,22 +61,41 @@ static func category(offer: BalanceOffer) -> String:
 	return USES[offer.kind]
 
 
-## Takes a Set's start and end as the run announces them; the controller still stands
-## where the event was added.
+## Takes a Set's start and end as the run announces them, and the households' hunger
+## moved at its close; the controller still stands where the event was added.
 func heard(event: RunEvent, controller: RunController) -> void:
 	if event.type == RunEvent.Type.SET_STARTED:
 		events.append(event)
 		_set_start = controller.state_copy().coupons
+		_met = 0
+		_missed = 0
+	elif event.type == RunEvent.Type.VILLAGER_HUNGER:
+		_count_household(event)
 	elif event.type == RunEvent.Type.SET_ENDED:
 		events.append(event)
 		var state: RunState = controller.state_copy()
 		var row: BalanceQuota = BalanceQuota.of(state, controller.figures.target())
+		row.households_met = _met
+		row.households_missed = _missed
 		quotas.append(row)
 		var reward: int = controller.figures.quota_reward() if event.value == 1 else 0
 		var bonus: int = controller.figures.over_bonus()
 		earned["rewards"] += reward
 		earned["overfulfilment"] += bonus
 		earned[OTHER] += state.coupons - _set_start - reward - bonus
+
+
+## Counts a household's close: whether it met its own Quota, and the band it was left in.
+func _count_household(event: RunEvent) -> void:
+	if BalanceQuota.met_own(event):
+		_met += 1
+	else:
+		_missed += 1
+	match VillagerStates.hunger_at(roundi(event.amount), RunDefaults.METERS):
+		VillagerStates.Hunger.HUNGRY:
+			hungry_quotas += 1
+		VillagerStates.Hunger.STARVING:
+			starving_quotas += 1
 
 
 ## One step at the shops, by what it was for and the coupons before and after it.

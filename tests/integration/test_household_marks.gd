@@ -8,8 +8,9 @@ extends GdUnitTestSuite
 ## from the name's ink, the count's words and the fan, and clear of the role row; the
 ## starving photograph keeps a tenth of its colour or less; each reads by its shape and
 ## words in grayscale; reduced motion shows
-## a mark with no stamping; the split's events stamp and lift them; and the Set summary,
-## the Set's sheet and the dossier say the same in words.
+## a mark with no stamping; the audit's event stamps the watch mark and a hunger event
+## stamps nothing; and the Set summary, the Set's sheet and the dossier say the same in
+## words.
 
 const SEED: int = 7731
 const HUNGERS: Array[VillagerStates.Hunger] = [
@@ -301,30 +302,27 @@ func test_reduced_motion_shows_a_mark_with_no_stamping() -> void:
 	assert_vector(marks.ration.scale).is_not_equal(Vector2.ONE)
 
 
-## The split's events stamp a household's marks on and lift them, as the table plays them;
-## the run's state is set as the events leave it, as the table reads it once they drain.
-func test_the_splits_events_stamp_and_lift_the_marks() -> void:
+## The audit's event stamps a household's watch mark on as the table plays it; a hunger
+## event, which comes only at a Quota's close, stamps nothing at the table, where the
+## summary says it, and the hunger stamp follows only the run's state.
+func test_the_audits_event_stamps_the_watch_and_hunger_stamps_nothing() -> void:
 	var table: TableScreen = await _table()
 	var state: RunState = _app.controller.run_loop().state
 	var family_id: String = state.table[Seats.RIGHT]
 	var marks: HouseholdMarks = table.seats[Seats.RIGHT].marks
 	var meters: MeterTable = RunDefaults.METERS
-	state.villager_hunger[family_id] = meters.villager_hungry
-	state.villager_denunciation[family_id] = meters.villager_watched
-	var hungry: int = meters.villager_hungry
 	var watched: int = meters.villager_watched
-	table.player.push(
-		RunEvent.new(RunEvent.Type.VILLAGER_HUNGER, Seats.RIGHT, 15, hungry, family_id)
-	)
+	state.villager_denunciation[family_id] = watched
 	table.player.push(
 		RunEvent.new(RunEvent.Type.VILLAGER_DENOUNCED, Seats.RIGHT, 25, watched, family_id)
 	)
 	table.player.flush()
-	assert_int(marks.shown_hunger()).is_equal(VillagerStates.Hunger.HUNGRY)
+	assert_int(marks.shown_hunger()).is_equal(VillagerStates.Hunger.NONE)
 	assert_int(marks.shown_watch()).is_equal(VillagerStates.Watch.WATCHED)
-	state.villager_hunger[family_id] = hungry - 10
+	# The event alone: the run's state is left as it was, so only a stamp could show it.
+	var hungry: int = meters.villager_hungry
 	table.player.push(
-		RunEvent.new(RunEvent.Type.VILLAGER_HUNGER, Seats.RIGHT, -10, hungry - 10, family_id)
+		RunEvent.new(RunEvent.Type.VILLAGER_HUNGER, Seats.RIGHT, hungry, hungry, family_id)
 	)
 	table.player.flush()
 	assert_int(marks.shown_hunger()).is_equal(VillagerStates.Hunger.NONE)

@@ -349,3 +349,4 @@ func test_a_hand_made_tally_reads_its_runs() -> void:
 	assert_str(report).contains("FAIL")
 	assert_str(report).contains("fewer than the 300")
 	assert_str(report).contains("bid refused")
+	assert_str(report).contains("## Villager households")

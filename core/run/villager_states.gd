@@ -1,9 +1,10 @@
 class_name VillagerStates
 extends RefCounted
-## A villager family's own two counts (ADR 0048): its hunger, which the Commons split
-## moves, and its Denunciation, which a caught lie raises. Each has two bands in the meter
-## table. A hungry family claims more, a starving one most, and a watched one less, so a
-## claim reads both as they stand when it is made. Nothing here draws a random number.
+## A villager family's own two counts (ADR 0048): its hunger, which its household's own
+## Quota moves at each Quota's close, and its Denunciation, which a caught lie raises.
+## Each has two bands in the meter table. A hungry family claims more, a starving one
+## most, and a watched one less, so a claim reads both as they stand when it is made.
+## Nothing here draws a random number.
 
 ## How hungry a family is.
 enum Hunger { NONE, HUNGRY, STARVING }
@@ -16,12 +17,10 @@ const HUNGER_METER: String = "villager_hunger"
 const DENUNCIATION_METER: String = "villager_denunciation"
 ## The meter-table row a caught lie adds to the villager's own Denunciation.
 const CAUGHT_LIE: String = "villager_caught_lie"
-## The row for a villager paid its fair share or more, or a villager landlord that won.
-const FED: String = "villager_fed"
-## The row for a villager paid less than its fair share.
-const SHORT: String = "villager_short"
-## The row for a villager paid nothing: caught, or the pool lost or empty.
-const UNPAID: String = "villager_unpaid"
+## The row for a household that met its own Quota.
+const MET: String = "villager_met"
+## The row for a household that missed its own Quota.
+const MISSED: String = "villager_missed"
 
 
 ## The family's hunger band.
@@ -68,45 +67,62 @@ static func honesty(
 	return clampi(level, Personality.Level.LOW, Personality.Level.HIGH) as Personality.Level
 
 
-## Moves each seated villager's hunger after a split whose events start at from: a
-## claimant by what it was paid against its fair share of pool, the share it would have
-## had if every claimant claimed base_need, and the landlord's seat by fed_landlord, a
-## villager landlord that won. Logs VILLAGER_HUNGER for each family moved. A run with no
-## roster moves nobody.
-static func after_split(
+## The work points that reached each seated villager family in a Quota whose events are
+## events (ADR 0048): what it banked as landlord and every Commons share it was paid, read
+## from BANKED and SHARE_PAID as the player's own progress is counted. A caught claim is
+## paid nothing, so it adds nothing. Keyed by the family in each seat of table.
+static func takes(
+	events: Array[RunEvent], table: Array[String], player: int
+) -> Dictionary[String, float]:
+	var took: Dictionary[String, float] = {}
+	for event: RunEvent in events:
+		var paid: float = 0.0
+		if event.type == RunEvent.Type.BANKED:
+			paid = event.amount
+		elif event.type == RunEvent.Type.SHARE_PAID:
+			paid = event.value
+		else:
+			continue
+		if event.seat == player or event.seat < 0 or event.seat >= table.size():
+			continue
+		var family_id: String = table[event.seat]
+		took[family_id] = took.get(family_id, 0.0) + paid
+	return took
+
+
+## A villager household's own Quota (ADR 0048): percent of the curve's target for the Year
+## and Set type, with no norm, file, report or boss on it, for the rounds the Quota ran.
+static func household_quota(
+	sets: SetConfig, year: int, set_type: RunState.SetType, rounds: int, percent: int
+) -> float:
+	var whole: float = sets.target(year, set_type) * percent / 100.0
+	return whole * rounds / sets.max_rounds()
+
+
+## Moves each seated villager household's hunger once, at its Quota's close (ADR 0048):
+## down by the met row when what reached it this Quota, read from events, is at or over
+## its own Quota, up by the missed row when under. A boss's seat and the player's are not
+## moved, nor anyone in a run with no roster. Logs VILLAGER_HUNGER for each household.
+static func close_quota(
 	state: RunState,
 	player: int,
+	sets: SetConfig,
 	events: Array[RunEvent],
-	from: int,
-	pool: int,
-	base_need: int,
-	fed_landlord: bool,
 	meters: MeterTable,
 	most: int
 ) -> void:
 	if state.roster.is_empty():
 		return
-	var claimants: Array[int] = []
-	var paid: Array[int] = []
-	for index: int in range(from, events.size()):
-		if events[index].type == RunEvent.Type.SHARE_PAID:
-			claimants.append(events[index].seat)
-			paid.append(events[index].value)
-	var fair_needs: PackedInt64Array = PackedInt64Array()
-	fair_needs.resize(claimants.size())
-	fair_needs.fill(base_need)
-	var fair: PackedInt64Array = Banking.split(pool, fair_needs)
-	for index: int in claimants.size():
-		if claimants[index] == player:
+	var quota: float = household_quota(
+		sets, state.year, state.set_type, state.round_index, meters.villager_quota_percent
+	)
+	var took: Dictionary[String, float] = takes(events, state.table, player)
+	for seat: int in state.table.size():
+		var family_id: String = state.table[seat]
+		if seat == player or family_id == state.boss_family:
 			continue
-		var row: String = FED
-		if paid[index] <= 0:
-			row = UNPAID
-		elif paid[index] < fair[index]:
-			row = SHORT
-		_move(state, claimants[index], row, meters, most, events)
-	if fed_landlord and state.landlord_seat != player:
-		_move(state, state.landlord_seat, FED, meters, most, events)
+		var row: String = MET if took.get(family_id, 0.0) >= quota else MISSED
+		_move(state, seat, row, meters, most, events)
 
 
 ## Raises a caught villager's own Denunciation by the villager's caught-lie row, and logs

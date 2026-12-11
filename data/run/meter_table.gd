@@ -20,6 +20,9 @@ extends Resource
 @export var villager_hungry: int = 40
 ## A villager family's hunger at which it is starving.
 @export var villager_starving: int = 70
+## A villager household's own Quota, in percent of the curve's target for the Set before
+## any norm, file, report or boss raises it, for the rounds the Quota ran (ADR 0048).
+@export var villager_quota_percent: int = 50
 
 
 ## The way a meter moves with this ID, or null.

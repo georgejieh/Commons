@@ -120,8 +120,9 @@ enum Type {
 	## Every claim on the Commons was caught, so the split paid nobody and the brigade
 	## took the pool (ADR 0047): value is the pool lost.
 	COMMONS_FORFEITED,
-	## A villager family's hunger moved at a Commons split (ADR 0048): seat is where it
-	## sits, value the change, amount the hunger it reached, text the family.
+	## A villager household's hunger moved at its Quota's close, by whether it met its own
+	## Quota (ADR 0048): seat is where it sits, value the change, amount the hunger it
+	## reached, text the family.
 	VILLAGER_HUNGER,
 }
 

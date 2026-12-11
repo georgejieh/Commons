@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MeterTable" load_steps=22 format=3]
+[gd_resource type="Resource" script_class="MeterTable" load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://data/run/meter_table.gd" id="1"]
 [ext_resource type="Script" path="res://data/run/meter_bands.gd" id="2"]
@@ -100,29 +100,24 @@ amount = 25
 
 [sub_resource type="Resource" id="source_13"]
 script = ExtResource("3")
-id = "villager_fed"
+id = "villager_met"
 meter = "villager_hunger"
-amount = -10
+amount = -20
 
 [sub_resource type="Resource" id="source_14"]
 script = ExtResource("3")
-id = "villager_short"
+id = "villager_missed"
 meter = "villager_hunger"
-amount = 15
-
-[sub_resource type="Resource" id="source_15"]
-script = ExtResource("3")
-id = "villager_unpaid"
-meter = "villager_hunger"
-amount = 25
+amount = 40
 
 [resource]
 script = ExtResource("1")
 famine = SubResource("famine")
 denunciation = SubResource("denunciation")
-sources = Array[ExtResource("3")]([SubResource("source_0"), SubResource("source_1"), SubResource("source_2"), SubResource("source_3"), SubResource("source_4"), SubResource("source_5"), SubResource("source_6"), SubResource("source_7"), SubResource("source_8"), SubResource("source_9"), SubResource("source_10"), SubResource("source_11"), SubResource("source_12"), SubResource("source_13"), SubResource("source_14"), SubResource("source_15")])
+sources = Array[ExtResource("3")]([SubResource("source_0"), SubResource("source_1"), SubResource("source_2"), SubResource("source_3"), SubResource("source_4"), SubResource("source_5"), SubResource("source_6"), SubResource("source_7"), SubResource("source_8"), SubResource("source_9"), SubResource("source_10"), SubResource("source_11"), SubResource("source_12"), SubResource("source_13"), SubResource("source_14")])
 rationing_shop_cut = 1
 villager_watched = 25
 villager_marked = 50
 villager_hungry = 40
 villager_starving = 70
+villager_quota_percent = 50

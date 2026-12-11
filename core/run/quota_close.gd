@@ -1,9 +1,10 @@
 class_name QuotaClose
 extends RefCounted
 ## What closes a Quota once its last round is over: the Cadres that pay at its end, the
-## reward or the Famine of a miss, the village's fates, what the village remembers and
-## the corruption it leaves, and the Resentment and Denunciation the Quota charges. The
-## loop then moves the run to the Set's end.
+## reward or the Famine of a miss, each villager household's hunger against its own Quota,
+## the village's fates, what the village remembers and the corruption it leaves, and the
+## Resentment and Denunciation the Quota charges. The loop then moves the run to the Set's
+## end.
 
 var _state: RunState
 var _log: SetLog
@@ -49,6 +50,10 @@ func close(sets: SetConfig, target: float) -> void:
 			RunLoop.PLAYER,
 			_log.events()
 		)
+	# Each household's own Quota moves its hunger before starvation reads it (ADR 0048).
+	VillagerStates.close_quota(
+		_state, RunLoop.PLAYER, sets, _log.events(), _meters, _params.meter_max
+	)
 	# A family that starves is dead before reeducation could take it (ADR 0025).
 	VillageFates.starve(_state, _meters.famine, RunDefaults.VILLAGE.starvations_per_year, _log)
 	if met:
