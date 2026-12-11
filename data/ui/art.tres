@@ -52,6 +52,7 @@ cadres = Dictionary[String, String]({
 "poor_peasants_association": "res://art/cadres/cadre_poor_peasants_association.png",
 "seed_grain": "res://art/cadres/cadre_seed_grain.png",
 "the_bookkeeper": "res://art/cadres/cadre_the_bookkeeper.png",
+"the_tally_clerk": "res://art/cadres/cadre_the_tally_clerk.png",
 "last_sheaf": "res://art/cadres/cadre_last_sheaf.png",
 "steel_target": "res://art/cadres/cadre_steel_target.png",
 "night_school": "res://art/cadres/cadre_night_school.png",

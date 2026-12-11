@@ -145,6 +145,30 @@ func test_a_cadre_picture_resolves_by_stage_from_its_path() -> void:
 	assert_object(ScreenKit.cadre_art("no_such_cadre")).is_null()
 
 
+## Every Cadre in data/modifiers has its picture, the late one, and a stage-0 file it opens
+## on, both registered and on disk, so a Cadre added without them fails here.
+func test_every_cadre_has_its_picture_and_its_stage_zero() -> void:
+	var folder: String = "res://data/modifiers/"
+	var cadres: int = 0
+	for file: String in ResourceLoader.list_directory(folder):
+		if not file.ends_with(".tres"):
+			continue
+		var definition: ModifierDef = load(folder + file) as ModifierDef
+		if definition == null or definition.kind != ModifierDef.Kind.CADRE:
+			continue
+		cadres += 1
+		var path: String = ScreenKit.ART.cadre_path(definition.id)
+		assert_str(path).override_failure_message(definition.id).is_not_empty()
+		assert_bool(ResourceLoader.exists(path)).override_failure_message(path).is_true()
+		var early: String = ""
+		for variant: ArtVariant in ArtStages.CONFIG.art:
+			if variant.base_path == path and not variant.stage_paths.is_empty():
+				early = variant.stage_paths[0]
+		assert_str(early).override_failure_message(definition.id).is_not_empty()
+		assert_bool(ResourceLoader.exists(early)).override_failure_message(early).is_true()
+	assert_int(cadres).is_equal(ScreenKit.ART.cadres.size())
+
+
 ## A part drawn straight to a canvas item stays loaded while the page has not drawn again:
 ## a picture asked for at another stage, as a dread board behind the shown stage asks,
 ## keeps the parts, and a change of the stage shown keeps the stage before's.
