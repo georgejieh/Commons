@@ -165,6 +165,11 @@ extends Resource
 ## Where the rack's things stand along it: the left end the first thing's paint starts on,
 ## and the rack's length. Every thing stands with its middle on the rack's line.
 @export var rack: Rect2 = Rect2(84.0, 0.0, 1752.0, 104.0)
+## The columns of the top piece where the rack's painted face starts and ends at the rack's
+## line, in the painting's pixels, the same at every stage: its first lit column at the left
+## and the first of its dark end at the right. Menu's plate ends as far inside the one end
+## as the rack's first thing starts inside the other.
+@export var shelf_face: Vector2 = Vector2(62.0, 1608.0)
 ## The rows of the top piece where the rack's face is painted: its back edge and its front
 ## edge, over the lip. The rack's line, every thing's middle on it, is halfway between.
 @export var rack_face: Vector2 = Vector2(20.0, 91.0)

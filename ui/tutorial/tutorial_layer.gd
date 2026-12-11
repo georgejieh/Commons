@@ -3,8 +3,8 @@ extends Control
 ## The arrival over every screen it plays on (ADR 0026): Wang's slip, the light on what the step
 ## asks for (TutorialGlow), the Skip button in the corner and the question it asks, and the "Begin
 ## your first year" button for the last step. Skip is Menu's twin, the same riveted plate with the
-## same size of words (RackLine): on a page with no rack it stands where Menu's plate stands at the
-## table; at the table, on the rack one gap left of Menu's keys (tutorial_skip). It reads the
+## same size of words (RackLine): on a page with no rack it stands in the top right corner; at the
+## table, in the rack's row before Menu's keys, one gap from each side (tutorial_skip). It reads the
 ## director and the screen shown; it sends nothing to the run. Screens name their targets with
 ## tutorial_target(key) or, for the table, tutorial_rects(key); they may name what the slip must
 ## keep clear of, or with tutorial_place(slip) stand the slip at a home of their own, as the table
@@ -203,7 +203,7 @@ func _process(_delta: float) -> void:
 func _layout() -> void:
 	var size_now: Vector2 = get_viewport_rect().size
 	var guide: Object = _guide()
-	var plate: Rect2 = RackLine.menu_plate(_skip.get_theme_font("font"))
+	var plate: Rect2 = RackLine.page_corner(RackLine.plate_size(_skip.get_theme_font("font")))
 	if _skip.plate_least != plate.size:
 		_skip.plate_least = plate.size
 	_skip.size = plate.size

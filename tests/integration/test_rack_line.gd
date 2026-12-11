@@ -1,15 +1,19 @@
 extends GdUnitTestSuite
-## The desk's rack (ADR 0046, the 2026-12-06 amendment), at every text size on both
-## windows: every thing on it stands the middle of its paint on the rack's line, the
-## middle of the rack's painted face, with one gap between the paint of neighbours; the
-## calendar's place is centred on its leaf; Menu's plate is a meter plate's height on that
-## line, its right edge on the controls' labels' right edge, its keys beside it to its left
-## and nothing of it on the rack's lip; and when the rack runs out of room, with the
-## longest place, three-digit coupons and Skip's room kept, the Quota's bar gives way first.
+## The desk's rack (ADR 0046, the 2026-12-06 amendment, fix 22), at every text size on
+## both windows: every thing on it stands the middle of its paint on the rack's line, the
+## middle of the rack's painted face, with even gaps between the paint of neighbours from
+## the calendar to Menu's keys, never under rack_gap without Skip; the calendar's place is
+## centred on its leaf; Menu's plate is a meter plate's height on that line, ending as far
+## inside the painted shelf's right end as the calendar starts inside its left end, its
+## keys beside it to its left and nothing of it on the rack's lip; and when the rack runs
+## out of room, with the longest place, three-digit coupons and Skip's room kept, the
+## Quota's bar gives way first and nothing leaves the shelf.
 ## The booklet's label is centred on its cover's face, as the store's is.
 
 ## Coupons enough for three digits on the booklet.
 const MANY_COUPONS: int = 999
+## The narrowest any gap may be once the Quota's bar has given all it can, in pixels.
+const LEAST_GAP: float = RackRow.LEAST
 
 var _app: App
 var _was_size: Vector2i
@@ -59,7 +63,55 @@ func _lip() -> float:
 	return desk.rack_face.y * TableDesk.STAGE.x / desk.painting.x
 
 
-func test_every_thing_stands_on_the_line_one_gap_apart() -> void:
+## The paint of Menu's keys at rest, on screen.
+func _keys(hud: TableHud) -> Rect2:
+	var menu: PropButton = hud.menu
+	var keys: Rect2 = ArtSilhouette.in_rect(menu.rest_face(), menu.thing_rect())
+	keys.position += menu.global_position
+	return keys
+
+
+## The gaps between the paint of neighbours on the rack, from the calendar to Menu's keys,
+## with kept's paint in the row before the keys when it has any.
+func _gaps(hud: TableHud, kept: Rect2 = Rect2()) -> Array[float]:
+	var paint: Array[Rect2] = _paint(hud)
+	if kept.has_area():
+		paint.append(kept)
+	paint.append(_keys(hud))
+	var found: Array[float] = []
+	for index: int in range(1, paint.size()):
+		found.append(paint[index].position.x - paint[index - 1].end.x)
+	return found
+
+
+## The gaps are even, a pixel apart at most and SLACK more for a paint's fraction, and with
+## no Skip none is under rack_gap (fix 22: the booklet stood about 100 px from the keys).
+func _check_even(gaps: Array[float], least: float, where: String) -> void:
+	var said: String = "%s: gaps %s" % [where, gaps]
+	assert_float(gaps.max() - gaps.min()).override_failure_message(said).is_less_equal(
+		1.0 + ClipCheck.SLACK
+	)
+	assert_float(gaps.min()).override_failure_message(said).is_greater_equal(
+		least - ClipCheck.SLACK
+	)
+
+
+## The paint of everything on the rack keeps inside the painted shelf's face.
+func _check_on_the_shelf(hud: TableHud, kept: Rect2, where: String) -> void:
+	var shelf: Vector2 = RackLine.shelf_ends()
+	var plate: Rect2 = hud.menu.get_global_transform() * hud.menu.plate_rect()
+	var menu: Rect2 = RackLine.plate_paint(plate)
+	var paint: Array[Rect2] = _paint(hud)
+	paint.append_array([_keys(hud), menu])
+	if kept.has_area():
+		paint.append(kept)
+	for seen: Rect2 in paint:
+		var said: String = "%s: %s on the shelf %s" % [where, seen, shelf]
+		assert_float(seen.position.x).override_failure_message(said).is_greater_equal(shelf.x)
+		assert_float(seen.end.x).override_failure_message(said).is_less_equal(shelf.y)
+
+
+func test_every_thing_stands_on_the_line_with_even_gaps_to_menu() -> void:
 	var line: float = RackLine.rail_line()
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -73,18 +125,52 @@ func test_every_thing_stands_on_the_line_one_gap_apart() -> void:
 				assert_float(seen.get_center().y).override_failure_message(said).is_equal_approx(
 					line, ClipCheck.SLACK
 				)
-				if index > 0:
-					var gap: float = seen.position.x - paint[index - 1].end.x
-					assert_float(gap).override_failure_message(said).is_equal_approx(
-						TableDesk.DESK.rack_gap, ClipCheck.SLACK
-					)
+			_check_even(_gaps(table.hud), TableDesk.DESK.rack_gap, where)
+			_check_on_the_shelf(table.hud, Rect2(), where)
 			assert_float(paint[0].position.x).is_equal_approx(
 				TableDesk.DESK.rack.position.x, ClipCheck.SLACK
 			)
 
 
-func test_menu_stands_in_the_rack_over_the_controls() -> void:
+## The shelf's ends at the rack's line are where shelf_face says, at every stage of the
+## top piece: the face's first lit column just inside each, its dark end just outside.
+func test_the_shelfs_ends_are_where_its_paint_is() -> void:
+	var face: Vector2 = TableDesk.DESK.shelf_face
+	var row: int = roundi((TableDesk.DESK.rack_face.x + TableDesk.DESK.rack_face.y) / 2.0)
+	for path: String in [
+		"res://art/backdrops/stages/desk_top_s0.png",
+		"res://art/backdrops/stages/desk_top_s4.png",
+		"res://art/backdrops/desk_top.png",
+	]:
+		var image: Image = (load(path) as Texture2D).get_image()
+		if image.is_compressed():
+			image.decompress()
+		var shade: Callable = func(from: int) -> float:
+			var sum: float = 0.0
+			for x: int in range(from, from + 3):
+				for y: int in range(row - 2, row + 3):
+					sum += image.get_pixel(x, y).get_luminance()
+			return sum / 15.0
+		var left_in: float = shade.call(int(face.x))
+		var left_out: float = shade.call(int(face.x) - 3)
+		var right_in: float = shade.call(int(face.y) - 3)
+		var right_out: float = shade.call(int(face.y))
+		var said: String = (
+			"%s: left %.2f in, %.2f out; right %.2f in, %.2f out"
+			% [path, left_in, left_out, right_in, right_out]
+		)
+		assert_float(left_in).override_failure_message(said).is_greater(left_out * 1.3)
+		assert_float(right_in).override_failure_message(said).is_greater(right_out * 1.3)
+
+
+## Menu's plate on the rack's line, its paint ending as far inside the shelf's right end as
+## the calendar starts inside its left end. Until fix 22 its right edge stood over the
+## right edge of Pass's, Hint's and Rules' labels below (plates_right), which put about 40
+## px of it past the shelf's painted end, so it read as falling off; that alignment is given
+## up on purpose.
+func test_menu_stands_on_the_shelf() -> void:
 	var line: float = RackLine.rail_line()
+	var shelf: Vector2 = RackLine.shelf_ends()
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			var table: TableScreen = await _table(level, screen)
@@ -107,18 +193,12 @@ func test_menu_stands_in_the_rack_over_the_controls() -> void:
 			assert_float(plate.size.y).override_failure_message(said).is_equal_approx(
 				famine.size.y, ClipCheck.SLACK
 			)
-			# Pass's, Hint's and Rules' labels fill their places in the controls' right column.
-			for below: PropButton in [
-				table.actions.pass_turn, table.actions.hint, table.actions.rules
-			]:
-				var place: Rect2 = (below.get_parent() as Control).get_global_rect()
-				(
-					assert_float(plate.end.x)
-					. override_failure_message("%s over %s's place %s" % [said, below.text, place])
-					. is_equal_approx(place.end.x, ClipCheck.SLACK)
-				)
-			var keys: Rect2 = menu.thing_rect()
-			keys.position += menu.global_position
+			var calendar: Rect2 = _paint(table.hud)[0]
+			var right_in: float = shelf.y - RackLine.plate_paint(plate).end.x
+			assert_float(right_in).override_failure_message(said).is_equal_approx(
+				calendar.position.x - shelf.x, ClipCheck.SLACK
+			)
+			var keys: Rect2 = _keys(table.hud)
 			assert_float(keys.end.x).override_failure_message(said).is_less_equal(plate.position.x)
 			var whole: Rect2 = menu.get_global_rect().merge(keys)
 			assert_float(whole.end.y).override_failure_message(said).is_less_equal(_lip())
@@ -157,42 +237,43 @@ func test_the_calendars_place_is_centred_on_its_leaf() -> void:
 			)
 
 
-## The worst the rack holds: the largest text, the longest place, three-digit coupons and
-## Skip's room kept left of Menu. The Quota's bar gives up width before any gap narrows.
-func test_the_quota_bar_gives_way_first_when_the_rack_is_full() -> void:
+## The worst the rack holds: the largest text, the longest place, three-digit coupons, on
+## both windows, with no Skip and with Skip's room kept before Menu's keys. With no Skip
+## the gaps are even and none under rack_gap; with Skip the Quota's bar gives up width
+## before any gap narrows under rack_gap, Skip stands in the row with the same gaps, and
+## nothing overlaps or leaves the shelf.
+func test_the_fullest_rack_keeps_even_gaps_on_the_shelf() -> void:
 	_app.controller.run_loop().state.coupons = MANY_COUPONS
 	for screen: Vector2i in ClipCheck.SIZES:
 		var level: int = TextSize.count() - 1
 		var table: TableScreen = await _table(level, screen)
 		var hud: TableHud = table.hud
+		var where: String = "at %s with no Skip" % screen
+		_check_even(_gaps(hud), TableDesk.DESK.rack_gap, where)
+		_check_on_the_shelf(hud, Rect2(), where)
+		var full: float = hud.quota.custom_minimum_size.x
 		var plate: Vector2 = RackLine.plate_size(hud.menu.get_theme_font("font"))
 		var skip: Rect2 = hud.keep_corner(plate.x)
 		for _frame: int in 4:
 			await await_idle_frame()
-		skip = hud.keep_corner(plate.x)
-		var paint: Array[Rect2] = _paint(hud)
-		var where: String = "at %s: the rack to %.1f, Skip %s" % [screen, paint[-1].end.x, skip]
-		(
-			assert_float(paint[-1].end.x + TableDesk.DESK.rack_gap)
-			. override_failure_message(where)
-			. is_less_equal(skip.position.x + ClipCheck.SLACK)
-		)
+		skip = RackLine.plate_paint(hud.keep_corner(plate.x))
 		var given: float = hud.quota.custom_minimum_size.x
-		where += ", the Quota's bar %.0f" % given
-		prints("RACK WORST", where)
-		# A gap narrows only once the bar has given all it can.
-		if given > hud.rack().gives_least:
-			assert_float(hud.rack().gap).override_failure_message(where).is_equal(
-				TableDesk.DESK.rack_gap
-			)
-		assert_float(given).override_failure_message(where).is_less(hud.rack().gives_full)
+		where = "at %s, Skip %s, the Quota's bar %.0f" % [screen, skip, given]
+		prints("RACK WORST", where, "gaps", _gaps(hud, skip))
+		# A gap narrows under rack_gap only once the bar has given all it can.
+		var least: float = LEAST_GAP if given <= hud.rack().gives_least else TableDesk.DESK.rack_gap
+		_check_even(_gaps(hud, skip), least, where)
+		_check_on_the_shelf(hud, skip, where)
+		var others: Array[Rect2] = _paint(hud)
+		others.append(_keys(hud))
+		for thing: Rect2 in others:
+			assert_bool(thing.intersects(skip)).override_failure_message(where).is_false()
+		assert_float(given).override_failure_message(where).is_less(full)
 		# Skip's room given back, the bar takes back what it gave.
 		hud.keep_corner(0.0)
 		for _frame: int in 4:
 			await await_idle_frame()
-		assert_float(hud.quota.custom_minimum_size.x).override_failure_message(where).is_greater(
-			given
-		)
+		assert_float(hud.quota.custom_minimum_size.x).override_failure_message(where).is_equal(full)
 
 
 ## The rack's booklet keeps the store's rule: its label in the middle of the cover's face
