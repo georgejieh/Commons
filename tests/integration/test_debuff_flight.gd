@@ -11,6 +11,8 @@ const SEED: int = 4242
 const MOST_FRAMES: int = 3000
 ## The least a note may stand, in seconds, a frame short of its hold.
 const NOTE_LEAST: float = 1.1
+## The words a debuff's note starts with, by its ID.
+const NAMES: Dictionary[String, String] = {"levy": "Levy", "redistribution": "Redistribution"}
 
 var _app: App
 ## The moves the command _play_into_moves stopped on made, in order.
@@ -41,6 +43,37 @@ func test_a_redistribution_draws_each_card_in_one_place() -> void:
 	var most: int = DebuffScript.definition("redistribution").parameters[RedistributionEffect.CARDS]
 	assert_int(most).is_greater_equal(2)
 	await _check_debuff("redistribution")
+
+
+## Levy in force from the second round and Redistribution from the third, so the third has
+## both: every note that goes up starts with the name of the debuff whose move it shows,
+## and both are heard.
+func test_a_note_names_the_debuff_that_moved_the_cards_with_both_in_force() -> void:
+	var ladder: Array[String] = [RunState.NO_DEBUFF, "levy", "redistribution"]
+	while ladder.size() < _loop().sets().max_rounds():
+		ladder.append(RunState.NO_DEBUFF)
+	_loop().state.debuff_ladder.assign(ladder)
+	var table: TableScreen = await _play_into_moves(2)
+	assert_object(table).override_failure_message("never reached").is_not_null()
+	if table == null:
+		return
+	var expected: PackedStringArray = []
+	for event: RunEvent in _round_moves:
+		if event.seat == Seats.PLAYER or event.value == Seats.PLAYER:
+			expected.append(NAMES[event.debuff])
+	var said: PackedStringArray = []
+	var beats: DebuffMoments = table.debuff_beats
+	for _frame: int in MOST_FRAMES:
+		await await_idle_frame()
+		var text: String = beats.note_text()
+		if not text.is_empty() and (said.is_empty() or said[said.size() - 1] != text):
+			said.append(text)
+		if table.player.is_idle() and not beats.is_playing() and text.is_empty():
+			break
+	assert_int(said.size()).is_equal(expected.size())
+	for index: int in mini(said.size(), expected.size()):
+		assert_str(said[index]).starts_with(expected[index] + ":")
+	assert_bool(expected.size() > 0 and said.size() > 0).is_true()
 
 
 ## The debuff in force from the Set's second round: that round watched with motion, the

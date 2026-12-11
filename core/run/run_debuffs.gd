@@ -103,11 +103,11 @@ func started(context: RoundContext) -> void:
 		var ids: PackedStringArray = []
 		for card_id: int in moved.card_ids:
 			ids.append(str(card_id))
-		_log.add(
-			RunEvent.new(
-				RunEvent.Type.CARDS_PASSED, moved.from_seat, moved.to_seat, 0.0, ",".join(ids)
-			)
+		var passed: RunEvent = RunEvent.new(
+			RunEvent.Type.CARDS_PASSED, moved.from_seat, moved.to_seat, 0.0, ",".join(ids)
 		)
+		passed.debuff = moved.debuff
+		_log.add(passed)
 	var plot: Array[CardInstance] = _state.inventory.plot
 	for _card: int in context.seize_plot:
 		if plot.is_empty():

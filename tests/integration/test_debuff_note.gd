@@ -53,6 +53,7 @@ func test_the_debuff_note_stands_clear_on_the_centre_line() -> void:
 			var jokers: Array[int] = _jokers()
 			var ids: String = "%d,%d" % [jokers[0], jokers[1]]
 			var passed: RunEvent = RunEvent.new(RunEvent.Type.CARDS_PASSED, 0, 2, 0.0, ids)
+			passed.debuff = "redistribution"
 			table.debuff_beats.on_event(passed, false)
 			_check_note(table, where, named, problems)
 			table.debuff_beats.on_event(RunEvent.new(RunEvent.Type.SET_STARTED), false)

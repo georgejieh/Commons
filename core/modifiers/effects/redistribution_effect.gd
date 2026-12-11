@@ -6,6 +6,8 @@ extends ModifierEffect
 
 ## Parameter key: how many cards each seat passes.
 const CARDS: String = "cards"
+## The debuff's ID in the pool, named on every move it makes.
+const DEBUFF_ID: String = "redistribution"
 ## The seat the passes are worked out from.
 const FIRST_SEAT: int = 0
 
@@ -27,9 +29,9 @@ func round_start(context: RoundContext) -> void:
 	var from_b: Array[int] = _draw(context, b)
 	_trade(context, a, from_a, b, from_b)
 	_trade(context, a, from_b, c, from_c)
-	context.moves.append(CardPass.new(a, b, from_a))
-	context.moves.append(CardPass.new(b, c, from_b))
-	context.moves.append(CardPass.new(c, a, from_c))
+	context.moves.append(CardPass.new(a, b, from_a, DEBUFF_ID))
+	context.moves.append(CardPass.new(b, c, from_b, DEBUFF_ID))
+	context.moves.append(CardPass.new(c, a, from_c, DEBUFF_ID))
 
 
 func _draw(context: RoundContext, seat: int) -> Array[int]:

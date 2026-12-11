@@ -165,6 +165,7 @@ func test_levy_and_redistribution_slide_cards_left_or_leave_the_end_state() -> v
 		_ladder("levy")
 		_loop().state.round_index = 1
 		var given: RunEvent = RunEvent.new(RunEvent.Type.CARDS_PASSED, 0, 2, 0.0, str(mine.id()))
+		given.debuff = "levy"
 		beats.on_event(given, false)
 		assert_bool(beats.is_playing()).is_equal(not reduced)
 		var said: String = tr("beat.levy.given").format(
@@ -175,7 +176,9 @@ func test_levy_and_redistribution_slide_cards_left_or_leave_the_end_state() -> v
 		# Between two villagers the cards fly face down, as the seats' backs, under the note
 		# already up; under reduced motion nothing shows.
 		_ladder("redistribution")
-		beats.on_event(RunEvent.new(RunEvent.Type.CARDS_PASSED, 2, 1, 0.0, "40,41"), false)
+		var between: RunEvent = RunEvent.new(RunEvent.Type.CARDS_PASSED, 2, 1, 0.0, "40,41")
+		between.debuff = "redistribution"
+		beats.on_event(between, false)
 		var backs: Array[BackFan] = []
 		for node: Node in beats.find_children("*", "BackFan", true, false):
 			if (node as CanvasItem).visible:
@@ -187,6 +190,7 @@ func test_levy_and_redistribution_slide_cards_left_or_leave_the_end_state() -> v
 		assert_str(beats.note_text()).is_equal(said)
 		# Redistribution names the cards as Levy does.
 		var taken: RunEvent = RunEvent.new(RunEvent.Type.CARDS_PASSED, 1, 0, 0.0, "40,41")
+		taken.debuff = "redistribution"
 		beats.on_event(taken, false)
 		var names: String = ", ".join(
 			[CardName.of(Deck.new().card(40)), CardName.of(Deck.new().card(41))]

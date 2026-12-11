@@ -234,10 +234,7 @@ func _say(event: RunEvent) -> void:
 		if card != null:
 			names.append(CardName.of(card))
 	var from_you: bool = event.seat == Seats.PLAYER
-	var debuff: String = (
-		"levy" if _controller.items.active_debuff_ids().has("levy") else "redistribution"
-	)
-	var key: String = "beat.%s.%s" % [debuff, "given" if from_you else "taken"]
+	var key: String = "beat.%s.%s" % [event.debuff, "given" if from_you else "taken"]
 	if card_ids.size() == 1 and tr(key + ".one") != key + ".one":
 		key += ".one"
 	var shown: String = ", ".join(names)
