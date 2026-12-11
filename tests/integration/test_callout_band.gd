@@ -129,6 +129,7 @@ func test_a_still_banner_stands_as_long_as_a_moving_one() -> void:
 		var moving: float = Callout.seconds_for(tier)
 		Settings.set_value("reduced_motion", true)
 		assert_float(still).is_equal(moving)
+		# Timed: that the still banner outlasts the hold is seen only once the hold has passed.
 		await get_tree().create_timer(Callout.HOLD[tier]).timeout
 		assert_bool(callout.is_showing()).is_true()
 		var down: Callable = func() -> bool: return not callout.is_showing()
