@@ -2,10 +2,10 @@ extends WalkBase
 ## The playtest's frames of the store as a room (ADR 0044), each taken once a run: the
 ## state store at rest, its door, bell and curtain with the focus, then staged in a sandbox
 ## put back after the most a run holds, a fresh counter of three Cadres, a short one with a
-## sold place and the fresh counter again at corruption stages 4 and 9, the black market,
-## and the page being left by the door, its clock held at three points. The walk's way
-## through the curtain and the doors goes by here too, since the page takes a moment to
-## leave. Development only; tools/ never ships.
+## sold place and the fresh counter again at corruption stages 4 and 9, the menu over it,
+## the black market, and the page being left by the door, its clock held at three points.
+## The walk's way through the curtain and the doors goes by here too, since the page takes
+## a moment to leave. Development only; tools/ never ships.
 
 const REFORMS: Array[String] = [
 	"supply_cooperative",
@@ -48,6 +48,24 @@ func store() -> void:
 		control.grab_focus()
 		await _snap("store_room_focus_%s" % ("bell" if piece == "reroll" else piece))
 	await _staged()
+	await _menu_frame()
+
+
+## The menu over the store, opened with Escape as a player does, photographed and shut
+## with Resume: no local run shows it, and its sheet once stood in the window's corner.
+func _menu_frame() -> void:
+	if _screen_id() != ScreenId.STORE:
+		_fail("THE STORE WAS NOT BACK FOR ITS MENU, ON %s" % _screen_id())
+		return
+	await _press_key(KEY_ESCAPE)
+	if not bool(app.call("menu_is_open")):
+		_misclick("Escape opened no menu in the store")
+		return
+	await _shot("store_menu")
+	await _press_text_in(member(app, "menu"), tr("pause.resume"))
+	await _frames(10)
+	if bool(app.call("menu_is_open")):
+		_misclick("Resume did not shut the store's menu")
 
 
 ## The black market's frame.

@@ -46,3 +46,12 @@ Five rules, for this page and any page after it.
 - Other pages keep their panels until the owner has judged this one. `RoomBox`, `RoomParts`, `PropButton` and `RoomLeaving` are written to be used by them.
 - The black market gets a painting of its own later; until then it is the store's room under its night tint.
 - The title is the next page built this way ([ADR 0045](0045-the-title-is-its-poster.md)), with four particulars of its own.
+
+## Amendment, 2026-12-11: the menu over the room
+
+The owner opened the menu with Escape in the store and found it "a bit weird". The app's menu, the one over every page away from the table, was 0 px square: its anchors were set with no offsets, so its sheet stood in the window's top left corner with no dim behind it and nothing under it held off. The menu is now one behaviour on every page that opens it, the room included.
+
+- **On a layer of its own.** The menu stands on its own canvas layer (`PauseMenu.LAYER`, over the keyword slips' layer and under the screens' wipe and the film pass), so its sheet is centred in the window and its dim covers the whole viewport whatever the page under it has scrolled, panned or lifted, and over anything the page draws on a layer of its own. A theme does not pass down through a canvas layer, so the layer (`ThemedLayer`) gives the menu the app's theme and gives it again when the text size changes. The books' notice stands one layer over it, the same way.
+- **One dim.** A neutral dark grey at 0.8 (`PauseMenu.DIM`), at the table and away from it alike, in place of the warm near-black the table's had.
+- **Nothing under it answers.** No click, hover or key reaches the page; a drag is cancelled, a word's slip is put away, and the hover of what the pointer rests on goes as it opens. Escape or Resume shuts it and gives the focus back to what had it.
+- **One sheet.** The table's menu is the same sheet with Deck added, since the deck sheet is the table's, and its settings say when a new text size reaches the table. Escape on the black market still goes back to the store, as its Back does, and on the dossier and the last round's summary, which the menu opens, it goes back too; the title has no menu.

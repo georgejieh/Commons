@@ -44,6 +44,16 @@ static func of(from: Node) -> KeywordTips:
 	return _made
 
 
+## Closes every slip open and forgets a word being rested on, as when the menu opens over
+## them. Nothing is made when no word was ever hovered.
+static func put_away() -> void:
+	if _made == null or not is_instance_valid(_made):
+		return
+	_made._asked_id = ""
+	_made._asked_from = null
+	_made._close_from(0)
+
+
 ## The row of the paper text is printed on: the parent of its nearest paper, or of the
 ## text when no paper holds it.
 static func _row_of(text: Control) -> Node:

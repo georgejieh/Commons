@@ -6,7 +6,12 @@ extends Control
 ## first, with the focus on keeping the run, and clears its save (ADR 0025). A new text
 ## size (ADR 0034) shows on the menu at once, and the screen under it is built again when
 ## the menu closes. The settings page opens the Controls page (ADR 0035) and the Window
-## page (WindowSheet), whose Back and Escape come back to the settings.
+## page (WindowSheet), whose Back and Escape come back to the settings. Wherever it opens
+## it stands on its own canvas layer (LAYER, a ThemedLayer, so in the app's theme):
+## centred in the window over a dim that covers the whole viewport and every layer of the
+## page under it, its slips included, whatever that page has scrolled or panned. While it is
+## open nothing under it takes a click, a hover or a key, a word's slip that was up is put
+## away, and closing it gives the focus back to what had it.
 
 ## Emitted when the menu closes; the table's event queue starts running again.
 signal resumed
@@ -23,8 +28,12 @@ signal abandoned
 ## At the table, the player asked for the deck sheet (ADR 0041).
 signal deck_chosen
 
-## How dark the room goes behind the menu, as a colour with its opacity.
-const DIM: Color = Color(0.05, 0.03, 0.02, 0.78)
+## How dark the page goes behind the menu, as a colour with its opacity: a neutral grey,
+## at the table and away from it alike, which the film pass warms a little.
+const DIM: Color = Color(0.07, 0.07, 0.07, 0.8)
+## The canvas layer the menu stands on: over the keyword slips' (KeywordTips.LAYER), under
+## the screens' wipe and the film pass (PostProcess.LAYER).
+const LAYER: int = KeywordTips.LAYER + 5
 
 ## The table's own menu: its settings sheet says a new text size reaches the table at
 ## the next deal (ADR 0034). Set before the menu enters the tree.
@@ -46,18 +55,21 @@ var _controls: ControlsPage
 var _resume: Button
 var _keep: Button
 var _abandon: Button
+## What held the focus when the menu opened, given it back when it closes.
+var _focus_before: WeakRef = null
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Anchors and offsets both: anchors alone keep the size it has now, which is none.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim: ColorRect = ColorRect.new()
 	dim.color = DIM
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	center.add_child(_stack)
@@ -110,20 +122,32 @@ func wire(app: App) -> void:
 	abandoned.connect(app.leave_run)
 
 
-## Opens the menu on its first page, building the pages again first if the text size changed.
+## Opens the menu on its first page, building the pages again first if the text size
+## changed. A drag, a word's slip and the hover and tooltip of what the pointer rests on
+## under the menu are put away.
 func open() -> void:
 	if _built_size != TextSize.level():
 		_build_pages()
 	_opened_size = TextSize.level()
+	_focus_before = weakref(get_viewport().gui_get_focus_owner())
+	get_viewport().gui_cancel_drag()
+	KeywordTips.put_away()
 	visible = true
 	move_to_front()
+	# What the pointer rests on is found again, now the dim: the page's hover and tooltip go.
+	get_viewport().update_mouse_cursor_state()
 	_show_page(main)
 
 
-## Saves the settings, closes the menu and emits resumed.
+## Saves the settings, closes the menu, gives the focus back to what had it and emits
+## resumed.
 func close() -> void:
 	Settings.save()
 	visible = false
+	var had: Object = _focus_before.get_ref() if _focus_before != null else null
+	var held: Control = had as Control
+	if held != null and held.is_visible_in_tree() and held.focus_mode != Control.FOCUS_NONE:
+		held.grab_focus()
 	resumed.emit()
 	if _app != null and _opened_size != TextSize.level():
 		_opened_size = TextSize.level()
