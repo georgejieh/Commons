@@ -296,11 +296,11 @@ BID seat=0 value=0
 BID seat=1 value=1
 BID seat=2 value=0
 LANDLORD_CHOSEN seat=1 value=1
+  ROUND_STARTED seat=1
+  KITTY_TAKEN seat=1 cards=[17, 24, 37]
 CARDS_PASSED seat=0 value=2 20,27
 CARDS_PASSED seat=2 value=1 25,51
 CARDS_PASSED seat=1 value=0 50,17
-  ROUND_STARTED seat=1
-  KITTY_TAKEN seat=1 cards=[17, 24, 37]
   PLAYED seat=1 cards=[9, 15, 16, 21, 24] pattern=STRAIGHT main=2 chain=5 kickers=[]
 PLAY_SCORED seat=1 value=0 amount=245.000
   PASSED seat=2
@@ -366,11 +366,11 @@ SHARE_PAID seat=2 value=178
 SEAT_KEPT seat=1 value=0
 DEBUFF_ADDED seat=0 value=3 short_supply
 DEALT seat=-1 value=3
+  ROUND_STARTED seat=1
+  KITTY_TAKEN seat=1 cards=[3, 8, 9]
 CARDS_PASSED seat=0 value=2 41,45
 CARDS_PASSED seat=2 value=1 29,5
 CARDS_PASSED seat=1 value=0 42,52
-  ROUND_STARTED seat=1
-  KITTY_TAKEN seat=1 cards=[3, 8, 9]
   PLAYED seat=1 cards=[0, 3, 5, 6, 8, 9, 13, 14] pattern=PAIR_CHAIN main=0 chain=4 kickers=[]
 PLAY_SCORED seat=1 value=0 amount=252.000
   PASSED seat=2
@@ -1110,10 +1110,10 @@ BID seat=0 value=0
 BID seat=1 value=0
 BID seat=2 value=1
 LANDLORD_CHOSEN seat=2 value=1
-CARDS_PASSED seat=0 value=2 52
-CARDS_PASSED seat=2 value=0 4
   ROUND_STARTED seat=2
   KITTY_TAKEN seat=2 cards=[26, 31, 47]
+CARDS_PASSED seat=0 value=2 52
+CARDS_PASSED seat=2 value=0 4
   PLAYED seat=2 cards=[6, 9, 14, 19, 22] pattern=STRAIGHT main=1 chain=5 kickers=[]
 PLAY_SCORED seat=2 value=0 amount=210.000
   PASSED seat=0
@@ -1159,10 +1159,10 @@ METER_CHANGED seat=0 value=3 famine
 SEAT_KEPT seat=2 value=0
 DEBUFF_ADDED seat=0 value=3 slogan_of_the_week
 DEALT seat=-1 value=3
-CARDS_PASSED seat=0 value=2 53
-CARDS_PASSED seat=2 value=0 0
   ROUND_STARTED seat=2
   KITTY_TAKEN seat=2 cards=[9, 14, 40]
+CARDS_PASSED seat=0 value=2 53
+CARDS_PASSED seat=2 value=0 0
   PLAYED seat=2 cards=[2, 5, 8, 12, 16] pattern=STRAIGHT main=0 chain=5 kickers=[]
 PLAY_SCORED seat=2 value=0 amount=175.000
   PASSED seat=0

@@ -808,11 +808,13 @@ func _create_round() -> void:
 	_round_seen = 0
 	_scoring.start(state.landlord_seat, state.year)
 	_surplus.start_round()
+	# The round's start and the kitty taken are logged before anything a debuff does at
+	# the round's start, so the log, and the table that plays it, read as the rule does.
+	_collect_round_events()
 	# Debuffs move cards here, after the kitty and before the plot swap (ADR 0023).
 	var opening: RoundContext = debuffs.round_context(_round, _table, campaigns.flags.round_debuff)
 	_stack.run_round_start(opening)
 	debuffs.started(opening)
-	_collect_round_events()
 
 
 func _bot_play() -> void:
