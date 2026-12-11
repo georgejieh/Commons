@@ -20,8 +20,10 @@ const WIDTH: float = 1040.0
 const BODY_SIZE: int = 24
 ## The size of the filed line under the words, at Standard text.
 const LINE_SIZE: int = 22
-## Over the pause menu, which draws over the arrival's layer.
+## Over the arrival's layer, where a notice of the same kind stands on the title.
 const DRAW_ORDER: int = TutorialLayer.DRAW_ORDER + 2
+## The canvas layer the app stands it on: over the pause menu's.
+const LAYER: int = PauseMenu.LAYER + 1
 
 var _controller: RunController = null
 var _queue: Array[BooksNoticeText] = []

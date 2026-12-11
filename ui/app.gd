@@ -133,11 +133,9 @@ func _open(kept: String = "") -> void:
 	_wipe_layer.add_child(_wipe)
 	add_child(_wipe_layer)
 	add_child(arrival.layer)
-	add_child(menu)
-	# Over the arrival's layer, which draws above every piece a screen lifts.
-	menu.z_index = TutorialLayer.DRAW_ORDER + 1
+	add_child(ThemedLayer.of(menu, PauseMenu.LAYER))
 	menu.wire(self)
-	add_child(notice)
+	add_child(ThemedLayer.of(notice, BooksNotice.LAYER))
 	# Every tooltip stands beside what it explains, off it and its button.
 	add_child(TipPlacer.new())
 	notice.watch(controller)

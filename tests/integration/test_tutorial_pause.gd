@@ -55,17 +55,14 @@ func _frames(count: int) -> void:
 		await await_idle_frame()
 
 
-## The z a canvas item is drawn at, its parents' added where it is relative to them.
-func _drawn_z(item: CanvasItem) -> int:
-	var z: int = 0
+## The canvas layer an item is drawn on: its nearest CanvasLayer's, or the viewport's 0.
+func _layer_of(item: CanvasItem) -> int:
 	var at: Node = item
-	while at is CanvasItem:
-		var canvas: CanvasItem = at as CanvasItem
-		z += canvas.z_index
-		if not canvas.z_as_relative:
-			break
+	while at != null:
+		if at is CanvasLayer:
+			return (at as CanvasLayer).layer
 		at = at.get_parent()
-	return z
+	return 0
 
 
 func _click(control: Control) -> void:
@@ -86,12 +83,13 @@ func _click(control: Control) -> void:
 	await await_idle_frame()
 
 
-## With menu up: Skip is drawn under it, cannot be focused by Tab or pressed by the hand,
-## and the slip and the step's light are not shown.
+## With menu up: Skip is drawn under it, on a lower canvas layer, cannot be focused by Tab
+## or pressed by the hand, and the slip and the step's light are not shown.
 func _check_covered(menu: PauseMenu, where: String) -> void:
 	var layer: TutorialLayer = _app.arrival.layer
 	var skip: Button = layer.skip_button()
-	assert_int(_drawn_z(skip)).override_failure_message(where).is_less(_drawn_z(menu))
+	# The menu stands on a canvas layer of its own, over the layer Skip is drawn on.
+	assert_int(_layer_of(skip)).override_failure_message(where).is_less(_layer_of(menu))
 	assert_int(skip.focus_mode).override_failure_message(where).is_equal(Control.FOCUS_NONE)
 	assert_int(skip.mouse_filter).override_failure_message(where).is_equal(
 		Control.MOUSE_FILTER_IGNORE

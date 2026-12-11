@@ -184,7 +184,10 @@ func test_overlays_open_above_the_table() -> void:
 	hud.menu.pressed.emit()
 	var pause: Control = table.pause
 	assert_bool(pause.visible).is_true()
-	assert_int(pause.get_index()).is_equal(table.get_child_count() - 1)
+	# The menu stands on a canvas layer of its own, over everything of the table.
+	var layer: CanvasLayer = pause.get_parent() as CanvasLayer
+	assert_object(layer).is_not_null()
+	assert_int(layer.layer).is_equal(PauseMenu.LAYER)
 
 
 ## Joining a Set mid-way replays its earlier events without raising their banners.
