@@ -2,7 +2,8 @@ class_name BalanceReport
 extends RefCounted
 ## Writes the harness's summary in Markdown (ADR 0027): per strategy its survival with
 ## a 90% Wilson interval, each ending's share, deaths by meter and their Year, how far it
-## got and its final numbers; then the ordering verdict, the runs that failed, and the
+## got and its final numbers; the villager households' own Quotas (ADR 0048); then the
+## ordering verdict, the runs that failed, and the
 ## slowest and fastest run.
 
 ## A result's field and the label its row shows.
@@ -17,6 +18,12 @@ const FINAL_NUMBERS: Array[Array] = [
 	["deck_spent", "Mean coupons on deck cards"],
 	["marks_spent", "Mean coupons at the desks"],
 ]
+## The households' numbers a run, each a result's field and the label its row shows.
+const HOUSEHOLD_NUMBERS: Array[Array] = [
+	["hungry_quotas", "Mean household Quotas closed hungry"],
+	["starving_quotas", "Mean household Quotas closed starving"],
+	["starved", "Mean families starved"],
+]
 const DEATHS: Array[Array] = [
 	[Endings.DEATH_FAMINE, "Died of Famine"],
 	[Endings.DEATH_DENUNCIATION, "Died of Denunciation"],
@@ -29,6 +36,7 @@ static func markdown(tally: BalanceTally, setup: BalanceSetup) -> String:
 	lines.append_array(_setup(tally, setup))
 	lines.append_array(_table(tally))
 	lines.append_array(_endings(tally))
+	lines.append_array(_households(tally))
 	lines.append_array(BalanceCurve.sections(tally))
 	lines.append_array(_verdict(tally, setup.seeds))
 	lines.append_array(_failures(tally))
@@ -132,6 +140,39 @@ static func _endings(tally: BalanceTally) -> PackedStringArray:
 		)
 	lines.append("")
 	return lines
+
+
+## How the seated villager households fared against their own Quotas, by strategy.
+static func _households(tally: BalanceTally) -> PackedStringArray:
+	var lines: PackedStringArray = PackedStringArray(["## Villager households", ""])
+	lines.append("| | " + " | ".join(tally.strategies) + " |")
+	lines.append("| --- |" + " ---: |".repeat(tally.strategies.size()))
+	lines.append(
+		_row(
+			tally,
+			"Own Quotas met, of households judged",
+			func(name: String) -> String: return _percent(_households_met(tally, name))
+		)
+	)
+	for number: Array in HOUSEHOLD_NUMBERS:
+		lines.append(
+			_row(
+				tally,
+				number[1],
+				func(name: String) -> String: return "%.1f" % tally.mean(name, number[0])
+			)
+		)
+	lines.append("")
+	return lines
+
+
+static func _households_met(tally: BalanceTally, strategy: String) -> float:
+	var met: int = 0
+	var judged: int = 0
+	for run: BalanceResult in tally.played(strategy):
+		met += run.households_met
+		judged += run.households_met + run.households_missed
+	return float(met) / judged if judged > 0 else 0.0
 
 
 static func _verdict(tally: BalanceTally, seeds: int) -> PackedStringArray:

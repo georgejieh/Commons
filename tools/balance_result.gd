@@ -5,8 +5,9 @@ extends RefCounted
 
 const HEADER: String = (
 	"seed,strategy,stake,outcome,survived,year,quota,class,quotas_met,quotas_played,"
-	+ "coupons,famine,denunciation,resentment,starved,cadres,campaigns_used,deck_spent,"
-	+ "marks_spent,seconds,failure"
+	+ "coupons,famine,denunciation,resentment,starved,households_met,households_missed,"
+	+ "hungry_quotas,starving_quotas,cadres,campaigns_used,deck_spent,marks_spent,seconds,"
+	+ "failure"
 )
 
 var seed_value: int = 0
@@ -25,6 +26,13 @@ var famine: int = 0
 var denunciation: int = 0
 var resentment: int = 0
 var starved: int = 0
+## Over the run's Quotas played to their close, seated villager households that met and
+## missed their own Quota, and the households a close left hungry or starving, each
+## counted once a Quota (ADR 0048), from the ledger.
+var households_met: int = 0
+var households_missed: int = 0
+var hungry_quotas: int = 0
+var starving_quotas: int = 0
 var cadres: int = 0
 var campaigns_used: int = 0
 ## Coupons spent over the run on the deck stall's cards, and on both desks' marks
@@ -83,6 +91,11 @@ func finish(state: RunState) -> void:
 	cadres = state.inventory.cadres.size()
 	deck_spent = ledger.spent["deck_cards"]
 	marks_spent = ledger.spent["marks"]
+	hungry_quotas = ledger.hungry_quotas
+	starving_quotas = ledger.starving_quotas
+	for row: BalanceQuota in ledger.quotas:
+		households_met += row.households_met
+		households_missed += row.households_missed
 
 
 ## True when the run failed: a refused command, a refused bot action or a script error.
@@ -109,6 +122,10 @@ func csv(with_seconds: bool = true) -> String:
 		str(denunciation),
 		str(resentment),
 		str(starved),
+		str(households_met),
+		str(households_missed),
+		str(hungry_quotas),
+		str(starving_quotas),
 		str(cadres),
 		str(campaigns_used),
 		str(deck_spent),

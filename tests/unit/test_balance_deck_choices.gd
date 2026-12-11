@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## deck stall's cards and the state store's mark after everything else it buys there,
 ## private the black market's stamp after a Cadre, mixed both under its own limits; the
 ## card a desk marks and the card a deck card replaces; and where their coupons are
-## counted.
+## counted; and the villager households' own Quotas the rows count (ADR 0048).
 
 
 func _offer(kind: int, price: int, market: bool, slot: int = 0) -> BalanceOffer:
@@ -152,3 +152,40 @@ func test_the_deck_goods_have_spending_of_their_own() -> void:
 	assert_int(cells.size()).is_equal(header.size())
 	assert_str(cells[header.find("deck_spent")]).is_equal("4")
 	assert_str(cells[header.find("marks_spent")]).is_equal("3")
+
+
+## A household's close counts as met when its hunger fell or stood at none, and as missed
+## when it rose or stood at the most; the ledger counts a run's closes by band left in,
+## and the run's and the Quota's rows carry them.
+func test_households_own_quotas_are_counted() -> void:
+	var most: float = float(RunDefaults.PARAMS.meter_max)
+	var hunger: RunEvent.Type = RunEvent.Type.VILLAGER_HUNGER
+	var cases: Array[Array] = [
+		[RunEvent.new(hunger, 1, -20, 60.0, "a"), true],
+		[RunEvent.new(hunger, 1, 0, 0.0, "b"), true],
+		[RunEvent.new(hunger, 2, 40, 40.0, "c"), false],
+		[RunEvent.new(hunger, 2, 0, most, "d"), false],
+		[RunEvent.new(hunger, 2, 40, 80.0, "e"), false],
+	]
+	var run: BalanceResult = BalanceResult.new()
+	for case: Array in cases:
+		assert_bool(BalanceQuota.met_own(case[0])).is_equal(case[1])
+		run.ledger.heard(case[0], null)
+	assert_int(run.ledger.hungry_quotas).is_equal(2)
+	assert_int(run.ledger.starving_quotas).is_equal(2)
+	var row: BalanceQuota = BalanceQuota.new()
+	row.households_met = 2
+	row.households_missed = 3
+	run.ledger.quotas.append(row)
+	run.finish(RunState.new(1))
+	assert_int(run.households_met).is_equal(2)
+	assert_int(run.households_missed).is_equal(3)
+	var header: PackedStringArray = BalanceResult.HEADER.split(",")
+	var cells: PackedStringArray = run.csv().split(",")
+	assert_int(cells.size()).is_equal(header.size())
+	assert_str(cells[header.find("hungry_quotas")]).is_equal("2")
+	assert_str(cells[header.find("starving_quotas")]).is_equal("2")
+	var quota_header: PackedStringArray = BalanceQuota.HEADER.split(",")
+	var quota_cells: PackedStringArray = row.csv(1, "mixed").split(",")
+	assert_int(quota_cells.size()).is_equal(quota_header.size())
+	assert_str(quota_cells[quota_header.find("households_missed")]).is_equal("3")
