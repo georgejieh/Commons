@@ -114,7 +114,7 @@ func test_it_is_private_and_open_from_the_first_run() -> void:
 	assert_bool(EffectRegistry.create(CLERK, RunLoop.PLAYER) is InfoMarkerEffect).is_true()
 	assert_bool(RunPools.MARKET_CADRES.cadres.has(CLERK)).is_true()
 	assert_bool(RunPools.STORE_CADRES.cadres.has(CLERK)).is_false()
-	assert_bool(ScreenKit.ART.has_cadre(CLERK.id)).is_false()
+	assert_bool(ScreenKit.ART.has_cadre(CLERK.id)).is_true()
 
 
 func test_buying_it_at_the_black_market_is_resented() -> void:

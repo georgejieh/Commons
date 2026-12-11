@@ -51,7 +51,7 @@ Each touches a rule that later ADRs settled: the deck is a keyed structure every
 
 **The bots.** No bot's input changes: a bot bids from its own hand and the seat rules, and plays from its `SeatView`, and neither carries an `InfoView`. `tests/integration/test_tally_clerk.gd` plays seeded rounds with the Cadre and without it and holds that every villager's bid and play is the same, and that no refused bot action happens.
 
-**Art.** The Tally Clerk has no picture. It shows the empty frame every Cadre without art shows (`ArtFrame`, `ScreenKit.ART.has_cadre`), on the shelf, the board and the collection. Its two pictures are left for the owner's art pass.
+**Art.** The Tally Clerk has no picture. It shows the empty frame every Cadre without art shows (`ArtFrame`, `ScreenKit.ART.has_cadre`), on the shelf, the board and the collection. Its two pictures are left for the owner's art pass. Amended 2026-12-11: its two pictures came, the stage-0 poster and the stage-7 one, registered as every other Cadre's (`data/ui/art.tres`, `horror_config.tres`, `art/sources/manifest.csv`), and `test_art_stages.gd` now fails any Cadre in `data/modifiers` without both.
 
 ## The content stamp
 
