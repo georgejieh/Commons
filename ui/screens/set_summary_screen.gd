@@ -7,7 +7,8 @@ extends Control
 ## the Year's summary. The button works from the start, so the report can be skipped.
 ## Coupons The Bookkeeper paid at the Quota's end are counted in with the reward, and
 ## the paid line says so (ADR 0021). A family that starved, or was put out of the
-## landlord's seat, gets one plain line in ink at the foot, and nothing more (ADR 0025).
+## landlord's seat, gets one plain line in ink at the foot, and nothing more (ADR 0025),
+## as does a household whose hunger the close moved into another band (ADR 0048).
 ## A Quota that ended without the player in the landlord's seat says what that cost, or,
 ## on the last free one, that the next will cost (ADR 0031). Every figure shows as
 ## ShownFigures says (ADR 0022): a dark Famine is "None reported" with no rise named, a
@@ -211,8 +212,8 @@ func _bookkeeper(controller: RunController) -> String:
 	return controller.texts.modifier_name(QuotaClosing.BOOKKEEPER)
 
 
-## One line per family this Quota's end took from the village: starved, deposed, or sent
-## for reeducation (ADR 0048).
+## One line per household whose hunger changed band at this Quota's end, and per family
+## the end took from the village: starved, deposed, or sent for reeducation (ADR 0048).
 func _fates(controller: RunController) -> Array[Label]:
 	var lines: Array[Label] = []
 	for event: RunEvent in controller.set_events():
@@ -223,6 +224,8 @@ func _fates(controller: RunController) -> Array[Label]:
 			key = "summary.deposed"
 		elif _reeducated(event):
 			key = "summary.reeducated"
+		elif event.type == RunEvent.Type.VILLAGER_HUNGER:
+			key = controller.seats.hunger_line_key(event)
 		if key.is_empty():
 			continue
 		var surname: String = tr(controller.seats.family_name_key(event.text))

@@ -107,14 +107,14 @@ func show_marks(controller: RunController) -> void:
 		)
 
 
-## Stamps a household's mark on, or lifts it, as the split that moved it is shown; quiet
-## sets it with no motion, as on a replay.
+## Stamps a household's watch mark on as the audit that caught it is shown; quiet sets it
+## with no motion, as on a replay. Hunger moves only at a Quota's close, which the Set
+## summary tells, so its mark is set from the run as the cards are built (ADR 0048).
 func on_event(event: RunEvent, controller: RunController, quiet: bool) -> void:
+	if event.type != RunEvent.Type.VILLAGER_DENOUNCED:
+		return
 	if not seats.has(event.seat) or not controller.seats.has_village():
 		return
 	var marks: HouseholdMarks = seats[event.seat].marks
 	var value: int = roundi(event.amount)
-	if event.type == RunEvent.Type.VILLAGER_HUNGER:
-		marks.show_marks(controller.seats.hunger_at(value), marks.shown_watch(), not quiet)
-	elif event.type == RunEvent.Type.VILLAGER_DENOUNCED:
-		marks.show_marks(marks.shown_hunger(), controller.seats.watch_at(value), not quiet)
+	marks.show_marks(marks.shown_hunger(), controller.seats.watch_at(value), not quiet)

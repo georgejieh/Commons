@@ -147,7 +147,9 @@ func test_the_endings_way_home_clears_the_run_save() -> void:
 
 
 ## A full run's Quota ended in high Famine: the summary names the family that starved in
-## one line, and the dossier shows its seat no more.
+## one line, and the dossier shows its seat no more. The summary also names each household
+## whose hunger the close moved into another band, by the band and the way it moved, and
+## none whose hunger stayed in its band (ADR 0048).
 func test_the_summary_names_the_family_that_starved() -> void:
 	_app.new_run(SEED, true)
 	var loop: RunLoop = _app.controller.run_loop()
@@ -166,14 +168,53 @@ func test_the_summary_names_the_family_that_starved() -> void:
 			dead = event.text
 			seat = event.seat
 	assert_str(dead).is_not_empty()
+	var bands: Dictionary[String, String] = _hunger_moves(loop)
 	var summary: SetSummaryScreen = _app.show_screen(ScreenId.SET_SUMMARY, true)
 	var family: String = tr(_app.controller.seats.family_name_key(dead))
 	var line: String = "The %s household did not come to the Commons." % family
-	assert_array(summary.fate_lines()).contains_exactly([line])
+	var starved: Array = Array(summary.fate_lines()).filter(
+		func(text: String) -> bool: return text.ends_with("did not come to the Commons.")
+	)
+	assert_array(starved).contains_exactly([line])
+	for moved: String in bands:
+		var named: Dictionary = {"name": tr(_app.controller.seats.family_name_key(moved))}
+		for key: String in ["summary.hungry", "summary.starving", "summary.eased", "summary.fed"]:
+			var text: String = tr(key).format(named)
+			assert_bool(summary.fate_lines().has(text)).is_equal(key == bands[moved])
+	var hungry: String = tr("summary.hungry").format({"name": family})
+	assert_str(hungry).is_equal(
+		"The %s household took home too little this Quota and went hungry." % family
+	)
 	assert_bool(_app.controller.seats.seat_gone(seat)).is_true()
 	var dossier: DossierScreen = _app.show_screen(ScreenId.DOSSIER, true)
 	assert_int(dossier.entries(seat).size()).is_equal(0)
 	assert_int(dossier.entries(3 - seat).size()).is_greater(0)
+
+
+## Logs a close's hunger moves for families off the table, one into each line and one
+## that stays in its band; returns each family's summary key, "" for none.
+func _hunger_moves(loop: RunLoop) -> Dictionary[String, String]:
+	var cases: Array[Array] = [
+		[0, 40, "summary.hungry"],
+		[40, 80, "summary.starving"],
+		[80, 60, "summary.eased"],
+		[40, 20, "summary.fed"],
+		[60, 40, ""],
+	]
+	var keys: Dictionary[String, String] = {}
+	for entry: RosterEntry in loop.state.roster:
+		if keys.size() == cases.size():
+			break
+		if loop.state.table.has(entry.family_id):
+			continue
+		var case: Array = cases[keys.size()]
+		var event: RunEvent = RunEvent.new(
+			RunEvent.Type.VILLAGER_HUNGER, Seats.NONE, case[1] - case[0], case[1], entry.family_id
+		)
+		loop.set_log.add(event)
+		keys[entry.family_id] = case[2]
+	assert_int(keys.size()).is_equal(cases.size())
+	return keys
 
 
 ## Plays the first Quota met in its first round, the player passing every bid, from

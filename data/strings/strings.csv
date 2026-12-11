@@ -867,8 +867,8 @@ table.must_play,Night Shift: you can't pass yet. You hold a play that beats the 
 table.glass_walls,Glass Walls: both other players see your hand
 table.confiscated,Confiscated
 table.confiscated_tip,Confiscated. It does nothing this round.
-seat.mark.hungry,Hungry. Claims above its need more often.
-seat.mark.starving,"Starving. Claims above its need most of the time, and may starve if a Quota ends in high Famine."
+seat.mark.hungry,Hungry. Took home too little over a Quota. Claims above its need more often.
+seat.mark.starving,"Starving. Took home too little again while hungry. Claims above its need most of the time, and may starve if a Quota ends in high Famine."
 seat.mark.watched,Under review after a caught claim. Claims above its need less often.
 seat.mark.marked,Marked for reeducation. Sent away for a Set when this Quota ends.
 seat.mark.word.watched,Under review
@@ -892,6 +892,10 @@ beat.set_aside,{name}: {cards} set aside for the round.
 summary.starved,The {name} household did not come to the Commons.
 summary.deposed,{name} was put out of the landlord's seat.
 summary.reeducated,The {name} household was sent for reeducation.
+summary.hungry,The {name} household took home too little this Quota and went hungry.
+summary.starving,The {name} household took home too little again and is starving.
+summary.eased,The {name} household took home enough this Quota and is no longer starving.
+summary.fed,The {name} household took home enough this Quota and is no longer hungry.
 summary.stood_by,Famine rose by {rise} for {count} Quotas in a row without the landlord's seat.
 summary.stood_by_last,"{count} Quotas in a row without the landlord's seat. Hold it in one round of the next Quota, or Famine rises."
 menu.abandon,Abandon run

@@ -121,6 +121,21 @@ func watch_at(value: int) -> VillagerStates.Watch:
 	return VillagerStates.watch_at(value, RunDefaults.METERS)
 
 
+## The Set summary's line for a household whose hunger a Quota's close moved into another
+## band (ADR 0048), by the band it reached and which way it moved; "" when it stayed in its
+## band.
+func hunger_line_key(event: RunEvent) -> String:
+	var after: VillagerStates.Hunger = hunger_at(roundi(event.amount))
+	var before: VillagerStates.Hunger = hunger_at(roundi(event.amount) - event.value)
+	if after == before:
+		return ""
+	if after == VillagerStates.Hunger.NONE:
+		return "summary.fed"
+	if after == VillagerStates.Hunger.STARVING:
+		return "summary.starving"
+	return "summary.hungry" if before == VillagerStates.Hunger.NONE else "summary.eased"
+
+
 ## The string keys of what a villager's seat card carries, hunger first: what the dossier
 ## says of the household in words.
 func mark_keys(seat: int) -> Array[String]:
