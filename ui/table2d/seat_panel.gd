@@ -56,6 +56,8 @@ var fan: BackFan = BackFan.new(BACK_SIZE)
 var back: TextureRect = fan.front
 ## The fan and the count, side by side.
 var count_row: HBoxContainer = HBoxContainer.new()
+## The count of cards the seat shows now.
+var shown_cards: int = 0
 ## The portrait and the lines beside it.
 var row: HBoxContainer = HBoxContainer.new()
 ## The office's marks on the household's record, over its photograph (ADR 0048).
@@ -73,8 +75,6 @@ var _flash: Tween = null
 var _tag_stamp: Tween = null
 ## True while no landlord is chosen, so the bidding's words are still on the scrap.
 var _open: bool = true
-## The cards left last shown.
-var _cards: int = 0
 
 
 func _init() -> void:
@@ -177,7 +177,7 @@ func setup(seat_index: int, display_name: String, portrait: Texture2D = null) ->
 ## "Last card" at one, so the warning does not rest on colour alone. The fan shows a back
 ## for each, as many as the room left beside the words holds.
 func set_count(cards: int) -> void:
-	_cards = cards
+	shown_cards = cards
 	var text: String = SeatPanel.count_text(cards)
 	if count.text != text and not count.text.is_empty():
 		UiMotion.pulse(count)

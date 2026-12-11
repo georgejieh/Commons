@@ -66,7 +66,7 @@ enum Type {
 	## fired for, such as coupons paid or 1 for a count that grew; text is its ID.
 	CADRE_FIRED,
 	## A debuff moved cards before play (ADR 0023): from seat to the seat in value; text
-	## is their IDs, joined by commas.
+	## is their IDs, joined by commas, and debuff the ID of the debuff that moved them.
 	CARDS_PASSED,
 	## Confiscation left a held Cadre out of the round: value is its slot, text its ID.
 	CADRE_CONFISCATED,
@@ -149,6 +149,8 @@ var zeal: float = 0.0
 var steps: Array[ScoreStep] = []
 ## Set only for BOOKS_CORRECTED.
 var correction: BooksCorrection = null
+## Set only for CARDS_PASSED: the ID of the debuff that moved the cards.
+var debuff: String = ""
 
 
 func _init(
@@ -189,6 +191,8 @@ func describe() -> String:
 		line += " amount=%.3f" % amount
 	if not text.is_empty():
 		line += " " + text
+	if not debuff.is_empty():
+		line += " debuff=" + debuff
 	if correction != null and not correction.is_empty():
 		line += " [%s]" % correction.describe()
 	return line

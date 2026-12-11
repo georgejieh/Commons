@@ -59,12 +59,12 @@ func cap_swaps(limit: int) -> void:
 
 
 ## Moves cards one for one between two seats through the round, keeping the public kitty
-## honest, and records both moves.
-func trade(seat_a: int, ids_a: Array[int], seat_b: int, ids_b: Array[int]) -> void:
+## honest, and records both moves as the debuff with ID cause made them.
+func trade(cause: String, seat_a: int, ids_a: Array[int], seat_b: int, ids_b: Array[int]) -> void:
 	var done: RoundState.Reason = round_state.trade(seat_a, ids_a, seat_b, ids_b)
 	assert(done == RoundState.Reason.OK, "A debuff's trade was refused")
-	moves.append(CardPass.new(seat_a, seat_b, ids_a))
-	moves.append(CardPass.new(seat_b, seat_a, ids_b))
+	moves.append(CardPass.new(seat_a, seat_b, ids_a, cause))
+	moves.append(CardPass.new(seat_b, seat_a, ids_b, cause))
 
 
 ## True when the seat's side lost the finished round.

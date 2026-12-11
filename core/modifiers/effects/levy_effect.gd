@@ -6,6 +6,8 @@ extends ModifierEffect
 
 ## Parameter key: how many cards each side hands over.
 const CARDS: String = "cards"
+## The debuff's ID in the pool, named on every move it makes.
+const DEBUFF_ID: String = "levy"
 
 
 ## Needs the number of cards.
@@ -28,4 +30,4 @@ func round_start(context: RoundContext) -> void:
 	var taken: Array[int] = CardPick.extremes(
 		context.round_state.view_for(left).own_cards, context.table.map_for(left), false, count
 	)
-	context.trade(holder_seat, given, left, taken)
+	context.trade(DEBUFF_ID, holder_seat, given, left, taken)

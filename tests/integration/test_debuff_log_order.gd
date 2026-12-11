@@ -34,6 +34,32 @@ func test_a_debuff_acts_after_the_round_starts_and_the_kitty_is_taken() -> void:
 	)
 
 
+## With Levy and Redistribution both in force in one round, each move says which of the two
+## made it: two moves are Levy's and three Redistribution's (fix 20b).
+func test_each_move_names_the_debuff_that_made_it_with_both_in_force() -> void:
+	var counted: Dictionary[String, int] = {"levy": 0, "redistribution": 0}
+	for seed_value: int in SEEDS:
+		var loop: RunLoop = DebuffScript.loop_with(seed_value, "levy", 1)
+		var ladder: Array[String] = loop.state.debuff_ladder.duplicate()
+		ladder[2] = "redistribution"
+		loop.state.debuff_ladder.assign(ladder)
+		DebuffScript.play(loop)
+		var both: Array = DebuffScript.per_round(loop, RunEvent.Type.CARDS_PASSED).get(2, [])
+		var levy: int = 0
+		var redistribution: int = 0
+		for event: RunEvent in both:
+			assert_array(["levy", "redistribution"]).contains([event.debuff])
+			if event.debuff == "levy":
+				levy += 1
+			else:
+				redistribution += 1
+		assert_int(levy).override_failure_message("seed %d" % seed_value).is_equal(2)
+		assert_int(redistribution).override_failure_message("seed %d" % seed_value).is_equal(3)
+		counted["levy"] += levy
+		counted["redistribution"] += redistribution
+	assert_int(counted["redistribution"]).is_equal(3 * SEEDS.size())
+
+
 ## Each round of the Set's log, from one deal to the next: every debuff event stands after
 ## the round's start and the kitty, and before the first play.
 func _check_rounds(events: Array[RunEvent], where: String, seen: Dictionary[String, int]) -> void:
