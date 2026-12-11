@@ -6,8 +6,9 @@ extends Control
 ## inked on it, the grain sack by Famine and the suggestion box by Denunciation; the coupon
 ## booklet with the coupons held; and Menu, a plate with the office keys on their hook
 ## beside it. Every thing stands with the middle of its paint on the rack's line, one gap
-## between neighbours (RackRow); Menu's plate is a meter plate's height, on that line,
-## ending over the controls' labels below.
+## between neighbours (RackRow), the room they leave shared between the gaps up to Menu's
+## keys; Menu's plate is a meter plate's height, on that line, ending as far inside the
+## painted shelf's right end as the calendar starts inside its left end (RackLine).
 ## It reads the run through its view and never changes it. Each figure shows as
 ## ShownFigures says (ADR 0022): a dark meter is "None reported" in place of its bar and
 ## never pulses, a dark norm hides the Quota's target, and at the stage past the last
@@ -93,17 +94,17 @@ func _ready() -> void:
 	_pin_corner()
 
 
-## Menu's plate stands as menu_plate() says, its keys beside it, and the rack's row ends a
-## gap short of the keys, or of the room kept for Skip.
+## Menu's plate stands as RackLine.menu_plate() says, its keys beside it, and the rack's
+## row fills the room up to the keys, keeping room for Skip in it while asked.
 func _pin_corner() -> void:
 	menu.size = menu.get_combined_minimum_size()
+	var plate: Rect2 = menu.plate_rect()
+	var paint_end: float = RackLine.plate_paint(plate).end.x
 	menu.position = Vector2(
-		TableDesk.plates_right() - menu.size.x, RackLine.rail_line() - menu.size.y / 2.0
+		RackLine.menu_end() - paint_end, RackLine.rail_line() - plate.get_center().y
 	)
-	var left: float = _keys_left()
-	if _corner_wide > 0.0:
-		left -= _desk.rack_gap + _corner_wide
-	_row.room = left - _desk.rack_gap - _desk.rack.position.x
+	_row.tail = _skip_paint().size.x if _corner_wide > 0.0 else 0.0
+	_row.room = _keys_left() - _desk.rack.position.x
 
 
 ## Where the keys' paint starts, at rest, on screen.
@@ -380,15 +381,20 @@ func _lay_meter(meter: String, bar: ProgressBar, color: Color, thing: String) ->
 	_row.add_child(holder)
 
 
-## Keeps room as wide as wide on the rack one gap left of Menu's keys, for a quiet control
-## the rack does not own, as the arrival's Skip, its plate Menu's twin; none at 0. Returns
-## where that plate stands on screen: Menu's plate's height, on the rack's line.
+## Keeps room as wide as wide in the rack's row before Menu's keys, for a quiet control the
+## rack does not own, as the arrival's Skip, its plate Menu's twin; none at 0. Returns where
+## that plate stands on screen, its paint where the row keeps the room, as the row last laid
+## it: Menu's plate's height, on the rack's line.
 func keep_corner(wide: float) -> Rect2:
 	if not is_equal_approx(wide, _corner_wide):
 		_corner_wide = wide
 		_pin_corner()
 	var plate: Rect2 = menu.plate_rect()
-	var at: Vector2 = Vector2(
-		_keys_left() - _desk.rack_gap - wide, menu.position.y + plate.position.y
-	)
+	var x: float = _row.position.x + _row.tail_at - _skip_paint().position.x
+	var at: Vector2 = Vector2(x, menu.position.y + plate.position.y)
 	return Rect2(global_position + at, Vector2(wide, plate.size.y))
+
+
+## The paint of the kept plate in its own box, as tall as Menu's.
+func _skip_paint() -> Rect2:
+	return RackLine.plate_paint(Rect2(0.0, 0.0, _corner_wide, menu.plate_rect().size.y))

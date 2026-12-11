@@ -298,7 +298,8 @@ static func control_cell(box: Rect2) -> float:
 	return floorf((box.size.x - DESK.things_from - DESK.thing_gap.x) / 2.0)
 
 
-## Where the controls' labels end at the right, Pass's, Hint's and Rules': Menu's ends there.
+## Where the controls' labels end at the right, Pass's, Hint's and Rules': the arrival's
+## Skip ends there on a page with no rack (RackLine.page_corner).
 static func plates_right() -> float:
 	var box: Rect2 = DESK.actions
 	return box.position.x + DESK.things_from + 2.0 * TableDesk.control_cell(box) + DESK.thing_gap.x

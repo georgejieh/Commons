@@ -1,9 +1,10 @@
 extends GdUnitTestSuite
 ## The arrival's Skip is Menu's twin (ADR 0026, ADR 0046): the same riveted plate, its
-## size and its size of words, its middle on the rack's line; at the table one gap left of
-## Menu's keys, and on a page with no rack in exactly the place Menu's plate holds at the
-## table, at every text size and at both window shapes. It overlaps nothing on the rack,
-## and in both shops the head row's rails, with all that hangs from them, end clear of it.
+## size and its size of words, its middle on the rack's line; at the table in the rack's
+## row before Menu's keys, with the row's own gaps either side, and on a page with no rack
+## in the top right corner over the controls' labels (RackLine.page_corner), at every text
+## size and at both window shapes. It overlaps nothing on the rack, and in both shops the
+## head row's rails, with all that hangs from them, end clear of it.
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion"]
 ## The longest any wait may take, in milliseconds.
@@ -94,9 +95,20 @@ func _check_at_the_table(where: String) -> void:
 	assert_vector(skip.get_global_rect().size).override_failure_message(said).is_equal_approx(
 		at.size, Vector2.ONE * SLACK
 	)
+	# Since fix 22 the row shares the room it has between its gaps, so the gap before the
+	# keys is the row's own gap, not rack_gap; the one before Skip is the same.
 	var keys: Rect2 = ArtSilhouette.in_rect(menu.rest_face(), menu.thing_rect())
 	var gap: float = menu.global_position.x + keys.position.x - at.end.x
-	assert_float(gap).override_failure_message(said).is_equal_approx(TableDesk.DESK.rack_gap, SLACK)
+	var row: RackRow = table.hud.rack()
+	var row_end: float = -INF
+	for thing: Node in row.get_children():
+		if (thing as Control).visible:
+			row_end = maxf(row_end, ArtSilhouette.on_screen(thing as Control).end.x)
+	var ahead: float = at.position.x - row_end
+	said += ", gaps %.1f before and %.1f after, the row's %.1f" % [ahead, gap, row.gap]
+	prints("SKIP AT THE TABLE", said)
+	assert_float(gap).override_failure_message(said).is_between(row.gap - SLACK, row.gap + 2.0)
+	assert_float(ahead).override_failure_message(said).is_between(row.gap - SLACK, row.gap + 2.0)
 	assert_int(skip.get_theme_font_size("font_size")).is_equal(
 		menu.get_theme_font_size("font_size")
 	)
@@ -107,12 +119,15 @@ func _check_at_the_table(where: String) -> void:
 		assert_bool(other.intersects(at)).override_failure_message(said).is_false()
 
 
+## Until fix 22 this corner was Menu's own place at the table; Menu now stands on the
+## shelf, further left, and Skip keeps the corner it always held on the pages.
 func _check_in_the_corner(where: String) -> void:
 	var skip: PropButton = _app.arrival.layer.skip_button() as PropButton
 	var at: Rect2 = skip.get_global_transform() * skip.plate_rect()
-	var said: String = "%s: Skip %s, Menu at the table %s" % [where, at, _menu_plate]
+	var corner: Rect2 = RackLine.page_corner(_menu_plate.size)
+	var said: String = "%s: Skip %s, the corner %s" % [where, at, corner]
 	assert_vector(at.position).override_failure_message(said).is_equal_approx(
-		_menu_plate.position, Vector2.ONE * SLACK
+		corner.position, Vector2.ONE * SLACK
 	)
 	assert_vector(at.size).override_failure_message(said).is_equal_approx(
 		_menu_plate.size, Vector2.ONE * SLACK

@@ -6,7 +6,8 @@ extends RefCounted
 ## cubbyholes with their plates and Deck; the door and its notice; your board with its
 ## Campaigns; and what is on the counter. The bare wall between the shelf and the crowd is
 ## free, so a slip with no room beside what it points at stands there. The arrival's Skip
-## stands in Menu's place at the table, and the head row's rails stop short of it.
+## stands in the corner it takes on a page with no rack, and the head row's rails stop
+## short of it.
 
 ## The least room the slip leaves round each thing, so it never lies against one.
 const CLEAR: float = 12.0
@@ -15,11 +16,12 @@ const CLEAR: float = 12.0
 static var _rail: RoomBox = null
 
 
-## Where the arrival's Skip, a plate as big as extent, stands in store: in Menu's place at
-## the table. The rail's place is cut short at the right so its painted rails end
-## skip_clear left of it; with no arrival, nothing asks and the rails run their full width.
+## Where the arrival's Skip, a plate as big as extent, stands in store: in the corner it
+## takes on a page with no rack (RackLine.page_corner). The rail's place is cut short at
+## the right so its painted rails end skip_clear left of it; with no arrival, nothing asks
+## and the rails run their full width.
 static func skip_corner(store: StoreScreen, extent: Vector2) -> Rect2:
-	var corner: Rect2 = RackLine.menu_corner(extent)
+	var corner: Rect2 = RackLine.page_corner(extent)
 	var reach: float = -INF
 	for line: Rect2 in rails(store):
 		reach = maxf(reach, line.end.x)
