@@ -141,6 +141,19 @@ func _watch(table: TableScreen, where: String) -> PackedStringArray:
 	table.player.played.connect(heard)
 	var stood: Dictionary[String, float] = {}
 	var up: String = ""
+	var counts: Dictionary = {
+		"played": 0,
+		"kitty": 0,
+		"due": null,
+		"noted": 0,
+		"moved": false,
+		"prev": [Dealer.HAND_SIZE, Dealer.HAND_SIZE]
+	}
+	var touching: Array[RunEvent] = []
+	var stood_at: Dictionary[RunEvent, Array] = {}
+	var tallied: Callable = func(event: RunEvent) -> void:
+		_tally(event, table, counts, touching, stood_at)
+	table.player.played.connect(tallied)
 	var last_frame: float = 0.0
 	for _frame: int in MOST_FRAMES:
 		await await_idle_frame()
@@ -155,6 +168,14 @@ func _watch(table: TableScreen, where: String) -> PackedStringArray:
 					"%s: card %d in the fan before it came or after it left" % [at, card_id]
 				)
 		var text: String = beats.note_text()
+		_check_counts(table, counts, at, problems)
+		if text != up and not text.is_empty():
+			counts["due"] = touching[counts["noted"]] if counts["noted"] < touching.size() else null
+			counts["noted"] += 1
+		if counts["due"] != null and not beats.is_playing():
+			_check_risen(table, counts["due"], stood_at[counts["due"]], at, problems)
+			counts["due"] = null
+		counts["prev"] = [_shown(table, Seats.RIGHT), _shown(table, Seats.LEFT)]
 		if not text.is_empty() and not seen["kitty"]:
 			problems.append("%s: the note %s stands before the kitty" % [at, text])
 		# A note is timed on the game's clock, the frames' own lengths added up from the
@@ -169,6 +190,7 @@ func _watch(table: TableScreen, where: String) -> PackedStringArray:
 		if table.player.is_idle() and not beats.is_playing() and text.is_empty():
 			break
 	table.player.played.disconnect(heard)
+	table.player.played.disconnect(tallied)
 	_check_stood(stood, beats, where, problems)
 	var held: Array[int] = []
 	for card: CardInstance in _app.controller.table.player_cards():
@@ -179,6 +201,84 @@ func _watch(table: TableScreen, where: String) -> PackedStringArray:
 	if fan_now != held:
 		problems.append("%s: the hand ends as %s, the run holds %s" % [where, fan_now, held])
 	return problems
+
+
+## As each event plays: the cards the table has made leave the deck's count, the kitty's
+## when it is taken and the plays', and a move that touches the player has its seats'
+## counts as they stood before it landed noted.
+func _tally(
+	event: RunEvent,
+	table: TableScreen,
+	counts: Dictionary,
+	touching: Array[RunEvent],
+	stood_at: Dictionary[RunEvent, Array]
+) -> void:
+	if event.type == RunEvent.Type.ROUND:
+		var round_event: RoundEvent = event.round_event
+		if round_event.type == RoundEvent.Type.KITTY_TAKEN:
+			counts["kitty"] = round_event.card_ids.size()
+			counts["played"] = 0
+		elif round_event.type == RoundEvent.Type.PLAYED:
+			counts["played"] += round_event.cards.size()
+	elif event.type == RunEvent.Type.CARDS_PASSED:
+		if DebuffMoments.touches_you(event):
+			counts["moved"] = true
+			touching.append(event)
+			var prev: Array = counts["prev"]
+			stood_at[event] = prev.duplicate()
+		# A move that takes no time of its own lands in the frame of the one before it.
+		counts["prev"] = [_shown(table, Seats.RIGHT), _shown(table, Seats.LEFT)]
+
+
+## The count a seat shows, or -1 for the player's, which the fan holds.
+func _shown(table: TableScreen, seat: int) -> int:
+	return table.seats[seat].shown_cards if table.seats.has(seat) else -1
+
+
+## With nothing in flight the fan and the two seats' counts hold every card the table has
+## dealt and not seen played: the deck, less the kitty until it is taken and the plays so far.
+func _check_counts(
+	table: TableScreen, counts: Dictionary, at: String, problems: PackedStringArray
+) -> void:
+	if table.debuff_beats.is_playing() or not table.debuff_beats.flying_ids().is_empty():
+		return
+	if not counts["moved"]:
+		return
+	# A card still rising into the hand as the deal comes in counts: it is already in the fan.
+	var fan: int = 0
+	for view: CardView in table.hand_view.views():
+		fan += 1 if view.visible else 0
+	var held: int = fan + _shown(table, Seats.RIGHT) + _shown(table, Seats.LEFT)
+	var wanted: int = Dealer.SEATS * Dealer.HAND_SIZE + counts["kitty"] - counts["played"]
+	if held != wanted:
+		problems.append("%s: the table shows %d cards, not %d" % [at, held, wanted])
+
+
+## By the time a move's note stands with nothing in flight, each villager's count is what
+## has reached it and not yet left it: the move's own cards, and those of a move between the
+## villagers that flew under the note. A Levy's receiving seat reads more than it did.
+func _check_risen(
+	table: TableScreen, event: RunEvent, was: Array, at: String, problems: PackedStringArray
+) -> void:
+	var landed: Array[RunEvent] = [event]
+	var next: int = _round_moves.find(event) + 1
+	if not UiMotion.reduced() and next < _round_moves.size():
+		if not DebuffMoments.touches_you(_round_moves[next]):
+			landed.append(_round_moves[next])
+	for seat: int in [Seats.RIGHT, Seats.LEFT]:
+		var expected: int = int(was[seat - 1])
+		for move: RunEvent in landed:
+			expected += move.listed().size() * (int(move.value == seat) - int(move.seat == seat))
+		if _shown(table, seat) != expected:
+			problems.append(
+				(
+					"%s: seat %d reads %d, not %d (it read %d)"
+					% [at, seat, _shown(table, seat), expected, was[seat - 1]]
+				)
+			)
+	if event.debuff == "levy" and event.value != Seats.PLAYER:
+		if _shown(table, event.value) <= int(was[event.value - 1]):
+			problems.append("%s: the seat Levy's cards go to has not risen" % at)
 
 
 ## As each event plays: a move's cards leave the lists of those not yet shown arriving, a

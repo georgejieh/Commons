@@ -175,6 +175,7 @@ func _wire_moments(app: App) -> void:
 	sit_out.setup(_controller, actions, _commands, player, app.arrival.is_running)
 	sit_out.pace_changed.connect(_set_pace)
 	debuff_beats.setup(_controller, _cards, hand_view, pool, player, moments, board)
+	debuff_beats.landed.connect(seat_row.count_passed)
 	deal_beats.place(self, moments)
 	deal_beats.setup(_controller, pile, hand_view, player)
 

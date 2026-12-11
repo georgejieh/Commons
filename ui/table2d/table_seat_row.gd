@@ -66,6 +66,14 @@ func count_cards(seat: int, change: int) -> void:
 		seats[seat].set_count(_counts[seat])
 
 
+## A debuff's move of cards reaches its seat: the giver's count falls and the taker's rises
+## with it, as the hand is put right when the cards land. The player's own seat is not here.
+func count_passed(event: RunEvent) -> void:
+	var moved: int = event.listed().size()
+	count_cards(event.seat, -moved)
+	count_cards(event.value, moved)
+
+
 ## Every card as the run stands, once the queue has drained: counts, roles, intel and,
 ## while the seat is open, each villager's bid. Returns the landlord's seat.
 func refresh(controller: RunController, moments: TableMoments) -> int:

@@ -13,6 +13,10 @@ extends Control
 ## skip, leave only the end state. It listens to the table's event player itself, after the
 ## table has rendered each event.
 
+## A move of cards has reached its seat (or, under reduced motion or when quiet, is shown
+## as made): the table moves the seats' counts then, as the hand is put right.
+signal landed(event: RunEvent)
+
 ## Seconds a card takes to slide to the next seat.
 const FLY_TIME: float = 0.5
 ## Seconds between one card setting off and the next.
@@ -154,9 +158,10 @@ func refresh() -> void:
 ## a move of the player's shows the hand after it with its note, and one between villagers
 ## shows nothing.
 func _on_passed(event: RunEvent, quiet: bool) -> void:
-	var yours: bool = DebuffMoments._touches_you(event)
+	var yours: bool = DebuffMoments.touches_you(event)
 	if quiet:
 		_cards.show_hand()
+		landed.emit(event)
 	elif event == _ahead:
 		_ahead = null
 	elif UiMotion.reduced():
@@ -164,6 +169,7 @@ func _on_passed(event: RunEvent, quiet: bool) -> void:
 			_cards.show_hand()
 			_say(event)
 			_player.hold(note.remaining())
+		landed.emit(event)
 	else:
 		_pass_cards(event, yours)
 
@@ -177,18 +183,27 @@ func _pass_cards(event: RunEvent, yours: bool) -> void:
 	# The hand as it stood before this move, so the cards leave from their places.
 	_cards.show_hand(event)
 	var flight: float = _fly(tween, event)
+	var landing: Array[RunEvent] = [event]
 	if yours:
 		var next: RunEvent = _player.next_event()
-		if next != null and next.type == RunEvent.Type.CARDS_PASSED and not _touches_you(next):
+		if next != null and next.type == RunEvent.Type.CARDS_PASSED and not touches_you(next):
 			_ahead = next
+			landing.append(next)
 			flight = maxf(flight, _fly(tween, next, event.listed().size()))
 		_say(event)
 	tween.chain().tween_callback(_cards.show_hand)
+	tween.tween_callback(_land.bind(landing))
 	tween.tween_callback(_put_away)
 	_player.hold(note.remaining() if yours else flight)
 
 
-static func _touches_you(event: RunEvent) -> bool:
+func _land(events: Array[RunEvent]) -> void:
+	for event: RunEvent in events:
+		landed.emit(event)
+
+
+## True when a move of cards is from the player's seat or to it.
+static func touches_you(event: RunEvent) -> bool:
 	return event.seat == Seats.PLAYER or event.value == Seats.PLAYER
 
 
@@ -198,7 +213,7 @@ func _fly(tween: Tween, event: RunEvent, first: int = 0) -> float:
 	var card_ids: Array[int] = event.listed()
 	var from: int = event.seat
 	var to: int = event.value
-	var faces: bool = _touches_you(event)
+	var faces: bool = touches_you(event)
 	if from == Seats.PLAYER:
 		_hand_view.hide_cards(card_ids)
 	for index: int in card_ids.size():
