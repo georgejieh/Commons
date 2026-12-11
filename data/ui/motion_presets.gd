@@ -25,6 +25,9 @@ extends Resource
 ## Seconds the table holds after a round ends, so its banner can be read. The table's
 ## pace does not scale it.
 @export var round_end_hold: float = 1.6
+## Seconds the note that says what a debuff moved to or from the player stands, the cards'
+## flight inside it, with motion or without (fix 20).
+@export var debuff_note_hold: float = 1.2
 ## While the player sits out a trick they cannot answer, the table's step, at whatever
 ## pace is chosen, is multiplied by this, so the villagers' plays go by faster.
 @export var sit_out_scale: float = 0.4

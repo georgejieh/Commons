@@ -2,13 +2,16 @@ class_name DebuffMoments
 extends Control
 ## The debuffs of ADR 0023 acted out at the table, from the run's events, each as a local
 ## beat (art/STYLE.md, Motion): cards a Levy or Redistribution moves slide to the seat on
-## the left, the player's own face up and a villager's face down; a confiscated Cadre's
-## card is struck through and stamped on the notice board; a seized plot card is held up on
-## a cut-in's band beside its words and torn in two there. A slip of paper by the moving
-## cards says which debuff moved them and what moved. Glass Walls lays its glass over the
-## hand while it is in force. Reduced motion and quiet events, from a replay or a skip,
-## leave only the end state. It
-## listens to the table's event player itself, after the table has rendered each event.
+## the left, the player's own face up and a villager's face down, drawn as the backs in the
+## seats' fans are; a confiscated Cadre's card is struck through and stamped on the notice
+## board; a seized plot card is held up on a cut-in's band beside its words and torn in two
+## there. A note (DebuffNote) says which debuff moved each of the player's cards and where,
+## and stands long enough to read; a move between two villagers flies under the note before
+## it and takes no time of its own. A card is drawn in one place throughout
+## (TableCards.show_hand). Glass Walls lays its glass over the hand while it is in force.
+## Reduced motion keeps the notes and drops the flight; quiet events, from a replay or a
+## skip, leave only the end state. It listens to the table's event player itself, after the
+## table has rendered each event.
 
 ## Seconds a card takes to slide to the next seat.
 const FLY_TIME: float = 0.5
@@ -18,10 +21,6 @@ const FLY_STAGGER: float = 0.1
 const BOT_SCALE: float = 0.6
 ## How many face-down backs are made, so that many villager's cards can fly at once.
 const BACKS: int = 4
-## The note's type at Standard.
-const NOTE_SIZE: int = 18
-## The note's paper padding, in pixels.
-const NOTE_PADDING: int = 22
 ## How far a full hand's fan reaches past the hand's box at each end.
 const GLASS_REACH: float = 72.0
 ## Between the end of the line over the hand and the Glass Walls slip beside it.
@@ -31,11 +30,13 @@ const STATUS_GAP: float = 16.0
 var glass: GlassPane = GlassPane.new()
 ## The seized plot card, held up on the cut-in's band and torn in two.
 var torn: TornCard = TornCard.new()
-## What moved and why, while cards are in flight.
-var note: PanelContainer = PanelContainer.new()
+## What moved to or from the player and why.
+var note: DebuffNote = DebuffNote.new()
 ## Beats acted out so far, cards passed or a card torn, so a beat that has already ended
 ## can still be counted.
 var beats_played: int = 0
+## Notes put up so far, so a walk can frame each once.
+var notes_said: int = 0
 
 var _controller: RunController
 var _cards: TableCards
@@ -44,29 +45,28 @@ var _pool: CardPool
 var _player: EventPlayer
 var _table: TableMoments
 var _board: NoticeBoard
-var _backs: Array[CardBack] = []
+var _backs: Array[BackFan] = []
 var _fliers: Array[CardView] = []
 var _beat: Tween = null
-var _note_text: Label = Label.new()
+## A move between villagers already flown under the note before it, which plays as nothing.
+var _ahead: RunEvent = null
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var design: CardBackDef = CardBacks.current()
+	var picture: Texture2D = CardBacks.picture(CardBacks.current())
 	for _index: int in BACKS:
-		var back: CardBack = CardBack.new()
-		back.design = design
+		# A seat's fan of one, so a back in flight is drawn as the seats' backs are.
+		var back: BackFan = BackFan.new(SeatPanel.BACK_SIZE)
+		back.size = SeatPanel.BACK_SIZE
+		back.pivot_offset = SeatPanel.BACK_SIZE / 2.0
+		back.front.texture = picture
+		back.front.add_child(BackEyes.new())
+		back.show_cards(1, INF)
 		back.visible = false
 		add_child(back)
 		_backs.append(back)
 	add_child(torn)
-	note.add_theme_stylebox_override("panel", ScreenKit.paper_style(NOTE_PADDING))
-	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	note.visible = false
-	_note_text.add_theme_font_size_override("font_size", TextSize.px(NOTE_SIZE))
-	_note_text.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
-	_note_text.add_theme_color_override("font_color", ScreenKit.INK)
-	note.add_child(_note_text)
 	add_child(note)
 
 
@@ -115,12 +115,11 @@ func on_event(event: RunEvent, quiet: bool) -> void:
 	match event.type:
 		RunEvent.Type.SET_STARTED, RunEvent.Type.DEALT:
 			_end_beat()
+			note.put_away()
+			_ahead = null
 			glass.set_shown(false, false)
 		RunEvent.Type.CARDS_PASSED:
-			if quiet or UiMotion.reduced():
-				_cards.show_hand()
-			else:
-				_pass_cards(event)
+			_on_passed(event, quiet)
 		RunEvent.Type.CADRE_CONFISCATED:
 			_board.show_cadres(_controller)
 			_board.strike(event.value, not quiet)
@@ -150,22 +149,62 @@ func refresh() -> void:
 	glass.set_shown(_controller.table.hand_shown(), false)
 
 
+## Cards a debuff moved. A quiet one shows the hand as far as the table has played; a move
+## between villagers flown under the note before it plays as nothing; under reduced motion
+## a move of the player's shows the hand after it with its note, and one between villagers
+## shows nothing.
+func _on_passed(event: RunEvent, quiet: bool) -> void:
+	var yours: bool = DebuffMoments._touches_you(event)
+	if quiet:
+		_cards.show_hand()
+	elif event == _ahead:
+		_ahead = null
+	elif UiMotion.reduced():
+		if yours:
+			_cards.show_hand()
+			_say(event)
+			_player.hold(note.remaining())
+	else:
+		_pass_cards(event, yours)
+
+
 ## Cards slide from one seat to the seat on its left: the player's own and those coming to
-## the player face up, any passing between the villagers face down.
-func _pass_cards(event: RunEvent) -> void:
+## the player face up, any passing between the villagers face down, fan to fan. A move of
+## the player's puts its note up and holds the queue while it stands; a move between
+## villagers that comes next flies with it.
+func _pass_cards(event: RunEvent, yours: bool) -> void:
 	var tween: Tween = _start_beat()
+	# The hand as it stood before this move, so the cards leave from their places.
+	_cards.show_hand(event)
+	var flight: float = _fly(tween, event)
+	if yours:
+		var next: RunEvent = _player.next_event()
+		if next != null and next.type == RunEvent.Type.CARDS_PASSED and not _touches_you(next):
+			_ahead = next
+			flight = maxf(flight, _fly(tween, next, event.listed().size()))
+		_say(event)
+	tween.chain().tween_callback(_cards.show_hand)
+	tween.tween_callback(_put_away)
+	_player.hold(note.remaining() if yours else flight)
+
+
+static func _touches_you(event: RunEvent) -> bool:
+	return event.seat == Seats.PLAYER or event.value == Seats.PLAYER
+
+
+## Sends event's cards on their way in tween, its backs from the first-th on, and returns
+## the seconds they take to land.
+func _fly(tween: Tween, event: RunEvent, first: int = 0) -> float:
 	var card_ids: Array[int] = event.listed()
 	var from: int = event.seat
 	var to: int = event.value
-	var faces: bool = from == Seats.PLAYER or to == Seats.PLAYER
+	var faces: bool = _touches_you(event)
 	if from == Seats.PLAYER:
 		_hand_view.hide_cards(card_ids)
 	for index: int in card_ids.size():
-		var flier: Control = _flier(card_ids[index], faces, index)
-		if flier == null:
-			continue
-		var start: Vector2 = _cards.point(from, card_ids[index]) - flier.size / 2.0
-		var end: Vector2 = _cards.point(to) - flier.size / 2.0
+		var flier: Control = _flier(card_ids[index], faces, first + index)
+		var start: Vector2 = _seat_point(from, card_ids[index]) - flier.size / 2.0
+		var end: Vector2 = _seat_point(to) - flier.size / 2.0
 		flier.position = start - global_position
 		flier.scale = Vector2.ONE * (1.0 if from == Seats.PLAYER or not faces else BOT_SCALE)
 		flier.visible = true
@@ -178,39 +217,48 @@ func _pass_cards(event: RunEvent) -> void:
 		tween.parallel().tween_property(flier, "scale", Vector2.ONE * landing, FLY_TIME).set_delay(
 			delay
 		)
-	_say(event, card_ids)
-	tween.chain().tween_callback(_cards.show_hand)
-	tween.tween_callback(_put_away)
-	_player.hold(FLY_TIME + card_ids.size() * FLY_STAGGER)
+	return FLY_TIME + maxi(card_ids.size() - 1, 0) * FLY_STAGGER
 
 
-## The slip by the moving cards: which debuff moved them, and what moved, in plain words.
-func _say(event: RunEvent, card_ids: Array[int]) -> void:
-	var names: Dictionary[int, String] = _table.names()
-	var text: String = Strings.count("beat.redistribution", card_ids.size())
-	if _controller.items.active_debuff_ids().has("levy") and not card_ids.is_empty():
-		var card: CardInstance = _cards.card(card_ids[0])
-		var shown: String = CardName.of(card) if card != null else ""
-		var from_you: bool = event.seat == Seats.PLAYER
-		var key: String = "beat.levy.given" if from_you else "beat.levy.taken"
-		var other: String = names.get(event.value if from_you else event.seat, "")
-		text = tr(key).format({"card": shown, "name": other})
-	_note_text.text = text
-	note.reset_size()
-	# On the board's centre line over the middle of the pile's room, which is bare while
-	# cards pass, clear of the leaflets, the notice and the seats (fix 18: midway between
-	# the two seats it lay over a leaflet and a seat card).
-	var middle: Vector2 = Vector2(TableDesk.centre_x(), TableDesk.pile_rect().get_center().y)
-	var at: Vector2 = middle - note.size / 2.0 - global_position
-	var room: Vector2 = get_viewport_rect().size - note.size
-	note.position = at.clamp(Vector2.ZERO, room.max(Vector2.ZERO))
-	note.visible = true
+## Where a seat's cards leave from or land: a card in the player's hand, or a villager's fan.
+func _seat_point(seat: int, card_id: int = -1) -> Vector2:
+	return _cards.point(seat, card_id) if seat == Seats.PLAYER else _cards.fan_point(seat)
+
+
+## The note for a move of the player's: which debuff moved which cards, to or from whom.
+func _say(event: RunEvent) -> void:
+	var card_ids: Array[int] = event.listed()
+	var names: PackedStringArray = []
+	for card_id: int in card_ids:
+		var card: CardInstance = _cards.card(card_id)
+		if card != null:
+			names.append(CardName.of(card))
+	var from_you: bool = event.seat == Seats.PLAYER
+	var debuff: String = (
+		"levy" if _controller.items.active_debuff_ids().has("levy") else "redistribution"
+	)
+	var key: String = "beat.%s.%s" % [debuff, "given" if from_you else "taken"]
+	if card_ids.size() == 1 and tr(key + ".one") != key + ".one":
+		key += ".one"
+	var shown: String = ", ".join(names)
+	var other: String = _table.names().get(event.value if from_you else event.seat, "")
+	note.say(tr(key).format({"card": shown, "cards": shown, "name": other}))
+	notes_said += 1
 	move_child(note, -1)
 
 
 ## The note's words while it shows, for tests.
 func note_text() -> String:
-	return _note_text.text if note.visible else ""
+	return note.shown_text()
+
+
+## The IDs of the face-up cards in flight now, for tests.
+func flying_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for view: CardView in _fliers:
+		if view.visible:
+			ids.append(view.card_id)
+	return ids
 
 
 ## A face from the pool, or a face-down back for a card the player may not see.
@@ -266,8 +314,7 @@ func _end_beat() -> void:
 
 
 func _put_away() -> void:
-	note.visible = false
-	for back: CardBack in _backs:
+	for back: BackFan in _backs:
 		back.visible = false
 	for view: CardView in _fliers:
 		_pool.release(view)

@@ -79,6 +79,22 @@ func queued_before_deal(type: RunEvent.Type) -> RunEvent:
 	return null
 
 
+## The queued events before the next deal, in order: what the round being shown has yet to
+## play, which the run already holds.
+func queued_in_round() -> Array[RunEvent]:
+	var found: Array[RunEvent] = []
+	for event: RunEvent in _queue:
+		if event.type == RunEvent.Type.DEALT or event.type == RunEvent.Type.SET_STARTED:
+			break
+		found.append(event)
+	return found
+
+
+## The event that plays next, or null when nothing is queued.
+func next_event() -> RunEvent:
+	return null if _queue.is_empty() else _queue[0]
+
+
 ## Plays every queued event now, for tests and skipping.
 func flush() -> void:
 	flushing = true

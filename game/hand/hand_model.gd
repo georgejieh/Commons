@@ -62,6 +62,21 @@ func refresh() -> void:
 	_update()
 
 
+## Shows the hand as a moment at the table still has it, behind the run: without the
+## cards of away, which have yet to come in, and with those of kept, which have yet to
+## leave, unless away names them too. The next refresh() reads the run's hand again.
+func stage(kept: Array[CardInstance], away: Array[int]) -> void:
+	var shown: Array[CardInstance] = []
+	for card: CardInstance in _cards + kept:
+		if not away.has(card.id()) and not shown.has(card):
+			shown.append(card)
+	_cards = shown
+	for card_id: int in _selected.keys():
+		if not _holds(card_id):
+			_selected.erase(card_id)
+	_update()
+
+
 ## The player's cards in hand order, as of the last refresh.
 func cards() -> Array[CardInstance]:
 	return _cards

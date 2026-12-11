@@ -885,8 +885,9 @@ round.taxed,Grain Tax took {amount} of what you banked.
 round.voided,"Overtime: your side lost, so you banked nothing."
 beat.levy.given,Levy: your {card} goes to {name}.
 beat.levy.taken,Levy: you take {name}'s {card}.
-beat.redistribution,Redistribution: everyone passes {count} cards to the left.
-beat.redistribution.one,Redistribution: everyone passes {count} card to the left.
+beat.redistribution.given,Redistribution: your {cards} go to {name}.
+beat.redistribution.given.one,Redistribution: your {cards} goes to {name}.
+beat.redistribution.taken,Redistribution: you take {name}'s {cards}.
 beat.set_aside,{name}: {cards} set aside for the round.
 summary.starved,The {name} household did not come to the Commons.
 summary.deposed,{name} was put out of the landlord's seat.

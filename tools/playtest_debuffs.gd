@@ -94,15 +94,19 @@ func _beat(debuff_id: String, driver: Object) -> void:
 		await _shot("table_confiscation")
 		return
 	var before: Array[int] = _beats_now()
+	var said: Array[int] = _notes_now()
 	await _decline_bids(controller, debuff_id)
-	# Under reduced motion passed cards are not slid across the table: the hand shows as
-	# it ends up, which is the frame (ADR 0035's walk).
-	var still: bool = bool(DisplayFlags.settings(tree.root).value(DisplayFlags.REDUCED_MOTION_KEY))
 	match debuff_id:
-		"levy", "redistribution" when still:
-			await _until(_idle)
-			await _shot("table_%s" % debuff_id)
-		"levy", "redistribution", "plot_seized":
+		"levy", "redistribution":
+			# Each note of the player's two moves once at rest, its cards landed, with motion
+			# or without (fix 20: under reduced motion no note stood, and the walk framed
+			# only the hand it left).
+			for note: int in 2:
+				if not await _until(_note_at_rest.bind(said, note + 1)):
+					_fail("NO NOTE %s %d" % [debuff_id, note])
+					return
+				await _snap("table_%s_%d" % [debuff_id, note])
+		"plot_seized":
 			if not await _until(_beat_counted.bind(before)):
 				_fail("NO BEAT %s" % debuff_id)
 				return
@@ -147,6 +151,26 @@ func _beats_now() -> Array[int]:
 	if beats_part == null:
 		return [0, 0]
 	return [_current().get_instance_id(), int(beats_part.get("beats_played"))]
+
+
+## The table on screen and how many debuff notes it has put up: [its ID, the count], or
+## [0, 0] off the table.
+func _notes_now() -> Array[int]:
+	var beats_part: Object = _part("debuff_beats")
+	if beats_part == null:
+		return [0, 0]
+	return [_current().get_instance_id(), int(beats_part.get("notes_said"))]
+
+
+## True while the wanted-th note since before was taken stands with no card in flight.
+func _note_at_rest(before: Array[int], wanted: int) -> bool:
+	var now: Array[int] = _notes_now()
+	if now[0] == 0:
+		return false
+	var said: int = now[1] - (before[1] if now[0] == before[0] else 0)
+	var beats_part: Object = _part("debuff_beats")
+	var note: CanvasItem = beats_part.get("note")
+	return said == wanted and note.visible and not bool(beats_part.call("is_playing"))
 
 
 ## True once a beat has played since before was taken, on that table or a new one. A beat

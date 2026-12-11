@@ -314,15 +314,19 @@ func test_a_choice_falls_back_to_the_first() -> void:
 	assert_str(str(Settings.value(CardBacks.SETTING))).is_equal("sunrise")
 
 
-## The code-drawn backs on the table take the chosen design, and the seat panels its
-## picture.
+## The backs that fly between the villagers and the seat panels' fans show the chosen
+## design's picture (fix 20: the flying backs were drawn as a lattice).
 func test_the_table_draws_the_chosen_design() -> void:
 	_app.new_run(SEED)
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
 	var beats: DebuffMoments = table.debuff_beats
-	for back: Node in beats.find_children("*", "CardBack", true, false):
-		assert_object((back as CardBack).design).is_same(CardBacks.current())
+	var backs: Array[Node] = beats.find_children("*", "BackFan", true, false)
+	assert_array(backs).is_not_empty()
+	for back: Node in backs:
+		assert_object((back as BackFan).front.texture).is_same(
+			CardBacks.picture(CardBacks.current())
+		)
 	var seats: Dictionary[int, SeatPanel] = table.seats
 	var picture: TextureRect = seats[1].back
 	assert_object(picture.texture).is_same(CardBacks.picture(CardBacks.current()))
