@@ -39,15 +39,16 @@ func say(change: int, bar: Rect2, fill_end: float, within: Rect2) -> void:
 	modulate.a = 1.0
 	visible = true
 	queue_redraw()
-	var hold: float = UiMotion.PRESETS.score_label_time
+	# Read through a variable: a member read straight off the constant is fixed when the
+	# script compiles, and the walk that slows these for its frames would not be heard.
+	var presets: MotionPresets = UiMotion.PRESETS
+	var hold: float = presets.score_label_time
 	_tween = create_tween()
 	if UiMotion.reduced():
 		_tween.tween_interval(hold)
 	else:
 		_tween.set_parallel(true)
-		_tween.tween_property(
-			self, "position:y", position.y - UiMotion.PRESETS.score_label_rise, hold
-		)
+		_tween.tween_property(self, "position:y", position.y - presets.score_label_rise, hold)
 		_tween.tween_property(self, "modulate:a", 0.0, hold * 0.4).set_delay(hold * 0.6)
 		_tween.chain()
 	_tween.tween_callback(hide)
