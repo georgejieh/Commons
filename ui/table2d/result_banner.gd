@@ -60,13 +60,20 @@ func hint() -> String:
 	return tr("banner.go_on").format({"key": confirm_key()})
 
 
-## The name of the confirm action's first key, as the Controls page names keys.
+## The name of the confirm action's key, as the Controls page names keys: the space bar
+## while it is one of them, since it is the key under the thumb, and its first key if not.
 static func confirm_key() -> String:
+	var first: String = ""
 	for event: InputEvent in InputMap.action_get_events(CONFIRM):
 		var key: InputEventKey = event as InputEventKey
-		if key != null:
-			return KeyBindings.label(KeyBindings.key_of(key))
-	return ""
+		if key == null:
+			continue
+		var code: Key = KeyBindings.key_of(key)
+		if code == KEY_SPACE:
+			return KeyBindings.label(code)
+		if first.is_empty():
+			first = KeyBindings.label(code)
+	return first
 
 
 ## The round's result in one line, from the player's side: who paid whom, and how much,

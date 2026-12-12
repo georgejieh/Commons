@@ -172,14 +172,14 @@ func test_a_skipped_round_end_waits_on_nothing() -> void:
 	assert_bool(player.is_idle()).is_true()
 
 
-## The line under the result names the confirm key as it is bound now, and the pad's
-## button once a pad was used last.
+## The line under the result names the space bar while it is a confirm key, the confirm
+## key as it is bound once it is not, and the pad's button once a pad was used last.
 func test_the_hint_names_the_key_as_bound() -> void:
 	var staged: Array[Node] = _stage()
 	var result: ResultBanner = (staged[0] as TableMoments).result
 	await TestInput.tap_key(self, KEY_SHIFT)
 	assert_str(result.hint()).is_equal(
-		tr("banner.go_on").format({"key": KeyBindings.label(KEY_ENTER)})
+		tr("banner.go_on").format({"key": KeyBindings.label(KEY_SPACE)})
 	)
 	await TestInput.tap_pad(self, JOY_BUTTON_X)
 	var button: String = tr("controls.pad.a")
