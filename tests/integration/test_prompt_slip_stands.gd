@@ -97,7 +97,9 @@ func test_the_slip_stands_only_on_the_players_own_turns() -> void:
 	var driver: ControllerScript = ControllerScript.new()
 	var rounds: int = 0
 	for _turn: int in MOST_TURNS:
-		await TestWait.until(self, table.player.is_idle, "the table's events", WAIT_SECONDS)
+		await TestWait.at_table(
+			self, table, table.player.is_idle, "the table's events", WAIT_SECONDS
+		)
 		await await_idle_frame()
 		var awaiting: int = _app.controller.awaiting()
 		if awaiting == RunController.AWAIT_NEED:

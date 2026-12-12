@@ -24,6 +24,29 @@ static func until(
 	return true
 
 
+## Waits as until() does for what the table plays, letting each round's result go with the
+## confirm key once it may go, as the player does: it stands, and holds the events behind
+## it, until then (ADR 0046).
+static func at_table(
+	suite: GdUnitTestSuite,
+	table: TableScreen,
+	done: Callable,
+	what: String,
+	seconds: float = SECONDS
+) -> bool:
+	var tree: SceneTree = suite.get_tree()
+	var waited: float = 0.0
+	while not bool(done.call()):
+		if waited >= seconds:
+			suite.fail("Waited %.1f s for %s" % [seconds, what])
+			return false
+		if table.moments.result.can_let_go():
+			await TestInput.tap_key(suite, KEY_ENTER)
+		await tree.process_frame
+		waited += suite.get_process_delta_time()
+	return true
+
+
 ## Waits until read gives the same value two frames running, as a motion does once it has
 ## come to rest, and returns whether it did; on a timeout the test fails. A motion that has
 ## not begun holds still too, so start it, or wait for it to start, first.

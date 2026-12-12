@@ -65,6 +65,7 @@ func test_a_note_names_the_debuff_that_moved_the_cards_with_both_in_force() -> v
 	var beats: DebuffMoments = table.debuff_beats
 	for _frame: int in MOST_FRAMES:
 		await await_idle_frame()
+		await _let_result_go(table)
 		var text: String = beats.note_text()
 		if not text.is_empty() and (said.is_empty() or said[said.size() - 1] != text):
 			said.append(text)
@@ -116,6 +117,13 @@ func _play_into_moves(round_index: int) -> TableScreen:
 	return null
 
 
+## The round before the moves ends on its result, which stands until it is let go: the
+## confirm key lets it go once it may, as the player does (ADR 0046).
+func _let_result_go(table: TableScreen) -> void:
+	if table.moments.result.can_let_go():
+		await TestInput.tap_key(self, KEY_ENTER)
+
+
 ## The Set's CARDS_PASSED events so far.
 func _moves() -> Array[RunEvent]:
 	var found: Array[RunEvent] = []
@@ -157,6 +165,7 @@ func _watch(table: TableScreen, where: String) -> PackedStringArray:
 	var last_frame: float = 0.0
 	for _frame: int in MOST_FRAMES:
 		await await_idle_frame()
+		await _let_result_go(table)
 		var fan: Array[int] = _fan(table)
 		var at: String = "%s at %d ms" % [where, Time.get_ticks_msec()]
 		for card_id: int in beats.flying_ids():

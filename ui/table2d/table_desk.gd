@@ -165,6 +165,8 @@ func lay_over(screen: TableScreen, pool_parent: Control) -> void:
 	# The menu stands on its own layer, as the app's does: centred in the window over a dim
 	# that covers all of it, Skip and the rest of the table with it.
 	screen.add_child(ThemedLayer.of(screen.pause, PauseMenu.LAYER))
+	# The round's result stands over every piece of the table while it waits on the player.
+	screen.moments.result.reparent(screen)
 	TableDesk.place(screen, pool_parent, Rect2(-4000, -4000, 0, 0))
 	pool_parent.visible = false
 	TableDesk.place(screen, screen.pile, TableDesk.pile_rect())

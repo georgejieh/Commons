@@ -207,7 +207,8 @@ func _index() -> int:
 
 
 ## Waits for the next prompt, taking "Got it" under each follow-up as a reader would once
-## it shows: a follow-up stays until it is taken. False when none comes in time.
+## it shows, and letting a round's result go: a follow-up and a result stay until they are
+## taken. False when no prompt comes in time.
 func _reach_prompt() -> bool:
 	var deadline: int = Time.get_ticks_msec() + int(STEP_SECONDS * 1000.0)
 	while not _prompting():
@@ -218,6 +219,7 @@ func _reach_prompt() -> bool:
 		if go_on.is_visible_in_tree():
 			await _shot("tutorial_follow_up_%d" % _index())
 			await _press(go_on)
+		await _let_result_go()
 		await _frames(1)
 	return true
 

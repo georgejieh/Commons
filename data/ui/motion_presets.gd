@@ -25,6 +25,9 @@ extends Resource
 ## Seconds the table holds after a round ends, so its banner can be read. The table's
 ## pace does not scale it.
 @export var round_end_hold: float = 1.6
+## Seconds the round's result stands once its banner is in before a click or the confirm
+## key can send it off, so a press meant for the last play does not skip it (ResultBanner).
+@export var result_least_read: float = 0.4
 ## Seconds the note that says what a debuff moved to or from the player stands, the cards'
 ## flight inside it, with motion or without (fix 20).
 @export var debuff_note_hold: float = 1.2

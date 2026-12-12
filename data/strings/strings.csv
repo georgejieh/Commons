@@ -208,6 +208,8 @@ banner.landlord_wins,The landlord wins the round
 banner.peasants_win,The peasants win the round
 banner.rent,The landlord wins and takes {amount} in rent from the peasants
 banner.seized,The peasants win and seize {amount} from the landlord
+banner.go_on,Press {key} or click to continue
+banner.go_on.pad,Press {button} to continue
 sort.rank,Rank
 sort.suit,Suit
 sort.groups,Groups

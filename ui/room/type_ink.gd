@@ -26,3 +26,17 @@ static func box(shaped: RID, outline: int = 0) -> Rect2:
 			ink = glyph_box if ink.size == Vector2.ZERO else ink.merge(glyph_box)
 		pen += float(glyph["advance"])
 	return ink
+
+
+## The box a label's ink fills in the label's own pixels, before any turn. outlined adds the
+## paint the font strokes round each glyph at the label's outline size, which the eye takes
+## for part of the word.
+static func of_label(label: Label, outlined: bool = false) -> Rect2:
+	var font: Font = label.get_theme_font("font")
+	var px: int = label.get_theme_font_size("font_size")
+	var outline: int = label.get_theme_constant("outline_size") if outlined else 0
+	var line: TextLine = TextLine.new()
+	line.add_string(label.text, font, px)
+	var ink: Rect2 = box(line.get_rid(), outline)
+	var offset: Vector2 = label.get_theme_stylebox("normal").get_offset()
+	return Rect2(ink.position + offset + Vector2(0.0, font.get_ascent(px)), ink.size)

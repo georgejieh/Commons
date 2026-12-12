@@ -149,6 +149,8 @@ func _step() -> void:
 
 func _table_step() -> void:
 	var table: Node = _current()
+	if await _let_result_go():
+		return
 	if not _idle():
 		return
 	var actions: Object = table.get("actions")

@@ -36,6 +36,8 @@ const KINDS: Array[Array] = [
 	["callout.stake.won", "callout.stake.won.sub", Callout.Tier.TAKEOVER],
 	["callout.stake.lost", "callout.stake.lost.sub", Callout.Tier.TAKEOVER],
 ]
+## The lines a round's result may stand with, under its word and over its hint.
+const RESULT_LINES: Array[String] = ["banner.rent", "banner.seized"]
 ## What a line's places are filled with: as long as the table fills them.
 const FILLS: Dictionary = {
 	"name": "Comrade Ouyang",
@@ -112,6 +114,35 @@ func test_every_banner_kind_stands_on_the_bands_middle() -> void:
 						checked += 1
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size() * KINDS.size() * 4)
+
+
+## The round's result stands with a third line, how to go on, under who paid whom (ADR
+## 0047): the word, the line and the hint stand as one block on the band's middle, wholly
+## between its trims with cloth over and under, at every text size in both windows, with
+## each line the result is given at the largest amount and the hint for the keys and for
+## a pad.
+func test_the_results_three_lines_stand_on_the_band() -> void:
+	var problems: PackedStringArray = []
+	var hints: Array[String] = [
+		tr("banner.go_on").format({"key": ResultBanner.confirm_key()}),
+		tr("banner.go_on.pad").format({"button": tr("controls.pad.a")}),
+	]
+	var checked: int = 0
+	for level: int in TextSize.count():
+		Settings.set_value(TextSize.SETTING, level)
+		for screen: Vector2i in ClipCheck.SIZES:
+			get_tree().root.size = screen
+			for word_key: String in ["callout.won", "callout.lost"]:
+				for line_key: String in RESULT_LINES:
+					var line: String = tr(line_key).format({"amount": "999.9T"})
+					for hint: String in hints:
+						var where: String = "size %d %s %s %s" % [level, screen, word_key, line]
+						var word: String = tr(word_key)
+						var tier: Callout.Tier = Callout.Tier.TAKEOVER
+						await _check(word, line, tier, null, true, where, problems, hint)
+						checked += 1
+	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
+	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size() * 4 * hints.size())
 
 
 ## Reduced motion drops the banner's motion, never the time to read it (render 23: a still
@@ -212,13 +243,14 @@ func _check(
 	face: Texture2D,
 	from_left: bool,
 	where: String,
-	problems: PackedStringArray
+	problems: PackedStringArray,
+	hint: String = ""
 ) -> void:
 	var callout: Callout = auto_free(Callout.new())
 	_app.add_child(callout)
 	callout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await await_idle_frame()
-	callout.shout(word, tier, ScreenKit.RED, line, face, from_left)
+	callout.shout(word, tier, ScreenKit.RED, line, face, from_left, Vector2.ZERO, hint)
 	await await_idle_frame()
 	var middle: Vector2 = callout.get_global_rect().get_center()
 	var along: Vector2 = Vector2.from_angle(Callout.BAND_TILT)
@@ -226,14 +258,18 @@ func _check(
 	var parts: Array[Control] = callout.parts()
 	var words: Array[Vector2] = []
 	var painted_words: Array[Vector2] = []
-	for label: Control in [parts[0], parts[1]]:
+	for label: Control in [parts[0], parts[1], parts[3]]:
 		if not (label as Label).text.is_empty():
-			words.append_array(_corners(label, Callout.ink_of(label as Label)))
+			words.append_array(_corners(label, TypeInk.of_label(label as Label)))
 			painted_words.append_array(_corners(label, _paint(label as Label)))
 	var block_along: Vector2 = _span(words, middle, along)
 	var block_across: Vector2 = _span(words, middle, across)
 	if absf(block_across.x + block_across.y) / 2.0 > NEAR:
 		problems.append("%s: the words stand %s across the band" % [where, block_across])
+	var band: float = Callout.BAND_HEIGHT[tier] / 2.0 - 3.0 * Callout.EDGE - TRIM_CLOTH
+	var reach: Vector2 = _span(painted_words, middle, across)
+	if not hint.is_empty() and (reach.x < -band - 0.5 or reach.y > band + 0.5):
+		problems.append("%s: the lines span %s across, room %.1f" % [where, reach, band])
 	# A face's group is judged by paint, the words' outline with them, as the eye takes it.
 	var group: Vector2 = _span(painted_words, middle, along) if face != null else block_along
 	if face != null:

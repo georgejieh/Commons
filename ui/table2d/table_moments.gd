@@ -30,6 +30,8 @@ const TAKEOVER_SHAKE: float = 0.45
 
 ## The table's shout, for a villager's call, a bomb or a round's end.
 var callout: Callout = Callout.new()
+## Holds the round's result on the banner until the player lets it go.
+var result: ResultBanner = ResultBanner.new()
 ## The tally of a play's Grain, Rate, Zeal and total.
 var tally: ScoreTally = ScoreTally.new()
 ## Acts out each scored play on the tally, the pile, the board and the rules slip.
@@ -70,7 +72,7 @@ var _dice_beat: Tween = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for layer: Control in [slip, tally, dice, fx, callout]:
+	for layer: Control in [slip, tally, dice, fx, callout, result]:
 		add_child(layer)
 	for layer: Control in [dice, fx, callout]:
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -109,6 +111,7 @@ func setup(
 	sequence.pile = pile
 	sequence.hurried.connect(ledger.hurry)
 	player.waits_on = sequence.is_running
+	result.setup(callout, player)
 
 
 ## Acts out event. quiet keeps the bookkeeping and drops the show, for replays.
@@ -227,20 +230,11 @@ func _on_round_event(event: RoundEvent, quiet: bool) -> void:
 			_clear_tally()
 			var landlord_won: bool = event.seat == _landlord
 			var player_won: bool = landlord_won == (_landlord == Seats.PLAYER)
-			var line: String = _close_line(landlord_won)
+			var line: String = result.line(landlord_won)
 			var cloth: Color = ScreenKit.RED if player_won else ScreenKit.LOSS
 			var word: String = tr("callout.won" if player_won else "callout.lost")
-			_shout(word, Callout.Tier.TAKEOVER, cloth, line, Seats.NONE)
-
-
-## The round's result in one line: who won, and what the losers paid them, which the run
-## logged with the round's end (ADR 0047).
-func _close_line(landlord_won: bool) -> String:
-	var paid: RunEvent = _player.queued_before_deal(RunEvent.Type.STAKES_PAID)
-	if paid == null:
-		return tr("banner.landlord_wins" if landlord_won else "banner.peasants_win")
-	var key: String = "banner.rent" if landlord_won else "banner.seized"
-	return tr(key).format({"amount": Strings.score(paid.amount)})
+			_shout(word, Callout.Tier.TAKEOVER, cloth, line, Seats.NONE, result.hint())
+			result.stand()
 
 
 ## Acts a play's score out under the trick, then sends it to the ledger. The queue waits
@@ -378,9 +372,13 @@ func _on_cards_landed(count: int) -> void:
 	_motion.bump(minf(THUMP_MAX, THUMP_PER_CARD * count))
 
 
-func _shout(word: String, tier: Callout.Tier, cloth: Color, line: String, seat: int) -> void:
+## A shout given a hint stands on the banner until it is let go (ResultBanner).
+func _shout(
+	word: String, tier: Callout.Tier, cloth: Color, line: String, seat: int, hint: String = ""
+) -> void:
 	var face: Texture2D = _faces.get(seat)
-	var seconds: float = callout.shout(word, tier, cloth, line, face, seat != Seats.RIGHT)
+	var left: bool = seat != Seats.RIGHT
+	var seconds: float = callout.shout(word, tier, cloth, line, face, left, Vector2.ZERO, hint)
 	# A banner sweeps in with a brush stroke, unless its event already sounds.
 	Audio.fill(AudioEvents.CALLOUT_CUT)
 	if tier == Callout.Tier.TAKEOVER:

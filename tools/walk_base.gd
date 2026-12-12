@@ -40,6 +40,8 @@ static var misses: int = 0
 static var layout_found: int = 0
 ## True while the walk's last input was a key, so a control may hold the keys' focus.
 static var keyed: bool = false
+## The rounds' results let go, by banner and count, and the won and lost frames taken.
+static var result_seen: Dictionary[String, bool] = {}
 static var _audit: RefCounted = null
 
 
@@ -183,15 +185,48 @@ func _frames(count: int) -> void:
 
 ## Waits until ready says so, at most seconds of real time, and says whether it did.
 ## ready looks up what it reads each time, so it never holds a node a new round may free.
+## A round's result standing on the way is let go, as a player waiting on it would.
 func _until(ready: Callable, seconds: float = WAIT_SECONDS) -> bool:
 	var deadline: int = Time.get_ticks_msec() + int(seconds * 1000.0)
 	while ready.is_valid() and not bool(ready.call()):
 		if Time.get_ticks_msec() > deadline:
 			return false
+		await _let_result_go()
 		await _frames(1)
 	if not ready.is_valid():
 		_fail("WAIT LOST ITS SUBJECT")
 		return false
+	return true
+
+
+## Lets a standing round's result go with one click where nothing over the table takes it,
+## the walk's first won and first lost ones photographed first; a click that fails is a
+## misclick, and Enter lets it go so the walk goes on. True when it met one.
+func _let_result_go() -> bool:
+	var moments: Object = _part("moments")
+	var banner: Object = null if moments == null else member(moments, "result")
+	if banner == null or not bool(banner.call("can_let_go")):
+		return false
+	var which: String = "%d:%d" % [banner.get_instance_id(), int(banner.get("stood"))]
+	if result_seen.has(which):
+		return false
+	result_seen[which] = true
+	var callout: Object = member(moments, "callout")
+	var won: bool = str(callout.call("shown_word")) == tr("callout.won").to_upper()
+	var frame: String = "table_round_won" if won else "table_round_lost"
+	if not result_seen.has(frame):
+		result_seen[frame] = true
+		await _shot(frame)
+	for share: Vector2 in [Vector2(0.5, 0.5), Vector2(0.2, 0.5), Vector2(0.8, 0.5)]:
+		var at: Vector2 = tree.root.get_visible_rect().size * share
+		await _mouse_move(at, 0)
+		if tree.root.gui_get_hovered_control() == banner:
+			await _mouse_button(at, true)
+			await _mouse_button(at, false)
+			break
+	if bool(banner.call("can_let_go")):
+		_misclick("no click let the round's result go")
+		await _press_key(KEY_ENTER)
 	return true
 
 
