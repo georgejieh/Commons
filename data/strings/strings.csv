@@ -262,6 +262,51 @@ speech.won.1,Count it up.
 speech.won.2,Good. Deal again.
 speech.lost.1,"Shuffle, then."
 speech.lost.2,Bad cards from the start.
+speech.call.4,"Mine, then."
+speech.call.5,These will do. I'll call.
+speech.call.6,Somebody has to sit there.
+speech.call.7,Call. These aren't bad.
+speech.call.8,Now we're talking. Call.
+speech.grab.4,Not so fast. That's mine.
+speech.grab.5,"I'll take that, thanks."
+speech.grab.6,"Called too early, I'd say."
+speech.grab.7,Grab. My cards are better.
+speech.grab.8,That seat's too good to waste.
+speech.no_call.4,Not tonight.
+speech.no_call.5,I'll just play along.
+speech.no_call.6,Too many low cards.
+speech.no_call.7,My hand says no.
+speech.no_call.8,Whoever wants it.
+speech.pass.5,Can't beat it.
+speech.pass.6,Too rich for me.
+speech.pass.7,I'll let that go.
+speech.pass.8,Not worth it.
+speech.pass.9,I'm keeping these.
+speech.pass.10,Nothing. Next.
+speech.pass.11,"Pass, I suppose."
+speech.pass.12,Over to you.
+speech.cards_left.4,{count} to go.
+speech.cards_left.5,Almost there.
+speech.cards_left.6,Not long now.
+speech.cards_left.7,{count} in hand.
+speech.cards_left.8,"{count}, and holding."
+speech.bomb.4,That's the end of that.
+speech.bomb.5,Down it goes.
+speech.bomb.6,Excuse me.
+speech.bomb.7,That one's mine.
+speech.bomb.8,That should do it.
+speech.won.3,That's more like it.
+speech.won.4,"Well, look at that."
+speech.won.5,I'll take that.
+speech.won.6,"Well, well."
+speech.won.7,Ha! There we go.
+speech.won.8,Not bad at all.
+speech.lost.3,Who dealt this?
+speech.lost.4,I had nothing.
+speech.lost.5,I played that all wrong.
+speech.lost.6,"Ah, well. Next one."
+speech.lost.7,"That's that, then."
+speech.lost.8,Somebody got lucky.
 speech.slogan.call.1,The seat is held for the brigade.
 speech.slogan.call.2,I accept the seat on behalf of the collective.
 speech.slogan.no_call.1,The seat goes where the brigade needs it.

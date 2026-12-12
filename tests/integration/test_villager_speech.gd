@@ -5,6 +5,9 @@ extends GdUnitTestSuite
 
 const SEED: int = 4301
 const BOOK: SpeechBook = preload("res://data/ui/speech_book.tres")
+## The fewest ordinary lines an event's shared pool holds, and the most heard one's.
+const POOL_LEAST: int = 8
+const PASS_LEAST: int = 12
 
 var _app: App
 var _announced: Dictionary[int, int] = {}
@@ -24,7 +27,10 @@ func after_test() -> void:
 
 func test_every_event_has_lines_with_keys_and_known_moods() -> void:
 	for event: String in SpeechBook.EVENTS:
-		assert_array(BOOK.lines_for(event)).is_not_empty()
+		var least: int = PASS_LEAST if event == "pass" else POOL_LEAST
+		assert_int(BOOK.lines_for(event).size()).override_failure_message(event).is_greater_equal(
+			least
+		)
 	for line: SpeechLine in BOOK.lines:
 		assert_array(SpeechBook.EVENTS).contains([line.event])
 		assert_str(tr(line.text_key)).is_not_equal(line.text_key)

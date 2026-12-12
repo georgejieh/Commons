@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SpeechBook" load_steps=42 format=3]
+[gd_resource type="Resource" script_class="SpeechBook" load_steps=87 format=3]
 
 [ext_resource type="Script" path="res://data/ui/speech_book.gd" id="1"]
 [ext_resource type="Script" path="res://data/ui/speech_line.gd" id="2"]
@@ -237,6 +237,276 @@ event = "grab"
 text_key = "speech.slogan.call.2"
 mood = "slogan"
 
+[sub_resource type="Resource" id="call_4"]
+script = ExtResource("2")
+event = "call"
+text_key = "speech.call.4"
+mood = "calm"
+
+[sub_resource type="Resource" id="call_5"]
+script = ExtResource("2")
+event = "call"
+text_key = "speech.call.5"
+mood = "calm"
+
+[sub_resource type="Resource" id="call_6"]
+script = ExtResource("2")
+event = "call"
+text_key = "speech.call.6"
+mood = "tired"
+
+[sub_resource type="Resource" id="call_7"]
+script = ExtResource("2")
+event = "call"
+text_key = "speech.call.7"
+mood = "calm"
+
+[sub_resource type="Resource" id="call_8"]
+script = ExtResource("2")
+event = "call"
+text_key = "speech.call.8"
+mood = "eager"
+
+[sub_resource type="Resource" id="grab_4"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.grab.4"
+mood = "eager"
+
+[sub_resource type="Resource" id="grab_5"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.grab.5"
+mood = "sly"
+
+[sub_resource type="Resource" id="grab_6"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.grab.6"
+mood = "sly"
+
+[sub_resource type="Resource" id="grab_7"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.grab.7"
+mood = "eager"
+
+[sub_resource type="Resource" id="grab_8"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.grab.8"
+mood = "calm"
+
+[sub_resource type="Resource" id="no_call_4"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.no_call.4"
+mood = "tired"
+
+[sub_resource type="Resource" id="no_call_5"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.no_call.5"
+mood = "calm"
+
+[sub_resource type="Resource" id="no_call_6"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.no_call.6"
+mood = "tired"
+
+[sub_resource type="Resource" id="no_call_7"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.no_call.7"
+mood = "sour"
+
+[sub_resource type="Resource" id="no_call_8"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.no_call.8"
+mood = "calm"
+
+[sub_resource type="Resource" id="pass_5"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.pass.5"
+mood = "calm"
+
+[sub_resource type="Resource" id="pass_6"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.pass.6"
+mood = "calm"
+
+[sub_resource type="Resource" id="pass_7"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.pass.7"
+mood = "tired"
+
+[sub_resource type="Resource" id="pass_8"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.pass.8"
+mood = "sly"
+
+[sub_resource type="Resource" id="pass_9"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.pass.9"
+mood = "sly"
+
+[sub_resource type="Resource" id="pass_10"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.pass.10"
+mood = "calm"
+
+[sub_resource type="Resource" id="pass_11"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.pass.11"
+mood = "tired"
+
+[sub_resource type="Resource" id="pass_12"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.pass.12"
+mood = "calm"
+
+[sub_resource type="Resource" id="cards_left_4"]
+script = ExtResource("2")
+event = "cards_left"
+text_key = "speech.cards_left.4"
+mood = "calm"
+
+[sub_resource type="Resource" id="cards_left_5"]
+script = ExtResource("2")
+event = "cards_left"
+text_key = "speech.cards_left.5"
+mood = "eager"
+
+[sub_resource type="Resource" id="cards_left_6"]
+script = ExtResource("2")
+event = "cards_left"
+text_key = "speech.cards_left.6"
+mood = "sly"
+
+[sub_resource type="Resource" id="cards_left_7"]
+script = ExtResource("2")
+event = "cards_left"
+text_key = "speech.cards_left.7"
+mood = "calm"
+
+[sub_resource type="Resource" id="cards_left_8"]
+script = ExtResource("2")
+event = "cards_left"
+text_key = "speech.cards_left.8"
+mood = "calm"
+
+[sub_resource type="Resource" id="bomb_4"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.bomb.4"
+mood = "eager"
+
+[sub_resource type="Resource" id="bomb_5"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.bomb.5"
+mood = "eager"
+
+[sub_resource type="Resource" id="bomb_6"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.bomb.6"
+mood = "sly"
+
+[sub_resource type="Resource" id="bomb_7"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.bomb.7"
+mood = "calm"
+
+[sub_resource type="Resource" id="bomb_8"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.bomb.8"
+mood = "eager"
+
+[sub_resource type="Resource" id="won_3"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.won.3"
+mood = "eager"
+
+[sub_resource type="Resource" id="won_4"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.won.4"
+mood = "calm"
+
+[sub_resource type="Resource" id="won_5"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.won.5"
+mood = "calm"
+
+[sub_resource type="Resource" id="won_6"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.won.6"
+mood = "sly"
+
+[sub_resource type="Resource" id="won_7"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.won.7"
+mood = "eager"
+
+[sub_resource type="Resource" id="won_8"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.won.8"
+mood = "eager"
+
+[sub_resource type="Resource" id="lost_3"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.lost.3"
+mood = "sour"
+
+[sub_resource type="Resource" id="lost_4"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.lost.4"
+mood = "tired"
+
+[sub_resource type="Resource" id="lost_5"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.lost.5"
+mood = "tired"
+
+[sub_resource type="Resource" id="lost_6"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.lost.6"
+mood = "calm"
+
+[sub_resource type="Resource" id="lost_7"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.lost.7"
+mood = "tired"
+
+[sub_resource type="Resource" id="lost_8"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.lost.8"
+mood = "sly"
+
 [resource]
 script = ExtResource("1")
-lines = Array[ExtResource("2")]([SubResource("line_1"), SubResource("line_2"), SubResource("line_3"), SubResource("line_4"), SubResource("line_5"), SubResource("line_6"), SubResource("line_7"), SubResource("line_8"), SubResource("line_9"), SubResource("line_10"), SubResource("line_11"), SubResource("line_12"), SubResource("line_13"), SubResource("line_14"), SubResource("line_15"), SubResource("line_16"), SubResource("line_17"), SubResource("line_18"), SubResource("line_19"), SubResource("line_20"), SubResource("slogan_call_1"), SubResource("slogan_call_2"), SubResource("slogan_no_call_1"), SubResource("slogan_no_call_2"), SubResource("slogan_pass_1"), SubResource("slogan_pass_2"), SubResource("slogan_cards_left_1"), SubResource("slogan_cards_left_2"), SubResource("slogan_bomb_1"), SubResource("slogan_bomb_2"), SubResource("slogan_won_1"), SubResource("slogan_won_2"), SubResource("slogan_lost_1"), SubResource("slogan_lost_2"), SubResource("grab_1"), SubResource("grab_2"), SubResource("grab_3"), SubResource("slogan_grab_1"), SubResource("slogan_grab_2")])
+lines = Array[ExtResource("2")]([SubResource("line_1"), SubResource("line_2"), SubResource("line_3"), SubResource("line_4"), SubResource("line_5"), SubResource("line_6"), SubResource("line_7"), SubResource("line_8"), SubResource("line_9"), SubResource("line_10"), SubResource("line_11"), SubResource("line_12"), SubResource("line_13"), SubResource("line_14"), SubResource("line_15"), SubResource("line_16"), SubResource("line_17"), SubResource("line_18"), SubResource("line_19"), SubResource("line_20"), SubResource("slogan_call_1"), SubResource("slogan_call_2"), SubResource("slogan_no_call_1"), SubResource("slogan_no_call_2"), SubResource("slogan_pass_1"), SubResource("slogan_pass_2"), SubResource("slogan_cards_left_1"), SubResource("slogan_cards_left_2"), SubResource("slogan_bomb_1"), SubResource("slogan_bomb_2"), SubResource("slogan_won_1"), SubResource("slogan_won_2"), SubResource("slogan_lost_1"), SubResource("slogan_lost_2"), SubResource("grab_1"), SubResource("grab_2"), SubResource("grab_3"), SubResource("slogan_grab_1"), SubResource("slogan_grab_2"), SubResource("call_4"), SubResource("call_5"), SubResource("call_6"), SubResource("call_7"), SubResource("call_8"), SubResource("grab_4"), SubResource("grab_5"), SubResource("grab_6"), SubResource("grab_7"), SubResource("grab_8"), SubResource("no_call_4"), SubResource("no_call_5"), SubResource("no_call_6"), SubResource("no_call_7"), SubResource("no_call_8"), SubResource("pass_5"), SubResource("pass_6"), SubResource("pass_7"), SubResource("pass_8"), SubResource("pass_9"), SubResource("pass_10"), SubResource("pass_11"), SubResource("pass_12"), SubResource("cards_left_4"), SubResource("cards_left_5"), SubResource("cards_left_6"), SubResource("cards_left_7"), SubResource("cards_left_8"), SubResource("bomb_4"), SubResource("bomb_5"), SubResource("bomb_6"), SubResource("bomb_7"), SubResource("bomb_8"), SubResource("won_3"), SubResource("won_4"), SubResource("won_5"), SubResource("won_6"), SubResource("won_7"), SubResource("won_8"), SubResource("lost_3"), SubResource("lost_4"), SubResource("lost_5"), SubResource("lost_6"), SubResource("lost_7"), SubResource("lost_8")])

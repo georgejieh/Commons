@@ -153,6 +153,41 @@ func test_a_villagers_scrap_is_tucked_under_the_card_round_its_words() -> void:
 				lines += 1
 
 
+## Every line a villager says for itself, from the shared book's ordinary and conditioned
+## pools and each family's own, stands on the scrap at the Largest text in both windows in
+## two lines at the most at its seat's full type, so none is set smaller to fit. The
+## slogans and the work team's lines are held by test_text_size_families.
+func test_every_villager_line_stands_on_two_lines_at_the_largest_text() -> void:
+	var books: Array[SpeechBook] = [TableSpeech.BOOK]
+	var families: Array[FamilyDef] = []
+	families.append_array(RunDefaults.VILLAGE.families)
+	families.append_array(RunDefaults.VILLAGE.youth_templates)
+	for family: FamilyDef in families:
+		if family.speech != null:
+			books.append(family.speech)
+	var was: Vector2i = get_tree().root.size
+	Settings.set_value(TextSize.SETTING, TextSize.count() - 1)
+	for screen: Vector2i in ClipCheck.SIZES:
+		get_tree().root.size = screen
+		var table: TableScreen = await _table()
+		for seat: int in table.seats:
+			var speech: SeatSpeech = table.seats[seat].speech_line
+			for book: SpeechBook in books:
+				for line: SpeechLine in book.lines:
+					if line.mood == SpeechBook.SLOGAN:
+						continue
+					table.seats[seat].say(tr(line.text_key).format({"count": 16}))
+					await await_idle_frame()
+					var where: String = "%s at seat %d on %s" % [line.text_key, seat, screen]
+					var px: int = speech.get_theme_font_size("font_size")
+					assert_int(px).override_failure_message(where).is_equal(speech.type_size())
+					var lines: int = speech.get_line_count()
+					assert_int(lines).override_failure_message(where).is_less_equal(
+						SeatSpeech.LINES
+					)
+	get_tree().root.size = was
+
+
 ## The longest thing a villager says, which takes two lines on the scrap.
 func _longest_speech() -> String:
 	var longest: String = ""
