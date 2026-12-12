@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="StateMoves" format=3]
+
+[ext_resource type="Script" path="res://data/villagers/state_moves.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+hungry = Dictionary[String, int]({"honesty": -1, "ambition": 1, "bomb_aggression": 1})
+starving = Dictionary[String, int]({"honesty": -2, "ambition": 2, "bomb_aggression": 2, "cooperation": -1})
+watched = Dictionary[String, int]({"honesty": 1, "ambition": -1, "bomb_aggression": -1, "cooperation": 1})
+marked = Dictionary[String, int]({"honesty": 1, "ambition": -2, "bomb_aggression": -2, "cooperation": 2})

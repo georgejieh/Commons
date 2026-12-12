@@ -46,6 +46,9 @@ var type_bias: PackedFloat32Array = PackedFloat32Array()
 ## The authored villager that answers every decision in place of the tiers, or null for a
 ## bot that thinks (ADR 0026). The run that holds the script sets it.
 var scripted: ScriptedVillager = null
+## True once PlayerStyle.mirror has set this bot's ambition and type bias to play like the
+## player: take_traits then leaves its ambition as the mirror set it.
+var mirrored: bool = false
 
 
 func _init(
@@ -64,22 +67,17 @@ static func from_personality(personality: Personality, seed_value: int = 0) -> B
 	return config
 
 
-## Plays by the personality's five traits from now on; the tier is left as it is. A
-## family's trait shifts use it as a meter crosses their band (ADR 0043).
+## Plays by the personality's five traits from now on; the tier is left as it is, and a
+## mirrored bot's ambition. A family's trait shifts and its own states use it each round
+## (ADR 0043, ADR 0049).
 func take_traits(personality: Personality) -> void:
 	bomb_shift = TABLE.bomb_aggression[personality.bomb_aggression]
 	cooperation = TABLE.cooperation[personality.cooperation]
 	honesty = TABLE.honesty[personality.honesty]
 	lie_share = TABLE.lie_share[personality.honesty]
-	ambition = TABLE.ambition[personality.ambition]
+	if not mirrored:
+		ambition = TABLE.ambition[personality.ambition]
 	grudge = TABLE.grudge[personality.grudge]
-
-
-## Claims at honesty's level from now on, its lie's share with it; the rest is left as it
-## is. A villager's hunger and Denunciation use it (ADR 0048).
-func take_honesty(level: Personality.Level) -> void:
-	honesty = TABLE.honesty[level]
-	lie_share = TABLE.lie_share[level]
 
 
 ## A copy that shares nothing the run changes, for a search that reads it on another
@@ -97,6 +95,7 @@ func copy() -> BotConfig:
 	made.effort = effort
 	made.type_bias = type_bias.duplicate()
 	made.scripted = scripted
+	made.mirrored = mirrored
 	return made
 
 
