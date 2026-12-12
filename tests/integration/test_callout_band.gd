@@ -37,7 +37,9 @@ const KINDS: Array[Array] = [
 	["callout.stake.lost", "callout.stake.lost.sub", Callout.Tier.TAKEOVER],
 ]
 ## The lines a round's result may stand with, under its word and over its hint.
-const RESULT_LINES: Array[String] = ["banner.rent", "banner.seized"]
+const RESULT_LINES: Array[String] = [
+	"banner.rent", "banner.rent.you", "banner.seized", "banner.seized.you"
+]
 ## What a line's places are filled with: as long as the table fills them.
 const FILLS: Dictionary = {
 	"name": "Comrade Ouyang",
@@ -128,13 +130,14 @@ func test_the_results_three_lines_stand_on_the_band() -> void:
 		tr("banner.go_on.pad").format({"button": tr("controls.pad.a")}),
 	]
 	var checked: int = 0
+	var fill: Dictionary = {"amount": "999.9T", "name": FILLS["name"]}
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
 		for screen: Vector2i in ClipCheck.SIZES:
 			get_tree().root.size = screen
 			for word_key: String in ["callout.won", "callout.lost"]:
 				for line_key: String in RESULT_LINES:
-					var line: String = tr(line_key).format({"amount": "999.9T"})
+					var line: String = tr(line_key).format(fill)
 					for hint: String in hints:
 						var where: String = "size %d %s %s %s" % [level, screen, word_key, line]
 						var word: String = tr(word_key)
@@ -142,7 +145,8 @@ func test_the_results_three_lines_stand_on_the_band() -> void:
 						await _check(word, line, tier, null, true, where, problems, hint)
 						checked += 1
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
-	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size() * 4 * hints.size())
+	var lines: int = 2 * RESULT_LINES.size() * hints.size()
+	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size() * lines)
 
 
 ## Reduced motion drops the banner's motion, never the time to read it (render 23: a still

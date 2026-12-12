@@ -46,14 +46,24 @@ func _close(landlord: int, winner: int, queued: Array[RunEvent]) -> TableMoments
 func test_the_close_says_what_was_taken_and_from_whom() -> void:
 	Settings.set_value("reduced_motion", true)
 	var rent: RunEvent = RunEvent.new(RunEvent.Type.STAKES_PAID, 1, 1, 228.0)
+	# The player is a peasant beside Zhao, under Wang's seat.
 	var taken: TableMoments = _close(1, 1, [rent])
 	assert_str(taken.callout.shown_sub()).is_equal(
-		tr("banner.rent").format({"amount": Strings.score(228.0)})
+		tr("banner.rent").format({"amount": Strings.score(228.0), "name": "Zhao"})
 	)
 	var seized: RunEvent = RunEvent.new(RunEvent.Type.STAKES_PAID, 1, 0, 62.0)
 	var won: TableMoments = _close(1, 0, [seized])
 	assert_str(won.callout.shown_sub()).is_equal(
-		tr("banner.seized").format({"amount": Strings.score(62.0)})
+		tr("banner.seized").format({"amount": Strings.score(62.0), "name": "Zhao"})
+	)
+	# The player holds the seat.
+	var own_rent: RunEvent = RunEvent.new(RunEvent.Type.STAKES_PAID, 0, 1, 228.0)
+	assert_str(_close(0, 0, [own_rent]).callout.shown_sub()).is_equal(
+		tr("banner.rent.you").format({"amount": Strings.score(228.0)})
+	)
+	var own_seized: RunEvent = RunEvent.new(RunEvent.Type.STAKES_PAID, 0, 0, 62.0)
+	assert_str(_close(0, 2, [own_seized]).callout.shown_sub()).is_equal(
+		tr("banner.seized.you").format({"amount": Strings.score(62.0)})
 	)
 	# Nothing moved: the close says only who won.
 	var none: Array[RunEvent] = []

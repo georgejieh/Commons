@@ -230,7 +230,7 @@ func _on_round_event(event: RoundEvent, quiet: bool) -> void:
 			_clear_tally()
 			var landlord_won: bool = event.seat == _landlord
 			var player_won: bool = landlord_won == (_landlord == Seats.PLAYER)
-			var line: String = result.line(landlord_won)
+			var line: String = result.line(landlord_won, _landlord, _names)
 			var cloth: Color = ScreenKit.RED if player_won else ScreenKit.LOSS
 			var word: String = tr("callout.won" if player_won else "callout.lost")
 			_shout(word, Callout.Tier.TAKEOVER, cloth, line, Seats.NONE, result.hint())

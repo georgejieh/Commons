@@ -77,7 +77,7 @@ func test_the_result_stands_until_the_player_lets_it_go() -> void:
 	assert_bool(player.is_idle()).is_false()
 	assert_int(player.next_event().type).is_equal(RunEvent.Type.STAKES_PAID)
 	assert_str(moments.callout.shown_sub()).is_equal(
-		tr("banner.rent").format({"amount": Strings.score(228.0)})
+		tr("banner.rent").format({"amount": Strings.score(228.0), "name": "Zhao"})
 	)
 	assert_str(moments.result.hint()).contains(ResultBanner.confirm_key())
 

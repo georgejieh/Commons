@@ -206,8 +206,10 @@ settings.table_pace.standard,Standard
 settings.table_pace.fast,Fast
 banner.landlord_wins,The landlord wins the round
 banner.peasants_win,The peasants win the round
-banner.rent,The landlord wins and takes {amount} in rent from the peasants
-banner.seized,The peasants win and seize {amount} from the landlord
+banner.rent,The landlord takes {amount} in rent from you and {name}
+banner.rent.you,You take {amount} in rent from the peasants
+banner.seized,You and {name} seize {amount} from the landlord
+banner.seized.you,The peasants seize {amount} from you
 banner.go_on,Press {key} or click to continue
 banner.go_on.pad,Press {button} to continue
 sort.rank,Rank

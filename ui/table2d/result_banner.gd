@@ -69,14 +69,18 @@ static func confirm_key() -> String:
 	return ""
 
 
-## The round's result in one line: who won, and what the losers paid them, which the run
-## logged with the round's end and the queue still holds.
-func line(landlord_won: bool) -> String:
+## The round's result in one line, from the player's side: who paid whom, and how much,
+## which the run logged with the round's end and the queue still holds (ADR 0047). A
+## peasant's line names their teammate, by names. With nothing moved it says who won.
+func line(landlord_won: bool, landlord: int, names: Dictionary[int, String]) -> String:
 	var paid: RunEvent = _player.queued_before_deal(RunEvent.Type.STAKES_PAID)
 	if paid == null:
 		return tr("banner.landlord_wins" if landlord_won else "banner.peasants_win")
 	var key: String = "banner.rent" if landlord_won else "banner.seized"
-	return tr(key).format({"amount": Strings.score(paid.amount)})
+	if landlord == Seats.PLAYER:
+		key += ".you"
+	var teammate: String = names.get(Seats.teammate(Seats.PLAYER, landlord), "")
+	return tr(key).format({"amount": Strings.score(paid.amount), "name": teammate})
 
 
 ## Stands over the table once the banner has been shouted with the hint, until the player
