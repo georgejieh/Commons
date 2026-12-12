@@ -3,17 +3,19 @@ extends RefCounted
 ## Family traits that change with a run meter (ADR 0043). While a meter stands in a shift's
 ## band or above it, a seated family plays with the shift's level of that trait in place
 ## of its own; once the meter is back below, the family's own level, as drift left it,
-## returns. A family without shifts has only its honesty set, by its own hunger and
-## Denunciation (ADR 0048), so the rest of its config, a mirrored one included, is left as
-## it was.
+## returns. A family's own hunger and Denunciation then move its levels (VillagerStates,
+## ADR 0048 for honesty, ADR 0049 for the rest), a boss's seat's honesty alone. The tier
+## and a mirrored config's ambition and type bias are never touched (BotConfig.take_traits).
 
 ## The honesty trait, whose shifted seats apply() reports.
 const HONESTY: String = "honesty"
 
 
-## Sets every seated family's traits as the meters stand now, and its honesty as its own
-## hunger and Denunciation stand (VillagerStates, ADR 0048); where a family's honesty shift
-## also holds, the lower of the two. Returns the seats whose honesty a shift holds now.
+## Sets every seated family's traits as the meters and its own counts stand now: a shift
+## that holds sets a trait's base, and the family's hunger and watch move it from there
+## (ADR 0049), except on a boss's seat; its honesty is the one its counts give its own,
+## or where a family's honesty shift also holds, the lower of the two (ADR 0048). Returns
+## the seats whose honesty a shift holds now.
 static func apply(
 	state: RunState, configs: Array[BotConfig], book: VillageBook, meters: MeterTable
 ) -> Array[int]:
@@ -29,9 +31,6 @@ static func apply(
 		var honesty: Personality.Level = VillagerStates.honesty(
 			own.honesty, state, entry.family_id, meters
 		)
-		if family.shifts.is_empty():
-			configs[seat].take_honesty(honesty)
-			continue
 		var traits: Personality = own.duplicate()
 		for shift: TraitShift in family.shifts:
 			if holds(shift, state, meters):
@@ -40,6 +39,8 @@ static func apply(
 					honesty_shifted.append(seat)
 		if honesty_shifted.has(seat):
 			honesty = mini(honesty, traits.honesty) as Personality.Level
+		if entry.family_id != state.boss_family:
+			traits = VillagerStates.in_play(traits, state, entry.family_id, meters)
 		traits.honesty = honesty
 		configs[seat].take_traits(traits)
 	return honesty_shifted

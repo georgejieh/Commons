@@ -286,6 +286,8 @@ func _start_round() -> void:
 	_seat.assign(state.landlord_seat)
 	_deal_cards()
 	if _seat.needs_bidding():
+		# Families bid by their states as they stand now (ADR 0049).
+		TraitShifts.apply(state, _configs, RunDefaults.VILLAGE, _meters)
 		_move(RunFlow.State.BIDDING)
 		_bidding = Bidding.new(_first_bidder())
 		_show_kitty()

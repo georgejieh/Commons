@@ -70,7 +70,7 @@ static func bid_rate(styles: Array[PlayerStyle]) -> float:
 
 
 ## Makes config play like the player in styles: a bonus toward each hand type by its
-## share, and ambition that matches the bid rate.
+## share, and ambition that matches the bid rate, which trait levels leave alone after.
 static func mirror(config: BotConfig, styles: Array[PlayerStyle], pool: BossPool) -> void:
 	var shares: PackedFloat32Array = type_shares(styles)
 	var bias: PackedFloat32Array = PackedFloat32Array()
@@ -79,6 +79,7 @@ static func mirror(config: BotConfig, styles: Array[PlayerStyle], pool: BossPool
 		bias[type] = shares[type] * pool.style_bias
 	config.type_bias = bias
 	config.ambition = (bid_rate(styles) - 0.5) * pool.ambition_span
+	config.mirrored = true
 	# An Easy bot plays greedily and never reads a type bias, so the mirror plays at
 	# Medium or above.
 	if config.tier < BotConfig.Tier.MEDIUM:

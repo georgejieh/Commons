@@ -898,10 +898,10 @@ table.must_play,Night Shift: you can't pass yet. You hold a play that beats the 
 table.glass_walls,Glass Walls: both other players see your hand
 table.confiscated,Confiscated
 table.confiscated_tip,Confiscated. It does nothing this round.
-seat.mark.hungry,Hungry. Took home too little over a Quota. Claims above its need more often.
-seat.mark.starving,"Starving. Took home too little again while hungry. Claims above its need most of the time, and may starve if a Quota ends in high Famine."
-seat.mark.watched,Under review after a caught claim. Claims above its need less often.
-seat.mark.marked,Marked for reeducation. Sent away for a Set when this Quota ends.
+seat.mark.hungry,Hungry. Took home too little over a Quota. Claims above its need more often. Bids for the seat on weaker hands and plays its Bombs sooner.
+seat.mark.starving,"Starving. Took home too little again while hungry. Claims above its need most of the time, and may starve if a Quota ends in high Famine. Bids for the seat on weak hands and plays its Bombs early."
+seat.mark.watched,Under review after a caught claim. Claims above its need less often. Bids for the seat only on stronger hands and holds its Bombs longer.
+seat.mark.marked,Marked for reeducation. Sent away for a Set when this Quota ends. Bids for the seat only on strong hands and holds its Bombs back.
 seat.mark.word.watched,Under review
 seat.mark.word.marked,Reeducation
 seat.mark.word.hungry,Hungry
