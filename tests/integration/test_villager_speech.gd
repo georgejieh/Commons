@@ -245,6 +245,38 @@ func test_a_happening_is_said_once_in_the_rules_order() -> void:
 	assert_array(_said_over(audit)).is_equal(["caught", "you_caught", "you_caught", "", ""])
 
 
+## Two villagers with the same thing to say never say the same line in a round: the
+## player's caught claim at each one's pass, and the rent each paid at the round's end,
+## however many lines one of them has said before, which moves what it would pick.
+func test_two_villagers_never_say_the_same_conditioned_line_in_a_round() -> void:
+	var none: Array[int] = []
+	for earlier: int in 7:
+		var queue: EventPlayer = auto_free(EventPlayer.new())
+		var speech: TableSpeech = _bare_speech(null, queue)
+		var keys: Array[String] = []
+		speech.spoke.connect(
+			func(_seat: int, _event: String, line: SpeechLine) -> void:
+				if not line.condition.is_empty():
+					keys.append(line.text_key)
+		)
+		for _pass: int in earlier:
+			speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, Seats.LEFT, none)))
+		speech.on_event(RunEvent.new(RunEvent.Type.AUDITED, Seats.PLAYER, 1))
+		speech.on_event(RunEvent.new(RunEvent.Type.DEALT))
+		speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_STARTED, Seats.PLAYER)))
+		for seat: int in [Seats.LEFT, Seats.RIGHT]:
+			speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, seat, none)))
+		queue.push(RunEvent.new(RunEvent.Type.STAKES_PAID, Seats.PLAYER, 1, 12.0))
+		speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_ENDED, Seats.PLAYER)))
+		queue.flush()
+		var distinct: Dictionary[String, bool] = {}
+		for key: String in keys:
+			distinct[key] = true
+		var said: String = "%d lines before: %s" % [earlier, keys]
+		assert_int(keys.size()).override_failure_message(said).is_equal(4)
+		assert_int(distinct.size()).override_failure_message(said).is_equal(4)
+
+
 ## As the landlord the player takes rent from both villagers, or the two seize the
 ## player's share: each says so once, in place of its lost or won line. With nothing moved,
 ## or a villager the landlord, both say their ordinary lines.

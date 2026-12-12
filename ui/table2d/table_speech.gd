@@ -14,8 +14,8 @@ extends RefCounted
 ## the same slogan at once. A villager for whom a condition holds (SpeechConditions) says a
 ## line for it in place of an ordinary one: a happening once, at its next line that has
 ## one; a lasting condition at the rules' share of its lines, on its own fixed sequence;
-## the first in the rules' order with a line not yet said this round, and an ordinary line
-## when none is left.
+## the first in the rules' order with a line nobody at the table has said this round, so
+## two villagers never say the same one, and an ordinary line when none is left.
 
 ## A villager said a line, for tests: the table voices the line itself, and tests count
 ## what was said here.
@@ -61,7 +61,7 @@ var _voices: Dictionary[int, VoiceProfile] = {}
 var _voice_banks: Dictionary[int, String] = {}
 ## What holds for each villager, for the lines said under a condition.
 var _conditions: SpeechConditions = SpeechConditions.new()
-## The conditioned lines each seat has said this round, by "seat:key".
+## The conditioned lines said at the table this round, by string key.
 var _used: Dictionary[String, bool] = {}
 ## Lines waiting for the table to fall quiet, oldest first.
 var _waiting: Array[WaitingLine] = []
@@ -178,8 +178,8 @@ func say(seat: int, event: String, fields: Dictionary = {}) -> void:
 
 
 ## The line salt picks for event at seat: one for the first condition in the rules' order
-## that holds, has a line for event not said this round and is a happening or falls in the
-## share; otherwise an ordinary line, the family's own first. Null when there is none.
+## that holds, has a line for event nobody has said this round and is a happening or falls
+## in the share; otherwise an ordinary line, the family's own first. Null when there is none.
 func _pick(seat: int, event: String, salt: int) -> SpeechLine:
 	var in_share: bool = fposmod(salt * SPREAD + SHARE_PHASE, 1.0) < RULES.share
 	for condition: String in RULES.order:
@@ -190,7 +190,7 @@ func _pick(seat: int, event: String, salt: int) -> SpeechLine:
 		if unsaid.is_empty():
 			continue
 		var line: SpeechLine = unsaid[posmod(salt, unsaid.size())]
-		_used["%d:%s" % [seat, line.text_key]] = true
+		_used[line.text_key] = true
 		if once:
 			_conditions.spend(seat, condition)
 		return line
@@ -200,15 +200,13 @@ func _pick(seat: int, event: String, salt: int) -> SpeechLine:
 	return null if choices.is_empty() else choices[posmod(salt, choices.size())]
 
 
-## The lines for event under condition, the family's own first, that seat has not said
-## this round.
+## The lines seat has for event under condition, the family's own first, that nobody at
+## the table has said this round.
 func _unsaid(seat: int, event: String, condition: String) -> Array[SpeechLine]:
 	var lines: Array[SpeechLine] = BOOK.conditioned(event, condition)
 	if _books.has(seat):
 		lines = _books[seat].conditioned(event, condition) + lines
-	return lines.filter(
-		func(line: SpeechLine) -> bool: return not _used.has("%d:%s" % [seat, line.text_key])
-	)
+	return lines.filter(func(line: SpeechLine) -> bool: return not _used.has(line.text_key))
 
 
 ## Shows and voices line at seat now.
