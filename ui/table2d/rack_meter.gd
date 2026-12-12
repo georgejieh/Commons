@@ -57,7 +57,7 @@ func show_as(shown: bool) -> void:
 		_fit_none()
 
 
-## Says change on the ticket, rising out of the bar where its fill ends.
+## Says change on the ticket, fed out from under the bar where its fill ends.
 func say(change: int) -> void:
 	var drawn: Rect2 = bar.get_global_rect()
 	var fill: Rect2 = bar.get_global_transform() * bar.fill_rect()

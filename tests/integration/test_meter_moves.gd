@@ -198,7 +198,10 @@ func test_a_change_at_the_table_says_its_amount() -> void:
 	var drawn: Rect2 = ticket.get_global_rect()
 	assert_float(drawn.position.x).is_greater_equal(holder.position.x)
 	assert_float(drawn.end.x).is_less_equal(holder.end.x)
-	assert_float(drawn.end.y).is_equal_approx(hud.denunciation.global_position.y, 1.0)
+	# Under the bar, so the meter's name over the bar and the fill are never covered.
+	var bar: Rect2 = hud.denunciation.get_global_rect()
+	assert_float(drawn.position.y).is_greater_equal(bar.end.y - 1.0)
+	assert_float(drawn.position.y).is_less_equal(bar.end.y + UiMotion.PRESETS.score_label_rise)
 
 
 ## The ticket stands as long as the presets say when it is said, read as the game runs, so
