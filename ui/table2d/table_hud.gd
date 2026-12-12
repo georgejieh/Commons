@@ -349,7 +349,7 @@ func _swell(bar: String, change: float) -> void:
 ## A meter's ticket says change, to the whole point, as it starts to move.
 func _say(bar: String, change: float) -> void:
 	if _meters.has(bar) and roundi(change) != 0:
-		_meters[bar].say(roundi(change))
+		_meters[bar].say(roundi(change), _goals[bar])
 
 
 ## The brass holder a bar's strip stands in.
