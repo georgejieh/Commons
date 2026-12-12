@@ -277,6 +277,37 @@ func test_two_villagers_never_say_the_same_conditioned_line_in_a_round() -> void
 		assert_int(distinct.size()).override_failure_message(said).is_equal(4)
 
 
+## An ordinary line is not said twice at the table in a round while its event has one
+## nobody has said: two villagers passing in turn go through every pass line before either
+## says one again, and after that neither says the line the other said last.
+func test_two_villagers_never_share_an_ordinary_line_while_one_is_left() -> void:
+	var speech: TableSpeech = _bare_speech()
+	var keys: Array[String] = []
+	speech.spoke.connect(
+		func(_seat: int, _event: String, line: SpeechLine) -> void: keys.append(line.text_key)
+	)
+	var none: Array[int] = []
+	var pool: int = TableSpeech.BOOK.lines_for("pass").size()
+	speech.on_event(RunEvent.new(RunEvent.Type.DEALT))
+	speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_STARTED, Seats.PLAYER)))
+	for turn: int in pool + 6:
+		var seat: int = Seats.LEFT if turn % 2 == 0 else Seats.RIGHT
+		speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, seat, none)))
+	assert_int(keys.size()).is_equal(pool + 6)
+	var distinct: Dictionary[String, bool] = {}
+	for key: String in keys.slice(0, pool):
+		distinct[key] = true
+	assert_int(distinct.size()).override_failure_message(str(keys)).is_equal(pool)
+	for index: int in range(1, keys.size()):
+		assert_str(keys[index]).override_failure_message(str(keys)).is_not_equal(keys[index - 1])
+	# A new deal, and the lines may be said again.
+	speech.on_event(RunEvent.new(RunEvent.Type.DEALT))
+	keys.clear()
+	for seat: int in [Seats.LEFT, Seats.RIGHT]:
+		speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, seat, none)))
+	assert_str(keys[0]).is_not_equal(keys[1])
+
+
 ## As the landlord the player takes rent from both villagers, or the two seize the
 ## player's share: each says so once, in place of its lost or won line. With nothing moved,
 ## or a villager the landlord, both say their ordinary lines.
