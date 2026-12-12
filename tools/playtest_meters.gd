@@ -4,11 +4,16 @@ extends WalkBase
 ## at three points of its fill with its ticket, Famine falling by 20 with its ticket, and
 ## both at their fullest. Each change goes through TableHud.nudge_meter, the call a
 ## METER_CHANGED event makes, so it moves the view alone and never the run; the bars are
-## set back as the run has them after, through the table's own sync.
+## set back as the run has them after, through the table's own sync. The two changes are
+## played SLOW times as long as the game plays them, the fill and the ticket alike, since
+## a runner with no graphics card draws too few frames a second to catch 0.6 s of motion:
+## render 27's frames all stood at the end with the ticket gone.
 ## Development only; tools/ never ships.
 
 const FAMINE: String = RunCorrections.FAMINE
 const DENUNCIATION: String = RunCorrections.DENUNCIATION
+## How many times as long the photographed changes take.
+const SLOW: float = 16.0
 
 
 ## Every frame of the meters, then the bars put back as the run has them.
@@ -18,6 +23,11 @@ func frames(table: Node) -> void:
 		_expect(bool(hud.call("shows_meter", meter)), "METER %s NOT SHOWN" % meter)
 	await _settle_at(hud, 30.0, 60.0)
 	await _shot("table_meters_filled")
+	var desk: DeskTop = TableDesk.DESK
+	var presets: MotionPresets = UiMotion.PRESETS
+	var paces: Array[float] = [desk.fill_time, presets.score_label_time]
+	desk.fill_time *= SLOW
+	presets.score_label_time *= SLOW
 	var rising: Range = member(hud, "denunciation")
 	_nudge_to(hud, DENUNCIATION, 72.0)
 	await _shot_when("table_meter_rising_0", func() -> bool: return rising.value > 60.5)
@@ -27,6 +37,8 @@ func frames(table: Node) -> void:
 	var falling: Range = member(hud, "famine")
 	_nudge_to(hud, FAMINE, 10.0)
 	await _shot_when("table_meter_falling", func() -> bool: return falling.value <= 20.0)
+	desk.fill_time = paces[0]
+	presets.score_label_time = paces[1]
 	await _settle_at(hud, 100.0, 100.0)
 	await _shot("table_meters_full")
 	var controller: Object = _controller()
@@ -46,7 +58,7 @@ func _settle_at(hud: Object, famine: float, denunciation: float) -> void:
 			if ticket.visible or not is_equal_approx(_shown(hud, meter), goal):
 				return false
 		return true
-	if not await _until(quiet):
+	if not await _until(quiet, WAIT_SECONDS * 2.0):
 		_fail("METERS NEVER SETTLED AT %d AND %d" % [famine, denunciation])
 	await _frames(4)
 
