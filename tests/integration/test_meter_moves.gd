@@ -201,6 +201,22 @@ func test_a_change_at_the_table_says_its_amount() -> void:
 	assert_float(drawn.end.y).is_equal_approx(hud.denunciation.global_position.y, 1.0)
 
 
+## The ticket stands as long as the presets say when it is said, read as the game runs, so
+## the walk that slows it for its frames is heard.
+func test_the_ticket_stands_as_long_as_the_presets_say_then() -> void:
+	var hud: TableHud = (await _table()).hud
+	var presets: MotionPresets = UiMotion.PRESETS
+	var was: float = presets.score_label_time
+	presets.score_label_time = was * 4.0
+	hud.nudge_meter(RunCorrections.DENUNCIATION, 3.0)
+	presets.score_label_time = was
+	var ticket: MeterTicket = hud.ticket(RunCorrections.DENUNCIATION)
+	# Timed: the ticket must still stand past the time the presets gave before the change.
+	await get_tree().create_timer(was * 2.0).timeout
+	assert_bool(ticket.visible).is_true()
+	await TestWait.until(self, func() -> bool: return not ticket.visible, "the ticket to go")
+
+
 func test_a_meter_the_file_hides_says_nothing() -> void:
 	await _table()
 	_put_meters(10, 0)
