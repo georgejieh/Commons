@@ -15,7 +15,9 @@ extends RefCounted
 ## line for it in place of an ordinary one: a happening once, at its next line that has
 ## one; a lasting condition at the rules' share of its lines, on its own fixed sequence;
 ## the first in the rules' order with a line nobody at the table has said this round, so
-## two villagers never say the same one, and an ordinary line when none is left.
+## two villagers never say the same one, and an ordinary line when none is left. An
+## ordinary line is one nobody has said this round either, while the event has one left;
+## after that, at the least not the line the other villager said last.
 
 ## A villager said a line, for tests: the table voices the line itself, and tests count
 ## what was said here.
@@ -61,8 +63,10 @@ var _voices: Dictionary[int, VoiceProfile] = {}
 var _voice_banks: Dictionary[int, String] = {}
 ## What holds for each villager, for the lines said under a condition.
 var _conditions: SpeechConditions = SpeechConditions.new()
-## The conditioned lines said at the table this round, by string key.
+## The lines said at the table this round, by string key.
 var _used: Dictionary[String, bool] = {}
+## The line each seat said last, by string key, so the next seat's is another.
+var _last: Dictionary[int, String] = {}
 ## Lines waiting for the table to fall quiet, oldest first.
 var _waiting: Array[WaitingLine] = []
 ## The draws for the work team's lines, or null in a run with no entry in the file.
@@ -75,6 +79,7 @@ func setup(seats: Dictionary[int, SeatPanel], app: App = null, queue: EventPlaye
 	_seats = seats
 	_waiting.clear()
 	_used.clear()
+	_last.clear()
 	var has_run: bool = app != null and app.controller.has_run()
 	_conditions.setup(app.controller.seats if has_run else null, queue)
 	for seat: int in seats:
@@ -179,7 +184,7 @@ func say(seat: int, event: String, fields: Dictionary = {}) -> void:
 
 ## The line salt picks for event at seat: one for the first condition in the rules' order
 ## that holds, has a line for event nobody has said this round and is a happening or falls
-## in the share; otherwise an ordinary line, the family's own first. Null when there is none.
+## in the share; otherwise an ordinary line. Null when there is none.
 func _pick(seat: int, event: String, salt: int) -> SpeechLine:
 	var in_share: bool = fposmod(salt * SPREAD + SHARE_PHASE, 1.0) < RULES.share
 	for condition: String in RULES.order:
@@ -194,10 +199,36 @@ func _pick(seat: int, event: String, salt: int) -> SpeechLine:
 		if once:
 			_conditions.spend(seat, condition)
 		return line
+	return _ordinary(seat, event, salt)
+
+
+## The ordinary line salt picks for event at seat, the family's own first: one nobody at
+## the table has said this round while there is one, then any but the line another seat
+## said last, then any. Null when the event has none.
+func _ordinary(seat: int, event: String, salt: int) -> SpeechLine:
 	var choices: Array[SpeechLine] = BOOK.lines_for(event)
 	if _books.has(seat):
 		choices = _books[seat].lines_for(event) + choices
-	return null if choices.is_empty() else choices[posmod(salt, choices.size())]
+	if choices.is_empty():
+		return null
+	var fresh: Array[SpeechLine] = choices.filter(
+		func(line: SpeechLine) -> bool: return not _used.has(line.text_key)
+	)
+	if fresh.is_empty():
+		fresh = choices.filter(func(line: SpeechLine) -> bool: return not _beside(seat, line))
+	if fresh.is_empty():
+		fresh = choices
+	var picked: SpeechLine = fresh[posmod(salt, fresh.size())]
+	_used[picked.text_key] = true
+	return picked
+
+
+## True when line is the one a seat other than seat said last.
+func _beside(seat: int, line: SpeechLine) -> bool:
+	for other: int in _last:
+		if other != seat and _last[other] == line.text_key:
+			return true
+	return false
 
 
 ## The lines seat has for event under condition, the family's own first, that nobody at
@@ -217,6 +248,7 @@ func _speak(seat: int, event: String, line: SpeechLine, fields: Dictionary) -> v
 		var voice: VoiceProfile = _voices[seat]
 		reveal = Audio.voice.speak(seat, text, line.mood, voice, _voice_banks[seat]).reveal
 	_seats[seat].say(text, reveal)
+	_last[seat] = line.text_key
 	spoke.emit(seat, event, line)
 	if hurrying:
 		_seats[seat].skip_speech()
