@@ -1,3 +1,5 @@
+# gdlint: disable=max-public-methods
+# A read-only view: one getter for each thing a page reads of the seats.
 class_name RunSeatsView
 extends RefCounted
 ## Who sits at the table and who they are: the families in the villagers' seats, their
@@ -109,6 +111,30 @@ func seat_watch(seat: int) -> VillagerStates.Watch:
 	if family_id.is_empty():
 		return VillagerStates.Watch.NONE
 	return VillagerStates.watch(_loop.state, family_id, RunDefaults.METERS)
+
+
+## True when the family in a villager's seat came back from reeducation as this Set began
+## (ADR 0048): the Set's log names it back. Never in a run without a roster.
+func seat_back(seat: int) -> bool:
+	var family_id: String = _seated_id(seat)
+	if family_id.is_empty():
+		return false
+	for event: RunEvent in _loop.events():
+		var changed: bool = event.type == RunEvent.Type.ROSTER_CHANGED
+		if changed and event.value == RosterEntry.Status.ACTIVE and event.text == family_id:
+			return true
+	return false
+
+
+## How the family in a villager's seat remembers the player, as its epilogue line would
+## (Endings.disposition): "warm", "wary" or "bitter", or "" in a run without a roster.
+func seat_disposition(seat: int) -> String:
+	var family_id: String = _seated_id(seat)
+	if family_id.is_empty():
+		return ""
+	return Endings.disposition(
+		_loop.state.memory, family_id, RunDefaults.MEMORY, Endings.DEFAULT_PARAMS
+	)
 
 
 ## The hunger band a household's hunger of value is in, as an event reports it.

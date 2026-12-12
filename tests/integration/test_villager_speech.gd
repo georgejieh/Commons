@@ -1,10 +1,11 @@
 extends GdUnitTestSuite
-## Villagers at the table: speech lines come from data with valid moods and
-## string keys, a Set played through the table speaks one cards-left line per
+## Villagers at the table: speech lines come from data with valid moods, string keys and
+## known conditions, a Set played through the table speaks one cards-left line per
 ## announcement, and the dossier shows what was seen.
 
 const SEED: int = 4301
 const BOOK: SpeechBook = preload("res://data/ui/speech_book.tres")
+const RULES: SpeechRules = preload("res://data/ui/speech_rules.tres")
 ## The fewest ordinary lines an event's shared pool holds, and the most heard one's.
 const POOL_LEAST: int = 8
 const PASS_LEAST: int = 12
@@ -31,11 +32,27 @@ func test_every_event_has_lines_with_keys_and_known_moods() -> void:
 		assert_int(BOOK.lines_for(event).size()).override_failure_message(event).is_greater_equal(
 			least
 		)
-	for line: SpeechLine in BOOK.lines:
+	var lines: Array[SpeechLine] = BOOK.lines.duplicate()
+	var families: Array[FamilyDef] = []
+	families.append_array(RunDefaults.VILLAGE.families)
+	families.append_array(RunDefaults.VILLAGE.youth_templates)
+	for family: FamilyDef in families:
+		if family.speech != null:
+			lines.append_array(family.speech.lines)
+	for line: SpeechLine in lines:
 		assert_array(SpeechBook.EVENTS).contains([line.event])
 		assert_str(tr(line.text_key)).is_not_equal(line.text_key)
 		if not line.mood.is_empty():
 			assert_bool(VoiceScript.DEFAULT.moods.has(line.mood)).is_true()
+		# Every condition a line names is one the picker knows; a slogan names none.
+		assert_bool(RULES.knows(line.condition)).override_failure_message(line.text_key).is_true()
+		if line.mood == SpeechBook.SLOGAN:
+			assert_str(line.condition).is_empty()
+	# The memory conditions name the epilogue's dispositions, as the seats view gives them.
+	for disposition: String in SpeechConditions.DISPOSITION.values():
+		assert_array(Endings.DISPOSITIONS).contains([disposition])
+	for condition: String in RULES.once:
+		assert_array(RULES.order).contains([condition])
 
 
 func test_the_same_salt_picks_the_same_line() -> void:

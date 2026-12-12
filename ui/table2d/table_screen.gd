@@ -126,7 +126,7 @@ func _wire_play(app: App) -> void:
 	turn.setup(seats, player, _controller)
 	# The moments layer lies over everything, seats included, so a takeover dims it all.
 	move_child(moments, -1)
-	speech.setup(seats, app)
+	speech.setup(seats, app, player)
 	board.setup(_controller.figures.cadre_slots(), board.size)
 	# Wang's slip stands where the board is through the arrival, which holds no Cadre.
 	board.visible = not app.arrival.is_running()
@@ -276,7 +276,7 @@ func _on_event(event: RunEvent) -> void:
 	# Rejoining replays the Set silently: nothing is said or played twice.
 	if not _replaying:
 		TableSounds.play(event, _landlord, _controller)
-		speech.on_event(event)
+	speech.on_event(event, _replaying)
 	# Campaigns first, so a forced pass is tagged as one when its pass arrives.
 	campaigns.on_event(event, _replaying or player.flushing)
 	moments.on_event(event, _replaying or player.flushing)

@@ -80,7 +80,9 @@ SURNAMES = {
     "tang": "Tang",
     "deng": "Deng",
 }
-# Family lines: (event, mood, text). Keys become speech.<id>.<event>.<n>.
+# Family lines: (event, mood, text), or (event, mood, text, condition) for a line said only
+# while a SpeechRules condition holds. Keys become speech.<id>.<event>.<n>, or
+# speech.<id>.<event>.<condition>.<n> for a conditioned line.
 SPEECH = {
     "wang": [
         ("pass", "calm", "Go ahead, it's yours."),
@@ -291,22 +293,35 @@ def _voice(voice: tuple) -> list[str]:
     ]
 
 
+def speech_keys(fid: str) -> list[tuple[str, str, str, str]]:
+    """The family's lines as (key, event, mood, condition), in the table's order."""
+    counts: dict[tuple[str, str], int] = {}
+    keys = []
+    for row in SPEECH.get(fid, []):
+        event, mood, _text = row[:3]
+        condition = row[3] if len(row) > 3 else ""
+        counts[(event, condition)] = counts.get((event, condition), 0) + 1
+        stem = f"{event}.{condition}" if condition else event
+        keys.append((f"speech.{fid}.{stem}.{counts[(event, condition)]}", event, mood, condition))
+    return keys
+
+
 def _speech_lines(fid: str, out: list[str]) -> list[str]:
     """Appends a sub-resource for each of the family's speech lines; returns their ids."""
-    counts: dict[str, int] = {}
     line_ids = []
-    for event, mood, _text in SPEECH.get(fid, []):
-        counts[event] = counts.get(event, 0) + 1
+    for key, event, mood, condition in speech_keys(fid):
         line_id = f"line_{len(line_ids)}"
         line_ids.append(line_id)
         out += [
             f'[sub_resource type="Resource" id="{line_id}"]',
             'script = ExtResource("4")',
             f'event = "{event}"',
-            f'text_key = "speech.{fid}.{event}.{counts[event]}"',
+            f'text_key = "{key}"',
             f'mood = "{mood}"',
-            "",
         ]
+        if condition:
+            out.append(f'condition = "{condition}"')
+        out.append("")
     return line_ids
 
 
@@ -359,10 +374,8 @@ def string_rows() -> list[tuple[str, str]]:
     rows = [(f"villager.{fid}", name) for fid, name in SURNAMES.items()]
     rows += [(f"villager.youth.{key}", name) for key, name in YOUTH_SURNAMES]
     for fid, lines in SPEECH.items():
-        counts: dict[str, int] = {}
-        for event, _mood, text in lines:
-            counts[event] = counts.get(event, 0) + 1
-            rows.append((f"speech.{fid}.{event}.{counts[event]}", text))
+        for (key, _event, _mood, _condition), row in zip(speech_keys(fid), lines, strict=True):
+            rows.append((key, row[2]))
     return rows
 
 
