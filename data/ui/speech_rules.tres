@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SpeechRules" format=3]
+
+[ext_resource type="Script" path="res://data/ui/speech_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+order = Array[String](["rent_paid", "seized", "caught", "you_caught", "seat_taken", "bombed", "seat_kept", "back", "starving", "hungry", "marked", "watched", "grudge", "warm"])
+once = Array[String](["rent_paid", "seized", "caught", "you_caught", "seat_taken", "bombed"])
+share = 0.5
+kept_rounds = 3

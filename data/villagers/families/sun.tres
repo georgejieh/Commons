@@ -34,9 +34,16 @@ event = "won"
 text_key = "speech.sun.won.1"
 mood = "eager"
 
+[sub_resource type="Resource" id="line_3"]
+script = ExtResource("4")
+event = "pass"
+text_key = "speech.sun.pass.warm.1"
+mood = "eager"
+condition = "warm"
+
 [sub_resource type="Resource" id="speech"]
 script = ExtResource("3")
-lines = Array[ExtResource("4")]([SubResource("line_0"), SubResource("line_1"), SubResource("line_2")])
+lines = Array[ExtResource("4")]([SubResource("line_0"), SubResource("line_1"), SubResource("line_2"), SubResource("line_3")])
 
 [resource]
 script = ExtResource("1")

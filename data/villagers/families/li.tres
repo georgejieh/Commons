@@ -41,9 +41,23 @@ event = "lost"
 text_key = "speech.li.lost.1"
 mood = "sour"
 
+[sub_resource type="Resource" id="line_3"]
+script = ExtResource("4")
+event = "pass"
+text_key = "speech.li.pass.caught.1"
+mood = "sly"
+condition = "caught"
+
+[sub_resource type="Resource" id="line_4"]
+script = ExtResource("4")
+event = "no_call"
+text_key = "speech.li.no_call.seat_taken.1"
+mood = "sly"
+condition = "seat_taken"
+
 [sub_resource type="Resource" id="speech"]
 script = ExtResource("3")
-lines = Array[ExtResource("4")]([SubResource("line_0"), SubResource("line_1"), SubResource("line_2")])
+lines = Array[ExtResource("4")]([SubResource("line_0"), SubResource("line_1"), SubResource("line_2"), SubResource("line_3"), SubResource("line_4")])
 
 [resource]
 script = ExtResource("1")

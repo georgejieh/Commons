@@ -80,87 +80,109 @@ SURNAMES = {
     "tang": "Tang",
     "deng": "Deng",
 }
-# Family lines: (event, mood, text). Keys become speech.<id>.<event>.<n>.
+# Family lines: (event, mood, text), or (event, mood, text, condition) for a line said only
+# while a SpeechRules condition holds. Keys become speech.<id>.<event>.<n>, or
+# speech.<id>.<event>.<condition>.<n> for a conditioned line.
 SPEECH = {
     "wang": [
         ("pass", "calm", "Go ahead, it's yours."),
         ("bomb", "tired", "I was saving that. Oh, well."),
         ("won", "calm", "Not bad for old hands."),
+        ("won", "calm", "Like the old days, this.", "warm"),
     ],
     "li": [
         ("pass", "calm", "Pass. You go on."),
         ("no_call", "calm", "No. I'll sit this one out."),
         ("lost", "sour", "I still had two twos."),
+        ("pass", "sly", "Pass. The scale was off, I'm sure.", "caught"),
+        ("no_call", "sly", "I only called to warm it up.", "seat_taken"),
     ],
     "zhao": [
         ("call", "eager", "I'll call. Watch closely."),
         ("bomb", "eager", "There. That's how it's done."),
         ("cards_left", "eager", "{count}. Keep up."),
+        ("bomb", "eager", "That's one back for my family.", "grudge"),
+        ("grab", "eager", "My turn for that seat.", "seat_kept"),
     ],
     "sun": [
         ("pass", "eager", "Pass, pass."),
         ("cards_left", "eager", "{count}! Nearly out."),
         ("won", "eager", "Out first. Shuffle up."),
+        ("pass", "eager", "Pass, pass. You're doing fine.", "warm"),
     ],
     "chen": [
         ("call", "sly", "I'll call. These look lucky."),
         ("bomb", "sly", "Ha! Didn't see that coming."),
         ("lost", "sly", "Next hand's mine."),
+        ("call", "sly", "I'll call. Audits are luck anyway.", "caught"),
+        ("bomb", "sly", "Ha! Now we're even.", "bombed"),
     ],
     "liu": [
         ("pass", "tired", "Go on, you've got this one."),
         ("pass", "tired", "Mm. Pass."),
         ("won", "calm", "We did all right, didn't we?"),
+        ("pass", "tired", "Mm. Pass. What's that smell?", "hungry"),
     ],
     "qin": [
         ("no_call", "calm", "No. Pass it on."),
         ("pass", "calm", "I'll wait."),
         ("lost", "tired", "Better luck tomorrow."),
+        ("pass", "tired", "I'll wait. Supper can too.", "hungry"),
+        ("pass", "tired", "Still waiting.", "starving"),
     ],
     "gao": [
         ("call", "sour", "Sure. Why not."),
         ("pass", "sour", "Is this how it always goes?"),
         ("lost", "sour", "Same as last time, then."),
+        ("pass", "sour", "Is it always the same landlord?", "seat_kept"),
     ],
     "xu": [
         ("pass", "eager", "You take it, you're doing better."),
         ("won", "eager", "Oh, that's us! Well played."),
         ("cards_left", "eager", "Only {count}! Help me out."),
+        ("won", "eager", "Oh, what a hand that was!", "warm"),
     ],
     "zhou": [
         ("pass", "sly", "Go on, I'm listening."),
         ("cards_left", "sly", "{count} left? Mm."),
         ("won", "calm", "Good game. Same again?"),
+        ("pass", "sly", "Pass. My family talks about you.", "grudge"),
     ],
     "ma": [
         ("pass", "calm", "Not yet."),
         ("won", "calm", "That'll do."),
         ("bomb", "calm", "Had that one ready a while."),
+        ("pass", "calm", "Not yet. I'll have it back.", "seat_taken"),
     ],
     "feng": [
         ("pass", "calm", "Go on, finish it."),
         ("call", "calm", "Give it here. I'll manage."),
         ("won", "calm", "Good. Tea after this one."),
+        ("won", "calm", "Good. Tea, if they'll allow it.", "back"),
     ],
     "tang": [
         ("call", "calm", "I'll take it, if no one minds."),
         ("pass", "calm", "Take your time."),
         ("lost", "calm", "It happens."),
+        ("call", "calm", "I'll take it. You won't mind.", "grudge"),
     ],
     "deng": [
         ("call", "eager", "Mine. Let's see you take it back."),
         ("bomb", "sly", "Your trick, my bomb."),
         ("won", "eager", "Again. Same seats."),
+        ("grab", "eager", "Mine. Thanks for holding it.", "seat_kept"),
     ],
     "youth_a": [
         ("pass", "eager", "Should I play that? No. Pass."),
         ("won", "eager", "Is that a win? It is!"),
         ("cards_left", "eager", "{count} left, I think."),
+        ("pass", "eager", "Wait, you were lying? Pass.", "you_caught"),
     ],
     "youth_b": [
         ("pass", "sour", "Pass. Obviously."),
         ("lost", "sour", "Great. Wonderful."),
         ("call", "sour", "Sure, I'll call."),
+        ("lost", "sour", "Great. On an empty stomach, too.", "hungry"),
     ],
 }
 DEFAULT_FACE = [0.2, 0.12, 0.6, 0.55]
@@ -291,22 +313,35 @@ def _voice(voice: tuple) -> list[str]:
     ]
 
 
+def speech_keys(fid: str) -> list[tuple[str, str, str, str]]:
+    """The family's lines as (key, event, mood, condition), in the table's order."""
+    counts: dict[tuple[str, str], int] = {}
+    keys = []
+    for row in SPEECH.get(fid, []):
+        event, mood, _text = row[:3]
+        condition = row[3] if len(row) > 3 else ""
+        counts[(event, condition)] = counts.get((event, condition), 0) + 1
+        stem = f"{event}.{condition}" if condition else event
+        keys.append((f"speech.{fid}.{stem}.{counts[(event, condition)]}", event, mood, condition))
+    return keys
+
+
 def _speech_lines(fid: str, out: list[str]) -> list[str]:
     """Appends a sub-resource for each of the family's speech lines; returns their ids."""
-    counts: dict[str, int] = {}
     line_ids = []
-    for event, mood, _text in SPEECH.get(fid, []):
-        counts[event] = counts.get(event, 0) + 1
+    for key, event, mood, condition in speech_keys(fid):
         line_id = f"line_{len(line_ids)}"
         line_ids.append(line_id)
         out += [
             f'[sub_resource type="Resource" id="{line_id}"]',
             'script = ExtResource("4")',
             f'event = "{event}"',
-            f'text_key = "speech.{fid}.{event}.{counts[event]}"',
+            f'text_key = "{key}"',
             f'mood = "{mood}"',
-            "",
         ]
+        if condition:
+            out.append(f'condition = "{condition}"')
+        out.append("")
     return line_ids
 
 
@@ -359,10 +394,8 @@ def string_rows() -> list[tuple[str, str]]:
     rows = [(f"villager.{fid}", name) for fid, name in SURNAMES.items()]
     rows += [(f"villager.youth.{key}", name) for key, name in YOUTH_SURNAMES]
     for fid, lines in SPEECH.items():
-        counts: dict[str, int] = {}
-        for event, _mood, text in lines:
-            counts[event] = counts.get(event, 0) + 1
-            rows.append((f"speech.{fid}.{event}.{counts[event]}", text))
+        for (key, _event, _mood, _condition), row in zip(speech_keys(fid), lines, strict=True):
+            rows.append((key, row[2]))
     return rows
 
 

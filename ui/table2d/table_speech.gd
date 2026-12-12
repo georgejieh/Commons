@@ -11,7 +11,11 @@ extends RefCounted
 ## stream; a run with no entry draws nothing. On a corrupted profile under Denunciation,
 ## ordinary lines turn by degrees into the speech book's slogans, the share from the
 ## dread's slogan weight on a fixed sequence; at the last stages the other villager says
-## the same slogan at once.
+## the same slogan at once. A villager for whom a condition holds (SpeechConditions) says a
+## line for it in place of an ordinary one: a happening once, at its next line that has
+## one; a lasting condition at the rules' share of its lines, on its own fixed sequence;
+## the first in the rules' order with a line not yet said this round, and an ordinary line
+## when none is left.
 
 ## A villager said a line, for tests: the table voices the line itself, and tests count
 ## what was said here.
@@ -21,15 +25,24 @@ signal spoke(seat: int, event: String, line: SpeechLine)
 const BOOK: SpeechBook = preload("res://data/ui/speech_book.tres")
 ## The work team's talk: the lines, the event, the chance and the stream name for its visits.
 const VISIT: WorkTeamTalk = preload("res://data/ui/work_team_talk.tres")
+## The conditions lines are said under, their order and their share.
+const RULES: SpeechRules = preload("res://data/ui/speech_rules.tres")
 ## Spreads the seats' salts so two villagers rarely say the same line together.
 const SEAT_SALT: int = 7
 ## The most lines that wait at once.
 const QUEUE_MAX: int = 3
+## The events that start a round's dealing, when a seat's conditioned lines may be said again.
+const DEALS: Array[RunEvent.Type] = [
+	RunEvent.Type.SET_STARTED, RunEvent.Type.DEALT, RunEvent.Type.REDEALT
+]
 ## The events that are only chatter, the first dropped when more lines wait than fit.
 const CHATTER: Array[String] = ["pass", "call", "no_call"]
 ## Steps each seat's count of lines along an even spread from 0 to 1, so the share of
 ## slogans comes out the same over any run of lines; the golden ratio's fraction.
 const SPREAD: float = 0.618034
+## Where a lasting condition's share starts along the same spread, half a turn from the
+## slogans', so the two rarely fall on the same line.
+const SHARE_PHASE: float = 0.5
 
 ## True while the table skips ahead: every line shows at once, with no voice.
 var hurrying: bool = false
@@ -46,17 +59,24 @@ var _books: Dictionary[int, SpeechBook] = {}
 ## Each seat's voice and letter bank. A seat with none speaks silently.
 var _voices: Dictionary[int, VoiceProfile] = {}
 var _voice_banks: Dictionary[int, String] = {}
+## What holds for each villager, for the lines said under a condition.
+var _conditions: SpeechConditions = SpeechConditions.new()
+## The conditioned lines each seat has said this round, by "seat:key".
+var _used: Dictionary[String, bool] = {}
 ## Lines waiting for the table to fall quiet, oldest first.
 var _waiting: Array[WaitingLine] = []
 ## The draws for the work team's lines, or null in a run with no entry in the file.
 var _visit: RandomStream = null
 
 
-## Gives the table's speech the seats it speaks at and, when the app is given, the villagers' own
-## books and voices.
-func setup(seats: Dictionary[int, SeatPanel], app: App = null) -> void:
+## Gives the table's speech the seats it speaks at and, when the app is given, the villagers'
+## own books, voices and state; queue, when given, holds a round's stakes after its end.
+func setup(seats: Dictionary[int, SeatPanel], app: App = null, queue: EventPlayer = null) -> void:
 	_seats = seats
 	_waiting.clear()
+	_used.clear()
+	var has_run: bool = app != null and app.controller.has_run()
+	_conditions.setup(app.controller.seats if has_run else null, queue)
 	for seat: int in seats:
 		if not seats[seat].speech_finished.is_connected(_on_finished):
 			seats[seat].speech_finished.connect(_on_finished)
@@ -79,8 +99,14 @@ func setup(seats: Dictionary[int, SeatPanel], app: App = null) -> void:
 
 
 ## Speaks for event, if anyone would. A villager's last line goes when they act again,
-## so nothing said about an earlier play stays up beside a later one.
-func on_event(event: RunEvent) -> void:
+## so nothing said about an earlier play stays up beside a later one. While the table
+## replays the Set silently, replaying, it only notes what holds.
+func on_event(event: RunEvent, replaying: bool = false) -> void:
+	_conditions.note(event, not replaying)
+	if replaying:
+		return
+	if DEALS.has(event.type):
+		_used.clear()
 	if event.type == RunEvent.Type.BID:
 		_hush(event.seat)
 		say(event.seat, _bid_word(event))
@@ -135,12 +161,9 @@ func say(seat: int, event: String, fields: Dictionary = {}) -> void:
 	var said: int = _said.get(seat, 0)
 	_said[seat] = said + 1
 	var salt: int = said + seat * SEAT_SALT
-	var choices: Array[SpeechLine] = BOOK.lines_for(event)
-	if _books.has(seat):
-		choices = _books[seat].lines_for(event) + choices
-	if choices.is_empty():
+	var line: SpeechLine = _pick(seat, event, salt)
+	if line == null:
 		return
-	var line: SpeechLine = choices[posmod(salt, choices.size())]
 	var slogan: SpeechLine = _slogan(event, salt)
 	if slogan != null:
 		line = slogan
@@ -152,6 +175,40 @@ func say(seat: int, event: String, fields: Dictionary = {}) -> void:
 		for other: int in _seats:
 			if other != seat:
 				_speak(other, event, line, fields)
+
+
+## The line salt picks for event at seat: one for the first condition in the rules' order
+## that holds, has a line for event not said this round and is a happening or falls in the
+## share; otherwise an ordinary line, the family's own first. Null when there is none.
+func _pick(seat: int, event: String, salt: int) -> SpeechLine:
+	var in_share: bool = fposmod(salt * SPREAD + SHARE_PHASE, 1.0) < RULES.share
+	for condition: String in RULES.order:
+		var once: bool = RULES.is_once(condition)
+		if not (once or in_share) or not _conditions.holds(seat, condition):
+			continue
+		var unsaid: Array[SpeechLine] = _unsaid(seat, event, condition)
+		if unsaid.is_empty():
+			continue
+		var line: SpeechLine = unsaid[posmod(salt, unsaid.size())]
+		_used["%d:%s" % [seat, line.text_key]] = true
+		if once:
+			_conditions.spend(seat, condition)
+		return line
+	var choices: Array[SpeechLine] = BOOK.lines_for(event)
+	if _books.has(seat):
+		choices = _books[seat].lines_for(event) + choices
+	return null if choices.is_empty() else choices[posmod(salt, choices.size())]
+
+
+## The lines for event under condition, the family's own first, that seat has not said
+## this round.
+func _unsaid(seat: int, event: String, condition: String) -> Array[SpeechLine]:
+	var lines: Array[SpeechLine] = BOOK.conditioned(event, condition)
+	if _books.has(seat):
+		lines = _books[seat].conditioned(event, condition) + lines
+	return lines.filter(
+		func(line: SpeechLine) -> bool: return not _used.has("%d:%s" % [seat, line.text_key])
+	)
 
 
 ## Shows and voices line at seat now.
