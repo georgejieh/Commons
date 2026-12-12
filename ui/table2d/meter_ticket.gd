@@ -2,17 +2,20 @@ class_name MeterTicket
 extends Control
 ## The small paper ticket that says by how much a meter moved at the table (fix 22): the
 ## signed amount, "+3", in ink on the village's ticket stub (PaperTicket), worn with the
-## stage. It feeds out from under its gauge's bar, at the fill's end, drifts down and fades,
-## for as long and as far as the score's tags (MotionPresets.score_label_time and
-## score_label_rise); under reduced motion it stands for the same time and goes. Under the
-## bar and never over it: the meter's name and its fill stay read while the amount is said.
-## Ink for a rise and a fall alike, since vermilion and gold are signals spent elsewhere
-## (art/STYLE.md). It takes no clicks.
+## stage. It hangs from the foot of its gauge's holder, under where the bar's fill will end,
+## drifts down and fades, for as long and as far as the score's tags
+## (MotionPresets.score_label_time and score_label_rise); under reduced motion it stands for
+## the same time and goes. Under the holder and never over it: the meter's name and its fill
+## stay read while the amount is said, and the paper stands against the shelf's dark wood,
+## not the holder's own paper. Ink for a rise and a fall alike, since vermilion and gold are
+## signals spent elsewhere (art/STYLE.md). It takes no clicks.
 
 ## The amount's type at Standard.
 const WORDS_SIZE: int = 16
 ## The paper beside and over the amount, in pixels: the stub's notched ends take its sides.
 const PAD: Vector2 = Vector2(13.0, 4.0)
+## How far the ticket's top stands over the holder's foot, in pixels: pinned to it, not adrift.
+const PINNED: float = 4.0
 
 var _words: String = ""
 var _which: int = 0
@@ -26,9 +29,9 @@ func _init(which: int) -> void:
 	visible = false
 
 
-## Says change, fed out from under bar where its fill ends, fill_end across the screen, and
-## kept between within's sides; bar and within are on screen.
-func say(change: int, bar: Rect2, fill_end: float, within: Rect2) -> void:
+## Says change, hung from the foot of within, its holder on screen, under fill_end, where
+## the bar's fill will end across the screen, and kept between within's sides.
+func say(change: int, fill_end: float, within: Rect2) -> void:
 	var key: String = "meter.rise" if change > 0 else "meter.fall"
 	_words = tr(key).format({"amount": absi(change)})
 	var px: int = TextSize.px(WORDS_SIZE)
@@ -36,7 +39,7 @@ func say(change: int, bar: Rect2, fill_end: float, within: Rect2) -> void:
 	var wide: float = font.get_string_size(_words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	size = Vector2(ceilf(wide + PAD.x * 2.0), ceilf(font.get_height(px) + PAD.y * 2.0))
 	var x: float = clampf(fill_end - size.x / 2.0, within.position.x, within.end.x - size.x)
-	global_position = Vector2(roundf(x), roundf(bar.end.y))
+	global_position = Vector2(roundf(x), roundf(within.end.y - PINNED))
 	UiMotion.end(_tween)
 	modulate.a = 1.0
 	visible = true

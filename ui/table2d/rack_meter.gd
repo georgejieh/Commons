@@ -57,11 +57,11 @@ func show_as(shown: bool) -> void:
 		_fit_none()
 
 
-## Says change on the ticket, fed out from under the bar where its fill ends.
-func say(change: int) -> void:
-	var drawn: Rect2 = bar.get_global_rect()
-	var fill: Rect2 = bar.get_global_transform() * bar.fill_rect()
-	ticket.say(change, drawn, fill.end.x, ArtSilhouette.on_screen(holder))
+## Says change on the ticket, hung from the holder's foot under where the fill will end
+## once the bar stands at goal.
+func say(change: int, goal: float) -> void:
+	var fill: Rect2 = bar.get_global_transform() * bar.fill_rect_at(goal)
+	ticket.say(change, fill.end.x, ArtSilhouette.on_screen(holder))
 
 
 ## Fits the words shown where the bar would be down, never under Standard, to the bar's

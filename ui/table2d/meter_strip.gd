@@ -36,8 +36,14 @@ func _init(inked: Color, bands: MeterBands) -> void:
 ## The box the fill is drawn in, in the bar's own pixels: inside the rule from its left, as
 ## long as the value's share of it to the pixel, and a pixel at the least above none.
 func fill_rect() -> Rect2:
+	return fill_rect_at(value)
+
+
+## The box the fill would be drawn in at amount, so what follows a move can stand where
+## the fill will end.
+func fill_rect_at(amount: float) -> Rect2:
 	var inside: Rect2 = _inside()
-	var part: float = clampf(get_as_ratio(), 0.0, 1.0)
+	var part: float = clampf(inverse_lerp(min_value, max_value, amount), 0.0, 1.0)
 	var long: float = roundf(inside.size.x * part)
 	if part > 0.0:
 		long = maxf(long, 1.0)
