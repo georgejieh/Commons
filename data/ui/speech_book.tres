@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SpeechBook" load_steps=87 format=3]
+[gd_resource type="Resource" script_class="SpeechBook" load_steps=167 format=3]
 
 [ext_resource type="Script" path="res://data/ui/speech_book.gd" id="1"]
 [ext_resource type="Script" path="res://data/ui/speech_line.gd" id="2"]
@@ -507,6 +507,566 @@ event = "lost"
 text_key = "speech.lost.8"
 mood = "sly"
 
+[sub_resource type="Resource" id="rent_paid_lost_1"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.rent_paid.lost.1"
+mood = "tired"
+condition = "rent_paid"
+
+[sub_resource type="Resource" id="rent_paid_lost_2"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.rent_paid.lost.2"
+mood = "sour"
+condition = "rent_paid"
+
+[sub_resource type="Resource" id="rent_paid_lost_3"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.rent_paid.lost.3"
+mood = "tired"
+condition = "rent_paid"
+
+[sub_resource type="Resource" id="rent_paid_lost_4"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.rent_paid.lost.4"
+mood = "sour"
+condition = "rent_paid"
+
+[sub_resource type="Resource" id="rent_paid_lost_5"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.rent_paid.lost.5"
+mood = "sour"
+condition = "rent_paid"
+
+[sub_resource type="Resource" id="seized_won_1"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.seized.won.1"
+mood = "eager"
+condition = "seized"
+
+[sub_resource type="Resource" id="seized_won_2"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.seized.won.2"
+mood = "sly"
+condition = "seized"
+
+[sub_resource type="Resource" id="seized_won_3"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.seized.won.3"
+mood = "calm"
+condition = "seized"
+
+[sub_resource type="Resource" id="seized_won_4"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.seized.won.4"
+mood = "calm"
+condition = "seized"
+
+[sub_resource type="Resource" id="seized_won_5"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.seized.won.5"
+mood = "sly"
+condition = "seized"
+
+[sub_resource type="Resource" id="caught_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.caught.pass.1"
+mood = "sour"
+condition = "caught"
+
+[sub_resource type="Resource" id="caught_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.caught.pass.2"
+mood = "sour"
+condition = "caught"
+
+[sub_resource type="Resource" id="caught_no_call_1"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.caught.no_call.1"
+mood = "tired"
+condition = "caught"
+
+[sub_resource type="Resource" id="caught_no_call_2"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.caught.no_call.2"
+mood = "tired"
+condition = "caught"
+
+[sub_resource type="Resource" id="caught_pass_3"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.caught.pass.3"
+mood = "sly"
+condition = "caught"
+
+[sub_resource type="Resource" id="you_caught_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.you_caught.pass.1"
+mood = "sly"
+condition = "you_caught"
+
+[sub_resource type="Resource" id="you_caught_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.you_caught.pass.2"
+mood = "sly"
+condition = "you_caught"
+
+[sub_resource type="Resource" id="you_caught_pass_3"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.you_caught.pass.3"
+mood = "sly"
+condition = "you_caught"
+
+[sub_resource type="Resource" id="you_caught_no_call_1"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.you_caught.no_call.1"
+mood = "calm"
+condition = "you_caught"
+
+[sub_resource type="Resource" id="you_caught_no_call_2"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.you_caught.no_call.2"
+mood = "calm"
+condition = "you_caught"
+
+[sub_resource type="Resource" id="seat_taken_grab_1"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.seat_taken.grab.1"
+mood = "eager"
+condition = "seat_taken"
+
+[sub_resource type="Resource" id="seat_taken_no_call_1"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.seat_taken.no_call.1"
+mood = "sour"
+condition = "seat_taken"
+
+[sub_resource type="Resource" id="seat_taken_no_call_2"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.seat_taken.no_call.2"
+mood = "sour"
+condition = "seat_taken"
+
+[sub_resource type="Resource" id="seat_taken_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.seat_taken.pass.1"
+mood = "sly"
+condition = "seat_taken"
+
+[sub_resource type="Resource" id="seat_taken_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.seat_taken.pass.2"
+mood = "sour"
+condition = "seat_taken"
+
+[sub_resource type="Resource" id="seat_taken_bomb_1"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.seat_taken.bomb.1"
+mood = "eager"
+condition = "seat_taken"
+
+[sub_resource type="Resource" id="bombed_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.bombed.pass.1"
+mood = "sour"
+condition = "bombed"
+
+[sub_resource type="Resource" id="bombed_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.bombed.pass.2"
+mood = "sly"
+condition = "bombed"
+
+[sub_resource type="Resource" id="bombed_pass_3"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.bombed.pass.3"
+mood = "sour"
+condition = "bombed"
+
+[sub_resource type="Resource" id="bombed_bomb_1"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.bombed.bomb.1"
+mood = "eager"
+condition = "bombed"
+
+[sub_resource type="Resource" id="bombed_bomb_2"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.bombed.bomb.2"
+mood = "sly"
+condition = "bombed"
+
+[sub_resource type="Resource" id="bombed_lost_1"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.bombed.lost.1"
+mood = "tired"
+condition = "bombed"
+
+[sub_resource type="Resource" id="seat_kept_no_call_1"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.seat_kept.no_call.1"
+mood = "tired"
+condition = "seat_kept"
+
+[sub_resource type="Resource" id="seat_kept_grab_1"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.seat_kept.grab.1"
+mood = "eager"
+condition = "seat_kept"
+
+[sub_resource type="Resource" id="seat_kept_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.seat_kept.pass.1"
+mood = "sly"
+condition = "seat_kept"
+
+[sub_resource type="Resource" id="seat_kept_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.seat_kept.pass.2"
+mood = "tired"
+condition = "seat_kept"
+
+[sub_resource type="Resource" id="seat_kept_lost_1"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.seat_kept.lost.1"
+mood = "sly"
+condition = "seat_kept"
+
+[sub_resource type="Resource" id="back_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.back.pass.1"
+mood = "calm"
+condition = "back"
+
+[sub_resource type="Resource" id="back_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.back.pass.2"
+mood = "calm"
+condition = "back"
+
+[sub_resource type="Resource" id="back_no_call_1"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.back.no_call.1"
+mood = "calm"
+condition = "back"
+
+[sub_resource type="Resource" id="back_call_1"]
+script = ExtResource("2")
+event = "call"
+text_key = "speech.back.call.1"
+mood = "calm"
+condition = "back"
+
+[sub_resource type="Resource" id="back_won_1"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.back.won.1"
+mood = "calm"
+condition = "back"
+
+[sub_resource type="Resource" id="back_lost_1"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.back.lost.1"
+mood = "calm"
+condition = "back"
+
+[sub_resource type="Resource" id="starving_call_1"]
+script = ExtResource("2")
+event = "call"
+text_key = "speech.starving.call.1"
+mood = "eager"
+condition = "starving"
+
+[sub_resource type="Resource" id="starving_grab_1"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.starving.grab.1"
+mood = "sour"
+condition = "starving"
+
+[sub_resource type="Resource" id="starving_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.starving.pass.1"
+mood = "tired"
+condition = "starving"
+
+[sub_resource type="Resource" id="starving_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.starving.pass.2"
+mood = "tired"
+condition = "starving"
+
+[sub_resource type="Resource" id="starving_won_1"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.starving.won.1"
+mood = "eager"
+condition = "starving"
+
+[sub_resource type="Resource" id="starving_lost_1"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.starving.lost.1"
+mood = "tired"
+condition = "starving"
+
+[sub_resource type="Resource" id="hungry_call_1"]
+script = ExtResource("2")
+event = "call"
+text_key = "speech.hungry.call.1"
+mood = "eager"
+condition = "hungry"
+
+[sub_resource type="Resource" id="hungry_grab_1"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.hungry.grab.1"
+mood = "eager"
+condition = "hungry"
+
+[sub_resource type="Resource" id="hungry_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.hungry.pass.1"
+mood = "tired"
+condition = "hungry"
+
+[sub_resource type="Resource" id="hungry_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.hungry.pass.2"
+mood = "tired"
+condition = "hungry"
+
+[sub_resource type="Resource" id="hungry_won_1"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.hungry.won.1"
+mood = "eager"
+condition = "hungry"
+
+[sub_resource type="Resource" id="hungry_lost_1"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.hungry.lost.1"
+mood = "tired"
+condition = "hungry"
+
+[sub_resource type="Resource" id="hungry_bomb_1"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.hungry.bomb.1"
+mood = "sour"
+condition = "hungry"
+
+[sub_resource type="Resource" id="marked_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.marked.pass.1"
+mood = "tired"
+condition = "marked"
+
+[sub_resource type="Resource" id="marked_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.marked.pass.2"
+mood = "tired"
+condition = "marked"
+
+[sub_resource type="Resource" id="marked_no_call_1"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.marked.no_call.1"
+mood = "tired"
+condition = "marked"
+
+[sub_resource type="Resource" id="marked_lost_1"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.marked.lost.1"
+mood = "calm"
+condition = "marked"
+
+[sub_resource type="Resource" id="marked_won_1"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.marked.won.1"
+mood = "tired"
+condition = "marked"
+
+[sub_resource type="Resource" id="watched_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.watched.pass.1"
+mood = "calm"
+condition = "watched"
+
+[sub_resource type="Resource" id="watched_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.watched.pass.2"
+mood = "calm"
+condition = "watched"
+
+[sub_resource type="Resource" id="watched_no_call_1"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.watched.no_call.1"
+mood = "calm"
+condition = "watched"
+
+[sub_resource type="Resource" id="watched_won_1"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.watched.won.1"
+mood = "calm"
+condition = "watched"
+
+[sub_resource type="Resource" id="watched_lost_1"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.watched.lost.1"
+mood = "calm"
+condition = "watched"
+
+[sub_resource type="Resource" id="watched_bomb_1"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.watched.bomb.1"
+mood = "tired"
+condition = "watched"
+
+[sub_resource type="Resource" id="grudge_call_1"]
+script = ExtResource("2")
+event = "call"
+text_key = "speech.grudge.call.1"
+mood = "sly"
+condition = "grudge"
+
+[sub_resource type="Resource" id="grudge_grab_1"]
+script = ExtResource("2")
+event = "grab"
+text_key = "speech.grudge.grab.1"
+mood = "sour"
+condition = "grudge"
+
+[sub_resource type="Resource" id="grudge_bomb_1"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.grudge.bomb.1"
+mood = "eager"
+condition = "grudge"
+
+[sub_resource type="Resource" id="grudge_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.grudge.pass.1"
+mood = "sour"
+condition = "grudge"
+
+[sub_resource type="Resource" id="grudge_pass_2"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.grudge.pass.2"
+mood = "sly"
+condition = "grudge"
+
+[sub_resource type="Resource" id="grudge_lost_1"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.grudge.lost.1"
+mood = "sour"
+condition = "grudge"
+
+[sub_resource type="Resource" id="grudge_won_1"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.grudge.won.1"
+mood = "eager"
+condition = "grudge"
+
+[sub_resource type="Resource" id="warm_pass_1"]
+script = ExtResource("2")
+event = "pass"
+text_key = "speech.warm.pass.1"
+mood = "eager"
+condition = "warm"
+
+[sub_resource type="Resource" id="warm_no_call_1"]
+script = ExtResource("2")
+event = "no_call"
+text_key = "speech.warm.no_call.1"
+mood = "calm"
+condition = "warm"
+
+[sub_resource type="Resource" id="warm_call_1"]
+script = ExtResource("2")
+event = "call"
+text_key = "speech.warm.call.1"
+mood = "calm"
+condition = "warm"
+
+[sub_resource type="Resource" id="warm_won_1"]
+script = ExtResource("2")
+event = "won"
+text_key = "speech.warm.won.1"
+mood = "eager"
+condition = "warm"
+
+[sub_resource type="Resource" id="warm_lost_1"]
+script = ExtResource("2")
+event = "lost"
+text_key = "speech.warm.lost.1"
+mood = "calm"
+condition = "warm"
+
+[sub_resource type="Resource" id="warm_bomb_1"]
+script = ExtResource("2")
+event = "bomb"
+text_key = "speech.warm.bomb.1"
+mood = "sly"
+condition = "warm"
+
 [resource]
 script = ExtResource("1")
-lines = Array[ExtResource("2")]([SubResource("line_1"), SubResource("line_2"), SubResource("line_3"), SubResource("line_4"), SubResource("line_5"), SubResource("line_6"), SubResource("line_7"), SubResource("line_8"), SubResource("line_9"), SubResource("line_10"), SubResource("line_11"), SubResource("line_12"), SubResource("line_13"), SubResource("line_14"), SubResource("line_15"), SubResource("line_16"), SubResource("line_17"), SubResource("line_18"), SubResource("line_19"), SubResource("line_20"), SubResource("slogan_call_1"), SubResource("slogan_call_2"), SubResource("slogan_no_call_1"), SubResource("slogan_no_call_2"), SubResource("slogan_pass_1"), SubResource("slogan_pass_2"), SubResource("slogan_cards_left_1"), SubResource("slogan_cards_left_2"), SubResource("slogan_bomb_1"), SubResource("slogan_bomb_2"), SubResource("slogan_won_1"), SubResource("slogan_won_2"), SubResource("slogan_lost_1"), SubResource("slogan_lost_2"), SubResource("grab_1"), SubResource("grab_2"), SubResource("grab_3"), SubResource("slogan_grab_1"), SubResource("slogan_grab_2"), SubResource("call_4"), SubResource("call_5"), SubResource("call_6"), SubResource("call_7"), SubResource("call_8"), SubResource("grab_4"), SubResource("grab_5"), SubResource("grab_6"), SubResource("grab_7"), SubResource("grab_8"), SubResource("no_call_4"), SubResource("no_call_5"), SubResource("no_call_6"), SubResource("no_call_7"), SubResource("no_call_8"), SubResource("pass_5"), SubResource("pass_6"), SubResource("pass_7"), SubResource("pass_8"), SubResource("pass_9"), SubResource("pass_10"), SubResource("pass_11"), SubResource("pass_12"), SubResource("cards_left_4"), SubResource("cards_left_5"), SubResource("cards_left_6"), SubResource("cards_left_7"), SubResource("cards_left_8"), SubResource("bomb_4"), SubResource("bomb_5"), SubResource("bomb_6"), SubResource("bomb_7"), SubResource("bomb_8"), SubResource("won_3"), SubResource("won_4"), SubResource("won_5"), SubResource("won_6"), SubResource("won_7"), SubResource("won_8"), SubResource("lost_3"), SubResource("lost_4"), SubResource("lost_5"), SubResource("lost_6"), SubResource("lost_7"), SubResource("lost_8")])
+lines = Array[ExtResource("2")]([SubResource("line_1"), SubResource("line_2"), SubResource("line_3"), SubResource("line_4"), SubResource("line_5"), SubResource("line_6"), SubResource("line_7"), SubResource("line_8"), SubResource("line_9"), SubResource("line_10"), SubResource("line_11"), SubResource("line_12"), SubResource("line_13"), SubResource("line_14"), SubResource("line_15"), SubResource("line_16"), SubResource("line_17"), SubResource("line_18"), SubResource("line_19"), SubResource("line_20"), SubResource("slogan_call_1"), SubResource("slogan_call_2"), SubResource("slogan_no_call_1"), SubResource("slogan_no_call_2"), SubResource("slogan_pass_1"), SubResource("slogan_pass_2"), SubResource("slogan_cards_left_1"), SubResource("slogan_cards_left_2"), SubResource("slogan_bomb_1"), SubResource("slogan_bomb_2"), SubResource("slogan_won_1"), SubResource("slogan_won_2"), SubResource("slogan_lost_1"), SubResource("slogan_lost_2"), SubResource("grab_1"), SubResource("grab_2"), SubResource("grab_3"), SubResource("slogan_grab_1"), SubResource("slogan_grab_2"), SubResource("call_4"), SubResource("call_5"), SubResource("call_6"), SubResource("call_7"), SubResource("call_8"), SubResource("grab_4"), SubResource("grab_5"), SubResource("grab_6"), SubResource("grab_7"), SubResource("grab_8"), SubResource("no_call_4"), SubResource("no_call_5"), SubResource("no_call_6"), SubResource("no_call_7"), SubResource("no_call_8"), SubResource("pass_5"), SubResource("pass_6"), SubResource("pass_7"), SubResource("pass_8"), SubResource("pass_9"), SubResource("pass_10"), SubResource("pass_11"), SubResource("pass_12"), SubResource("cards_left_4"), SubResource("cards_left_5"), SubResource("cards_left_6"), SubResource("cards_left_7"), SubResource("cards_left_8"), SubResource("bomb_4"), SubResource("bomb_5"), SubResource("bomb_6"), SubResource("bomb_7"), SubResource("bomb_8"), SubResource("won_3"), SubResource("won_4"), SubResource("won_5"), SubResource("won_6"), SubResource("won_7"), SubResource("won_8"), SubResource("lost_3"), SubResource("lost_4"), SubResource("lost_5"), SubResource("lost_6"), SubResource("lost_7"), SubResource("lost_8"), SubResource("rent_paid_lost_1"), SubResource("rent_paid_lost_2"), SubResource("rent_paid_lost_3"), SubResource("rent_paid_lost_4"), SubResource("rent_paid_lost_5"), SubResource("seized_won_1"), SubResource("seized_won_2"), SubResource("seized_won_3"), SubResource("seized_won_4"), SubResource("seized_won_5"), SubResource("caught_pass_1"), SubResource("caught_pass_2"), SubResource("caught_no_call_1"), SubResource("caught_no_call_2"), SubResource("caught_pass_3"), SubResource("you_caught_pass_1"), SubResource("you_caught_pass_2"), SubResource("you_caught_pass_3"), SubResource("you_caught_no_call_1"), SubResource("you_caught_no_call_2"), SubResource("seat_taken_grab_1"), SubResource("seat_taken_no_call_1"), SubResource("seat_taken_no_call_2"), SubResource("seat_taken_pass_1"), SubResource("seat_taken_pass_2"), SubResource("seat_taken_bomb_1"), SubResource("bombed_pass_1"), SubResource("bombed_pass_2"), SubResource("bombed_pass_3"), SubResource("bombed_bomb_1"), SubResource("bombed_bomb_2"), SubResource("bombed_lost_1"), SubResource("seat_kept_no_call_1"), SubResource("seat_kept_grab_1"), SubResource("seat_kept_pass_1"), SubResource("seat_kept_pass_2"), SubResource("seat_kept_lost_1"), SubResource("back_pass_1"), SubResource("back_pass_2"), SubResource("back_no_call_1"), SubResource("back_call_1"), SubResource("back_won_1"), SubResource("back_lost_1"), SubResource("starving_call_1"), SubResource("starving_grab_1"), SubResource("starving_pass_1"), SubResource("starving_pass_2"), SubResource("starving_won_1"), SubResource("starving_lost_1"), SubResource("hungry_call_1"), SubResource("hungry_grab_1"), SubResource("hungry_pass_1"), SubResource("hungry_pass_2"), SubResource("hungry_won_1"), SubResource("hungry_lost_1"), SubResource("hungry_bomb_1"), SubResource("marked_pass_1"), SubResource("marked_pass_2"), SubResource("marked_no_call_1"), SubResource("marked_lost_1"), SubResource("marked_won_1"), SubResource("watched_pass_1"), SubResource("watched_pass_2"), SubResource("watched_no_call_1"), SubResource("watched_won_1"), SubResource("watched_lost_1"), SubResource("watched_bomb_1"), SubResource("grudge_call_1"), SubResource("grudge_grab_1"), SubResource("grudge_bomb_1"), SubResource("grudge_pass_1"), SubResource("grudge_pass_2"), SubResource("grudge_lost_1"), SubResource("grudge_won_1"), SubResource("warm_pass_1"), SubResource("warm_no_call_1"), SubResource("warm_call_1"), SubResource("warm_won_1"), SubResource("warm_lost_1"), SubResource("warm_bomb_1")])

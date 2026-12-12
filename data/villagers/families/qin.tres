@@ -42,6 +42,20 @@ event = "lost"
 text_key = "speech.qin.lost.1"
 mood = "tired"
 
+[sub_resource type="Resource" id="line_3"]
+script = ExtResource("4")
+event = "pass"
+text_key = "speech.qin.pass.hungry.1"
+mood = "tired"
+condition = "hungry"
+
+[sub_resource type="Resource" id="line_4"]
+script = ExtResource("4")
+event = "pass"
+text_key = "speech.qin.pass.starving.1"
+mood = "tired"
+condition = "starving"
+
 [sub_resource type="Resource" id="shift_famine"]
 script = ExtResource("7")
 meter = "famine"
@@ -52,7 +66,7 @@ seen_key = "dossier.shift.famine"
 
 [sub_resource type="Resource" id="speech"]
 script = ExtResource("3")
-lines = Array[ExtResource("4")]([SubResource("line_0"), SubResource("line_1"), SubResource("line_2")])
+lines = Array[ExtResource("4")]([SubResource("line_0"), SubResource("line_1"), SubResource("line_2"), SubResource("line_3"), SubResource("line_4")])
 
 [resource]
 script = ExtResource("1")

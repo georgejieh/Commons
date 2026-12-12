@@ -307,6 +307,86 @@ speech.lost.5,I played that all wrong.
 speech.lost.6,"Ah, well. Next one."
 speech.lost.7,"That's that, then."
 speech.lost.8,Somebody got lucky.
+speech.rent_paid.lost.1,There goes my share.
+speech.rent_paid.lost.2,Paid in full.
+speech.rent_paid.lost.3,That was a day's work.
+speech.rent_paid.lost.4,Landlord eats first again.
+speech.rent_paid.lost.5,Hope it's worth it.
+speech.seized.won.1,"We'll have that, thanks."
+speech.seized.won.2,Some of that's ours now.
+speech.seized.won.3,"I'll take my bit, then."
+speech.seized.won.4,That feels better.
+speech.seized.won.5,"Not your round, landlord."
+speech.caught.pass.1,We're not discussing it.
+speech.caught.pass.2,That clerk can't add. Pass.
+speech.caught.no_call.1,I'll keep my head down.
+speech.caught.no_call.2,Not after that audit.
+speech.caught.pass.3,Pass. Where was I?
+speech.you_caught.pass.1,So the dice found you out.
+speech.you_caught.pass.2,Pass. I didn't see anything.
+speech.you_caught.pass.3,I only ever claim what I need.
+speech.you_caught.no_call.1,"Your trouble, not mine."
+speech.you_caught.no_call.2,Not with the office looking.
+speech.seat_taken.grab.1,That was mine first.
+speech.seat_taken.no_call.1,"It's yours, then."
+speech.seat_taken.no_call.2,"You wanted it more, then."
+speech.seat_taken.pass.1,Comfortable in my seat?
+speech.seat_taken.pass.2,You took my seat for this?
+speech.seat_taken.bomb.1,That's for the seat.
+speech.bombed.pass.1,Was that necessary?
+speech.bombed.pass.2,You spent a bomb on that?
+speech.bombed.pass.3,I was going to win that.
+speech.bombed.bomb.1,Two can play at that.
+speech.bombed.bomb.2,Remember that one?
+speech.bombed.lost.1,That bomb did it.
+speech.seat_kept.no_call.1,Why bother? It's yours.
+speech.seat_kept.grab.1,You've had it long enough.
+speech.seat_kept.pass.1,Has that seat got your name on it?
+speech.seat_kept.pass.2,"Same landlord, same story."
+speech.seat_kept.lost.1,"Still you, is it?"
+speech.back.pass.1,Pass. Thank you.
+speech.back.pass.2,I pass.
+speech.back.no_call.1,The seat is not for me.
+speech.back.call.1,"I will call, if permitted."
+speech.back.won.1,The count is correct.
+speech.back.lost.1,A fair result.
+speech.starving.call.1,Mine. Please.
+speech.starving.grab.1,I need it.
+speech.starving.pass.1,Can't.
+speech.starving.pass.2,Is it my turn?
+speech.starving.won.1,"Oh, good. Good."
+speech.starving.lost.1,Not again.
+speech.hungry.call.1,I'll call. We need this one.
+speech.hungry.grab.1,Sorry. We need that seat more.
+speech.hungry.pass.1,Is there any tea left?
+speech.hungry.pass.2,The canteen closed early.
+speech.hungry.won.1,Good. I needed that one.
+speech.hungry.lost.1,That hurts.
+speech.hungry.bomb.1,I can't wait on it.
+speech.marked.pass.1,How many days is it now?
+speech.marked.pass.2,What's the date today?
+speech.marked.no_call.1,Not this week.
+speech.marked.lost.1,As you like.
+speech.marked.won.1,Oh. Good.
+speech.watched.pass.1,...Pass.
+speech.watched.pass.2,Nothing to say.
+speech.watched.no_call.1,"Not for me, thank you."
+speech.watched.won.1,Yes. Good.
+speech.watched.lost.1,No complaints.
+speech.watched.bomb.1,Sorry. Only a game.
+speech.grudge.call.1,I'll call. We know how you play.
+speech.grudge.grab.1,I'll take it. Not you.
+speech.grudge.bomb.1,"One back, for our house."
+speech.grudge.pass.1,We haven't forgotten.
+speech.grudge.pass.2,I'll mind what I say near you.
+speech.grudge.lost.1,Of course it was you.
+speech.grudge.won.1,That one's for us.
+speech.warm.pass.1,You've got the touch tonight.
+speech.warm.no_call.1,I'd rather watch you play.
+speech.warm.call.1,"I'll call, if you don't mind."
+speech.warm.won.1,Good to play with you again.
+speech.warm.lost.1,"Never mind. Good company, anyway."
+speech.warm.bomb.1,"No hard feelings, friend."
 speech.slogan.call.1,The seat is held for the brigade.
 speech.slogan.call.2,I accept the seat on behalf of the collective.
 speech.slogan.no_call.1,The seat goes where the brigade needs it.
@@ -479,51 +559,71 @@ villager.youth.peng,Peng
 speech.wang.pass.1,"Go ahead, it's yours."
 speech.wang.bomb.1,"I was saving that. Oh, well."
 speech.wang.won.1,Not bad for old hands.
+speech.wang.won.warm.1,"Like the old days, this."
 speech.li.pass.1,Pass. You go on.
 speech.li.no_call.1,No. I'll sit this one out.
 speech.li.lost.1,I still had two twos.
+speech.li.pass.caught.1,"Pass. The scale was off, I'm sure."
+speech.li.no_call.seat_taken.1,I only called to warm it up.
 speech.zhao.call.1,I'll call. Watch closely.
 speech.zhao.bomb.1,There. That's how it's done.
 speech.zhao.cards_left.1,{count}. Keep up.
+speech.zhao.bomb.grudge.1,That's one back for my family.
+speech.zhao.grab.seat_kept.1,My turn for that seat.
 speech.sun.pass.1,"Pass, pass."
 speech.sun.cards_left.1,{count}! Nearly out.
 speech.sun.won.1,Out first. Shuffle up.
+speech.sun.pass.warm.1,"Pass, pass. You're doing fine."
 speech.chen.call.1,I'll call. These look lucky.
 speech.chen.bomb.1,Ha! Didn't see that coming.
 speech.chen.lost.1,Next hand's mine.
+speech.chen.call.caught.1,I'll call. Audits are luck anyway.
+speech.chen.bomb.bombed.1,Ha! Now we're even.
 speech.liu.pass.1,"Go on, you've got this one."
 speech.liu.pass.2,Mm. Pass.
 speech.liu.won.1,"We did all right, didn't we?"
+speech.liu.pass.hungry.1,Mm. Pass. What's that smell?
 speech.qin.no_call.1,No. Pass it on.
 speech.qin.pass.1,I'll wait.
 speech.qin.lost.1,Better luck tomorrow.
+speech.qin.pass.hungry.1,I'll wait. Supper can too.
+speech.qin.pass.starving.1,Still waiting.
 speech.gao.call.1,Sure. Why not.
 speech.gao.pass.1,Is this how it always goes?
 speech.gao.lost.1,"Same as last time, then."
+speech.gao.pass.seat_kept.1,Is it always the same landlord?
 speech.xu.pass.1,"You take it, you're doing better."
 speech.xu.won.1,"Oh, that's us! Well played."
 speech.xu.cards_left.1,Only {count}! Help me out.
+speech.xu.won.warm.1,"Oh, what a hand that was!"
 speech.zhou.pass.1,"Go on, I'm listening."
 speech.zhou.cards_left.1,{count} left? Mm.
 speech.zhou.won.1,Good game. Same again?
+speech.zhou.pass.grudge.1,Pass. My family talks about you.
 speech.ma.pass.1,Not yet.
 speech.ma.won.1,That'll do.
 speech.ma.bomb.1,Had that one ready a while.
+speech.ma.pass.seat_taken.1,Not yet. I'll have it back.
 speech.feng.pass.1,"Go on, finish it."
 speech.feng.call.1,Give it here. I'll manage.
 speech.feng.won.1,Good. Tea after this one.
+speech.feng.won.back.1,"Good. Tea, if they'll allow it."
 speech.tang.call.1,"I'll take it, if no one minds."
 speech.tang.pass.1,Take your time.
 speech.tang.lost.1,It happens.
+speech.tang.call.grudge.1,I'll take it. You won't mind.
 speech.deng.call.1,Mine. Let's see you take it back.
 speech.deng.bomb.1,"Your trick, my bomb."
 speech.deng.won.1,Again. Same seats.
+speech.deng.grab.seat_kept.1,Mine. Thanks for holding it.
 speech.youth_a.pass.1,Should I play that? No. Pass.
 speech.youth_a.won.1,Is that a win? It is!
 speech.youth_a.cards_left.1,"{count} left, I think."
+speech.youth_a.pass.you_caught.1,"Wait, you were lying? Pass."
 speech.youth_b.pass.1,Pass. Obviously.
 speech.youth_b.lost.1,Great. Wonderful.
 speech.youth_b.call.1,"Sure, I'll call."
+speech.youth_b.lost.hungry.1,"Great. On an empty stomach, too."
 modifier.struggle_session.name,Struggle Session
 modifier.struggle_session.text,"At each deal, your highest card goes into the kitty, and you take the kitty's lowest card."
 modifier.requisition.name,Requisition

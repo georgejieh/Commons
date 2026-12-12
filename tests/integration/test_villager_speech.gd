@@ -1,7 +1,9 @@
 extends GdUnitTestSuite
 ## Villagers at the table: speech lines come from data with valid moods, string keys and
 ## known conditions, a Set played through the table speaks one cards-left line per
-## announcement, and the dossier shows what was seen.
+## announcement, and the dossier shows what was seen. A condition that holds gives its
+## lines at the rules' share and never when it does not, a happening once, the first in
+## the rules' order first.
 
 const SEED: int = 4301
 const BOOK: SpeechBook = preload("res://data/ui/speech_book.tres")
@@ -9,6 +11,10 @@ const RULES: SpeechRules = preload("res://data/ui/speech_rules.tres")
 ## The fewest ordinary lines an event's shared pool holds, and the most heard one's.
 const POOL_LEAST: int = 8
 const PASS_LEAST: int = 12
+## The fewest lines a condition has across the events.
+const CONDITION_LEAST: int = 4
+## How many lines a share is counted over.
+const PICKS: int = 40
 
 var _app: App
 var _announced: Dictionary[int, int] = {}
@@ -53,6 +59,11 @@ func test_every_event_has_lines_with_keys_and_known_moods() -> void:
 		assert_array(Endings.DISPOSITIONS).contains([disposition])
 	for condition: String in RULES.once:
 		assert_array(RULES.order).contains([condition])
+	for condition: String in RULES.order:
+		var count: int = 0
+		for event: String in SpeechBook.EVENTS:
+			count += BOOK.conditioned(event, condition).size()
+		assert_int(count).override_failure_message(condition).is_greater_equal(CONDITION_LEAST)
 
 
 func test_the_same_salt_picks_the_same_line() -> void:
@@ -150,3 +161,172 @@ func test_reopening_the_table_says_nothing_again() -> void:
 
 func _on_spoke_any(_seat: int, _event: String, _line: SpeechLine) -> void:
 	_said_any += 1
+
+
+## The same events and the same state give the same lines, conditioned ones among them.
+func test_the_same_events_give_the_same_lines() -> void:
+	var first: Array[String] = _said_over(_bidding_and_bomb())
+	var second: Array[String] = _said_over(_bidding_and_bomb())
+	assert_array(first).is_equal(second)
+	assert_array(first).contains(["seat_taken", "bombed"])
+
+
+## The player grabs the seat Li called, then bombs Li's play: Li's next pass says the grab,
+## once, and the bomb waits for the pass after, the round's happenings in the rules' order.
+func _bidding_and_bomb() -> Array[RunEvent]:
+	var single: Pattern = Pattern.new(
+		Pattern.Type.SINGLE, Ranks.FIVE, 1, 1, PackedByteArray(), Ranks.FIVE
+	)
+	var bomb: Pattern = Pattern.new(
+		Pattern.Type.BOMB, Ranks.NINE, 4, 1, PackedByteArray(), Ranks.NINE
+	)
+	var none: Array[int] = []
+	var one: Array[int] = [1]
+	var four: Array[int] = [2, 3, 4, 5]
+	return [
+		RunEvent.new(RunEvent.Type.DEALT),
+		RunEvent.new(RunEvent.Type.BID, Seats.RIGHT, 1),
+		RunEvent.new(RunEvent.Type.BID, Seats.PLAYER, 1),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_STARTED, Seats.PLAYER)),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PLAYED, Seats.RIGHT, one, single)),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PLAYED, Seats.PLAYER, four, bomb)),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, Seats.RIGHT, none)),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, Seats.RIGHT, none)),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, Seats.RIGHT, none)),
+	]
+
+
+## The condition of each line the villagers say over events, "" for an ordinary line, at a
+## table with no run behind it.
+func _said_over(events: Array[RunEvent]) -> Array[String]:
+	var speech: TableSpeech = _bare_speech()
+	var said: Array[String] = []
+	speech.spoke.connect(
+		func(_seat: int, _event: String, line: SpeechLine) -> void: said.append(line.condition)
+	)
+	for event: RunEvent in events:
+		speech.on_event(event)
+	return said
+
+
+## A table's speech at two bare seats that shows every line at once.
+func _bare_speech(app: App = null, queue: EventPlayer = null) -> TableSpeech:
+	var seats: Dictionary[int, SeatPanel] = {}
+	for seat: int in [Seats.RIGHT, Seats.LEFT]:
+		var panel: SeatPanel = auto_free(SeatPanel.new())
+		add_child(panel)
+		panel.seat = seat
+		seats[seat] = panel
+	var speech: TableSpeech = TableSpeech.new()
+	speech.hurrying = true
+	speech.setup(seats, app, queue)
+	return speech
+
+
+## A happening is said once: the grab at Li's first pass after it, the bomb at the next,
+## then ordinary lines; a caught claim at the villager's next pass, and the player's at
+## each villager's.
+func test_a_happening_is_said_once_in_the_rules_order() -> void:
+	var said: Array[String] = _said_over(_bidding_and_bomb())
+	# Li's call, then its three passes; the player's own bid and bomb say nothing.
+	assert_array(said).is_equal(["", "seat_taken", "bombed", ""])
+	assert_int(RULES.order.find("seat_taken")).is_less(RULES.order.find("bombed"))
+	var none: Array[int] = []
+	var audit: Array[RunEvent] = [
+		RunEvent.new(RunEvent.Type.AUDITED, Seats.LEFT, 1),
+		RunEvent.new(RunEvent.Type.AUDITED, Seats.PLAYER, 1),
+		RunEvent.new(RunEvent.Type.DEALT),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, Seats.LEFT, none)),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, Seats.LEFT, none)),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, Seats.RIGHT, none)),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, Seats.LEFT, none)),
+		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.PASSED, Seats.RIGHT, none)),
+	]
+	assert_array(_said_over(audit)).is_equal(["caught", "you_caught", "you_caught", "", ""])
+
+
+## As the landlord the player takes rent from both villagers, or the two seize the
+## player's share: each says so once, in place of its lost or won line. With nothing moved,
+## or a villager the landlord, both say their ordinary lines.
+func test_rent_and_seizure_are_said_in_place_of_lost_and_won() -> void:
+	var queue: EventPlayer = auto_free(EventPlayer.new())
+	var speech: TableSpeech = _bare_speech(null, queue)
+	var said: Array[String] = []
+	speech.spoke.connect(
+		func(_seat: int, event: String, line: SpeechLine) -> void:
+			said.append("%s %s" % [event, line.condition])
+	)
+	# The landlord, the seat that went out, the stakes logged (1 rent, 0 seized, -1 none)
+	# and what the two villagers say.
+	var cases: Array[Array] = [
+		[Seats.PLAYER, Seats.PLAYER, 1, ["lost rent_paid", "lost rent_paid"]],
+		[Seats.RIGHT, Seats.RIGHT, 1, ["won ", "lost "]],
+		[Seats.PLAYER, Seats.LEFT, 0, ["won seized", "won seized"]],
+		[Seats.PLAYER, Seats.PLAYER, -1, ["lost ", "lost "]],
+	]
+	for case: Array in cases:
+		said.clear()
+		var landlord: int = case[0]
+		speech.on_event(RunEvent.new(RunEvent.Type.DEALT))
+		speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_STARTED, landlord)))
+		if case[2] >= 0:
+			queue.push(RunEvent.new(RunEvent.Type.STAKES_PAID, landlord, case[2], 12.0))
+		speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_ENDED, case[1])))
+		assert_array(said).override_failure_message(str(case)).is_equal(case[3])
+		queue.flush()
+
+
+## A lasting condition gives its lines at the rules' share of a villager's lines, with
+## a line left each time, and never while it does not hold: a hungry household.
+func test_a_lasting_condition_takes_its_share_and_none_when_it_does_not_hold() -> void:
+	assert_bool(_app.new_run(SEED, true)).is_true()
+	var state: RunState = _app.controller.run_loop().state
+	var family_id: String = state.table[Seats.RIGHT]
+	for hunger: int in [0, RunDefaults.METERS.villager_hungry]:
+		state.villager_hunger[family_id] = hunger
+		var speech: TableSpeech = _bare_speech(_app)
+		var said: Array[String] = []
+		speech.spoke.connect(
+			func(_seat: int, _event: String, line: SpeechLine) -> void: said.append(line.condition)
+		)
+		for _pick: int in PICKS:
+			# A fresh deal each time, so a conditioned line is always left to say.
+			speech.on_event(RunEvent.new(RunEvent.Type.DEALT))
+			speech.say(Seats.RIGHT, "pass")
+		var held: int = said.count("hungry")
+		assert_int(said.count("")).is_equal(PICKS - held)
+		if hunger == 0:
+			assert_int(held).is_equal(0)
+		else:
+			var share: float = float(held) / PICKS
+			assert_float(share).is_between(RULES.share - 0.1, RULES.share + 0.1)
+
+
+## Hungry and watched at once, the hunger is said first, as the rules order them; once its
+## lines for the round are said, the watch's come, then ordinary lines.
+func test_the_first_condition_in_the_rules_order_is_said_first() -> void:
+	assert_bool(_app.new_run(SEED, true)).is_true()
+	var state: RunState = _app.controller.run_loop().state
+	var family_id: String = state.table[Seats.RIGHT]
+	state.villager_hunger[family_id] = RunDefaults.METERS.villager_hungry
+	state.villager_denunciation[family_id] = RunDefaults.METERS.villager_watched
+	assert_int(RULES.order.find("hungry")).is_less(RULES.order.find("watched"))
+	var speech: TableSpeech = _bare_speech(_app)
+	var said: Array[String] = []
+	speech.spoke.connect(
+		func(_seat: int, _event: String, line: SpeechLine) -> void:
+			if not line.condition.is_empty():
+				said.append(line.condition)
+	)
+	for _pick: int in PICKS:
+		speech.say(Seats.RIGHT, "pass")
+	var hungry: int = _app.seat_speech(Seats.RIGHT).conditioned("pass", "hungry").size()
+	hungry += BOOK.conditioned("pass", "hungry").size()
+	var watched: int = BOOK.conditioned("pass", "watched").size()
+	watched += _app.seat_speech(Seats.RIGHT).conditioned("pass", "watched").size()
+	var expected: Array[String] = []
+	for _line: int in hungry:
+		expected.append("hungry")
+	for _line: int in watched:
+		expected.append("watched")
+	assert_array(said).is_equal(expected)

@@ -245,6 +245,39 @@ func test_speech_turns_to_slogans_by_degrees_then_unison() -> void:
 				assert_str(seats[1].speech()).is_equal(seats[2].speech())
 
 
+## A condition that holds leaves the slogans as they were: the same lines turn to
+## slogans, at the same places, whether a villager has its own lines to say or not.
+func test_a_condition_leaves_the_slogans_where_they_were() -> void:
+	var table: TableScreen = await _table()
+	_force(table, DreadEffects.SLOGANS, 6)
+	var rules: SpeechRules = TableSpeech.RULES
+	var runs: Array[Array] = []
+	for kept: int in [0, rules.kept_rounds]:
+		var speech: TableSpeech = TableSpeech.new()
+		speech.hurrying = true
+		speech.setup(table.seats)
+		speech.dread = table.dread
+		var said: Array[SpeechLine] = []
+		speech.spoke.connect(
+			func(_seat: int, _event: String, line: SpeechLine) -> void: said.append(line)
+		)
+		# The player keeps the seat round after round, so seat_kept holds.
+		for _round: int in kept:
+			speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_STARTED, 0)))
+		for index: int in 24:
+			speech.say(1 + index % 2, "pass")
+		var slogans: Array[bool] = []
+		var conditioned: int = 0
+		for line: SpeechLine in said:
+			slogans.append(line.mood == SpeechBook.SLOGAN)
+			if not line.condition.is_empty():
+				conditioned += 1
+		assert_bool(conditioned > 0).is_equal(kept > 0)
+		runs.append(slogans)
+	assert_array(runs[1]).is_equal(runs[0])
+	assert_bool(runs[0].has(true)).is_true()
+
+
 func _eyes_on(seat: SeatPanel) -> BackEyes:
 	var back: TextureRect = seat.back
 	for child: Node in back.get_children():
