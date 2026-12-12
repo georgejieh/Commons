@@ -310,6 +310,7 @@ func _collection_frames() -> void:
 	await _click_button_with_text(tr("title.collection"))
 	await _frames(30)
 	await _shot(ScreenId.COLLECTION)
+	await _tally_clerk_frame()
 	var entries: Array = _current().call("entries")
 	if not entries.is_empty():
 		var last: Control = entries[-1]
@@ -319,6 +320,28 @@ func _collection_frames() -> void:
 	await _click_button_with_text(tr("coll.back"))
 	await _frames(20)
 	await _title_pressing_frame()
+
+
+## The Tally Clerk's card, open at tier 0, scrolled whole into the list's view so its
+## picture can be read, then the list scrolled back where it was.
+func _tally_clerk_frame() -> void:
+	var screen: Node = _current()
+	var named: String = tr("modifier.the_tally_clerk.name")
+	var card: Control = null
+	for entry: Control in screen.call("entries"):
+		if entry.accessibility_name == named:
+			card = entry
+	if card == null:
+		_fail("NO TALLY CLERK CARD IN THE COLLECTION")
+		return
+	var scroll: ScrollContainer = screen.call("scroll")
+	var was: int = scroll.scroll_vertical
+	scroll.ensure_control_visible(card)
+	await _frames(10)
+	_expect(scroll.get_global_rect().encloses(card.get_global_rect()), "TALLY CLERK CUT OFF")
+	await _shot("collection_tally_clerk")
+	scroll.scroll_vertical = was
+	await _frames(10)
 
 
 ## The title's name part way through its pressing, held there for the picture: a slow
