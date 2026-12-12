@@ -58,3 +58,22 @@ func play_set(tree: SceneTree, seconds: float, on_frame: Callable, act: bool) ->
 		var events: Node = WalkBase.member(table, "player")
 		if events.call("is_idle") and act:
 			driver.call("act", controller)
+		elif act:
+			_let_result_go(tree)
+
+
+## The round's result stands until it is let go: once it may go, a click in the window's
+## middle, as a player's, and the bot plays on.
+func _let_result_go(tree: SceneTree) -> void:
+	var result: Object = WalkBase.member(WalkBase.member(table, "moments"), "result")
+	if result == null or not bool(result.call("can_let_go")):
+		return
+	var at: Vector2 = tree.root.get_visible_rect().get_center()
+	for pressed: bool in [true, false]:
+		var click: InputEventMouseButton = InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.device = InputEvent.DEVICE_ID_MOUSE
+		click.pressed = pressed
+		click.position = at
+		click.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		tree.root.push_input(click, true)

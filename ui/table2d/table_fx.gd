@@ -49,7 +49,7 @@ func tag(text: String, around: Rect2, color: Color) -> Label:
 	_next_tag = (_next_tag + 1) % TAGS
 	_show(label, text, color, TAG_SIZE)
 	# Centred by its ink, which a sign or a figure's bearing sets off its box's middle.
-	var ink: Rect2 = Callout.ink_of(label)
+	var ink: Rect2 = TypeInk.of_label(label)
 	var at: Vector2 = Vector2(
 		around.get_center().x - ink.get_center().x, around.position.y - TAG_GAP - label.size.y
 	)
@@ -99,7 +99,7 @@ func fly_off(text: String, ticket: Rect2, to: Vector2, color: Color) -> void:
 	if UiMotion.reduced():
 		return
 	var label: Label = _flier(text, color)
-	var ink: Rect2 = Callout.ink_of(label)
+	var ink: Rect2 = TypeInk.of_label(label)
 	# The label is scaled about its pivot, so its ink's place from the pivot scales too.
 	var middle: float = (ink.get_center().x - label.pivot_offset.x) * FLY_SCALE.x
 	var foot: float = (ink.end.y - label.pivot_offset.y) * FLY_SCALE.x

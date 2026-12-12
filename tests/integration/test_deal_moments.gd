@@ -103,7 +103,7 @@ func _aside_ids() -> Array[int]:
 func _assert_laid_and_swept(table: TableScreen) -> void:
 	var beats: DealMoments = table.deal_beats
 	var noted: Callable = func() -> bool: return beats.note_text() == _aside_note()
-	await TestWait.until(self, noted, "the note over the set-aside cards", DEAL_WAIT)
+	await TestWait.at_table(self, table, noted, "the note over the set-aside cards", DEAL_WAIT)
 	assert_array(table.pile.top_ids()).contains_exactly_in_any_order(_aside_ids())
 	var gone: Callable = func() -> bool: return not table.pile.top_ids().has(_aside_ids()[0])
 	await TestWait.until(self, gone, "the set-aside cards to be swept off")
@@ -119,7 +119,7 @@ func test_set_aside_cards_lie_on_the_pile_and_are_swept_off() -> void:
 		{"name": tr(HANDICAP.name_key), "cards": _aside_names()}
 	)
 	var noted: Callable = func() -> bool: return beats.note_text() == said
-	await TestWait.until(self, noted, "the note over the set-aside cards", DEAL_WAIT)
+	await TestWait.at_table(self, table, noted, "the note over the set-aside cards", DEAL_WAIT)
 	var ids: Array[int] = []
 	for card: CardInstance in _aside():
 		ids.append(card.id())
@@ -142,7 +142,7 @@ func test_under_reduced_motion_the_slip_alone_names_the_set_aside_cards() -> voi
 	table.player.played.connect(look)
 	_deal_again(table)
 	var played: Callable = func() -> bool: return not seen.is_empty()
-	await TestWait.until(self, played, "the set-aside to play at the table", DEAL_WAIT)
+	await TestWait.at_table(self, table, played, "the set-aside to play at the table", DEAL_WAIT)
 	assert_array(seen).is_equal(["|0"])
 	await _assert_slip_names_them(table)
 
@@ -150,7 +150,8 @@ func test_under_reduced_motion_the_slip_alone_names_the_set_aside_cards() -> voi
 ## Once the table has played what it was given, the rules slip names the boss and the
 ## cards it set aside.
 func _assert_slip_names_them(table: TableScreen) -> void:
-	await TestWait.until(self, table.player.is_idle, "the table to play out the deal", DEAL_WAIT)
+	var idle: Callable = table.player.is_idle
+	await TestWait.at_table(self, table, idle, "the table to play out the deal", DEAL_WAIT)
 	var slip: String = table.debuffs.lines.get_parsed_text()
 	assert_str(slip).contains(tr(HANDICAP.name_key))
 	assert_str(slip).contains(tr("table.set_aside").format({"cards": _aside_names()}))
@@ -252,7 +253,7 @@ func test_a_bid_hurried_through_the_beat_leaves_no_set_aside_card() -> void:
 	var table: TableScreen = await _handicap_table()
 	var beats: DealMoments = table.deal_beats
 	var noted: Callable = func() -> bool: return beats.note_text() == _aside_note()
-	await TestWait.until(self, noted, "the note over the set-aside cards", DEAL_WAIT)
+	await TestWait.at_table(self, table, noted, "the note over the set-aside cards", DEAL_WAIT)
 	var ids: Array[int] = _aside_ids()
 	# A claim each turn: someone takes the seat, and the deal is never made again.
 	for _command: int in MOST_COMMANDS:

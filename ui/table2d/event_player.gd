@@ -36,6 +36,10 @@ var motion: TableMotion = null
 ## Holds the queue still while it returns true, as while a scored play is acted out: the
 ## next seat's play waits for the sequence to finish or be hurried.
 var waits_on: Callable = Callable()
+## Holds the queue's events while it returns true, though not its clock: a moment that
+## stands until the player lets it go, as the round's result does (ResultBanner). Nothing
+## plays, and the queue does not drain, until then.
+var waits_for: Callable = Callable()
 
 var _queue: Array[RunEvent] = []
 var _wait: float = 0.0
@@ -115,6 +119,15 @@ func hold(seconds: float) -> void:
 	_held = true
 
 
+## The moment the queue stood for has been let go: it plays on after seconds, whatever was
+## left of its holds, which were for reading what the player has now read.
+func go_on_after(seconds: float) -> void:
+	if is_idle():
+		return
+	_wait = seconds
+	_held = true
+
+
 func _process(delta: float) -> void:
 	if _queue.is_empty() and not _draining:
 		return
@@ -123,7 +136,7 @@ func _process(delta: float) -> void:
 	if waits_on.is_valid() and bool(waits_on.call()):
 		return
 	_wait -= delta
-	while _wait <= 0.0 and not _queue.is_empty():
+	while _wait <= 0.0 and not _queue.is_empty() and not _stands():
 		if _round_over and _queue[0].type == RunEvent.Type.DEALT:
 			_round_over = false
 			_wait = 0.0
@@ -150,6 +163,9 @@ func _process(delta: float) -> void:
 			_round_over = true
 		elif event.type == RunEvent.Type.SET_ENDED:
 			_round_over = false
+	if _stands():
+		_draining = true
+		return
 	if not _queue.is_empty():
 		return
 	# A moment still playing out finishes before the table moves on.
@@ -160,6 +176,11 @@ func _process(delta: float) -> void:
 		# at once.
 		_wait = 0.0
 		drained.emit()
+
+
+## True while a moment stands for the player to let it go.
+func _stands() -> bool:
+	return waits_for.is_valid() and bool(waits_for.call())
 
 
 ## A play waits only until its cards land when its score is counted next.

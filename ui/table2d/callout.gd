@@ -4,16 +4,14 @@ extends Control
 ## word slams onto it, and it whips off again. A cut-in is the smaller kind, for a
 ## villager's call, with their face on the cloth. A takeover dims the room and turns
 ## the poster's sun rays behind the banner, for a bomb or the end of a round. It takes
-## the screen on purpose and gives it back within about a second; nothing can be
-## clicked while events play, so it never covers a choice. Reduced motion shows the
-## same banner without the whip, slam or turning rays.
+## the screen on purpose and gives it back within about a second, but for the round's
+## result, which stands until let_go() (ResultBanner). Nothing can be clicked while events
+## play. Reduced motion shows the same banner without the whip, slam or turning rays.
 
 ## How loud a shout is: a cut-in for a villager's call, a takeover for a bomb or a round's end. The
 ## tier indexes the per-tier constants below.
 enum Tier { CUT_IN, TAKEOVER }
 
-## How many rays the poster's sun has; every other one is drawn.
-const RAYS: int = 28
 ## The tilt of the band, the word and the face, in radians.
 const BAND_TILT: float = -0.06
 ## The band's height in pixels, per tier.
@@ -34,10 +32,6 @@ const SLAM: float = 0.2
 const WHIP_OUT: float = 0.16
 ## The scale the word starts at before it slams down to full size.
 const SLAM_FROM: float = 2.6
-## The rays' opacity at full glow, from 0 to 1.
-const RAY_ALPHA: float = 0.3
-## How fast the rays turn, in radians a second.
-const RAY_SPEED: float = 0.45
 ## The thickness of the trim along the band's edges, in pixels.
 const EDGE: float = 6.0
 ## The side of the villager's photograph, paper edge and all, on the cloth at most, in
@@ -52,6 +46,12 @@ const SUB_GAP: Array[float] = [22.0, 30.0]
 ## The cloth is art of a fixed size: the word grows with the text size only while it
 ## fills no more than this share of the band's height and of the screen's width.
 const WORD_ROOM: Vector2 = Vector2(0.9, 0.8)
+## The hint's type at Standard.
+const HINT_SIZE: int = 22
+## The space between the hint's ink and the line's over it, in pixels.
+const HINT_GAP: float = 18.0
+## The hint's strength: the call-out's pale ink, quieter.
+const HINT_STRENGTH: float = 0.72
 
 ## How far the cloth has crossed, from 0 to 1. Tweened; the banner is drawn from it.
 var wipe: float = 0.0
@@ -70,6 +70,9 @@ var _from_left: bool = true
 var _spin: float = 0.0
 var _word: Label = Label.new()
 var _sub: Label = Label.new()
+var _hint: Label = Label.new()
+## True while the banner stands for the player to let it go.
+var _waits: bool = false
 var _face: BannerPhoto = BannerPhoto.new()
 var _tween: Tween = null
 var _held_at: Vector2 = Vector2.ZERO
@@ -78,7 +81,7 @@ var _held_scale: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for label: Label in [_word, _sub]:
+	for label: Label in [_word, _sub, _hint]:
 		label.theme_type_variation = CommonsTheme.TITLE
 		label.add_theme_color_override("font_color", ScreenKit.STYLE.paper_bright)
 		label.add_theme_color_override("font_outline_color", ScreenKit.INK)
@@ -87,6 +90,8 @@ func _ready() -> void:
 		add_child(label)
 	_word.add_theme_constant_override("outline_size", 18)
 	_sub.add_theme_constant_override("outline_size", 8)
+	_hint.add_theme_constant_override("outline_size", 6)
+	_hint.self_modulate.a = HINT_STRENGTH
 	_face.rotation = BAND_TILT
 	add_child(_face)
 	_rest()
@@ -96,7 +101,8 @@ func _ready() -> void:
 ## villager, their face on the side they sit. A picture another node holds up on the band,
 ## as Plot Seized's torn card, is given by its size, held, in its own pixels: the band
 ## keeps it room as it keeps a face, and held_place and held_scale say where it stands.
-## Returns the seconds it takes the screen.
+## A hint, a quieter third line saying how to go on, makes the banner stand once it is in
+## until let_go(). Returns the seconds it takes the screen, or until it stands.
 func shout(
 	word: String,
 	tier: Tier,
@@ -104,26 +110,31 @@ func shout(
 	sub: String = "",
 	face: Texture2D = null,
 	from_left: bool = true,
-	held: Vector2 = Vector2.ZERO
+	held: Vector2 = Vector2.ZERO,
+	hint: String = ""
 ) -> float:
 	_rest()
 	_tier = tier
 	_cloth = cloth
 	_from_left = from_left
-	_lay_out(word.to_upper(), sub, face, held)
+	_waits = not hint.is_empty()
+	_lay_out(word.to_upper(), sub, face, held, hint)
 	visible = true
 	set_process(true)
-	_tween = create_tween().set_parallel(true)
 	if UiMotion.reduced():
 		wipe = 1.0
 		glow = 1.0
-		_tween.tween_interval(seconds_for(tier))
-		_tween.chain().tween_callback(_rest)
 		queue_redraw()
-		return seconds_for(tier)
+		if not _waits:
+			_tween = create_tween()
+			_tween.tween_interval(seconds_for(tier))
+			_tween.tween_callback(_rest)
+		return 0.0 if _waits else seconds_for(tier)
+	_tween = create_tween().set_parallel(true)
 	_word.scale = Vector2.ONE * SLAM_FROM
 	_word.modulate.a = 0.0
 	_sub.modulate.a = 0.0
+	_hint.modulate.a = 0.0
 	var side: float = -1.0 if from_left else 1.0
 	var face_rest: Vector2 = _face.position
 	_face.position.x += side * size.x * 0.4
@@ -137,16 +148,40 @@ func shout(
 	var slam: PropertyTweener = _tween.tween_property(_word, "scale", Vector2.ONE, SLAM)
 	slam.set_delay(WHIP_IN * 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(_word, "modulate:a", 1.0, SLAM * 0.4).set_delay(WHIP_IN * 0.5)
-	_tween.tween_property(_sub, "modulate:a", 1.0, SLAM).set_delay(WHIP_IN + SLAM * 0.5)
+	for line: Label in [_sub, _hint]:
+		_tween.tween_property(line, "modulate:a", 1.0, SLAM).set_delay(WHIP_IN + SLAM * 0.5)
+	if _waits:
+		return WHIP_IN + SLAM
 	_tween.chain().tween_interval(HOLD[tier])
+	_whip_out()
+	return seconds_for(tier)
+
+
+## The cloth whips off, the words and the face with it, and the banner rests.
+func _whip_out() -> void:
+	var side: float = -1.0 if _from_left else 1.0
 	var out: PropertyTweener = _tween.chain().tween_property(self, "leave", 1.0, WHIP_OUT)
 	out.set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	_tween.tween_property(self, "glow", 0.0, WHIP_OUT)
-	for part: Control in [_word, _sub, _face]:
+	for part: Control in [_word, _sub, _hint, _face]:
 		_tween.tween_property(part, "modulate:a", 0.0, WHIP_OUT * 0.7)
 		_tween.tween_property(part, "position:x", part.position.x - side * 260.0, WHIP_OUT)
 	_tween.chain().tween_callback(_rest)
-	return seconds_for(tier)
+
+
+## Sends a banner that stands for the player off as a timed one leaves, and returns the
+## seconds that takes; 0 when none stands.
+func let_go() -> float:
+	if not is_waiting():
+		return 0.0
+	_waits = false
+	UiMotion.end(_tween)
+	if UiMotion.reduced():
+		_rest()
+		return 0.0
+	_tween = create_tween().set_parallel(true)
+	_whip_out()
+	return WHIP_OUT
 
 
 ## The seconds a shout of this tier takes the screen, so a moment can plan around one.
@@ -166,6 +201,11 @@ func is_showing() -> bool:
 	return visible
 
 
+## True while a banner stands until the player lets it go.
+func is_waiting() -> bool:
+	return visible and _waits
+
+
 ## The word now on the banner, or "" when it is down. For tests.
 func shown_word() -> String:
 	return _word.text if visible else ""
@@ -177,7 +217,7 @@ func shown_sub() -> String:
 
 
 func _process(delta: float) -> void:
-	_spin += delta * RAY_SPEED
+	_spin += delta * SunRays.SPEED
 	queue_redraw()
 
 
@@ -186,7 +226,8 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(ScreenKit.INK, DIM[_tier] * glow))
 	if _tier == Tier.TAKEOVER:
-		_draw_rays(Vector2(middle_x if middle_x >= 0.0 else size.x / 2.0, size.y / 2.0))
+		var sun: Vector2 = Vector2(middle_x if middle_x >= 0.0 else size.x / 2.0, size.y / 2.0)
+		SunRays.draw(self, sun, size.length(), _spin, Color(ScreenKit.GLOW, SunRays.ALPHA * glow))
 	draw_set_transform(size / 2.0, BAND_TILT)
 	var half: float = size.x * 0.75
 	var tall: float = BAND_HEIGHT[_tier]
@@ -205,23 +246,6 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0)
 
 
-## The poster's sun rays, every other wedge of a turning wheel behind the banner.
-func _draw_rays(middle: Vector2) -> void:
-	var reach: float = size.length()
-	var wedge: float = TAU / RAYS
-	var ink: Color = Color(ScreenKit.GLOW, RAY_ALPHA * glow)
-	for ray: int in range(0, RAYS, 2):
-		var angle: float = _spin + wedge * ray
-		var points: PackedVector2Array = PackedVector2Array(
-			[
-				middle,
-				middle + Vector2.from_angle(angle) * reach,
-				middle + Vector2.from_angle(angle + wedge) * reach,
-			]
-		)
-		draw_colored_polygon(points, ink)
-
-
 ## Where the ink of the shout's words lies on screen once they land, so a piece set beside
 ## them stays clear: their resting places, whatever scale the slam has them at now.
 func text_rect() -> Rect2:
@@ -235,7 +259,7 @@ func text_rect() -> Rect2:
 			* Transform2D(BAND_TILT, label.position + pivot)
 			* Transform2D(0.0, -pivot)
 		)
-		var ink: Rect2 = ink_of(label)
+		var ink: Rect2 = TypeInk.of_label(label)
 		for corner: Vector2 in [ink.position, ink.end, Vector2(ink.end.x, ink.position.y)]:
 			points.append(rest * corner)
 		points.append(rest * Vector2(ink.position.x, ink.end.y))
@@ -259,9 +283,9 @@ func held_scale() -> float:
 	return _held_scale
 
 
-## The word's label, the line's label and the face, for tests.
+## The word's label, the line's label, the face and the hint's label, for tests.
 func parts() -> Array[Control]:
-	return [_word, _sub, _face]
+	return [_word, _sub, _face, _hint]
 
 
 ## The side of a face on the cloth of a tier: FACE_SIZE, or less where the band is too
@@ -271,13 +295,12 @@ static func face_size(tier: Tier) -> float:
 
 
 ## The face, or a picture held up, and the words stand as one group on the band's middle,
-## the screen's: the words' ink, word over line, on the band's centre line, and the
-## picture, tilted with the band and as tall as a face, at the end of the group on its
-## side, FACE_GAP from the words' paint. The group is centred by what is painted: the
-## words' outline as the font strokes it and the picture's painted edge (fix 19: half the
-## outline size taken for the outline's reach stood CALL! with its face 2 px off along the
-## band). Words alone stand centred by their ink.
-func _lay_out(word: String, sub: String, face: Texture2D, held: Vector2) -> void:
+## the screen's: the words' ink, word over line over hint, on the band's centre line, and
+## the picture, tilted with the band and as tall as a face, at the end of the group on its
+## side, FACE_GAP from the words' paint. Such a group is centred by its paint, outlines and
+## the picture's painted edge (fix 19: half the outline size taken for the outline stood
+## CALL! 2 px off); words alone stand centred by their ink.
+func _lay_out(word: String, sub: String, face: Texture2D, held: Vector2, hint: String) -> void:
 	var side: float = -1.0 if _from_left else 1.0
 	var face_side: float = face_size(_tier)
 	var picture: float = 0.0
@@ -299,21 +322,24 @@ func _lay_out(word: String, sub: String, face: Texture2D, held: Vector2) -> void
 	)
 	_sub.text = sub
 	_sub.add_theme_font_size_override("font_size", _fitted(sub, SUB_SIZE[_tier], 0.4, room))
-	for label: Label in [_word, _sub]:
+	_hint.text = hint
+	_hint.add_theme_font_size_override("font_size", TextSize.px(HINT_SIZE))
+	for label: Label in [_word, _sub, _hint]:
 		label.reset_size()
 		label.pivot_offset = label.size / 2.0
-	var word_ink: Rect2 = ink_of(_word)
-	var sub_ink: Rect2 = ink_of(_sub) if not sub.is_empty() else Rect2()
+	var word_ink: Rect2 = TypeInk.of_label(_word)
+	var sub_ink: Rect2 = TypeInk.of_label(_sub) if not sub.is_empty() else Rect2()
+	var hint_ink: Rect2 = TypeInk.of_label(_hint) if not hint.is_empty() else Rect2()
 	var gap: float = SUB_GAP[_tier] if not sub.is_empty() else 0.0
-	var block: Vector2 = Vector2(
-		maxf(word_ink.size.x, sub_ink.size.x), word_ink.size.y + gap + sub_ink.size.y
-	)
+	var hint_room: float = HINT_GAP + hint_ink.size.y if not hint.is_empty() else 0.0
+	var tall: float = word_ink.size.y + gap + sub_ink.size.y + hint_room
 	var reach: Vector2 = _paint_reach(word_ink, sub_ink)
 	var along: float = 0.0
 	if picture > 0.0:
 		along = -(reach.x + reach.y) / 2.0 - side * (FACE_GAP + span.y - span.x) / 2.0
-	_set_ink(_word, word_ink, Vector2(along, (word_ink.size.y - block.y) / 2.0))
-	_set_ink(_sub, sub_ink, Vector2(along, (block.y - sub_ink.size.y) / 2.0))
+	_set_ink(_word, word_ink, Vector2(along, (word_ink.size.y - tall) / 2.0))
+	_set_ink(_sub, sub_ink, Vector2(along, (tall - sub_ink.size.y) / 2.0 - hint_room))
+	_set_ink(_hint, hint_ink, Vector2(along, (tall - hint_ink.size.y) / 2.0))
 	var near_end: float = along + (reach.y if side > 0.0 else reach.x)
 	var middle: float = near_end + side * FACE_GAP - (span.x if side > 0.0 else span.y)
 	_held_at = _on_band(Vector2(middle, 0.0))
@@ -329,32 +355,10 @@ func _paint_reach(word_ink: Rect2, sub_ink: Rect2) -> Vector2:
 		var ink: Rect2 = pair[1]
 		if label.text.is_empty():
 			continue
-		var paint: Rect2 = paint_of(label)
+		var paint: Rect2 = TypeInk.of_label(label, true)
 		reach.x = minf(reach.x, paint.position.x - ink.get_center().x)
 		reach.y = maxf(reach.y, paint.end.x - ink.get_center().x)
 	return reach
-
-
-## The box a label's ink fills in the label's own pixels, before its tilt.
-static func ink_of(label: Label) -> Rect2:
-	return _type_box(label, 0)
-
-
-## The box a label's paint fills in its own pixels, before its tilt: its glyphs as the font
-## strokes them at the label's outline size, the outline the eye takes for part of the word.
-static func paint_of(label: Label) -> Rect2:
-	return _type_box(label, label.get_theme_constant("outline_size"))
-
-
-## The box a label's glyphs fill at an outline size, in the label's own pixels.
-static func _type_box(label: Label, outline: int) -> Rect2:
-	var font: Font = label.get_theme_font("font")
-	var px: int = label.get_theme_font_size("font_size")
-	var line: TextLine = TextLine.new()
-	line.add_string(label.text, font, px)
-	var ink: Rect2 = TypeInk.box(line.get_rid(), outline)
-	var offset: Vector2 = label.get_theme_stylebox("normal").get_offset()
-	return Rect2(ink.position + offset + Vector2(0.0, font.get_ascent(px)), ink.size)
 
 
 ## Puts label so the middle of its ink, ink, stands at the point at on the band.
@@ -387,8 +391,9 @@ func _rest() -> void:
 	wipe = 0.0
 	leave = 0.0
 	glow = 0.0
+	_waits = false
 	visible = false
 	set_process(false)
-	for part: Control in [_word, _sub, _face]:
+	for part: Control in [_word, _sub, _hint, _face]:
 		part.modulate.a = 1.0
 		part.scale = Vector2.ONE

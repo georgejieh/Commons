@@ -58,7 +58,10 @@ func test_every_line_at_the_table_follows_what_it_describes() -> void:
 			checked += 1
 			var early: String = _unfinished(table)
 			assert_str(early).override_failure_message("%s: %s" % [key, early]).is_empty()
-		if director.phase() == TutorialDirector.Phase.PROMPT and key == shown:
+		if table != null and table.moments.result.can_let_go():
+			# A round's result stands until it is let go, as the player does with Enter.
+			await TestInput.tap_key(self, KEY_ENTER)
+		elif director.phase() == TutorialDirector.Phase.PROMPT and key == shown:
 			await _answer(director.step())
 		elif director.is_held() and key == shown:
 			director.release()

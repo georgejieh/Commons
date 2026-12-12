@@ -94,7 +94,7 @@ func test_a_steps_float_centres_on_its_ticket() -> void:
 					if label.text != ZEAL_TAG:
 						continue
 					seen[0] = true
-					var ink: Rect2 = label.get_global_transform() * Callout.ink_of(label)
+					var ink: Rect2 = label.get_global_transform() * TypeInk.of_label(label)
 					var chit: Rect2 = moments.tally.drawn_rects()[ScoreStep.Figure.ZEAL]
 					var off: float = ink.get_center().x - chit.get_center().x
 					if absf(off) > 1.0:
@@ -140,7 +140,7 @@ func test_the_totals_float_starts_clear_of_its_ticket() -> void:
 				var ticket: Rect2 = moments.tally.drawn_rects()[ScoreTally.TOTAL]
 				for label: Label in _fliers(moments.fx):
 					seen[0] = true
-					var ink: Rect2 = label.get_global_transform() * Callout.ink_of(label)
+					var ink: Rect2 = label.get_global_transform() * TypeInk.of_label(label)
 					var clear: float = ticket.position.y - ink.end.y
 					if clear < FLOAT_CLEAR - 0.01:
 						problems.append(

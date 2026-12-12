@@ -57,9 +57,7 @@ func test_the_next_hand_waits_until_the_round_is_put_away() -> void:
 	player.played.connect(_on_played.bind(marks, hand_view, pile, card.id()))
 	for event: RunEvent in _round_end(card):
 		player.push(event)
-	await TestWait.until(
-		self, func() -> bool: return marks.has("dealt"), "the next deal", WAIT_SECONDS
-	)
+	await _until_dealt(table, marks)
 	# The run already holds the next hand, but the fan never showed it before the deal.
 	assert_bool(marks.get("shown_after_play", true)).is_false()
 	assert_bool(marks.has("closing")).is_true()
@@ -85,11 +83,21 @@ func test_reduced_motion_still_reads_the_round_before_the_deal() -> void:
 	)
 	for event: RunEvent in _round_end(card):
 		player.push(event)
-	await TestWait.until(
-		self, func() -> bool: return marks.has("dealt"), "the next deal", WAIT_SECONDS
-	)
+	await _until_dealt(table, marks)
 	var read: float = UiMotion.PRESETS.round_close_steps * player.step
 	assert_float(float(marks["dealt"]) - float(marks["closing"])).is_greater_equal(read)
+
+
+## Waits for the next deal, letting the round's result go with the confirm key once it may
+## go, as the player does: it stands until then (ADR 0046).
+func _until_dealt(table: TableScreen, marks: Dictionary) -> void:
+	var waited: float = 0.0
+	while not marks.has("dealt") and waited < WAIT_SECONDS:
+		if table.moments.result.can_let_go():
+			await TestInput.tap_key(self, KEY_ENTER)
+		await await_idle_frame()
+		waited += get_process_delta_time()
+	assert_bool(marks.has("dealt")).override_failure_message("no next deal").is_true()
 
 
 func _on_played(
