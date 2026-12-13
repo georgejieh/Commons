@@ -5,7 +5,8 @@ use godot::prelude::*;
 use search::deal::Deal;
 use search::decision::{self, Decision};
 use search::infer::{self, Inference, PastPlay};
-use search::rank::{self, Halving, Tally};
+use search::rank::{self, Cost, Halving, Tally};
+use search::room;
 
 struct SearchExtension;
 
@@ -19,6 +20,11 @@ unsafe impl ExtensionLibrary for SearchExtension {}
 struct NativeSearch {
     // The deals the last `rank_inferred` call played, three hands of per-rank counts each.
     last_deals: Vec<u8>,
+    // Three integers per candidate from the last `rank_inferred` call, as `last_rooms`
+    // returns them.
+    last_rooms: Vec<i32>,
+    // What the last `rank_inferred` call cost, as `last_cost` returns it.
+    last_cost: Cost,
 }
 
 #[godot_api]
@@ -87,9 +93,12 @@ impl NativeSearch {
     /// order, each as the seat, the play as `tools/search_encoding.gd` writes it and the
     /// counts of the cards spent. `inference` holds the candidate deals dealt per deal kept
     /// (0 or 1 for none), the factor for a past decision where the rollout policy passes
-    /// and the seat played or the other way round, and the factor for one where both play
-    /// but not the same play. With inference off it returns what `rank` returns. The deals
-    /// it played are kept for `last_deals`.
+    /// and the seat played or the other way round, the factor for one where both play but
+    /// not the same play, the most deals kept (0 for no limit, which no play's deals then
+    /// exceed), and the share of the best weight found so far below which a replay stops (0
+    /// for none). With inference off it returns what `rank` returns. The deals it played,
+    /// each play's room and the cost are kept for `last_deals`, `last_rooms` and
+    /// `last_cost`.
     #[func]
     fn rank_inferred(
         &mut self,
@@ -100,6 +109,9 @@ impl NativeSearch {
         halving: PackedInt64Array,
         inference: PackedFloat64Array,
     ) -> PackedInt32Array {
+        self.last_deals.clear();
+        self.last_rooms.clear();
+        self.last_cost = Cost::default();
         let Some(input) = Input::read(&rules, &weights, &position, &deal, &inference) else {
             return PackedInt32Array::new();
         };
@@ -107,20 +119,23 @@ impl NativeSearch {
             godot_error!("NativeSearch.rank_inferred: cannot read the budget");
             return PackedInt32Array::new();
         };
-        let ranked = rank::rank_inferred(
+        let Some(ranking) = rank::rank_inferred(
             &input.decision,
             &input.deal,
             &input.history,
             &input.inference,
             &halving,
-        );
-        self.last_deals.clear();
-        let Some((tallies, worlds)) = ranked else {
+        ) else {
             return PackedInt32Array::new();
         };
         self.last_deals
-            .extend(worlds.iter().flatten().flatten().copied());
-        packed_tallies(Some(tallies))
+            .extend(ranking.worlds.iter().flatten().flatten().copied());
+        for tally in &ranking.tallies {
+            let parts = [tally.room, tally.landlord_above, tally.partner_above];
+            self.last_rooms.extend(parts.map(|part| part as i32));
+        }
+        self.last_cost = ranking.cost;
+        packed_tallies(Some(ranking.tallies))
     }
 
     /// Returns the deals the last `rank_inferred` call played, each three hands of per-rank
@@ -130,9 +145,63 @@ impl NativeSearch {
         PackedByteArray::from(self.last_deals.as_slice())
     }
 
+    /// Returns three integers per candidate of the last `rank_inferred` call, in order: the
+    /// deals on which a peasant's play leaves room for its side (the landlord cannot beat
+    /// the standing play without a bomb or the rocket and the partner owns it or can), the
+    /// deals on which the landlord owns or can beat it, and those on which the partner owns
+    /// or can beat it. All are zero for the landlord's decisions; empty after refused input.
+    #[func]
+    fn last_rooms(&self) -> PackedInt32Array {
+        PackedInt32Array::from(self.last_rooms.as_slice())
+    }
+
+    /// Returns what the last `rank_inferred` call cost: the candidate deals replayed, the
+    /// past decisions those replays asked the rollout policy about, the replays stopped
+    /// below the cutoff, and the rollouts played.
+    #[func]
+    fn last_cost(&self) -> PackedInt32Array {
+        let cost = self.last_cost;
+        let values = [
+            cost.replays,
+            cost.replayed_decisions,
+            cost.stopped,
+            cost.rollouts,
+        ];
+        PackedInt32Array::from(values.map(|value| value as i32).as_slice())
+    }
+
+    /// Returns three bytes per candidate for the one deal `hands` (three hands of per-rank
+    /// counts in seat order), 1 or 0 each: the play leaves room for a peasant's side, the
+    /// landlord owns or can beat the standing play, the partner owns or can beat it, as
+    /// `last_rooms` counts them. Returns an empty array for input it cannot read.
+    #[func]
+    fn rooms(
+        &self,
+        rules: PackedInt64Array,
+        weights: PackedFloat64Array,
+        position: PackedInt64Array,
+        hands: PackedByteArray,
+    ) -> PackedByteArray {
+        let decision = Decision::decode(rules.as_slice(), weights.as_slice(), position.as_slice());
+        let samples = decision::decode_hands(hands.as_slice());
+        let (Some(decision), Some([hands])) = (decision, samples.as_deref()) else {
+            godot_error!("NativeSearch.rooms: cannot read the decision or the hands");
+            return PackedByteArray::new();
+        };
+        let mut flags = Vec::with_capacity(3 * decision.candidates.len());
+        for candidate in &decision.candidates {
+            let found = room::of(&decision, hands, candidate);
+            flags.extend(
+                [found.has_room(), found.landlord_above, found.partner_above].map(u8::from),
+            );
+        }
+        PackedByteArray::from(flags.as_slice())
+    }
+
     /// Returns the deals `rank_inferred` plays on the same input when its ranking plays
-    /// `count` deals, each three hands of per-rank counts in seat order, or an empty array
-    /// for input it cannot read or cards it cannot deal.
+    /// `count` deals, or as many as the pool holds when that is fewer, each three hands of
+    /// per-rank counts in seat order, or an empty array for input it cannot read or cards
+    /// it cannot deal.
     #[func]
     fn deals(
         &self,
@@ -146,7 +215,7 @@ impl NativeSearch {
         let Some(input) = Input::read(&rules, &weights, &position, &deal, &inference) else {
             return PackedByteArray::new();
         };
-        let Some(worlds) = usize::try_from(count).ok().and_then(|count| {
+        let Some(drawn) = usize::try_from(count).ok().and_then(|count| {
             infer::worlds(
                 &input.decision,
                 &input.deal,
@@ -157,7 +226,7 @@ impl NativeSearch {
         }) else {
             return PackedByteArray::new();
         };
-        let bytes: Vec<u8> = worlds.iter().flatten().flatten().copied().collect();
+        let bytes: Vec<u8> = drawn.worlds.iter().flatten().flatten().copied().collect();
         PackedByteArray::from(bytes.as_slice())
     }
 }

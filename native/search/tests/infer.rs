@@ -25,6 +25,8 @@ const STRICT: Inference = Inference {
     oversample: 2,
     doubt: 0.0,
     partial: 0.0,
+    pool: 0,
+    cutoff: 0.0,
 };
 
 fn recorded() -> Vec<RecordedDecision> {
@@ -140,6 +142,7 @@ fn a_seat_that_passed_on_a_cheap_single_is_unlikely_to_hold_one() {
         oversample: 4,
         doubt: 0.25,
         partial: 0.25,
+        ..Inference::OFF
     };
     let with_four = infer::weigh(&mut rollout, &holds_a_four, &history, 0, &inference);
     let with_threes = infer::weigh(&mut rollout, &holds_threes, &history, 0, &inference);
@@ -161,18 +164,17 @@ fn with_no_doubt_the_deals_are_the_uniform_deals() {
     let wanted = 24;
     let inference = Inference {
         oversample: 4,
-        doubt: 1.0,
-        partial: 1.0,
+        ..Inference::OFF
     };
     let uniform: Option<Vec<[Counts; SEATS]>> =
         (0..wanted).map(|sample| deal.deal(sample)).collect();
     let dealt = infer::worlds(&decision, &deal, &history, &inference, wanted);
-    assert_eq!(dealt, uniform);
+    assert_eq!(dealt.map(|drawn| drawn.worlds), uniform);
     let inferred = Inference {
         doubt: 0.25,
         ..inference
     };
-    let drawn = infer::worlds(&decision, &deal, &history, &inferred, wanted);
+    let drawn = infer::worlds(&decision, &deal, &history, &inferred, wanted).map(|d| d.worlds);
     assert_eq!(drawn.as_ref().map(Vec::len), Some(wanted));
     assert_ne!(drawn, uniform);
 }
@@ -242,15 +244,19 @@ fn a_ranking_plays_as_many_deals_as_it_needs() {
         oversample: 4,
         doubt: 0.25,
         partial: 0.25,
+        ..Inference::OFF
     };
     let deal = hand_built_deal();
-    let (tallies, worlds) =
+    let ranking =
         rank::rank_inferred(&decision, &deal, &history, &inference, &halving).expect("a ranking");
     let needed = rank::deals_needed(decision.candidates.len(), &halving);
-    assert_eq!(tallies[0].deals as usize, needed);
+    assert_eq!(ranking.tallies[0].deals as usize, needed);
     let drawn = infer::worlds(&decision, &deal, &history, &inference, needed);
-    assert_eq!(Some(worlds), drawn);
-    let (uniform, _) = rank::rank_inferred(&decision, &deal, &history, &Inference::OFF, &halving)
+    assert_eq!(Some(ranking.worlds), drawn.map(|drawn| drawn.worlds));
+    let uniform = rank::rank_inferred(&decision, &deal, &history, &Inference::OFF, &halving)
         .expect("a ranking");
-    assert_eq!(Some(uniform), rank::rank(&decision, &deal, &halving));
+    assert_eq!(
+        Some(uniform.tallies),
+        rank::rank(&decision, &deal, &halving)
+    );
 }
