@@ -1,0 +1,12 @@
+[configuration]
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = 4.7
+reloadable = false
+
+[libraries]
+windows.debug.x86_64 = "res://native/target/release/search_gd.dll"
+windows.release.x86_64 = "res://native/target/release/search_gd.dll"
+linux.debug.x86_64 = "res://native/target/release/libsearch_gd.so"
+linux.release.x86_64 = "res://native/target/release/libsearch_gd.so"
+macos.debug = "res://native/target/release/libsearch_gd.dylib"
+macos.release = "res://native/target/release/libsearch_gd.dylib"

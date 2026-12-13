@@ -66,3 +66,7 @@ AGENTS.md
 .claude/
 .mcp.json
 .impeccable/
+
+# Native search build output
+/native/target/
+/native/search/tests/fixtures/

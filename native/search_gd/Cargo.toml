@@ -1,0 +1,13 @@
+[package]
+name = "search_gd"
+version = "0.1.0"
+edition = "2024"
+description = "Exposes the search rollouts to GDScript."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+godot = { version = "=0.5.6", default-features = false, features = ["api-4-7"] }
+search = { path = "../search" }
