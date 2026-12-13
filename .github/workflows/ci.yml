@@ -69,6 +69,7 @@ jobs:
       - uses: ./.github/actions/build-native
         with:
           windows: "true"
+          glibc: "2.28"
       - name: Move export templates to the runner's home
         run: |
           mkdir -p ~/.local/share/godot/export_templates ~/.config
