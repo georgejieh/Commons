@@ -83,8 +83,6 @@ pub struct Cost {
     pub replays: u32,
     /// Past decisions the policy was asked about over those replays.
     pub replayed_decisions: u32,
-    /// Replays stopped below the cutoff.
-    pub stopped: u32,
     /// Rollouts played; a play given a deal again is not rolled out again.
     pub rollouts: u32,
 }
@@ -138,7 +136,6 @@ pub fn rank_inferred(
         cost: Cost {
             replays: drawn.replays,
             replayed_decisions: drawn.decisions,
-            stopped: drawn.stopped,
             rollouts,
         },
         worlds: drawn.worlds,

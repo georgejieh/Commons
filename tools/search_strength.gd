@@ -10,7 +10,7 @@ const USAGE: String = (
 	+ " [--margin F] [--against medium|hard|expert] [--wild N] [--big-bombs] [--check N]"
 	+ " [--extension PATH] [--out PATH]"
 )
-const DEFAULT_EXTENSION: String = "native/search_gd/search_gd.gdextension"
+const DEFAULT_EXTENSION: String = "native_search.gdextension"
 const DEFAULT_OUT: String = "reports/search_strength.csv"
 const CSV_HEADER: String = (
 	"deals,seed,samples,candidates,margin,against,wild,big_bombs,games,wins,win_rate,"

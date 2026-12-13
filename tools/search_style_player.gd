@@ -40,8 +40,6 @@ var played_rollouts: PackedInt32Array = PackedInt32Array()
 var replays: PackedInt32Array = PackedInt32Array()
 ## Past decisions those replays asked the rollout policy about, per ranked decision.
 var replayed_decisions: PackedInt32Array = PackedInt32Array()
-## Replays stopped below the cutoff per ranked decision.
-var stopped: PackedInt32Array = PackedInt32Array()
 ## Ranked decisions as a peasant.
 var peasant_ranked: int = 0
 ## Ranked peasant decisions whose play taken leaves room for the side on the true hands.
@@ -77,8 +75,6 @@ var checked: int = 0
 var differences: int = 0
 ## Decisions the native search could not rank.
 var refused: int = 0
-## Side B's habit and how the rankings model it.
-var habits: SearchHabits = SearchHabits.new()
 
 var _native: Object
 var _expert: Callable
@@ -95,8 +91,7 @@ static func tested_seat(deal_seed: int) -> int:
 ## `native` is the extension's NativeSearch object; `halving` holds the budget, the first
 ## round's deals and the plays kept; `outrank_margin` sets `margin` and `dealing` sets
 ## `inference`. `expert` returns a stock Expert's play for the same arguments as
-## SearchStrengthMatch.decide_a, or is not valid to leave `expert_same` at 0. The first
-## `check` ranked decisions whose rollouts give no seat a lead habit are also compared with
+## SearchStrengthMatch.decide_a. The first `check` ranked decisions are also compared with
 ## ExpertSearch.roll.
 func _init(
 	native: Object,
@@ -139,16 +134,7 @@ func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> Bot
 		none.resize(plays.size())
 		return _taken(plays[style.choose(plays, none, none, hand_size, stream)])
 	var bot_table: BotTable = BotTable.of_seat(table, seat)
-	var ranking: SearchRanking = SearchRanking.new(
-		view,
-		legal,
-		bot_table,
-		config,
-		margin,
-		habits.model_rows(seat, view.public.landlord),
-		habits.in_replay(),
-		habits.model_lead_rows(seat, view.public.landlord)
-	)
+	var ranking: SearchRanking = SearchRanking.new(view, legal, bot_table, config, margin)
 	if ranking.plays.size() == 1:
 		return _taken(ranking.plays[0])
 	var call_started: int = Time.get_ticks_usec()
@@ -169,11 +155,10 @@ func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> Bot
 	_tally_room(ranking, chosen, round_state)
 	prep_ms.append((call_started - started) / USEC_PER_MSEC)
 	native_ms.append((finished - call_started) / USEC_PER_MSEC)
-	if _expert.is_valid():
-		var expert_play: BotPlay = _expert.call(round_state, table, config)
-		if expert_play.pattern.equals(ranking.plays[order[0]]):
-			expert_same += 1
-	if _check_left > 0 and ranking.is_checkable():
+	var expert_play: BotPlay = _expert.call(round_state, table, config)
+	if expert_play.pattern.equals(ranking.plays[order[0]]):
+		expert_same += 1
+	if _check_left > 0:
 		_check(ranking)
 	return _taken(ranking.plays[chosen])
 
@@ -196,7 +181,6 @@ func _tally(ranking: SearchRanking, order: Array[int], chosen: int, legal_count:
 	played_rollouts.append(ranking.played_rollouts)
 	replays.append(ranking.replays)
 	replayed_decisions.append(ranking.replayed_decisions)
-	stopped.append(ranking.stopped)
 	if ranking.position.view.public.current_play == null:
 		lead_legal.append(legal_count)
 		lead_plays.append(ranking.plays.size())

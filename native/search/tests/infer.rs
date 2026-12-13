@@ -26,7 +26,6 @@ const STRICT: Inference = Inference {
     doubt: 0.0,
     partial: 0.0,
     pool: 0,
-    cutoff: 0.0,
 };
 
 fn recorded() -> Vec<RecordedDecision> {

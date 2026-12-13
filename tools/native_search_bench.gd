@@ -8,7 +8,7 @@ extends SceneTree
 const USAGE: String = (
 	"native_search_bench.gd -- [--deals N] [--seed N] [--variants a,b]" + " [--extension PATH]"
 )
-const DEFAULT_EXTENSION: String = "native/search_gd/search_gd.gdextension"
+const DEFAULT_EXTENSION: String = "native_search.gdextension"
 const NATIVE_CLASS: String = "NativeSearch"
 const NATIVE_METHOD: String = "roll_many"
 ## Samples by candidates in a full Expert decision.

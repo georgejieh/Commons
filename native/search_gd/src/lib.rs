@@ -1,21 +1,32 @@
 //! Exposes the search rollouts to GDScript as the `NativeSearch` class: one `roll_many`,
-//! `rank` or `rank_inferred` call per decision, or one `decide` call for the rollout policy's
-//! play, packed arrays in and out.
+//! `rank` or `rank_inferred` call per decision, packed arrays in and out, or a ranking begun
+//! on a thread of its own with `begin_rank` and taken with `take_ranking`.
+
+mod job;
 
 use godot::prelude::*;
+use job::{Inputs, RankJob, Running};
 use search::deal::Deal;
 use search::decision::{self, Decision};
-use search::infer::{self, Inference, PastPlay};
-use search::rank::{self, Cost, Halving, Tally};
+use search::infer;
+use search::rank::{self, Cost, Ranking, Tally};
 use search::room;
 
 struct SearchExtension;
 
 // Required by gdext: the engine calls the library's entry point through the C interface.
 #[gdextension]
-unsafe impl ExtensionLibrary for SearchExtension {}
+unsafe impl ExtensionLibrary for SearchExtension {
+    fn on_stage_deinit(stage: InitStage) {
+        if stage == InitStage::Scene {
+            job::join_abandoned();
+        }
+    }
+}
 
-/// Plays the rollouts of one Expert decision.
+/// Plays the rollouts of one decision. Freeing it while a ranking begun with `begin_rank`
+/// still runs does not wait for the ranking: its thread owns its input, finishes on its own
+/// and drops its result, and the library waits for it before it is unloaded.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 struct NativeSearch {
@@ -26,17 +37,24 @@ struct NativeSearch {
     last_rooms: Vec<i32>,
     // What the last `rank_inferred` call cost, as `last_cost` returns it.
     last_cost: Cost,
+    // The ranking `begin_rank` started and `take_ranking` has not taken.
+    running: Option<Running>,
+}
+
+impl Drop for NativeSearch {
+    fn drop(&mut self) {
+        if let Some(running) = self.running.take() {
+            running.abandon();
+        }
+    }
 }
 
 #[godot_api]
 impl NativeSearch {
     /// Plays every candidate on every sample and returns one byte per sample and candidate,
     /// sample by sample: 1 when the searching seat's side wins. The arrays are laid out as
-    /// `tools/search_encoding.gd` writes them; `weights` may end with a table of each seat's
-    /// bonus per play kind, which every method here plays rollouts with, and another the
-    /// replay of `rank_inferred` and `deals` plays with in its place, then two tables of each
-    /// seat's liking per play kind for the groups it leads, the first for the rollouts and
-    /// the second for the replay. Returns an empty array for input it cannot read.
+    /// `tools/search_encoding.gd` writes them. Returns an empty array for input it cannot
+    /// read.
     #[func]
     fn roll_many(
         &self,
@@ -56,30 +74,6 @@ impl NativeSearch {
             return PackedByteArray::new();
         };
         PackedByteArray::from(search::roll_many(&decision, &samples).as_slice())
-    }
-
-    /// Returns the play the rollout policy makes for the position's seat on the one deal
-    /// `hands` (three hands of per-rank counts in seat order), with the seat's bonus per play
-    /// kind and lead liking from the rollout tables `weights` ends with: Medium's play, or
-    /// the play of a Medium with those habits. The play is laid out as
-    /// `tools/search_encoding.gd` writes one, a pass being type 0. The position's candidates
-    /// are not read. Returns an empty array for input it cannot read.
-    #[func]
-    fn decide(
-        &self,
-        rules: PackedInt64Array,
-        weights: PackedFloat64Array,
-        position: PackedInt64Array,
-        hands: PackedByteArray,
-    ) -> PackedInt64Array {
-        let decision = Decision::decode(rules.as_slice(), weights.as_slice(), position.as_slice());
-        let samples = decision::decode_hands(hands.as_slice());
-        let (Some(decision), Some([hands])) = (decision, samples.as_deref()) else {
-            godot_error!("NativeSearch.decide: cannot read the decision or the hands");
-            return PackedInt64Array::new();
-        };
-        let play = search::policy_play(&decision, hands);
-        PackedInt64Array::from(decision::encode_pattern(&play).as_slice())
     }
 
     /// Ranks the position's candidates, which are every play the seat considers, by
@@ -109,7 +103,7 @@ impl NativeSearch {
             godot_error!("NativeSearch.rank: cannot read the deal");
             return PackedInt32Array::new();
         };
-        let Some(halving) = decode_halving(halving.as_slice()) else {
+        let Some(halving) = job::decode_halving(halving.as_slice()) else {
             godot_error!("NativeSearch.rank: cannot read the budget");
             return PackedInt32Array::new();
         };
@@ -122,11 +116,9 @@ impl NativeSearch {
     /// counts of the cards spent. `inference` holds the candidate deals dealt per deal kept
     /// (0 or 1 for none), the factor for a past decision where the rollout policy passes
     /// and the seat played or the other way round, the factor for one where both play but
-    /// not the same play, the most deals kept (0 for no limit, which no play's deals then
-    /// exceed), and the share of the best weight found so far below which a replay stops (0
-    /// for none). With inference off it returns what `rank` returns. The deals it played,
-    /// each play's room and the cost are kept for `last_deals`, `last_rooms` and
-    /// `last_cost`.
+    /// not the same play, and the most deals kept (0 for no limit, which no play's deals then
+    /// exceed). With inference off it returns what `rank` returns. The deals it played, each
+    /// play's room and the cost are kept for `last_deals`, `last_rooms` and `last_cost`.
     #[func]
     fn rank_inferred(
         &mut self,
@@ -137,33 +129,59 @@ impl NativeSearch {
         halving: PackedInt64Array,
         inference: PackedFloat64Array,
     ) -> PackedInt32Array {
-        self.last_deals.clear();
-        self.last_rooms.clear();
-        self.last_cost = Cost::default();
-        let Some(input) = Input::read(&rules, &weights, &position, &deal, &inference) else {
-            return PackedInt32Array::new();
-        };
-        let Some(halving) = decode_halving(halving.as_slice()) else {
-            godot_error!("NativeSearch.rank_inferred: cannot read the budget");
-            return PackedInt32Array::new();
-        };
-        let Some(ranking) = rank::rank_inferred(
-            &input.decision,
-            &input.deal,
-            &input.history,
-            &input.inference,
-            &halving,
-        ) else {
-            return PackedInt32Array::new();
-        };
-        self.last_deals
-            .extend(ranking.worlds.iter().flatten().flatten().copied());
-        for tally in &ranking.tallies {
-            let parts = [tally.room, tally.landlord_above, tally.partner_above];
-            self.last_rooms.extend(parts.map(|part| part as i32));
+        let read = read_job(&rules, &weights, &position, &deal, &halving, &inference);
+        let ranking = read.and_then(|job| job.run());
+        self.keep(ranking)
+    }
+
+    /// Starts what `rank_inferred` does with the same arguments on a thread of its own and
+    /// returns true; the arguments are copied before it returns. Returns false, starting
+    /// nothing, for input it cannot read, while a ranking begun earlier has not been taken,
+    /// or when no thread can be made.
+    #[func]
+    fn begin_rank(
+        &mut self,
+        rules: PackedInt64Array,
+        weights: PackedFloat64Array,
+        position: PackedInt64Array,
+        deal: PackedInt64Array,
+        halving: PackedInt64Array,
+        inference: PackedFloat64Array,
+    ) -> bool {
+        if self.running.is_some() {
+            godot_error!("NativeSearch.begin_rank: a ranking begun earlier has not been taken");
+            return false;
         }
-        self.last_cost = ranking.cost;
-        packed_tallies(Some(ranking.tallies))
+        let Some(job) = read_job(&rules, &weights, &position, &deal, &halving, &inference) else {
+            return false;
+        };
+        match Running::start(job) {
+            Ok(running) => {
+                self.running = Some(running);
+                true
+            }
+            Err(error) => {
+                godot_error!("NativeSearch.begin_rank: cannot start a thread: {error}");
+                false
+            }
+        }
+    }
+
+    /// Returns true once the ranking `begin_rank` started has finished, so that
+    /// `take_ranking` will not wait; false while it runs or when none was begun. Never waits.
+    #[func]
+    fn is_ranked(&self) -> bool {
+        self.running.as_ref().is_some_and(Running::is_finished)
+    }
+
+    /// Returns what `rank_inferred` returns for the ranking `begin_rank` started, waiting for
+    /// it while it runs, and keeps its deals, rooms and cost for `last_deals`, `last_rooms`
+    /// and `last_cost` as `rank_inferred` does. Returns an empty array when none was begun or
+    /// the ranking could not deal.
+    #[func]
+    fn take_ranking(&mut self) -> PackedInt32Array {
+        let ranking = self.running.take().and_then(Running::take);
+        self.keep(ranking)
     }
 
     /// Returns the deals the last `rank_inferred` call played, each three hands of per-rank
@@ -184,17 +202,11 @@ impl NativeSearch {
     }
 
     /// Returns what the last `rank_inferred` call cost: the candidate deals replayed, the
-    /// past decisions those replays asked the rollout policy about, the replays stopped
-    /// below the cutoff, and the rollouts played.
+    /// past decisions those replays asked the rollout policy about, and the rollouts played.
     #[func]
     fn last_cost(&self) -> PackedInt32Array {
         let cost = self.last_cost;
-        let values = [
-            cost.replays,
-            cost.replayed_decisions,
-            cost.stopped,
-            cost.rollouts,
-        ];
+        let values = [cost.replays, cost.replayed_decisions, cost.rollouts];
         PackedInt32Array::from(values.map(|value| value as i32).as_slice())
     }
 
@@ -240,8 +252,19 @@ impl NativeSearch {
         inference: PackedFloat64Array,
         count: i64,
     ) -> PackedByteArray {
-        let Some(input) = Input::read(&rules, &weights, &position, &deal, &inference) else {
-            return PackedByteArray::new();
+        let read = Inputs::read(
+            rules.as_slice(),
+            weights.as_slice(),
+            position.as_slice(),
+            deal.as_slice(),
+            inference.as_slice(),
+        );
+        let input = match read {
+            Ok(input) => input,
+            Err(part) => {
+                godot_error!("NativeSearch.deals: cannot read {part}");
+                return PackedByteArray::new();
+            }
         };
         let Some(drawn) = usize::try_from(count).ok().and_then(|count| {
             infer::worlds(
@@ -259,52 +282,48 @@ impl NativeSearch {
     }
 }
 
-// What `rank_inferred` and `deals` read.
-struct Input {
-    decision: Decision,
-    deal: Deal,
-    history: Vec<PastPlay>,
-    inference: Inference,
+impl NativeSearch {
+    // Keeps what `ranking` played, its rooms and its cost for `last_deals`, `last_rooms` and
+    // `last_cost`, and returns its tallies as `rank_inferred` does; with no ranking, keeps
+    // nothing and returns an empty array.
+    fn keep(&mut self, ranking: Option<Ranking>) -> PackedInt32Array {
+        self.last_deals.clear();
+        self.last_rooms.clear();
+        self.last_cost = Cost::default();
+        let Some(ranking) = ranking else {
+            return PackedInt32Array::new();
+        };
+        self.last_deals
+            .extend(ranking.worlds.iter().flatten().flatten().copied());
+        for tally in &ranking.tallies {
+            let parts = [tally.room, tally.landlord_above, tally.partner_above];
+            self.last_rooms.extend(parts.map(|part| part as i32));
+        }
+        self.last_cost = ranking.cost;
+        packed_tallies(Some(ranking.tallies))
+    }
 }
 
-impl Input {
-    // Reads the input, printing an error for the first part it cannot read.
-    fn read(
-        rules: &PackedInt64Array,
-        weights: &PackedFloat64Array,
-        position: &PackedInt64Array,
-        deal: &PackedInt64Array,
-        inference: &PackedFloat64Array,
-    ) -> Option<Self> {
-        let Some(decision) =
-            Decision::decode(rules.as_slice(), weights.as_slice(), position.as_slice())
-        else {
-            godot_error!("NativeSearch: cannot read the decision");
-            return None;
-        };
-        let (deal, history) = deal
-            .as_slice()
-            .split_at_checked(search::deal::ENCODED_LENGTH)
-            .unwrap_or_default();
-        let Some(deal) = Deal::decode(deal, decision.seat, decision.landlord) else {
-            godot_error!("NativeSearch: cannot read the deal");
-            return None;
-        };
-        let Some(history) = infer::decode_history(history) else {
-            godot_error!("NativeSearch: cannot read the history");
-            return None;
-        };
-        let Some(inference) = Inference::decode(inference.as_slice()) else {
-            godot_error!("NativeSearch: cannot read the inference settings");
-            return None;
-        };
-        Some(Self {
-            decision,
-            deal,
-            history,
-            inference,
-        })
-    }
+// Copies the arguments of `rank_inferred` into a job, printing an error for the first part it
+// cannot read.
+fn read_job(
+    rules: &PackedInt64Array,
+    weights: &PackedFloat64Array,
+    position: &PackedInt64Array,
+    deal: &PackedInt64Array,
+    halving: &PackedInt64Array,
+    inference: &PackedFloat64Array,
+) -> Option<RankJob> {
+    let read = RankJob::read(
+        rules.as_slice(),
+        weights.as_slice(),
+        position.as_slice(),
+        deal.as_slice(),
+        halving.as_slice(),
+        inference.as_slice(),
+    );
+    read.map_err(|part| godot_error!("NativeSearch: cannot read {part}"))
+        .ok()
 }
 
 // Two integers per play, the deals it was rolled out on and the deals its side won, or an
@@ -319,19 +338,4 @@ fn packed_tallies(tallies: Option<Vec<Tally>>) -> PackedInt32Array {
         results.push(tally.wins as i32);
     }
     PackedInt32Array::from(results.as_slice())
-}
-
-// Reads the budget, the first round's deals and the plays to keep, each at least 1, and the
-// protected play's index or -1.
-fn decode_halving(values: &[i64]) -> Option<Halving> {
-    let [budget, first, keep, protect] = values else {
-        return None;
-    };
-    let read = |value: &i64| usize::try_from(*value).ok().filter(|&value| value > 0);
-    Some(Halving {
-        budget: read(budget)?,
-        first: read(first)?,
-        keep: read(keep)?,
-        protect: usize::try_from(*protect).ok(),
-    })
 }
