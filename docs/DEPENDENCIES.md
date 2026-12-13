@@ -5,6 +5,7 @@
 | [Godot AI](https://github.com/hi-godot/godot-ai) (`addons/godot_ai`) | 4.3.1 (`35da2c2`) | MIT | Lets an AI coding agent drive the Godot editor; development only | Coding-Solo/godot-mcp, no commits since 2026-04-16 |
 | [gdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) (`addons/gdUnit4`) | v6.2.2 (`0127a55`) | MIT | Test framework; development only | Hand-written runner |
 | [gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit) | 4.5.0 | MIT | Lint and format; development only | Nothing |
+| [godot-rust (gdext)](https://github.com/godot-rust/gdext) | `godot` crate 0.5.6, pinned in `native/search_gd/Cargo.toml` | MPL-2.0 | Binds the native search prototype to GDScript; not shipped | Nothing |
 | [Pillow](https://github.com/python-pillow/Pillow) | 12.0.0 | MIT-CMU | Image work in the art cleanup script; development only | Nothing |
 | [pytest](https://github.com/pytest-dev/pytest) | 8.4.1 | MIT | Tests for the Python tools in `tools/`; development only | Nothing |
 | [Ruff](https://github.com/astral-sh/ruff) | 0.12.9 | MIT | Lint and format for the Python tools, configured in `ruff.toml`; development only | Nothing |

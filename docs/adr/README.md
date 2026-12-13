@@ -53,3 +53,4 @@ Each record states one design or engineering decision: the context, what was dec
 | [0047](0047-a-round-has-stakes.md) | A round has stakes, and a caught lie costs the share | 2026-12-09 |
 | [0048](0048-villagers-go-hungry-and-are-watched.md) | Villagers go hungry, are watched, and show it | 2026-12-09 |
 | [0049](0049-a-villagers-state-shows-in-its-play.md) | A villager's state shows in its play | 2026-12-11 |
+| [0050](0050-native-search.md) | The Expert search can run in a native library (proposed) | 2026-12-12 |
