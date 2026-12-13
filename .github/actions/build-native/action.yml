@@ -7,6 +7,11 @@ inputs:
   windows:
     description: Also cross-build the Windows library with MinGW-w64 ("true" or "false").
     default: "false"
+  glibc:
+    description: >
+      The oldest glibc the Linux library must load on, such as "2.28"; empty links against
+      the container's own. Builds that ship set it.
+    default: ""
 
 runs:
   using: composite
@@ -15,9 +20,13 @@ runs:
       shell: bash
       env:
         WINDOWS: ${{ inputs.windows }}
+        GLIBC: ${{ inputs.glibc }}
       run: |
         packages="build-essential curl ca-certificates"
         targets=""
+        if [ -n "$GLIBC" ]; then
+          packages="$packages python3-venv"
+        fi
         if [ "$WINDOWS" = "true" ]; then
           packages="$packages gcc-mingw-w64-x86-64"
           targets="--target x86_64-pc-windows-gnu"
@@ -28,14 +37,24 @@ runs:
           | sh -s -- -y --profile minimal --default-toolchain 1.100.1 \
             --component rustfmt,clippy $targets
         echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        if [ -n "$GLIBC" ]; then
+          # cargo-zigbuild links against a chosen glibc version with Zig's linker.
+          python3 -m venv "$HOME/zigbuild"
+          "$HOME/zigbuild/bin/pip" install --no-cache-dir cargo-zigbuild==0.25.0 ziglang==0.17.1
+          echo "$HOME/zigbuild/bin" >> "$GITHUB_PATH"
+        fi
     - name: Build the library
       shell: bash
       env:
         WINDOWS: ${{ inputs.windows }}
+        GLIBC: ${{ inputs.glibc }}
       run: |
-        export PATH="$HOME/.cargo/bin:$PATH"
+        export PATH="$HOME/.cargo/bin:$HOME/zigbuild/bin:$PATH"
+        options=()
         if [ "$WINDOWS" = "true" ]; then
-          bash tools/build_native.sh --windows
-        else
-          bash tools/build_native.sh
+          options+=(--windows)
         fi
+        if [ -n "$GLIBC" ]; then
+          options+=(--glibc "$GLIBC")
+        fi
+        bash tools/build_native.sh "${options[@]}"
