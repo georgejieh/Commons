@@ -45,6 +45,14 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --release -- -D warnings
       - run: bash tools/test.sh
+      - name: Record rollouts from GDScript
+        shell: bash
+        run: |
+          godot --headless --path . --script res://tools/search_fixtures.gd -- --deals 1 2>&1 \
+            | head -c 1000000
+      - name: Replay the recorded rollouts in the native search
+        working-directory: native
+        run: cargo test --workspace --release
       - name: Smoke tournament
         timeout-minutes: 2
         run: godot --headless --path . --script res://tools/tournament.gd -- --games 200 --a medium --b easy

@@ -1,17 +1,14 @@
 name: Search strength
 
-# Builds the native search on Linux, checks it against the recorded GDScript rollouts, then
-# plays seeded duplicate deals for each search size below and gathers A's win rates, and
-# plays each prototype villager that chooses from a ranking of every play against Hard, and
-# the villager that takes the best play at other budgets, against Expert and Medium, and with
-# the unseen cards dealt by how well they explain the plays so far. A coop/ tag plays only
-# the setups that bound what inferred deals cost, give peasants a cooperation or a spite,
-# and soften the traits. Each setup's time limit is about three times what it takes on the
-# development PC.
+# Builds the native search on Linux and checks it against rollouts recorded from GDScript,
+# then plays seeded duplicate deals against Hard and gathers the win rates. A strength/ tag
+# plays an Expert with the game's ranking settings and with others; a families/ tag plays
+# each family's own config and a plain config of each tier, so a family's style can be
+# priced against its tier. Any other start plays both.
 on:
   workflow_dispatch:
   push:
-    tags: ["strength/*", "styles/*", "infer/*", "coop/*"]
+    tags: ["strength/*", "families/*"]
 
 permissions:
   contents: read
@@ -27,16 +24,7 @@ jobs:
         with:
           lfs: true
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Install a C toolchain and Rust
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends build-essential curl ca-certificates
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-            | sh -s -- -y --profile minimal --default-toolchain 1.100.1 --component rustfmt,clippy
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      - name: Build the extension
-        working-directory: native
-        run: cargo build --release -p search_gd
+      - uses: ./.github/actions/build-native
       - name: Format and lint
         working-directory: native
         run: |
@@ -55,35 +43,28 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: search-gd-linux
-          path: native/target/release/libsearch_gd.so
+          path: native/bin/libsearch_gd.so
           if-no-files-found: error
 
   strength:
     needs: build
-    if: ${{ !startsWith(github.ref_name, 'styles/') && !startsWith(github.ref_name, 'infer/') && !startsWith(github.ref_name, 'coop/') }}
+    if: ${{ !startsWith(github.ref_name, 'families/') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 120
     container:
       image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: samples-48, args: "--samples 48" }
-          - { name: samples-96, args: "--samples 96" }
-          - { name: samples-192, args: "--samples 192" }
-          - { name: samples-384, args: "--samples 384" }
-          - { name: samples-768, args: "--samples 768" }
-          - { name: candidates-5, args: "--samples 192 --candidates 5" }
-          - { name: candidates-8, args: "--samples 192 --candidates 8" }
-          - { name: margin-0.06, args: "--samples 384 --margin 0.06" }
-          - { name: margin-0, args: "--samples 384 --margin 0.0" }
-          - { name: expert-samples-384, args: "--samples 384 --against expert" }
-          - { name: expert-samples-768-candidates-5, args: "--samples 768 --candidates 5 --against expert" }
-          - { name: wild-1-samples-192, args: "--samples 192 --wild 1" }
-          - { name: wild-1-big-bombs-samples-192, args: "--samples 192 --wild 1 --big-bombs" }
-          - { name: wild-1-stock, args: "--wild 1" }
-          - { name: wild-1-big-bombs-stock, args: "--wild 1 --big-bombs" }
+          - { name: stock, args: "" }
+          - { name: stock-against-medium, args: "--against medium" }
+          - { name: uniform, args: "--oversample 0" }
+          - { name: pool-0, args: "--pool 0" }
+          - { name: pool-100, args: "--pool 100" }
+          - { name: budget-500, args: "--budget 500" }
+          - { name: wild-1, args: "--wild 1" }
+          - { name: wild-1-big-bombs, args: "--wild 1 --big-bombs" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,7 +80,7 @@ jobs:
         run: |
           mkdir -p reports
           godot --headless --path . --script res://tools/search_strength.gd -- \
-            --deals 1500 --check 20 ${{ matrix.args }} \
+            --deals 1000 --check 20 ${{ matrix.args }} \
             --out "reports/search_strength_${{ matrix.name }}.csv" 2>&1 \
             | head -c 1000000 | tee "reports/search_strength_${{ matrix.name }}.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -112,7 +93,7 @@ jobs:
 
   summary:
     needs: strength
-    if: ${{ always() && !startsWith(github.ref_name, 'styles/') && !startsWith(github.ref_name, 'infer/') && !startsWith(github.ref_name, 'coop/') }}
+    if: ${{ always() && !startsWith(github.ref_name, 'families/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -145,90 +126,55 @@ jobs:
           name: search-strength
           path: search_strength.csv
 
-  styles:
+  families:
     needs: build
     if: ${{ !startsWith(github.ref_name, 'strength/') }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.minutes }}
-    env:
-      # An infer/ tag plays only the setups that compare dealing with and without inference,
-      # and a coop/ tag only the coop group, which no other run plays.
-      PLAYS: ${{ (matrix.group == 'coop') == startsWith(github.ref_name, 'coop/') && (matrix.group == 'infer' || !startsWith(github.ref_name, 'infer/')) }}
+    timeout-minutes: 120
     container:
       image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { group: infer, name: best, minutes: 90, args: "--villager best" }
-          - { name: trios, minutes: 90, args: "--villager trios" }
-          - { name: pairs, minutes: 90, args: "--villager pairs" }
-          - { name: chains, minutes: 90, args: "--villager chains" }
-          - { name: bombs, minutes: 90, args: "--villager bombs" }
-          - { name: second, minutes: 90, args: "--villager second" }
-          - { name: third, minutes: 90, args: "--villager third" }
-          - { name: careless, minutes: 90, args: "--villager careless" }
-          - { name: loose, minutes: 90, args: "--villager loose" }
-          - { name: best-budget-500, minutes: 60, args: "--villager best --budget 500" }
-          - { name: best-budget-2000, minutes: 120, args: "--villager best --budget 2000" }
-          - { name: best-budget-4000, minutes: 210, args: "--villager best --budget 4000" }
-          - { name: best-expert-1000, minutes: 90, args: "--villager best --against expert" }
-          - { name: best-expert-4000, minutes: 220, args: "--villager best --budget 4000 --against expert" }
-          - { group: infer, name: best-medium, minutes: 90, args: "--villager best --against medium" }
-          - { group: infer, name: best-infer-o4-d0.3, minutes: 180, args: "--villager best --oversample 4 --doubt 0.3" }
-          - { group: infer, name: best-infer-o4-d0.1, minutes: 180, args: "--villager best --oversample 4 --doubt 0.1" }
-          - { group: infer, name: best-infer-o8-d0.03, minutes: 300, args: "--villager best --oversample 8 --doubt 0.03" }
-          - { group: infer, name: best-medium-infer-o4-d0.3, minutes: 180, args: "--villager best --against medium --oversample 4 --doubt 0.3" }
-          - { group: infer, name: best-medium-infer-o4-d0.1, minutes: 180, args: "--villager best --against medium --oversample 4 --doubt 0.1" }
-          - { group: infer, name: best-medium-infer-o8-d0.03, minutes: 300, args: "--villager best --against medium --oversample 8 --doubt 0.03" }
-          - { group: coop, name: best-o4-d0.1, minutes: 120, args: "--villager best --oversample 4 --doubt 0.1" }
-          - { group: coop, name: best-o4-d0.1-pool150, minutes: 60, args: "--villager best --oversample 4 --doubt 0.1 --pool 150" }
-          - { group: coop, name: best-o4-d0.1-pool100, minutes: 60, args: "--villager best --oversample 4 --doubt 0.1 --pool 100" }
-          - { group: coop, name: best-o4-d0.1-pool50, minutes: 60, args: "--villager best --oversample 4 --doubt 0.1 --pool 50" }
-          - { group: coop, name: best-o8-d0.1-pool50, minutes: 60, args: "--villager best --oversample 8 --doubt 0.1 --pool 50" }
-          - { group: coop, name: best-medium-o4-d0.1-pool100, minutes: 75, args: "--villager best --against medium --oversample 4 --doubt 0.1 --pool 100" }
-          - { group: coop, name: best-budget-500-o4-d0.1, minutes: 120, args: "--villager best --budget 500 --oversample 4 --doubt 0.1" }
-          - { group: coop, name: best-uniform, minutes: 90, args: "--villager best" }
-          - { group: coop, name: helpful-pool100, minutes: 60, args: "--villager helpful --oversample 4 --doubt 0.1 --pool 100" }
-          - { group: coop, name: helpful-pool100-partner-best, minutes: 60, args: "--villager helpful --partner best --oversample 4 --doubt 0.1 --pool 100" }
-          - { group: coop, name: spiteful-pool100, minutes: 60, args: "--villager spiteful --oversample 4 --doubt 0.1 --pool 100" }
-          - { group: coop, name: spiteful-pool100-partner-best, minutes: 60, args: "--villager spiteful --partner best --oversample 4 --doubt 0.1 --pool 100" }
-          - { group: coop, name: helpful-0.1-pool100, minutes: 60, args: "--villager helpful --cooperation 0.1 --oversample 4 --doubt 0.1 --pool 100" }
-          - { group: coop, name: helpful-0.4-pool100, minutes: 60, args: "--villager helpful --cooperation 0.4 --oversample 4 --doubt 0.1 --pool 100" }
-          - { group: coop, name: helpful_chains-pool100, minutes: 60, args: "--villager helpful_chains --oversample 4 --doubt 0.1 --pool 100" }
-          - { group: coop, name: helpful-uniform, minutes: 90, args: "--villager helpful" }
-          - { group: coop, name: trios-liking-0.1, minutes: 90, args: "--villager trios --liking 0.1" }
-          - { group: coop, name: trios-liking-0.2, minutes: 90, args: "--villager trios --liking 0.2" }
-          - { group: coop, name: pairs-liking-0.1, minutes: 90, args: "--villager pairs --liking 0.1" }
-          - { group: coop, name: pairs-liking-0.2, minutes: 90, args: "--villager pairs --liking 0.2" }
-          - { group: coop, name: second-band-0.03, minutes: 90, args: "--villager second --band 0.03" }
-          - { group: coop, name: second-band-0.05, minutes: 90, args: "--villager second --band 0.05" }
-          - { group: coop, name: careless-band-0.05, minutes: 90, args: "--villager careless --band 0.05" }
+          - { name: tier-easy, args: "--villager best --tier easy" }
+          - { name: tier-medium, args: "--villager best --tier medium" }
+          - { name: tier-hard, args: "--villager best --tier hard" }
+          - { name: tier-expert, args: "--villager best --tier expert" }
+          - { name: family-chen, args: "--family chen" }
+          - { name: family-gao, args: "--family gao" }
+          - { name: family-liu, args: "--family liu" }
+          - { name: family-xu, args: "--family xu" }
+          - { name: family-li, args: "--family li" }
+          - { name: family-qin, args: "--family qin" }
+          - { name: family-sun, args: "--family sun" }
+          - { name: family-wang, args: "--family wang" }
+          - { name: family-feng, args: "--family feng" }
+          - { name: family-zhao, args: "--family zhao" }
+          - { name: family-zhou, args: "--family zhou" }
+          - { name: family-deng, args: "--family deng" }
+          - { name: family-ma, args: "--family ma" }
+          - { name: family-tang, args: "--family tang" }
     steps:
-      - if: env.PLAYS == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
-      - if: env.PLAYS == 'true'
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - if: env.PLAYS == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: search-gd-linux
           path: native/bin
-      - if: env.PLAYS == 'true'
-        run: godot --headless --path . --import
+      - run: godot --headless --path . --import
       - name: Play
-        if: env.PLAYS == 'true'
         shell: bash
         run: |
           mkdir -p reports
           godot --headless --path . --script res://tools/search_styles.gd -- \
-            --deals 1000 --budget 1000 --first 4 --keep 2 --check 5 ${{ matrix.args }} \
+            --deals 1000 --check 5 ${{ matrix.args }} \
             --out "reports/search_styles_${{ matrix.name }}.csv" 2>&1 \
             | head -c 1000000 | tee "reports/search_styles_${{ matrix.name }}.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && env.PLAYS == 'true'
+        if: always()
         with:
           name: search-styles-${{ matrix.name }}
           path: |
@@ -236,8 +182,8 @@ jobs:
             reports/search_styles_${{ matrix.name }}_hands.csv
             reports/search_styles_${{ matrix.name }}.log
 
-  styles-summary:
-    needs: styles
+  families-summary:
+    needs: families
     if: ${{ always() && !startsWith(github.ref_name, 'strength/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
