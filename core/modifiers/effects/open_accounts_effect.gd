@@ -1,14 +1,13 @@
 class_name OpenAccountsEffect
 extends ModifierEffect
-## Each round the player declares, as a peasant, no more than their true need, their
-## Resentment falls (ADR 0032). A round as landlord declares nothing and counts for
-## nothing. The fall stops at 0, on Resentment's one path down.
+## Open Accounts: each round the player declares no more than their true need as a peasant,
+## Resentment falls. A round as landlord declares nothing and does not count.
 
-## Parameter key: the Resentment that falls for an honest declaration.
+## Parameter key: Resentment removed for an honest declaration.
 const RESENTMENT: String = "resentment"
 
 
-## Needs the Resentment.
+## Returns the parameters the effect needs: the Resentment.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([RESENTMENT])
 

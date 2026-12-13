@@ -1,6 +1,6 @@
 class_name RankMapContext
 extends RefCounted
-## Passed to the build rank map hook.
+## Passed to the build-rank-map hook.
 
 ## The seat being built.
 var seat: int
@@ -8,14 +8,13 @@ var seat: int
 var landlord: int
 ## True once a bomb has been played in this trick.
 var trick_bombed: bool
-## Bit per base rank: the ranks whose every card in the seat's hand carries the seat's
-## own stamp. 0 outside a round.
+## Bit mask of base ranks whose every card in the seat's hand carries the seat's own stamp;
+## 0 outside a round.
 var stamped: int = 0
-## Effective rank per base rank, to edit.
+## Effective rank per base rank; hooks may modify it.
 var rank_map: PackedByteArray
-## The gap between neighbouring printed ranks in rank_map: 1 for a seat's own order,
-## Standing.STEP for its standings, where a moved rank fits between two others. An effect
-## hands it to RankShift and ReversedRanks and never needs to read it.
+## Gap between adjacent printed ranks in `rank_map`: 1 for a seat's order, Standing.STEP
+## for standings. Effects pass it to RankShift and ReversedRanks.
 var step: int = 1
 
 

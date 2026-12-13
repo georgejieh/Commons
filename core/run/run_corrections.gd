@@ -1,35 +1,31 @@
 class_name RunCorrections
 extends RefCounted
-## The books command (ADR 0022): figures reported from outside the game, taken as
-## official and never refused for being untrue. A figure outside what its field holds is
-## clamped to the field; only a malformed command is refused. Against the true figures:
-## coupons or progress reported higher become the reported ones, and every later Quota's
-## target rises by the same proportion (RunBooks.norm_percent), and for coupons both
-## shops' prices too; reported lower, they become the reported ones and nothing else. A
-## meter reported higher becomes the reported one with all a real rise brings; reported
-## lower, the true meter stays and keeps counting, and the meter goes dark. The norm is
-## the same: higher is accepted, lower leaves the true norm and goes dark.
+## The books command: figures reported from outside the game are accepted as official.
+## Out-of-range figures are clamped; only a malformed command is refused. Higher coupons
+## or progress raise later Quota targets (and, for coupons, shop prices). A meter reported
+## higher is raised; reported lower, the true value stays and the figure goes dark. The
+## norm behaves likewise.
 
-## The coupons a books command reports.
+## Figure name for coupons.
 const COUPONS: String = "coupons"
-## The progress toward the Quota's target a books command reports.
+## Figure name for progress toward the Quota's target.
 const PROGRESS: String = "progress"
-## The Famine meter a books command reports.
+## Figure name for the Famine meter.
 const FAMINE: String = "famine"
-## The Denunciation meter a books command reports.
+## Figure name for the Denunciation meter.
 const DENUNCIATION: String = "denunciation"
-## The Resentment a books command reports.
+## Figure name for Resentment.
 const RESENTMENT: String = "resentment"
-## The norm a books command reports: the overfulfilment steps, as RunState.norm_steps.
+## Figure name for the norm (the overfulfilment steps, RunState.norm_steps).
 const NORM: String = "norm"
-## Every figure the books can correct, in the order a correction applies them.
+## Every figure the books can correct, in the order corrections apply them.
 const FIGURES: Array[String] = [COUPONS, PROGRESS, FAMINE, DENUNCIATION, RESENTMENT, NORM]
-## The Resentment cause a reported rise is logged under.
+## Resentment cause logged for a reported rise.
 const CAUSE: String = "books"
 
 
-## True when value is a books command's figures: known figures only, each a number, and
-## progress a number or a float saved as its bits (RunState.float_text).
+## True when `value` holds valid figures: known figures only, each a number, with progress
+## also allowed as a float saved as hex bits (RunState.float_text).
 static func is_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
@@ -47,8 +43,8 @@ static func is_valid(value: Variant) -> bool:
 	return true
 
 
-## The figures as a record keeps them: each clamped to what its field holds, whole
-## figures as whole numbers, and progress as its bits. Call only on valid figures.
+## Returns the figures in saved form: each clamped to its field's range, whole figures
+## as integers and progress as hex bits. Call only on valid figures.
 static func clamped(
 	figures: Dictionary, params: RunParams, resentment: ResentmentParams, books: BooksParams
 ) -> Dictionary:
@@ -60,21 +56,21 @@ static func clamped(
 			var progress: float = _progress(figures[figure])
 			kept[figure] = RunState.float_text(clampf(progress, 0.0, Scorer.MAX_SCORE))
 			continue
-		var most: int = books.norm_steps_max
+		var upper_bound: int = books.norm_steps_max
 		match figure:
 			COUPONS:
-				most = books.coupons_max
+				upper_bound = books.coupons_max
 			FAMINE, DENUNCIATION:
-				most = params.meter_max
+				upper_bound = params.meter_max
 			RESENTMENT:
-				most = resentment.cap
-		kept[figure] = _whole(figures[figure], most)
+				upper_bound = resentment.cap
+		kept[figure] = _whole(figures[figure], upper_bound)
 	return kept
 
 
-## Applies clamped figures against the true ones the state holds, logging meter and
-## Resentment changes into events, and returns what was corrected. target is the Quota's
-## target in force, which a reported gain in progress is a share of.
+## Applies clamped figures against the true values in `state`, logging meter and
+## Resentment changes into `events`, and returns what was corrected. `target` is the
+## Quota's target in force; a reported progress gain is measured against it.
 static func apply(
 	state: RunState,
 	figures: Dictionary,
@@ -116,8 +112,8 @@ static func apply(
 	return correction
 
 
-## Coupons become the reported figure. Reported higher, the norm and both shops' prices
-## rise by reported over true, a true count of none taken as one.
+## Sets coupons to the reported figure. If higher, the norm and both shops' prices rise by
+## reported over true, treating a true count of 0 as 1.
 static func _coupons(
 	state: RunState, reported: int, books: BooksParams, correction: BooksCorrection
 ) -> void:
@@ -133,8 +129,8 @@ static func _coupons(
 	state.coupons = reported
 
 
-## Progress becomes the reported figure. Reported higher, the norm rises by the reported
-## gain as a share of the Quota's target.
+## Sets progress to the reported figure. If higher, the norm rises by the gain as a share
+## of the Quota's target.
 static func _progress_figure(
 	state: RunState, reported: float, target: float, books: BooksParams, correction: BooksCorrection
 ) -> void:
@@ -152,8 +148,8 @@ static func _raise_norm(state: RunState, ratio: float, books: BooksParams) -> vo
 	state.books.norm_percent = RunBooks.compound(norm, ratio, books.norm_cap_percent)
 
 
-## Notes a figure that can go dark: a lower report darkens it and changes nothing else.
-## Returns the report's sign against the true figure, so a caller applies a rise.
+## Records a correction. A lower report darkens the figure and changes nothing else.
+## Returns 1 for a higher report, -1 for lower and 0 for equal.
 static func _note(
 	state: RunState, figure: String, true_value: int, reported: int, correction: BooksCorrection
 ) -> int:
@@ -173,10 +169,9 @@ static func _progress(value: Variant) -> float:
 	return 0.0 if is_nan(progress) else progress
 
 
-## A whole figure in 0..most. A number past the field's range is clamped to it, and one
-## that is not a number at all reads as none.
-static func _whole(value: Variant, most: int) -> int:
+## `value` as a whole number clamped to 0..`upper_bound`; NaN becomes 0.
+static func _whole(value: Variant, upper_bound: int) -> int:
 	var number: float = float(value)
 	if is_nan(number):
 		return 0
-	return int(clampf(floorf(number), 0.0, float(most)))
+	return int(clampf(floorf(number), 0.0, float(upper_bound)))

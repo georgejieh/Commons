@@ -1,18 +1,18 @@
 class_name SetContext
 extends RefCounted
-## Passed to the Set end hook.
+## Passed to the Set-end hook.
 
-## The index of the Set that has just ended.
+## Index of the Set that just ended.
 var set_index: int
 ## True when the Set's Quota was met.
 var target_met: bool
 ## The player's coupons before the Quota pays.
 var coupons: int = 0
-## Coupons to add to the player's, to edit.
+## Coupons to add to the player's; hooks may modify it.
 var add_coupons: int = 0
-## The steps a met Quota beat its target by, 0 for a missed one (ADR 0032).
+## Steps by which a met Quota beat its target; 0 for a missed one.
 var over_steps: int = 0
-## Resentment to add for those steps, to edit.
+## Resentment to add for those steps; hooks may modify it.
 var add_resentment: int = 0
 
 

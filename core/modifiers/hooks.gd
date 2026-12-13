@@ -2,15 +2,15 @@ class_name Hooks
 extends RefCounted
 ## The fixed hook list. Each name is also the ModifierEffect method it calls.
 
-## Builds a seat's RuleSet, from the base rules, when the table's cache is rebuilt.
+## Builds a seat's RuleSet from the base rules when the table's cache is rebuilt.
 const BUILD_RULESET: String = "build_ruleset"
-## Builds a seat's effective-rank map, when the table's cache is rebuilt.
+## Builds a seat's effective-rank map when the table's cache is rebuilt.
 const BUILD_RANK_MAP: String = "build_rank_map"
 ## After a round is dealt, with the deal, before anyone plays.
 const ON_DEAL: String = "on_deal"
 ## As a round starts, after the kitty is taken and before the first play.
 const ROUND_START: String = "round_start"
-## When a play is scored, in a preview too, so it only reads a CadreMemo.
+## When a play is scored, previews included, so it may only read a CadreMemo.
 const PLAY_SCORED: String = "play_scored"
 ## When each card of a play is scored, to change that card's Grain.
 const CARD_SCORED: String = "card_scored"
@@ -24,12 +24,12 @@ const SHOP_OPEN: String = "shop_open"
 const METER_CHANGE: String = "meter_change"
 ## Before declared needs are checked, to change how many faces of the audit die mean a check.
 const AUDIT: String = "audit"
-## After each real play or pass, never a preview (ADR 0021).
+## After each real play or pass, never a preview.
 const TURN_TAKEN: String = "turn_taken"
-## After a round's Commons split and its audit (ADR 0032).
+## After a round's Commons split and its audit.
 const NEED_SETTLED: String = "need_settled"
 
-## Every hook name: the stack lists its entries by each, and a definition may name only these.
+## Every hook name. The stack lists its entries by each, and a definition may name only these.
 const ALL: PackedStringArray = [
 	BUILD_RULESET,
 	BUILD_RANK_MAP,

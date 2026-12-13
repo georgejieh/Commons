@@ -1,15 +1,14 @@
 class_name EpilogueLine
 extends RefCounted
-## One line of a run's epilogue (ADR 0024): the families it names, its string key, and
-## their surname keys. Families that would get the same line share it, in roster order.
-## The dead families' line belongs to no family and names all the dead.
+## One epilogue line: its string key and the families it names. Families that get the same
+## line share it; the line naming the dead belongs to no family.
 
-## The families' roster IDs in roster order, or none for the line naming the dead.
+## Roster IDs of the families on the line, in roster order; empty for the dead line.
 var family_ids: Array[String] = []
-## The string key of the line's text.
+## String key of the line's text.
 var key: String
-## The named families' surname keys in roster order: for {name}, or on the dead line
-## for {names}.
+## Surname keys of the named families, in roster order; fills `{name}`, or `{names}` on
+## the dead line.
 var name_keys: Array[String] = []
 
 
@@ -17,7 +16,7 @@ func _init(line_key: String) -> void:
 	key = line_key
 
 
-## Names one more family on the line.
+## Adds a family to the line.
 func add(family_id: String, surname_key: String) -> void:
 	family_ids.append(family_id)
 	name_keys.append(surname_key)

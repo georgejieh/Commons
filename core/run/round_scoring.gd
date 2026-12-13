@@ -1,15 +1,14 @@
 class_name RoundScoring
 extends RefCounted
-## Scores one round's plays as they happen, and previews a play without scoring it. A
-## preview and the real play go through the same path, so they always agree, and a
-## preview changes nothing: hooks learn how many plays came before from the context.
+## Scores one round's plays as they happen and previews a play without scoring it. A
+## preview uses the same path as a real play, so they agree, and changes no state.
 
 var _levels: HandLevels
 var _stack: ModifierStack
 var _landlord: int = Seats.NONE
 var _scores: PackedFloat64Array = PackedFloat64Array()
 var _plays: PackedInt32Array = PackedInt32Array()
-## The Grain each seat's last play scored this round, for Collective Farm (ADR 0021).
+## The Grain each seat's last play scored this round, for Collective Farm.
 var _seat_grain: PackedFloat64Array = PackedFloat64Array()
 ## The Grain, Rate and Zeal of the play scored or previewed last.
 var _last_grain: float = 0.0
@@ -19,7 +18,7 @@ var _last_stamps_resented: bool = true
 var _last_surplus: Array[int] = []
 ## What changed the last real play's score, in order. A preview keeps none.
 var _last_steps: Array[ScoreStep] = []
-## The run's Year in play, for the hooks that grow with it (ADR 0032).
+## The run's current Year, for hooks that scale with it.
 var _year: int = 0
 
 
@@ -28,8 +27,7 @@ func _init(levels: HandLevels, stack: ModifierStack) -> void:
 	_stack = stack
 
 
-## Begins a round under this landlord seat and Year, with every seat's score and play count
-## cleared.
+## Begins a round under `landlord` and `year`, clearing every seat's score and play count.
 func start(landlord: int, year: int = 0) -> void:
 	_landlord = landlord
 	_year = year
@@ -41,8 +39,8 @@ func start(landlord: int, year: int = 0) -> void:
 	_seat_grain.resize(Seats.COUNT)
 
 
-## Scores a PLAYED event and adds it to the seat's round score. cards_left is the seat's
-## hand size once the play is made.
+## Scores a PLAYED event and adds it to the seat's round score. `cards_left` is the
+## seat's hand size after the play.
 func score(event: RoundEvent, cards_left: int = -1) -> float:
 	var total: float = _score_cards(event.cards, event.pattern, event.seat, cards_left, true)
 	_scores[event.seat] += total
@@ -66,17 +64,17 @@ func last_zeal() -> float:
 	return _last_zeal
 
 
-## What changed the last play scored, one step at a time, for the table to act out.
+## The steps that changed the last play's score, in order.
 func last_steps() -> Array[ScoreStep]:
 	return _last_steps
 
 
-## False when a hook waived the Resentment the last play's stamped cards add (ADR 0032).
+## False when a hook waived the Resentment the last play's stamped cards add.
 func last_stamps_resented() -> bool:
 	return _last_stamps_resented
 
 
-## The scored Surplus cards of the last play, which pay the player (ADR 0041).
+## The scored Surplus cards of the last play, which pay the player.
 func last_surplus_cards() -> Array[int]:
 	return _last_surplus
 
@@ -86,16 +84,16 @@ func scores() -> PackedFloat64Array:
 	return _scores
 
 
-## How the seat's cards would read and score if played now, as wanted when it names one
-## of their readings.
+## Previews how `card_ids` would read and score if `seat` played them now; `wanted`
+## selects one of their readings.
 func preview(
 	round_state: RoundState, seat: int, card_ids: Array[int], wanted: Pattern = null
 ) -> PlayPreview:
 	var reading: PlayReading = round_state.read_play(seat, card_ids, wanted)
 	if reading.pattern == null:
 		return PlayPreview.new(reading, 0.0)
-	var left: int = round_state.remaining()[seat] - reading.cards.size()
-	var scored: float = _score_cards(reading.cards, reading.pattern, seat, left)
+	var cards_left: int = round_state.remaining()[seat] - reading.cards.size()
+	var scored: float = _score_cards(reading.cards, reading.pattern, seat, cards_left)
 	var previewed: PlayPreview = PlayPreview.new(
 		reading, scored, _last_grain, _last_rate, _last_zeal
 	)

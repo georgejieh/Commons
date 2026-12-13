@@ -1,16 +1,16 @@
 class_name LevyEffect
 extends ModifierEffect
-## Each round, after the kitty and before the plot swap: the holder's highest cards go to
-## the seat on their left, which hands back as many of its lowest (ADR 0023). Highest
-## and lowest are by each seat's own rank order (CardPick).
+## Levy: each round, after the kitty and before the plot swap, the holder's highest cards
+## go to the seat on their left, which returns the same number of its lowest. Highest and
+## lowest use each seat's own rank order (CardPick).
 
-## Parameter key: how many cards each side hands over.
+## Parameter key: number of cards each side hands over.
 const CARDS: String = "cards"
-## The debuff's ID in the pool, named on every move it makes.
+## The debuff's ID, recorded on every move it makes.
 const DEBUFF_ID: String = "levy"
 
 
-## Needs the number of cards.
+## Returns the parameters the effect needs: the number of cards.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([CARDS])
 

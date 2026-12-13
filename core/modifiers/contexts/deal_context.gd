@@ -1,14 +1,14 @@
 class_name DealContext
 extends RefCounted
-## Passed to the on deal hook.
+## Passed to the on-deal hook.
 
 ## The seat that took the kitty.
 var landlord: int
-## The deal being made, with every hand, for an effect to change.
+## The deal being made, with every hand; effects may change it.
 var deal: DealResult
-## The deal stream, for effects that draw while dealing; every deal has one.
+## The deal stream, for effects that draw while dealing.
 var stream: RandomStream
-## The Year in play, for an effect whose size grows with the run (ADR 0043).
+## The current Year, for effects that scale with the run.
 var year: int
 
 

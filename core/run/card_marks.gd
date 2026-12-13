@@ -1,13 +1,9 @@
 class_name CardMarks
 extends RefCounted
-## The marks saved on deck cards, so a stamp or an enhancement outlasts its round (ADR
-## 0021, ADR 0041). Every deal builds the deck fresh, and apply() puts the saved marks
-## back on it. A plot card carries its own marks, saved with the plot; one swapped into
-## the hand is a copy, and a mark made on that copy reaches the plot's card by its ID (ADR
-## 0038). A deck card a swap took out keeps its saved marks for the next deal. stamp()
-## and enhance() are the only ways to mark a card for the run: both change the card
-## through CardModifiers and save it. A card holds one enhancement at a time, so a new
-## one replaces the old.
+## Marks saved on deck cards, so a stamp or enhancement outlasts its round. Every deal
+## builds the deck fresh and apply() puts the saved marks back. A plot card carries its own
+## marks; a copy swapped into the hand passes marks on to the plot's card by ID. stamp() and
+## enhance() are the only ways to mark a card for the run. A card holds one enhancement.
 
 ## Deck card ID to the seat whose stamp it carries. An unmarked card has no entry.
 var stamps: Dictionary[int, int] = {}
@@ -15,7 +11,8 @@ var stamps: Dictionary[int, int] = {}
 var enhancements: Dictionary[int, String] = {}
 
 
-## JSON keys are text, so IDs come back from it as strings.
+## Rebuilds the marks from `data`. JSON keys are text, so card IDs are converted back to
+## integers.
 static func from_dict(data: Dictionary) -> CardMarks:
 	var marks: CardMarks = CardMarks.new()
 	var stamp_data: Dictionary = data["stamps"]
@@ -27,7 +24,8 @@ static func from_dict(data: Dictionary) -> CardMarks:
 	return marks
 
 
-## True when data has the saved shape: two maps of card IDs, to seats and to IDs.
+## Returns true when `value` has the saved shape: two maps of card IDs, to seats and to
+## enhancement IDs.
 static func is_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
@@ -46,7 +44,7 @@ static func is_valid(value: Variant) -> bool:
 	return true
 
 
-## The marks as maps with text keys, for the run save; from_dict reads them back.
+## Returns the marks as maps with text keys, for the run save.
 func to_dict() -> Dictionary:
 	var stamp_data: Dictionary[String, int] = {}
 	for card_id: int in stamps:
@@ -68,7 +66,7 @@ func apply(cards: Array[CardInstance]) -> void:
 			CardModifiers.enhance(card, enhancements[card.id()])
 
 
-## Stamps a deck or plot card as the seat's, for the rest of the run.
+## Stamps a deck or plot card as `seat`'s for the rest of the run.
 static func stamp(state: RunState, card: CardInstance, seat: int) -> void:
 	CardModifiers.stamp(card, seat)
 	if card.origin() == CardInstance.Origin.DECK:
@@ -77,8 +75,7 @@ static func stamp(state: RunState, card: CardInstance, seat: int) -> void:
 		CardModifiers.stamp(held, seat)
 
 
-## Gives a deck or plot card the enhancement, in place of any it had, for the rest of the
-## run.
+## Gives a deck or plot card the enhancement, replacing any it had, for the rest of the run.
 static func enhance(state: RunState, card: CardInstance, enhancement_id: String) -> void:
 	CardModifiers.enhance(card, enhancement_id)
 	if card.origin() == CardInstance.Origin.DECK:
@@ -87,8 +84,8 @@ static func enhance(state: RunState, card: CardInstance, enhancement_id: String)
 		CardModifiers.enhance(held, enhancement_id)
 
 
-## The plot's own card when the card given is another copy of it, as a view holds, so
-## the mark is saved with the plot.
+# Returns the plot's own cards when `card` is another copy of one, so the mark is saved
+# with the plot.
 static func _plot_copies(state: RunState, card: CardInstance) -> Array[CardInstance]:
 	var copies: Array[CardInstance] = []
 	if card.origin() != CardInstance.Origin.PLOT:

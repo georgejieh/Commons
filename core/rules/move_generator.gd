@@ -1,30 +1,26 @@
 class_name MoveGenerator
 extends RefCounted
 ## Lists every legal play for a hand, over ranks rather than card instances, in a fixed
-## order. A chain is a sliding window over chainable ranks, and kickers are rank
-## combinations, so suits never multiply the branching. With wild cards in the hand
-## (ADR 0029) every rank can take them, each reading is listed once with the cards
-## WildSupply spends for it, and a kicker made of wild cards alone reads as the first rank
-## WildSupply offers, so readings that differ only in such a kicker are not repeated.
-## Lean generation, for bots, leaves out every play WildSupply.is_lean() refuses unbuilt.
+## order. With wild cards, each reading is listed once with the cards WildSupply spends for
+## it. Lean generation, for bots, leaves out plays WildSupply.is_lean() refuses.
 
-## The kickers a four of a kind carries: two singles or two pairs.
+## Number of kickers a four of a kind carries: two singles or two pairs.
 const FOUR_TWO_KICKERS: int = 2
-## The chain length that asks for chains of every length.
+## Chain length that asks for chains of every length.
 const ANY_LENGTH: int = 0
-## The floor under which no rank is skipped, so every play is built.
+## Floor value under which no rank is skipped, so every play is built.
 const NO_FLOOR: int = -1
 
 var _counts: PackedByteArray
 var _rules: RuleSet
 var _rank_map: PackedByteArray
 var _present: PackedByteArray = PackedByteArray()
-## A play's main rank must map above this to be worth building.
+# A play's main rank must map above this to be built.
 var _floor: int = NO_FLOOR
 var _moves: Array[Pattern] = []
-## Null when the hand holds no wild card.
+# Null when the hand holds no wild card.
 var _supply: WildSupply = null
-## When above zero, only plays of exactly this many cards: the readings of one set.
+# When above zero, only plays of exactly this many cards.
 var _target: int = 0
 
 
@@ -45,8 +41,9 @@ func _init(
 			_present.append(rank)
 
 
-## Pass null for current when leading. A pass is never listed. lean leaves out the plays
-## WildSupply.is_lean() refuses, which only a hand with a wild card has.
+## Returns the legal plays that beat `current`, or every lead when `current` is null. A pass
+## is never listed. `lean` leaves out plays WildSupply.is_lean() refuses; only a hand with
+## a wild card has any.
 static func generate(
 	counts: PackedByteArray,
 	rank_mask: int,
@@ -65,8 +62,8 @@ static func generate(
 	return generator._moves
 
 
-## Every reading of exactly these cards, in generation order, for cards that hold a wild
-## card. Readings sorts the result and reads plain cards through the classifier.
+## Returns every reading of exactly these cards in generation order, for cards that hold a
+## wild card. Readings sorts the result.
 static func exact(
 	counts: PackedByteArray, rules: RuleSet, rank_map: PackedByteArray
 ) -> Array[Pattern]:
@@ -114,7 +111,7 @@ func _follow(current: Pattern) -> void:
 		Pattern.Type.TRIO_PAIR:
 			_trios_with_kicker(Pattern.Type.TRIO_PAIR, Pattern.PAIR_WIDTH)
 		# A chain answers only at a length the follower's own rules allow: a seat without
-		# Shock Brigade has no 4-card Straight to answer one with (ADR 0039).
+		# Shock Brigade has no 4-card Straight to answer one with.
 		Pattern.Type.STRAIGHT:
 			var shortest: int = maxi(length, _rules.min_straight_length())
 			_chains(current.type, Pattern.SINGLE_WIDTH, shortest, length)
@@ -208,7 +205,7 @@ func _single_wings(start: int, length: int, body: int) -> void:
 		_kicker_sets(type, start, length, body, pairs, pair_slots, Pattern.PAIR_WIDTH)
 
 
-## Returns the ranks outside the chain that hold enough cards to be a wing.
+# Returns the ranks outside the chain that hold enough cards to be a wing.
 func _wing_pool(start: int, length: int, width: int) -> PackedByteArray:
 	var pool: PackedByteArray = PackedByteArray()
 	for rank: int in _present:
@@ -224,7 +221,7 @@ func _wing_pool(start: int, length: int, width: int) -> PackedByteArray:
 	return _offered_pool(pool, excluded, length, width)
 
 
-## Adds one play per way to pick slots ranks from the pool, each repeated width times.
+# Adds one play per way to pick `slots` ranks from the pool, each repeated `width` times.
 func _kicker_sets(
 	type: Pattern.Type,
 	main: int,
@@ -276,8 +273,8 @@ func _add_kicker_set(
 	if width == Pattern.SINGLE_WIDTH and mask & Classifier.ROCKET_MASK == Classifier.ROCKET_MASK:
 		if not _rules.rocket_may_be_kicker():
 			return
-	# Kickers of wild cards alone take the offered ranks in order, so no two plays differ
-	# only in what such a kicker reads as.
+	# Kickers made only of wild cards take the offered ranks in order, so no two plays
+	# differ only in what such a kicker reads as.
 	for index: int in wild_alone:
 		if mask & (1 << _supply.offered[index]) == 0:
 			return
@@ -373,8 +370,8 @@ func _add(type: Pattern.Type, main: int, chain: int, cards: int, kickers: Packed
 		_moves.append(move)
 
 
-## With wild cards, records the cards the move spends, or returns false when the hand
-## cannot spend it.
+# With wild cards, records the cards the move spends; returns false if the hand cannot
+# spend it.
 func _spends(move: Pattern) -> bool:
 	if _supply == null:
 		return true

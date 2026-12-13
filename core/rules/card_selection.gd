@@ -1,11 +1,11 @@
 class_name CardSelection
 extends RefCounted
-## Turns a pattern into card instances, and player picks back into a pattern. A pattern
-## spends printed ranks, which differ from its reading when a wild card stands in.
+## Converts a pattern into card instances and a card pick into readings. A pattern spends
+## printed ranks, which differ from its reading when a wild card substitutes.
 
 
-## Bots take the least valuable instances: plain before enhanced, then lowest ID.
-## Returns nothing if the hand can't make the pattern.
+## Returns the hand's cards that make `pattern`, least valuable first (plain before
+## enhanced, then lowest ID), or an empty array if the hand cannot make it.
 static func pick(hand: Hand, pattern: Pattern) -> Array[CardInstance]:
 	var needed: PackedByteArray = pattern.spent_counts()
 	var cards: Array[CardInstance] = hand.cards()
@@ -20,14 +20,14 @@ static func pick(hand: Hand, pattern: Pattern) -> Array[CardInstance]:
 	return chosen
 
 
-## Every legal reading of the cards, strongest first (Readings).
+## Returns every legal reading of the cards, strongest first (see Readings).
 static func readings(
 	cards: Array[CardInstance], rules: RuleSet, rank_map: PackedByteArray
 ) -> Array[Pattern]:
 	return Readings.of(printed_counts(cards), rules, rank_map)
 
 
-## The count of each printed rank among the cards, as a hand would count them.
+## Returns the count of each printed rank among the cards.
 static func printed_counts(cards: Array[CardInstance]) -> PackedByteArray:
 	var counts: PackedByteArray = PackedByteArray()
 	counts.resize(Ranks.COUNT)

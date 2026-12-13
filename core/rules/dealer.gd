@@ -1,27 +1,26 @@
 class_name Dealer
 extends RefCounted
-## Shuffles on the deal stream and deals. A bias uses bounded swaps after the shuffle,
-## so a deal is always O(n) with no rejection sampling. Only one bias applies per deal:
-## two would evict each other's cards, and nothing needs stacking yet.
+## Shuffles on the deal stream and deals. A bias is applied as bounded swaps after the
+## shuffle, so a deal is O(n) with no rejection sampling. Only one bias applies per deal.
 
-## The seats a deal serves.
+## Number of seats dealt to.
 const SEATS: int = Seats.COUNT
-## The cards each seat is dealt.
+## Cards dealt to each seat.
 const HAND_SIZE: int = 17
-## The cards left over for the kitty.
+## Cards left over for the kitty.
 const KITTY_SIZE: int = 3
 
 
-## Shuffles the cards on the stream, applies the bias if there is one, and deals. The cards
-## must number three hands and a kitty.
+## Shuffles the cards on `stream`, applies `bias` if any, and deals. The cards must number
+## three hands and a kitty.
 static func deal(
 	cards: Array[CardInstance], stream: RandomStream, bias: DealBias = null
 ) -> DealResult:
 	return deal_in_order(arrange(cards, stream, bias))
 
 
-## Deals cards as they lie, with no shuffle: seat 0's hand first, then seat 1's and seat
-## 2's, then the kitty. Unplanned Economy deals its gathered deck this way (ADR 0021).
+## Deals `order` without shuffling: seat 0's hand first, then seat 1's, seat 2's and the
+## kitty.
 static func deal_in_order(order: Array[CardInstance]) -> DealResult:
 	assert(order.size() == SEATS * HAND_SIZE + KITTY_SIZE)
 	var result: DealResult = DealResult.new()
@@ -49,8 +48,8 @@ static func arrange(
 	return order
 
 
-## Biases a finished deal in place, as arrange() would have. The deal hook
-## uses this, so Planned Allocation runs with every other deal effect.
+## Applies `bias` to a finished deal in place, as arrange() would. Lets the deal hook run
+## the bias with every other deal effect.
 static func rebias(dealt: DealResult, bias: DealBias, stream: RandomStream) -> void:
 	if bias == null or bias.multiplier <= 1.0:
 		return
@@ -72,8 +71,8 @@ static func _fisher_yates(order: Array[CardInstance], stream: RandomStream) -> v
 		_swap(order, index, stream.next_int(0, index))
 
 
-## Moves each outside copy of the rank into the seat with the chance that lifts its
-## total odds from q to multiplier × q: q + (1 − q) × p = multiplier × q.
+# Swaps each outside copy of the rank into the seat with the chance that lifts its total
+# odds from q to multiplier × q: q + (1 − q) × p = multiplier × q.
 static func _apply_bias(order: Array[CardInstance], bias: DealBias, stream: RandomStream) -> void:
 	var first: int = bias.seat * HAND_SIZE
 	var chance: float = float(HAND_SIZE) / order.size()
@@ -98,6 +97,6 @@ static func _apply_bias(order: Array[CardInstance], bias: DealBias, stream: Rand
 
 
 static func _swap(order: Array[CardInstance], first: int, second: int) -> void:
-	var held: CardInstance = order[first]
+	var temp: CardInstance = order[first]
 	order[first] = order[second]
-	order[second] = held
+	order[second] = temp

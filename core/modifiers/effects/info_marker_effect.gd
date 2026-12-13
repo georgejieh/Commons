@@ -1,4 +1,4 @@
 class_name InfoMarkerEffect
 extends ModifierEffect
-## Information upgrades change nothing in play. Their definition's info parameter
-## names the InfoView flags they turn on, which only the holder's view reads.
+## Information upgrades; no effect on play. The definition's info parameter names the
+## InfoView flags to enable, which only the holder's view uses.

@@ -1,12 +1,10 @@
 class_name Pattern
 extends RefCounted
-## One legal play as ranks, with its comparison key fixed at construction.
-## Ranks are base ranks. Only the key uses the effective rank. A play is a reading of the
-## cards it spends (ADR 0029): the type and ranks below are the reading, every card as
-## what it stands for, and spent holds the printed ranks only when a wild card stands in.
+## One legal play as ranks, with its comparison key fixed at construction. Ranks are base
+## ranks; only the key uses the effective rank. The type and ranks are a reading of the
+## cards spent, and `spent` holds the printed ranks only when a wild card substitutes.
 
-## The shapes a play can take, from a pass up to the rocket; plays of one type compare by
-## main rank.
+## Play shapes, from a pass up to the rocket. Plays of one type compare by main rank.
 enum Type {
 	PASS,
 	SINGLE,
@@ -31,38 +29,38 @@ const SINGLE_WIDTH: int = 1
 const PAIR_WIDTH: int = 2
 ## Cards of one rank in a trio, and in each rank of an airplane.
 const TRIO_WIDTH: int = 3
-## The fewest cards of one rank that are a bomb, and the four of a four with two. With
-## bigger bombs a bomb may hold more (ADR 0029, rule 6).
+## Fewest cards of one rank that make a bomb, and the four of a four with two. With bigger
+## bombs a bomb may hold more.
 const MIN_BOMB_WIDTH: int = 4
-## The bits the effective main rank takes at the bottom of a key.
+## Bits the effective main rank takes at the bottom of a key.
 const KEY_RANK_BITS: int = 8
-## Where a key keeps the chain length.
+## Bit position of the chain length in a key.
 const KEY_CHAIN_SHIFT: int = 8
-## Where a key keeps the card count.
+## Bit position of the card count in a key.
 const KEY_COUNT_SHIFT: int = 16
-## Where a key keeps the type, above everything else it holds.
+## Bit position of the type in a key, above everything else.
 const KEY_TYPE_SHIFT: int = 24
-## Where an identity keeps the type, above the packed counts.
+## Bit position of the type in an identity, above the packed counts.
 const IDENTITY_TYPE_SHIFT: int = 60
 
-## The shape of the play.
+## Shape of the play.
 var type: Type
-## The base rank of the play's body; of a chain, its lowest rank.
+## Base rank of the play's body; for a chain, its lowest rank.
 var main_rank: int
-## How many ranks the body spans; 1 for a play that is not a chain.
+## Number of ranks the body spans; 1 when the play is not a chain.
 var chain_length: int
-## How many cards the play spends.
+## Number of cards the play spends.
 var card_count: int
-## Sorted low to high.
+## Kicker ranks, sorted low to high.
 var kicker_ranks: PackedByteArray
-## Orders plays of one shape by main rank. Shape is everything above KEY_RANK_BITS.
+## Comparison key that orders plays of one shape by main rank. The shape is everything
+## above KEY_RANK_BITS.
 var key: int
-## The printed rank counts of the cards spent, or empty when they are the reading's own
-## counts, as they always are with no wild card standing in.
+## Printed rank counts of the cards spent, or empty when they equal the reading's counts
+## (always so when no wild card substitutes).
 var spent: PackedByteArray = PackedByteArray()
-## True when the seat that read the play holds its main rank wild. Wild ranks can be one
-## seat's alone (ADR 0039), so four of them read as that rank are the pure-wild bomb by
-## the rules of the seat that played them, whoever compares the play.
+## True when the seat that played holds the main rank wild. Wild ranks can belong to one
+## seat, so four of them are a pure-wild bomb by that seat's rules, whoever compares.
 var main_wild: bool = false
 
 
@@ -87,7 +85,7 @@ func _init(
 	)
 
 
-## The pattern of a pass: no cards and no rank.
+## Returns the pattern of a pass: no cards and no rank.
 static func pass_play() -> Pattern:
 	return Pattern.new(Type.PASS, Ranks.INVALID, 0, 0, PackedByteArray(), 0)
 
@@ -108,23 +106,22 @@ func rekeyed(effective_main: int) -> Pattern:
 	return result
 
 
-## The key without its rank: the type, card count and chain length. Plays of one shape
-## compare by rank alone.
+## Returns the key without its rank (type, card count and chain length).
 func shape() -> int:
 	return key >> KEY_RANK_BITS
 
 
-## The main rank the key compares, on the scale the play was read on.
+## Returns the main rank the key compares, on the scale the play was read on.
 func effective_rank() -> int:
 	return key & ((1 << KEY_RANK_BITS) - 1)
 
 
-## True for a Bomb or the Rocket.
+## Returns true for a Bomb or the Rocket.
 func is_bomb() -> bool:
 	return type == Type.BOMB or type == Type.ROCKET
 
 
-## Cards per rank in the body.
+## Returns the number of cards per rank in the body.
 func body_width() -> int:
 	if chain_length == 0:
 		return 0
@@ -153,7 +150,7 @@ func spent_counts() -> PackedByteArray:
 	return counts() if spent.is_empty() else spent.duplicate()
 
 
-## Cards standing in for a rank other than their own: the fewest the cards allow.
+## Returns the fewest cards that stand in for a rank other than their own.
 func stand_ins() -> int:
 	if spent.is_empty():
 		return 0
@@ -164,31 +161,31 @@ func stand_ins() -> int:
 	return total
 
 
-## Equal only for the same type and the same reading.
+## Returns an identity equal only for the same type and the same reading.
 func identity() -> int:
 	return CountKey.encode(counts()) | (type << IDENTITY_TYPE_SHIFT)
 
 
-## The same reading, whatever cards spend it and whichever scale its key was read on: a
-## seat's order or its standings (ADR 0039).
+## Returns true for the same reading, whatever cards spend it and whichever scale (a seat's
+## order or its standings) its key was read on.
 func same_reading(other: Pattern) -> bool:
 	return (
 		shape() == other.shape() and main_rank == other.main_rank and identity() == other.identity()
 	)
 
 
-## The same reading of the same cards.
+## Returns true for the same reading of the same cards.
 func equals(other: Pattern) -> bool:
 	return same_reading(other) and spent == other.spent
 
 
-## Notes whether the rules of the seat reading the play hold its main rank wild.
+## Records whether the rules of the seat reading the play hold its main rank wild.
 func read_under(rules: RuleSet) -> Pattern:
 	main_wild = rules.is_wild(main_rank)
 	return self
 
 
 ## Records the printed counts the play spends, kept only when they differ from the
-## reading's, so a play with no stand-in has an empty spent.
+## reading's counts.
 func spend(printed: PackedByteArray) -> void:
 	spent = PackedByteArray() if printed == counts() else printed.duplicate()

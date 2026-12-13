@@ -1,14 +1,14 @@
 class_name PrizeExhibitEffect
 extends ModifierEffect
-## Model cards the holder scores score their printed Grain times a multiplier in
-## hundredths, in place of what Model alone gives (ADR 0032). Flat Grain other hooks add
-## is never multiplied.
+## Prize Exhibit: Model cards the holder scores give their printed Grain times a multiplier
+## (in hundredths) instead of the normal Model bonus. Flat Grain from other hooks is not
+## multiplied.
 
-## Parameter key: the factor a Model card's printed Grain is multiplied by, in hundredths.
+## Parameter key: multiplier for a Model card's printed Grain, in hundredths.
 const TIMES_PERCENT_GRAIN: String = "times_percent_grain"
 
 
-## Needs the factor.
+## Returns the parameters the effect needs: the factor.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([TIMES_PERCENT_GRAIN])
 

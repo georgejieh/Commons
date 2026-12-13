@@ -1,18 +1,14 @@
 # gdlint: disable=max-file-lines,max-public-methods
 # Over 400 lines and 20 public methods: the run's state machine and the command surface
-# RunRecord replays: each command's gate and record, and the round in play, whose deal,
-# bidding and plays move the run between phases and are read here.
+# RunRecord replays (each command's gate and record), plus the round in play.
 class_name RunLoop
 extends RefCounted
-## Plays a run's Sets round by round: deal, bidding, plot swaps, play, scoring, banking,
-## seat persistence, debuffs, meters and Set completion. The player sits in seat 0 and
-## acts through commands; bots act in advance(). A Set is rebuilt from the RunState at
-## its start plus the player's commands, which is how saves inside a Set resume. What
-## closes a round (RoundSettlement) and a Quota (QuotaClose), the shops (RunShopVisit) and who
-## sits at the table (RunSeating) are parts of their own: the loop owns every gate and
-## every move, and calls them.
+## Plays a run's Sets round by round. The player sits in seat 0 and acts through commands;
+## bots act in advance(). A Set is rebuilt from the RunState at its start plus the player's
+## commands, which is how a save inside a Set resumes. The loop owns every gate and move;
+## RoundSettlement, QuotaClose, RunShopVisit and RunSeating do the rest.
 
-## What the loop waits on; the PLAYER ones need a command from the player.
+## What the loop waits on; the PLAYER values need a command from the player.
 enum Awaiting {
 	NOTHING,
 	PLAYER_BID,
@@ -23,20 +19,20 @@ enum Awaiting {
 	SHOP,
 	RUN_OVER,
 	REEDUCATION,
-	## Before the first play, a peasant player holding a Campaign for that moment may use
-	## it, then plays on with player_begin() (ADR 0021).
+	## Before the first play, a peasant player holding a Campaign for that moment may use it,
+	## then continues with player_begin().
 	PLAYER_OPENING,
-	## A searching villager's play is being decided outside the loop (ADR 0030): read what the
-	## search needs from search_request() and hand the play in with villager_play().
+	## A searching villager's play is being decided outside the loop: read search_request()
+	## and pass the play to villager_play().
 	VILLAGER_SEARCH,
 }
-## Why a command is refused: NOT_AWAITED when the loop waits on something else, ILLEGAL when the
-## rules forbid it.
+## Why a command is refused: NOT_AWAITED when the loop waits on something else, ILLEGAL
+## when the rules forbid it.
 enum Reason { OK, NOT_AWAITED, ILLEGAL }
 
 ## The player's seat.
 const PLAYER: int = Seats.PLAYER
-## What the loop waits on when a books command may come: the player is to act.
+## Awaiting values during which a books command is accepted.
 const BOOKS_AWAITING: Array[Awaiting] = [
 	Awaiting.PLAYER_BID,
 	Awaiting.PLAYER_SWAP,
@@ -48,31 +44,31 @@ const BOOKS_AWAITING: Array[Awaiting] = [
 	Awaiting.PLAYER_OPENING,
 ]
 
-## The run's state, which the loop moves and the views read.
+## The run's state.
 var state: RunState
-## The run's state machine, whose moves the loop makes.
+## The run's state machine.
 var flow: RunFlow
-## The checkpoint and the commands given since, which a resume replays.
+## The checkpoint and the commands since it, which a resume replays.
 var record: RunRecord = RunRecord.new()
-## How searching villagers decide, and their plays written to the record (ADR 0030).
+## How searching villagers decide; their plays are written to the record.
 var decisions: SearchedDecisions = SearchedDecisions.new(record)
 ## Called with the loop after every state move, for autosaves.
 var on_boundary: Callable = Callable()
 ## The current Set's events, which events() reads.
 var set_log: SetLog = SetLog.new()
-## The shops between Sets, and what each purchase there does. Read its counters freely;
-## buy, sell and reroll through the commands.
+## The shops between Sets. Read its counters freely; buy, sell and reroll through the
+## loop's commands.
 var visit: RunShopVisit
-## The player's Campaigns and what they hold in force this round. Use them through the
-## commands.
+## The player's Campaigns and what they keep in force this round. Use them through the
+## loop's commands.
 var campaigns: RunCampaigns
-## What the round's debuffs hold outside their hooks (ADR 0023).
+## Debuff state held outside the hooks.
 var debuffs: RunDebuffs
 ## Bot actions the round refused, which a bot must never choose. Tests read it.
 var refused_bot_actions: int = 0
-## What this run may be offered, and its stake's numbers (ADR 0025).
+## What this run may be offered, and its stake's numbers.
 var pools: RunPools
-## The arrival's script, for a tutorial run only (ADR 0026); null for every other run.
+## The tutorial script; null for every run but the tutorial.
 var tutorial: RunTutorial = null
 
 var _configs: Array[BotConfig]
@@ -92,13 +88,13 @@ var _deal: DealResult
 var _bidding: Bidding
 var _round: RoundState
 var _round_seen: int = 0
-## While the loop stands still for a villager's search: what the search reads, and the
-## loop's own copy of the moves the answer must be among.
+## While waiting for a villager's search: the request, and the legal moves the answer
+## must be among.
 var _request: SearchRequest = null
 var _request_legal: Array[Pattern] = []
 
 
-## configs has one entry per seat; the player's entry is unused.
+## `configs` has one entry per seat; the player's entry is unused.
 func _init(
 	run_state: RunState,
 	configs: Array[BotConfig],
@@ -130,7 +126,7 @@ func _init(
 	_quota_close = QuotaClose.new(state, set_log, _stack, meters, params)
 
 
-## Every Cadre either shop sells: the collective ones and the private ones.
+## Every Cadre either shop sells.
 static func all_cadres() -> Array[ModifierDef]:
 	return RunPools.STORE_CADRES.cadres + RunPools.MARKET_CADRES.cadres
 
@@ -163,8 +159,7 @@ func player_cards() -> Array[CardInstance]:
 	return cards
 
 
-## The cards the round's deal set aside face up (ADR 0043), every seat's to see; none
-## between deals.
+## The cards the deal set aside face up, visible to every seat; none between deals.
 func set_aside_cards() -> Array[CardInstance]:
 	var cards: Array[CardInstance] = []
 	if _deal != null:
@@ -173,8 +168,8 @@ func set_aside_cards() -> Array[CardInstance]:
 	return cards
 
 
-## The player's view of the round: the public view and their own cards, plus whatever
-## their information upgrades reveal. Null between rounds.
+## The player's view of the round: the public view, their own cards and whatever their
+## information upgrades reveal. Null between rounds.
 func player_view() -> SeatView:
 	if _round == null:
 		return null
@@ -185,8 +180,8 @@ func player_view() -> SeatView:
 	return view
 
 
-## What the player's information upgrades show while the landlord seat is bid for (ADR
-## 0043), or null when nothing is bid for or they show nothing then. No bot reads it.
+## What the player's information upgrades show during bidding, or null when there is no
+## bidding or nothing to show. No bot reads it.
 func bid_info() -> InfoView:
 	if _bidding == null or _deal == null:
 		return null
@@ -200,22 +195,21 @@ func _info_flags() -> int:
 	return InfoReveal.flags(held)
 
 
-## What the player's cards would score if played now, through the real scoring path, as
-## reading when one is named (ADR 0029), else as their strongest reading.
+## What `card_ids` would score if played now, as `reading` when given, else as their
+## strongest reading.
 func preview_play(card_ids: Array[int], reading: Pattern = null) -> PlayPreview:
 	return _scoring.preview(_round, PLAYER, card_ids, reading)
 
 
-## What the seat's rules and rank order are, for bots and hints.
+## The seat's rules and rank order, for bots and hints.
 func seat_table(seat: int) -> BotTable:
 	_table.refresh()
 	return BotTable.of_seat(_table, seat)
 
 
-## The current Set's target: the curve's, any boss's change, then the norm in force for
-## this Set, which leaves out what the Set itself earned once it is over and what a False
-## Report raised it by in the Set (ADR 0032), then the family's file and the corrections
-## in force (ADR 0022).
+## The current Set's target: the curve's value, any boss change, then the norm in force
+## (excluding what this Set itself earned and any False Report raise made in it), then the
+## family's file and the corrections in force.
 func target() -> float:
 	var base: float = _sets.target(state.year, state.set_type)
 	if state.boss_id != RunState.NO_BOSS:
@@ -237,7 +231,7 @@ func start_set() -> Reason:
 	record.mark(state)
 	var returned: Array[String] = RunSeating.seat_roster(state, _configs)
 	set_log.start_set(state, state.set_number())
-	# A family back from reeducation is named as the Set begins (ADR 0048).
+	# Log each family back from reeducation as the Set begins.
 	for family_id: String in returned:
 		set_log.add(
 			RunEvent.new(
@@ -266,7 +260,7 @@ func start_set() -> Reason:
 	return Reason.OK
 
 
-## Picks up at a checkpoint: past a Set or the run, or at a Set's start.
+## Resumes at a checkpoint: after a Set or the run, or at a Set's start.
 func resume_at_checkpoint() -> void:
 	match state.phase:
 		RunFlow.State.SET_END:
@@ -277,7 +271,7 @@ func resume_at_checkpoint() -> void:
 			start_set()
 
 
-## Starts the round state.round_index names.
+## Starts the round `state.round_index` names.
 func _start_round() -> void:
 	set_log.start_round()
 	campaigns.start_round()
@@ -286,7 +280,7 @@ func _start_round() -> void:
 	_seat.assign(state.landlord_seat)
 	_deal_cards()
 	if _seat.needs_bidding():
-		# Families bid by their states as they stand now (ADR 0049).
+		# Families bid according to their current states.
 		TraitShifts.apply(state, _configs, RunDefaults.VILLAGE, _meters)
 		_move(RunFlow.State.BIDDING)
 		_bidding = Bidding.new(_first_bidder())
@@ -296,7 +290,7 @@ func _start_round() -> void:
 	advance()
 
 
-## Runs bots until the player must act or the Set is over, or a replayed decision fails.
+## Runs bots until the player must act, the Set is over or a replayed decision fails.
 func advance() -> void:
 	while _awaiting == Awaiting.NOTHING and not decisions.failed():
 		if _bidding != null:
@@ -307,20 +301,19 @@ func advance() -> void:
 			return
 
 
-## Who holds the seat in the bidding under way: Seats.NONE until someone calls.
+## The landlord seat holder in the current bidding; Seats.NONE until someone calls.
 func bid_holder() -> int:
 	return Seats.NONE if _bidding == null else _bidding.landlord()
 
 
-## Calls or grabs the landlord seat with claim true, or passes on it.
+## Calls or grabs the landlord seat when `claim` is true, or passes.
 func player_bid(claim: bool) -> Reason:
 	if _awaiting != Awaiting.PLAYER_BID:
 		return Reason.NOT_AWAITED
 	_awaiting = Awaiting.NOTHING
 	record.add({"type": "bid", "claim": claim})
-	# Calling an open seat is free. Taking it from a neighbour who holds it is resented.
-	# It is charged before the bid is recorded: a grab can end the bidding and start the
-	# round, and the villagers' grudge for that round must already count it.
+	# Calling an open seat is free; grabbing it from a holder is resented. Charged before
+	# the bid is recorded, since a grab can end bidding and the round's grudges must count it.
 	if claim and bid_holder() != Seats.NONE:
 		_resent(RunDefaults.RESENTMENT.grab, Resentment.GRAB)
 	_record_bid(PLAYER, claim)
@@ -328,8 +321,8 @@ func player_bid(claim: bool) -> Reason:
 	return Reason.OK
 
 
-## Brings plot cards into the hand for this round, one for one for hand cards, up to the
-## round's swaps; the plot itself is unchanged (ADR 0038). No cards is a decline.
+## Swaps plot cards into the hand for this round, one for one with hand cards, up to the
+## swap limit; the plot is unchanged. Empty lists decline.
 func player_swap(hand_ids: Array[int], plot_ids: Array[int]) -> Reason:
 	if _awaiting != Awaiting.PLAYER_SWAP:
 		return Reason.NOT_AWAITED
@@ -345,9 +338,9 @@ func player_swap(hand_ids: Array[int], plot_ids: Array[int]) -> Reason:
 	return Reason.OK
 
 
-## No cards is a pass. reading names how the cards are read when they can be read more
-## than one way (ADR 0029); with none, the strongest reading that may be played stands.
-## The record keeps the reading only when the cards alone would not settle it.
+## Plays `card_ids`; no cards is a pass. `reading` picks how the cards are read when more
+## than one reading is possible; otherwise the strongest playable reading is used. The
+## record keeps the reading only when the cards alone would not determine it.
 func player_play(card_ids: Array[int], reading: Pattern = null) -> Reason:
 	if _awaiting != Awaiting.PLAYER_PLAY:
 		return Reason.NOT_AWAITED
@@ -362,7 +355,7 @@ func player_play(card_ids: Array[int], reading: Pattern = null) -> Reason:
 	record.add(command)
 	_awaiting = Awaiting.NOTHING
 	_collect_round_events()
-	# An Anonymous Letter in force acts on this play before the round can end.
+	# An active Anonymous Letter acts on this play before the round can end.
 	campaigns.after_player_play(card_ids.is_empty(), _round)
 	if _round.is_over():
 		_finish_round()
@@ -370,8 +363,8 @@ func player_play(card_ids: Array[int], reading: Pattern = null) -> Reason:
 	return Reason.OK
 
 
-## Uses the held Campaign in slot, on the chosen hand cards when it asks for any. A
-## refused use changes nothing; campaign_reason() says why.
+## Uses the held Campaign in `slot`, on `card_ids` when it needs cards. A refused use
+## changes nothing; campaign_reason() says why.
 func player_campaign(slot: int, card_ids: Array[int]) -> Reason:
 	var moment: CampaignContext.Moment = _campaign_moment()
 	if moment == CampaignContext.Moment.ELSEWHERE:
@@ -389,8 +382,8 @@ func player_campaign(slot: int, card_ids: Array[int]) -> Reason:
 	return Reason.OK
 
 
-## Why the held Campaign in slot cannot be used now on these cards, or OK. With
-## check_cards false the cards are left aside, for a tray that has not chosen yet.
+## Returns why the held Campaign in `slot` cannot be used now on `card_ids`, or OK. With
+## `check_cards` false the cards are ignored, for a selection not yet made.
 func campaign_reason(
 	slot: int, card_ids: Array[int] = [], check_cards: bool = true
 ) -> CampaignEffect.Reason:
@@ -400,7 +393,7 @@ func campaign_reason(
 	return campaigns.check(slot, card_ids, moment, _round)
 
 
-## Leaves the opening for the round's first play.
+## Ends the opening and continues to the round's first play.
 func player_begin() -> Reason:
 	if _awaiting != Awaiting.PLAYER_OPENING:
 		return Reason.NOT_AWAITED
@@ -410,38 +403,38 @@ func player_begin() -> Reason:
 	return Reason.OK
 
 
-## Buys the state store's Campaign in slot.
+## Buys the state store's Campaign in `slot`.
 func player_campaign_buy(slot: int) -> Reason:
 	return _shop_command({"type": "campaign_buy", "slot": slot}, visit.campaign_buy.bind(slot))
 
 
-## Buys the black market's Campaign in slot, which adds Resentment as any purchase there
-## does.
+## Buys the black market's Campaign in `slot`, which adds Resentment like any purchase
+## there.
 func player_market_campaign(slot: int) -> Reason:
 	var command: Dictionary = {"type": "market_campaign", "slot": slot}
 	return _shop_command(command, visit.market_campaign.bind(slot))
 
 
-## Enacts the state store's Reform: it lasts the rest of the run (ADR 0021).
+## Enacts the state store's Reform in `slot` for the rest of the run.
 func player_reform(slot: int) -> Reason:
 	return _shop_command({"type": "reform", "slot": slot}, visit.reform.bind(slot))
 
 
-## Buys the state store's envelope, which opens it at once (ADR 0021). Until the player
-## keeps one of its items or nothing, every other shop command is refused.
+## Buys the state store's envelope and opens it. Until the player keeps one of its items
+## or nothing, every other shop command is refused.
 func player_envelope_buy(slot: int) -> Reason:
 	return _shop_command({"type": "envelope_buy", "slot": slot}, visit.envelope_buy.bind(slot))
 
 
-## Buys the black market's Parcel: a private purchase, resented when it is bought.
+## Buys the black market's Parcel: a private purchase that adds Resentment.
 func player_market_envelope(slot: int) -> Reason:
 	var command: Dictionary = {"type": "market_envelope", "slot": slot}
 	return _shop_command(command, visit.market_envelope.bind(slot))
 
 
-## Keeps the open envelope's item at index, or nothing with EnvelopeCounter.NOTHING, and
-## closes it. A card for the deck goes in place of the deck card in out (ADR 0042). A
-## refused pick changes nothing and leaves it open.
+## Keeps the open envelope's item at `index`, or nothing with EnvelopeCounter.NOTHING, and
+## closes it. A deck card replaces the deck card `out`. A refused pick changes nothing and
+## leaves the envelope open.
 func player_envelope_pick(index: int, out: int = Deck.NO_SLOT) -> Reason:
 	var opened: EnvelopeCounter = visit.open_envelope()
 	if _awaiting != Awaiting.SHOP or opened == null:
@@ -455,11 +448,10 @@ func player_envelope_pick(index: int, out: int = Deck.NO_SLOT) -> Reason:
 	return Reason.OK
 
 
-## Takes figures reported from outside the game as official (ADR 0022): coupons, progress,
-## the three meters and the norm, by RunCorrections' names, each clamped to its field.
-## Never refused for being untrue; refused only when malformed, or while the loop is not
-## waiting on the player. A meter raised to its death ends the run at once away from the
-## table, and at the round's end at it, as every meter change does.
+## Accepts figures reported from outside the game (RunCorrections' names), each clamped to
+## its field. Refused only when malformed or while the loop is not waiting on the player.
+## A meter raised to death ends the run at once away from the table, and at the round's
+## end during play, as any meter change does.
 func player_books(figures: Dictionary) -> Reason:
 	if not BOOKS_AWAITING.has(_awaiting):
 		return Reason.NOT_AWAITED
@@ -493,7 +485,7 @@ func player_books(figures: Dictionary) -> Reason:
 	return Reason.OK
 
 
-## Declares the player's need from the Commons at the round's split.
+## Declares the player's need from the Commons for the round's split.
 func player_need(need: int) -> Reason:
 	if _awaiting != Awaiting.PLAYER_NEED:
 		return Reason.NOT_AWAITED
@@ -504,8 +496,8 @@ func player_need(need: int) -> Reason:
 	return Reason.OK
 
 
-## Leaves a finished Set for the state store, or for reeducation when it is owed. The
-## run's last Set has no shops after it: next_set() ends the run.
+## Leaves a finished Set for the state store, or for reeducation when owed. The run's
+## last Set has no shops; next_set() ends the run.
 func open_shop() -> Reason:
 	if _awaiting != Awaiting.SET_OVER or is_last_set():
 		return Reason.NOT_AWAITED
@@ -521,7 +513,7 @@ func open_shop() -> Reason:
 	return Reason.OK
 
 
-## Buys the state store's Cadre in slot.
+## Buys the state store's Cadre in `slot`.
 func player_buy(slot: int) -> Reason:
 	return _shop_command({"type": "buy", "slot": slot}, visit.buy.bind(slot))
 
@@ -531,13 +523,13 @@ func player_reroll() -> Reason:
 	return _shop_command({"type": "reroll"}, visit.reroll)
 
 
-## Issues a Directive from the state store: its hand types rise a level at once.
+## Issues the state store's Directive in `slot`: its hand types rise a level at once.
 func player_directive(slot: int) -> Reason:
 	return _shop_command({"type": "directive", "slot": slot}, visit.directive.bind(slot))
 
 
-## Buys from the black market. Every purchase there is a private one, and adds
-## Resentment. A Cadre that needs a rank is refused without one from 3 to 2 (ADR 0021).
+## Buys from the black market, which adds Resentment. A Cadre that needs a rank is
+## refused without `rank` from 3 to 2.
 func player_market_buy(slot: int, rank: int = Ranks.INVALID) -> Reason:
 	var command: Dictionary = {"type": "market_buy", "slot": slot}
 	if rank != Ranks.INVALID:
@@ -545,32 +537,32 @@ func player_market_buy(slot: int, rank: int = Ranks.INVALID) -> Reason:
 	return _shop_command(command, visit.market_buy.bind(slot, rank))
 
 
-## Sells the held Cadre at index back to the state store, or with at_market to the black
-## market, for part of its price there (ADR 0040). It leaves the board and its saved state
-## for good, and neither counter offers it again this visit. Nothing its purchase changed
-## is given back, and the sale changes no meter. A Cadre a debuff holds stays.
+## Sells the held Cadre at `index` back to the state store, or the black market with
+## `at_market`, for part of its price. It and its saved state are gone, and neither counter
+## offers it again this visit. Nothing its purchase changed is undone and no meter moves.
+## A Cadre held by a debuff cannot be sold.
 func player_sell_cadre(index: int, at_market: bool = false) -> Reason:
 	var command: Dictionary = {"type": "sell_cadre", "index": index, "market": at_market}
 	return _shop_command(command, visit.sell_cadre.bind(index, at_market))
 
 
-## Sells the held Campaign at index back to the state store, or the black market, as a
-## Cadre is sold; neither counter offers it again this visit.
+## Sells the held Campaign at `index` back to the state store, or the black market with
+## `at_market`, as a Cadre is sold; neither counter offers it again this visit.
 func player_sell_campaign(index: int, at_market: bool = false) -> Reason:
 	var command: Dictionary = {"type": "sell_campaign", "index": index, "market": at_market}
 	return _shop_command(command, visit.sell_campaign.bind(index, at_market))
 
 
-## Marks the deck card with ID card_id at the state store's desk, or with at_market at the
-## black market's, for the rest of the run (ADR 0041). The black market's stamps it as the
-## player's and is a private purchase, which adds Resentment.
+## Marks deck card `card_id` at the state store's desk, or the black market's with
+## `at_market`, for the rest of the run. The black market stamps it as the player's and
+## adds Resentment.
 func player_mark_card(card_id: int, at_market: bool = false) -> Reason:
 	var command: Dictionary = {"type": "mark_card", "card": card_id, "market": at_market}
 	return _shop_command(command, visit.mark_card.bind(card_id, at_market))
 
 
-## Buys the state store's card in slot for the communal deck, in place of the deck card
-## in out, for the rest of the run (ADR 0042).
+## Buys the state store's card in `slot` for the communal deck, replacing the deck card
+## `out`, for the rest of the run.
 func player_deck_card(slot: int, out: int) -> Reason:
 	var command: Dictionary = {"type": "deck_card", "slot": slot, "out": out}
 	return _shop_command(command, visit.deck_card.bind(slot, out))
@@ -581,25 +573,25 @@ func player_market_reroll() -> Reason:
 	return _shop_command({"type": "market_reroll"}, visit.market_reroll)
 
 
-## Buys a card for the private plot at the black market: a private purchase too.
+## Buys a plot card at the black market, which adds Resentment.
 func player_plot_card(slot: int) -> Reason:
 	return _shop_command({"type": "plot_card", "slot": slot}, visit.plot_card.bind(slot))
 
 
-## Buys a private-plot upgrade at the black market: a private purchase like any other.
+## Buys a plot upgrade at the black market, which adds Resentment.
 func player_upgrade(kind: String) -> Reason:
 	return _shop_command({"type": "upgrade", "kind": kind}, visit.upgrade.bind(kind))
 
 
-## Moves past the shops, reeducation or the run's last Set: a Year's end after the boss,
-## then the next Set or the run's end. Any other finished Set goes to the shops first,
-## through open_shop(), so a reeducation that is due is never passed by.
+## Moves on from the shops, reeducation or the run's last Set: to the Year's end after a
+## boss, then the next Set or the run's end. Any other finished Set goes to the shops via
+## open_shop(), so a due reeducation is never skipped.
 func next_set() -> Reason:
 	if not [Awaiting.SET_OVER, Awaiting.SHOP, Awaiting.REEDUCATION].has(_awaiting):
 		return Reason.NOT_AWAITED
 	if _awaiting == Awaiting.SET_OVER and not is_last_set():
 		return Reason.NOT_AWAITED
-	# An open envelope is answered before the shops are left.
+	# An open envelope must be answered before leaving the shops.
 	if visit.open_envelope() != null:
 		return Reason.NOT_AWAITED
 	if _awaiting == Awaiting.SET_OVER:
@@ -634,31 +626,29 @@ func leave_reeducation() -> Reason:
 	return next_set()
 
 
-## True while the Set in play, or the one just ended, is the run's last: its last Year's
+## True while the Set in play, or the one just ended, is the run's last: the last Year's
 ## boss Set.
 func is_last_set() -> bool:
 	return state.set_type == RunState.SetType.BOSS and state.year == _sets.years()
 
 
-## The Sets this run plays, its stake's numbers in them.
+## The Sets this run plays, with its stake's numbers.
 func sets() -> SetConfig:
 	return _sets
 
 
-## The round's deal as it was dealt, for tests and tools that check what was dealt.
+## The round's deal as dealt, for tests and tools.
 func deal() -> DealResult:
 	return _deal
 
 
-## Builds the modifier stack again from what the state holds: Cadres in slot order, then
-## the ladder's debuffs so far, as the hook order says. The loop runs it whenever the
-## inventory, the Reforms or the ladder change.
+## Rebuilds the modifier stack from the state: Cadres in slot order, then the ladder's
+## debuffs so far. Runs whenever the inventory, Reforms or ladder change.
 func rebuild_modifiers() -> void:
 	_stack.clear()
 	for cadre_id: String in state.inventory.cadres:
 		_stack.add(RunDefinitions.modifiers[cadre_id], PLAYER, state.cadre_memos.entry(cadre_id))
-	# A Reform's rule for the player's seat, such as Industrialization's bigger bombs
-	# (ADR 0029, ADR 0039).
+	# A Reform's rule for the player's seat, such as Industrialization's bigger bombs.
 	for rule: ActiveModifier in RunReforms.table_rules(state, PLAYER):
 		_stack.add_entry(rule)
 	for round_index: int in range(1, state.round_index + 1):
@@ -674,10 +664,9 @@ func rebuild_modifiers() -> void:
 	debuffs.rebuilt()
 
 
-## Shuffles a fresh deck, or under Unplanned Economy cuts the one the last round left
-## (DeckOrder). Either way it is the run's deck, as the state store's exchanges left it
-## (ADR 0042), with the marks saved on its cards back on (ADR 0021). The arrival deals its
-## authored decks (ADR 0026).
+## Deals the run's deck with its saved marks applied: shuffled fresh, or under Unplanned
+## Economy cut from the previous round's order (DeckOrder). The tutorial deals its
+## authored decks.
 func _deal_cards() -> void:
 	var stream: RandomStream = state.streams.stream(RandomStreams.DEAL)
 	if tutorial != null:
@@ -693,8 +682,8 @@ func _deal_cards() -> void:
 	if not _deal.set_aside.is_empty():
 		var aside: String = _ids_text(_deal.set_aside)
 		set_log.add(RunEvent.new(RunEvent.Type.CARDS_SET_ASIDE, PLAYER, 0, 0.0, aside))
-	# Mass Line's rank is drawn after the deal on its stream, so the deal is unchanged and
-	# every seat knows it before the bid (ADR 0029). It is the player's alone (ADR 0039).
+	# Mass Line's rank is drawn after the deal so the deal is unchanged and every seat knows
+	# it before the bid. It applies to the player's seat only.
 	for _rank: int in RunReforms.wild_ranks_per_round(state):
 		if RunWild.has_room(state):
 			var rank: int = RunWild.add(state, stream)
@@ -702,7 +691,7 @@ func _deal_cards() -> void:
 			_table.set_wild_ranks(state.wild_ranks, PLAYER)
 
 
-## Logs the kitty the player's information upgrade shows them before the bid (ADR 0043).
+## Logs the kitty the player's information upgrade shows before the bid.
 func _show_kitty() -> void:
 	var info: InfoView = bid_info()
 	if info != null and not info.kitty.is_empty():
@@ -717,8 +706,7 @@ static func _ids_text(cards: Array[CardInstance]) -> String:
 	return ",".join(ids)
 
 
-## Who bids first moves round the table with the year, Set and round, so no seat always
-## opens a Set's bidding.
+## The first bidder rotates with the year, Set and round, so no seat always opens.
 func _first_bidder() -> int:
 	return (state.year + state.set_index + state.round_index) % Seats.COUNT
 
@@ -747,8 +735,8 @@ func _record_bid(seat: int, claim: bool) -> void:
 	if _bidding.needs_redeal():
 		set_log.add(RunEvent.new(RunEvent.Type.REDEALT))
 		_move(RunFlow.State.BIDDING)
-		# A deal nobody bid on was never played, so a redeal is shuffled, and Mass Line
-		# draws its rank again with the new deal.
+		# A deal nobody bid on was never played, so a redeal is shuffled and Mass Line draws
+		# its rank again.
 		state.deck_order.clear()
 		if RunReforms.wild_ranks_per_round(state) > 0:
 			state.wild_ranks.clear()
@@ -765,8 +753,8 @@ func _record_bid(seat: int, claim: bool) -> void:
 
 func _begin_play() -> void:
 	_move(RunFlow.State.ROUND_PLAY)
-	# The round starts first, so the landlord holds the kitty before the swap (ADR 0038).
-	# While the swap waits, advance() stands still: no seat plays before it is answered.
+	# The round starts first so the landlord holds the kitty before the swap. While the
+	# swap is pending, advance() does nothing: no seat plays before it is answered.
 	_create_round()
 	if not state.inventory.plot.is_empty() and swap_limit() > 0:
 		_awaiting = Awaiting.PLAYER_SWAP
@@ -774,18 +762,17 @@ func _begin_play() -> void:
 		_awaiting = _opening()
 
 
-## The most plot swaps the player may make this round: the run's own, under any debuff's
-## cap (ADR 0023).
+## Maximum plot swaps the player may make this round, after any debuff's cap.
 func swap_limit() -> int:
 	return debuffs.swaps(PlotSwap.swaps(state, _params))
 
 
-## A peasant player holding a Campaign for the opening is asked before the first play.
+## PLAYER_OPENING when a peasant player holds a Campaign for the opening, else NOTHING.
 func _opening() -> Awaiting:
 	return Awaiting.PLAYER_OPENING if campaigns.wants_opening(_round) else Awaiting.NOTHING
 
 
-## Where the run stands for a Campaign: the opening, the player's turn, a shop or
+## The moment a Campaign would be used at: opening, the player's turn, a shop or
 ## elsewhere.
 func _campaign_moment() -> CampaignContext.Moment:
 	match _awaiting:
@@ -800,23 +787,25 @@ func _campaign_moment() -> CampaignContext.Moment:
 
 
 func _create_round() -> void:
-	# Families play the round by their traits as the meters stand at its start (ADR 0043).
+	# Families play the round by their traits as the meters stand at its start.
 	TraitShifts.apply(state, _configs, RunDefaults.VILLAGE, _meters)
 	RunSeating.aim_grudges(state, _configs)
-	# The round's wild ranks (ADR 0029), none unless an item drew them. Every item that
-	# draws one is the player's, so they are the player's seat's alone (ADR 0039).
+	# The round's wild ranks, if any item drew them. Those items are the player's, so the
+	# ranks apply to the player's seat only.
 	_table.set_wild_ranks(state.wild_ranks, PLAYER)
 	_round = RoundState.new(_deal, state.landlord_seat, _table)
 	_round_seen = 0
 	_scoring.start(state.landlord_seat, state.year)
 	_surplus.start_round()
-	# The round's start and the kitty taken are logged before anything a debuff does at
-	# the round's start, so the log, and the table that plays it, read as the rule does.
+	# Log the round's start and the kitty before anything a debuff does at round start, so
+	# the log and the table that replays it match the rules.
 	_collect_round_events()
-	# Debuffs move cards here, after the kitty and before the plot swap (ADR 0023).
-	var opening: RoundContext = debuffs.round_context(_round, _table, campaigns.flags.round_debuff)
-	_stack.run_round_start(opening)
-	debuffs.started(opening)
+	# Debuffs move cards here, after the kitty and before the plot swap.
+	var start_context: RoundContext = debuffs.round_context(
+		_round, _table, campaigns.flags.round_debuff
+	)
+	_stack.run_round_start(start_context)
+	debuffs.started(start_context)
 
 
 func _bot_play() -> void:
@@ -830,7 +819,7 @@ func _bot_play() -> void:
 		return
 	var config: BotConfig = _configs[seat]
 	if decisions.replays(config):
-		# A written play that no longer fits fails the resume, not the fallback below.
+		# A recorded play that no longer fits fails the resume instead of falling back.
 		if decisions.replay(_round, seat):
 			_after_action()
 		return
@@ -844,16 +833,16 @@ func _bot_play() -> void:
 	_play_bot(seat, config, legal, play)
 
 
-## What the search for the villager the loop stands still for reads (ADR 0030), or null
-## while it waits on anything else. The search may read it on any thread.
+## The pending villager search request, or null while the loop waits on anything else.
+## The search may read it on any thread.
 func search_request() -> SearchRequest:
 	return _request
 
 
-## Takes the searched play of the villager the loop stands still for, and plays on (ADR 0030).
-## A play that is not among its legal moves or a pass is refused as any bot's is: counted
-## in refused_bot_actions, with the first legal move played instead. Not a player command:
-## the record writes it with the villagers' decisions, never with the commands.
+## Takes the searched play for the waiting villager and continues. A play that is neither
+## legal nor a pass is refused like any bot's: counted in refused_bot_actions, and the
+## first legal move is played instead. Not a player command: the record stores it with the
+## villagers' decisions.
 func villager_play(play: BotPlay) -> Reason:
 	if _awaiting != Awaiting.VILLAGER_SEARCH:
 		return Reason.NOT_AWAITED
@@ -867,8 +856,8 @@ func villager_play(play: BotPlay) -> Reason:
 	return Reason.OK
 
 
-## Plays a bot's chosen play, or the first legal move in place of one it may not make,
-## and writes a searching seat's to the record.
+## Plays a bot's choice, or the first legal move if it may not make it, and records a
+## searching seat's play.
 func _play_bot(seat: int, config: BotConfig, legal: Array[Pattern], play: BotPlay) -> void:
 	var action: RoundAction = RoundAction.new(seat)
 	if not play.is_pass():
@@ -887,8 +876,8 @@ func _play_bot(seat: int, config: BotConfig, legal: Array[Pattern], play: BotPla
 	_after_action()
 
 
-## The reading a play's record must keep: the one it is played as, when the cards could be
-## played more than one way. Null for a pass, a refused play or cards that read one way.
+## The reading a play's record must keep when the cards can be read more than one way.
+## Null for a pass, a refused play or cards with one reading.
 func _reading_to_save(action: RoundAction) -> Pattern:
 	if action.card_ids.is_empty():
 		return null
@@ -911,7 +900,7 @@ func _collect_round_events() -> void:
 		set_log.add(RunEvent.wrap(event))
 		if event.type == RoundEvent.Type.PLAYED:
 			var total: float = _scoring.score(event, _round.remaining()[event.seat])
-			# A hook may waive what the player's stamped cards add (Forged Seal, ADR 0032).
+			# A hook may waive the Resentment the player's stamped cards add (Forged Seal).
 			if event.seat == PLAYER and _scoring.last_stamps_resented():
 				_resent(
 					(
@@ -935,7 +924,7 @@ func _collect_round_events() -> void:
 	_round_seen = round_events.size()
 
 
-## Hands a real play or pass to the Cadres that count them (ADR 0021).
+## Passes a real play or pass to the Cadres that react to it.
 func _take_turn(event: RoundEvent) -> void:
 	var turn: TurnContext = RunCadres.take_turn(_stack, state, event, _round, PLAYER)
 	_resent(turn.resentment, Resentment.CADRE)
@@ -952,8 +941,7 @@ func _finish_round() -> void:
 	_split_commons(0)
 
 
-## The chance that each declared need is audited at this round's split: the audit faces
-## over the die's sides.
+## Chance that each declared need is audited at this round's split.
 func audit_chance() -> float:
 	return NeedAudit.chance(state, pools.audit, _stack)
 
@@ -973,7 +961,7 @@ func _end_round() -> void:
 	state.landlord_seat = _seat.holder()
 	var kept: RunEvent.Type = RunEvent.Type.SEAT_KEPT if landlord_won else RunEvent.Type.SEAT_LOST
 	set_log.add(RunEvent.new(kept, _round.landlord()))
-	# What a Campaign held in force ends with its round, whatever comes next.
+	# Campaign effects in force end with their round.
 	campaigns.start_round()
 	state.wild_ranks.clear()
 	_table.set_wild_ranks(state.wild_ranks, PLAYER)
@@ -1002,8 +990,8 @@ func _resent(amount: int, cause: String) -> void:
 		Resentment.add(state, amount, cause, RunDefaults.RESENTMENT, set_log.events())
 
 
-## Ends the run when a meter has reached death. Every caller sits at a state that may
-## move to the run's end.
+## Ends the run when a meter has reached death. Returns true if it did. Callers must be in
+## a state that may move to RUN_END.
 func _end_if_dead() -> bool:
 	if not RunMeters.dead(state, _meters):
 		return false
@@ -1011,7 +999,7 @@ func _end_if_dead() -> bool:
 	if state.denunciation >= _meters.denunciation.death:
 		meter = RunMeters.DENUNCIATION
 	set_log.add(RunEvent.new(RunEvent.Type.RUN_DIED, PLAYER, 0, 0.0, meter))
-	# With no round in play the Set has ended, and its memory is already recorded.
+	# With no round in play the Set has ended and its memory is already recorded.
 	if _round != null and not state.summaries.is_empty():
 		_quota_close.cut_short()
 	_round = null
@@ -1022,8 +1010,8 @@ func _end_if_dead() -> bool:
 	return true
 
 
-## Runs a shop command while the shops wait on the player and no envelope is open, and
-## records it when act, which returns whether it was done, did it.
+## Runs a shop command while the shops await the player and no envelope is open; records
+## it when `act` returns true.
 func _shop_command(command: Dictionary, act: Callable) -> Reason:
 	if _awaiting != Awaiting.SHOP or visit.open_envelope() != null:
 		return Reason.NOT_AWAITED
@@ -1033,8 +1021,8 @@ func _shop_command(command: Dictionary, act: Callable) -> Reason:
 	return Reason.OK
 
 
-## Every move the loop makes is in the table, so a refusal is a bug. A checkpoint move
-## marks the record before the autosave sees it.
+## Moves the flow to `to`; a refusal is a bug. A checkpoint move marks the record before
+## the autosave runs.
 func _move(to: RunFlow.State, checkpoint: bool = false) -> void:
 	var reason: RunFlow.Reason = flow.move(to)
 	assert(reason == RunFlow.Reason.OK, "Illegal run transition")

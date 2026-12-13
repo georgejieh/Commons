@@ -1,7 +1,7 @@
 class_name PlayerStyle
 extends RefCounted
-## How the player played one Set: how often they played each hand type and how
-## often they called the landlord seat. The New Landlord and mirroring families copy it.
+## How the player played one Set: plays per hand type and landlord calls. Mirroring
+## families copy it.
 
 ## The plays of each hand type in the Set, indexed by Pattern.Type.
 var type_counts: PackedInt64Array = PackedInt64Array()
@@ -15,7 +15,7 @@ func _init() -> void:
 	type_counts.resize(Pattern.Type.size())
 
 
-## Reads one Set's log for the player's plays and bids.
+## Builds a style from one Set's events for `player`.
 static func from_events(events: Array[RunEvent], player: int) -> PlayerStyle:
 	var style: PlayerStyle = PlayerStyle.new()
 	for event: RunEvent in events:
@@ -44,7 +44,7 @@ func to_dict() -> Dictionary:
 	return {"type_counts": Array(type_counts), "calls": calls, "bid_turns": bid_turns}
 
 
-## Each hand type's share of all the plays in styles, from 0 to 1.
+## Each hand type's share of all plays in `styles`, 0 to 1.
 static func type_shares(styles: Array[PlayerStyle]) -> PackedFloat32Array:
 	var shares: PackedFloat32Array = PackedFloat32Array()
 	shares.resize(Pattern.Type.size())
@@ -59,7 +59,7 @@ static func type_shares(styles: Array[PlayerStyle]) -> PackedFloat32Array:
 	return shares
 
 
-## How often the player called across styles, or one half with no bids to go on.
+## Fraction of bids that called, across `styles`; 0.5 when there were no bids.
 static func bid_rate(styles: Array[PlayerStyle]) -> float:
 	var called: int = 0
 	var turns: int = 0
@@ -69,8 +69,8 @@ static func bid_rate(styles: Array[PlayerStyle]) -> float:
 	return 0.5 if turns == 0 else float(called) / turns
 
 
-## Makes config play like the player in styles: a bonus toward each hand type by its
-## share, and ambition that matches the bid rate, which trait levels leave alone after.
+## Makes `config` play like the player: a bias toward each hand type by its share, and
+## ambition matching the bid rate. Trait levels do not change them afterwards.
 static func mirror(config: BotConfig, styles: Array[PlayerStyle], pool: BossPool) -> void:
 	var shares: PackedFloat32Array = type_shares(styles)
 	var bias: PackedFloat32Array = PackedFloat32Array()
@@ -80,7 +80,6 @@ static func mirror(config: BotConfig, styles: Array[PlayerStyle], pool: BossPool
 	config.type_bias = bias
 	config.ambition = (bid_rate(styles) - 0.5) * pool.ambition_span
 	config.mirrored = true
-	# An Easy bot plays greedily and never reads a type bias, so the mirror plays at
-	# Medium or above.
+	# Easy bots ignore type bias, so a mirror plays at Medium or above.
 	if config.tier < BotConfig.Tier.MEDIUM:
 		config.tier = BotConfig.Tier.MEDIUM

@@ -1,16 +1,16 @@
 class_name CouriersBagEffect
 extends ReformEffect
-## Courier's Bag: the player can hold more Campaigns.
+## Courier's Bag: lets the player hold more Campaigns.
 
-## Parameter key: how many more Campaigns the player can hold.
+## Parameter key: number of extra Campaigns.
 const CAMPAIGNS: String = "campaigns"
 
 
-## Needs the number of extra Campaigns.
+## Requires the number of extra Campaigns.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([CAMPAIGNS])
 
 
-## The extra Campaigns, from the parameter.
+## Returns the extra Campaigns.
 func extra_campaigns() -> int:
 	return parameters[CAMPAIGNS]

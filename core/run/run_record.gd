@@ -1,14 +1,11 @@
 class_name RunRecord
 extends RefCounted
-## What a save holds: the RunState where the loop last stood still, at a Set's start or
-## end, the player's commands since, and the plays searching villagers made since (ADR
-## 0030). The loop is deterministic but for those searches, so replaying the commands on
-## that state, with the written plays, rebuilds any moment in between exactly, the Set's
-## log too. RunRecordMigrations brings an older save up to the current schema, and
-## RunRecordCheck says whether one is whole.
+## A save: the run state at the last Set boundary, the player's commands since, and the plays
+## searching villagers made since. Replaying them rebuilds any moment exactly.
+## RunRecordMigrations upgrades old saves; RunRecordCheck validates them.
 
-## Each command type and the fields its replay reads.
-## Array values, because a constant of PackedStringArray values reads garbage in 4.7.2.
+## Fields each command type's replay reads. Values are Arrays because a constant of
+## PackedStringArray values is read incorrectly in Godot 4.7.2.
 const COMMAND_FIELDS: Dictionary[String, Array] = {
 	"bid": ["claim"],
 	"swap": ["hand", "plot"],
@@ -36,10 +33,10 @@ const COMMAND_FIELDS: Dictionary[String, Array] = {
 	"mark_card": ["card", "market"],
 	"deck_card": ["slot", "out"],
 }
-## True in every record written since searching villagers' plays were (ADR 0030).
+## Key marking a record whose searching-villager plays were written.
 const WRITTEN_KEY: String = "decisions_written"
 
-## The saved state where the loop last stood still, at a Set's start or end.
+## The saved run state at the last Set start or end.
 var checkpoint: Dictionary = {}
 ## The player's commands since the checkpoint, in order, each a map of its fields.
 var commands: Array[Dictionary] = []
@@ -47,13 +44,11 @@ var commands: Array[Dictionary] = []
 var decisions: Array[Dictionary] = []
 
 
-## Returns null when a saved command or a written decision no longer applies, so the
-## caller can fall back. The searcher decides searching villagers once the replay is
-## over; data without the written marker replays as a record from before it. With
-## outside, searches are answered from outside the loop (ADR 0030): a villager the record
-## ends before, as in a save written while it was thinking, is not decided here, and the
-## loop comes back standing still for it. weights, when given, are what searching villagers
-## decide with in place of their own, from the replay on, as the run saved did (ADR 0027).
+## Rebuilds the loop from save `data` by replaying its commands. Returns null when a saved
+## command or decision no longer applies. `searcher` decides searching villagers after the
+## replay ends. With `outside`, searches are answered from outside the loop, so a villager the
+## record ends before is left undecided. `weights`, if given, replace the searching villagers'
+## own from the replay on.
 static func resume(
 	data: Dictionary,
 	configs: Array[BotConfig],
@@ -68,8 +63,8 @@ static func resume(
 	var loop: RunLoop = RunLoop.new(
 		RunState.from_dict(data["checkpoint"]), configs, sets, params, pool, meters
 	)
-	# The resumed loop's own record starts from the same checkpoint, so its next save
-	# keeps it even when no new Set starts first, as in the store.
+	# Start the loop's own record from the same checkpoint, so its next save keeps it even
+	# before a new Set starts.
 	loop.record.mark(loop.state)
 	loop.decisions.searcher = searcher
 	loop.decisions.answered_outside = outside
@@ -96,7 +91,7 @@ static func _replay(loop: RunLoop, command: Dictionary) -> RunLoop.Reason:
 		"swap":
 			return loop.player_swap(_ids(command["hand"]), _ids(command["plot"]))
 		"play":
-			# A reading is saved only where the cards read more than one way (ADR 0029).
+			# A reading is saved only when the cards can be read more than one way.
 			var reading: Pattern = ReadingCodec.decode(command.get(ReadingCodec.KEY))
 			return loop.player_play(_ids(command["cards"]), reading)
 		"need":
@@ -108,7 +103,7 @@ static func _replay(loop: RunLoop, command: Dictionary) -> RunLoop.Reason:
 		"reroll":
 			return loop.player_reroll()
 		"market_buy":
-			# A rank arrived with ADR 0021's picker; older records have none.
+			# Older records have no rank.
 			var rank: int = int(command.get("rank", Ranks.INVALID))
 			return loop.player_market_buy(int(command["slot"]), rank)
 		"market_reroll":
@@ -134,7 +129,7 @@ static func _replay(loop: RunLoop, command: Dictionary) -> RunLoop.Reason:
 		"market_envelope":
 			return loop.player_market_envelope(int(command["slot"]))
 		"envelope_pick":
-			# A deck card kept names the slot it takes out (ADR 0042); no other pick does.
+			# Only a deck card pick names the slot it replaces.
 			var out: int = int(command.get("out", Deck.NO_SLOT))
 			return loop.player_envelope_pick(int(command["index"]), out)
 		"books":
@@ -150,7 +145,7 @@ static func _replay(loop: RunLoop, command: Dictionary) -> RunLoop.Reason:
 	return RunLoop.Reason.ILLEGAL
 
 
-## JSON reads every number as a float.
+## Converts JSON numbers, which parse as floats, to int IDs.
 static func _ids(values: Array) -> Array[int]:
 	var ids: Array[int] = []
 	for value: Variant in values:
@@ -158,20 +153,20 @@ static func _ids(values: Array) -> Array[int]:
 	return ids
 
 
-## Takes a new checkpoint from state and forgets the commands and plays made before it.
+## Takes a new checkpoint from `state` and clears the commands and decisions before it.
 func mark(state: RunState) -> void:
 	checkpoint = state.to_dict()
 	commands.clear()
 	decisions.clear()
 
 
-## Records one command the player gave since the checkpoint.
+## Appends a player command.
 func add(command: Dictionary) -> void:
 	commands.append(command)
 
 
-## Writes down a searching villager's play: its seat and card IDs, none for a pass, and
-## its reading when the cards read more than one way (ADR 0029).
+## Records a searching villager's play: `seat`, `card_ids` (empty for a pass) and the
+## `reading` when the cards can be read more than one way.
 func decide(seat: int, card_ids: Array[int], reading: Pattern = null) -> void:
 	var entry: Dictionary = {"seat": seat, "cards": card_ids.duplicate()}
 	if reading != null:
@@ -179,7 +174,7 @@ func decide(seat: int, card_ids: Array[int], reading: Pattern = null) -> void:
 	decisions.append(entry)
 
 
-## The record as a map for the run save, marked as holding written decisions.
+## Returns the record as save data, marked as holding written decisions.
 func to_dict() -> Dictionary:
 	return {
 		"checkpoint": checkpoint.duplicate(true),

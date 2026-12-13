@@ -1,37 +1,35 @@
 class_name RunIdentity
 extends RefCounted
-## Which run this is (ADR 0025): its ID, made from the seed and the start time, its kind,
-## the household and stake it began with, the count of finished runs it started from and
-## its generation. The profile reads the ID to take a run's record only once; Continue
-## reads the kind to rebuild the run that was saved. A tutorial run (ADR 0026) is never
-## saved, so Continue never meets one.
+## Identifies a run: its ID, kind, household, stake, finished-run count and generation.
+## The profile uses the ID to record a run once; Continue uses the kind to rebuild it.
+## A tutorial run is never saved.
 
-## What kind of run it is: the demo, a full run or the tutorial.
+## The kind of run: demo, full or tutorial.
 enum Kind { DEMO, FULL, TUTORIAL }
 
-## The run's ID, made by make_id; the profile takes a run's record once by it.
+## The run's ID, made by make_id.
 var id: String = ""
-## Which kind of run this is, which Continue reads to rebuild it.
+## The run's kind.
 var kind: Kind = Kind.DEMO
 ## The household picked at run setup, or empty for none.
 var household: String = ""
 ## The stake the run began with.
 var stake: int = 0
-## Finished runs the profile held when this run started; unlocks read it.
+## Finished runs the profile held when this run started; used for unlocks.
 var finished_runs: int = 0
-## Which generation of the family plays this run, from 1; 0 for a run outside the profile.
+## Generation of the family playing this run, from 1; 0 for a run outside the profile.
 var generation: int = 0
-## Entries the family's file held when this run started (ADR 0022): each raises every
-## target. 0 for a run outside the profile, and for every run that is not a full one.
+## Entries the family's file held when this run started; each raises every target. 0 for
+## a run outside the profile and for any run that is not a full one.
 var file_entries: int = 0
 
 
-## Makes a run's ID from its seed and its start time.
+## Makes a run ID from its seed and start time.
 static func make_id(seed_value: int, start_time: int) -> String:
 	return "%d-%d" % [seed_value, start_time]
 
 
-## Rebuilds an identity from the run save; file_entries may be missing.
+## Rebuilds an identity from the run save; `file_entries` may be missing.
 static func from_dict(data: Dictionary) -> RunIdentity:
 	var identity: RunIdentity = RunIdentity.new()
 	identity.id = str(data["id"])
@@ -67,9 +65,8 @@ func is_tutorial() -> bool:
 	return kind == Kind.TUTORIAL
 
 
-## True when data holds every field with the right kind of value. The file's count came
-## with run saves at schema 17 and is checked when present; RunRecord requires it there,
-## and a migration reads older identities through here.
+## True when `value` holds every field with a valid type. `file_entries` is checked only
+## when present, so older identities validate.
 static func is_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false

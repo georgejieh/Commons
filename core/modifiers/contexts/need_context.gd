@@ -1,25 +1,24 @@
 class_name NeedContext
 extends RefCounted
-## Passed to the need settled hook once a round's Commons is split and its audit done
-## (ADR 0032): what the player declared against the true need, and whose lies the audit
-## caught.
+## Passed to the need-settled hook after a round's Commons is split and audited: the
+## player's declared need, the true need and the seats the audit caught lying.
 
-## What the player declared when they declared as a peasant, else NOT_DECLARED.
+## Value of `declared` when the player did not declare as a peasant.
 const NOT_DECLARED: int = -1
 
 ## The run's player seat.
 var player: int
 ## The round's landlord seat.
 var landlord: int
-## What the player declared, or NOT_DECLARED.
+## The player's declared need, or NOT_DECLARED.
 var declared: int
-## The need the round's cards truly had, for the declaration to be held against.
+## The need the round's cards actually had.
 var true_need: int
-## Every seat the audit caught in a lie this split, the player's own included.
+## Every seat the audit caught lying this split, including the player's.
 var caught: Array[int] = []
-## Resentment the player loses, to edit.
+## Resentment the player loses; hooks may modify it.
 var resentment_fall: int = 0
-## Coupons the player earns, to edit.
+## Coupons the player earns; hooks may modify it.
 var coupons: int = 0
 
 
@@ -37,11 +36,11 @@ func _init(
 	caught = caught_value.duplicate()
 
 
-## True when the player declared as a peasant and claimed no more than the true need.
+## Returns true when the player declared as a peasant and claimed no more than the true need.
 func declared_honestly() -> bool:
 	return declared != NOT_DECLARED and declared <= true_need
 
 
-## The villagers the audit caught: every caught seat but the player's.
+## Returns how many villagers the audit caught (every caught seat except the player).
 func caught_villagers() -> int:
 	return caught.filter(func(seat: int) -> bool: return seat != player).size()

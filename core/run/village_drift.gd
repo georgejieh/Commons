@@ -1,31 +1,28 @@
 class_name VillageDrift
 extends RefCounted
-## How far each family has drifted from its own definition over the generations (ADR
-## 0028): for each of its five personality levels an offset in steps, and for its voice
-## a shift of its base pitch as a fraction. Each generation from the second, every level
-## moves one step with the village's drift chance, up or down evenly, never past LOW or
-## HIGH (a move off the end is no move), and the pitch shifts by up to the pitch step
-## either way, never more than the pitch limit in all. The draws come from a stream
-## seeded by the generation alone, so the same profile always gives the same village.
-## The shared definitions are never changed: personality() hands out a copy.
+## How far each family has drifted from its definition over the generations: an offset in
+## steps for each of five personality levels and a shift of its base voice pitch. From the
+## second generation each level may move one step (never past LOW or HIGH) and the pitch
+## shifts within a limit. Draws are seeded by the generation alone, and the shared definitions
+## are never changed: personality() returns a copy.
 
-## The personality traits that can drift, named as Personality holds them.
+## Personality traits that can drift, named as Personality holds them.
 const TRAITS: Array[String] = ["bomb_aggression", "cooperation", "honesty", "ambition", "grudge"]
-## The name the generation's drift stream is seeded with.
+## Name the generation's drift stream is seeded with.
 const STREAM: String = "drift"
-## The key of a family's trait offsets in the saved drift.
+## Key of a family's trait offsets in the saved drift.
 const LEVELS_KEY: String = "levels"
-## The key of a family's pitch shift in the saved drift.
+## Key of a family's pitch shift in the saved drift.
 const PITCH_KEY: String = "pitch"
 
-## Offsets in steps by family ID, then by trait; a trait not held has not moved.
+## Offsets in steps by family ID, then by trait; a missing trait has not moved.
 var levels: Dictionary[String, Dictionary] = {}
-## The pitch shift by family ID, as a fraction of its own pitch.
+## Pitch shift by family ID, as a fraction of the family's own pitch.
 var pitch: Dictionary[String, float] = {}
 
 
-## The drift after the generation's own: previous, moved by a draw for generation. The
-## first generation is the village as it is defined, so it adds nothing.
+## Returns `previous` moved by a draw for `generation`. Generation 1 is the village as
+## defined, so it adds no drift.
 static func next(previous: VillageDrift, generation: int, village: VillageBook) -> VillageDrift:
 	var drift: VillageDrift = VillageDrift.from_dict(previous.to_dict())
 	if generation < 2:
@@ -36,7 +33,7 @@ static func next(previous: VillageDrift, generation: int, village: VillageBook) 
 	return drift
 
 
-## A copy of the family's personality with its drift applied.
+## Returns a copy of the family's personality with its drift applied.
 func personality(family: FamilyDef) -> Personality:
 	var drifted: Personality = family.personality.duplicate() as Personality
 	for trait_name: String in TRAITS:
@@ -45,13 +42,13 @@ func personality(family: FamilyDef) -> Personality:
 	return drifted
 
 
-## The steps a family's trait has moved.
+## Returns the steps a family's trait has moved.
 func offset(family_id: String, trait_name: String) -> int:
-	var moved: Dictionary = levels.get(family_id, {})
-	return int(moved.get(trait_name, 0))
+	var family_levels: Dictionary = levels.get(family_id, {})
+	return int(family_levels.get(trait_name, 0))
 
 
-## What the family's own pitch is multiplied by.
+## Returns the factor to multiply the family's own pitch by.
 func pitch_factor(family_id: String) -> float:
 	return 1.0 + pitch.get(family_id, 0.0)
 
@@ -62,26 +59,26 @@ func is_empty() -> bool:
 
 
 func _move(family: FamilyDef, stream: RandomStream, village: VillageBook) -> void:
-	var held: Dictionary = levels.get(family.id, {})
-	var moved: Dictionary = held.duplicate()
+	var old_levels: Dictionary = levels.get(family.id, {})
+	var moved: Dictionary = old_levels.duplicate()
 	for trait_name: String in TRAITS:
-		# Both draws every time, so one family's luck never shifts another's.
+		# Always make both draws, so one family's luck never shifts another's.
 		var roll: float = stream.next_float()
-		var step: int = stream.next_int(0, 1) * 2 - 1
+		var direction: int = stream.next_int(0, 1) * 2 - 1
 		if roll >= village.drift_chance:
 			continue
-		var now: int = int(moved.get(trait_name, 0))
-		var level: int = int(family.personality.get(trait_name)) + now + step
+		var current: int = int(moved.get(trait_name, 0))
+		var level: int = int(family.personality.get(trait_name)) + current + direction
 		if level >= Personality.Level.LOW and level <= Personality.Level.HIGH:
-			moved[trait_name] = now + step
+			moved[trait_name] = current + direction
 	if not moved.is_empty():
 		levels[family.id] = moved
-	var turn: float = (stream.next_float() * 2.0 - 1.0) * village.pitch_step
-	var shift: float = pitch.get(family.id, 0.0) + turn
+	var pitch_change: float = (stream.next_float() * 2.0 - 1.0) * village.pitch_step
+	var shift: float = pitch.get(family.id, 0.0) + pitch_change
 	pitch[family.id] = clampf(shift, -village.pitch_limit, village.pitch_limit)
 
 
-## Rebuilds the drift from the profile's saved map.
+## Rebuilds the drift from its save data.
 static func from_dict(data: Dictionary) -> VillageDrift:
 	var drift: VillageDrift = VillageDrift.new()
 	for family_id: String in data:
@@ -95,7 +92,7 @@ static func from_dict(data: Dictionary) -> VillageDrift:
 	return drift
 
 
-## Every family that has drifted, its levels and its pitch, the pitch as exact text.
+## Returns the drift as save data, with each pitch as exact text.
 func to_dict() -> Dictionary:
 	var data: Dictionary = {}
 	var families: Array[String] = []
@@ -112,8 +109,8 @@ func to_dict() -> Dictionary:
 	return data
 
 
-## True when value is a map of families to their levels, each a known trait and a whole
-## offset no more than two steps, and their pitch as 16 hex digits.
+## True when `value` maps families to levels (known traits with whole offsets of at most two
+## steps) and a pitch of 16 hex digits.
 static func is_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false

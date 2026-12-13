@@ -1,8 +1,8 @@
 class_name Ranks
 extends RefCounted
-## The 15 rank indices. Display labels come from string keys, never from the index.
+## The 15 rank indices. Display labels come from string table keys, not from the index.
 
-## The lowest rank, the first of the plain ranks.
+## The lowest rank.
 const THREE: int = 0
 ## The rank above Three.
 const FOUR: int = 1
@@ -26,21 +26,21 @@ const QUEEN: int = 9
 const KING: int = 10
 ## The rank above King, and the last a chain can reach.
 const ACE: int = 11
-## The highest plain rank, above Ace; a chain takes it only where the rules say.
+## The highest non-joker rank; a chain includes it only where the rules allow.
 const TWO: int = 12
-## The rank above Two; with the big joker it makes the rocket.
+## Small joker; with the big joker it makes the rocket.
 const SMALL_JOKER: int = 13
-## The highest rank of all, above the small joker.
+## The highest rank, above the small joker.
 const BIG_JOKER: int = 14
 
-## The number of ranks, the plain ones and the two jokers; the length of a count vector.
+## Number of ranks, including the two jokers; the length of a count vector.
 const COUNT: int = 15
-## The highest rank a chain may end on by default, which is Ace.
+## Highest rank a chain may end on by default.
 const LAST_CHAINABLE: int = ACE
-## Stands for no rank.
+## Value meaning no rank.
 const INVALID: int = -1
 
-## The string table key of each rank's label, by rank index.
+## String table key of each rank's label, by rank index.
 const LABEL_KEYS: PackedStringArray = [
 	"rank.3",
 	"rank.4",
@@ -60,7 +60,7 @@ const LABEL_KEYS: PackedStringArray = [
 ]
 
 
-## True when the index names one of the ranks.
+## Returns true when `rank` is a valid rank index.
 static func is_valid(rank: int) -> bool:
 	return rank >= 0 and rank < COUNT
 
@@ -70,7 +70,7 @@ static func label_key(rank: int) -> String:
 	return LABEL_KEYS[rank]
 
 
-## Returns the map where every rank is its own effective rank.
+## Returns a rank map where every rank maps to itself.
 static func identity_map() -> PackedByteArray:
 	var result: PackedByteArray = PackedByteArray()
 	result.resize(COUNT)

@@ -1,25 +1,24 @@
 class_name PromotionEffect
 extends ModifierEffect
-## Moves one rank to just above another in the holder's map alone (SeatScope, ADR 0039),
-## and the ranks between shift to make room, so order holds whatever the map looked like
-## before.
+## Promotion of the Masses: moves one rank just above another in the holder's rank map only
+## (SeatScope), shifting the ranks between to make room.
 
 ## Parameter key: the rank that moves.
 const RANK: String = "rank"
-## Parameter key: the rank it moves to just above.
+## Parameter key: the rank it moves just above.
 const ABOVE: String = "above"
 
 
-## Needs the rank and the rank to pass.
+## Returns the parameters the effect needs: the rank and the rank to move above.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([RANK, ABOVE])
 
 
-## Both ranks must be valid ranks.
+## Returns the parameters that must be valid ranks: both.
 func rank_parameters() -> PackedStringArray:
 	return required_parameters()
 
 
-## Moves the rank to just above the other in the holder's map.
+## Moves the rank just above the other in the holder's rank map.
 func build_rank_map(context: RankMapContext) -> void:
 	RankShift.move_above(context.rank_map, parameters[RANK], parameters[ABOVE], context.step)

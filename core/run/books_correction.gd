@@ -1,21 +1,20 @@
 class_name BooksCorrection
 extends RefCounted
-## What one books command corrected (ADR 0022), carried by its BOOKS_CORRECTED
-## event, so the notice can be built from the event alone: each figure that differed, its
-## true value and the value reported, and what followed. A correction with no figures is
-## an offence with nothing to correct, such as a save whose seal failed.
+## What one books command corrected, carried by its BOOKS_CORRECTED event: each figure that
+## differed, its true and reported values, and the consequences. A correction with no
+## figures is an offence with nothing to correct, such as a save whose seal failed.
 
-## The figures that differed, in RunCorrections.FIGURES order.
+## Figures that differed, in RunCorrections.FIGURES order.
 var figures: Array[String] = []
-## The true value of each figure, at the same index as figures.
+## True value of each figure, at the same index as `figures`.
 var true_values: Array[float] = []
-## The value reported for each figure, at the same index as figures.
+## Value reported for each figure, at the same index as `figures`.
 var reported: Array[float] = []
-## How far this correction raised every later target, in percent points of the run's raise.
+## Percent points this correction raised every later target by.
 var norm_added: int = 0
-## How far this correction raised both shops' prices, in percent points of the run's raise.
+## Percent points this correction raised both shops' prices by.
 var price_added: int = 0
-## The figures this correction put out of sight.
+## Figures this correction hid.
 var dark: Array[String] = []
 
 
@@ -26,12 +25,12 @@ func add(figure: String, true_value: float, reported_value: float) -> void:
 	reported.append(reported_value)
 
 
-## True when no figure differed, so the correction is an offence with nothing to correct.
+## Returns true when no figure differed.
 func is_empty() -> bool:
 	return figures.is_empty()
 
 
-## One line for logs: each figure as true>reported, then what followed.
+## Returns one line for logs: each figure as true>reported, then the consequences.
 func describe() -> String:
 	var parts: PackedStringArray = []
 	for index: int in figures.size():

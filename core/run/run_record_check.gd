@@ -1,13 +1,11 @@
 class_name RunRecordCheck
 extends RefCounted
-## Whether a run save, migrated to the current schema, has the shape RunRecord.resume()
-## needs: a checkpoint with every RunState field of the kind a fresh run holds, and
-## commands and written decisions as the record writes them. A save that fails is
-## damaged, and the save service falls back to its backup instead of loading it.
+## Validates that a migrated run save has the shape RunRecord.resume() needs. A save that fails
+## is treated as damaged and the save service falls back to its backup.
 
 
-## True when data has a checkpoint with every RunState field and well-formed commands,
-## so a save that parses but lost its shape falls back to the backup.
+## True when `data` has a checkpoint with every RunState field and well-formed commands and
+## decisions.
 static func is_valid(data: Dictionary) -> bool:
 	if not data.get("checkpoint") is Dictionary or not data.get("commands") is Array:
 		return false
@@ -41,9 +39,8 @@ static func is_valid(data: Dictionary) -> bool:
 	return true
 
 
-## Every saved field holds the kind of value a fresh run's does: a dictionary where one
-## belongs, an array where one belongs, a number where one belongs. A save that fails
-## here is damaged, and the save service falls back to its backup instead of loading it.
+## True when every checkpoint field has the same kind of value (dictionary, array or number)
+## as in a fresh run.
 static func _shapes_valid(checkpoint: Dictionary) -> bool:
 	var fresh: Dictionary = RunState.new(0).to_dict()
 	for key: String in fresh:
@@ -51,9 +48,9 @@ static func _shapes_valid(checkpoint: Dictionary) -> bool:
 			return false
 		if fresh[key] is Array and not checkpoint[key] is Array:
 			return false
-		# JSON reads every number as a float.
-		var number: bool = checkpoint[key] is int or checkpoint[key] is float
-		if fresh[key] is int and not number:
+		# JSON parses every number as a float.
+		var is_number: bool = checkpoint[key] is int or checkpoint[key] is float
+		if fresh[key] is int and not is_number:
 			return false
 	if not CardMarks.is_valid(checkpoint["card_marks"]):
 		return false
@@ -70,7 +67,7 @@ static func _shapes_valid(checkpoint: Dictionary) -> bool:
 		return false
 	if not RunIdentity.is_valid(checkpoint["identity"]):
 		return false
-	# The file's count is in every identity saved since the books (schema 17).
+	# Identities saved since the books were added carry the file's entry count.
 	var identity: Dictionary = checkpoint["identity"]
 	if not RunState.is_count(identity.get("file_entries")):
 		return false
@@ -82,7 +79,7 @@ static func _shapes_valid(checkpoint: Dictionary) -> bool:
 		return false
 	if not RunState.is_count(checkpoint["seatless_sets"]):
 		return false
-	# False Report's steps are a whole count, none past the norm they raised (ADR 0032).
+	# False Report's steps are a whole count and cannot exceed the norm steps.
 	if not RunState.is_count(checkpoint["reported_steps"]):
 		return false
 	if checkpoint["reported_steps"] > checkpoint["norm_steps"]:
@@ -97,8 +94,7 @@ static func _shapes_valid(checkpoint: Dictionary) -> bool:
 	return _levels_valid(checkpoint["hand_levels"])
 
 
-## The Year's class counters are whole and in order: no fewer than none, and never more
-## rounds as landlord than rounds played.
+## True when both Year counters are whole counts and landlord rounds do not exceed rounds.
 static func _counters_valid(rounds: Variant, landlord: Variant) -> bool:
 	for value: Variant in [rounds, landlord]:
 		if not RunState.is_count(value):
@@ -106,7 +102,7 @@ static func _counters_valid(rounds: Variant, landlord: Variant) -> bool:
 	return landlord <= rounds
 
 
-## Hand levels are one number per hand type.
+## True when `value` has one number per hand type.
 static func _levels_valid(value: Variant) -> bool:
 	if not value is Array:
 		return false
@@ -119,7 +115,7 @@ static func _levels_valid(value: Variant) -> bool:
 	return true
 
 
-## Observations are a dictionary of family IDs to arrays of counts.
+## True when `value` maps family IDs to arrays.
 static func _observations_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false

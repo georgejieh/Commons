@@ -1,8 +1,8 @@
 class_name BackDoorEffect
 extends ModifierEffect
-## The first reroll of each black market visit costs nothing (ADR 0032).
+## Back Door: the first reroll of each black market visit is free.
 
-## Only the first is free: the rule names one, so it is not a tunable number.
+## Number of free rerolls per visit; fixed by the rule, not tunable.
 const FREE_REROLLS: int = 1
 
 

@@ -1,13 +1,11 @@
 class_name NeedAudit
 extends RefCounted
-## Checks declared needs before a Commons split. Each declaring seat rolls one die
-## on the audit stream, and a face at or below the audit faces means its claim is
-## checked. The faces are the base, plus one for an informer in the village, then the
-## audit hook, and never every face. A checked declaration above true need is a caught
-## lie, and it stands at nothing in the split (ADR 0047).
+## Checks declared needs before a Commons split. Each declaring seat rolls a die on the
+## audit stream; a roll at or below the audit faces checks its claim. A checked claim above
+## the true need is a caught lie and counts as 0 in the split.
 
 
-## How many faces of the die mean an audit this split: from none to max_faces.
+## Number of die faces that trigger an audit this split, from 0 to `max_faces`.
 static func faces(state: RunState, params: AuditParams, stack: ModifierStack) -> int:
 	var base: int = params.base_faces
 	if informer_present(state, params):
@@ -17,12 +15,12 @@ static func faces(state: RunState, params: AuditParams, stack: ModifierStack) ->
 	return clampi(context.faces, 0, mini(params.max_faces, params.die_sides))
 
 
-## The chance, from 0 to 1, that each declaration is checked: faces over sides.
+## Chance, 0 to 1, that each declaration is checked: faces over die sides.
 static func chance(state: RunState, params: AuditParams, stack: ModifierStack) -> float:
 	return float(faces(state, params, stack)) / maxi(params.die_sides, 1)
 
 
-## True while an informer family is seated or active on the roster.
+## True when an informer family is seated or active on the roster.
 static func informer_present(state: RunState, params: AuditParams) -> bool:
 	for family_id: String in state.table:
 		if params.informer_families.has(family_id):
@@ -34,12 +32,10 @@ static func informer_present(state: RunState, params: AuditParams) -> bool:
 	return false
 
 
-## Checks each declaration in place: needs[i] falls to 0 when seats[i] is caught.
-## Every seat rolls once, so the stream moves the same whether or not anyone lied. Each
-## roll is logged as AUDIT_ROLLED, value the face shown and amount the audit faces, and
-## all of them come before any AUDITED. Returns the caught seats. shown, when it holds a
-## face for a seat's roll, is the face that die shows: the arrival's authored dice (ADR
-## 0026). The stream still rolls, so it moves the same.
+## Checks each declaration in place: `needs[i]` becomes 0 when `seats[i]` is caught.
+## Every seat rolls once whether or not it lied. Rolls are logged as AUDIT_ROLLED (value
+## the face, amount the audit faces), all before any AUDITED. Returns the caught seats.
+## `shown_faces` overrides the face shown for a seat's roll; the stream still rolls.
 static func run(
 	seats: Array[int],
 	needs: PackedInt64Array,
@@ -48,14 +44,14 @@ static func run(
 	sides: int,
 	stream: RandomStream,
 	events: Array[RunEvent],
-	shown: PackedInt32Array = PackedInt32Array()
+	shown_faces: PackedInt32Array = PackedInt32Array()
 ) -> Array[int]:
 	var rolls: PackedInt64Array = PackedInt64Array()
 	for index: int in seats.size():
 		var seat: int = seats[index]
 		var face: int = stream.next_int(1, sides)
-		if index < shown.size():
-			face = shown[index]
+		if index < shown_faces.size():
+			face = shown_faces[index]
 		rolls.append(face)
 		events.append(RunEvent.new(RunEvent.Type.AUDIT_ROLLED, seat, face, float(audit_faces)))
 	var caught: Array[int] = []

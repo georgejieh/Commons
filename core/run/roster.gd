@@ -1,15 +1,14 @@
 class_name Roster
 extends RefCounted
-## The village's households during a run. Before every Set, families in
-## reeducation count down and may return, sent-down youth arrive while fewer than two
-## opponents are available, and two available families are seated. All draws are on
-## the events stream, but an arriving youth's given name, which is on the names stream.
+## The village's households during a run. Before each Set, families in reeducation count
+## down, sent-down youth arrive while too few opponents are available, and opponents are
+## seated. Draws use the events stream, except a youth's given name (names stream).
 
-## The start of a sent-down youth's family ID, followed by a running number.
+## Prefix of a sent-down youth's family ID, followed by a running number.
 const YOUTH_PREFIX: String = "youth_"
 
 
-## A new run's roster: every family that starts in the village, plus any unlocked.
+## Builds a new run's roster: every starting family plus any unlocked.
 static func start(state: RunState, book: VillageBook, unlocked: Array[String]) -> void:
 	state.roster.clear()
 	for family: FamilyDef in book.families:
@@ -18,8 +17,8 @@ static func start(state: RunState, book: VillageBook, unlocked: Array[String]) -
 			state.roster.append(RosterEntry.new(family.id))
 
 
-## Readies the roster for a Set and seats its opponents. Returns the families back from
-## reeducation for it, in roster order.
+## Prepares the roster for a Set and seats its opponents. Returns the families that
+## returned from reeducation, in roster order.
 static func prepare_set(state: RunState, book: VillageBook, stream: RandomStream) -> Array[String]:
 	var returned: Array[String] = []
 	for found: RosterEntry in state.roster:
@@ -42,14 +41,14 @@ static func prepare_set(state: RunState, book: VillageBook, stream: RandomStream
 	return returned
 
 
-## The roster entries that are active, so can be seated.
+## Active roster entries, which can be seated.
 static func available(state: RunState) -> Array[RosterEntry]:
 	return state.roster.filter(
 		func(found: RosterEntry) -> bool: return found.status == RosterEntry.Status.ACTIVE
 	)
 
 
-## The roster entry for the family ID, or null when the roster has none.
+## The roster entry for `family_id`, or null.
 static func entry(state: RunState, family_id: String) -> RosterEntry:
 	for found: RosterEntry in state.roster:
 		if found.family_id == family_id:
@@ -57,8 +56,8 @@ static func entry(state: RunState, family_id: String) -> RosterEntry:
 	return null
 
 
-## Sends a family away: it misses book.reeducation_sets Sets and is back for the one after.
-## The timer is one longer, because the preparation that brings a family back counts too.
+## Sends a family to reeducation for `book.reeducation_sets` Sets. The timer is one longer
+## because the preparation that returns the family also counts down.
 static func reeducate(state: RunState, family_id: String, book: VillageBook) -> void:
 	var found: RosterEntry = entry(state, family_id)
 	if found == null:
@@ -67,22 +66,22 @@ static func reeducate(state: RunState, family_id: String, book: VillageBook) -> 
 	found.return_timer = book.reeducation_sets + 1
 
 
-## The definition behind a roster entry: its family, or the youth template it came from.
+## The family definition behind a roster entry, or its youth template.
 static func definition(book: VillageBook, found: RosterEntry) -> FamilyDef:
 	if not found.template_id.is_empty():
 		return book.family(found.template_id)
 	return book.family(found.family_id)
 
 
-## The surname shown for a roster entry.
+## Surname key for a roster entry.
 static func name_key(book: VillageBook, found: RosterEntry) -> String:
 	if not found.name_key.is_empty():
 		return found.name_key
 	return definition(book, found).name_key
 
 
-## How a seated family plays this Set. Rising families gain a tier per rise_sets Sets. A
-## village family plays by its personality as drift has moved it; youth never drift.
+## Bot configuration for a seated family. Rising families gain a tier every
+## `rise_sets` Sets. Village families use their drifted personality; youth never drift.
 static func config_for(
 	book: VillageBook, found: RosterEntry, seed_value: int, drift: VillageDrift = null
 ) -> BotConfig:
@@ -98,8 +97,8 @@ static func config_for(
 	return config
 
 
-## The personality a roster entry plays by: its family's as drift has moved it, or a youth
-## template's own, since youth never drift.
+## The personality an entry plays by: its family's, adjusted by drift, or a youth
+## template's own.
 static func personality_for(
 	book: VillageBook, found: RosterEntry, drift: VillageDrift = null
 ) -> Personality:
@@ -124,8 +123,7 @@ static func _spawn_youth(state: RunState, book: VillageBook, stream: RandomStrea
 	return arrival
 
 
-## A youth surname nobody living in the village holds, or any when all are taken; never
-## the player's own (ADR 0028).
+## A youth surname no living family holds, or any when all are taken. Never the player's.
 static func _free_surname(state: RunState, book: VillageBook, stream: RandomStream) -> String:
 	var held: Array[String] = []
 	for found: RosterEntry in state.roster:

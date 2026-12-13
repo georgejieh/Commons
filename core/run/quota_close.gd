@@ -1,10 +1,7 @@
 class_name QuotaClose
 extends RefCounted
-## What closes a Quota once its last round is over: the Cadres that pay at its end, the
-## reward or the Famine of a miss, each villager household's hunger against its own Quota,
-## the village's fates, what the village remembers and the corruption it leaves, and the
-## Resentment and Denunciation the Quota charges. The loop then moves the run to the Set's
-## end.
+## Closes a Quota after its last round: Cadre payouts, the reward or the Famine of a miss,
+## household hunger, village fates and memory, corruption, Resentment and Denunciation.
 
 var _state: RunState
 var _log: SetLog
@@ -23,12 +20,12 @@ func _init(
 	_params = params
 
 
-## Closes the Quota whose last round is over, against target, the target in force for
-## it, with the rewards and steps sets pays.
+## Closes the Quota against `target`, the target in force for it, with rewards and steps
+## from `sets`.
 func close(sets: SetConfig, target: float) -> void:
 	var met: bool = _state.set_progress >= target
 	var steps: int = sets.over_steps(_state.set_progress, target) if met else 0
-	# Cadres that pay at a Quota's end are paid before the Quota is.
+	# Cadres that pay at a Quota's end are paid before the Quota reward.
 	var ending: SetContext = SetContext.new(_state.set_index, met)
 	ending.coupons = _state.coupons
 	ending.over_steps = steps
@@ -50,11 +47,11 @@ func close(sets: SetConfig, target: float) -> void:
 			RunLoop.PLAYER,
 			_log.events()
 		)
-	# Each household's own Quota moves its hunger before starvation reads it (ADR 0048).
+	# Hunger must be updated before starvation reads it.
 	VillagerStates.close_quota(
 		_state, RunLoop.PLAYER, sets, _log.events(), _meters, _params.meter_max
 	)
-	# A family that starves is dead before reeducation could take it (ADR 0025).
+	# Starvation runs before reeducation, so a starved family is never reeducated.
 	VillageFates.starve(_state, _meters.famine, RunDefaults.VILLAGE.starvations_per_year, _log)
 	if met:
 		VillageFates.depose(_state, RunPools.BOSSES.risen.id, _log)
@@ -78,7 +75,7 @@ func close(sets: SetConfig, target: float) -> void:
 		RunDefaults.RESENTMENT,
 		_log.events()
 	)
-	# What a Cadre adds for the steps on top of that (Grain Speculator, ADR 0032).
+	# Resentment a Cadre adds for the over-fulfilment steps (Grain Speculator).
 	Resentment.add(
 		_state, ending.add_resentment, Resentment.CADRE, RunDefaults.RESENTMENT, _log.events()
 	)
@@ -104,27 +101,25 @@ func close(sets: SetConfig, target: float) -> void:
 		_log.add(RunEvent.new(RunEvent.Type.OVERFULFILLED, RunLoop.PLAYER, steps))
 
 
-## A run that dies mid-Set still remembers that Set: the round in play is folded into
-## the Set's summary, and the summary into the village's memory, as a finished Set's is.
+## Records a Set cut short by death: folds the round in play into the Set summary and the
+## summary into the village memory, as for a finished Set.
 func cut_short() -> void:
 	_log.end_round(_state, RunLoop.PLAYER)
 	_state.memory.record(_state.summaries[-1])
 	CorruptionEvents.close_quota(_state, _log.events(), _params.base_need)
 
 
-## A met Quota beaten by a step or more pays the bonus and raises the norm for every
-## later Set. The steps are counted against the target in force for this Set, and stay
-## in over_steps until the next Set starts, so RunLoop.target() still reads this Set's.
+## Pays the over-fulfilment bonus and raises the norm for later Sets. The steps stay in
+## `over_steps` until the next Set starts, so RunLoop.target() still reflects this Set.
 func _overfulfil(sets: SetConfig, steps: int) -> void:
 	_state.coupons += sets.over_bonus(steps)
 	_state.norm_steps += steps
 	_state.over_steps = steps
 
 
-## A family marked by its own Denunciation (ADR 0048) is sent to reeducation, and its
-## count starts again.
+## Sends each family marked by its own Denunciation to reeducation and resets its count.
 func _reeducate_villagers() -> void:
-	# In name order: a save sorts its keys, so insertion order would not survive one.
+	# Sorted: a save sorts its keys, so insertion order would not survive a reload.
 	var families: Array[String] = []
 	families.assign(_state.villager_denunciation.keys())
 	families.sort()
@@ -152,17 +147,16 @@ func _record_style_and_risen() -> void:
 		_state.risen.append(holder)
 
 
-## A Set the player never held the landlord's seat in lengthens a run of them, and past
-## the grace each one costs Famine, more for each Set until the most (ADR 0031). The last
-## free Set and every one that costs are logged, so the summary can say which it was.
-## close() runs it; it is public for tests and tools that count Sets one at a time.
+## Counts consecutive Sets without the landlord seat. Past the grace, each costs more
+## Famine up to a maximum. The last free Set and every costing Set are logged.
+## close() calls it; it is public for tests and tools.
 func count_standing_by() -> void:
 	if YearClass.held_seat(_log.events(), RunLoop.PLAYER):
 		_state.seatless_sets = 0
 		return
 	_state.seatless_sets += 1
 	var steps: int = mini(_state.seatless_sets - _params.seat_grace_sets, _params.seat_max_steps)
-	# Before the last free Set, or past it with no steps to pay (a most of 0).
+	# Before the last free Set, or past it with no steps to pay (maximum of 0).
 	if steps < 0 or (steps == 0 and _state.seatless_sets > _params.seat_grace_sets):
 		return
 	var before: int = _state.famine

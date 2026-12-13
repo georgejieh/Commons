@@ -2,15 +2,15 @@ class_name GrainReserveEffect
 extends ReformEffect
 ## Grain Reserve: a missed Quota adds less Famine.
 
-## Parameter key: how much less Famine a missed Quota adds.
+## Parameter key: Famine removed from a missed Quota.
 const FAMINE: String = "famine"
 
 
-## Needs the Famine it takes off.
+## Requires the Famine amount.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([FAMINE])
 
 
-## The Famine a missed Quota adds less of, from the parameter.
+## Returns the Famine removed from a missed Quota.
 func famine_relief() -> int:
 	return parameters[FAMINE]

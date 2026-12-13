@@ -2,20 +2,20 @@ class_name RosterEntry
 extends RefCounted
 ## One family's standing in the village for this run.
 
-## Where a family stands: only ACTIVE can be seated, and a family in REEDUCATION returns.
+## A family's status: only ACTIVE can be seated, and REEDUCATION returns later.
 enum Status { ACTIVE, DEAD, DEPOSED, REEDUCATION }
 
 ## The family's ID; a youth's is YOUTH_PREFIX and a running number.
 var family_id: String
-## Where the family stands in the village.
+## The family's current status.
 var status: Status = Status.ACTIVE
 ## Sets left before a family in reeducation returns.
 var return_timer: int = 0
-## For sent-down youth: the template they play by.
+## Template a sent-down youth plays by.
 var template_id: String = ""
-## The surname key the entry arrived with, or empty to use its definition's.
+## Surname key the entry arrived with; empty to use its definition's.
 var name_key: String = ""
-## Sets this family has been seated this run, for rising families.
+## Sets this family has been seated this run; used by rising families.
 var sets_seated: int = 0
 
 
@@ -23,7 +23,7 @@ func _init(id: String) -> void:
 	family_id = id
 
 
-## Rebuilds an entry from the run save; the template and surname keys may be missing.
+## Rebuilds an entry from the run save; template and surname keys may be missing.
 static func from_dict(data: Dictionary) -> RosterEntry:
 	var entry: RosterEntry = RosterEntry.new(str(data["family_id"]))
 	entry.status = int(data["status"]) as Status

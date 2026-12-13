@@ -1,19 +1,16 @@
 class_name RunOpening
 extends RefCounted
-## What a run starts with beyond its starting coupons (ADR 0025): the household picked at
-## run setup and the stake's starting meters, put on the opening state before the first
-## checkpoint so a save holds them. Amounts of the same thing from the household, the
-## lineage and the stake add up. A starting meter fires no setback: the run has not
-## begun, so nothing has risen through mid.
+## Applies the chosen household and the stake to a new run's opening state, before the first
+## checkpoint. Starting meters fire no setback, since nothing has risen through mid yet.
 
-## The stream a household's plot cards are drawn on, seeded from the run alone.
+## Name of the random stream the household's plot cards are drawn from.
 const HOUSEHOLD_STREAM: String = "household"
-## The cause a starting Resentment is logged under.
+## Cause under which starting Resentment is logged.
 const OPENING: String = "household"
 
 
-## The household's coupons, plot cards, Cadre, Resentment, Denunciation and Famine.
-## cadre is the definition of household.cadre_id, or null for none.
+## Adds the household's coupons, plot cards, Cadre, Resentment, Denunciation and Famine.
+## `cadre` is the definition of the household's Cadre, or null for none.
 static func household(
 	state: RunState, chosen: HouseholdDef, cadre: ModifierDef, run: RunParams
 ) -> void:
@@ -30,14 +27,14 @@ static func household(
 	raise(state, RunMeters.FAMINE, chosen.famine, run)
 
 
-## The stake's starting Famine and Denunciation.
-static func stake(state: RunState, sum: StakeDef, run: RunParams) -> void:
-	raise(state, RunMeters.FAMINE, sum.famine, run)
-	raise(state, RunMeters.DENUNCIATION, sum.denunciation, run)
+## Adds the stake's starting Famine and Denunciation.
+static func stake(state: RunState, stake_def: StakeDef, run: RunParams) -> void:
+	raise(state, RunMeters.FAMINE, stake_def.famine, run)
+	raise(state, RunMeters.DENUNCIATION, stake_def.denunciation, run)
 
 
-## Puts count plain cards in the plot, each a rank from low to high and a suit drawn
-## evenly, none the same as a card the plot already holds, each a new plot card.
+## Adds `count` new plot cards with ranks from `low` to `high`, random suits, and no
+## rank-and-suit pair the plot already holds.
 static func plot_cards(
 	state: RunState, count: int, low: int, high: int, stream: RandomStream, run: RunParams
 ) -> void:
@@ -57,24 +54,23 @@ static func plot_cards(
 			return
 
 
-## Raises a meter at the run's start, kept under its ceiling. A start at or past mid is
-## not a rise through it, so the setback waits until the meter has fallen back and risen
-## again, as the bands rule.
+## Raises a meter by `amount`, capped at the run's maximum. A start at or past mid does not
+## count as a rise through it, so the setback stays unarmed until the meter falls and rises again.
 static func raise(state: RunState, meter: String, amount: int, run: RunParams) -> void:
 	if amount == 0:
 		return
 	var bands: MeterBands = RunDefaults.METERS.bands(meter)
-	var after: int = clampi(RunMeters.value(state, meter) + amount, 0, run.meter_max)
-	var armed: bool = after < bands.mid
+	var new_value: int = clampi(RunMeters.value(state, meter) + amount, 0, run.meter_max)
+	var armed: bool = new_value < bands.mid
 	if meter == RunMeters.FAMINE:
-		state.famine = after
+		state.famine = new_value
 		state.famine_armed = armed
 	else:
-		state.denunciation = after
+		state.denunciation = new_value
 		state.denunciation_armed = armed
 
 
-## Raises Resentment by amount as the run opens, when no round log exists to record it in.
+## Raises Resentment by `amount`; no round log exists yet to record it in.
 static func resent(state: RunState, amount: int) -> void:
 	var unseen: Array[RunEvent] = []
 	Resentment.add(state, amount, OPENING, RunDefaults.RESENTMENT, unseen)

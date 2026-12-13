@@ -1,11 +1,11 @@
 class_name ModifierValidator
 extends RefCounted
-## Checks one definition against the hook list, its effect script and the string table,
-## its trail steps' name among its strings.
+## Validates modifier, Directive, Campaign, Reform and envelope definitions against the hook
+## list, effect scripts and string table.
 
 
-## Returns one entry per problem. string_keys is the table's keys, passed in because
-## core does no file reading.
+## Returns one message per problem. `string_keys` holds the string table's keys, passed in
+## because core does no file reading.
 static func validate(
 	definition: ModifierDef, string_keys: Dictionary[String, bool]
 ) -> PackedStringArray:
@@ -50,7 +50,7 @@ static func validate(
 	return problems
 
 
-## Only a collective Cadre with a scoring hook may pay on the teammate's plays (ADR 0039).
+# Only a collective Cadre with a scoring hook may pay on the teammate's plays.
 static func _scores_for_a_side(definition: ModifierDef) -> bool:
 	var scores: bool = (
 		definition.hooks.has(Hooks.PLAY_SCORED) or definition.hooks.has(Hooks.CARD_SCORED)
@@ -62,9 +62,8 @@ static func _scores_for_a_side(definition: ModifierDef) -> bool:
 	)
 
 
-## A Cadre needs an unlock tier, and one that keeps run state needs the line that says
-## where it stands (ADR 0021). A Cadre that asks for a rank must have one in its data,
-## for a run where none was picked.
+# A Cadre needs an unlock tier. One that keeps run state needs a state line. One that asks
+# for a rank needs a rank in its data, for runs where none was picked.
 static func _cadre_problems(
 	definition: ModifierDef, effect: ModifierEffect, string_keys: Dictionary[String, bool]
 ) -> PackedStringArray:
@@ -73,7 +72,7 @@ static func _cadre_problems(
 		return problems
 	if definition.unlock_tier < 0 or definition.unlock_tier > RunUnlocks.LAST_TIER:
 		problems.append("%s: bad unlock tier %d" % [definition.id, definition.unlock_tier])
-	# State is read through the parameters, which the checks above already report.
+	# State is read through the parameters, whose problems the checks above already report.
 	for parameter: String in effect.required_parameters():
 		if not definition.parameters.has(parameter):
 			return problems
@@ -87,8 +86,7 @@ static func _cadre_problems(
 	return problems
 
 
-## Checks a Directive (ADR 0021): its strings, a cost, an unlock tier, and a family of
-## real hand types, none twice.
+## Checks a Directive's strings, cost, unlock tier and hand types (all real, none repeated).
 static func validate_directive(
 	definition: DirectiveDef, string_keys: Dictionary[String, bool]
 ) -> PackedStringArray:
@@ -109,8 +107,7 @@ static func validate_directive(
 	return problems
 
 
-## Checks a Campaign (ADR 0021): its strings, a cost, an unlock tier, a card count that
-## a hand can give, an effect script and the parameters it needs.
+## Checks a Campaign's strings, cost, unlock tier, card count, effect script and parameters.
 static func validate_campaign(
 	definition: CampaignDef, string_keys: Dictionary[String, bool]
 ) -> PackedStringArray:
@@ -133,8 +130,7 @@ static func validate_campaign(
 	return problems
 
 
-## Checks a Reform (ADR 0021): its strings, a cost, an unlock tier, an effect script and
-## the parameters it needs.
+## Checks a Reform's strings, cost, unlock tier, effect script and parameters.
 static func validate_reform(
 	definition: ReformDef, string_keys: Dictionary[String, bool]
 ) -> PackedStringArray:
@@ -154,8 +150,8 @@ static func validate_reform(
 	return problems
 
 
-## Checks an envelope kind (ADR 0021): its strings, a cost, an unlock tier, a number of
-## choices, and contents of real kinds, none twice, each with a weight above 0.
+## Checks an envelope kind's strings, cost, unlock tier, choices and contents (real kinds,
+## none repeated, each with a weight above 0).
 static func validate_envelope(
 	definition: EnvelopeDef, string_keys: Dictionary[String, bool]
 ) -> PackedStringArray:
@@ -185,8 +181,8 @@ static func validate_envelope(
 	return problems
 
 
-## What every definition the player buys must have: its strings, a cost above 0 and an
-## unlock tier the run knows.
+# Checks what every purchasable definition needs: string keys, a cost above 0 and a valid
+# unlock tier.
 static func _bought(
 	id: String,
 	keys: PackedStringArray,

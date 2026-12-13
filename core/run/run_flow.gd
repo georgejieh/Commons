@@ -12,8 +12,7 @@ enum State {
 	ROUND_END,
 	SET_END,
 	SHOP,
-	## No move leads here. The member keeps its place because a save holds the phase as a
-	## number, and every state after it would shift without it.
+	## Unreachable. It keeps its place because a save stores the phase as a number.
 	EVENT,
 	YEAR_END,
 	RUN_END,
@@ -22,10 +21,9 @@ enum State {
 ## Why move() refused; OK means it moved.
 enum Reason { OK, ILLEGAL_TRANSITION }
 
-## Bidding loops on itself for a redeal. A round ends in bidding when the landlord lost,
-## or straight into play when the seat is kept. Death can end the run at any boundary
-## where a meter moves. A boss Set whose risen villager already holds the seat goes from
-## its intro straight into play.
+## Allowed moves. Bidding loops on itself for a redeal. A round ends in bidding when the
+## landlord lost, or in play when the seat is kept. Death can end the run wherever a meter
+## moves. A boss Set whose risen villager holds the seat goes from intro straight to play.
 const TRANSITIONS: Dictionary[State, Array] = {
 	State.RUN_START: [State.SET_INTRO],
 	State.SET_INTRO: [State.BIDDING, State.ROUND_PLAY],
@@ -47,7 +45,7 @@ func _init(start: State = State.RUN_START) -> void:
 	_state = start
 
 
-## True when the table has a move from one state to the other.
+## True when TRANSITIONS has a move from `from` to `to`.
 static func allows(from: State, to: State) -> bool:
 	return TRANSITIONS[from].has(to)
 
@@ -57,7 +55,8 @@ func state() -> State:
 	return _state
 
 
-## Moves to a state the table allows from the current one; otherwise refuses and changes nothing.
+## Moves to `to` if TRANSITIONS allows it; otherwise returns ILLEGAL_TRANSITION and
+## changes nothing.
 func move(to: State) -> Reason:
 	if not allows(_state, to):
 		return Reason.ILLEGAL_TRANSITION

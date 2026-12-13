@@ -2,7 +2,7 @@ class_name RunEvent
 extends RefCounted
 ## One thing that happened in a run. Round play arrives wrapped as ROUND events.
 
-## What happened; a member's comment says what seat, value, amount and text hold for it.
+## The kind of event; each member's comment says what seat, value, amount and text hold.
 enum Type {
 	SET_STARTED,
 	DEBUFF_ADDED,
@@ -28,10 +28,10 @@ enum Type {
 	REEDUCATED,
 	## value is the change; text names the cause.
 	RESENTMENT,
-	## A declared need was checked: value 1 when it was a lie, 0 when honest.
+	## A declared need was checked: value 1 for a lie, 0 for an honest claim.
 	AUDITED,
 	## A villager's own Denunciation changed; value is the change, amount the count it
-	## reached (ADR 0048), text the family.
+	## reached, text the family.
 	VILLAGER_DENOUNCED,
 	## A family's roster status changed: value is the status, text the family.
 	ROSTER_CHANGED,
@@ -44,10 +44,10 @@ enum Type {
 	AUDIT_ROLLED,
 	## A met Quota beat its target by a step or more: value is the steps earned.
 	OVERFULFILLED,
-	## The player used a held Campaign (ADR 0021): value is its slot, text its ID.
+	## The player used a held Campaign: value is its slot, text its ID.
 	CAMPAIGN_USED,
 	## Cards in the player's hand took a mark for the run: value is CardInstance.mark_value()
-	## of the mark, 0 for the player's stamp; text is the card IDs, joined by commas.
+	## of the mark (0 for the player's stamp); text is the card IDs, comma-separated.
 	CARDS_MARKED,
 	## Cards moved from seat to the seat in value mid-round; text is their IDs.
 	CARDS_MOVED,
@@ -55,18 +55,18 @@ enum Type {
 	PASS_FORCED,
 	## An Anonymous Letter was spent for nothing: seat is the seat it was sent to.
 	LETTER_LAPSED,
-	## Overfulfillment settled the landlord's bank: value 1 when it doubled, 0 when it was
-	## voided; amount is what is banked.
+	## A staked Campaign settled the landlord's bank: value 1 when it multiplied, 0 when it
+	## was voided; amount is what is banked.
 	STAKE_SETTLED,
 	## Appeal lifted this round's debuff: value is the round, text the debuff ID.
 	DEBUFF_LIFTED,
 	## The player gained coupons outside a Set's reward: value is how many.
 	COUPONS_GAINED,
-	## A held Cadre fired in a way the player should see (ADR 0021): value is what it
-	## fired for, such as coupons paid or 1 for a count that grew; text is its ID.
+	## A held Cadre fired visibly: value is what it fired for, such as coupons paid or 1 for
+	## a count that grew; text is its ID.
 	CADRE_FIRED,
-	## A debuff moved cards before play (ADR 0023): from seat to the seat in value; text
-	## is their IDs, joined by commas, and debuff the ID of the debuff that moved them.
+	## A debuff moved cards before play: from `seat` to the seat in value; text is their
+	## IDs, comma-separated, and `debuff` the ID of the debuff that moved them.
 	CARDS_PASSED,
 	## Confiscation left a held Cadre out of the round: value is its slot, text its ID.
 	CADRE_CONFISCATED,
@@ -78,75 +78,70 @@ enum Type {
 	GRAIN_TAXED,
 	## Overtime voided the player's bank for a lost round: amount is what was voided.
 	BANK_VOIDED,
-	## A seated family starved at a Quota's end (ADR 0025): seat is where it sat, value
-	## its fed count that Quota, text its family ID. It is dead for the rest of the run.
+	## A seated family starved at a Quota's end: seat is where it sat, value its fed count
+	## that Quota, text its family ID. It is dead for the rest of the run.
 	STARVED,
-	## A risen villager whose boss Quota the player met was put out of the landlord's seat
-	## (ADR 0025): seat is where it sat, text its family ID.
+	## A risen villager was removed from the landlord's seat after the player met its boss
+	## Quota: seat is where it sat, text its family ID.
 	DEPOSED,
-	## A Quota ended without the player holding the landlord's seat, at or past the grace
-	## (ADR 0031): value is the steps it cost, 0 on the last free Quota, and amount the
-	## Famine it added.
+	## A Quota ended without the player holding the landlord's seat, at or past the grace:
+	## value is the steps it cost (0 on the last free Quota), amount the Famine it added.
 	STOOD_BY,
-	## A rank became wild for the player's seat this round (ADR 0029, ADR 0039), drawn by
-	## Mass Line after the deal or by Model Worker: value is the rank, text every rank wild
-	## now, joined by commas, in the order they were drawn.
+	## A rank became wild for the player's seat this round, drawn by Mass Line after the
+	## deal or by Model Worker: value is the rank, text every wild rank so far,
+	## comma-separated in draw order.
 	WILD_RANKS,
-	## Figures reported from outside the game were taken as official (ADR 0022): value is
-	## the run's count of corrections, text the figures that differed, joined by commas,
-	## and correction says what each was and what followed. An offence with nothing to
-	## correct, such as a failed seal, has an empty correction.
+	## Figures reported from outside the game were accepted: value is the run's count of
+	## corrections, text the figures that differed (comma-separated), and `correction` says
+	## what each was and what followed. An offence with nothing to correct, such as a failed
+	## seal, has an empty correction.
 	BOOKS_CORRECTED,
-	## The player sold a held Cadre back at a shop (ADR 0040): value is the coupons paid,
-	## text its ID.
+	## The player sold a held Cadre back at a shop: value is the coupons paid, text its ID.
 	CADRE_SOLD,
-	## The player sold a held Campaign back at a shop (ADR 0040): value is the coupons
-	## paid, text its ID.
+	## The player sold a held Campaign back at a shop: value is the coupons paid, text its ID.
 	CAMPAIGN_SOLD,
-	## A shop's desk marked a deck card for the run (ADR 0041): value is
-	## CardInstance.mark_value() of the mark, 0 for the player's stamp, amount the coupons
-	## paid, and text the card's ID.
+	## A shop desk marked a deck card for the run: value is CardInstance.mark_value() of the
+	## mark (0 for the player's stamp), amount the coupons paid, text the card's ID.
 	DECK_CARD_MARKED,
-	## A boss twist set the player's cards aside face up before the bid (ADR 0043): text is
-	## their IDs, joined by commas.
+	## A boss twist set the player's cards aside face up before the bid: text is their IDs,
+	## comma-separated.
 	CARDS_SET_ASIDE,
-	## The player's information Cadre showed them the kitty before the bid (ADR 0043): text
-	## is its cards' IDs, joined by commas.
+	## The player's information Cadre showed them the kitty before the bid: text is its
+	## cards' IDs, comma-separated.
 	KITTY_SEEN,
-	## The losing side gave the side that won its share of the round (ADR 0047): seat is
-	## the landlord, value 1 when the landlord won and took rent from the peasants and 0
-	## when the peasants won and seized it from the landlord, amount what moved.
+	## The losing side gave the winners its share of the round: seat is the landlord, value
+	## 1 when the landlord won and took rent from the peasants and 0 when the peasants won
+	## and seized it from the landlord, amount what moved.
 	STAKES_PAID,
-	## Every claim on the Commons was caught, so the split paid nobody and the brigade
-	## took the pool (ADR 0047): value is the pool lost.
+	## Every claim on the Commons was caught, so the split paid nobody and the pool was
+	## forfeited: value is the pool lost.
 	COMMONS_FORFEITED,
-	## A villager household's hunger moved at its Quota's close, by whether it met its own
-	## Quota (ADR 0048): seat is where it sits, value the change, amount the hunger it
+	## A villager household's hunger changed at its Quota's close, depending on whether it
+	## met its own Quota: seat is where it sits, value the change, amount the hunger it
 	## reached, text the family.
 	VILLAGER_HUNGER,
 }
 
-## Which Type this is, which decides what the other fields hold.
+## The event kind, which decides what the other fields hold.
 var type: Type
 ## The seat that acted, or Seats.NONE for an event no seat caused.
 var seat: int
-## A whole number whose meaning depends on type.
+## A whole number whose meaning depends on `type`.
 var value: int
-## A number with a fraction whose meaning depends on type, such as what was banked.
+## A fractional number whose meaning depends on `type`, such as what was banked.
 var amount: float
-## A string whose meaning depends on type, such as an ID or a list of IDs.
+## A string whose meaning depends on `type`, such as an ID or a list of IDs.
 var text: String
 ## Set only for ROUND events.
 var round_event: RoundEvent
-## Set only for PLAY_SCORED: the play's Grain. amount is Grain, Rate and Zeal multiplied,
-## times any total scale a hook set.
+## Set only for PLAY_SCORED: the play's Grain. `amount` is Grain, Rate and Zeal
+## multiplied, times any total scale a hook set.
 var grain: float = 0.0
 ## Set only for PLAY_SCORED: the play's Rate.
 var rate: float = 0.0
 ## Set only for PLAY_SCORED: the play's Zeal.
 var zeal: float = 0.0
-## Set only for PLAY_SCORED: every change to the play's score in the order it was made,
-## so the table can act each one out. Never saved.
+## Set only for PLAY_SCORED: every change to the play's score, in order. Never saved.
 var steps: Array[ScoreStep] = []
 ## Set only for BOOKS_CORRECTED.
 var correction: BooksCorrection = null
@@ -168,7 +163,7 @@ func _init(
 	text = event_text
 
 
-## The whole numbers text lists, comma-separated, as an event names card IDs or ranks.
+## The comma-separated whole numbers in `text`, such as card IDs or ranks.
 func listed() -> Array[int]:
 	var found: Array[int] = []
 	for part: String in text.split(",", false):
@@ -176,7 +171,7 @@ func listed() -> Array[int]:
 	return found
 
 
-## Wraps a round event as a ROUND event for the seat that made it.
+## Wraps a round event as a ROUND event for its seat.
 static func wrap(event: RoundEvent) -> RunEvent:
 	var wrapped: RunEvent = RunEvent.new(Type.ROUND, event.seat)
 	wrapped.round_event = event

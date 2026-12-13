@@ -1,24 +1,24 @@
 class_name PlayReading
 extends RefCounted
-## How a seat's chosen cards read against the table, without playing them: the reason a
-## play would be refused or OK, the pattern when the cards form one, and the cards.
+## How a seat's chosen cards read against the table without playing them: whether a play
+## would be refused, the pattern if the cards form one, and the cards.
 
 ## OK when the action would be taken, else why the round would refuse it.
 var reason: RoundState.Reason
-## Null unless the cards form a pattern, which they can while still not beating the play.
+## Null unless the cards form a pattern, which they can without beating the play.
 var pattern: Pattern
-## Why the cards form no pattern, when they don't.
+## Why the cards form no pattern, if they form none.
 var invalid_reason: Classification.Reason = Classification.Reason.OK
 ## The cards the action names, as the seat holds them.
 var cards: Array[CardInstance] = []
-## Every reading of the cards that may be played now, strongest first (ADR 0029). The
-## pattern is the first of them unless the action named another.
+## Every reading of the cards that may be played now, strongest first. `pattern` is the
+## first unless the action named another.
 var readings: Array[Pattern] = []
 
 
-## How the cards card_ids of seat's hand read against current, the play to beat or null on
-## a lead, by the seat's rules and standing on table; to_act is the seat whose turn it is,
-## so a play out of turn reads as refused.
+## Reads the cards `card_ids` of `seat`'s hand against `current` (the play to beat, or null
+## on a lead) under the seat's rules on `table`. `wanted` is the pattern the action named,
+## if any. `to_act` is the seat whose turn it is; a play out of turn is refused.
 static func of(
 	hand: Hand,
 	seat: int,
@@ -43,7 +43,7 @@ static func of(
 		reading.cards.append(card)
 	var rules: RuleSet = table.rules_for(seat)
 	var counts: PackedByteArray = CardSelection.printed_counts(reading.cards)
-	# Keys read standings, so plays of seats with different orders compare (ADR 0039).
+	# Keys use standings, so plays of seats with different orders compare.
 	var standing: PackedByteArray = table.standing_for(seat)
 	var options: Array[Pattern] = Readings.of(counts, rules, standing)
 	if options.is_empty():
@@ -66,5 +66,5 @@ static func of(
 	return reading
 
 
-func _init(why: RoundState.Reason) -> void:
-	reason = why
+func _init(initial_reason: RoundState.Reason) -> void:
+	reason = initial_reason

@@ -1,13 +1,13 @@
 class_name ModelCommuneEffect
 extends ModifierEffect
-## When the peasants win a round and the holder's teammate went out first, the round's
-## Commons is multiplied, given in hundredths, before it is split.
+## Model Commune: when the peasants win a round and the holder's teammate went out first,
+## the round's Commons is multiplied before it is split.
 
-## Parameter key: the factor the Commons is multiplied by, in hundredths.
+## Parameter key: Commons multiplier, in hundredths.
 const TIMES_PERCENT_COMMONS: String = "times_percent_commons"
 
 
-## Needs the Commons factor.
+## Returns the parameters the effect needs: the Commons factor.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([TIMES_PERCENT_COMMONS])
 

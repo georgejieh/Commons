@@ -1,10 +1,10 @@
 class_name HiddenReservesEffect
 extends ModifierEffect
-## The holder's kickers score their Grain, which kickers normally never do. A kicker
-## scores as its own card prints, whatever rank a wild card stands in for (ADR 0029).
+## Hidden Reserves: the holder's kickers score their Grain, which kickers normally do not.
+## A kicker scores as printed, regardless of the rank a wild card stands for.
 
 
-## Adds the Grain of each kicker the play carries.
+## Adds the Grain of each kicker in the play.
 func play_scored(context: PlayContext) -> void:
 	for rank: int in context.kicker_cards:
 		context.add_grain += context.card_grain[rank]

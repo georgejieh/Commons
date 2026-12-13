@@ -1,11 +1,11 @@
 class_name ReversedRanks
 extends RefCounted
-## Shared by the effects that turn rank order upside down.
+## Shared helper for effects that reverse rank order.
 
 
-## step is the map's gap between printed ranks: 1, or Standing.STEP for standings, which
-## turn over about Standing.TURN, the same middle, so they stay a seat's order on the
-## shared scale with a moved rank in the mirrored gap, never off the scale.
+## Reverses the rank map in place. `step` is the gap between printed ranks: 1, or
+## Standing.STEP for standings, which turn about Standing.TURN so they stay on the shared
+## scale.
 static func reverse(rank_map: PackedByteArray, step: int = 1) -> void:
 	var top: int = Ranks.COUNT - 1 if step == 1 else Standing.TURN
 	for rank: int in Ranks.COUNT:

@@ -1,14 +1,12 @@
 class_name RankShift
 extends RefCounted
-## Moves one rank to just above another in an effective-rank map, so order holds whatever
-## the map looked like before (ADR 0008). Shared by Promotion of the Masses, Rehabilitation
-## and Class Label. In a seat's own order, 0 to 14 with no gaps, the ranks between shift to
-## make room. In its standings (Standing, ADR 0039) the rank drops into the gap just above
-## its target and no printed standing moves, so the ranks it passes stay level with every
-## other seat's; only ranks already in that gap above the target shift, and never out of it.
+## Moves one rank to just above another in an effective-rank map, keeping the map's order
+## valid. Used by Promotion of the Masses, Rehabilitation and Class Label.
 
 
-## step is the map's gap between printed ranks: 1, or Standing.STEP for standings.
+## Moves `rank` just above `above`; the ranks in between shift to make room. `step` is the
+## gap between printed ranks: 1, or Standing.STEP for standings. With a step above 1 the
+## rank drops into the gap above `above`, and printed standings never move.
 static func move_above(rank_map: PackedByteArray, rank: int, above: int, step: int = 1) -> void:
 	var low: int = rank_map[rank]
 	var high: int = rank_map[above]
@@ -26,8 +24,7 @@ static func move_above(rank_map: PackedByteArray, rank: int, above: int, step: i
 	rank_map[rank] = high if low < high else high + 1
 
 
-## The rank just above rank in the map: the one with the least value higher than its
-## own, or Ranks.INVALID when none is higher.
+## Returns the rank with the least map value above `rank`'s, or Ranks.INVALID if none.
 static func next_up(rank_map: PackedByteArray, rank: int) -> int:
 	var found: int = Ranks.INVALID
 	for other: int in Ranks.COUNT:
@@ -38,37 +35,36 @@ static func next_up(rank_map: PackedByteArray, rank: int) -> int:
 	return found
 
 
-## True for the small and the big joker.
+## Returns true for the small and the big joker.
 static func is_joker(rank: int) -> bool:
 	return rank == Ranks.SMALL_JOKER or rank == Ranks.BIG_JOKER
 
 
-## Puts rank just above the value high in standings: after every other rank of high's gap
-## (the values between one printed standing and the next) that stands at or below high,
-## and before the rest, which shift up to make room. When the shift would reach the next
-## printed standing, the gap packs from its floor instead; fifteen ranks always fit in it.
+# Places `rank` just above value `high` within high's gap (the values between one printed
+# standing and the next). Ranks in the gap at or below `high` stay, the rest shift up. If
+# the shift would reach the next printed standing, the gap is repacked from its floor.
 static func _drop_into_gap(rank_map: PackedByteArray, rank: int, high: int, step: int) -> void:
 	var floor_value: int = high - high % step
-	var dwellers: Array[int] = []
+	var gap_ranks: Array[int] = []
 	for other: int in Ranks.COUNT:
 		var value: int = rank_map[other]
 		if other != rank and value > floor_value and value < floor_value + step:
-			dwellers.append(other)
-	dwellers.sort_custom(func(a: int, b: int) -> bool: return rank_map[a] < rank_map[b])
-	var at: int = 0
-	while at < dwellers.size() and rank_map[dwellers[at]] <= high:
-		at += 1
-	dwellers.insert(at, rank)
+			gap_ranks.append(other)
+	gap_ranks.sort_custom(func(a: int, b: int) -> bool: return rank_map[a] < rank_map[b])
+	var insert_at: int = 0
+	while insert_at < gap_ranks.size() and rank_map[gap_ranks[insert_at]] <= high:
+		insert_at += 1
+	gap_ranks.insert(insert_at, rank)
 	var values: PackedInt32Array = PackedInt32Array()
 	var last: int = high
-	for index: int in dwellers.size():
-		var value: int = rank_map[dwellers[index]]
-		if index >= at:
-			value = high + 1 if index == at else maxi(value, last + 1)
+	for index: int in gap_ranks.size():
+		var value: int = rank_map[gap_ranks[index]]
+		if index >= insert_at:
+			value = high + 1 if index == insert_at else maxi(value, last + 1)
 			last = value
 		values.append(value)
 	if last >= floor_value + step:
-		for index: int in dwellers.size():
+		for index: int in gap_ranks.size():
 			values[index] = floor_value + 1 + index
-	for index: int in dwellers.size():
-		rank_map[dwellers[index]] = values[index]
+	for index: int in gap_ranks.size():
+		rank_map[gap_ranks[index]] = values[index]

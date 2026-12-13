@@ -1,13 +1,11 @@
 class_name Readings
 extends RefCounted
-## Every legal reading of one set of cards (ADR 0029), strongest first: bombs and the
-## rocket in the order they beat each other, then the other readings by hand type, the
-## highest Pattern.Type first, then by effective main rank, then by kicker ranks, highest
-## first. Cards with no wild card among them read through the classifier alone, as one
-## reading or none. A kicker made of wild cards alone is read once (MoveGenerator).
+## Lists every legal reading of one set of cards, strongest first: bombs and the rocket in
+## the order they beat each other, then other readings by highest Pattern.Type, effective
+## main rank and kicker ranks. Cards without a wild card give one reading or none.
 
 
-## counts are the cards' printed ranks.
+## Returns the readings of cards whose printed rank counts are `counts`, strongest first.
 static func of(
 	counts: PackedByteArray, rules: RuleSet, rank_map: PackedByteArray
 ) -> Array[Pattern]:
@@ -22,9 +20,8 @@ static func of(
 	return result
 
 
-## True when reading is a legal reading of exactly these printed cards, whatever any
-## kicker of wild cards reads as. Returns the reading keyed in the rank map and with the
-## cards it spends, or null.
+## Returns `reading` keyed in the rank map and with the cards it spends if it is a legal
+## reading of exactly these printed cards, or null if not.
 static func checked(
 	reading: Pattern, counts: PackedByteArray, rules: RuleSet, rank_map: PackedByteArray
 ) -> Pattern:
@@ -49,7 +46,7 @@ static func checked(
 	return classified.pattern
 
 
-## The documented order: true when a reads before b.
+## Returns true when `a` sorts before `b` in strongest-first order.
 static func stronger(a: Pattern, b: Pattern, rules: RuleSet) -> bool:
 	var a_beats: bool = PlayComparator.beats(a, b, rules)
 	if a_beats != PlayComparator.beats(b, a, rules):

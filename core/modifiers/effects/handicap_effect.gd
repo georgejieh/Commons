@@ -1,27 +1,26 @@
 class_name HandicapEffect
 extends ModifierEffect
-## Boss (ADR 0043): each deal, cards drawn at random from the holder's hand are set aside
-## face up for the round, more of them as the Years pass. Every seat sees them, so the
-## round's count of its cards drops them for every seat.
+## The Handicap (boss): each deal, random cards from the holder's hand are set aside face
+## up for the round, more as the Years pass. Every seat sees them.
 
-## The cards set aside in Year 1.
+## Parameter key: cards set aside in Year 1.
 const CARDS: String = "cards"
-## One more card is set aside every this many Years.
+## Parameter key: Years per additional card set aside.
 const YEARS_PER_CARD: String = "years_per_card"
 
 
-## Needs the cards set aside in Year 1 and the Years it takes to add one.
+## Returns the parameters the effect needs: initial cards and Years per extra card.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([CARDS, YEARS_PER_CARD])
 
 
-## How many cards a deal sets aside in the Year.
+## Returns how many cards a deal sets aside in `year`, from `values`.
 static func count_at(values: Dictionary[String, int], year: int) -> int:
 	@warning_ignore("integer_division")
 	return values[CARDS] + maxi(year - 1, 0) / maxi(values[YEARS_PER_CARD], 1)
 
 
-## Drawn from the hand in card-ID order, so the draw never depends on how the hand is held.
+## Sets aside cards drawn in card-ID order, so the draw does not depend on hand storage.
 func on_deal(context: DealContext) -> void:
 	var hand: Hand = context.deal.hands[holder_seat]
 	var ids: Array[int] = []

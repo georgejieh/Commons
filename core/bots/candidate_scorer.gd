@@ -1,12 +1,10 @@
 class_name CandidateScorer
 extends RefCounted
-## Scores a candidate by the hand it leaves: the sum of group values less a cost for each
-## round still needed (sm9sun's baseline). Passing keeps the hand and costs one more round.
-## One instance serves one decision, so every candidate shares the search's memo. A
-## caller that decides again and again under the same rules and order may hand in one
-## decomposer for all of them, so they share its memo too.
+## Scores a candidate play by the hand it leaves: the sum of group values minus a penalty
+## per round still needed. One instance serves one decision; a caller may pass a shared
+## decomposer so its memo is reused.
 
-## Bonus per Pattern.Type added to every play's score. Empty for none.
+# Bonus per Pattern.Type added to every play's score. Empty for none.
 var _bias: PackedFloat32Array = PackedFloat32Array()
 var _counts: PackedByteArray
 var _weights: BotWeights
@@ -31,7 +29,7 @@ func _init(
 		_decomposer = HandDecomposer.new(table.rules, table.rank_map, weights.memo_cap)
 
 
-## Each move is scored once per decision: the policy and the search weigh the same moves.
+## Returns the score of `move`, cached for the decision.
 func score_play(move: Pattern) -> float:
 	if _scores.has(move):
 		return _scores[move]
@@ -53,13 +51,12 @@ func _score_play(move: Pattern) -> float:
 	return _hand_value(left, 0)
 
 
-## The value of passing: the hand as it stands, at the cost of one more round.
+## Returns the score of passing: the current hand plus one more round.
 func score_pass() -> float:
 	return _hand_value(_counts, 1)
 
 
-## The hand's best split into plays, from the decomposer the scores use, so it shares its
-## memo.
+## Returns the hand's best split into plays, using the same decomposer as the scores.
 func decompose_own_hand() -> Decomposition:
 	return _decomposer.decompose(_counts)
 
@@ -72,8 +69,8 @@ func _hand_value(counts: PackedByteArray, extra_rounds: int) -> float:
 	return value - _weights.round_penalty * (groups.size() + extra_rounds)
 
 
-## A group is worth its highest card in the seat's own order. A chain's last card is not
-## always that: under a turned order a Straight stands highest at its first.
+# A group is worth its highest card in the seat's rank order. A chain's last card is not
+# always the highest: under a reversed order a Straight's first card is.
 func _group_value(group: Pattern) -> float:
 	var top: int = _rank_map[group.main_rank]
 	for offset: int in range(1, group.chain_length):

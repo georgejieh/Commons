@@ -1,18 +1,16 @@
 class_name RunShopVisit
 extends RefCounted
-## A visit to the shops between Sets: the state store and the black market with their
-## counters, the plot stall and the deck stall, what each purchase and sale does to the
-## run, and reeducation, which is served in a visit's place. The loop opens the visit,
-## gates and records every command; each command here returns whether it was done, and
-## changes nothing when it was not.
+## A visit to the shops between Sets: the state store, black market, plot stall and deck
+## stall, and what each purchase and sale does to the run. Also serves reeducation in a
+## visit's place. Each command returns whether it was done and changes nothing if not.
 
-## The state store between Sets. Read it freely; buy and reroll through the loop's commands.
+## The state store counter. Read it freely; buy and reroll through the loop's commands.
 var shop: RunShop
-## The black market's counter, open for the same visit as the state store.
+## The black market counter, open for the same visit as the state store.
 var market: RunShop
-## The black market's cards for the private plot.
+## The black market's plot cards.
 var stall: PlotStall
-## The state store's cards for the communal deck (ADR 0042).
+## The state store's cards for the communal deck.
 var deck_stall: DeckStall
 
 var _state: RunState
@@ -69,31 +67,28 @@ func _init(
 	deck_stall = DeckStall.new(state, pools.deck_cards, params)
 
 
-## Opens the state store and the black market for a visit, with fresh stock on every
-## counter.
+## Opens both counters and the stalls for a visit, with freshly drawn stock.
 func open() -> void:
 	shop.short_cut = RunDebuffs.store_cut(_state, RunDefinitions.modifiers, RunLoop.PLAYER)
 	shop.open()
 	market.open()
 	_read_shop_rules()
 	stall.open()
-	# Last on the shop stream, so Directives, Campaigns and Reforms change none of the
-	# stock drawn before them.
+	# Drawn after the Cadres and cards on the shop stream, so they do not change that stock.
 	shop.stock_directives()
 	shop.campaigns.draw()
 	market.campaigns.draw()
 	shop.reforms.draw()
-	# The envelopes last of all, so they leave every draw before them as it was.
+	# Envelopes are drawn last, so they do not change any earlier draw.
 	shop.envelopes.draw()
 	market.envelopes.draw()
-	# The desks and the deck stall draw on streams of their own, and the arrival has none
-	# of them (ADR 0041, ADR 0042).
+	# The desks and the deck stall draw on their own streams; the tutorial has none of them.
 	shop.desk.open(_tutorial != null)
 	market.desk.open(_tutorial != null)
 	deck_stall.open(_tutorial != null)
 
 
-## The counter whose envelope is open now, or null.
+## Returns the open envelope's counter, or null if none is open.
 func open_envelope() -> EnvelopeCounter:
 	for counter: RunShop in [shop, market]:
 		if counter.envelopes.is_open():
@@ -101,24 +96,24 @@ func open_envelope() -> EnvelopeCounter:
 	return null
 
 
-## Serves owed reeducation in place of the shop: the plot is emptied and one held
-## Cadre, drawn on the events stream, is exchanged for one the player does not hold.
+## Serves owed reeducation instead of the shop: empties the plot and exchanges one held Cadre,
+## chosen on the events stream, for one the player does not hold.
 func reeducate() -> void:
 	_state.reeducation_due = false
 	_state.inventory.plot.clear()
-	var change: PackedStringArray = Reeducation.change_cadre(
+	var exchanged: PackedStringArray = Reeducation.change_cadre(
 		_state.inventory, _pools.exchange(), _state.streams.stream(RandomStreams.EVENTS)
 	)
 	_state.cadre_memos.keep_only(_state.inventory.cadres)
-	_log.add(RunEvent.new(RunEvent.Type.REEDUCATED, RunLoop.PLAYER, 0, 0.0, ">".join(change)))
+	_log.add(RunEvent.new(RunEvent.Type.REEDUCATED, RunLoop.PLAYER, 0, 0.0, ">".join(exchanged)))
 
 
-## Buys the state store's Cadre in slot.
+## Buys the state store's Cadre in `slot`.
 func buy(slot: int) -> bool:
-	var bought: ModifierDef = _stocked(shop, slot)
+	var cadre: ModifierDef = _stocked(shop, slot)
 	if shop.buy(slot) != RunShop.Reason.OK:
 		return false
-	RunCadres.bought(_state, bought, Ranks.INVALID)
+	RunCadres.bought(_state, cadre, Ranks.INVALID)
 	_read_shop_rules()
 	return true
 
@@ -128,32 +123,32 @@ func reroll() -> bool:
 	return shop.reroll() == RunShop.Reason.OK
 
 
-## Issues the state store's Directive in slot.
+## Issues the state store's Directive in `slot`.
 func directive(slot: int) -> bool:
 	return shop.buy_directive(slot) == RunShop.Reason.OK
 
 
-## Buys the state store's Campaign in slot.
+## Buys the state store's Campaign in `slot`.
 func campaign_buy(slot: int) -> bool:
 	return shop.campaigns.buy(slot) == RunShop.Reason.OK
 
 
-## Enacts the state store's Reform in slot.
+## Enacts the state store's Reform in `slot`.
 func reform(slot: int) -> bool:
 	return shop.reforms.buy(slot) == RunShop.Reason.OK
 
 
-## Buys the state store's envelope in slot, which opens it.
+## Buys the state store's envelope in `slot` and opens it.
 func envelope_buy(slot: int) -> bool:
 	return shop.envelopes.buy(slot) == RunShop.Reason.OK
 
 
-## Buys the black market's Cadre in slot, with the rank it asks for when it asks for one.
+## Buys the black market's Cadre in `slot`, with `rank` when the Cadre asks for one.
 func market_buy(slot: int, rank: int) -> bool:
-	var bought: ModifierDef = _stocked(market, slot)
-	if not RunCadres.rank_fits(bought, rank) or market.buy(slot) != RunShop.Reason.OK:
+	var cadre: ModifierDef = _stocked(market, slot)
+	if not RunCadres.rank_fits(cadre, rank) or market.buy(slot) != RunShop.Reason.OK:
 		return false
-	RunCadres.bought(_state, bought, rank)
+	RunCadres.bought(_state, cadre, rank)
 	_read_shop_rules()
 	_market_bought()
 	return true
@@ -164,31 +159,31 @@ func market_reroll() -> bool:
 	return market.reroll() == RunShop.Reason.OK
 
 
-## Buys the black market's Campaign in slot.
+## Buys the black market's Campaign in `slot`.
 func market_campaign(slot: int) -> bool:
 	return _market_bought_if(market.campaigns.buy(slot) == RunShop.Reason.OK)
 
 
-## Buys the black market's Parcel in slot, which opens it.
+## Buys the black market's Parcel in `slot` and opens it.
 func market_envelope(slot: int) -> bool:
 	return _market_bought_if(market.envelopes.buy(slot) == RunShop.Reason.OK)
 
 
-## Buys the plot stall's card in slot for the private plot.
+## Buys the plot stall's card in `slot` for the private plot.
 func plot_card(slot: int) -> bool:
 	return _market_bought_if(stall.buy(slot) == PlotStall.Reason.OK)
 
 
-## Buys one step of a private-plot upgrade.
+## Buys one step of the private-plot upgrade `kind`.
 func upgrade(kind: String) -> bool:
 	return _market_bought_if(PlotUpgrades.buy(_state, kind, RunDefaults.PLOT_UPGRADES))
 
 
-## Sells the held Cadre at index to the state store, or with at_market to the black market.
+## Sells the held Cadre at `index` to the state store, or to the black market if `at_market`.
 func sell_cadre(index: int, at_market: bool) -> bool:
 	var counter: RunShop = market if at_market else shop
-	var held: Array[String] = _state.inventory.cadres
-	var cadre_id: String = held[index] if index >= 0 and index < held.size() else ""
+	var held_ids: Array[String] = _state.inventory.cadres
+	var cadre_id: String = held_ids[index] if index >= 0 and index < held_ids.size() else ""
 	var definition: ModifierDef = RunDefinitions.modifiers.get(cadre_id)
 	var paid: int = 0 if definition == null else counter.sale_price(definition.cost)
 	if counter.sell(index, definition, _debuffs.confiscated_ids()) != RunShop.Reason.OK:
@@ -200,12 +195,11 @@ func sell_cadre(index: int, at_market: bool) -> bool:
 	return true
 
 
-## Sells the held Campaign at index to the state store, or with at_market to the black
-## market.
+## Sells the held Campaign at `index` to the state store, or to the black market if `at_market`.
 func sell_campaign(index: int, at_market: bool) -> bool:
 	var counter: CampaignCounter = market.campaigns if at_market else shop.campaigns
-	var held: Array[String] = _state.inventory.consumables
-	var campaign_id: String = held[index] if index >= 0 and index < held.size() else ""
+	var held_ids: Array[String] = _state.inventory.consumables
+	var campaign_id: String = held_ids[index] if index >= 0 and index < held_ids.size() else ""
 	var definition: CampaignDef = RunDefinitions.campaigns.get(campaign_id)
 	var paid: int = 0 if definition == null else counter.sale_price(definition)
 	if counter.sell(index, definition) != RunShop.Reason.OK:
@@ -216,8 +210,7 @@ func sell_campaign(index: int, at_market: bool) -> bool:
 	return true
 
 
-## Marks the deck card with ID card_id at the state store's desk, or with at_market at the
-## black market's.
+## Marks the deck card `card_id` at the state store's desk, or the black market's if `at_market`.
 func mark_card(card_id: int, at_market: bool) -> bool:
 	var desk: MarkDesk = (market if at_market else shop).desk
 	var paid: int = desk.price()
@@ -231,20 +224,20 @@ func mark_card(card_id: int, at_market: bool) -> bool:
 	return true
 
 
-## Buys the state store's card in slot for the communal deck, in place of the deck card
-## in out.
+## Buys the state store's card in `slot` for the communal deck, replacing the deck card in
+## slot `out`.
 func deck_card(slot: int, out: int) -> bool:
 	return deck_stall.buy(slot, out) == RunShop.Reason.OK
 
 
-## What the held Cadres change about this visit's counters, read as it opens and again
-## after a Cadre is bought, so one bought now works at once (Back Door, ADR 0032).
+## Applies the held Cadres' effects on this visit's counters. Called when the visit opens and
+## after each Cadre purchase, so a new Cadre (such as Back Door) works at once.
 func _read_shop_rules() -> void:
 	var rules: ShopContext = RunCadres.shop_rules(_state, RunDefinitions.modifiers, RunLoop.PLAYER)
 	market.free_rerolls = rules.free_market_rerolls
 
 
-## The Cadre on a counter's slot, or null for an empty or sold one.
+## Returns the Cadre in the counter's `slot`, or null if the slot is empty or sold.
 func _stocked(counter: RunShop, slot: int) -> ModifierDef:
 	var stock: Array[String] = counter.stock()
 	if slot < 0 or slot >= stock.size() or stock[slot] == RunShop.SOLD:
@@ -252,15 +245,15 @@ func _stocked(counter: RunShop, slot: int) -> ModifierDef:
 	return RunDefinitions.modifiers[stock[slot]]
 
 
-## A black-market purchase that was made is resented; done says whether it was.
-func _market_bought_if(done: bool) -> bool:
-	if done:
+## Applies the black-market purchase penalty if `was_bought`, and returns it.
+func _market_bought_if(was_bought: bool) -> bool:
+	if was_bought:
 		_market_bought()
-	return done
+	return was_bought
 
 
-## Every black-market purchase is resented, and counted when it comes in a famine.
-## In the arrival someone sees it, too, and Denunciation rises by its own row (ADR 0026).
+## Adds Resentment for a black-market purchase and counts it if made during a famine. In the
+## tutorial Denunciation also rises by the tutorial's own row.
 func _market_bought() -> void:
 	Resentment.add(
 		_state,

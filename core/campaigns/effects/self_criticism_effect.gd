@@ -1,15 +1,15 @@
 class_name SelfCriticismEffect
 extends CampaignEffect
-## Resentment falls, through its one path down, and Denunciation rises for it through the
-## meter path, so its setback and the death check apply as for any other rise (ADR 0032).
+## Self-Criticism: lowers Resentment and raises Denunciation through the normal meter path,
+## so setbacks and the death check apply.
 
-## Parameter key: the Resentment that falls.
+## Parameter key: Resentment removed.
 const RESENTMENT: String = "resentment"
-## Parameter key: the Denunciation that rises.
+## Parameter key: Denunciation added.
 const DENUNCIATION: String = "denunciation"
 
 
-## Needs the Resentment it lowers and the Denunciation it raises.
+## Returns the parameters the effect needs: Resentment lowered and Denunciation raised.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([RESENTMENT, DENUNCIATION])
 

@@ -1,14 +1,11 @@
 class_name WildLeaf
 extends RefCounted
-## Places a hand's spare wild cards (ADR 0029) for HandDecomposer's leaf, in closed form so
-## the leaf stays cheap: each card in turn makes the lowest pair a trio while the loose
-## singles and pairs outnumber the trios that could carry them, else the lowest single a
-## pair, else the highest trio a bomb, else stays at its own rank. While no wild card has
-## gone into a chain, all of them at their own rank is weighed too, so four of a wild rank
-## can stay a pure-wild bomb. Plans are readings: a wild card counts as the rank it joins.
+## Places a hand's spare wild cards for HandDecomposer's leaf. Each card in turn joins the
+## lowest pair while loose singles and pairs outnumber the trios that could carry them,
+## else the lowest single, else the highest trio, else it stays at its own rank.
 
 var _leaf: DecompositionLeaf
-## Printed counts of the hand's wild cards.
+# Printed counts of the hand's wild cards.
 var _own: PackedByteArray
 
 
@@ -17,9 +14,10 @@ func _init(leaf: DecompositionLeaf, own: PackedByteArray) -> void:
 	_own = own
 
 
-## Counts with spare wild cards placed. whole is true while every wild card is spare.
+## Returns `counts` with `spare` wild cards placed. `all_spare` is true while no wild card
+## is used in a chain, so keeping them all at their own rank is also weighed.
 func placed(
-	counts: PackedByteArray, planes: PackedInt32Array, spare: int, whole: bool
+	counts: PackedByteArray, planes: PackedInt32Array, spare: int, all_spare: bool
 ) -> PackedByteArray:
 	var result: PackedByteArray = counts.duplicate()
 	var own: PackedByteArray = _own.duplicate()
@@ -28,7 +26,7 @@ func placed(
 		if rank == Ranks.INVALID:
 			rank = _next_own(own)
 		result[rank] += 1
-	if not whole:
+	if not all_spare:
 		return result
 	var at_own: PackedByteArray = counts.duplicate()
 	for rank: int in Ranks.COUNT:
@@ -38,7 +36,6 @@ func placed(
 	return result
 
 
-## The rank the next spare wild card joins, or INVALID to keep it at its own rank.
 func _target(counts: PackedByteArray, planes: int) -> int:
 	var lowest: PackedInt32Array = PackedInt32Array([-1, -1, -1, -1])
 	var highest_trio: int = Ranks.INVALID
@@ -59,7 +56,6 @@ func _target(counts: PackedByteArray, planes: int) -> int:
 	return highest_trio
 
 
-## The printed rank of a spare wild card not yet placed: it stands at its own rank.
 func _next_own(own: PackedByteArray) -> int:
 	for rank: int in Ranks.TWO + 1:
 		if own[rank] > 0:

@@ -1,16 +1,16 @@
 class_name EnlargedCommitteeEffect
 extends ReformEffect
-## Enlarged Committee: the player can hold more Cadres.
+## Enlarged Committee: lets the player hold more Cadres.
 
-## Parameter key: how many more Cadres the player can hold.
+## Parameter key: number of extra Cadres.
 const CADRES: String = "cadres"
 
 
-## Needs the number of extra Cadres.
+## Requires the number of extra Cadres.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([CADRES])
 
 
-## The extra Cadres, from the parameter.
+## Returns the extra Cadres.
 func extra_cadres() -> int:
 	return parameters[CADRES]

@@ -1,16 +1,15 @@
 class_name DecompositionLeaf
 extends RefCounted
-## Counts the plays for what is left outside chains, in closed form: bombs + rocket +
-## trios + max(0, singles + pairs - trios), with trios and airplanes absorbing kickers.
+## Scores the cards left outside chains in closed form: bombs + rocket + trios +
+## max(0, singles + pairs - trios), where trios and airplanes absorb singles and pairs.
 
-## What the airplanes carry as wings: nothing, singles, pairs, or pairs in the slots of
-## single wings.
+## What an airplane carries as wings: nothing, singles, pairs, or pairs filling single slots.
 enum Wing { NONE, SINGLES, PAIRS, PAIRS_IN_SINGLE_SLOTS }
 
-## The rank below which a single left over counts as a low single.
+## Rank below which a leftover single counts as a low single.
 const LOW_LIMIT_RANK: int = Ranks.TEN
 
-## The score of the last read, lower is better.
+## Score of the last read; lower is better.
 var score: int = 0
 
 var _rules: RuleSet
@@ -32,8 +31,8 @@ func _init(rules: RuleSet, rank_map: PackedByteArray) -> void:
 	_rank_map = rank_map
 
 
-## Reads the counts left outside chains, with the airplanes already taken, sets score and
-## returns this leaf.
+## Scores `counts` (the cards left outside chains) given the chosen `planes`; sets `score`
+## and returns this leaf.
 func read(counts: PackedByteArray, planes: PackedInt32Array) -> DecompositionLeaf:
 	_sort_ranks(counts)
 	_planes = planes
@@ -129,7 +128,7 @@ func _sort_ranks(counts: PackedByteArray) -> void:
 				_trios.append(rank)
 
 
-## Tries every wing kind per airplane. Few airplanes fit in a hand, so this stays small.
+# Tries every wing kind per airplane; few airplanes fit in a hand, so the search is small.
 func _plan_wings() -> void:
 	_best_absorbed = -1
 	_best_low = -1
@@ -187,7 +186,7 @@ func _try_kind(
 		_try_wings(index + 1, singles, pool, absorbed + slots, low)
 
 
-## Moves the lowest allowed ranks out of the pool. Wings differ from the airplane's ranks.
+# Removes the lowest allowed ranks from the pool. Wings must differ from the airplane's ranks.
 func _take_wings(index: int, pool: PackedByteArray, slots: int) -> PackedByteArray:
 	var start: int = _plane_start(index)
 	var length: int = _plane_length(index)

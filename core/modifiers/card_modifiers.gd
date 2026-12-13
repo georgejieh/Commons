@@ -1,19 +1,18 @@
 class_name CardModifiers
 extends RefCounted
-## The modifier service: the only core code allowed to change a card's enhancement, seal
-## or stamp. The layer check enforces this.
+## The only core code allowed to change a card's enhancement, seal or stamp.
 
 
-## Gives the card an enhancement by ID, in place of any other it carries.
+## Gives `card` the enhancement `enhancement_id`, replacing any other.
 static func enhance(card: CardInstance, enhancement_id: String) -> void:
 	card.set_enhancement(enhancement_id)
 
 
-## Gives the card a seal by ID.
+## Gives `card` the seal `seal_id`.
 static func seal(card: CardInstance, seal_id: String) -> void:
 	card.set_seal(seal_id)
 
 
-## Stamps the card as the player's own, by seat.
+## Stamps `card` for seat `player`.
 static func stamp(card: CardInstance, player: int) -> void:
 	card.set_owner_stamp(player)

@@ -1,9 +1,7 @@
 class_name Rollout
 extends RefCounted
-## Plays one sampled deal to the end on count vectors, with the same bot policy at each
-## seat, each under its own rules and order (ADR 0039), and with a bomb turning the trick's
-## orders as the round would. It is a sketch of the round for search, never the round
-## itself.
+## Plays one sampled deal to the end on per-rank count vectors, using the same bot policy at
+## every seat under that seat's own rules and order. A simplified model of a round, for search.
 
 var _hands: Array[PackedByteArray]
 var _landlord: int
@@ -13,13 +11,12 @@ var _owner: int
 var _passes: int
 var _table: BotTable
 var _config: BotConfig
-## The round's cards by rank as the searching seat knows them, which every seat's view in
-## the sketch carries.
+# The round's per-rank card counts as the searching seat knows them; every simulated seat
+# view carries them.
 var _deck_counts: PackedByteArray
 var _bombed: bool
-## Each seat's table, before a bomb at index seat and after one at COUNT + seat, made the
-## first time the seat decides, and a decomposer for each, whose memo every decision under
-## that table shares for the whole rollout.
+# Each seat's table (index seat before a bomb, COUNT + seat after), built when the seat
+# first decides, with a decomposer per table whose memo is shared for the whole rollout.
 var _tables: Array[BotTable] = []
 var _decomposers: Array[HandDecomposer] = []
 
@@ -28,8 +25,8 @@ func _init(
 	hands: Array[PackedByteArray],
 	landlord: int,
 	turn: int,
-	current: Pattern,
-	owner: int,
+	current_play: Pattern,
+	trick_owner: int,
 	passes: int,
 	table: BotTable,
 	config: BotConfig,
@@ -38,8 +35,8 @@ func _init(
 	_hands = hands
 	_landlord = landlord
 	_turn = turn
-	_current = current
-	_owner = owner
+	_current = current_play
+	_owner = trick_owner
 	_passes = passes
 	_table = table
 	_config = config
@@ -49,7 +46,7 @@ func _init(
 	_decomposers.resize(Seats.COUNT * 2)
 
 
-## Applies a move for the seat to act. A pass pattern passes.
+## Applies `move` for the seat to act; a pass pattern passes.
 func step(move: Pattern) -> void:
 	if move.type == Pattern.Type.PASS:
 		_passes += 1
@@ -65,14 +62,14 @@ func step(move: Pattern) -> void:
 		_owner = _turn
 		_passes = 0
 		if move.type == Pattern.Type.BOMB and not _bombed:
-			# As the round rekeys the play on the table once its trick has a bomb.
+			# The round rekeys the play on the table once its trick has a bomb.
 			_bombed = true
 			_current = move.rekeyed(_seat_table(_turn).standing[move.main_rank])
 	_turn = Seats.next(_turn)
 
 
-## Returns the seat that went out, or Seats.NONE if the limit ran out or the
-## budget did. A caller that gives a budget throws the result away once it expires.
+## Plays up to `step_limit` moves and returns the seat that went out, or Seats.NONE if the
+## limit or `stop` ran out. The result is meaningless once `stop` expires.
 func play_out(step_limit: int, stop: BotBudget = null) -> int:
 	for _step: int in step_limit:
 		var winner: int = _finished()
@@ -95,7 +92,7 @@ func _decide() -> Pattern:
 	var counts: PackedByteArray = _hands[_turn]
 	var mask: int = UnseenCards.mask_of(counts)
 	var table: BotTable = _seat_table(_turn)
-	# Lean, as Bot.considered would leave them, without building the rest (ADR 0029).
+	# Generates only the lean moves, as Bot.considered would leave them.
 	var legal: Array[Pattern] = MoveGenerator.generate(
 		counts, mask, _current, table.rules, table.standing, true
 	)

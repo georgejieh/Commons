@@ -1,8 +1,7 @@
 class_name RoundSettlement
 extends RefCounted
-## What a round settles once its last card is played: the hooks at its end, the scores
-## totalled and banked, the Commons split among the needs declared and their audit, and
-## the Cadres and meters that answer them. The loop decides what comes next.
+## Settles a round after its last card: end-of-round hooks, totals and banking, the
+## Commons split and audit, and the Cadres and meters that react.
 
 var _state: RunState
 var _log: SetLog
@@ -40,9 +39,8 @@ func _init(
 	_debuffs = debuffs
 
 
-## Banks played, the round just over: the hooks at its end, its scores totalled, the losing
-## side's share paid to the winners, the totals banked, the Commons they pay into, and the
-## meters its debuffs move.
+## Banks the finished round `played`: runs end hooks, totals the scores, pays the stakes,
+## banks the totals and moves the meters its debuffs raise.
 func bank(played: RoundState, scoring: RoundScoring) -> void:
 	var finish: RoundEvent.Finish = played.events()[-1].value as RoundEvent.Finish
 	var winner: int = played.winner()
@@ -51,7 +49,7 @@ func bank(played: RoundState, scoring: RoundScoring) -> void:
 	ending.landlord_cards = played.remaining()[landlord]
 	_stack.run_round_end(ending)
 	_debuffs.ended(ending)
-	# Before the round is scored, so the Quota's summary reads it as the round's (ADR 0032).
+	# Applied before the round is scored so the Quota summary includes it.
 	if ending.famine_fall > 0:
 		var logged: Array[RunEvent] = _log.events()
 		var fall: int = ending.famine_fall
@@ -61,7 +59,7 @@ func bank(played: RoundState, scoring: RoundScoring) -> void:
 	var totals: PackedFloat64Array = RoundTotals.totals(
 		scoring.scores(), landlord, winner, finish, _table.rules_for(landlord)
 	)
-	# The losers pay before any Cadre, Campaign or debuff reads the totals (ADR 0047).
+	# The losers pay before any Cadre, Campaign or debuff reads the totals.
 	var moved: float = RoundTotals.stakes(totals, landlord, winner)
 	if moved > 0.0:
 		var rent: int = 1 if winner == landlord else 0
@@ -75,13 +73,13 @@ func bank(played: RoundState, scoring: RoundScoring) -> void:
 		_raise(source)
 
 
-## Splits the Commons among the needs declared, player_need the player's, audits each
-## claim, and answers what the audit found.
+## Splits the Commons by declared need (`player_need` is the player's), audits each
+## claim and applies the results.
 func split(player_need: int) -> void:
 	var faces: int = NeedAudit.faces(_state, _pools.audit, _stack)
 	var caught: Array[int] = []
 	var events: Array[RunEvent] = _log.events()
-	# A claim reads the meters as they stand when it is made (ADR 0043).
+	# A claim reads the meters as they stand when it is made.
 	var shifted: Array[int] = TraitShifts.apply(_state, _configs, RunDefaults.VILLAGE, _meters)
 	var claims_from: int = events.size()
 	if RoundBanking.split(
@@ -106,8 +104,8 @@ func split(player_need: int) -> void:
 	_settle_need(player_need, caught)
 
 
-## The Cadres that answer the split and its audit (ADR 0032): coupons for caught lies, and
-## Resentment lowered for an honest claim, which only a peasant makes.
+## Runs the Cadre hooks after the split: coupons for caught lies and lowered Resentment
+## for an honest claim, which only a peasant makes.
 func _settle_need(player_need: int, caught: Array[int]) -> void:
 	var declared: int = player_need
 	if _state.landlord_seat == RunLoop.PLAYER:
@@ -122,6 +120,6 @@ func _settle_need(player_need: int, caught: Array[int]) -> void:
 	RunCadres.announce(_state, _log, RunLoop.PLAYER)
 
 
-## Moves a meter by a source in the meter table. Callers check death at a boundary.
+## Moves a meter by the source `source_id`. Callers check for death at a boundary.
 func _raise(source_id: String) -> void:
 	RunMeters.apply(_state, source_id, _meters, _stack, _params, RunLoop.PLAYER, _log.events())

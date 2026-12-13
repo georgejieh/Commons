@@ -1,7 +1,7 @@
 class_name Hand
 extends RefCounted
-## A hand's card instances plus rank counts and a present-rank bitmask, kept current
-## in O(1). Rules and bot code read the counts and bitmask, never the instances.
+## A hand's card instances plus rank counts and a bitmask of ranks present, updated in
+## O(1). Rules and bot code read the counts and bitmask, not the instances.
 
 var _cards: Array[CardInstance] = []
 var _index_by_id: Dictionary[int, int] = {}
@@ -13,7 +13,7 @@ func _init() -> void:
 	_counts.resize(Ranks.COUNT)
 
 
-## Returns false, changing nothing, if the card is already in the hand.
+## Adds `card`; returns false and changes nothing if it is already in the hand.
 func add(card: CardInstance) -> bool:
 	if _index_by_id.has(card.id()):
 		return false
@@ -24,8 +24,8 @@ func add(card: CardInstance) -> bool:
 	return true
 
 
-## Removes and returns a card, or returns null if it is not in the hand.
-## The last card fills the gap, so instance order is not preserved.
+## Removes and returns the card with `card_id`, or null if absent. The last card fills the
+## gap, so order is not preserved.
 func remove(card_id: int) -> CardInstance:
 	if not _index_by_id.has(card_id):
 		return null
@@ -43,29 +43,29 @@ func remove(card_id: int) -> CardInstance:
 	return card
 
 
-## Returns the card with this ID, or null.
+## Returns the card with `card_id`, or null.
 func find(card_id: int) -> CardInstance:
 	if not _index_by_id.has(card_id):
 		return null
 	return _cards[_index_by_id[card_id]]
 
 
-## The number of cards in the hand, kept current as cards come and go.
+## Returns the number of cards in the hand.
 func size() -> int:
 	return _cards.size()
 
 
-## Returns a copy, because packed arrays are shared by reference.
+## Returns a copy of the per-rank counts.
 func counts() -> PackedByteArray:
 	return _counts.duplicate()
 
 
-## A mask with a bit set for each rank the hand holds at least one card of.
+## Returns a mask with a bit set for each rank the hand has at least one card of.
 func rank_mask() -> int:
 	return _rank_mask
 
 
-## The ranks of which every card here carries the seat's stamp (Class Label, ADR 0021).
+## Returns a mask of ranks whose every card in the hand carries `seat`'s stamp.
 func stamp_mask(seat: int) -> int:
 	var stamped: int = 0
 	var plain: int = 0
@@ -77,6 +77,6 @@ func stamp_mask(seat: int) -> int:
 	return stamped & ~plain
 
 
-## A copy of the hand's cards in no fixed order, so changing it leaves the hand as it is.
+## Returns a copy of the hand's cards in no fixed order.
 func cards() -> Array[CardInstance]:
 	return _cards.duplicate()

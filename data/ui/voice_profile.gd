@@ -1,7 +1,7 @@
 class_name VoiceProfile
 extends Resource
-## One villager voice: the numbers the letter bank is rendered from, by
-## formant synthesis in tools/voice_proto/render_bank.py. No TTS and no recordings.
+## One villager voice: the numbers its letter bank is rendered from by formant synthesis
+## (`tools/voice_proto/render_bank.py`). No text-to-speech and no recordings.
 
 ## Base pitch in Hz.
 @export var pitch: float = 140.0
@@ -11,7 +11,6 @@ extends Resource
 @export var pace: float = 5.0
 ## 0 is a clean voice, 1 a rough one.
 @export_range(0.0, 1.0) var roughness: float = 0.1
-## What playback scales the rendered letters' pitch by: 1 for the voice as its bank was
-## rendered. A copy drifted by the village's generations carries its shift here (ADR
-## 0028); it is never saved.
+## Multiplier playback applies to the rendered letters' pitch; 1 plays the voice as its bank was
+## rendered. A voice that has drifted across generations carries its shift here. Never saved.
 var playback_pitch: float = 1.0

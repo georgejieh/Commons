@@ -1,6 +1,7 @@
 class_name RandomStream
 extends RefCounted
-## One named random generator. The only script in core allowed to hold an engine generator.
+## One named random generator. The only script in core allowed to hold an engine
+## generator.
 
 ## The bits in each half of the 64-bit state, which is saved as two halves.
 const HALF_BITS: int = 32

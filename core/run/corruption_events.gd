@@ -1,10 +1,9 @@
 class_name CorruptionEvents
 extends RefCounted
-## What one finished Quota adds to the hidden corruption (ADR 0025): the events the
-## player caused, as IDs in the order they happened, read from the Quota's log and the
-## state at its end. Each is an attribution rule: the game counts the circumstance and
-## does not claim to prove the cause. The Quota's list is kept in RunState, so a save
-## loaded at the Quota's end still holds it; the profile applies it once.
+## Detects what one finished Quota adds to the hidden corruption: the events the player
+## caused, as IDs in the order they happened, read from the Quota's log and the state at its
+## end. The list is kept in RunState, so a save loaded at the Quota's end still holds it;
+## the profile applies it once.
 
 ## The player declared a need above the true one.
 const DECLARED_OVER: String = "declared_over"
@@ -22,7 +21,7 @@ const FAMINE_PURCHASE: String = "famine_purchase"
 const STARVED_WHILE_RICH: String = "starved_while_rich"
 ## A family went to reeducation after the player bombed or denounced it.
 const REEDUCATED_VICTIM: String = "reeducated_victim"
-## Every event, in the ADR's order.
+## Every event ID.
 const ALL: Array[String] = [
 	DECLARED_OVER,
 	CAUGHT_LYING,
@@ -33,15 +32,15 @@ const ALL: Array[String] = [
 	STARVED_WHILE_RICH,
 	REEDUCATED_VICTIM,
 ]
-## The weights and thresholds used when a caller gives none.
+## Weights and thresholds used when a caller gives none.
 const DEFAULT_PARAMS: CorruptionParams = preload("res://data/run/corruption.tres")
-## Landlord in every round counts only over at least this many rounds.
+## Fewest rounds over which landlord in every round counts.
 const LANDLORD_ROUNDS: int = 2
-## The most corruption can be, in the points the weights add.
+## Highest corruption value, in the points the weights add.
 const MAX_VALUE: float = 100.0
 
 
-## A black-market purchase: counted when Famine is in its high band. A reroll is no
+## Counts a black-market purchase when Famine is in its high band. A reroll is not a
 ## purchase. The count is saved with the run and goes to the next Quota to end, since
 ## purchases fall between two Quotas.
 static func note_purchase(state: RunState, famine: MeterBands) -> void:
@@ -49,7 +48,7 @@ static func note_purchase(state: RunState, famine: MeterBands) -> void:
 		state.famine_market_buys += 1
 
 
-## Ends a Quota: its events go into the state, and the purchase count starts again.
+## Ends a Quota: stores its events in the state and resets the purchase count.
 static func close_quota(
 	state: RunState,
 	events: Array[RunEvent],
@@ -61,8 +60,8 @@ static func close_quota(
 	state.famine_market_buys = 0
 
 
-## The Quota's events, in order: the purchases made before it, then what its log holds.
-## Landlord in every round is placed where the Quota's last round ended.
+## Returns the Quota's events in order: the purchases made before it, then what its log
+## holds. Landlord in every round is placed where the Quota's last round ended.
 static func detect(
 	events: Array[RunEvent],
 	state: RunState,
@@ -74,7 +73,7 @@ static func detect(
 	for _purchase: int in state.famine_market_buys:
 		found.append(FAMINE_PURCHASE)
 	var landlord: int = Seats.NONE
-	var owner: int = Seats.NONE
+	var trick_owner: int = Seats.NONE
 	var rounds: int = 0
 	var as_landlord: int = 0
 	var last_round_end: int = found.size()
@@ -84,15 +83,15 @@ static func detect(
 			match played.type:
 				RoundEvent.Type.ROUND_STARTED:
 					landlord = played.seat
-					owner = Seats.NONE
+					trick_owner = Seats.NONE
 					rounds += 1
 					as_landlord += 1 if landlord == player else 0
 				RoundEvent.Type.TRICK_WON:
-					owner = Seats.NONE
+					trick_owner = Seats.NONE
 				RoundEvent.Type.PLAYED:
-					if played.seat == player and _bombs_teammate(played, owner, landlord):
+					if played.seat == player and _bombs_teammate(played, trick_owner, landlord):
 						found.append(BOMBED_TEAMMATE)
-					owner = played.seat
+					trick_owner = played.seat
 			continue
 		var event_id: String = _event_id(event, state, true_need, params, player)
 		if not event_id.is_empty():
@@ -104,8 +103,8 @@ static func detect(
 	return found
 
 
-## The corruption after a Quota's events, applied in order: each adds its weight times
-## (1 + growth * corruption / 100), with corruption as it stands, clamped after each.
+## Returns the corruption after applying the events in order: each adds its weight times
+## (1 + growth * corruption / 100), clamped after each.
 static func added(
 	corruption: float, event_ids: Array[String], params: CorruptionParams = DEFAULT_PARAMS
 ) -> float:
@@ -116,7 +115,7 @@ static func added(
 	return value
 
 
-## A run event that counts, or "".
+# Returns the corruption event ID a run event counts as, or "".
 static func _event_id(
 	event: RunEvent, state: RunState, true_need: int, params: CorruptionParams, player: int
 ) -> String:
@@ -131,8 +130,8 @@ static func _event_id(
 			if event.seat == player and params.hostile_campaigns.has(event.text):
 				return HOSTILE_CAMPAIGN
 		RunEvent.Type.STARVED:
-			# Nothing after a Quota's starvation pays coupons, so the count now is the count
-			# then.
+			# Nothing after a Quota's starvation pays coupons, so the count now equals the count
+			# at that point.
 			if state.coupons >= params.coupon_threshold:
 				return STARVED_WHILE_RICH
 		RunEvent.Type.ROSTER_CHANGED:
@@ -141,21 +140,21 @@ static func _event_id(
 	return ""
 
 
-## The player's Bomb or Rocket answering a play their teammate made: the player is a
-## peasant and the trick's owner is the other peasant.
-static func _bombs_teammate(played: RoundEvent, owner: int, landlord: int) -> bool:
+# True when the played Bomb or Rocket answers the teammate: the player is a peasant and
+# the trick's owner is the other peasant.
+static func _bombs_teammate(played: RoundEvent, trick_owner: int, landlord: int) -> bool:
 	var kind: Pattern.Type = played.pattern.type
 	if kind != Pattern.Type.BOMB and kind != Pattern.Type.ROCKET:
 		return false
 	return (
-		owner != Seats.NONE
-		and owner != played.seat
+		trick_owner != Seats.NONE
+		and trick_owner != played.seat
 		and landlord != played.seat
-		and owner != landlord
+		and trick_owner != landlord
 	)
 
 
-## True when the Quota's summary says the player bombed or denounced the family.
+# True when the Quota's summary says the player bombed or denounced the family.
 static func _touched(state: RunState, family_id: String) -> bool:
 	if state.summaries.is_empty():
 		return false

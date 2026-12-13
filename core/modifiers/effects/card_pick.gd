@@ -1,11 +1,11 @@
 class_name CardPick
 extends RefCounted
-## Picks a seat's highest or lowest cards by its own rank order, ties by card ID: the
-## higher ID first among the highest, the lower among the lowest.
+## Picks a seat's highest or lowest cards by its rank order. Ties break by card ID: higher
+## ID first among the highest, lower ID first among the lowest.
 
 
-## The IDs of the count highest or lowest of the cards by the rank map, the ones that come first by
-## the tie rule; fewer when there are fewer cards.
+## Returns the IDs of the `count` highest (or lowest, if `highest` is false) of `cards` by
+## `rank_map`; fewer when there are fewer cards.
 static func extremes(
 	cards: Array[CardInstance], rank_map: PackedByteArray, highest: bool, count: int
 ) -> Array[int]:

@@ -1,23 +1,23 @@
 class_name RedistributionEffect
 extends ModifierEffect
-## Each round, after the kitty and before the plot swap: every seat passes cards drawn at
-## random on the deal stream to the seat on its left, all at once (ADR 0023). Seats draw
-## in seat order, each from its hand in card ID order.
+## At the start of each round, after the kitty and before the plot swap, every seat passes
+## random cards to the seat on its left, all at once. Cards are drawn on the deal stream,
+## in seat order, from each hand in card ID order.
 
-## Parameter key: how many cards each seat passes.
+## Parameter key: number of cards each seat passes.
 const CARDS: String = "cards"
-## The debuff's ID in the pool, named on every move it makes.
+## Pool ID of this debuff, recorded on every move it makes.
 const DEBUFF_ID: String = "redistribution"
-## The seat the passes are worked out from.
+## Seat the passes are worked out from.
 const FIRST_SEAT: int = 0
 
 
-## Needs the number of cards each seat passes.
+## Requires the number of cards each seat passes.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([CARDS])
 
 
-## Has every seat pass cards to the seat on its left, all at once.
+## Passes cards from every seat to the seat on its left, all at once.
 func round_start(context: RoundContext) -> void:
 	# Seat a passes to b, b to c and c to a: two one-for-one trades make the turn.
 	var a: int = FIRST_SEAT
@@ -45,10 +45,10 @@ func _draw(context: RoundContext, seat: int) -> Array[int]:
 	return picked
 
 
-## Trades as RoundContext.trade does, but records no move: the three passes are
-## recorded as the table shows them, not as the two trades that make them.
+# Like RoundContext.trade but records no move: the three passes are recorded as the table
+# shows them, not as the two trades that make them.
 func _trade(
 	context: RoundContext, seat_a: int, ids_a: Array[int], seat_b: int, ids_b: Array[int]
 ) -> void:
-	var done: RoundState.Reason = context.round_state.trade(seat_a, ids_a, seat_b, ids_b)
-	assert(done == RoundState.Reason.OK, "Redistribution's trade was refused")
+	var result: RoundState.Reason = context.round_state.trade(seat_a, ids_a, seat_b, ids_b)
+	assert(result == RoundState.Reason.OK, "Redistribution's trade was refused")

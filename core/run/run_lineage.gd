@@ -1,35 +1,31 @@
 class_name RunLineage
 extends RefCounted
-## What a finished run leaves the next generation, by the class it ended in, and how the
-## next run takes it (ADR 0025, "Lineage"). A landlord ending leaves an heirloom: one
-## Model plot card, its rank and suit drawn when the run ends, so run setup can name it.
-## A peasant ending but Labeled leaves one loyal family, The Commons two, Labeled leaves
-## the label, and a death nothing. A loyal family is, among the families still active at
-## the end, the one with the lowest grudge, the earlier in roster order on a tie, and only
-## when its grudge is below zero. Sent-down youth are never chosen: their place in the
-## village lasts one run.
+## What a finished run leaves the next generation, and how the next run applies it. A
+## landlord ending leaves a Model plot card (heirloom); a peasant ending leaves loyal
+## families (two for The Commons), Labeled leaves the label, and a death leaves nothing.
+## A loyal family is an active family with grudge below zero; sent-down youth never qualify.
 
-## The lineage kind of a run that leaves nothing.
+## Lineage kind of a run that leaves nothing.
 const NONE: String = ""
-## The lineage kind that leaves one Model plot card.
+## Lineage kind that leaves one Model plot card.
 const HEIRLOOM: String = "heirloom"
-## The lineage kind that leaves loyal families.
+## Lineage kind that leaves loyal families.
 const LOYAL: String = "loyal"
-## The lineage kind that leaves the label, which raises Denunciation.
+## Lineage kind that leaves the label, which raises Denunciation.
 const LABEL: String = "label"
-## The key of the heirloom's rank in a lineage's values.
+## Key of the heirloom's rank in a lineage's values.
 const RANK: String = "rank"
-## The key of the heirloom's suit in a lineage's values.
+## Key of the heirloom's suit in a lineage's values.
 const SUIT: String = "suit"
-## The key of the loyal families' IDs in a lineage's values.
+## Key of the loyal families' IDs in a lineage's values.
 const FAMILIES: String = "families"
-## The stream the heirloom is drawn on, seeded from the finished run alone.
+## Name of the stream the heirloom is drawn on, seeded from the finished run alone.
 const HEIRLOOM_STREAM: String = "heirloom"
-## The heirloom's ranks and the counts and amounts a lineage uses, when a caller gives none.
+## Lineage parameters used when a caller gives none.
 const DEFAULT_PARAMS: LineageParams = preload("res://data/run/lineage.tres")
 
 
-## The lineage a run that ended in this state leaves.
+## The lineage a run that ended in `state` leaves.
 static func left_by(
 	state: RunState,
 	meters: MeterTable,
@@ -57,8 +53,8 @@ static func left_by(
 	return Lineage.new(LOYAL, {FAMILIES: loyal})
 
 
-## Up to count active families whose grudge is below zero, lowest first, the earlier in
-## roster order on a tie.
+## Up to `count` active families with grudge below zero, lowest first; ties keep roster
+## order.
 static func loyal_families(state: RunState, memory: MemoryParams, count: int) -> Array[String]:
 	var candidates: Array[RosterEntry] = []
 	for entry: RosterEntry in state.roster:
@@ -66,7 +62,7 @@ static func loyal_families(state: RunState, memory: MemoryParams, count: int) ->
 		if active and entry.template_id.is_empty():
 			if state.memory.grudge(entry.family_id, memory) < 0.0:
 				candidates.append(entry)
-	# A stable order: lowest grudge first, then roster order.
+	# Stable order: lowest grudge first, then roster order.
 	var order: Array[int] = []
 	for index: int in candidates.size():
 		order.append(index)
@@ -82,10 +78,9 @@ static func loyal_families(state: RunState, memory: MemoryParams, count: int) ->
 	return chosen
 
 
-## Puts the inherited lineage on the opening state: the heirloom into the plot, each loyal
-## family's memory set to the feedings alone (after the usual carry-over, for families in
-## this run's roster only), or the label's Denunciation. Values that do not read are
-## skipped.
+## Applies the inherited lineage to the opening state: the heirloom into the plot, each
+## loyal family's memory set to feedings only (for families in this run's roster), or the
+## label's Denunciation. Invalid values are skipped.
 static func apply(
 	state: RunState,
 	kind: String,
@@ -111,7 +106,7 @@ static func apply(
 			RunOpening.raise(state, RunMeters.DENUNCIATION, params.label_denunciation, run)
 
 
-## The inherited families in a lineage's values, as IDs.
+## Family IDs in a lineage's values.
 static func families(values: Dictionary) -> Array[String]:
 	var found: Array[String] = []
 	var listed: Variant = values.get(FAMILIES, [])

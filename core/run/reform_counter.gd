@@ -1,8 +1,7 @@
 class_name ReformCounter
 extends RefCounted
-## The state store's Reforms (ADR 0021): reform_offers of them drawn evenly from the pool
-## after every other draw on the shop stream, never one the player holds, redrawn by the
-## counter's reroll and bought at the counter's price. A bought Reform lasts the run.
+## The state store's Reforms: `reform_offers` of them are drawn evenly from the pool,
+## never one the player holds, and redrawn on reroll. A bought Reform lasts the run.
 
 ## The stock marker for a slot whose Reform is already bought.
 const SOLD: String = ""
@@ -24,7 +23,7 @@ func stock() -> Array[String]:
 	return _stock.duplicate()
 
 
-## What the Reform in the slot costs, with the run's price raises.
+## Cost of the Reform in `slot`, including the run's price raises.
 func price(slot: int) -> int:
 	return RunShop.price_of(_state, _params, _reform(_stock[slot]).cost)
 
@@ -34,7 +33,8 @@ func reroll_changes() -> bool:
 	return _params.reform_offers > 0 and _open().size() > _params.reform_offers
 
 
-## Why the slot cannot be bought, or OK: no slot, sold out or already held, or too poor.
+## Returns why the slot cannot be bought, or OK: no such slot, sold out or held, or too
+## poor.
 func check(slot: int) -> RunShop.Reason:
 	if slot < 0 or slot >= _stock.size():
 		return RunShop.Reason.NO_SUCH_SLOT
@@ -45,7 +45,7 @@ func check(slot: int) -> RunShop.Reason:
 	return RunShop.Reason.OK
 
 
-## Enacts the Reform in slot for the rest of the run.
+## Enacts the Reform in `slot` for the rest of the run.
 func buy(slot: int) -> RunShop.Reason:
 	var reason: RunShop.Reason = check(slot)
 	if reason != RunShop.Reason.OK:
@@ -62,7 +62,7 @@ func clear() -> void:
 
 
 ## Draws the visit's Reforms evenly from those still open. The run loop calls it last on
-## the shop stream, so Reforms leave every other draw a seed made as it was.
+## the shop stream so other draws are unaffected.
 func draw() -> void:
 	var open: Array[ReformDef] = _open()
 	_stock.clear()
@@ -73,7 +73,7 @@ func draw() -> void:
 		open.remove_at(index)
 
 
-## The Reforms that can be offered: those not held, in pool order.
+## Reforms not yet held, in pool order.
 func _open() -> Array[ReformDef]:
 	return _pool.filter(func(reform: ReformDef) -> bool: return not _state.reforms.has(reform.id))
 

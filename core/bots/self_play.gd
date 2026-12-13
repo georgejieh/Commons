@@ -1,13 +1,13 @@
 class_name SelfPlay
 extends RefCounted
-## Plays bots against each other on the real round rules. An illegal action is counted
-## and replaced, so one bad decision can't end a long run. Pass a clock to time decisions.
+## Plays bots against each other under the real round rules. An illegal action is counted
+## and replaced so one bad decision cannot end a run. Pass a clock to time decisions.
 
-## The most actions a round may take before the loop gives up; no legal round reaches it.
+## Action limit per round; no legal round reaches it.
 const MAX_ACTIONS: int = 1000
 
 
-## configs has one entry per seat. table's modifiers stay as they are between rounds.
+## Plays one round; `configs` has one entry per seat.
 static func play_round(
 	deal: DealResult,
 	landlord: int,
@@ -28,8 +28,8 @@ static func play_round(
 	return result
 
 
-## Plays a deal twice with the sides swapped: first as landlord in seat 0 against two of
-## second, then the reverse. Returns how many of the two games first won (ADR 0010).
+## Plays a deal twice with sides swapped: `first` as landlord against two `second`, then
+## the reverse. Returns how many of the two games `first` won.
 static func play_duplicate(
 	deal: DealResult, first: BotConfig, second: BotConfig, table: SeatRules
 ) -> int:
@@ -43,7 +43,7 @@ static func play_duplicate(
 	return wins
 
 
-## Runs bidding over a deal. A seat's first hand is its deal, because the kitty comes later.
+## Runs bidding over a deal; each seat bids on its dealt hand, before the kitty.
 static func bid_round(
 	deal: DealResult, configs: Array[BotConfig], table: BotTable, first_seat: int
 ) -> Bidding:
@@ -63,13 +63,13 @@ static func bid_round(
 	return bidding
 
 
-## Deals one seeded hand from a fresh plain deck.
+## Deals one hand from a fresh standard deck, shuffled by `deal_seed`.
 static func deal_from_seed(deal_seed: int) -> DealResult:
 	return Dealer.deal(Deck.new().cards(), RandomStream.new(deal_seed))
 
 
-## True for a pass or a legal move. The round would read a play it can't find cards for
-## as a pass, so a harness has to check.
+## Returns true for a pass or a move in `legal`. The round treats a play it cannot find
+## cards for as a pass, so harnesses must check.
 static func is_offered(play: BotPlay, legal: Array[Pattern]) -> bool:
 	if play.is_pass():
 		return true
@@ -117,9 +117,9 @@ static func _record(
 		return
 	if play.pattern.is_bomb():
 		result.bombs[seat] += 1
-	var owner: int = round_state.trick_owner()
-	if owner != Seats.NONE:
-		result.answers[seat * Seats.COUNT + owner] += 1
+	var owner_seat: int = round_state.trick_owner()
+	if owner_seat != Seats.NONE:
+		result.answers[seat * Seats.COUNT + owner_seat] += 1
 
 
 static func _action_for(round_state: RoundState, play: BotPlay) -> RoundAction:

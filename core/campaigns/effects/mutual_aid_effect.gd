@@ -1,8 +1,7 @@
 class_name MutualAidEffect
 extends CampaignEffect
-## As a peasant, before the first play: the player's chosen cards go to their teammate,
-## and the teammate's bot hands back as many of its own, chosen before it sees the
-## player's, through the bot interface. Both hands keep their size.
+## Mutual Aid: as a peasant before the first play, the player's chosen cards go to the
+## teammate, whose bot gives back the same number, chosen without seeing the player's.
 
 
 ## Refuses for the landlord, who has no teammate.
@@ -12,10 +11,12 @@ func check(context: CampaignContext) -> Reason:
 	return Reason.OK
 
 
-## Trades the chosen cards for as many the teammate's bot chooses to give.
+## Trades the chosen cards for the same number from the teammate's bot.
 func apply(context: CampaignContext) -> void:
-	var mate: int = Seats.teammate(context.player, context.round_state.landlord())
-	var gift: Array[int] = Bot.choose_gift(
-		context.round_state.view_for(mate), context.seat_table(mate), context.card_ids.size()
+	var teammate_seat: int = Seats.teammate(context.player, context.round_state.landlord())
+	var gift_ids: Array[int] = Bot.choose_gift(
+		context.round_state.view_for(teammate_seat),
+		context.seat_table(teammate_seat),
+		context.card_ids.size()
 	)
-	context.trade(mate, context.card_ids, gift)
+	context.trade(teammate_seat, context.card_ids, gift_ids)

@@ -2,9 +2,9 @@ class_name MeterContext
 extends RefCounted
 ## Passed to the meter change hook.
 
-## The meter that is changing, by its ID.
+## ID of the meter that is changing.
 var meter: String
-## The change, to edit.
+## The change; hooks may modify it.
 var delta: int
 
 

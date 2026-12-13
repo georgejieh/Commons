@@ -1,26 +1,24 @@
 class_name RunTutorial
 extends RefCounted
-## The arrival's script in a run (ADR 0026), held by the loop, never global. It deals
-## each round's authored deck, hands each villager seat its round of authored decisions
-## through a ScriptedVillager on its bot config, puts the round's authored faces on the
-## run's own audit copy, and names the Denunciation the plot card's purchase adds. A
-## tutorial run is never saved, so nothing here is.
+## The tutorial's script for one run, held by the loop. It deals each round's authored deck,
+## gives each villager seat its authored decisions (ScriptedVillager), sets the audit's faces
+## and names the Denunciation the plot card purchase adds. Tutorial runs are never saved.
 
-## The arrival's authored decks, decisions and audit faces.
+## The tutorial's authored decks, decisions and audit faces.
 const SCRIPT: TutorialScript = preload("res://data/run/tutorial/arrival.tres")
-## The meter table row the plot card's Denunciation goes through.
+## Meter table row the plot card's Denunciation goes through.
 const DENUNCIATION_ROW: String = "tutorial_denunciation"
 
-## Scripted villager faults: an illegal authored move or a script that ran out.
+## Count of scripted villager faults: an illegal authored move or a script that ran out.
 var faults: int = 0
-## Called once per fault, as well as counting it; the loop counts it as a refused action.
+## Called on every fault, in addition to counting it; the loop treats it as a refused action.
 var on_fault: Callable = Callable()
 
 var _script: TutorialScript
 var _villagers: Array[ScriptedVillager] = []
 
 
-## Puts a scripted villager on each villager seat's config.
+## Attaches a scripted villager to each villager seat's config.
 func _init(script: TutorialScript, configs: Array[BotConfig]) -> void:
 	_script = script
 	for seat: int in range(1, configs.size()):
@@ -30,9 +28,8 @@ func _init(script: TutorialScript, configs: Array[BotConfig]) -> void:
 		_villagers.append(villager)
 
 
-## The round's authored deal of the deck's cards, with each villager's decisions and the
-## audit's faces set for it. A round past the script deals the last round's deck again, as
-## a fault.
+## Returns the authored deal for `round_index` and sets each villager's decisions and the audit
+## faces for it. A round past the script's end repeats the last round and counts as a fault.
 func deal(round_index: int, audit: AuditParams, deck: Deck) -> DealResult:
 	if round_index >= _script.rounds.size():
 		push_error("The arrival has no round %d" % (round_index + 1))
@@ -48,7 +45,7 @@ func deal(round_index: int, audit: AuditParams, deck: Deck) -> DealResult:
 	return Dealer.deal_in_order(cards)
 
 
-## What the plot card's purchase adds to Denunciation.
+## Returns the Denunciation the plot card purchase adds.
 func denunciation() -> int:
 	return _script.denunciation
 

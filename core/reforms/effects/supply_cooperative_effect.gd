@@ -1,16 +1,16 @@
 class_name SupplyCooperativeEffect
 extends ReformEffect
-## Supply Cooperative: every envelope holds more items to choose from.
+## Supply Cooperative: every envelope offers more items to choose from.
 
-## Parameter key: how many more items an envelope holds.
+## Parameter key: number of extra items per envelope.
 const CHOICES: String = "choices"
 
 
-## Needs the number of extra choices.
+## Requires the number of extra choices.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([CHOICES])
 
 
-## The extra items in every envelope, from the parameter.
+## Returns the extra items in every envelope.
 func extra_envelope_choices() -> int:
 	return parameters[CHOICES]

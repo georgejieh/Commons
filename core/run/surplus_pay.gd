@@ -1,21 +1,19 @@
 class_name SurplusPay
 extends RefCounted
-## Pays the household for the Surplus cards the player scores (ADR 0041): each pays the
-## data's coupons, up to the data's most in a round, and a villager who scores one is paid
-## nothing. Each payment is a step after the play's score, so the table acts it out on
-## the card that paid. The count starts again with every deal; a save replays the round's
-## plays, so it is never saved.
+## Pays coupons for the Surplus cards the player scores, up to a per-round maximum from the
+## score params; villagers are never paid. The paid count resets each deal and is not saved,
+## since a save replays the round's plays.
 
 var _paid: int = 0
 
 
-## Starts the deal's count of coupons paid again.
+## Resets the round's count of coupons paid.
 func start_round() -> void:
 	_paid = 0
 
 
-## Pays for the play's scored Surplus cards and returns a step for each card that paid,
-## in play order.
+## Pays for the scored Surplus cards in `surplus_cards` and returns a ScoreStep for each card
+## that paid, in play order.
 func pay(state: RunState, surplus_cards: Array[int], params: ScoreParams) -> Array[ScoreStep]:
 	var steps: Array[ScoreStep] = []
 	for card_id: int in surplus_cards:

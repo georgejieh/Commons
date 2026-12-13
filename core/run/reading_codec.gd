@@ -1,21 +1,20 @@
 class_name ReadingCodec
 extends RefCounted
-## Saves a play's reading (ADR 0029) for the commands and written decisions whose cards
-## read more than one way, and checks the round's saved wild ranks. A reading is its type,
-## main rank, chain length, card count and kicker ranks; the cards it spends are the
-## command's own.
+## Encodes and validates a play's reading for saved commands whose cards can read more
+## than one way, and validates a round's saved wild ranks. A reading is its type, main
+## rank, chain length, card count and kicker ranks.
 
-## The key a play's reading is saved under in a command.
+## Key a play's reading is saved under in a command.
 const KEY: String = "reading"
-## The fields a saved reading holds; every one is required.
+## Fields of a saved reading; all are required.
 const FIELDS: Array[String] = ["type", "main", "chain", "cards", "kickers"]
-## At most two ranks are wild at once, each from 3 to 2.
+## Maximum number of wild ranks; each is a rank from 3 to 2.
 const MAX_WILD_RANKS: int = 2
-## More cards than any play can hold, plot copies included.
+## Upper bound on cards in a play, plot copies included.
 const MAX_CARDS: int = 64
 
 
-## A reading as a map of the fields in FIELDS, for a command or a written decision.
+## Encodes a reading as a map of FIELDS.
 static func encode(reading: Pattern) -> Dictionary:
 	return {
 		"type": reading.type,
@@ -26,7 +25,7 @@ static func encode(reading: Pattern) -> Dictionary:
 	}
 
 
-## Returns null for no value. Call is_valid first on anything read from a file.
+## Decodes a saved reading; returns null if invalid. Call is_valid first on file data.
 static func decode(value: Variant) -> Pattern:
 	if not is_valid(value):
 		return null
@@ -39,8 +38,7 @@ static func decode(value: Variant) -> Pattern:
 	return Pattern.new(type, main, int(data["chain"]), int(data["cards"]), kickers, main)
 
 
-## True when value is a saved reading whose fields are all present and make a play Pattern can
-## hold.
+## True when `value` is a saved reading with all fields present and a Pattern-valid play.
 static func is_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
@@ -61,15 +59,15 @@ static func is_valid(value: Variant) -> bool:
 	for rank: Variant in data["kickers"]:
 		if not _is_rank(rank):
 			return false
-	# A chain that runs off the ranks, or kickers for every card, is no play, and
-	# Pattern.counts() must never be asked to lay one out.
+	# Reject a chain past the top rank or kickers for every card; Pattern.counts() cannot
+	# lay those out.
 	var kickers: Array = data["kickers"]
 	if int(data["main"]) + int(data["chain"]) > Ranks.COUNT:
 		return false
 	return kickers.size() < int(data["cards"])
 
 
-## The round's wild ranks: at most two different ranks from 3 to 2.
+## True when `value` is at most two distinct ranks from 3 to 2.
 static func wild_ranks_valid(value: Variant) -> bool:
 	if not value is Array:
 		return false

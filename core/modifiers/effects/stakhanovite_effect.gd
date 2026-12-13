@@ -1,38 +1,36 @@
 class_name StakhanoviteEffect
 extends ModifierEffect
-## The holder's Straights gain Zeal, given in hundredths, for each card beyond the
-## shortest legal length. Each Straight of growth_length or more cards the holder plays
-## raises that Zeal per card by zeal_percent_growth for the rest of the run, from the
-## next Straight on (ADR 0021).
+## Adds Zeal to the holder's Straights for each card beyond a base length. Each Straight of
+## `growth_length` or more cards the holder plays raises the Zeal per card for later plays.
 
-## Parameter key: the flat Zeal per card beyond the base length, in hundredths.
+## Parameter key: flat Zeal per card beyond the base length, in hundredths.
 const ZEAL_PERCENT_PER_CARD: String = "zeal_percent_per_card"
-## Parameter key: the Straight length beyond which cards add Zeal.
+## Parameter key: Straight length beyond which cards add Zeal.
 const BASE_LENGTH: String = "base_length"
-## Parameter key: what each long Straight adds to the Zeal per card, in hundredths.
+## Parameter key: amount each long Straight adds to the Zeal per card, in hundredths.
 const ZEAL_PERCENT_GROWTH: String = "zeal_percent_growth"
-## Parameter key: the Straight length that counts as long.
+## Parameter key: Straight length that counts as long.
 const GROWTH_LENGTH: String = "growth_length"
-## Memo key: the long Straights the holder has played.
+## Memo key: long Straights the holder has played.
 const LONG_STRAIGHTS: String = "long_straights"
 
 
-## Needs the Zeal per card, the base length, the growth and the long length.
+## Requires the Zeal per card, the base length, the growth and the long length.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray(
 		[ZEAL_PERCENT_PER_CARD, BASE_LENGTH, ZEAL_PERCENT_GROWTH, GROWTH_LENGTH]
 	)
 
 
-## Adds the Zeal for each card of a Straight beyond the base length.
+## Adds Zeal for each card of a Straight beyond the base length.
 func play_scored(context: PlayContext) -> void:
 	if context.pattern.type != Pattern.Type.STRAIGHT:
 		return
-	var extra: int = maxi(0, context.pattern.card_count - parameters[BASE_LENGTH])
-	context.add_zeal += fraction(extra * _per_card())
+	var extra_cards: int = maxi(0, context.pattern.card_count - parameters[BASE_LENGTH])
+	context.add_zeal += fraction(extra_cards * _per_card())
 
 
-## Counts a long Straight the holder plays, which raises the Zeal per card.
+## Counts a long Straight played by the holder, which raises the Zeal per card.
 func turn_taken(context: TurnContext) -> void:
 	if context.seat != holder_seat or context.is_pass():
 		return
@@ -42,13 +40,13 @@ func turn_taken(context: TurnContext) -> void:
 		memo.fire()
 
 
-## The Zeal per card now, which is also its badge.
+## Returns the current Zeal per card, which is also the badge.
 func state_values() -> Dictionary[String, Variant]:
 	var zeal: float = fraction(_per_card())
 	return {"zeal": zeal, "count": zeal}
 
 
-## Zeal per card in hundredths: the data's, plus what long Straights have added.
+# Zeal per card in hundredths: the data's value plus the growth from long Straights.
 func _per_card() -> int:
 	return (
 		parameters[ZEAL_PERCENT_PER_CARD]

@@ -1,12 +1,12 @@
 class_name LastSheafEffect
 extends ModifierEffect
-## The holder's play that empties their hand multiplies its Zeal, given in hundredths.
+## Last Sheaf: the holder's play that empties their hand multiplies its Zeal.
 
-## Parameter key: the factor the Zeal is multiplied by, in hundredths.
+## Parameter key: Zeal multiplier, in hundredths.
 const TIMES_PERCENT_ZEAL: String = "times_percent_zeal"
 
 
-## Needs the Zeal factor.
+## Returns the parameters the effect needs: the Zeal factor.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([TIMES_PERCENT_ZEAL])
 

@@ -4,20 +4,18 @@ extends RefCounted
 
 ## The seat whose card is being scored.
 var seat: int
-## True when that seat is the round's landlord.
+## True when that seat is the landlord.
 var is_landlord: bool
-## The round's landlord, or Seats.NONE outside a round, so the stack can tell the seat's
-## side (ADR 0039).
+## The round's landlord, or Seats.NONE outside a round.
 var landlord: int = Seats.NONE
 ## The card being scored.
 var card: CardInstance
-## This card's Grain, to edit.
+## This card's Grain; hooks may change it.
 var grain: float
-## The card's own Grain before any hook: its printed value, raised if it is Model. An
-## effect that doubles a card's own Grain adds this, so it never doubles another hook's
-## flat Grain and the order of hooks does not matter.
+## The card's own Grain before any hook (its printed value, raised if Model). Effects that
+## double a card's own Grain add this, so hook order does not matter.
 var own_grain: float
-## The card's printed Grain, before Model raised it (ADR 0032).
+## The card's printed Grain, before Model raised it.
 var printed_grain: float
 
 

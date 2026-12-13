@@ -1,6 +1,6 @@
 class_name MorningMeetingEffect
 extends ModifierEffect
-## The holder's first play of each round scores nothing.
+## Morning Meeting: the holder's first play of each round scores nothing.
 
 
 ## Zeroes the score of the holder's first play of the round.

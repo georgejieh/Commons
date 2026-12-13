@@ -1,7 +1,7 @@
 class_name RoundState
 extends RefCounted
 ## One round of play. apply() is the only way to change it: it validates an action and
-## either applies it, emitting events, or returns a reason code and changes nothing.
+## applies it, emitting events, or returns a reason code and changes nothing.
 
 ## Why apply refused an action, or OK when it took it.
 enum Reason {
@@ -14,11 +14,11 @@ enum Reason {
 	ILLEGAL_PLAY,
 	DOES_NOT_BEAT,
 	## A pass refused on the seat's first chance to pass while it holds a play that beats
-	## the table (Night Shift, ADR 0023).
+	## the table.
 	MUST_PLAY,
 }
 
-## The passes in a row after a play that end the trick, so its seat leads again.
+## Passes in a row after a play that end the trick, so its seat leads again.
 const PASSES_TO_RESET: int = 2
 
 var _hands: Array[Hand] = []
@@ -26,10 +26,10 @@ var _kitty: Array[CardInstance]
 var _landlord: int
 var _table: SeatRules
 var _turn: int
-## The play to beat, or null when the seat to act leads.
+# The play to beat, or null when the seat to act leads.
 var _current: Pattern = null
 var _trick_leader: int = Seats.NONE
-## Where the play on the table sits in the history.
+# Index of the play on the table in the history.
 var _leader_entry: int = 0
 var _passes: int = 0
 var _plays_by_seat: PackedInt32Array = PackedInt32Array()
@@ -37,15 +37,14 @@ var _winner: int = Seats.NONE
 var _events: Array[RoundEvent] = []
 var _history: Array[PublicPlay] = []
 var _announced: PackedInt32Array = PackedInt32Array()
-## 1 once a seat has answered a play on the table this round, played or passed.
+# Per seat, 1 once it has answered a play on the table this round, by playing or passing.
 var _answered: PackedByteArray = PackedByteArray()
-## What each seat knows the round's cards to be, rank by rank: the deck as dealt, and for
-## a seat that swapped with its plot, less the cards it set aside and with those it brought
-## in (ADR 0042). Every seat shares the dealt counts until it swaps.
+# Per seat, the rank counts it knows the round's cards to be: the deck as dealt, adjusted
+# by the cards a seat set aside and brought in when it swapped with its plot.
 var _known_counts: Array[PackedByteArray] = []
 
 
-## The landlord takes the kitty and leads.
+# The landlord takes the kitty and leads.
 func _init(deal: DealResult, landlord_seat: int, table: SeatRules) -> void:
 	for dealt: Hand in deal.hands:
 		var hand: Hand = Hand.new()
@@ -85,9 +84,8 @@ func apply(action: RoundAction) -> Reason:
 	return reason
 
 
-## Whether the seat to act may pass now: OK, or why not. A seat whose rules make it
-## answer once must play on its first chance to pass when anything beats the table; with
-## nothing that does, it passes as usual and the rule is spent for the round.
+## Returns OK if the seat to act may pass now, or why not. A seat whose rules make it
+## answer once must play on its first chance to pass when anything beats the table.
 func pass_reason() -> Reason:
 	if is_over():
 		return Reason.ROUND_OVER
@@ -97,11 +95,9 @@ func pass_reason() -> Reason:
 	return _pass_reason()
 
 
-## Before anyone plays, trades cards in a seat's hand for others one for one: the
-## plot swap (ADR 0038). A kitty card taken out leaves the public kitty, as in trade().
-## The cards taken out are out of the round, and only the seat knows which they were and
-## which came in, so only its own count of the round's cards changes. Returns the cards
-## taken out, in the order of out_ids.
+## Before the first play, replaces the cards `out_ids` in a seat's hand with `cards_in`
+## (the plot swap). A kitty card taken out leaves the public kitty. Only the seat's own
+## count of the round's cards changes. Returns the cards taken out, in the order of `out_ids`.
 func exchange(seat: int, out_ids: Array[int], cards_in: Array[CardInstance]) -> Array[CardInstance]:
 	assert(_history.is_empty(), "Cards change hands only before the first play")
 	var taken: Array[CardInstance] = _take(seat, out_ids)
@@ -115,11 +111,9 @@ func exchange(seat: int, out_ids: Array[int], cards_in: Array[CardInstance]) -> 
 	return taken
 
 
-## Moves cards between two seats one for one at any point of the round (a Campaign's
-## trade or seizure), so no hand changes size and the public counts stay true. A kitty
-## card that leaves the landlord's hand is no longer known to be there, so it leaves the
-## public kitty too. Returns UNKNOWN_CARD or REPEATED_CARD and changes nothing when a
-## card is not in its seat's hand.
+## Swaps cards between two seats one for one at any point of the round, so no hand changes
+## size. A kitty card leaving the landlord's hand leaves the public kitty too. Returns
+## UNKNOWN_CARD or REPEATED_CARD and changes nothing if a card is not in its seat's hand.
 func trade(seat_a: int, ids_a: Array[int], seat_b: int, ids_b: Array[int]) -> Reason:
 	if is_over():
 		return Reason.ROUND_OVER
@@ -143,8 +137,8 @@ func trade(seat_a: int, ids_a: Array[int], seat_b: int, ids_b: Array[int]) -> Re
 	return Reason.OK
 
 
-## Hands the live card in a seat's hand to edit, which marks it through CardModifiers.
-## False when the seat does not hold the card.
+## Passes the live card in a seat's hand to `edit`. Returns false if the seat does not hold
+## the card.
 func mark(seat: int, card_id: int, edit: Callable) -> bool:
 	var card: CardInstance = _hands[seat].find(card_id)
 	if card == null:
@@ -164,54 +158,54 @@ func _take(seat: int, card_ids: Array[int]) -> Array[CardInstance]:
 	return taken
 
 
-## True once a seat has gone out.
+## Returns true once a seat has gone out.
 func is_over() -> bool:
 	return _winner != Seats.NONE
 
 
-## The seat that went out, or Seats.NONE while the round is on.
+## Returns the seat that went out, or Seats.NONE while the round is on.
 func winner() -> int:
 	return _winner
 
 
-## The round's landlord seat.
+## Returns the landlord's seat.
 func landlord() -> int:
 	return _landlord
 
 
-## True once the landlord has gone out; false while the round is on.
+## Returns true once the landlord has gone out; false while the round is on.
 func landlord_won() -> bool:
 	return _winner == _landlord
 
 
-## The seat that must act, or Seats.NONE once the round is over.
+## Returns the seat that must act, or Seats.NONE once the round is over.
 func seat_to_act() -> int:
 	return Seats.NONE if is_over() else _turn
 
 
-## A copy of the play to beat, or null when the seat to act leads.
+## Returns a copy of the play to beat, or null when the seat to act leads.
 func current_play() -> Pattern:
 	return null if _current == null else _current.copy()
 
 
-## The seat whose play is on the table, or Seats.NONE when the seat to act leads.
+## Returns the seat whose play is on the table, or Seats.NONE when the seat to act leads.
 func trick_owner() -> int:
 	return _trick_leader if _current != null else Seats.NONE
 
 
-## A copy of every event so far, in order, for presentation to read.
+## Returns a copy of every event so far, in order.
 func events() -> Array[RoundEvent]:
 	return _events.duplicate()
 
 
-## Lists what the seat to act may play. A follower may also pass.
+## Returns what the seat to act may play. A follower may also pass.
 func legal_moves() -> Array[Pattern]:
 	_sync_rules()
 	return _legal_moves()
 
 
-## Turns a pattern into an action for the seat to act, using its least valuable cards of
-## the ranks it spends, and naming its reading.
+## Returns an action for the seat to act that plays `pattern` with its least valuable cards
+## of the ranks it spends.
 func action_for(pattern: Pattern) -> RoundAction:
 	var action: RoundAction = RoundAction.from_cards(
 		_turn, CardSelection.pick(_hands[_turn], pattern)
@@ -220,7 +214,7 @@ func action_for(pattern: Pattern) -> RoundAction:
 	return action
 
 
-## Cards in hand for every seat, which is all that is public about them.
+## Returns the number of cards in each seat's hand, which is all that is public about them.
 func remaining() -> PackedInt32Array:
 	var sizes: PackedInt32Array = PackedInt32Array()
 	for hand: Hand in _hands:
@@ -228,14 +222,14 @@ func remaining() -> PackedInt32Array:
 	return sizes
 
 
-## What any seat may know of the round, as independent copies.
+## Returns what any seat may know of the round, as independent copies.
 func public_view() -> PublicView:
 	return PublicView.new(
 		_landlord, seat_to_act(), remaining(), _history, _kitty, _current, _announced
 	)
 
 
-## What one seat may know: the public view plus its own hand, and any other hand whose
+## Returns what one seat may know: the public view, its own hand, and any other hand whose
 ## rules show it to the table.
 func view_for(seat: int) -> SeatView:
 	var cards: Array[CardInstance] = []
@@ -250,10 +244,9 @@ func view_for(seat: int) -> SeatView:
 	return view
 
 
-## How the seat's cards read against the table, without playing them. A seat other than
-## the one to act gets OUT_OF_TURN with its pattern, so a view can still name it. Cards
-## with a wild card among them may read more than one way (ADR 0029): wanted names the
-## reading, and with none the strongest that may be played now stands.
+## Reads the seat's cards against the table without playing them. A seat other than the
+## one to act gets OUT_OF_TURN with its pattern. `wanted` names the reading when cards with
+## a wild card read more than one way; otherwise the strongest playable one is used.
 func read_play(seat: int, card_ids: Array[int], wanted: Pattern = null) -> PlayReading:
 	if is_over():
 		return PlayReading.new(Reason.ROUND_OVER)
@@ -261,9 +254,8 @@ func read_play(seat: int, card_ids: Array[int], wanted: Pattern = null) -> PlayR
 	return PlayReading.of(_hands[seat], seat, card_ids, wanted, _current, _table, _turn)
 
 
-## The private forms of pass_reason and legal_moves, like PlayReading.of, read the rules
-## as they stand: apply() brings them up to date once for the action, each public query
-## itself.
+# Private forms of pass_reason() and legal_moves() that read the rules as they stand;
+# apply() and each public query refresh the rules first.
 func _pass_reason() -> Reason:
 	if _current == null:
 		return Reason.CANNOT_PASS_ON_LEAD
@@ -281,9 +273,9 @@ func _legal_moves() -> Array[Pattern]:
 
 
 func _apply_pass() -> Reason:
-	var allowed: Reason = _pass_reason()
-	if allowed != Reason.OK:
-		return allowed
+	var refusal: Reason = _pass_reason()
+	if refusal != Reason.OK:
+		return refusal
 	var seat: int = _turn
 	_events.append(RoundEvent.new(RoundEvent.Type.PASSED, seat))
 	_history.append(PublicPlay.new(seat, Pattern.pass_play(), PackedByteArray()))
@@ -313,9 +305,9 @@ func _commit_play(cards: Array[CardInstance], card_ids: Array[int], pattern: Pat
 	for card_id: int in card_ids:
 		hand.remove(card_id)
 	_plays_by_seat[seat] += 1
-	var logged: Pattern = pattern.copy()
+	var pattern_copy: Pattern = pattern.copy()
 	var event: RoundEvent = RoundEvent.new(
-		RoundEvent.Type.PLAYED, seat, card_ids.duplicate(), logged
+		RoundEvent.Type.PLAYED, seat, card_ids.duplicate(), pattern_copy
 	)
 	for card: CardInstance in cards:
 		event.cards.append(card.snapshot())
@@ -337,7 +329,7 @@ func _commit_play(cards: Array[CardInstance], card_ids: Array[int], pattern: Pat
 		_turn = Seats.next(_turn)
 
 
-## A changed rank map applies to the play on the table too, read in its player's map.
+# Rekeys the play on the table after a rank map change, in its player's standings.
 func _rekey_current() -> void:
 	if _current != null:
 		_current = _current.rekeyed(_table.standing_for(_trick_leader)[_current.main_rank])
@@ -350,9 +342,8 @@ func _sync_rules() -> void:
 		_rekey_current()
 
 
-## Tells the rules which ranks each seat holds only its own stamped cards of, for Class
-## Label (ADR 0021). The seat whose play is on the table keeps the mask it played
-## under, so emptying a rank by playing it never re-ranks the play it just made.
+# Tells the rules which ranks each seat holds only its own stamped cards of. The seat whose
+# play is on the table keeps its mask, so emptying a rank never re-ranks the play it made.
 func _sync_stamps() -> void:
 	for seat: int in Seats.COUNT:
 		if _current != null and seat == _trick_leader:

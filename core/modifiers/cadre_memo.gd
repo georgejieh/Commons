@@ -1,25 +1,22 @@
 class_name CadreMemo
 extends RefCounted
-## One Cadre's own run state (ADR 0021): whole numbers by name, such as a picked rank or
-## how many Bombs it has seen. RunState keeps one per held Cadre in CadreMemos, and the
-## run loop binds it to that Cadre's effect, so an effect reads and changes only its own.
-## Previews only read it. It is saved with the run, so it holds ints alone.
+## One Cadre's own run state: integers by name, such as a picked rank or a count of Bombs
+## seen. RunState keeps one per held Cadre. It is saved with the run, so it holds ints only.
 
-## The Years a Cadre has been held, counted up at each Year's end for every held Cadre.
+## Key: Years a Cadre has been held, incremented at each Year's end.
 const YEARS: String = "years"
-## The rank a Cadre picked when bought, for the Cadres that need one.
+## Key: the rank a Cadre picked when bought, for Cadres that need one.
 const RANK: String = "rank"
 
-## Set when the effect fired in a way the player should see. The run loop logs it as
-## CADRE_FIRED and clears it. Never saved.
+## True when the effect fired visibly; the run loop logs CADRE_FIRED and clears it. Not saved.
 var fired: bool = false
-## The amount the effect fired for, summed since the run loop last cleared it. Never saved.
+## Amount the effect fired for since the run loop last cleared it. Not saved.
 var fired_amount: int = 0
 
 var _values: Dictionary[String, int] = {}
 
 
-## Builds a memo from a saved map of names to numbers; any number is made a whole one.
+## Returns a memo built from a saved name-to-number map; numbers are converted to ints.
 static func from_dict(data: Dictionary) -> CadreMemo:
 	var memo: CadreMemo = CadreMemo.new()
 	for key: Variant in data:
@@ -27,7 +24,7 @@ static func from_dict(data: Dictionary) -> CadreMemo:
 	return memo
 
 
-## True when read is a map of names to numbers.
+## Returns true when `read` is a map of names to numbers.
 static func is_valid(read: Variant) -> bool:
 	if not read is Dictionary:
 		return false
@@ -38,44 +35,44 @@ static func is_valid(read: Variant) -> bool:
 	return true
 
 
-## The memo's values as a map of names to ints, a copy, for the save.
+## Returns a copy of the values as a name-to-int map, for saving.
 func to_dict() -> Dictionary:
 	return _values.duplicate()
 
 
-## A new memo with the same values, for a preview that must not change the real one.
+## Returns a new memo with the same values, for previews that must not change the real one.
 func copy() -> CadreMemo:
 	return CadreMemo.from_dict(to_dict())
 
 
-## True when the name has been put or added to.
+## Returns true when `key` has been set.
 func has(key: String) -> bool:
 	return _values.has(key)
 
 
-## The whole number held under the name, or fallback when it has none.
+## Returns the value under `key`, or `fallback` when unset.
 func value(key: String, fallback: int = 0) -> int:
 	return _values.get(key, fallback)
 
 
-## Sets the number held under the name, replacing any.
+## Sets `key` to `amount`, replacing any value.
 func put(key: String, amount: int) -> void:
 	_values[key] = amount
 
 
-## Adds to a count and returns the new value.
+## Adds `amount` to `key` and returns the new value.
 func add(key: String, amount: int) -> int:
 	_values[key] = value(key) + amount
 	return _values[key]
 
 
-## Marks the effect as having fired for amount, for the run loop to show.
+## Records that the effect fired for `amount`, for the run loop to show.
 func fire(amount: int = 1) -> void:
 	fired = true
 	fired_amount += amount
 
 
-## Clears the fired mark and returns the amount it held.
+## Clears the fired flag and returns the accumulated amount.
 func take_fired() -> int:
 	var amount: int = fired_amount
 	fired = false

@@ -1,13 +1,12 @@
 class_name RunCampaigns
 extends RefCounted
-## The player's Campaigns (ADR 0021): one-use items held in RunInventory.consumables and
-## spent at the moment each one's rule names. It checks a use, spends the Campaign and
-## applies its effect, and holds what a Campaign keeps in force for the round, which
-## starts fresh with every round. Bots never hold or use one.
+## The player's Campaigns: one-use items held in RunInventory.consumables. Checks a use,
+## spends the Campaign, applies its effect and holds what stays in force for the round.
+## Bots never hold or use one.
 
-## What Campaigns hold in force this round.
+## What Campaigns keep in force this round.
 var flags: CampaignRound = CampaignRound.new()
-## Returns the Quota's target in force now, for a Campaign that reads it (ADR 0032).
+## Returns the Quota's target in force, for Campaigns that read it.
 var quota_target: Callable = Callable()
 
 var _state: RunState
@@ -47,7 +46,7 @@ func start_round() -> void:
 	flags = CampaignRound.new()
 
 
-## Why the Campaign in slot cannot be used now, leaving the cards aside, or OK.
+## Returns why the Campaign in `slot` cannot be used now, ignoring cards, or OK.
 func availability(
 	slot: int, moment: CampaignContext.Moment, round_state: RoundState
 ) -> CampaignEffect.Reason:
@@ -60,7 +59,7 @@ func availability(
 	return CampaignRegistry.create(context.definition).check(context)
 
 
-## Why using the Campaign in slot on these cards is refused now, or OK.
+## Returns why using the Campaign in `slot` on `card_ids` is refused, or OK.
 func check(
 	slot: int, card_ids: Array[int], moment: CampaignContext.Moment, round_state: RoundState
 ) -> CampaignEffect.Reason:
@@ -75,7 +74,7 @@ func check(
 	return reason
 
 
-## Spends the Campaign in slot and applies it. The caller has checked the use.
+## Spends the Campaign in `slot` and applies it. The caller must have checked the use.
 func use(
 	slot: int, card_ids: Array[int], moment: CampaignContext.Moment, round_state: RoundState
 ) -> void:
@@ -88,8 +87,8 @@ func use(
 	CampaignRegistry.create(context.definition).apply(context)
 
 
-## True when the player, about to wait for the first play as a peasant, holds a
-## Campaign that could be used before it.
+## True when the player, a peasant about to wait for the first play, holds a Campaign
+## usable before it.
 func wants_opening(round_state: RoundState) -> bool:
 	if round_state.landlord() == _player:
 		return false
@@ -103,8 +102,8 @@ func wants_opening(round_state: RoundState) -> bool:
 	return false
 
 
-## After the player's play or pass: a Letter in force makes the next seat pass a play,
-## and is spent for nothing on a pass or when the play ends the round.
+## After the player's play or pass: an active Letter makes the next seat pass, and is
+## wasted if the player passed or the play ended the round.
 func after_player_play(passed: bool, round_state: RoundState) -> void:
 	if not flags.letter_armed:
 		return
@@ -116,7 +115,7 @@ func after_player_play(passed: bool, round_state: RoundState) -> void:
 		flags.forced_seat = next
 
 
-## True, once, when seat must pass the play it is answering.
+## True once when `seat` must pass the play it is answering.
 func forces_pass(seat: int, round_state: RoundState) -> bool:
 	if seat != flags.forced_seat or round_state.current_play() == null:
 		return false
@@ -125,7 +124,7 @@ func forces_pass(seat: int, round_state: RoundState) -> bool:
 	return true
 
 
-## Overfulfillment settles the landlord player's total before it is banked.
+## Settles a staked Campaign on the landlord player's total before it is banked.
 func settle(totals: PackedFloat64Array, landlord: int, winner: int) -> void:
 	if not flags.staked or landlord != _player:
 		return
@@ -160,7 +159,7 @@ func _context(
 	return context
 
 
-## The moment the Campaign's rule names.
+## Checks the use is allowed at this moment.
 func _timing(context: CampaignContext) -> CampaignEffect.Reason:
 	var turn: bool = context.moment == CampaignContext.Moment.TURN
 	match context.definition.when:
@@ -176,7 +175,7 @@ func _timing(context: CampaignContext) -> CampaignEffect.Reason:
 	return CampaignEffect.Reason.NOT_NOW
 
 
-## As many cards as the Campaign asks for, each held once.
+## Checks the card count and that each card is in hand once.
 func _cards(context: CampaignContext) -> CampaignEffect.Reason:
 	var count: int = context.card_ids.size()
 	if count < context.definition.min_cards or count > context.definition.max_cards:

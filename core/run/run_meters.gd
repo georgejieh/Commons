@@ -1,36 +1,36 @@
 class_name RunMeters
 extends RefCounted
-## Moves Famine and Denunciation by a named source from the meter table, through the
-## meter change hook, and applies their mid-band setbacks. Rationing (Famine) holds while
-## the meter stays up; reeducation (Denunciation) is owed once and served after the Set.
-## Each setback fires once per upward crossing of mid, then re-arms below the margin.
+## Moves Famine and Denunciation by a named source from the meter table, through the meter
+## change hook, and applies their mid-band setbacks. Each setback fires once per upward
+## crossing of mid and re-arms below the margin.
 
-## The Famine meter's name, as the table, the events and the state use it.
+## The Famine meter's name, as used by the table, events and state.
 const FAMINE: String = "famine"
-## The Denunciation meter's name, as the table, the events and the state use it.
+## The Denunciation meter's name, as used by the table, events and state.
 const DENUNCIATION: String = "denunciation"
-## The source for Famine when a Quota's target is missed.
+## Source for Famine when a Quota's target is missed.
 const MISSED_TARGET: String = "missed_target"
-## The source for Famine when a round's share to the commons falls short.
+## Source for Famine when the Commons falls short in a round.
 const COMMONS_SHORTFALL: String = "commons_shortfall"
-## The source for Denunciation when the player buys at the black market.
+## Source for Denunciation when the player buys at the black market.
 const PRIVATE_PURCHASE: String = "private_purchase"
-## The source for Denunciation when an audit catches the player's declared need false.
+## Source for Denunciation when an audit catches the player's false declared need.
 const CAUGHT_LIE: String = "caught_lie"
-## A Set in a run of Sets the player never held the landlord's seat in (ADR 0031). Its
-## amount is for each step of the run past the grace.
+## Source for Famine for a Set in a run of Sets without the landlord seat; the amount is
+## per step past the grace.
 const STOOD_BY: String = "stood_by"
-## Famine a held Cadre takes off; its amount is the Cadre's (Public Granary, ADR 0032).
+## Source for Famine a held Cadre takes off; the amount is the Cadre's (Public Granary).
 const CADRE_FAMINE: String = "cadre_famine"
-## The source for Famine that a debuff raises when a round is lost.
+## Source for Famine that a debuff raises when a round is lost.
 const DEBUFF_FAMINE: String = "debuff_famine"
-## The source for Denunciation that a debuff raises when a round is lost.
+## Source for Denunciation that a debuff raises when a round is lost.
 const DEBUFF_DENUNCIATION: String = "debuff_denunciation"
-## Its amount comes from the Resentment curve, not the row.
+## Source for Denunciation from Resentment; its amount comes from the Resentment curve,
+## not the row.
 const RESENTMENT: String = "resentment"
-## The setback Famine causes in its mid band; it holds while the meter stays up.
+## Setback Famine causes in its mid band; it holds while the meter stays up.
 const RATIONING: String = "rationing"
-## The setback Denunciation causes in its mid band, owed once and served after the Set.
+## Setback Denunciation causes in its mid band, owed once and served after the Set.
 const REEDUCATION: String = "reeducation"
 
 
@@ -49,7 +49,7 @@ static func apply(
 	apply_amount(state, source_id, source.amount, table, stack, params, player, events)
 
 
-## Applies the source's meter by an amount worked out elsewhere, such as a curve.
+## Applies the source's meter by an `amount` computed elsewhere, such as from a curve.
 static func apply_amount(
 	state: RunState,
 	source_id: String,
@@ -72,9 +72,8 @@ static func apply_amount(
 	_update_setbacks(state, source.meter, table.bands(source.meter), player, events)
 
 
-## Lowers the source's meter by amount, the one path a meter falls by (ADR 0032): through
-## the meter change hook as a rise goes, never below 0, logged as METER_CHANGED with the
-## fall as a negative value, and re-arming the band's setback once the meter is back below
+## Lowers the source's meter by `amount` through the meter change hook, never below 0,
+## logging METER_CHANGED with a negative value. The setback re-arms once the meter is below
 ## mid by the table's margin, which lifts rationing.
 static func lower(
 	state: RunState,
@@ -90,8 +89,8 @@ static func lower(
 	apply_amount(state, source_id, -amount, table, stack, params, player, events)
 
 
-## Sets a meter to a figure reported from outside the game (ADR 0022). No hook runs, since
-## nothing in the run moved it, but the bands and setbacks follow as for any rise.
+## Sets a meter to a figure reported from outside the game. No hook runs, but bands and
+## setbacks update as for any rise.
 static func report(
 	state: RunState,
 	meter: String,
@@ -108,7 +107,7 @@ static func report(
 	_update_setbacks(state, meter, table.bands(meter), player, events)
 
 
-## The state's value of the meter, FAMINE or DENUNCIATION.
+## Current value of `meter` (FAMINE or DENUNCIATION) in `state`.
 static func value(state: RunState, meter: String) -> int:
 	return state.famine if meter == FAMINE else state.denunciation
 

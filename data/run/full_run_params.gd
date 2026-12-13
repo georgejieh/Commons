@@ -1,6 +1,6 @@
 class_name FullRunParams
 extends Resource
-## The full run (ADR 0025): eight Years with the village's roster at the table.
+## The full run: eight Years with the village's roster at the table.
 
 ## The full run's Years, targets and rewards.
 @export var sets: SetParams

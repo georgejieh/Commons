@@ -1,62 +1,60 @@
 class_name ReformEffect
 extends RefCounted
-## Base for a Reform's behaviour (ADR 0021). A Reform changes one thing the run reads for
-## the rest of the run: a limit, what a Quota pays or costs, an envelope's choices, or how
-## the deck is dealt. Each effect answers its own question from its parameters, leaves
-## every other at nothing, and changes nothing itself.
+## Base for a Reform's behaviour. A Reform changes one value the run reads for the rest of
+## the run (a limit, a Quota payout or cost, envelope choices, deck handling). Each effect
+## overrides its own query, leaves the others at their defaults, and changes no state.
 
-## The definition's parameters, copied in by the registry. Read only keys that required_parameters()
-## names.
+## The definition's parameters, copied in by the registry. Read only keys that
+## required_parameters() names.
 var parameters: Dictionary[String, int] = {}
 
 
-## Names every parameter the definition must supply.
+## Returns the names of the parameters the definition must supply.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray()
 
 
-## More Cadres the player can hold.
+## Returns how many more Cadres the player can hold.
 func extra_cadres() -> int:
 	return 0
 
 
-## More Campaigns the player can hold.
+## Returns how many more Campaigns the player can hold.
 func extra_campaigns() -> int:
 	return 0
 
 
-## More items in every envelope to choose from.
+## Returns how many more items every envelope offers.
 func extra_envelope_choices() -> int:
 	return 0
 
 
-## More coupons for every Quota met.
+## Returns the extra coupons for every Quota met.
 func quota_coupons() -> int:
 	return 0
 
 
-## Less Famine for every Quota missed.
+## Returns the Famine removed from every missed Quota.
 func famine_relief() -> int:
 	return 0
 
 
-## True when the deck is gathered and cut between a Quota's rounds, not shuffled.
+## Returns true when the deck is gathered and cut, not shuffled, between a Quota's rounds.
 func gathers_deck() -> bool:
 	return false
 
 
-## Ranks drawn wild with every deal, for the player's seat alone (ADR 0029, ADR 0039).
+## Returns how many ranks are drawn wild with every deal, for the player's seat only.
 func wild_ranks_per_round() -> int:
 	return 0
 
 
-## The hooks of a rule this Reform gives the player's seat, or none. The run adds the rule
-## to the modifier stack each round, after the Cadres, held by the player (ADR 0029,
-## ADR 0039).
+## Returns the hooks of the rule this Reform gives the player's seat, or none. The run adds
+## the rule to the modifier stack each round, after the Cadres.
 func rule_hooks() -> Array[String]:
 	return []
 
 
-## The rule's effect, with this Reform's parameters, or null with no rule.
+## Returns the rule's effect with this Reform's parameters, or null if there is no rule.
 func table_rule() -> ModifierEffect:
 	return null

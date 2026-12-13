@@ -1,18 +1,17 @@
 class_name PlayFacts
 extends RefCounted
-## What the round knows about a play being scored, for the hooks that read it (ADR 0021):
-## the landlord, the cards the seat keeps once it is made, and each seat's plays so far
-## and the Grain its last one scored.
+## Round facts about the play being scored, for hooks that read them: the landlord, the cards
+## the seat keeps after the play, and each seat's play count and last Grain.
 
 ## The round's landlord seat, or Seats.NONE when it has none.
 var landlord: int = Seats.NONE
-## -1 when unknown.
+## Cards the seat has left after the play, or -1 when unknown.
 var cards_left: int = -1
-## How many plays each seat has made this round, before the one being scored.
+## Number of plays each seat has made this round, before the one being scored.
 var seat_plays: PackedInt32Array = PackedInt32Array()
 ## The Grain each seat's last play scored this round.
 var seat_grain: PackedFloat64Array = PackedFloat64Array()
-## The run's Year in play, from 1, or 0 outside a run (ADR 0032).
+## The run's Year in play, from 1, or 0 outside a run.
 var year: int = 0
 
 

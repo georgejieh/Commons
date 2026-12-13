@@ -1,16 +1,12 @@
 class_name PlotSwap
 extends RefCounted
-## Brings plot cards into the player's hand for one round, one for one with hand cards,
-## after the landlord has taken the kitty, so kitty cards can be swapped too (ADR 0038,
-## which keeps ADR 0014's kitty rule). The plot is never changed by a swap: each plot
-## card goes into the hand as a copy under its own plot ID, with its marks, and the plot
-## still holds it when the round is over, played or not. The hand card it replaced sits
-## the round out and is dealt again with the next round's fresh deck, its saved marks
-## still on it. No card is created, lost or reissued.
+## Swaps plot cards into the player's hand for one round, one for one with hand cards,
+## after the landlord takes the kitty. Plot cards enter the hand as copies with their IDs
+## and marks, so the plot is never changed; the replaced hand card sits out the round.
 
 
-## True when the swap is allowed: equal counts within limit, no repeats, hand IDs in the hand, plot
-## IDs in the plot.
+## True when the swap is allowed: equal counts within `limit`, no repeats, hand IDs in
+## the hand and plot IDs in the plot.
 static func is_valid(
 	hand: Array[CardInstance],
 	inventory: RunInventory,
@@ -34,9 +30,8 @@ static func is_valid(
 	return true
 
 
-## The plot cards join the hand as copies, so nothing the round does to its own cards
-## reaches the plot; a mark made through CardMarks finds the plot's card by its ID. The
-## hand cards taken out are dropped from the round.
+## Replaces the hand cards `hand_ids` with copies of the plot cards `plot_ids`. The
+## replaced hand cards are dropped from the round.
 static func apply(
 	round_state: RoundState, seat: int, state: RunState, hand_ids: Array[int], plot_ids: Array[int]
 ) -> void:
@@ -46,18 +41,18 @@ static func apply(
 	round_state.exchange(seat, hand_ids, incoming)
 
 
-## The most cards the plot can hold, with the run's upgrades.
+## Maximum plot size, including upgrades.
 static func capacity(state: RunState, params: RunParams) -> int:
 	return params.plot_capacity + state.plot_capacity_bonus
 
 
-## The most swaps a round allows, with the run's upgrades.
+## Maximum swaps per round, including upgrades.
 static func swaps(state: RunState, params: RunParams) -> int:
 	return params.swaps_per_round + state.swap_bonus
 
 
-## Puts a plot card into the plot when there is room. Returns false when the plot is full.
-## Every card made for the plot is made a plot card, under RunState.take_plot_id().
+## Adds a plot card to the plot; returns false when the plot is full. Plot cards are
+## created under RunState.take_plot_id().
 static func store(state: RunState, card: CardInstance, params: RunParams) -> bool:
 	assert(card.origin() == CardInstance.Origin.PLOT, "Only a plot card goes into the plot")
 	if state.inventory.plot.size() >= capacity(state, params):

@@ -1,21 +1,20 @@
 class_name SeizureNoticeEffect
 extends CampaignEffect
-## Takes the highest card from the opponent holding the most cards and gives them the
-## player's lowest. Highest and lowest are by each seat's own rank order, ties by card ID,
-## the higher ID for the card taken and the lower for the card given. An opponent is on
-## the other side; ties go to the next seat in turn order. A seat with a single card is
-## never traded with, so neither hand hands over its last card.
+## Seizure Notice: takes the highest card from the opponent holding the most cards and gives
+## them the player's lowest. Highest and lowest use each seat's own rank order; ties go to
+## the higher card ID for the taken card and the lower for the given card. A seat with one
+## card is never traded with.
 
-## Parameter key: the Resentment the notice costs.
+## Parameter key: Resentment the notice costs.
 const RESENTMENT: String = "resentment"
 
 
-## Needs the Resentment it costs.
+## Returns the parameters the effect needs: the Resentment cost.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([RESENTMENT])
 
 
-## Refuses when the player's hand or the target's holds a single card.
+## Refuses when the player's hand or the target's has only one card.
 func check(context: CampaignContext) -> Reason:
 	var sizes: PackedInt32Array = context.round_state.remaining()
 	if sizes[context.player] < 2 or sizes[target(context)] < 2:
@@ -32,7 +31,7 @@ func apply(context: CampaignContext) -> void:
 	context.resent(parameters[RESENTMENT])
 
 
-## The opponent with the most cards, the first in turn order after the player on a tie.
+## Returns the opponent with the most cards; on a tie, the first in turn order after the player.
 static func target(context: CampaignContext) -> int:
 	var landlord: int = context.round_state.landlord()
 	if landlord != context.player:
@@ -47,7 +46,6 @@ static func target(context: CampaignContext) -> int:
 	return best
 
 
-## The ID of the seat's highest card, or its lowest, by its own rank order (CardPick).
 static func _extreme(context: CampaignContext, seat: int, highest: bool) -> int:
 	var rank_map: PackedByteArray = context.seat_table(seat).rank_map
 	var cards: Array[CardInstance] = context.round_state.view_for(seat).own_cards

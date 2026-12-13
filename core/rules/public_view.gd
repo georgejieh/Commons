@@ -1,11 +1,11 @@
 class_name PublicView
 extends RefCounted
-## Everything any seat may know about a round. Every field is an independent copy with
-## no link back to the round, so changing a view changes nothing and reaches no hand.
+## Everything any seat may know about a round. Every field is an independent copy with no
+## link back to the round, so changing a view changes nothing in it.
 
-## The landlord's seat.
+## Landlord's seat.
 var landlord: int
-## The seat whose turn it is, or Seats.NONE once the round is over.
+## Seat whose turn it is, or Seats.NONE once the round is over.
 var seat_to_act: int
 ## Cards left per seat.
 var remaining: PackedInt32Array
@@ -13,9 +13,9 @@ var remaining: PackedInt32Array
 var history: Array[PublicPlay]
 ## Rank counts of the revealed kitty.
 var kitty_counts: PackedByteArray
-## The play to beat, or null when the seat to act leads.
+## Play to beat, or null when the seat to act leads.
 var current_play: Pattern
-## Per seat, the last call of 2 or 1 cards left, or 0 before any.
+## Per seat, the last announcement of 2 or 1 cards left, or 0 before any.
 var announced: PackedInt32Array
 
 

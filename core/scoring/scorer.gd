@@ -1,17 +1,8 @@
 class_name Scorer
 extends RefCounted
-## Scores a play as Grain × Rate × Zeal (ADR 0020). Grain is the scored cards' values
-## plus additive Grain from hooks; kickers don't score. A Model card's own value is
-## raised by the data's percent, and a Sheaf card's by the data's Grain, before any hook
-## sees it, for whoever scores it (ADR 0021, ADR 0041); each scored Pennant card gives the
-## play Zeal before the hooks run, and each scored Surplus card is listed for the loop to
-## pay. Rate comes from the hand type and its level, then a hook's share of it
-## rounded up (ADR 0023), then a hook's Rate cap. Zeal starts at 1, takes the Pennant
-## cards' Zeal, then changes through hooks: additive Zeal, then multiplicative Zeal, never
-## below the data's minimum.
-## With a wild card standing in (ADR 0029) Grain still comes from the printed cards, and a
-## card is body or kicker by where the reading puts it (PlayPlacement); Rate comes from
-## the reading's type.
+## Scores a play as Grain × Rate × Zeal. Kickers do not score; Zeal starts at 1 and never
+## falls below the data's minimum. Hooks adjust each figure in a fixed order.
+## With wild cards, the reading (PlayPlacement) decides which cards are body or kicker.
 
 ## The scoring numbers from data, used when a caller gives none.
 const DEFAULT_PARAMS: ScoreParams = preload("res://data/scoring/default_scoring.tres")
@@ -19,11 +10,12 @@ const DEFAULT_PARAMS: ScoreParams = preload("res://data/scoring/default_scoring.
 const MAX_SCORE: float = 1e300
 ## Every play's Zeal before hooks change it.
 const STARTING_ZEAL: float = 1.0
-## The divisor that turns a whole-number percent into a fraction.
+## Divisor that turns a whole-number percent into a fraction.
 const PERCENT: float = 100.0
 
 
-## Scores a play through the stack's hooks; record keeps each change as the breakdown's trail.
+## Scores a play through the stack's hooks. With `record`, each change is kept in the
+## breakdown's trail.
 static func score_play(
 	cards: Array[CardInstance],
 	pattern: Pattern,
@@ -36,7 +28,7 @@ static func score_play(
 	facts: PlayFacts = null,
 	record: bool = false
 ) -> ScoreBreakdown:
-	# A real play records each change for the table to act out; a preview doesn't.
+	# Only a real play records changes.
 	var trail: ScoreTrail = ScoreTrail.new() if record else null
 	var breakdown: ScoreBreakdown = ScoreBreakdown.new()
 	var play: PlayContext = PlayContext.new(seat, is_landlord, pattern, 0.0, 0.0, 1.0)
@@ -59,8 +51,8 @@ static func score_play(
 	return breakdown
 
 
-## A scored card's Grain before any hook, from its printed Grain and its enhancement: a
-## Model card's at the data's percent, a Sheaf card's with the data's Grain added.
+## Returns a scored card's Grain before any hook: a Model card's `printed` Grain at the data's
+## percent, a Sheaf card's with the data's Grain added.
 static func marked_grain(card: CardInstance, printed: float, params: ScoreParams) -> float:
 	match card.enhancement_id():
 		CardInstance.MODEL:
@@ -70,8 +62,7 @@ static func marked_grain(card: CardInstance, printed: float, params: ScoreParams
 	return printed
 
 
-## A hand's Rate at its level once a hook's share of it (ADR 0023), rounded up, and a cap
-## are applied.
+## Returns a hand's Rate at its level after a hook's `percent` of it (rounded up) and `cap`.
 static func rate_after(level_rate: float, percent: int, cap: float) -> float:
 	var rate: float = level_rate
 	if percent != PERCENT:
@@ -79,8 +70,8 @@ static func rate_after(level_rate: float, percent: int, cap: float) -> float:
 	return minf(rate, cap)
 
 
-## The end-of-round multiplier for one side's score. Spring and anti-spring reward only
-## the side that won.
+## Returns the end-of-round multiplier for one side's score. Spring and anti-spring reward
+## only the winning side.
 static func round_multiplier(
 	finish: RoundEvent.Finish,
 	went_out_first: bool,
@@ -98,19 +89,19 @@ static func round_multiplier(
 	return multiplier
 
 
-## Applies a round multiplier, keeping the result in range.
+## Returns `score` times `multiplier`, kept in range.
 static func round_total(score: float, multiplier: float) -> float:
 	return clamp_score(score * multiplier)
 
 
-## The score kept within MAX_SCORE either way; NaN and infinity become MAX_SCORE.
+## Returns the score limited to -MAX_SCORE..MAX_SCORE; NaN and infinity become MAX_SCORE.
 static func clamp_score(value: float) -> float:
 	if is_nan(value) or value > MAX_SCORE:
 		return MAX_SCORE
 	return maxf(value, -MAX_SCORE)
 
 
-## Per card, in order, true when the reading puts it in the body, which scores Grain.
+## Returns, per card in order, true when the reading puts it in the body, which scores Grain.
 static func body_flags(cards: Array[CardInstance], pattern: Pattern) -> Array[bool]:
 	var flags: Array[bool] = []
 	for rank: int in PlayPlacement.stands_for(cards, pattern):
@@ -118,9 +109,9 @@ static func body_flags(cards: Array[CardInstance], pattern: Pattern) -> Array[bo
 	return flags
 
 
-## Scores the play's cards: each body card's printed Grain, its mark and the card hooks,
-## in play order. Fills the play's body and kicker cards and gives it the Pennant cards'
-## Zeal; the scored Surplus cards go on the breakdown. Returns the cards' Grain.
+## Scores the play's cards in play order: each body card's printed Grain, mark and card hooks.
+## Fills the play's body and kicker cards and its Pennant Zeal, and lists scored Surplus cards
+## on the breakdown. Returns the cards' Grain.
 static func _score_cards(
 	cards: Array[CardInstance],
 	play: PlayContext,
@@ -165,8 +156,8 @@ static func _score_cards(
 	return grain
 
 
-## Sets the breakdown's figures once the play hooks have run: Rate from the hand type at
-## its level, its share and its cap, Zeal never below the data's floor, and the total.
+## Sets the breakdown's figures once the play hooks have run: Rate from the hand type's level,
+## percent and cap, Zeal never below the data's floor, and the total.
 static func _total(
 	grain: float, play: PlayContext, level: int, params: ScoreParams, breakdown: ScoreBreakdown
 ) -> void:

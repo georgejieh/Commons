@@ -1,8 +1,8 @@
 class_name SeatView
 extends RefCounted
-## All a bot ever receives: the public view plus copies of its own hand.
+## All a bot receives: the public view plus copies of its own hand.
 
-## The seat this view belongs to.
+## Seat this view belongs to.
 var seat: int
 ## What any seat may know of the round.
 var public: PublicView
@@ -10,14 +10,14 @@ var public: PublicView
 var own_counts: PackedByteArray
 ## Copies of the seat's own cards.
 var own_cards: Array[CardInstance]
-## How many cards of each rank the seat knows the round holds: the deck as it was dealt,
-## and after the seat's own plot swap, less what it set aside and with what it brought
-## in. Packed arrays copy on write, so the round's own counts never change through it.
+## Cards of each rank the seat knows the round holds: the deck as dealt, adjusted for what
+## the seat set aside and brought in with its plot swap. Packed arrays copy on write, so
+## the round's own counts never change through this.
 var deck_counts: PackedByteArray
 ## Information upgrades for the player only. Bots' views never have one.
 var info: InfoView = null
-## The rank counts of each other seat whose hand is shown to the table (Glass Walls),
-## by seat. Empty while no hand is shown.
+## Rank counts of each other seat whose hand is shown to the table, by seat. Empty while no
+## hand is shown.
 var exposed: Dictionary[int, PackedByteArray] = {}
 
 

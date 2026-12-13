@@ -1,6 +1,6 @@
 class_name SelfPlayResult
 extends RefCounted
-## How one bot-only round went.
+## Outcome and statistics of one bot-only round.
 
 ## The seat that went out, or Seats.NONE if the round did not finish.
 var winner: int = Seats.NONE
@@ -26,6 +26,6 @@ var bombs: PackedInt32Array = PackedInt32Array([0, 0, 0])
 var answers: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
 
 
-## True when the landlord went out first.
+## Returns true when the landlord went out first.
 func landlord_won() -> bool:
 	return winner == landlord

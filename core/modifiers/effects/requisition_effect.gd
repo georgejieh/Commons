@@ -3,7 +3,7 @@ extends ModifierEffect
 ## Boss: the holder's Bombs and Rockets score nothing.
 
 
-## Zeroes the score of the holder's Bombs and Rockets.
+## Sets the score of the holder's Bombs and Rockets to zero.
 func play_scored(context: PlayContext) -> void:
 	if context.seat != holder_seat:
 		return

@@ -1,9 +1,9 @@
 class_name BotRationale
 extends RefCounted
-## Why a bot acted, as a code. The words live in tools/, which never ships (ADR 0009).
+## Codes recording why a bot made a play; the text for them lives in tools.
 
-## Which rule picked a play. SEARCHED is an Expert's search and SLACKED a bot not trying;
-## NONE is for a play with no recorded rule.
+## Which rule picked a play. SEARCHED is an Expert's search, SLACKED a bot not trying, NONE
+## a play with no recorded rule.
 enum Code {
 	NONE,
 	PASS_NOTHING_BEATS,

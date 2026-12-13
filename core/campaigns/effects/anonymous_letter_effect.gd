@@ -1,13 +1,13 @@
 class_name AnonymousLetterEffect
 extends CampaignEffect
-## On the player's turn, before they play: the next seat must pass if it is answering the
-## player's play this trick. A pass, or a play that ends the round, spends it for nothing.
+## Anonymous Letter: on the player's turn, before they play, forces the next seat to pass
+## if it would answer the player's play. A pass or a round-ending play wastes it.
 
-## Parameter key: the Resentment the Letter costs.
+## Parameter key: Resentment the Letter costs.
 const RESENTMENT: String = "resentment"
 
 
-## Needs the Resentment it costs.
+## Returns the parameters the effect needs: its Resentment cost.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([RESENTMENT])
 

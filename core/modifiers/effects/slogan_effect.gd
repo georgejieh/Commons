@@ -1,34 +1,34 @@
 class_name SloganEffect
 extends ModifierEffect
-## The holder's plays of one hand type, named with the ladder, score at a share of their
-## Rate, rounded up, before any Rate cap (ADR 0023). The run binds the type it drew.
+## Scores the holder's plays of one hand type at a share of their Rate, rounded up, before
+## any Rate cap. The run binds the type from the ladder's draw.
 
-## Bound by the run from the ladder's draw, never in data.
+## Parameter key bound by the run from the ladder's draw; never set in data.
 const TYPE: String = "type"
-## Parameter key: the share of its Rate a play of the named type keeps, in percent.
+## Parameter key: share of its Rate a play of the named type keeps, in percent.
 const RATE_PERCENT: String = "rate_percent"
-## The type when the run has bound none; no play matches it.
+## Type value when the run has bound none; no play matches it.
 const NO_TYPE: int = -1
-## The first hand type a slogan may name; every one from Single to Bomb may be named,
-## so never a pass or the Rocket.
+## First hand type a slogan may name. Every type from Single to Bomb is allowed, never a
+## pass or the Rocket.
 const FIRST_TYPE: int = Pattern.Type.SINGLE
-## The last hand type a slogan may name: Bomb.
+## Last hand type a slogan may name: Bomb.
 const LAST_TYPE: int = Pattern.Type.BOMB
 
 
-## Draws the named hand type on the ladder's stream.
+## Draws the named hand type from `stream`.
 static func draw(stream: RandomStream) -> int:
 	return stream.next_int(FIRST_TYPE, LAST_TYPE)
 
 
-## Needs the Rate share; the type is bound by the run.
+## Requires the Rate share; the run binds the type.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([RATE_PERCENT])
 
 
-## Cuts the Rate share of the holder's plays of the named type.
+## Caps the Rate share of the holder's plays of the named type.
 func play_scored(context: PlayContext) -> void:
-	var named: int = parameters.get(TYPE, NO_TYPE)
-	if context.seat != holder_seat or context.pattern.type != named:
+	var target_type: int = parameters.get(TYPE, NO_TYPE)
+	if context.seat != holder_seat or context.pattern.type != target_type:
 		return
 	context.rate_percent = mini(context.rate_percent, parameters[RATE_PERCENT])

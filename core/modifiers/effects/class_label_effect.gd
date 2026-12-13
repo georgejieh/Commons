@@ -1,13 +1,12 @@
 class_name ClassLabelEffect
 extends ModifierEffect
-## While the holder is landlord, the ranks the holder holds only stamped cards of rank
-## above 2s and below the jokers, keeping their printed order among themselves. A rank
-## map is per rank, not per card, so a rank counts only while every card of it in the
-## holder's hand carries the holder's stamp: an unstamped card never gains by it.
+## Class Label: while the holder is landlord, each rank the holder holds only stamped cards
+## of is lifted above the 2s and below the jokers, keeping printed order among such ranks.
+## A rank map is per rank, so one unstamped card of a rank prevents the lift.
 
 
-## Lifts each rank the holder holds only stamped cards of above the 2s and below the jokers, while
-## the holder is landlord.
+## Lifts each rank held only as stamped cards above the 2s and below the jokers, while the
+## holder is landlord.
 func build_rank_map(context: RankMapContext) -> void:
 	if context.landlord != holder_seat or context.stamped == 0:
 		return
@@ -19,7 +18,6 @@ func build_rank_map(context: RankMapContext) -> void:
 			RankShift.move_above(context.rank_map, rank, top, context.step)
 
 
-## The rank other than rank that stands highest without being a joker.
 static func _top_below_jokers(rank_map: PackedByteArray, rank: int) -> int:
 	var top: int = Ranks.TWO
 	for other: int in Ranks.TWO + 1:

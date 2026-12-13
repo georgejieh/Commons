@@ -1,7 +1,7 @@
 class_name RandomStreams
 extends RefCounted
 ## The run's independent random streams. Each seed derives from the run seed and the
-## stream's name by a stable hash, so a new stream never disturbs the others.
+## stream's name, so adding a stream never disturbs the others.
 
 ## The stream that deals and shuffles the cards.
 const DEAL: String = "deal"
@@ -13,13 +13,13 @@ const DEBUFF: String = "debuff"
 const AI: String = "ai"
 ## The stream for the village's draws, such as seating and arrivals.
 const EVENTS: String = "events"
-## The stream for draws that change how the game looks or sounds and no play.
+## The stream for draws that affect only looks or sound, never play.
 const COSMETIC: String = "cosmetic"
-## Need audits, apart from ai so a check never shifts a bot's draws.
+## The stream for need audits, separate from ai so a check never shifts a bot's draws.
 const AUDIT: String = "audit"
-## Given names (ADR 0028), apart from events so naming a run moves no other draw.
+## The stream for given names, separate from events so naming moves no other draw.
 const NAMING: String = "names"
-## Every stream's name; each is made with the run and saved with it.
+## Every stream name; each stream is created with the run and saved with it.
 const NAMES: PackedStringArray = [DEAL, SHOP, DEBUFF, AI, EVENTS, COSMETIC, AUDIT, NAMING]
 
 ## FNV-1a's 64-bit starting hash, as a signed integer.
@@ -48,7 +48,7 @@ static func from_dict(data: Dictionary) -> RandomStreams:
 	return streams
 
 
-## The seed of the named stream for a run seed, by a stable hash.
+## Seed of the named stream for `run_seed`, from a stable hash.
 static func derive_seed(run_seed: int, stream_name: String) -> int:
 	return stable_hash(("%d:%s" % [run_seed, stream_name]).to_utf8_buffer())
 
@@ -61,12 +61,12 @@ static func stable_hash(bytes: PackedByteArray) -> int:
 	return hash_value
 
 
-## The named stream, which must be one of NAMES.
+## The stream named `stream_name`, which must be in NAMES.
 func stream(stream_name: String) -> RandomStream:
 	return _streams[stream_name]
 
 
-## The seed is text for the same reason stream states are.
+## Saves the run seed and stream states; both are text because JSON cannot hold 64 bits.
 func to_dict() -> Dictionary:
 	var states: Dictionary[String, String] = {}
 	for stream_name: String in NAMES:

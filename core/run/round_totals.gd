@@ -1,14 +1,13 @@
 class_name RoundTotals
 extends RefCounted
-## Applies the round-end multipliers to each seat's total, then the round's stakes (ADR
-## 0047): the losing side gives the side that won a share of what it scored. RoundScoring
-## scores the plays.
+## Applies round-end multipliers to each seat's total, then the stakes: the losing side
+## gives the winners a share of what it scored.
 
-## The divisor that turns a whole-number percent into a fraction.
+## Divisor that converts a whole-number percent to a fraction.
 const PERCENT: float = 100.0
 
 
-## Each seat's round total: its score times the round-end multiplier for how the round finished.
+## Each seat's round total: its score times the round-end multiplier.
 static func totals(
 	scores: PackedFloat64Array,
 	landlord: int,
@@ -25,12 +24,11 @@ static func totals(
 	return result
 
 
-## Moves the losing side's share of totals, in place, to the side that won, and returns
-## how much moved. A landlord's win takes rent from each peasant; a peasants' win seizes
-## the landlord's share, half to each peasant, the lower seat taking an odd point, so all
-## of it reaches the Commons. Each share is params' percent of a total of zero or more,
-## rounded down to a whole point; a total below zero gives nothing. The totals keep their
-## sum. A round with no winner moves nothing.
+## Moves the losing side's share of `round_totals`, in place, to the winners and returns
+## the amount moved. A landlord win takes a share from each peasant. A peasant win takes
+## the landlord's share and splits it between the peasants, the lower seat taking an odd
+## point. Each share is the params' percent of a non-negative total, rounded down. The
+## sum is unchanged. A round with no winner moves nothing.
 static func stakes(
 	round_totals: PackedFloat64Array,
 	landlord: int,
@@ -59,7 +57,7 @@ static func stakes(
 	return seized
 
 
-## percent of total, rounded down to a whole point; nothing from a total below zero.
+## `percent` of `total`, rounded down to a whole point; 0 for a non-positive total.
 static func _share(total: float, percent: int) -> float:
 	if total <= 0.0:
 		return 0.0

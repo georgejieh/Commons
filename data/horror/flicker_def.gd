@@ -1,22 +1,22 @@
 class_name FlickerDef
 extends Resource
-## A brief flicker on the board, such as a portrait blinking or a chair that
-## was not there. It fires only while its layer is past min_weight, then waits a
-## cooldown before it can fire again. The no-flash setting turns every flicker off.
+## A brief flicker on the board, such as a portrait blinking or an extra chair appearing. It
+## fires only while its layer is above `min_weight`, then waits a cooldown. The no-flash setting
+## disables every flicker.
 
 ## What flickers.
 enum Kind {
 	## A villager's portrait blinks.
 	PORTRAIT_BLINK,
-	## A chair that was not there flashes at the table.
+	## An extra chair flashes at the table.
 	EXTRA_CHAIR,
 }
 
 ## What flickers.
 @export var kind: Kind = Kind.PORTRAIT_BLINK
-## Index of the layer in HorrorConfig.layers that gates it.
+## Index in `HorrorConfig.layers` of the layer that gates it.
 @export var layer: int = 0
-## The layer's weight, from 0 to 1, it must be past for the flicker to fire.
+## Layer weight (0 to 1) the flicker needs to exceed to fire.
 @export var min_weight: float = 0.5
 ## Seconds between flickers: a random value from x to y.
 @export var cooldown: Vector2 = Vector2(20.0, 40.0)

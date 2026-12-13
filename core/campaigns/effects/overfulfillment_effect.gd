@@ -1,13 +1,13 @@
 class_name OverfulfillmentEffect
 extends CampaignEffect
-## As landlord, after taking the kitty and before the first play: this round's bank is
-## multiplied by win_times if the landlord wins, and voided if it loses.
+## Overfulfillment: as landlord, after taking the kitty and before the first play, stakes
+## the round's bank: multiplied by win_times on a win, voided on a loss.
 
-## Parameter key: the factor a win multiplies the bank by.
+## Parameter key: factor a win multiplies the bank by.
 const WIN_TIMES: String = "win_times"
 
 
-## Needs the win factor.
+## Returns the parameters the effect needs: the win factor.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([WIN_TIMES])
 

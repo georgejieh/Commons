@@ -1,12 +1,12 @@
 class_name RulesetContext
 extends RefCounted
-## Passed to the build ruleset hook.
+## Passed to the build-ruleset hook.
 
 ## The seat being built.
 var seat: int
 ## The round's landlord seat.
 var landlord: int
-## A private copy to edit.
+## A private copy that hooks may modify.
 var params: RuleParams
 
 

@@ -1,13 +1,13 @@
 class_name FollowPolicy
 extends RefCounted
-## Chooses a response to the play on the table.
+## Chooses a bot's reply to the play on the table.
 
 
-## The reply to the play on the table, by the first rule that applies. A pass is a play.
+## Returns the reply to the play on the table by the first rule that applies; a pass counts.
 static func choose(position: BotPosition, legal: Array[Pattern]) -> BotPlay:
-	var whole: Pattern = position.going_out(legal)
-	if whole != null:
-		return BotPlay.new(whole, BotRationale.Code.GO_OUT)
+	var out_play: Pattern = position.going_out(legal)
+	if out_play != null:
+		return BotPlay.new(out_play, BotRationale.Code.GO_OUT)
 	if _leaves_it_to_teammate(position):
 		return _on_teammate(position, legal)
 	var moves: Array[Pattern] = _without_teammate_bombs(position, legal)
@@ -15,33 +15,31 @@ static func choose(position: BotPosition, legal: Array[Pattern]) -> BotPlay:
 		var take: Pattern = _take_with_control(position, moves)
 		if take != null:
 			return BotPlay.new(take, BotRationale.Code.FORCED_WIN)
-	var endgame: bool = position.opponent_cards <= position.config.weights.block_cards
-	if endgame and position.config.reads_the_table():
-		var stop: Pattern = _block(position, moves)
-		if stop != null:
-			return BotPlay.new(stop, BotRationale.Code.BLOCK_OPPONENT)
-	var block: Pattern = SeatRole.block_landlord_single(position, moves)
-	if block != null:
-		return BotPlay.new(block, BotRationale.Code.BLOCK_LANDLORD)
+	var is_endgame: bool = position.opponent_cards <= position.config.weights.block_cards
+	if is_endgame and position.config.reads_the_table():
+		var blocking_move: Pattern = _block(position, moves)
+		if blocking_move != null:
+			return BotPlay.new(blocking_move, BotRationale.Code.BLOCK_OPPONENT)
+	var landlord_block: Pattern = SeatRole.block_landlord_single(position, moves)
+	if landlord_block != null:
+		return BotPlay.new(landlord_block, BotRationale.Code.BLOCK_LANDLORD)
 	return _best_response(position, _gated(position, moves))
 
 
-## The moves a search may weigh: what the gates leave open, or none when the bot stays
-## out of its teammate's trick.
+## Returns the moves a search may weigh: those the gates leave open, or none when the bot
+## leaves its teammate's trick alone.
 static func open_moves(position: BotPosition, legal: Array[Pattern]) -> Array[Pattern]:
 	if _leaves_it_to_teammate(position):
 		return []
 	return _gated(position, _without_teammate_bombs(position, legal))
 
 
-## What a grudge adds to answering the seat that owns the trick.
 static func _spite(position: BotPosition) -> float:
 	return position.config.grudge * position.config.memory[position.trick_owner()]
 
 
-## A grudge against the teammate who owns the trick makes covering for them less likely:
-## cooperation is divided by one plus the spite. A warm family's loyalty to the
-## player counts in its cooperation (ADR 0025).
+# A grudge against the teammate who owns the trick makes covering for them less likely:
+# team cooperation is divided by one plus the spite.
 static func _leaves_it_to_teammate(position: BotPosition) -> bool:
 	var teammate_owns: bool = position.trick_owner() == position.teammate
 	if not teammate_owns:
@@ -63,17 +61,16 @@ static func _gated(position: BotPosition, moves: Array[Pattern]) -> Array[Patter
 	return SeatRole.saved_for_later(position, _ungated(position, moves))
 
 
-## Passes, unless this is the upstream seat and the landlord could take the card cheaply.
 static func _on_teammate(position: BotPosition, legal: Array[Pattern]) -> BotPlay:
 	var play: Pattern = position.view.public.current_play
 	var weights: BotWeights = position.config.weights
-	# The teammate's card in the teammate's own order (ADR 0039).
+	# The teammate's card in the teammate's own rank order.
 	var teammate_rank: int = position.table.map_of(position.teammate)[play.main_rank]
-	var weak: bool = teammate_rank < weights.weak_teammate_rank
+	var is_weak: bool = teammate_rank < weights.weak_teammate_rank
 	if (
 		position.plays_a_role()
 		and position.is_upstream()
-		and weak
+		and is_weak
 		and play.type == Pattern.Type.SINGLE
 	):
 		for move: Pattern in legal:
@@ -84,7 +81,6 @@ static func _on_teammate(position: BotPosition, legal: Array[Pattern]) -> BotPla
 	return BotPlay.new(Pattern.pass_play(), BotRationale.Code.PASS_TEAMMATE)
 
 
-## A control from the best split that answers the table keeps the forced win going.
 static func _take_with_control(position: BotPosition, legal: Array[Pattern]) -> Pattern:
 	for index: int in position.groups.size():
 		if position.controls.flags[index]:
@@ -94,7 +90,6 @@ static func _take_with_control(position: BotPosition, legal: Array[Pattern]) -> 
 	return null
 
 
-## The cheapest answer nothing unseen beats, then the strongest, then the lowest bomb.
 static func _block(position: BotPosition, legal: Array[Pattern]) -> Pattern:
 	var strongest: Pattern = null
 	var safest: Pattern = null
@@ -116,7 +111,6 @@ static func _block(position: BotPosition, legal: Array[Pattern]) -> Pattern:
 	return strongest if strongest != null else bomb
 
 
-## Keeps the moves whose gates are open.
 static func _ungated(position: BotPosition, legal: Array[Pattern]) -> Array[Pattern]:
 	var open_high: bool = _high_cards_open(position)
 	var open_bombs: bool = _bombs_open(position)
@@ -146,19 +140,18 @@ static func _bombs_open(position: BotPosition) -> bool:
 		return true
 	var landlord_cards: int = position.view.public.remaining[position.view.public.landlord]
 	var bar: float = position.config.weights.runaway_cards + position.config.bomb_shift
-	var runaway: bool = landlord_cards <= bar
-	return runaway and not position.is_landlord()
+	var is_runaway: bool = landlord_cards <= bar
+	return is_runaway and not position.is_landlord()
 
 
-## Best score change, lower rank on ties, and a pass when nothing beats passing.
 static func _best_response(position: BotPosition, moves: Array[Pattern]) -> BotPlay:
 	var best: Pattern = null
 	var best_score: float = position.scorer.score_pass()
-	var extra: float = _spite(position)
+	var spite: float = _spite(position)
 	for move: Pattern in moves:
-		var score: float = position.scorer.score_play(move) + extra
-		var ties: bool = best != null and is_equal_approx(score, best_score)
-		if score > best_score or (ties and move.key < best.key):
+		var score: float = position.scorer.score_play(move) + spite
+		var is_tie: bool = best != null and is_equal_approx(score, best_score)
+		if score > best_score or (is_tie and move.key < best.key):
 			best = move
 			best_score = score
 	if best == null:

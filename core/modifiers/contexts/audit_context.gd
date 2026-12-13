@@ -2,7 +2,7 @@ class_name AuditContext
 extends RefCounted
 ## Passed to the audit hook before declared needs are checked.
 
-## How many faces of the audit die mean a check. A hook adds to it. To edit.
+## Number of audit die faces that trigger a check; hooks may change it.
 var faces: int
 
 

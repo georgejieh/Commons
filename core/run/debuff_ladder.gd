@@ -1,11 +1,9 @@
 class_name DebuffLadder
 extends RefCounted
-## Draws a Set's debuff ladder on the debuff stream, one round at a time. Round 0 is
-## clean, and a later round's tier never passes its round number. The tier is weighted
-## toward the round's own, and a debuff never repeats or shares a lever with another in
-## the Set. Each round keeps one severity point of the budget for every round after it,
-## so a ladder never runs dry; a draw that would spend more is redrawn a tier lower.
-## Cost is O(rounds × pool size).
+## Draws a Set's debuff ladder on the debuff stream. Round 0 is clean and a later round's
+## tier never exceeds its round number. A debuff never repeats or shares a lever with
+## another in the Set. Each round reserves one severity point of the budget for every later
+## round, so a draw that would spend more is redrawn a tier lower.
 
 
 ## Returns one debuff ID per round. A round with nothing left to draw stays clean.
@@ -38,7 +36,7 @@ static func draw(
 	return ladder
 
 
-## Tier cap - k gets weight k; tiers below 1 drop out and the rest renormalize.
+# Draws a tier up to `cap`: tier cap - k has weight k; tiers below 1 drop out.
 static func _weighted_tier(cap: int, stream: RandomStream, params: LadderParams) -> int:
 	var total: int = 0
 	for offset: int in params.tier_weights.size():

@@ -1,19 +1,19 @@
 class_name GleanersEffect
 extends ModifierEffect
-## When the holder is a peasant and the peasants win a round, its Commons grows by percent
-## for each card left in the landlord's hand, before it is split (ADR 0032). It stacks
-## with any other multiplier. Held by the landlord it pays nothing (ADR 0039).
+## The Gleaners: when the holder is a peasant and the peasants win a round, the Commons
+## grows by `percent` for each card left in the landlord's hand, before it is split. Stacks
+## with other multipliers; pays nothing if the landlord holds it.
 
-## Parameter key: the percent the Commons grows by for each card the landlord holds.
+## Parameter key: percent the Commons grows by for each card the landlord holds.
 const PERCENT: String = "percent"
 
 
-## Needs the percent.
+## Returns the parameters the effect needs: the percent.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([PERCENT])
 
 
-## Grows the Commons when the peasants win with the holder among them, and shows it fired.
+## Grows the Commons when the peasants win with the holder among them, and records the fire.
 func round_end(context: RoundContext) -> void:
 	var peasants_won: bool = context.winner != Seats.NONE and context.winner != context.landlord
 	if not SeatScope.is_peasant(holder_seat, context.landlord):

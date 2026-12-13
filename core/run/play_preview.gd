@@ -1,9 +1,8 @@
 class_name PlayPreview
 extends RefCounted
-## What the player's chosen cards would do if played now: how the table reads them, and
-## the score they would earn.
+## Preview of the selected cards if played now: how the table reads them and their score.
 
-## How the table reads the chosen cards, with the reason they cannot be played if so.
+## How the table reads the cards, including why they cannot be played if so.
 var reading: PlayReading
 ## 0 unless the cards form a pattern.
 var score: float = 0.0

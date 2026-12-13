@@ -1,46 +1,42 @@
 class_name SearchedDecisions
 extends RefCounted
-## How a run's searching villagers decide their plays (ADR 0030). Live, a searching seat
-## asks the searcher the game hands in, or with none searches with no limit, as every
-## tool does. Every play a searching seat makes is written to the run record. A replay
-## takes them back from the record in order, and one that no longer fits fails the replay
-## on its own path, never through the round's fallback for an illegal bot action. A list
-## that ends inside the record's last command is a save written at a boundary before
-## those villagers played, and they decide then as they would have. When the game answers
-## searches from outside (ADR 0030), the loop stands still for each live one instead of
-## asking the searcher.
+## Decides the plays of a run's searching villagers and records them. Live, a searching seat
+## asks `searcher`, or searches with no limit if none is set. Each play is written to the run
+## record; a replay reads them back in order and fails if one no longer fits. A decision list
+## that ends inside the record's last command comes from a save made before those villagers
+## played, so they decide live.
 
-## How a searching seat's play is decided: live, from written decisions, or from an older record.
+## How a searching seat's play is decided.
 enum Mode {
-	## Decides by the searcher, or with no limit when there is none.
+	## Decided by the searcher, or with no limit when there is none.
 	LIVE,
 	## Replays the record's written decisions.
 	WRITTEN,
-	## Replays a record from before decisions were written, with no limit, as it was made.
+	## Replays a record from before decisions were written, with no limit.
 	UNWRITTEN,
 }
 
-## The fields of one written decision: the villager's seat and the card IDs it played,
-## none for a pass.
+## Fields of one written decision: the villager's seat and the card IDs it played (none for
+## a pass).
 const DECISION_FIELDS: Array[String] = ["seat", "cards"]
 
-## Takes a SeatView, the legal moves, a BotTable and a BotConfig, as Bot.decide_play does
-## but for the budget, and returns a BotPlay. Unset, a searching seat searches with no
-## limit.
+## Callable taking a SeatView, the legal moves, a BotTable and a BotConfig, as
+## Bot.decide_play does but without a budget, and returning a BotPlay. Unset, a searching seat
+## searches with no limit.
 var searcher: Callable = Callable()
-## Weights a searching seat decides with in place of its own, so a tool can sample fewer
-## deals; null for its own. The seat's config gets its own back after each decision.
+## Weights a searching seat uses in place of its own, so a tool can sample fewer deals; null
+## uses the seat's own. The seat's config gets its own back after each decision.
 var weights: BotWeights = null
-## True when the game answers a searching seat's live plays from outside the loop (ADR 0030):
-## the loop then stands still for each, as it does for the player, and is handed the play.
-## Off, as for every tool and test, the loop asks the searcher itself.
+## True when the game answers a searching seat's live plays from outside the loop: the loop
+## then waits for the play, as it does for the player. Off for tools and tests, which call the
+## searcher directly.
 var answered_outside: bool = false
 
 var _record: RunRecord
 var _mode: Mode = Mode.LIVE
 var _written: Array[Dictionary] = []
 var _next: int = 0
-## Saved commands the replay has yet to start. At none, the last one is being replayed.
+## Saved commands the replay has yet to start; at 0 the last one is being replayed.
 var _commands_left: int = 0
 var _failed: bool = false
 
@@ -49,14 +45,14 @@ func _init(record: RunRecord) -> void:
 	_record = record
 
 
-## True for a seat whose plays are searched: a searching tier, never a scripted villager.
+## True when the seat's plays are searched: a searching tier that is not a scripted villager.
 static func searches(config: BotConfig) -> bool:
 	return config.scripted == null and config.searches()
 
 
-## True when a saved list of decisions and its marker have the shape a record writes:
-## a marker that is true or false, and with it true, each entry a villager's seat and the
-## whole card IDs it played. A record marked unwritten holds none.
+## True when `decisions` and the `written` marker have the shape a record writes: a boolean
+## marker and, if true, entries of a villager's seat and whole card IDs. A record marked
+## unwritten holds none.
 static func is_valid(decisions: Variant, written: Variant) -> bool:
 	if not decisions is Array or not written is bool:
 		return false
@@ -86,14 +82,13 @@ static func _is_decision(entry: Dictionary) -> bool:
 	return true
 
 
-## True once a replayed decision did not fit; the loop then stands still.
+## True once a replayed decision did not fit; the loop then stops.
 func failed() -> bool:
 	return _failed
 
 
-## Replays written in place of searching until end_replay(), over a record of this many
-## commands. A record from before decisions were written replays with no limit, as it
-## was made.
+## Replays `written` decisions instead of searching until end_replay(), over a record of
+## `commands` commands. If not `is_written`, the record replays with no limit.
 func begin_replay(written: Array[Dictionary], is_written: bool, commands: int) -> void:
 	_mode = Mode.WRITTEN if is_written else Mode.UNWRITTEN
 	_written = written
@@ -101,12 +96,12 @@ func begin_replay(written: Array[Dictionary], is_written: bool, commands: int) -
 	_commands_left = commands
 
 
-## Called as each saved command's replay starts.
+## Counts a saved command's replay as started.
 func next_command() -> void:
 	_commands_left -= 1
 
 
-## Ends the replay and goes live. False when it failed or left written decisions unused.
+## Ends the replay and goes live. Returns false if it failed or left written decisions unused.
 func end_replay() -> bool:
 	if _mode == Mode.WRITTEN and _next != _written.size():
 		_failed = true
@@ -119,16 +114,15 @@ func replays(config: BotConfig) -> bool:
 	return _mode == Mode.WRITTEN and not _past_the_record() and searches(config)
 
 
-## True once the list has ended inside the record's last command. The game saves at
-## every state move, and one inside a command comes before the villagers that command
-## sets playing: their plays were never written or shown, so they are decided now.
+## True once the decision list has ended inside the record's last command. A save made there
+## precedes the villagers' plays, which were never written, so they are decided live.
 func _past_the_record() -> bool:
 	return _commands_left <= 0 and _next >= _written.size()
 
 
-## Plays seat's next written decision in round and writes it to the new record. False,
-## and failed() from then on, when there is none left, it is for another seat, or it is
-## not a legal play there.
+## Applies `seat`'s next written decision to `round_state` and writes it to the new record.
+## Returns false, and failed() stays true, if none is left, it is for another seat or it is
+## not legal.
 func replay(round_state: RoundState, seat: int) -> bool:
 	if _next >= _written.size() or int(_written[_next]["seat"]) != seat:
 		_failed = true
@@ -146,8 +140,8 @@ func replay(round_state: RoundState, seat: int) -> bool:
 	return true
 
 
-## The seat's play: a searching seat's live from the searcher, every other one with no
-## limit.
+## Returns the seat's play: from the searcher for a live searching seat, otherwise decided
+## with no limit.
 func decide(view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig) -> BotPlay:
 	if not searches(config):
 		return Bot.decide_play(view, legal, table, config, BotBudget.unlimited())
@@ -163,31 +157,30 @@ func decide(view: SeatView, legal: Array[Pattern], table: BotTable, config: BotC
 	return play
 
 
-## True when the loop stands still for this seat's play to be answered from outside: a
-## searching seat deciding live with moves to choose from, while searches are answered
-## outside. A seat with no move passes, and a replay reads the record.
+## True when the loop waits for this seat's play from outside: a searching seat deciding live
+## with legal moves, while searches are answered outside.
 func stands_for(config: BotConfig, legal: Array[Pattern]) -> bool:
 	return answered_outside and searches(config) and _live() and not legal.is_empty()
 
 
-## What the search for a seat the loop stands still for reads, with the weights handed
-## in, if any, in place of the seat's own.
+## Returns the search request for a seat the loop waits on, using `weights` in place of the
+## seat's own if set.
 func request(
 	seat: int, view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig
 ) -> SearchRequest:
-	var made: SearchRequest = SearchRequest.new(seat, view, legal, table, config)
+	var search_request: SearchRequest = SearchRequest.new(seat, view, legal, table, config)
 	if weights != null:
-		made.config.weights = weights
-	return made
+		search_request.config.weights = weights
+	return search_request
 
 
-## True while a searching seat's play is decided now, not read from the record.
+## True when a searching seat's play is decided now rather than read from the record.
 func _live() -> bool:
 	return _mode == Mode.LIVE or (_mode == Mode.WRITTEN and _past_the_record())
 
 
-## Writes the cards a searching seat played, none for a pass, to the record, with the
-## reading when those cards read more than one way.
+## Records the cards a searching seat played (empty for a pass), with `reading` if the cards
+## can be read more than one way.
 func write(seat: int, config: BotConfig, card_ids: Array[int], reading: Pattern = null) -> void:
 	if searches(config):
 		_record.decide(seat, card_ids, reading)

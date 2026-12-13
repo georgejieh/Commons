@@ -1,21 +1,21 @@
 class_name PlannedAllocationEffect
 extends ModifierEffect
-## A chosen rank is dealt to the holder more often than chance, through the deal
-## hook's bounded swaps. The player picks the rank when buying it (ADR 0021); the data's
-## rank stands in when none was picked.
+## Planned Allocation: a chosen rank is dealt to the holder more often than chance, using
+## the deal hook's bounded swaps. The player picks the rank when buying it; the data's rank
+## is used if none was picked.
 
-## Parameter key: the rank dealt more often, used when none was picked at the purchase.
+## Parameter key: rank dealt more often, used when none was picked at purchase.
 const RANK: String = "rank"
-## 200 makes each copy twice as likely to reach the holder.
+## Parameter key: percent bias; 200 makes each copy twice as likely to reach the holder.
 const PERCENT: String = "percent"
 
 
-## Needs the rank and the percent.
+## Returns the parameters the effect needs: the rank and the percent.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([RANK, PERCENT])
 
 
-## The rank must be a valid rank.
+## Returns the parameters that must be valid ranks: the rank.
 func rank_parameters() -> PackedStringArray:
 	return PackedStringArray([RANK])
 
@@ -26,11 +26,11 @@ func on_deal(context: DealContext) -> void:
 	Dealer.rebias(context.deal, bias, context.stream)
 
 
-## The rank the player picked when buying it, or the data's rank when none was picked.
+## Returns the rank the player picked at purchase, or the data's rank if none was picked.
 func picked() -> int:
 	return memo.value(CadreMemo.RANK, parameters[RANK])
 
 
-## The rank, for the Cadre's state line.
+## Returns the rank for the Cadre's state line.
 func state_values() -> Dictionary[String, Variant]:
 	return {"rank": picked()}

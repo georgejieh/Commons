@@ -15,8 +15,8 @@ func _init(highest: int) -> void:
 	_levels.fill(FIRST_LEVEL)
 
 
-## Levels as saved: one number per Pattern.Type, PASS included. A value out of range is
-## brought back inside it, and a missing one starts at the first level.
+## Rebuilds levels from save data: one number per Pattern.Type, PASS included. Out-of-range
+## values are clamped and missing ones start at the first level.
 static func from_array(values: Array, highest: int) -> HandLevels:
 	var levels: HandLevels = HandLevels.new(highest)
 	for type: int in mini(values.size(), Pattern.Type.size()):
@@ -24,7 +24,7 @@ static func from_array(values: Array, highest: int) -> HandLevels:
 	return levels
 
 
-## The levels as saved, one per Pattern.Type, PASS included; from_array reads them back.
+## Returns the levels as save data, one per Pattern.Type, PASS included.
 func to_array() -> Array[int]:
 	var values: Array[int] = []
 	for level: int in _levels:
@@ -32,17 +32,17 @@ func to_array() -> Array[int]:
 	return values
 
 
-## The type's level now, from FIRST_LEVEL up to max_level().
+## Returns the type's level, from FIRST_LEVEL up to max_level().
 func level_of(type: Pattern.Type) -> int:
 	return _levels[type]
 
 
-## The highest level a hand type can reach.
+## Returns the highest level a hand type can reach.
 func max_level() -> int:
 	return _max_level
 
 
-## True when the type is at max_level() and cannot be raised.
+## True when the type is at max_level().
 func is_max(type: Pattern.Type) -> bool:
 	return _levels[type] >= _max_level
 

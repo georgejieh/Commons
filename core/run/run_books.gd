@@ -1,14 +1,11 @@
 class_name RunBooks
 extends RefCounted
-## What the run's books hold after figures reported from outside the game were taken as
-## official (ADR 0022): the figures that went dark, how far corrections raised
-## the norm and the shops' prices, and how many corrections there were. A raised norm is
-## kept here as a percent of each target, apart from the overfulfilment steps, and so is
-## a raised price. Both compound: each correction multiplies what the last left.
+## The run's books: which figures went dark, how far corrections raised the norm and shop
+## prices (as percents that compound), and the number of corrections.
 
-## The divisor that turns a whole-number percent into a fraction.
+## Divisor that converts a whole-number percent to a fraction.
 const PERCENT: int = 100
-## The file's and the corrections' rates and caps, used when a caller gives none.
+## Rates and caps for the file and corrections, used when a caller gives none.
 const DEFAULT_PARAMS: BooksParams = preload("res://data/run/books.tres")
 ## The figures that can go dark: a lowered meter, or a lowered norm.
 const DARKENS: Array[String] = [
@@ -18,21 +15,20 @@ const DARKENS: Array[String] = [
 	RunCorrections.NORM,
 ]
 
-## Figures shown from now on as "None reported", in the order they went dark. The true
-## figure goes on counting where the player cannot see it.
+## Figures shown as "None reported", in the order they went dark. The true value keeps
+## counting out of sight.
 var dark: Array[String] = []
-## How far corrections have raised every later Quota's target, in percent.
+## Percent corrections have raised every later Quota's target.
 var norm_percent: int = 0
-## The part of norm_percent in force for the Quota in play, as start_quota sets it.
+## The part of `norm_percent` in force for the current Quota, set by start_quota.
 var norm_in_force: int = 0
-## How far corrections have raised both shops' prices, in percent, from the moment each
-## was made.
+## Percent corrections have raised both shops' prices.
 var price_percent: int = 0
 ## Corrections this run that changed or darkened a figure.
 var corrections: int = 0
 
 
-## Books from their saved form; a field that is missing is at its empty value.
+## Rebuilds the books from the save; a missing field takes its empty value.
 static func from_dict(data: Dictionary) -> RunBooks:
 	var books: RunBooks = RunBooks.new()
 	books.dark.assign(data.get("dark", []))
@@ -54,13 +50,13 @@ func to_dict() -> Dictionary:
 	}
 
 
-## True when the figure is shown as None reported.
+## True when `figure` is shown as None reported.
 func is_dark(figure: String) -> bool:
 	return dark.has(figure)
 
 
-## True when value is a whole books record: each dark figure one that can go dark, once,
-## and every number a whole count, the norm in force no more than the norm.
+## True when `value` is a valid books record: each dark figure can go dark and appears
+## once, every number is a whole count, and the norm in force is at most the norm.
 static func is_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
@@ -79,19 +75,19 @@ static func is_valid(value: Variant) -> bool:
 	return data["norm_in_force"] <= data["norm_percent"]
 
 
-## A Quota starts: what corrections raised the norm by until now is in force for it.
+## Starts a Quota: the norm raise so far takes force for it.
 static func start_quota(state: RunState) -> void:
 	state.books.norm_in_force = state.books.norm_percent
 
 
-## How far the family's file raises every target of a run that began with entries in it:
-## entry_percent an entry, up to entry_cap_percent.
+## Percent the family's file raises every target of a run that began with `entries` in it:
+## `entry_percent` each, up to `entry_cap_percent`.
 static func file_percent(entries: int, params: BooksParams = DEFAULT_PARAMS) -> int:
 	return mini(maxi(entries, 0) * params.entry_percent, params.entry_cap_percent)
 
 
-## A target under the file and the corrections in force, or the same target when neither
-## raises it, so a run with neither computes exactly what it did before them.
+## The target raised by the file and the corrections in force; unchanged when neither
+## applies.
 static func raised_target(
 	target_value: float, state: RunState, params: BooksParams = DEFAULT_PARAMS
 ) -> float:
@@ -102,7 +98,7 @@ static func raised_target(
 	return target_value * (PERCENT + filed) / PERCENT * (PERCENT + corrected) / PERCENT
 
 
-## A shop's price under the corrections' raise, rounded up, or the same price with none.
+## A shop price including the corrections' raise, rounded up.
 static func priced(state: RunState, price: int) -> int:
 	var raise: int = state.books.price_percent
 	if raise == 0:
@@ -111,8 +107,8 @@ static func priced(state: RunState, price: int) -> int:
 	return (price * (PERCENT + raise) + PERCENT - 1) / PERCENT
 
 
-## A percent raise multiplied by ratio, rounded up and capped: what a raise already at
-## percent becomes when the figure it follows grew ratio times.
+## Compounds a percent raise by `ratio`, rounded up and capped: the raise that a raise of
+## `percent` becomes when the figure it follows grew `ratio` times.
 static func compound(percent: int, ratio: float, cap: int) -> int:
 	if not ratio > 1.0:
 		return percent

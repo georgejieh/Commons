@@ -1,6 +1,6 @@
 class_name InvertedOrderEffect
 extends ModifierEffect
-## Rank order is reversed for the holder's plays only.
+## Inverted Order: reverses rank order for the holder's plays only.
 
 
 ## Reverses the holder's rank order.

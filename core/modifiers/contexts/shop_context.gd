@@ -1,12 +1,12 @@
 class_name ShopContext
 extends RefCounted
-## Passed to the shop open hook.
+## Passed to the shop-open hook.
 
-## The player's seat, who is visiting the shop.
+## The player's seat, visiting the shop.
 var seat: int
-## Cadres the state store shows fewer this visit, to edit (Short Supply, ADR 0023).
+## Number of Cadres the state store shows fewer this visit (Short Supply); hooks may modify it.
 var cadre_cut: int = 0
-## Black market rerolls this visit that cost nothing, to edit (Back Door, ADR 0032).
+## Black market rerolls this visit that cost nothing (Back Door); hooks may modify it.
 var free_market_rerolls: int = 0
 
 

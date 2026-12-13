@@ -1,8 +1,7 @@
 class_name Reeducation
 extends RefCounted
-## What reeducation changes about the player (ADR 0019): one held Cadre is exchanged,
-## in its slot, for one they do not hold. Nothing changes when they hold none, or when
-## the pool has nothing left to give.
+## What reeducation does to the player: swaps one held Cadre, in its slot, for one they do
+## not hold. Nothing changes if they hold none or the pool has nothing left.
 
 
 ## Returns [old ID, new ID], or an empty array when nothing changed.

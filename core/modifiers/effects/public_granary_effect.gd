@@ -1,14 +1,13 @@
 class_name PublicGranaryEffect
 extends ModifierEffect
-## Each round the peasants win with the holder among them, the player's Famine falls
-## (ADR 0032), through the meters' one path down, so it stops at 0 and a fall back below
-## a band re-arms its setback.
+## Public Granary: each round the peasants win with the holder among them, the player's
+## Famine falls, never below 0.
 
-## Parameter key: the Famine that falls for each peasant win.
+## Parameter key: Famine removed for each peasant win.
 const FAMINE: String = "famine"
 
 
-## Needs the Famine.
+## Returns the parameters the effect needs: the Famine.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([FAMINE])
 

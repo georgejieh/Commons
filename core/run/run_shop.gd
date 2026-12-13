@@ -1,13 +1,11 @@
 # gdlint: disable=max-public-methods
-# Over 20 public methods: the counter's queries and commands, and the one seam tests and
-# tools stock it through.
+# Over 20 public methods: the counter's queries and commands, plus the seam tests and tools
+# use to stock it.
 class_name RunShop
 extends RefCounted
-## One counter between Sets: the state store or the black market. It holds the visit's
-## Cadres and Directives, and through its counters its Campaigns, Reforms, envelopes and
-## mark desk, each drawn on the shop stream in the order RunLoop.open_shop() gives and
-## bought with coupons at the counter's price. Stock is never saved: a save in the shop
-## replays the visit from the Set's end, which draws the same stock.
+## One shop counter between Sets (the state store or the black market). It holds the visit's
+## Cadres and Directives and owns its Campaign, Reform and envelope counters and mark desk.
+## Stock is not saved: a save in the shop replays the visit, which draws the same stock.
 
 ## Why a purchase, sale or pick is refused; OK means it goes through.
 enum Reason {
@@ -21,42 +19,41 @@ enum Reason {
 	## An envelope's plot card while the plot is full, and a pick with no envelope open.
 	PLOT_FULL,
 	NO_ENVELOPE,
-	## A sale of a Cadre or Campaign the player does not hold (ADR 0040).
+	## A sale of a Cadre or Campaign the player does not hold.
 	NOT_HELD,
-	## A sale of a Cadre a debuff or boss holds this round (ADR 0040).
+	## A sale of a Cadre a debuff or boss holds this round.
 	CADRE_BOUND,
-	## A purchase of a Cadre or Campaign sold back this visit, at either counter, or a
-	## Campaign so sold kept from an envelope (ADR 0040).
+	## A purchase of a Cadre or Campaign sold back this visit at either counter, or a Campaign
+	## so sold kept from an envelope.
 	SOLD_BACK,
-	## The deck stall shut, as through the arrival (ADR 0042).
+	## The deck stall is closed, as in the tutorial.
 	CLOSED,
-	## A card for the deck of a rank it holds the most copies of already (ADR 0042).
+	## A deck card of a rank the deck already holds the most copies of.
 	AT_MOST,
-	## A deck card to take out that is no deck card, or a joker, which never leaves.
+	## The deck card to remove is not a deck card, or is a joker, which is never removed.
 	NO_SUCH_CARD,
 	JOKER,
 }
 
-## The stock marker for a slot already bought.
+## Stock marker for a slot already bought.
 const SOLD: String = ""
-## The divisor that turns a whole-number percent into a fraction.
+## Divisor that turns a whole-number percent into a fraction.
 const PERCENT: int = 100
 
-## The counter's Campaigns, drawn after everything else on the shop stream but its Reforms
-## and envelopes.
+## The counter's Campaigns, drawn on the shop stream before Reforms and envelopes.
 var campaigns: CampaignCounter
-## The counter's Reforms, drawn after its Campaigns.
+## The counter's Reforms, drawn after Campaigns.
 var reforms: ReformCounter
-## The counter's envelopes, drawn last of all on the shop stream.
+## The counter's envelopes, drawn last on the shop stream.
 var envelopes: EnvelopeCounter
-## The counter's mark desk, which marks one deck card of the player's choice.
+## The counter's mark desk, which marks one deck card the player chooses.
 var desk: MarkDesk
-## Cadre slots lost this visit to a debuff of the Quota just finished (Short Supply,
-## ADR 0023). Set before the visit opens; it stacks with rationing.
+## Cadre slots lost this visit to the finished Quota's Short Supply debuff. Set before the
+## visit opens; stacks with rationing.
 var short_cut: int = 0
-## The visit's first rerolls that cost nothing, from a held Cadre (Back Door, ADR 0032).
+## Number of free rerolls this visit, from the Back Door Cadre.
 var free_rerolls: int = 0
-## Cadres sold back this visit, at either counter: none is offered again until the next.
+## Cadres sold back this visit at either counter; none is offered again until the next visit.
 var withheld: Array[String] = []
 
 var _state: RunState
@@ -76,8 +73,8 @@ func _init(
 	pool: Array[ModifierDef],
 	ration_cut: int = 0,
 	directives: Array[DirectiveDef] = [],
-	offered: Array[CampaignDef] = [],
-	reformed: Array[ReformDef] = [],
+	campaign_defs: Array[CampaignDef] = [],
+	reform_defs: Array[ReformDef] = [],
 	run: RunParams = RunDefaults.PARAMS
 ) -> void:
 	_state = state
@@ -85,21 +82,20 @@ func _init(
 	_pool = pool
 	_ration_cut = ration_cut
 	_directives = directives
-	campaigns = CampaignCounter.new(state, params, offered)
-	reforms = ReformCounter.new(state, params, reformed)
-	envelopes = EnvelopeCounter.new(state, params, directives, offered, run)
+	campaigns = CampaignCounter.new(state, params, campaign_defs)
+	reforms = ReformCounter.new(state, params, reform_defs)
+	envelopes = EnvelopeCounter.new(state, params, directives, campaign_defs, run)
 	envelopes.sold_back = campaigns
 	desk = MarkDesk.new(state, params)
 
 
-## Slots this visit offers: fewer while rationing is in force, and fewer under Short
-## Supply.
+## Returns the Cadre slots this visit offers, less any rationing and Short Supply cuts.
 func slot_count() -> int:
 	return maxi(_params.slots - (_ration_cut if _state.rationed else 0) - short_cut, 0)
 
 
-## Starts a visit with fresh Cadres. The Directives, Campaigns, Reforms and envelopes are
-## drawn by stock_directives(), campaigns.draw(), reforms.draw() and envelopes.draw().
+## Starts a visit with freshly drawn Cadres. Directives, Campaigns, Reforms and envelopes are
+## drawn separately by stock_directives(), campaigns.draw(), reforms.draw() and envelopes.draw().
 func open() -> void:
 	_rerolls = 0
 	withheld.clear()
@@ -111,50 +107,47 @@ func open() -> void:
 	_restock()
 
 
-## Puts these Cadres and Directives on the counter in place of what was drawn. The run
-## never calls it: it is for tests and tools, which set a counter for what they check.
+## Replaces the stock with these Cadre and Directive IDs. Only tests and tools call it.
 func stock_with(cadres: Array[String], directives: Array[String]) -> void:
 	_stock.assign(cadres)
 	_directive_stock.assign(directives)
 
 
-## IDs per slot; SOLD marks a slot already bought.
+## Returns the Cadre IDs per slot; SOLD marks a slot already bought.
 func stock() -> Array[String]:
 	return _stock.duplicate()
 
 
-## The counter's price for a slot: the item's cost at price_percent, rounded up, then
-## under any raise the books made (ADR 0022). Every price on both counters follows them.
+## Returns the price of the Cadre in `slot`: its cost at price_percent, rounded up, then
+## adjusted by the books.
 func price(slot: int) -> int:
 	return price_of(_state, _params, _definition(_stock[slot]).cost)
 
 
-## True when the Cadre in a slot is of the top rarity, the kind seldom drawn.
+## True when the Cadre in `slot` has the top rarity.
 func is_rare(slot: int) -> bool:
 	if slot < 0 or slot >= _stock.size() or _stock[slot] == SOLD:
 		return false
 	return _definition(_stock[slot]).rarity == ModifierDef.Rarity.RARE
 
 
-## How many more of an item this counter will sell this run, or -1 when unlimited.
+## Returns how many more of an item this counter will sell this run, or -1 when unlimited.
 func left(modifier_id: String) -> int:
 	if _params.stock_per_item <= 0:
 		return -1
 	return maxi(_params.stock_per_item - int(_state.store_sold.get(modifier_id, 0)), 0)
 
 
-## The next reroll's price: nothing while the visit's free rerolls last, then the price
-## every later reroll pays, as if the free ones had been paid for.
+## Returns the next reroll's price: 0 while free rerolls last, then the price as if the free
+## rerolls had been paid for.
 func reroll_price() -> int:
 	if _rerolls < free_rerolls:
 		return 0
 	return RunBooks.priced(_state, _params.reroll_base + _rerolls * _params.reroll_step)
 
 
-## True when a reroll could put something else on the counter: more Cadres to offer
-## than slots while the board has room for one, more Directives than their slots, more
-## Campaigns than their offers while the player has room for one, or more Reforms open
-## than their offers.
+## True when a reroll could change the counter: more offerable Cadres, Directives, Campaigns,
+## Reforms or envelope items than there are slots, with room on the board where needed.
 func reroll_changes() -> bool:
 	var open_count: int = 0
 	for definition: ModifierDef in _pool:
@@ -167,12 +160,12 @@ func reroll_changes() -> bool:
 	return _open_directives().size() > _params.directive_slots
 
 
-## True while the player's board can take another Cadre.
+## True when the player's board has room for another Cadre.
 func has_room() -> bool:
 	return _state.inventory.cadres.size() < RunReforms.cadre_slots(_state)
 
 
-## Why the Cadre in the slot cannot be bought now, or OK.
+## Returns why the Cadre in `slot` cannot be bought, or OK.
 func check_buy(slot: int) -> Reason:
 	if slot < 0 or slot >= _stock.size():
 		return Reason.NO_SUCH_SLOT
@@ -187,7 +180,7 @@ func check_buy(slot: int) -> Reason:
 	return Reason.OK
 
 
-## Buys the Cadre in the slot onto the player's board, or says why it cannot.
+## Buys the Cadre in `slot` onto the player's board, or returns why it cannot be bought.
 func buy(slot: int) -> Reason:
 	var reason: Reason = check_buy(slot)
 	if reason != Reason.OK:
@@ -200,39 +193,43 @@ func buy(slot: int) -> Reason:
 	return Reason.OK
 
 
-## What this counter pays for a held item listed at cost: sell_percent of its price here
-## now, rounded down, and never less than one coupon (ADR 0040).
+## Returns what this counter pays for a held item listed at `cost`: sell_percent of its
+## price here, rounded down, at least 1 coupon.
 func sale_price(cost: int) -> int:
 	return sale_of(_state, _params, cost)
 
 
-## What a counter pays for a held item listed at cost (sale_price()).
+## Returns what a counter with `params` pays for a held item listed at `cost`.
 static func sale_of(state: RunState, params: ShopParams, cost: int) -> int:
 	@warning_ignore("integer_division")
 	return maxi(1, price_of(state, params, cost) * params.sell_percent / PERCENT)
 
 
-## What a counter with params charges for an item listed at cost: the cost at its
-## price_percent, rounded up, then under any raise the books made (ADR 0022).
+## Returns what a counter with `params` charges for an item listed at `cost`: price_percent
+## of the cost, rounded up, then adjusted by the books.
 static func price_of(state: RunState, params: ShopParams, cost: int) -> int:
 	@warning_ignore("integer_division")
 	return RunBooks.priced(state, (cost * params.price_percent + PERCENT - 1) / PERCENT)
 
 
-## Why the held Cadre at index cannot be sold here now, or OK. bound names the Cadres a
-## debuff or boss holds at this moment, which stay.
+## Returns why the held Cadre at `index` cannot be sold here, or OK. `bound` lists the Cadres
+## a debuff or boss currently holds, which cannot be sold.
 func check_sell(index: int, definition: ModifierDef, bound: Array[String]) -> Reason:
-	var held: Array[String] = _state.inventory.cadres
-	if index < 0 or index >= held.size() or definition == null or definition.id != held[index]:
+	var cadre_ids: Array[String] = _state.inventory.cadres
+	if (
+		index < 0
+		or index >= cadre_ids.size()
+		or definition == null
+		or definition.id != cadre_ids[index]
+	):
 		return Reason.NOT_HELD
-	if bound.has(held[index]):
+	if bound.has(cadre_ids[index]):
 		return Reason.CADRE_BOUND
 	return Reason.OK
 
 
-## Sells the held Cadre at index: it pays sale_price, leaves the board and its saved state
-## for good, and the state store may stock it again from the next visit. Nothing its
-## purchase changed is given back. The caller withholds it from both counters.
+## Sells the held Cadre at `index` for sale_price() and removes it and its saved state. The
+## caller must withhold it from both counters for this visit.
 func sell(index: int, definition: ModifierDef, bound: Array[String]) -> Reason:
 	var reason: Reason = check_sell(index, definition, bound)
 	if reason != Reason.OK:
@@ -248,7 +245,7 @@ func sell(index: int, definition: ModifierDef, bound: Array[String]) -> Reason:
 	return Reason.OK
 
 
-## Redraws every stock the counter holds for the reroll price, or refuses as too poor.
+## Pays the reroll price and redraws all of the counter's stock, or returns TOO_POOR.
 func reroll() -> Reason:
 	if _state.coupons < reroll_price():
 		return Reason.TOO_POOR
@@ -262,17 +259,17 @@ func reroll() -> Reason:
 	return Reason.OK
 
 
-## Directive IDs per slot; SOLD marks one already issued.
+## Returns the Directive IDs per slot; SOLD marks one already issued.
 func directive_stock() -> Array[String]:
 	return _directive_stock.duplicate()
 
 
-## What the Directive in the slot costs at this counter, under the books' raise.
+## Returns the price of the Directive in `slot`, adjusted by the books.
 func directive_price(slot: int) -> int:
 	return price_of(_state, _params, _directive(_directive_stock[slot]).cost)
 
 
-## Why the Directive in the slot cannot be issued, or OK: no slot, sold, maxed or too poor.
+## Returns why the Directive in `slot` cannot be issued, or OK.
 func check_directive(slot: int) -> Reason:
 	if slot < 0 or slot >= _directive_stock.size():
 		return Reason.NO_SUCH_SLOT
@@ -285,7 +282,7 @@ func check_directive(slot: int) -> Reason:
 	return Reason.OK
 
 
-## Issues a Directive: every hand type in its family rises one level at once.
+## Pays for and issues the Directive in `slot`, or returns why it cannot.
 func buy_directive(slot: int) -> Reason:
 	var reason: Reason = check_directive(slot)
 	if reason != Reason.OK:
@@ -296,14 +293,14 @@ func buy_directive(slot: int) -> Reason:
 	return Reason.OK
 
 
-## Issues a Directive however it was got: each hand type in its family rises a level.
+## Raises every hand type of `directive` by one level.
 static func issue(state: RunState, directive: DirectiveDef) -> void:
 	for type: int in directive.hand_types:
 		state.hand_levels.raise(type as Pattern.Type)
 
 
-## Draws the visit's Directives. The run loop calls it once every counter has drawn its
-## Cadres and cards, so Directives leave the stock a seed drew before them as it was.
+## Draws the visit's Directives. Called after every counter has drawn its Cadres and cards,
+## so adding Directives does not change what a seed drew before them.
 func stock_directives() -> void:
 	var available: Array[DirectiveDef] = _open_directives()
 	_directive_stock.clear()
@@ -315,22 +312,22 @@ func stock_directives() -> void:
 
 
 func _restock() -> void:
-	# What the player holds, and what this counter has sold out of, is not offered.
-	var closed: Array[String] = _state.inventory.cadres.duplicate()
-	closed.append_array(withheld)
+	# Held, withheld and sold-out Cadres are not offered.
+	var excluded: Array[String] = _state.inventory.cadres.duplicate()
+	excluded.append_array(withheld)
 	for definition: ModifierDef in _pool:
 		if left(definition.id) == 0:
-			closed.append(definition.id)
+			excluded.append(definition.id)
 	_stock = draw(
 		_pool,
 		slot_count(),
-		closed,
+		excluded,
 		_params.rarity_weights,
 		_state.streams.stream(RandomStreams.SHOP)
 	)
 
 
-## The Directives with a hand type still below the top level, in pool order.
+## Returns the Directives with a hand type still below the top level, in pool order.
 func _open_directives() -> Array[DirectiveDef]:
 	return _directives.filter(
 		func(directive: DirectiveDef) -> bool:
@@ -352,7 +349,7 @@ func _definition(modifier_id: String) -> ModifierDef:
 	return null
 
 
-## Draws up to count distinct IDs not in owned, each weighted by its rarity's weight.
+## Draws up to `count` distinct IDs not in `owned`, weighted by rarity.
 static func draw(
 	pool: Array[ModifierDef],
 	count: int,

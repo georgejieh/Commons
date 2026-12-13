@@ -1,12 +1,11 @@
 class_name CollectiveFarmEffect
 extends ModifierEffect
-## A peasant's Pair also scores the Grain of their teammate's last play this round, as
-## added Grain. Nothing when the teammate has not played yet this round. It scores for the
-## holder and the holder's teammate only (SeatScope, ADR 0039), so a landlord holding it
-## gets nothing and the opponents never do.
+## Collective Farm: a peasant's Pair also adds the Grain of the teammate's last play this
+## round, if any. Applies to the holder and the holder's teammate only (SeatScope), so a
+## landlord holding it gains nothing.
 
 
-## Adds the teammate's last Grain to a peasant's Pair, when the teammate has played this round.
+## Adds the teammate's last Grain to a peasant's Pair, once the teammate has played.
 func play_scored(context: PlayContext) -> void:
 	if context.pattern.type != Pattern.Type.PAIR:
 		return

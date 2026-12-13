@@ -1,12 +1,10 @@
 class_name RunRecordMigrations
 extends RefCounted
-## Brings an older run save up to the current schema, one step a version: each migration
-## fills in what the schema it names lacks, with the value a run of that time held, and
-## leaves the rest as it was. SaveService runs them in order before RunRecordCheck reads
-## the save.
+## Upgrades older run saves to the current schema one version at a time. Each migration adds
+## the fields its schema lacks. SaveService runs them in order before RunRecordCheck.
 
 
-## Schema 1 to 2: runs saved before the dossier start with nothing observed.
+## Version 1 saves lack observations; adds none observed.
 static func migrate_from_1(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -15,16 +13,14 @@ static func migrate_from_1(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 2 saves lack every field the meters, the village and the shops added before
-## schema 4; migrate_from_3, which always runs next, fills them in.
+## Version 2 saves lack the meter, village and shop fields; migrate_from_3 always runs
+## next and adds them.
 static func migrate_from_2(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 3 saves predate the state store's limited stock: nothing sold yet.
-## Schema 3 was written for a long while as its fields were still being added, so a
-## save from the middle of it may lack some: every such field missing gets the value a
-## run starts with.
+## Version 3 saves lack the state store's limited stock (nothing sold). Some also lack other
+## fields added during schema 3; each missing field gets its starting value.
 static func migrate_from_3(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -32,11 +28,9 @@ static func migrate_from_3(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 4 saves predate overfulfilment: no norm raised yet, and none earned by the
-## Set they stand at. A schema 4 save from inside a Set replays its commands under the
-## dice audit and may audit differently from the run it was saved from; as with the
-## scoring change in ADR 0020, no attempt is made to keep the old rule. A saved command
-## the loop no longer waits for makes resume() return null, so that save is not resumed.
+## Version 4 saves lack overfulfilment: no norm raised, none earned in the current Set.
+## A save from inside a Set replays under the dice audit and may audit differently from the
+## original run. A saved command the loop does not expect makes resume() return null.
 static func migrate_from_4(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -44,8 +38,8 @@ static func migrate_from_4(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 5 saves predate saved marks and hand levels: no card marked, and
-## every hand type at its first level.
+## Version 5 saves lack card marks and hand levels: no card marked, every hand type at its
+## first level.
 static func migrate_from_5(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -56,9 +50,8 @@ static func migrate_from_5(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 6 saves predate each Cadre's own run state (ADR 0021): no Cadre has any, so a
-## Rehabilitation or Planned Allocation held then uses its data's rank, and every growth
-## and count starts at nothing.
+## Version 6 saves lack per-Cadre run state: a held Rehabilitation or Planned Allocation
+## uses its data's rank, and every growth and count starts at zero.
 static func migrate_from_6(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -66,7 +59,7 @@ static func migrate_from_6(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 7 saves predate Reforms (ADR 0021): none enacted, so no gathered deck either.
+## Version 7 saves lack Reforms: none enacted and no gathered deck.
 static func migrate_from_7(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -74,7 +67,7 @@ static func migrate_from_7(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 8 saves predate Slogan of the Week (ADR 0023): no ladder named a hand type.
+## Version 8 saves lack Slogan of the Week: no ladder named a hand type.
 static func migrate_from_8(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -82,8 +75,8 @@ static func migrate_from_8(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 9 saves predate the Year's class counters (ADR 0024): no round counted yet, so
-## a run picked up mid-Year counts from there, and a Year with no rounds is a peasant's.
+## Version 9 saves lack the Year's class counters: counting starts from zero when the run
+## resumes, and a Year with no rounds is a peasant's.
 static func migrate_from_9(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -91,9 +84,8 @@ static func migrate_from_9(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 10 saves predate run identity (ADR 0025): every run then was the demo, so a
-## migrated save is a demo run, with an ID made from its seed alone, and no family has
-## starved in its Year.
+## Version 10 saves lack run identity. They were all demo runs, so the identity is a demo
+## with an ID made from the seed alone; no family has starved this Year.
 static func migrate_from_10(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -103,8 +95,7 @@ static func migrate_from_10(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 11 saves predate corruption (ADR 0025): no Quota's events kept, and no
-## purchase in a famine counted yet.
+## Version 11 saves lack corruption data: no Quota events kept, no famine purchases counted.
 static func migrate_from_11(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -112,16 +103,16 @@ static func migrate_from_11(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 12 saves predate written decisions (ADR 0030): marked as holding none, so
-## they replay with the unlimited search, as they were made.
+## Version 12 saves lack written decisions. They are marked as holding none, so they replay
+## with the unlimited search they were made with.
 static func migrate_from_12(data: Dictionary) -> Dictionary:
 	data["decisions"] = []
 	data[RunRecord.WRITTEN_KEY] = false
 	return data
 
 
-## Version 13 saves predate the unheld seat (ADR 0031): no Quota counted yet without the
-## landlord's seat, so a run picked up then counts from there.
+## Version 13 saves lack the seatless Set count: counting starts from zero when the run
+## resumes.
 static func migrate_from_13(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -129,10 +120,8 @@ static func migrate_from_13(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 14 saves predate names and drift (ADR 0028): a full run is named from its seed
-## and generation as it would have been at its start (RunNames.name_saved), the same
-## way every time, and no village drifted. texts gives each surname key's text; the
-## run save's service passes the string table's.
+## Version 14 saves lack names and drift. A full run is named from its seed and generation
+## (RunNames.name_saved) and no village has drifted. `texts` maps each surname key to its text.
 static func migrate_from_14(data: Dictionary, texts: Dictionary[String, String] = {}) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -141,8 +130,8 @@ static func migrate_from_14(data: Dictionary, texts: Dictionary[String, String] 
 	return data
 
 
-## Version 15 saves predate wild ranks (ADR 0029): no rank was wild in the round in play.
-## Their plays name no reading, and with no rank wild their cards read only one way.
+## Version 15 saves lack wild ranks: no rank was wild in the current round, so saved plays
+## name no reading.
 static func migrate_from_15(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -150,8 +139,8 @@ static func migrate_from_15(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 16 saves predate the books (ADR 0022): no figure corrected, none dark, and a
-## run begun with no entry in the family's file.
+## Version 16 saves lack the books: no figure corrected, none dark, and no entry in the
+## family's file.
 static func migrate_from_16(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -162,8 +151,7 @@ static func migrate_from_16(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 17 saves predate False Report (ADR 0032): no Set in play raised the norm by a
-## report.
+## Version 17 saves lack False Report: the norm has not been raised by a report.
 static func migrate_from_17(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -171,8 +159,8 @@ static func migrate_from_17(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 18 saves predate the deck exchange (ADR 0042): every slot of the communal deck
-## holds its plain card.
+## Version 18 saves lack the deck exchange: every slot of the communal deck holds its plain
+## card.
 static func migrate_from_18(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -180,8 +168,8 @@ static func migrate_from_18(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 19 saves predate the count of claims a trait shift made larger (ADR 0043): no
-## family was seen making one.
+## Version 19 saves lack the observation count of claims enlarged by a trait shift; pads each
+## family's row with zeros.
 static func migrate_from_19(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -196,8 +184,7 @@ static func migrate_from_19(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 20 saves predate a villager family's hunger (ADR 0048): no family has gone
-## hungry.
+## Version 20 saves lack villager hunger: no family has gone hungry.
 static func migrate_from_20(data: Dictionary) -> Dictionary:
 	if data.get("checkpoint") is Dictionary:
 		var checkpoint: Dictionary = data["checkpoint"]
@@ -205,7 +192,7 @@ static func migrate_from_20(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Every field schema 3 gained while it was written, at the value a run starts with.
+## Returns every field added during schema 3, at its starting value.
 static func _schema_3_defaults() -> Dictionary:
 	return {
 		"famine_armed": true,

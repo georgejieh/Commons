@@ -1,13 +1,13 @@
 class_name ShockBrigadeEffect
 extends ModifierEffect
-## Straights may be as short as length, for the holder's seat alone (SeatScope, ADR
-## 0039). A seat without it answers a shorter one only with a Bomb or the Rocket.
+## Shortens the minimum Straight length for the holder's seat only. Other seats can answer
+## a shorter Straight only with a Bomb or the Rocket.
 
-## Parameter key: the shortest Straight the holder may play, in cards.
+## Parameter key: shortest Straight the holder may play, in cards.
 const LENGTH: String = "length"
 
 
-## Needs the shortest length.
+## Requires the minimum length.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([LENGTH])
 

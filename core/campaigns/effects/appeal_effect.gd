@@ -1,12 +1,11 @@
 class_name AppealEffect
 extends CampaignEffect
-## Before the first play: this round's debuff from the Set's ladder is lifted for the
-## round. It is turned off in the stack, so every hook stops at once; the next round's
-## stack is built again with it. A boss's rule is not a debuff. A deal the debuff already
-## changed stays dealt.
+## Appeal: before the first play, disables this round's debuff in the modifier stack for
+## the rest of the round. Boss rules are not debuffs, and a deal the debuff already changed
+## stays as dealt.
 
 
-## Refuses when the round has no debuff, or it is already switched off.
+## Refuses when the round has no debuff or it is already disabled.
 func check(context: CampaignContext) -> Reason:
 	var debuff: ActiveModifier = context.flags.round_debuff
 	if debuff == null or not debuff.enabled:
@@ -14,7 +13,7 @@ func check(context: CampaignContext) -> Reason:
 	return Reason.OK
 
 
-## Switches the round's debuff off in the stack and logs it as lifted.
+## Disables the round's debuff and logs it as lifted.
 func apply(context: CampaignContext) -> void:
 	var debuff: ActiveModifier = context.flags.round_debuff
 	context.stack.set_enabled(debuff, false)

@@ -1,21 +1,19 @@
 class_name TraitShifts
 extends RefCounted
-## Family traits that change with a run meter (ADR 0043). While a meter stands in a shift's
-## band or above it, a seated family plays with the shift's level of that trait in place
-## of its own; once the meter is back below, the family's own level, as drift left it,
-## returns. A family's own hunger and Denunciation then move its levels (VillagerStates,
-## ADR 0048 for honesty, ADR 0049 for the rest), a boss's seat's honesty alone. The tier
-## and a mirrored config's ambition and type bias are never touched (BotConfig.take_traits).
+## Family traits that change with a run meter. While a meter is in a shift's band or above, a
+## seated family plays with the shift's trait level instead of its own; below it, the family's
+## own drifted level applies. The family's hunger and Denunciation then adjust the levels
+## (VillagerStates), except on a boss's seat, where only honesty changes. Tier, ambition and
+## type bias are never touched (BotConfig.take_traits).
 
 ## The honesty trait, whose shifted seats apply() reports.
 const HONESTY: String = "honesty"
 
 
-## Sets every seated family's traits as the meters and its own counts stand now: a shift
-## that holds sets a trait's base, and the family's hunger and watch move it from there
-## (ADR 0049), except on a boss's seat; its honesty is the one its counts give its own,
-## or where a family's honesty shift also holds, the lower of the two (ADR 0048). Returns
-## the seats whose honesty a shift holds now.
+## Sets every seated family's traits from the meters and its own counts. A holding shift sets
+## a trait's base, which the family's hunger and Denunciation then adjust, except on a boss's
+## seat. Honesty comes from the family's own counts, or the lower of that and the shift's.
+## Returns the seats whose honesty a shift holds now.
 static func apply(
 	state: RunState, configs: Array[BotConfig], book: VillageBook, meters: MeterTable
 ) -> Array[int]:
@@ -27,11 +25,11 @@ static func apply(
 		if entry == null:
 			continue
 		var family: FamilyDef = Roster.definition(book, entry)
-		var own: Personality = Roster.personality_for(book, entry, state.drift)
+		var base_personality: Personality = Roster.personality_for(book, entry, state.drift)
 		var honesty: Personality.Level = VillagerStates.honesty(
-			own.honesty, state, entry.family_id, meters
+			base_personality.honesty, state, entry.family_id, meters
 		)
-		var traits: Personality = own.duplicate()
+		var traits: Personality = base_personality.duplicate()
 		for shift: TraitShift in family.shifts:
 			if holds(shift, state, meters):
 				traits.set(shift.trait_name, shift.level)
@@ -46,25 +44,25 @@ static func apply(
 	return honesty_shifted
 
 
-## True while the shift's meter stands in its band or above.
+## True when the shift's meter is in its band or above.
 static func holds(shift: TraitShift, state: RunState, meters: MeterTable) -> bool:
 	return meters.bands(shift.meter).band(RunMeters.value(state, shift.meter)) >= shift.band
 
 
-## Counts each claim above the fair half, among events from the index on, made from a seat
-## whose honesty a shift held: what the player saw of it, for the dossier.
+## Counts each need claim above `fair` in `events` from `from_index` on, made by a seat in
+## `seats` (whose honesty a shift held), as shifted claims the player saw for the dossier.
 static func note_claims(
-	state: RunState, seats: Array[int], events: Array[RunEvent], from: int, fair: int
+	state: RunState, seats: Array[int], events: Array[RunEvent], from_index: int, fair: int
 ) -> void:
-	for index: int in range(from, events.size()):
+	for index: int in range(from_index, events.size()):
 		var event: RunEvent = events[index]
 		if event.type == RunEvent.Type.NEED_DECLARED and seats.has(event.seat):
 			if event.value > fair:
 				state.observations.add(state.table[event.seat], Observations.Kind.SHIFTED_CLAIMS)
 
 
-## A family's first honesty shift, whose line the dossier shows for its shifted claims, or
-## null for a family with none.
+## Returns a family's first honesty shift, which the dossier shows for its shifted claims, or
+## null if it has none.
 static func seen_shift(book: VillageBook, state: RunState, family_id: String) -> TraitShift:
 	var entry: RosterEntry = Roster.entry(state, family_id)
 	var family: FamilyDef = (

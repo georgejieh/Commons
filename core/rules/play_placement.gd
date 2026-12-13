@@ -1,13 +1,11 @@
 class_name PlayPlacement
 extends RefCounted
-## Where a reading puts each physical card (ADR 0029): the rank each card stands for.
-## Every natural card, and as many wild cards as the reading allows, stand for their own
-## rank, lowest printed rank first and then lowest ID. The other wild cards stand in, in
-## that same order, filling the body before the kickers, each from its lowest rank. With
-## no stand-in every card stands for its printed rank.
+## Works out the rank each physical card stands for in a reading. Natural cards, and as many
+## wild cards as the reading allows, stand for their own rank, lowest rank then lowest ID
+## first. The other wild cards fill the open slots in that order, body before kickers.
 
 
-## One rank per card, in the order of cards.
+## Returns the rank each card stands for, in the order of `cards`.
 static func stands_for(cards: Array[CardInstance], pattern: Pattern) -> PackedByteArray:
 	var result: PackedByteArray = PackedByteArray()
 	for card: CardInstance in cards:
@@ -27,19 +25,20 @@ static func stands_for(cards: Array[CardInstance], pattern: Pattern) -> PackedBy
 		else:
 			waiting.append(index)
 	var slots: PackedByteArray = _slots(pattern, open)
-	for at: int in waiting.size():
-		result[waiting[at]] = slots[at]
+	for slot_index: int in waiting.size():
+		result[waiting[slot_index]] = slots[slot_index]
 	return result
 
 
-## True for a card the reading scores as body, not kicker. Every card of a rocket scores.
+## Returns true when a card of `rank` is scored as body, not kicker. Every card of a rocket
+## is body.
 static func is_body(rank: int, pattern: Pattern) -> bool:
 	if pattern.type == Pattern.Type.ROCKET:
 		return true
 	return rank >= pattern.main_rank and rank < pattern.main_rank + pattern.chain_length
 
 
-## The open slots, body ranks first, then kicker ranks, each low to high.
+# Returns the open slots: body ranks first, then kicker ranks, each low to high.
 static func _slots(pattern: Pattern, open: PackedByteArray) -> PackedByteArray:
 	var body: PackedByteArray = PackedByteArray()
 	var kickers: PackedByteArray = PackedByteArray()

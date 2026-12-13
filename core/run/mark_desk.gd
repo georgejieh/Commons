@@ -1,20 +1,17 @@
 class_name MarkDesk
 extends RefCounted
-## A shop's desk that marks one deck card of the player's choice for the rest of the run
-## (ADR 0041). The state store's offers one enhancement each visit, drawn from all of them
-## on a stream of its own seeded from the run and the visit, so the offer shifts no other
-## draw and a save that replays the visit draws it again. The black market's stamps the
-## card as the player's. Either is used at most once a visit, at the counter's price under
-## any raise the books made (ADR 0022), and is shut through the arrival. A use is a
-## recorded command, so nothing here is saved.
+## A shop desk that permanently marks one deck card of the player's choice. The state
+## store's desk offers one random enhancement per visit, drawn on its own seeded stream;
+## the black market's desk stamps the card as the player's. Each desk is used at most once
+## a visit and is closed during the arrival. Uses are recorded commands, so nothing is saved.
 
 ## Why the desk refuses a mark; OK means it takes it.
 enum Reason { OK, CLOSED, USED, TOO_POOR, NO_SUCH_CARD, ALREADY_MARKED }
 
 ## The enhancement on offer, or CardInstance.NO_ID at a desk that stamps.
 var offer: String = CardInstance.NO_ID
-## True while the desk takes a card this visit: a counter whose data gives it no desk,
-## and the arrival, never open one.
+## True while the desk accepts a card this visit. Counters without a desk, and the
+## arrival, never open one.
 var is_open: bool = false
 
 var _state: RunState
@@ -32,8 +29,8 @@ func stamps() -> bool:
 	return _params.desk_stamps
 
 
-## Opens the desk for a visit, drawing the state store's enhancement. shut keeps it closed,
-## as through the arrival.
+## Opens the desk for a visit, drawing the state store's enhancement. `shut` keeps it
+## closed.
 func open(shut: bool) -> void:
 	_used = false
 	offer = CardInstance.NO_ID
@@ -47,7 +44,7 @@ func open(shut: bool) -> void:
 	offer = kinds[stream.next_int(0, kinds.size() - 1)]
 
 
-## What the desk charges now: its data's price under any raise the books made.
+## The desk's price including any raise from the books.
 func price() -> int:
 	return RunBooks.priced(_state, _params.desk_price)
 
@@ -57,8 +54,8 @@ func used() -> bool:
 	return _used
 
 
-## Why the desk cannot mark the deck card for seat now, or OK. A card that already
-## carries the mark is refused, so a use is never wasted.
+## Returns why the desk cannot mark the deck card for `seat`, or OK. A card that already
+## carries the mark is refused.
 func check(card_id: int, seat: int) -> Reason:
 	if not is_open:
 		return Reason.CLOSED
@@ -71,15 +68,14 @@ func check(card_id: int, seat: int) -> Reason:
 	return Reason.TOO_POOR if _state.coupons < price() else Reason.OK
 
 
-## True when the deck card already carries the mark this desk gives.
 func _carries(card_id: int, seat: int) -> bool:
 	if stamps():
 		return _state.card_marks.stamps.get(card_id, CardInstance.NO_OWNER) == seat
 	return _state.card_marks.enhancements.get(card_id, CardInstance.NO_ID) == offer
 
 
-## Marks the deck card for the run, in place of any enhancement it had, and takes the
-## price. seat is the player's, whose stamp the black market's desk presses.
+## Marks the deck card for the run, replacing any enhancement, and takes the price.
+## `seat` is the player's seat, whose stamp the black market desk applies.
 func mark(card_id: int, seat: int) -> Reason:
 	var reason: Reason = check(card_id, seat)
 	if reason != Reason.OK:

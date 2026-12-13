@@ -1,24 +1,21 @@
 class_name RunWild
 extends RefCounted
-## Draws the round's wild ranks (ADR 0029). Mass Line draws one with every deal and Model
-## Worker one when it is used, both on the deal stream: Mass Line after the deal, so the
-## deal itself is unchanged. A drawn rank runs from 3 to 2, never one already wild and
-## never one the deck holds no card of (ADR 0042), and at most two are wild at once. The
-## ranks live in RunState.wild_ranks until the round ends. Both items are the player's,
-## so the ranks are wild for the player's seat alone; a villager's card of one is a plain
-## card (ADR 0039).
+## Draws the round's wild ranks on the deal stream (Mass Line after each deal, Model Worker
+## when used). A rank from 3 to 2 is drawn, never one already wild or absent from the deck.
+## Ranks stay in RunState.wild_ranks until the round ends and are wild for the player's seat
+## only.
 
-## The most ranks wild at once, the limit a saved list of wild ranks is checked against.
+## The most ranks wild at once; saved wild ranks are validated against it.
 const MAX_RANKS: int = ReadingCodec.MAX_WILD_RANKS
 
 
-## True while another rank may still be made wild this round.
+## True when another rank can be made wild this round.
 static func has_room(state: RunState) -> bool:
 	return state.wild_ranks.size() < MAX_RANKS
 
 
-## Makes one more rank wild, drawn on stream from the ranks not wild yet, and returns it.
-## The caller has checked there is room.
+## Makes one more rank wild, drawn on `stream` from the ranks not yet wild, and returns it.
+## The caller must check has_room() first.
 static func add(state: RunState, stream: RandomStream) -> int:
 	var open: Array[int] = []
 	var counts: PackedByteArray = state.deck.rank_counts()
@@ -30,7 +27,7 @@ static func add(state: RunState, stream: RandomStream) -> int:
 	return drawn
 
 
-## The event that tells the table a rank became wild, naming every rank wild now.
+## Returns the event announcing that `rank` became wild, listing every wild rank.
 static func event(state: RunState, rank: int) -> RunEvent:
 	var parts: PackedStringArray = []
 	for wild: int in state.wild_ranks:

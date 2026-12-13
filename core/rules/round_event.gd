@@ -1,26 +1,26 @@
 class_name RoundEvent
 extends RefCounted
-## One domain event. Presentation reads these and never reaches into a round. Bots get
-## a SeatView instead.
+## One domain event. Presentation reads these instead of reaching into a round; bots get a
+## SeatView.
 
-## What happened: the round began, the kitty was taken, a play, a pass, a trick won, a
-## seat's call of its few cards left, or the round's end.
+## What happened: round start, kitty taken, play, pass, trick won, a seat's announcement of
+## few cards left, or round end.
 enum Type { ROUND_STARTED, KITTY_TAKEN, PLAYED, PASSED, TRICK_WON, ANNOUNCED, ROUND_ENDED }
-## How a round ended: normally, as a Spring (the landlord won before a peasant played), or
-## as an Anti-Spring (the peasants won with the landlord having played once).
+## How a round ended: NORMAL, SPRING (the landlord won before a peasant played) or
+## ANTI_SPRING (the peasants won after the landlord played once).
 enum Finish { NORMAL, SPRING, ANTI_SPRING }
 
-## Which event this is.
+## Kind of event.
 var type: Type
-## The seat the event is about.
+## Seat the event is about.
 var seat: int
-## The cards played or taken. Empty for every other event.
+## IDs of the cards played or taken. Empty for every other event.
 var card_ids: Array[int]
-## Copies of the played cards, because scoring reads their enhancements and stamps.
+## Copies of the played cards, since scoring reads their enhancements and stamps.
 var cards: Array[CardInstance] = []
-## The play, for PLAYED; null for the other events.
+## The play for PLAYED; null for other events.
 var pattern: Pattern
-## Cards left for ANNOUNCED. A Finish for ROUND_ENDED.
+## Cards left for ANNOUNCED; a Finish for ROUND_ENDED.
 var value: int
 
 
@@ -38,7 +38,7 @@ func _init(
 	value = event_value
 
 
-## One stable line for golden logs.
+## Returns one stable line describing the event, for golden logs.
 func describe() -> String:
 	var line: String = "%s seat=%d" % [Type.keys()[type], seat]
 	if not card_ids.is_empty():

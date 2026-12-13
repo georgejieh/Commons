@@ -1,12 +1,11 @@
 class_name ExpertSearch
 extends RefCounted
-## Determinized sampling: deals the unseen cards consistently with what is public, rolls
-## out the top candidates on each deal with the Medium policy, and keeps the policy's play
-## unless a rival clearly beats it.
-## Only Expert searches. A pure job, so a runner may spread it over threads.
+## Expert's determinized search: deals the unseen cards consistently with public information,
+## plays out the top candidates on each deal with the Medium policy, and keeps the policy's
+## play unless another candidate clearly beats it.
 
 
-## Runs a job's samples in turn until the deadline, then decides on those it finished.
+## Runs the job's samples in turn until `budget` expires, then returns the best play found.
 static func run(job: BotSearchJob, budget: BotBudget) -> BotPlay:
 	if not job.is_ready():
 		return job.fallback
@@ -18,8 +17,8 @@ static func run(job: BotSearchJob, budget: BotBudget) -> BotPlay:
 	return job.best()
 
 
-## The policy's own play first, so ties keep it, then a pass when one is allowed, then the
-## moves the policy's gates leave open, by hand left. A search never reopens a gate.
+## Returns the candidates to search: the policy's play first (so ties keep it), a pass when
+## following, then the moves the policy's gates leave open, best scored first.
 static func top_candidates(
 	position: BotPosition, legal: Array[Pattern], policy_play: BotPlay
 ) -> Array[Pattern]:
@@ -40,8 +39,8 @@ static func top_candidates(
 	return top
 
 
-## Returns 1 if the seat's side wins this move on this deal. Once stop expires the
-## rollout ends early and the result means nothing.
+## Returns 1 if the seat's side wins after `move` on the deal `hands`, else 0. If `stop`
+## expires the rollout ends early and the result is meaningless.
 static func roll(
 	position: BotPosition, hands: Array[PackedByteArray], move: Pattern, stop: BotBudget
 ) -> int:
@@ -66,9 +65,9 @@ static func roll(
 	return 1 if winner != Seats.NONE and landlord_won == position.is_landlord() else 0
 
 
-## Deals the unseen cards to the other seats by hand size. The landlord keeps the unplayed
-## kitty, and a hand shown to the table keeps its cards. Returns nothing if the counts
-## can't fit, which plot cards can cause.
+## Deals the unseen cards to the other seats by hand size, giving the landlord the unplayed
+## kitty and keeping exposed hands as shown. Returns an empty array if the counts cannot
+## fit, which plot cards can cause.
 static func deal_unseen(position: BotPosition, sample: int) -> Array[PackedByteArray]:
 	var view: SeatView = position.view
 	var pool: PackedByteArray = PackedByteArray()
@@ -81,14 +80,14 @@ static func deal_unseen(position: BotPosition, sample: int) -> Array[PackedByteA
 		empty.resize(Ranks.COUNT)
 		hands.append(empty)
 	hands[position.seat] = view.own_counts.duplicate()
-	# A hand shown to the table (Glass Walls) is dealt as it is, never sampled.
+	# An exposed hand (Glass Walls) is used as it is, never sampled.
 	for shown_seat: int in view.exposed:
 		hands[shown_seat] = view.exposed[shown_seat].duplicate()
 		for rank: int in Ranks.COUNT:
 			for _copy: int in hands[shown_seat][rank]:
-				var at: int = pool.find(rank)
-				if at >= 0:
-					pool.remove_at(at)
+				var pool_index: int = pool.find(rank)
+				if pool_index >= 0:
+					pool.remove_at(pool_index)
 	var landlord: int = view.public.landlord
 	if not position.is_landlord() and not view.exposed.has(landlord):
 		_give_kitty(position, pool, hands[landlord])
@@ -128,9 +127,9 @@ static func _give_kitty(
 				kept[rank] -= mini(kept[rank], play.counts[rank])
 	for rank: int in Ranks.COUNT:
 		for _copy: int in kept[rank]:
-			var at: int = pool.find(rank)
-			if at >= 0:
-				pool.remove_at(at)
+			var pool_index: int = pool.find(rank)
+			if pool_index >= 0:
+				pool.remove_at(pool_index)
 				hand[rank] += 1
 
 

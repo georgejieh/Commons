@@ -1,12 +1,11 @@
 class_name UnseenCards
 extends RefCounted
-## Counts what a seat has not seen: the round's cards as the seat knows them less its own
-## hand and every card played. The kitty counts as unseen until played, because it went
-## into the landlord's hand. Another seat's plot card is a card the seat could not know
-## of, so a rank it has seen more of than it knew stays at none unseen.
+## Counts the cards a seat has not seen: the deck as the seat knows it, minus its own hand
+## and every card played. The kitty stays unseen until played. A rank seen more often than
+## the seat knew of (another seat's plot card) is clamped to zero unseen.
 
 
-## The count of each rank the seat has not seen, never below zero.
+## Returns the per-rank count of cards the seat has not seen, never below zero.
 static func from_view(view: SeatView) -> PackedByteArray:
 	var seen: PackedByteArray = view.own_counts.duplicate()
 	for play: PublicPlay in view.public.history:
@@ -20,7 +19,7 @@ static func from_view(view: SeatView) -> PackedByteArray:
 	return unseen
 
 
-## A mask with a bit set for each rank that has any count.
+## Returns a bit mask with a bit set for each rank that has a nonzero count.
 static func mask_of(counts: PackedByteArray) -> int:
 	var mask: int = 0
 	for rank: int in Ranks.COUNT:

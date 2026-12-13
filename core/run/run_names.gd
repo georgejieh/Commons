@@ -1,33 +1,28 @@
 class_name RunNames
 extends RefCounted
-## Who is who in a run (ADR 0028): a given name for the player and for every family of
-## the roster, drawn as the run starts, and one for each sent-down youth as they arrive.
-## Names come from the generation's era pool on the run's own names stream, so naming
-## moves no other draw. A run never holds a given name twice, never a blocked one, and
-## never one that with its holder's surname is a blocked pair; a pool that runs dry
-## hands on to the next. Surnames are compared as they read, so the caller passes each
-## surname key's text; the run keeps the youth surnames' for later arrivals. A run that
-## names nobody, the demo or the arrival, keeps only the player's surname.
+## Given names for the player, every roster family and each youth who arrives later.
+## Names are drawn from the generation's era pool on the naming stream, so no name repeats,
+## none is blocked, and none forms a blocked pair with its holder's surname.
 
 ## The given-name pools by era, and the blocked names and pairs.
 const BOOK: NameBook = preload("res://data/villagers/names.tres")
-## The player's entry among the given names.
+## Key of the player's entry in `given`.
 const PLAYER: String = "player"
 
-## False for a run that names nobody new.
+## False for a run that names nobody new (the demo and the tutorial).
 var active: bool = false
-## The generation whose pool names this run, from 1; 0 names it as the first.
+## Generation whose pool names this run, from 1; 0 is treated as the first.
 var generation: int = 0
-## The player's family name as it reads.
+## The player's surname text.
 var player_surname: String = ""
-## Given names by family ID, and the player's under PLAYER.
+## Given names by family ID, with the player's under PLAYER.
 var given: Dictionary[String, String] = {}
-## The text of each youth surname key, for those who arrive later.
+## Text of each youth surname key, kept for youths who arrive later.
 var youth_texts: Dictionary[String, String] = {}
 
 
-## Names a new run: the player first, then every family of the roster in order. texts
-## gives each surname key's text; a key it lacks reads as itself.
+## Names a new run: the player first, then every roster family in order. `texts` maps each
+## surname key to its text; a missing key is used as its own text.
 static func start(
 	state: RunState,
 	village: VillageBook,
@@ -50,8 +45,7 @@ static func start(
 		names.given[entry.family_id] = names._draw(stream, texts.get(key, key), book)
 
 
-## The player's given name in a run of this seed and generation, before it starts: the
-## first draw start() makes.
+## Returns the player's given name for this seed and generation, the same as start() draws.
 static func player_given(
 	run_seed: int, generation_in: int, surname: String, book: NameBook = BOOK
 ) -> String:
@@ -63,7 +57,7 @@ static func player_given(
 	return names._draw(stream, surname, book)
 
 
-## A youth has arrived: they get a given name of their own.
+## Gives a newly arrived youth a given name.
 static func name_arrival(state: RunState, entry: RosterEntry, book: NameBook = BOOK) -> void:
 	var names: RunNames = state.names
 	if not names.active:
@@ -73,10 +67,9 @@ static func name_arrival(state: RunState, entry: RosterEntry, book: NameBook = B
 	names.given[entry.family_id] = names._draw(stream, surname, book)
 
 
-## Names a full run saved before names were (schema 14) from its seed and generation, as
-## start() would have, then its youth in the order they arrived, under the fallback
-## surname, the only one a profile could hold then. Writes the names, and the names
-## stream's state, into the checkpoint; a damaged one is left unnamed for the validator.
+## Adds names to a saved checkpoint that has none, drawing as start() would from its seed
+## and generation under the fallback surname. Writes the names and the naming stream's state
+## into the checkpoint; a damaged checkpoint is left unnamed for the validator.
 static func name_saved(
 	checkpoint: Dictionary,
 	village: VillageBook,
@@ -123,8 +116,7 @@ static func name_saved(
 	checkpoint["names"] = names.to_dict()
 
 
-## True when a youth surname key reads as the player's surname, letter case aside: a
-## youth never shares the player's.
+## True when the youth surname `key` has the same text as the player's surname, ignoring case.
 func shares_player_surname(key: String) -> bool:
 	if player_surname.is_empty():
 		return false
@@ -132,18 +124,18 @@ func shares_player_surname(key: String) -> bool:
 	return text.to_lower() == player_surname.to_lower()
 
 
-## The family's given name, or "" for one the run has not named.
+## Returns the family's given name, or "" if it has none.
 func given_name(family_id: String) -> String:
 	return given.get(family_id, "")
 
 
-## The player's given name, or empty when the run has not named them.
+## Returns the player's given name, or "" if unnamed.
 func player_given_name() -> String:
 	return given_name(PLAYER)
 
 
-## A pool name nobody in the run holds and that is not blocked with surname, from the
-## generation's pool, or the next pool's when it has none left; "" if every pool is dry.
+## Draws an unused name not blocked with `surname`, from the generation's pool and then the
+## following pools; "" if every pool is exhausted.
 func _draw(stream: RandomStream, surname: String, book: NameBook) -> String:
 	var held: Array[String] = []
 	held.assign(given.values())
@@ -159,7 +151,7 @@ func _draw(stream: RandomStream, surname: String, book: NameBook) -> String:
 	return ""
 
 
-## Rebuilds the names from the run save.
+## Rebuilds the names from their save data.
 static func from_dict(data: Dictionary) -> RunNames:
 	var names: RunNames = RunNames.new()
 	names.active = bool(data["active"])
@@ -172,7 +164,7 @@ static func from_dict(data: Dictionary) -> RunNames:
 	return names
 
 
-## The names as a map for the run save.
+## Returns the names as save data.
 func to_dict() -> Dictionary:
 	return {
 		"active": active,
@@ -183,7 +175,7 @@ func to_dict() -> Dictionary:
 	}
 
 
-## True when value holds every field with the right kind of value.
+## True when `value` has every field with the right type.
 static func is_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
@@ -196,7 +188,7 @@ static func is_valid(value: Variant) -> bool:
 	return _texts_valid(data.get("given")) and _texts_valid(data.get("youth_texts"))
 
 
-## A map of strings to strings.
+## True when `value` is a map of strings to strings.
 static func _texts_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false

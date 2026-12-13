@@ -1,16 +1,13 @@
 class_name DeckOrder
 extends RefCounted
-## Unplanned Economy's deal (ADR 0021): between the rounds of a Quota the deck is gathered
-## as the last round left it and cut, not shuffled. gather() takes the cards in the order
-## they were played, then each seat's unplayed cards in seat order, then the unplayed
-## kitty, keeping deck cards only. A plot card swapped into a hand is left out, and a
-## deck card a swap took out of the round is put back at the end, in ID order (ADR 0038):
-## the order always holds every deck card exactly once. deal() cuts it once at a point
-## drawn on the deal stream and deals it in order, as Dealer deals: seat 0's hand, seat
-## 1's, seat 2's, then the kitty.
+## Unplanned Economy's deal: between rounds of a Quota the deck is gathered as the last
+## round left it and cut, not shuffled. gather() takes played cards in play order, then each
+## seat's unplayed cards, then the unplayed kitty, deck cards only; a deck card a swap took
+## out of the round is added at the end in ID order, so every deck card appears exactly
+## once. deal() cuts at a point drawn on the deal stream and deals in order.
 
 
-## The deck IDs a finished round leaves, in gathering order.
+## Returns the deck IDs a finished round leaves, in gathering order.
 static func gather(round_state: RoundState) -> Array[int]:
 	var kitty: Array[int] = []
 	var order: Array[int] = []
@@ -27,8 +24,8 @@ static func gather(round_state: RoundState) -> Array[int]:
 	return whole(order)
 
 
-## The deck cards of order, each once in its first place, then any deck card it lacks in
-## ID order.
+## Returns the deck cards of `order`, each once in its first place, then any deck card it
+## lacks in ID order.
 static func whole(order: Array[int]) -> Array[int]:
 	var seen: Dictionary[int, bool] = {}
 	var kept: Array[int] = []
@@ -42,13 +39,12 @@ static func whole(order: Array[int]) -> Array[int]:
 	return kept
 
 
-## order with its first at cards moved to the bottom, as a cut does.
+## Returns `order` with its first `at` cards moved to the end, as a cut does.
 static func cut(order: Array[int], at: int) -> Array[int]:
 	return order.slice(at) + order.slice(0, at)
 
 
-## Deals the gathered order of the deck's cards after one cut drawn on stream, with the
-## saved marks put back.
+## Deals the gathered order after one cut drawn on `stream`, with the saved marks applied.
 static func deal(
 	order: Array[int], deck: Deck, marks: CardMarks, stream: RandomStream
 ) -> DealResult:
@@ -60,7 +56,7 @@ static func deal(
 	return Dealer.deal_in_order(cards)
 
 
-## A saved order is empty, or holds every deck card exactly once.
+## Returns true when a saved order is empty or holds every deck card exactly once.
 static func is_valid(value: Variant) -> bool:
 	if not value is Array:
 		return false

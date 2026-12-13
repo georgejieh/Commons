@@ -1,21 +1,20 @@
 class_name GrainSpeculatorEffect
 extends ModifierEffect
-## Each step a met Quota beats its target by pays more coupons and adds more Resentment,
-## on top of what every step pays and adds (ADR 0032). The norm's own rise is left as it
-## is.
+## Grain Speculator: each step by which a met Quota beats its target pays extra coupons and
+## adds extra Resentment, on top of the base amounts. The norm's rise is unchanged.
 
-## Parameter key: the coupons each step beaten by pays.
+## Parameter key: extra coupons per step.
 const COUPONS: String = "coupons"
-## Parameter key: the Resentment each step beaten by adds.
+## Parameter key: extra Resentment per step.
 const RESENTMENT: String = "resentment"
 
 
-## Needs the coupons and the Resentment per step.
+## Returns the parameters the effect needs: coupons and Resentment per step.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([COUPONS, RESENTMENT])
 
 
-## Pays and adds for every step a met Quota beat its target by.
+## Pays and adds for every step by which a met Quota beat its target.
 func set_end(context: SetContext) -> void:
 	if context.over_steps <= 0:
 		return

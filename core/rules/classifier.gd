@@ -1,16 +1,16 @@
 class_name Classifier
 extends RefCounted
-## Reads one play from a count vector. Works from the masks of ranks holding 1, 2, 3
-## and 4 cards, so a call is O(15) with no subset search. See ADR 0007.
+## Reads one play from a count vector. Works from masks of the ranks holding 1, 2, 3 and 4
+## cards, so a call is O(15) with no subset search.
 
-## The rank bits of the two jokers.
+## Rank bits of the two jokers.
 const ROCKET_MASK: int = (1 << Ranks.SMALL_JOKER) | (1 << Ranks.BIG_JOKER)
-## The rank bits of the 2 and both jokers, which a wing may not be unless the rules allow.
+## Rank bits of the 2 and both jokers, which a wing may not be unless the rules allow.
 const TWO_AND_UP_MASK: int = (1 << Ranks.TWO) | ROCKET_MASK
-## The kickers of a play that carries none.
+## Kickers of a play that carries none.
 const NO_KICKERS: PackedByteArray = []
 
-## Index is a rank's card count. Counts above four land in the last slot.
+# Index is a rank's card count. Counts above four land in the last slot.
 var _masks: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0])
 var _rules: RuleSet
 var _rank_map: PackedByteArray
@@ -21,7 +21,7 @@ func _init(rules: RuleSet, rank_map: PackedByteArray) -> void:
 	_rank_map = rank_map
 
 
-## Reads the counts as one play under the rules and the order, or says why they are none.
+## Reads `counts` as one play under the rules and rank order, or returns why it is none.
 static func classify(
 	counts: PackedByteArray, rules: RuleSet, rank_map: PackedByteArray
 ) -> Classification:

@@ -2,14 +2,13 @@ class_name EffectRegistry
 extends RefCounted
 ## Maps modifier IDs to effect scripts. Definitions stay data; behavior stays here.
 
-## The meter each loss-meter debuff raises, by ID. Its effect is the one built with an
-## argument.
+## The meter each loss-meter debuff raises, by modifier ID; built with LossMeterEffect.
 const LOSS_METERS: Dictionary[String, String] = {
 	"big_character_poster": RunMeters.DEBUFF_DENUNCIATION,
 	"hungry_winter": RunMeters.DEBUFF_FAMINE,
 }
 
-## Every other effect script, by the ID of the definition it serves.
+# Every other effect script, by the ID of the definition it serves.
 static var _scripts: Dictionary[String, Script] = {
 	"cultural_revolution": CulturalRevolutionEffect,
 	"promotion_of_the_masses": PromotionEffect,
@@ -80,14 +79,14 @@ static var _scripts: Dictionary[String, Script] = {
 }
 
 
-## True when the modifier ID has an effect script or is a loss meter; a definition without one is a
-## data error.
+## Returns true when `modifier_id` has an effect script or is a loss meter; a definition
+## without one is a data error.
 static func has_effect(modifier_id: String) -> bool:
 	return _scripts.has(modifier_id) or LOSS_METERS.has(modifier_id)
 
 
-## Returns a new effect for the definition, held by the seat, with the Cadre's saved run
-## state when it has one.
+## Returns a new effect for `definition`, held by `holder_seat`, with `memo` as the Cadre's
+## saved state when given.
 static func create(
 	definition: ModifierDef, holder_seat: int, memo: CadreMemo = null
 ) -> ModifierEffect:
@@ -102,6 +101,5 @@ static func create(
 static func _build(modifier_id: String) -> ModifierEffect:
 	if LOSS_METERS.has(modifier_id):
 		return LossMeterEffect.new(LOSS_METERS[modifier_id])
-	# Only a GDScript has new(), and core names no engine script class, so the effect
-	# is made through call.
+	# Only a GDScript has new() and core names no engine script class, so build through call.
 	return _scripts[modifier_id].call("new")

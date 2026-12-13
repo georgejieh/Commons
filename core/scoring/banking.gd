@@ -3,7 +3,7 @@ extends RefCounted
 ## Splits the Commons pool by need. Shares are proportional, and the integer remainder
 ## goes one unit at a time to the neediest, with ties broken by seat order.
 
-## Keeps every product below 2^63 for three seats.
+## Largest need; keeps every product below 2^63 for three seats.
 const MAX_NEED: int = 1 << 28
 ## Pools saturate here, far above any value a player can read.
 const MAX_POOL: int = 1 << 62
@@ -19,8 +19,8 @@ static func to_pool_units(score: float) -> int:
 	return floori(clamped)
 
 
-## Pass honest needs after a caught lie, and the split recomputes. Declared needs clamp
-## to 0..MAX_NEED. If nobody has a need, the pool is shared as if all needs were equal.
+## Returns each seat's share of `pool` by `needs`, clamped to 0..MAX_NEED. If nobody has a
+## need, the pool is shared equally. After a caught lie, call again with honest needs.
 static func split(pool: int, needs: PackedInt64Array) -> PackedInt64Array:
 	var weights: PackedInt64Array = PackedInt64Array()
 	var total: int = 0

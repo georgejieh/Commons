@@ -1,12 +1,8 @@
 class_name RunPools
 extends RefCounted
-## The one home of every pool a run draws from, as constants, and what one run may be
-## offered of them, with the numbers its stake changes (ADR 0025), made once
-## when the loop is built, from the run's identity alone, so a loaded save rebuilds the
-## same pools and numbers. Every way an item is offered or handed over draws from here:
-## both counters' Cadres, Directives, Campaigns, Reforms and envelope kinds, what the
-## envelopes hold, and the Cadre reeducation gives in exchange. Lookups by ID stay on the
-## whole pools. The arrival's counters hold only what its script puts on them (ADR 0026).
+## Content pools and shop numbers, plus what one run may be offered from them. Built from the
+## run's identity alone, so a loaded save rebuilds the same pools. The tutorial's counters hold
+## only what its script gives them.
 
 ## Every debuff the round ladders draw from.
 const DEBUFFS: DebuffPool = preload("res://data/run/debuff_pool.tres")
@@ -24,68 +20,68 @@ const STORE_CAMPAIGNS: CampaignPool = preload("res://data/run/campaign_pool.tres
 const MARKET_CAMPAIGNS: CampaignPool = preload("res://data/run/market_campaign_pool.tres")
 ## Every Reform the state store may offer.
 const REFORMS: ReformPool = preload("res://data/run/reform_pool.tres")
-## The state store's counter numbers, before the stake and the unlocks change them.
+## The state store's default counter numbers, before the stake and unlocks apply.
 const STORE: ShopParams = preload("res://data/run/default_shop.tres")
-## The black market's counter numbers, before the unlocks change them.
+## The black market's default counter numbers, before unlocks apply.
 const MARKET: ShopParams = preload("res://data/run/black_market.tres")
-## The audit's numbers, before the stake changes them.
+## The audit's default numbers, before the stake applies.
 const AUDIT: AuditParams = preload("res://data/run/audit.tres")
-## The debuff ladder's numbers, before the stake changes them.
+## The debuff ladder's default numbers, before the stake applies.
 const LADDER: LadderParams = preload("res://data/run/default_ladder.tres")
-## What the black market's plot stall offers, before any change.
+## The black market's default plot stall.
 const PLOT_CARDS: CardStallParams = preload("res://data/run/plot_stall.tres")
-## What the state store's deck stall offers, before any change.
+## The state store's default deck stall.
 const DECK_CARDS: CardStallParams = preload("res://data/run/deck_stall.tres")
 
-## The state store's Cadres this run may be offered, by what is unlocked.
+## Unlocked Cadres the state store may offer this run.
 var store_cadres: Array[ModifierDef]
-## The black market's Cadres this run may be offered, by what is unlocked.
+## Unlocked Cadres the black market may offer this run.
 var market_cadres: Array[ModifierDef]
-## The Directives this run may be offered, by what is unlocked.
+## Unlocked Directives this run may be offered.
 var directives: Array[DirectiveDef]
-## The state store's Campaigns this run may be offered, by what is unlocked.
+## Unlocked Campaigns the state store may offer this run.
 var store_campaigns: Array[CampaignDef]
-## The black market's Campaigns this run may be offered, by what is unlocked.
+## Unlocked Campaigns the black market may offer this run.
 var market_campaigns: Array[CampaignDef]
-## The Reforms this run may be offered, by what is unlocked.
+## Unlocked Reforms this run may be offered.
 var reforms: Array[ReformDef]
-## The state store's numbers: its slots under the stake, and only the open envelope kinds.
+## The state store's numbers with the stake's slot cut and only the unlocked envelope kinds.
 var store: ShopParams
-## The black market's numbers, with only the envelope kinds open to the run.
+## The black market's numbers with only the unlocked envelope kinds.
 var market: ShopParams
-## The audit's numbers under the stake.
+## The audit's numbers with the stake applied.
 var audit: AuditParams
-## The debuff ladder's numbers under the stake.
+## The debuff ladder's numbers with the stake applied.
 var ladder: LadderParams
-## What the black market's plot stall offers.
+## The black market's plot stall.
 var plot_cards: CardStallParams = PLOT_CARDS
-## What the state store's deck stall offers.
+## The state store's deck stall.
 var deck_cards: CardStallParams = DECK_CARDS
-## The stake's numbers, its own and every lower stake's.
+## The stake's numbers, summed with those of every lower stake.
 var stake: StakeDef
 
 
 func _init(identity: RunIdentity) -> void:
-	var open: int = RunUnlocks.open_tier(identity)
+	var tier: int = RunUnlocks.open_tier(identity)
 	stake = RunStakes.total(identity.stake)
-	store_cadres = RunUnlocks.cadres(STORE_CADRES.cadres, open)
-	market_cadres = RunUnlocks.cadres(MARKET_CADRES.cadres, open)
-	directives = RunUnlocks.directives(DIRECTIVES.directives, open)
-	store_campaigns = RunUnlocks.campaigns(STORE_CAMPAIGNS.campaigns, open)
-	market_campaigns = RunUnlocks.campaigns(MARKET_CAMPAIGNS.campaigns, open)
-	reforms = RunUnlocks.reforms(REFORMS.reforms, open)
-	store = RunStakes.shop(STORE, stake.store_slot_cut, RunUnlocks.envelopes(STORE.envelopes, open))
-	market = RunStakes.shop(MARKET, 0, RunUnlocks.envelopes(MARKET.envelopes, open))
+	store_cadres = RunUnlocks.cadres(STORE_CADRES.cadres, tier)
+	market_cadres = RunUnlocks.cadres(MARKET_CADRES.cadres, tier)
+	directives = RunUnlocks.directives(DIRECTIVES.directives, tier)
+	store_campaigns = RunUnlocks.campaigns(STORE_CAMPAIGNS.campaigns, tier)
+	market_campaigns = RunUnlocks.campaigns(MARKET_CAMPAIGNS.campaigns, tier)
+	reforms = RunUnlocks.reforms(REFORMS.reforms, tier)
+	store = RunStakes.shop(STORE, stake.store_slot_cut, RunUnlocks.envelopes(STORE.envelopes, tier))
+	market = RunStakes.shop(MARKET, 0, RunUnlocks.envelopes(MARKET.envelopes, tier))
 	audit = RunStakes.audit(AUDIT, stake)
 	ladder = RunStakes.ladder(LADDER, stake)
 	if identity.is_tutorial():
 		_arrival(RunTutorial.SCRIPT)
 
 
-## The arrival's counters: one Cadre in the state store, nothing drawn at the black
-## market but its one plot card, and a ladder with no budget.
+## Sets up the tutorial's counters: one Cadre in the state store, only a plot card at the
+## black market, and a ladder with no budget.
 func _arrival(script: TutorialScript) -> void:
-	# New arrays, never cleared: an open pool may be the shared one itself.
+	# New arrays rather than clearing: an unlocked pool may be the shared constant array.
 	var kept: Array[ModifierDef] = []
 	for definition: ModifierDef in STORE_CADRES.cadres:
 		if definition.id == script.store_cadre:
@@ -102,6 +98,6 @@ func _arrival(script: TutorialScript) -> void:
 	plot_cards = script.plot_cards
 
 
-## The Cadres reeducation may give in exchange: every open one of either counter.
+## Returns every unlocked Cadre of either counter, which reeducation may give in exchange.
 func exchange() -> Array[ModifierDef]:
 	return store_cadres + market_cadres

@@ -1,19 +1,18 @@
 class_name SlackPolicy
 extends RefCounted
-## A bot that isn't trying: it passes when following, and leads its weakest move.
+## Play of a bot that is not trying: it passes when following and leads its weakest move.
 ## It still plays only legal moves.
 
-## Keeps the effort roll apart from the cooperation roll.
+## Salt that keeps the effort roll independent of the cooperation roll.
 const SALT: int = 0x5A1AC
 
 
-## True when this decision is one the bot doesn't try on, from its own salted roll so it
-## never moves with the cooperation roll.
+## Returns true when the bot does not try on this decision, from its own salted roll.
 static func slacks(view: SeatView, config: BotConfig) -> bool:
 	return config.effort < 1.0 and BotPosition.roll_for(view, config, SALT) >= config.effort
 
 
-## The play of a bot that isn't trying. legal must not be empty when it leads.
+## Returns the play of a bot that is not trying. `legal` must not be empty when leading.
 static func choose(view: SeatView, legal: Array[Pattern]) -> BotPlay:
 	if view.public.current_play != null:
 		return BotPlay.new(Pattern.pass_play(), BotRationale.Code.SLACKED)

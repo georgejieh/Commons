@@ -2,15 +2,15 @@ class_name WorkPointReformEffect
 extends ReformEffect
 ## Work-Point Reform: every Quota met pays more coupons.
 
-## Parameter key: how many more coupons a Quota met pays.
+## Parameter key: extra coupons paid per Quota met.
 const COUPONS: String = "coupons"
 
 
-## Needs the extra coupons.
+## Requires the extra coupons.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([COUPONS])
 
 
-## The extra coupons for every Quota met, from the parameter.
+## Returns the extra coupons per Quota met.
 func quota_coupons() -> int:
 	return parameters[COUPONS]

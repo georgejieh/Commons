@@ -1,7 +1,7 @@
 class_name StruggleSessionEffect
 extends ModifierEffect
-## Boss: at each deal the holder's highest card is confiscated into the kitty, in
-## exchange for the kitty's lowest card, so every card stays in play.
+## Boss: at each deal the holder's highest card moves to the kitty in exchange for the
+## kitty's lowest card, so every card stays in play.
 
 
 ## Swaps the holder's highest card for the kitty's lowest.
@@ -13,17 +13,17 @@ func on_deal(context: DealContext) -> void:
 	for card: CardInstance in hand.cards():
 		if _above(card, highest):
 			highest = card
-	var lowest: int = 0
+	var lowest_index: int = 0
 	for index: int in context.deal.kitty.size():
-		if _above(context.deal.kitty[lowest], context.deal.kitty[index]):
-			lowest = index
-	var given: CardInstance = context.deal.kitty[lowest]
+		if _above(context.deal.kitty[lowest_index], context.deal.kitty[index]):
+			lowest_index = index
+	var kitty_card: CardInstance = context.deal.kitty[lowest_index]
 	hand.remove(highest.id())
-	hand.add(given)
-	context.deal.kitty[lowest] = highest
+	hand.add(kitty_card)
+	context.deal.kitty[lowest_index] = highest
 
 
-## Rank first, then ID, so the choice never depends on hand order.
+# Compares by rank, then ID, so the choice never depends on hand order.
 static func _above(card: CardInstance, other: CardInstance) -> bool:
 	if card.base_rank() != other.base_rank():
 		return card.base_rank() > other.base_rank()

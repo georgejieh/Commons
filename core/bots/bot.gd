@@ -1,12 +1,12 @@
 class_name Bot
 extends RefCounted
-## The only way the game asks a bot for anything. Three pure functions, each with a
-## time budget. A bot sees its SeatView and the legal moves, never another hand. A config
-## that carries a scripted villager is answered from its script (ADR 0026).
+## Entry point for every bot decision: bid, play and declared need, each under a time
+## budget. A bot sees its SeatView and the legal moves, never another hand. A config with a
+## scripted villager is answered from its script.
 
 
-## True claims the landlord seat. counts is the bot's own dealt hand. A bid is decided
-## at once, so its budget goes unread; ADR 0009 gives every decision one all the same.
+## Returns true to claim the landlord seat. `counts` is the bot's dealt hand. The budget is
+## unused because a bid is decided at once.
 static func decide_bid(
 	counts: PackedByteArray,
 	is_grab: bool,
@@ -21,10 +21,8 @@ static func decide_bid(
 	return points >= BidPolicy.threshold(is_grab, is_last, config.weights) - config.ambition
 
 
-## legal is what MoveGenerator lists. Returns a pass only when following. A caller that
-## decides many times under one table may pass a decomposer built for it, whose memo then
-## serves every decision (Rollout); a decomposition reads nothing but the table's rules and
-## order and the hand, so it reads the same from a shared memo.
+## Returns the play for `legal` (from MoveGenerator); a pass only when following. A caller
+## deciding many times under one table may pass a `decomposer` to share its memo.
 static func decide_play(
 	view: SeatView,
 	legal: Array[Pattern],
@@ -48,7 +46,7 @@ static func decide_play(
 	return ExpertSearch.run(job, budget)
 
 
-## What a runner needs to spread one decision over threads.
+## Returns the search job for one decision, so a runner can spread it over threads.
 static func search_job(
 	view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig
 ) -> BotSearchJob:
@@ -59,8 +57,8 @@ static func search_job(
 	return _job(view, legal, table, config)
 
 
-## The legal moves a bot weighs: every one, less the wild plays it never needs
-## (WildSupply.is_lean, ADR 0029). With no wild card in hand that is all of them.
+## Returns the legal moves a bot weighs: all of them minus wild plays that are not lean
+## (WildSupply.is_lean).
 static func considered(legal: Array[Pattern]) -> Array[Pattern]:
 	var kept: Array[Pattern] = []
 	for move: Pattern in legal:
@@ -69,8 +67,7 @@ static func considered(legal: Array[Pattern]) -> Array[Pattern]:
 	return legal if kept.size() == legal.size() or kept.is_empty() else kept
 
 
-## The policy's play and the search's candidates, over moves already considered, for a
-## bot that is trying.
+## Builds the job holding the policy's play and, for a searching bot, the candidates.
 static func _job(
 	view: SeatView,
 	legal: Array[Pattern],
@@ -95,8 +92,8 @@ static func _by_policy(position: BotPosition, legal: Array[Pattern]) -> BotPlay:
 	return FollowPolicy.choose(position, legal)
 
 
-## Returns the need the bot declares before a Commons split. A dishonest bot inflates it.
-## Decided at once, so its budget goes unread, as a bid's does (ADR 0009).
+## Returns the need the bot declares before a Commons split; a dishonest bot inflates it.
+## The budget is unused because the decision is immediate.
 static func declare_need(
 	true_need: int, config: BotConfig, stream: RandomStream, _budget: BotBudget
 ) -> int:
@@ -108,12 +105,12 @@ static func declare_need(
 	return true_need + maxi(extra, BotConfig.TABLE.lie_floor)
 
 
-## The card IDs the bot hands its teammate when the player calls Mutual Aid on it.
+## Returns the card IDs the bot gives its teammate when the player calls Mutual Aid.
 static func choose_gift(view: SeatView, table: BotTable, count: int) -> Array[int]:
 	return AidChoice.choose(view, table.rank_map, count)
 
 
-## A hand split into its fewest plays, for a view that sorts cards by group.
+## Splits a hand into its fewest plays, for a view that groups cards.
 static func suggest_groups(
 	counts: PackedByteArray, table: BotTable, config: BotConfig
 ) -> Array[Pattern]:

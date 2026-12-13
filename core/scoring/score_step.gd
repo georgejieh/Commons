@@ -1,18 +1,17 @@
 class_name ScoreStep
 extends RefCounted
-## One change to a play's score, as plain data: a card counted for Grain, the hand
-## type's Rate, Zeal's start, a Directive's level, a card's mark, or a modifier's hook. A
-## play's steps, taken in order and applied to each figure, give its Grain, Rate and Zeal,
-## and the product of those three, with the Total steps applied, gives its total. The table
+## One change to a play's score: a card's Grain, the hand type's Rate, Zeal's start, a
+## Directive's level, a card's mark or a modifier's hook. Applying a play's steps in order gives
+## its Grain, Rate and Zeal; their product with the Total steps applied is its total. The table
 ## acts them out one at a time.
 
-## COUPONS is what a Surplus card paid the player (ADR 0041): never part of the score, so
-## it changes no other figure.
+## The figure a step changes. COUPONS is what a Surplus card paid the player; it is not part
+## of the score and changes no other figure.
 enum Figure { GRAIN, RATE, ZEAL, TOTAL, COUPONS }
-## CARD is a scored card's printed Grain; HAND the hand type's Rate at its first level;
-## START Zeal before any hook; LEVEL what the hand type's level adds to its Rate; MARK a
-## card's own enhancement, for its Grain, its play's Zeal or the coupons it paid;
-## MODIFIER a held Cadre, a debuff, a Reform or a boss twist.
+## What made a change. CARD is a scored card's printed Grain; HAND the hand type's Rate at its
+## first level; START Zeal before any hook; LEVEL what the hand type's level adds to its Rate;
+## MARK a card's own enhancement (its Grain, its play's Zeal or the coupons it paid); MODIFIER a
+## held Cadre, debuff, Reform or boss twist.
 enum Source { CARD, HAND, START, LEVEL, MARK, MODIFIER }
 ## ADD adds value to the figure, MUL multiplies it by value, SET makes it value.
 enum Op { ADD, MUL, SET }
@@ -35,8 +34,8 @@ var source_id: String = ""
 var modifier_kind: int = -1
 ## The card the step scored on, or -1 when it was the play's.
 var card_id: int = -1
-## The string key that names the step, with {tag} for what it added, from its modifier's
-## step_key; empty when the figure alone names it.
+## String key that names the step, from its modifier's step_key, with {tag} for what it
+## added; empty when the figure alone names it.
 var label_key: String = ""
 
 
@@ -56,14 +55,14 @@ func _init(
 	after = after_value
 
 
-## The figure a step leaves when applied to before.
-static func applied(step_op: Op, from: float, by: float) -> float:
+## Returns the figure after applying `step_op` with `amount` to `start`.
+static func applied(step_op: Op, start: float, amount: float) -> float:
 	match step_op:
 		Op.ADD:
-			return from + by
+			return start + amount
 		Op.MUL:
-			return from * by
-	return by
+			return start * amount
+	return amount
 
 
 ## True when the step lowered its figure, as a debuff that cuts the score does.

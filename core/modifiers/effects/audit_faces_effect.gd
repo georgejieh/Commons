@@ -1,13 +1,13 @@
 class_name AuditFacesEffect
 extends ModifierEffect
-## More faces of the audit die mean an audit, for every claim, the holder's too. The
-## audit's own cap still holds, so a check is never certain (ADR 0023).
+## Audit Faces: more faces of the audit die trigger an audit, for every claim including the
+## holder's. The audit's own cap still applies, so a check is never certain.
 
-## Parameter key: the faces added to the audit die's check.
+## Parameter key: faces added to the audit die's check.
 const FACES: String = "faces"
 
 
-## Needs the faces it adds.
+## Returns the parameters the effect needs: the faces added.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([FACES])
 

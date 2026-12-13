@@ -1,7 +1,7 @@
 class_name LossMeterEffect
 extends ModifierEffect
-## Each round the holder's side loses, a meter rises by its row in the meter table, a
-## full band (ADR 0023): Big-Character Poster raises Denunciation, Hungry Winter Famine.
+## Loss meter debuffs: each round the holder's side loses, a meter rises by a full band.
+## Big-Character Poster raises Denunciation; Hungry Winter raises Famine.
 
 var _source: String
 
@@ -10,7 +10,7 @@ func _init(meter_source: String) -> void:
 	_source = meter_source
 
 
-## The meter table row a lost round raises.
+## Returns the meter table row a lost round raises.
 func source() -> String:
 	return _source
 

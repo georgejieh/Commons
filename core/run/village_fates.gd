@@ -1,22 +1,20 @@
 class_name VillageFates
 extends RefCounted
-## The two roster rules that end a family's part in a run (ADR 0025). At a Quota's end in
-## high Famine one seated family starves: it is dead for the rest of the run. A risen
-## villager whose boss Quota the player meets is deposed: out of the village until the
-## next Year starts. A boss never starves, and a run with no roster has no families to
-## lose. Nothing here draws a random number.
+## The roster rules that remove a family from the village. A family that starves is dead for
+## the rest of the run; a risen villager whose boss Quota the player meets is deposed until
+## the next Year. A boss never starves. Nothing here draws random numbers.
 
 
-## At a Quota's end with Famine in its high band, while fewer than per_year families have
-## starved this Year, the hungriest seated family dies (ADR 0048); on a tie the one fed
-## least at the Commons split this Quota, then the later seat. Returns its family ID, or "".
+## At a Quota's end with Famine in its high band, starves the hungriest seated family if fewer
+## than `per_year` have starved this Year. Ties go to the one fed least in this Quota's Commons
+## split, then the later seat. Returns its family ID, or "".
 static func starve(state: RunState, famine: MeterBands, per_year: int, set_log: SetLog) -> String:
 	if state.roster.is_empty() or state.summaries.is_empty():
 		return ""
 	if famine.band(state.famine) != MeterBands.Band.HIGH or state.year_starved >= per_year:
 		return ""
 	var summary: SetSummary = state.summaries[-1]
-	var chosen: int = Seats.NONE
+	var chosen_seat: int = Seats.NONE
 	var fewest: int = 0
 	var hungriest: int = 0
 	for seat: int in range(1, mini(state.table.size(), Seats.COUNT)):
@@ -28,23 +26,23 @@ static func starve(state: RunState, famine: MeterBands, per_year: int, set_log: 
 			continue
 		var fed: int = summary.count(family_id, SetSummary.Kind.FED)
 		var hunger: int = state.villager_hunger.get(family_id, 0)
-		var hungrier: bool = hunger > hungriest or (hunger == hungriest and fed <= fewest)
-		if chosen == Seats.NONE or hungrier:
-			chosen = seat
+		var is_hungrier: bool = hunger > hungriest or (hunger == hungriest and fed <= fewest)
+		if chosen_seat == Seats.NONE or is_hungrier:
+			chosen_seat = seat
 			fewest = fed
 			hungriest = hunger
-	if chosen == Seats.NONE:
+	if chosen_seat == Seats.NONE:
 		return ""
-	var dead: RosterEntry = Roster.entry(state, state.table[chosen])
-	dead.status = RosterEntry.Status.DEAD
-	dead.return_timer = 0
+	var starved: RosterEntry = Roster.entry(state, state.table[chosen_seat])
+	starved.status = RosterEntry.Status.DEAD
+	starved.return_timer = 0
 	state.year_starved += 1
-	set_log.add(RunEvent.new(RunEvent.Type.STARVED, chosen, fewest, 0.0, dead.family_id))
-	return dead.family_id
+	set_log.add(RunEvent.new(RunEvent.Type.STARVED, chosen_seat, fewest, 0.0, starved.family_id))
+	return starved.family_id
 
 
-## A met Quota against a risen villager deposes it. It already ran its boss Set, so the
-## boss pool never offers it again this run. Returns its family ID, or "".
+## Deposes the risen villager when a Quota against it is met. The boss pool never offers it
+## again this run. Returns its family ID, or "".
 static func depose(state: RunState, risen_boss_id: String, set_log: SetLog) -> String:
 	if state.boss_id != risen_boss_id or state.boss_family.is_empty():
 		return ""
@@ -57,7 +55,7 @@ static func depose(state: RunState, risen_boss_id: String, set_log: SetLog) -> S
 	return entry.family_id
 
 
-## A new Year brings every deposed family back into the village, and may starve again.
+## Returns every deposed family to the village and resets the Year's starved count.
 static func new_year(state: RunState, set_log: SetLog) -> void:
 	state.year_starved = 0
 	for entry: RosterEntry in state.roster:
@@ -71,7 +69,7 @@ static func new_year(state: RunState, set_log: SetLog) -> void:
 		)
 
 
-## True when the family is gone from the village: dead, or deposed until the next Year.
+## True when the family is dead or deposed.
 static func is_gone(state: RunState, family_id: String) -> bool:
 	var entry: RosterEntry = Roster.entry(state, family_id)
 	if entry == null:

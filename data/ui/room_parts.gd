@@ -1,11 +1,11 @@
 class_name RoomParts
 extends Resource
-## The painted parts a page built as a room is made of (ADR 0044), by name. A sprite is
-## loaded only when a page draws it.
+## The painted parts that a page built as a room is made of, by name. A sprite is loaded only
+## when a page draws it.
 
-## A gilt frame round paper, for a Cadre on the shelf.
+## A gilt frame around paper, for a Cadre on the shelf.
 const FRAME: String = "frame"
-## A clipboard's board and paper; its clip is drawn apart.
+## A clipboard's board and paper; its clip is drawn separately.
 const CLIPBOARD: String = "clipboard"
 ## A wooden sign on two chains.
 const SIGN: String = "sign"
@@ -17,7 +17,7 @@ const RAIL: String = "rail"
 const CUBBY: String = "cubby"
 ## A green price tag on a string.
 const TAG: String = "tag"
-## A price tag nothing can be bought with.
+## A price tag for an item that cannot be bought.
 const TAG_SPENT: String = "tag_spent"
 ## A riveted paper label, for the words of a control in a cubbyhole.
 const LABEL: String = "label"
@@ -57,71 +57,69 @@ const DOOR_HALF: String = "door_half"
 const DOOR_WIDE: String = "door_wide"
 ## The door, closed.
 const DOOR_CLOSED: String = "door_closed"
-## The arrow boards of the title's signpost, five planks sawn by hand.
+## The arrow boards of the title's signpost: five planks.
 const PLANKS: PackedStringArray = ["plank_1", "plank_2", "plank_3", "plank_4", "plank_5"]
 
-## The title's cream cloth with the sun's light through it: its lit state, cut to lie
-## over the cloth in the painting.
+## The title's cream cloth lit by the sun, cut to lie over the cloth in the painting.
 const CLOTH_GLOW: String = "cloth_glow"
-## "New Run" lettered on the title's cloth by brush: ink alone, laid over the cloth in
-## any of its states.
+## "New Run" brushed on the title's cloth: ink only, laid over the cloth in any of its states.
 const CLOTH_WORDS: String = "cloth_words"
-## The same lettering with the lit cloth's weave drawn through its ink.
+## The same lettering with the lit cloth's weave showing through the ink.
 const CLOTH_WORDS_LIT: String = "cloth_words_lit"
-## The game's name brushed on the title's banner in gold: paint alone, laid over the
-## banner in the painting.
+## The game's name brushed in gold on the title's banner: paint only, laid over the banner in
+## the painting.
 const NAME: String = "name"
-## The street sticker stuck over the title's sun in the demo: a blank teal field in a
-## die-cut border, scuffed, then stained, then torn, for the demo's words to be set on.
+## The demo's street sticker over the title's sun: a blank teal field in a die-cut border,
+## scuffed, stained and torn, for the demo's words to be set on.
 const STICKER: String = "sticker"
-## The household's file card, chopped in red, for the title's signpost.
+## The household's file card, stamped in red, for the title's signpost.
 const FILE_CARD: String = "file_card"
 
-## The desk's things (ADR 0046). The rubber stamp on its ink pad, Play; lifted off it.
+## The rubber stamp on its ink pad (Play), resting on the pad.
 const STAMP: String = "stamp"
-## The same thing in its other state.
+## The stamp lifted off the pad.
 const STAMP_LIFTED: String = "stamp_lifted"
-## The enamel mug, Pass; tipped as the hand comes to it.
+## The enamel mug (Pass), upright.
 const MUG: String = "mug"
-## The same thing in its other state.
+## The mug tipped as the hand comes to it.
 const MUG_TIPPED: String = "mug_tipped"
-## The reading spectacles, Hint, folded and open.
+## The reading spectacles (Hint), folded.
 const SPECTACLES: String = "spectacles"
-## The same thing in its other state.
+## The spectacles open.
 const SPECTACLES_OPEN: String = "spectacles_open"
-## The rules booklet, Rules, shut and with its cover lifted.
+## The rules booklet (Rules), shut.
 const RULE_BOOK: String = "rule_book"
-## The same thing in its other state.
+## The rules booklet with its cover lifted.
 const RULE_BOOK_OPEN: String = "rule_book_open"
-## The sorting tile, Sort, its plain face and its red-banded face.
+## The sorting tile (Sort), plain face up.
 const TILE: String = "tile"
-## The same thing in its other state.
+## The sorting tile turned to its red-banded face.
 const TILE_TURNED: String = "tile_turned"
-## The seed dish, Sit out, full and down to husks.
+## The seed dish (Sit out), full.
 const DISH: String = "dish"
-## The same thing in its other state.
+## The seed dish down to husks.
 const DISH_HUSKS: String = "dish_husks"
 ## The stone paperweight on the Campaigns.
 const PAPERWEIGHT: String = "paperweight"
 ## The pencil in the ledger's gutter.
 const PENCIL: String = "pencil"
-## The office keys on their hook, Menu; swung as the hand comes to them.
+## The office keys on their hook (Menu), hanging still.
 const KEYS: String = "keys"
-## The same thing in its other state.
+## The keys swung as the hand comes to them.
 const KEYS_SWUNG: String = "keys_swung"
 ## The grain sack by the Famine gauge.
 const SACK: String = "sack"
 ## The suggestion box by the Denunciation gauge.
 const SUGGESTION_BOX: String = "suggestion_box"
-## The ledger's open page, ruled.
+## The ledger's open, ruled page.
 const LEDGER_PAGE: String = "ledger_page"
-## A villager's registration card, red-ruled.
+## A villager's red-ruled registration card.
 const CARD: String = "card"
 ## The landlord's wooden placard, hung from the card's clip.
 const PLACARD: String = "placard"
-## The desk calendar on the rack, its leaf for the run's place.
+## The desk calendar on the rack, its leaf showing the run's place.
 const CALENDAR: String = "calendar"
-## A strip of paper under the glass, as the line that says what you are.
+## A strip of paper under the glass, carrying the line that says what the player is.
 const STRIP: String = "strip"
 ## A torn scrap of paper, for what a villager says.
 const SCRAP: String = "scrap"

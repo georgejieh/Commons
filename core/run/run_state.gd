@@ -1,24 +1,24 @@
 class_name RunState
 extends RefCounted
-## Everything a run needs to resume, as one serializable object. Numbers that can pass
-## 2^53 are saved as text, because JSON numbers are doubles, and floats as their exact
-## bits, because the JSON writer does not round-trip every double.
+## Everything a run needs to resume, as one serializable object. Numbers that can pass 2^53
+## are saved as text and floats as their exact bits, because JSON numbers are doubles and the
+## JSON writer does not round-trip every double.
 
-## The kinds of Set: a Small one, a Large one, or the Boss Set a boss runs.
+## The kinds of Set: Small, Large, or the Boss Set a boss runs.
 enum SetType { SMALL, LARGE, BOSS }
 
-## The debuff ID of a round with no debuff, as round 0 of a ladder has.
+## Debuff ID of a round with no debuff, such as round 0 of a ladder.
 const NO_DEBUFF: String = ""
-## The boss ID while the Set has no boss, as in a Small or Large Set.
+## Boss ID while the Set has no boss, as in a Small or Large Set.
 const NO_BOSS: String = ""
-## The slogan_type while the debuff ladder names no hand type.
+## Value of slogan_type while the debuff ladder names no hand type.
 const NO_SLOGAN: int = -1
-## Family IDs by seat for a run with no roster, and seat 0's name in every run.
+## Family IDs by seat for a run with no roster; seat 0 is always "player".
 const DEFAULT_TABLE: Array[String] = ["player", "seat_1", "seat_2"]
 
-## The seed every stream of the run is derived from; saved, so a resumed run draws the same.
+## Seed every stream of the run is derived from; saved so a resumed run draws the same.
 var run_seed: int
-## Where the run stands in its state machine, saved so a resume starts there.
+## Where the run stands in its state machine; saved so a resume starts there.
 var phase: RunFlow.State = RunFlow.State.RUN_START
 ## The run's random streams, saved at their state so a resume draws the same.
 var streams: RandomStreams
@@ -34,14 +34,13 @@ var round_index: int = 0
 var set_progress: float = 0.0
 ## One debuff ID per round of the current Set; round 0 is always NO_DEBUFF.
 var debuff_ladder: Array[String] = []
-## The hand type Slogan of the Week names, drawn and saved with the ladder, or
-## NO_SLOGAN while the ladder has none (ADR 0023).
+## The hand type Slogan of the Week names, drawn and saved with the ladder, or NO_SLOGAN.
 var slogan_type: int = NO_SLOGAN
 ## The Famine meter, from 0 to the run's meter_max.
 var famine: int = 0
 ## The Denunciation meter, from 0 to the run's meter_max.
 var denunciation: int = 0
-## Whether Famine's setback is armed: it fires on a rise to mid, then re-arms once the meter
+## Whether Famine's setback is armed: it fires on a rise to mid, then re-arms when the meter
 ## falls back below its margin.
 var famine_armed: bool = true
 ## Whether Denunciation's setback is armed, as famine_armed is for Famine.
@@ -52,16 +51,14 @@ var rationed: bool = false
 var reeducation_due: bool = false
 ## The village's Resentment of the player.
 var resentment: int = 0
-## Sets in a row the player has ended without holding the landlord's seat (ADR 0031).
+## Sets in a row the player has ended without holding the landlord's seat.
 var seatless_sets: int = 0
-## The ranks wild in the round in play (ADR 0029), at most two, drawn by the items that
-## make them, for the player's seat alone (ADR 0039). Empty between rounds and while no
-## rank is wild.
+## The ranks wild in the round in play, at most two, for the player's seat alone. Empty
+## between rounds and while no rank is wild.
 var wild_ranks: Array[int] = []
 ## Each villager family's own Denunciation, from lies caught at audit.
 var villager_denunciation: Dictionary[String, int] = {}
-## Each villager family's hunger, 0 to the meter's most, moved at the Commons split (ADR
-## 0048); a family not listed has none.
+## Each villager family's hunger, from 0 to the meter maximum; a family not listed has none.
 var villager_hunger: Dictionary[String, int] = {}
 ## Commons shares paid to the player this run.
 var commons_received: int = 0
@@ -94,17 +91,16 @@ var store_sold: Dictionary[String, int] = {}
 var norm_steps: int = 0
 ## The steps the Set just finished earned, 0 again once the next Set starts.
 var over_steps: int = 0
-## The steps False Report raised the norm by in the Set in play (ADR 0032), held like
-## over_steps, so the target in force for that Set leaves them out too; 0 again once the
-## next Set starts.
+## The steps False Report raised the norm by in the Set in play. Like over_steps, they are
+## left out of the target in force for that Set; 0 again once the next Set starts.
 var reported_steps: int = 0
 ## Each hand type's level, which Directives raise.
 var hand_levels: HandLevels = HandLevels.new(Scorer.DEFAULT_PARAMS.max_level)
 ## The marks saved on deck cards, which every deal puts back on them.
 var card_marks: CardMarks = CardMarks.new()
-## The communal deck, slot by slot, as the state store's exchanges left it (ADR 0042).
+## The communal deck, slot by slot, as the state store's exchanges left it.
 var deck: Deck = Deck.new()
-## Each held Cadre's own run state, such as a picked rank or a count it keeps (ADR 0021).
+## Each held Cadre's own run state, such as a picked rank or a count.
 var cadre_memos: CadreMemos = CadreMemos.new()
 ## The Reforms enacted this run, in the order they were bought.
 var reforms: Array[String] = []
@@ -131,21 +127,20 @@ var year_rounds: int = 0
 ## The rounds of the Year the player held the landlord seat in, which give the run's final
 ## class; starts again with each Year.
 var year_landlord_rounds: int = 0
-## Families that have starved this Year, against the village's limit (ADR 0025). It
-## starts again with each Year.
+## Families that have starved this Year, counted against the village's limit; reset each Year.
 var year_starved: int = 0
-## Which run this is, of which kind, and what it began with (ADR 0025).
+## Which run this is, of which kind, and what it began with.
 var identity: RunIdentity = RunIdentity.new()
 ## The last Quota's corruption events, in order (CorruptionEvents), kept until the next
 ## Quota starts so the profile can take them from a save at the Quota's end.
 var quota_corruption: Array[String] = []
 ## The black-market purchases made in high Famine since the last Quota ended.
 var famine_market_buys: int = 0
-## Who is who: the player's and every family's given name (ADR 0028).
+## The player's and every family's given names.
 var names: RunNames = RunNames.new()
-## How far the village has drifted by this generation, from the profile (ADR 0028).
+## How far the village has drifted by this generation, from the profile.
 var drift: VillageDrift = VillageDrift.new()
-## What figures reported from outside the game left in the books (ADR 0022).
+## What figures reported from outside the game left in the books.
 var books: RunBooks = RunBooks.new()
 
 
@@ -154,7 +149,7 @@ func _init(seed_value: int) -> void:
 	streams = RandomStreams.new(seed_value)
 
 
-## Rebuilds the state from its saved map.
+## Rebuilds the state from its save data.
 static func from_dict(data: Dictionary) -> RunState:
 	var state: RunState = RunState.new(str(data["seed"]).to_int())
 	state.streams = RandomStreams.from_dict(data["streams"])
@@ -228,7 +223,7 @@ static func from_dict(data: Dictionary) -> RunState:
 	return state
 
 
-## The state as a map for the run save, with large numbers as text and floats as their bits.
+## Returns the state as save data, with large numbers as text and floats as their bits.
 func to_dict() -> Dictionary:
 	var roster_data: Array[Dictionary] = []
 	for entry: RosterEntry in roster:
@@ -300,13 +295,13 @@ func to_dict() -> Dictionary:
 	}
 
 
-## Counts Sets across the run from 0: the Set in play, or the one just ended.
+## Returns the Set's number across the run from 0: the Set in play, or the one just ended.
 func set_number() -> int:
 	return (year - 1) * SetConfig.SETS_PER_YEAR + set_index
 
 
-## A plot ID no card in the run has held. Past every ID in the plot, so plot cards
-## made before the counter existed are never repeated.
+## Returns a plot card ID no card in the run has held, and advances the counter. It is above
+## every ID already in the plot.
 func take_plot_id() -> int:
 	var next: int = next_plot_id
 	for card: CardInstance in inventory.plot:
@@ -315,7 +310,7 @@ func take_plot_id() -> int:
 	return next
 
 
-## Halves keep the text unsigned, as RandomStream does.
+## Returns the float's exact bits as 16 hex digits (two unsigned halves, as RandomStream does).
 static func float_text(value: float) -> String:
 	var bits: int = PackedFloat64Array([value]).to_byte_array().decode_s64(0)
 	return "%08x%08x" % [(bits >> 32) & 0xFFFFFFFF, bits & 0xFFFFFFFF]
@@ -326,12 +321,12 @@ static func is_whole(value: Variant) -> bool:
 	return (value is int or value is float) and value == floorf(value)
 
 
-## True when a value read from JSON is a whole number of things: whole, and not below 0.
+## True when a value read from JSON is a whole number and at least 0.
 static func is_count(value: Variant) -> bool:
 	return is_whole(value) and value >= 0
 
 
-## The float whose exact bits float_text wrote as hex text.
+## Returns the float whose exact bits `text` holds, as written by float_text().
 static func float_from_text(text: String) -> float:
 	var bytes: PackedByteArray = PackedByteArray()
 	bytes.resize(8)

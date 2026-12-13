@@ -1,9 +1,8 @@
 class_name Resentment
 extends RefCounted
 ## The village's Resentment of the player's private gains. It rises from private
-## purchases, private Cadres, stamped cards scored and grabbing the landlord seat. It
-## feeds Denunciation at each Set's end through one data curve, and sharpens every bot's
-## grudge against the player.
+## purchases, private Cadres, stamped cards and grabbing the landlord seat, adds
+## Denunciation at each Set's end and sharpens every bot's grudge.
 
 ## The cause logged for Resentment from a black-market purchase.
 const PRIVATE_PURCHASE: String = "private_purchase"
@@ -15,13 +14,13 @@ const STAMPED_CARD: String = "stamped_card"
 const GRAB: String = "grab"
 ## The cause logged for Resentment from each step a Quota was beaten by.
 const OVERFULFILMENT: String = "overfulfilment"
-## A private Campaign used (ADR 0021).
+## The cause logged for a private Campaign used.
 const CAMPAIGN: String = "campaign"
-## A Cadre that adds it, such as Show Trial or Steel Target (ADR 0021).
+## The cause logged for a Cadre that adds Resentment, such as Show Trial or Steel Target.
 const CADRE: String = "cadre"
 
 
-## Raises Resentment by amount, never past the data's cap, and logs the change with its cause.
+## Raises Resentment by `amount`, capped by the params, and logs the change with `cause`.
 static func add(
 	state: RunState, amount: int, cause: String, params: ResentmentParams, events: Array[RunEvent]
 ) -> void:
@@ -35,9 +34,8 @@ static func add(
 		)
 
 
-## Lowers Resentment by amount, the one path it falls by (ADR 0032): never below 0, and
-## logged as RESENTMENT with the fall as a negative value, as a rise is logged. A fall
-## from 0 changes nothing and logs nothing, as a rise at the top does.
+## Lowers Resentment by `amount`, never below 0, and logs RESENTMENT with a negative value.
+## A fall from 0 changes and logs nothing.
 static func lower(
 	state: RunState, amount: int, cause: String, params: ResentmentParams, events: Array[RunEvent]
 ) -> void:
@@ -54,8 +52,8 @@ static func private_cadres(cadres: Array[String], pool: Array[ModifierDef]) -> i
 	return count
 
 
-## Cards a play scores that carry the seat's own stamp. Kickers score nothing, so a
-## stamped kicker breeds no Resentment.
+## Number of scored cards carrying `seat`'s stamp. Kickers do not score, so they do not
+## count.
 static func stamped(cards: Array[CardInstance], seat: int, pattern: Pattern = null) -> int:
 	var count: int = 0
 	var body: Array[bool] = []
@@ -69,11 +67,11 @@ static func stamped(cards: Array[CardInstance], seat: int, pattern: Pattern = nu
 	return count
 
 
-## The Denunciation a Set's end adds at this Resentment.
+## Denunciation added at a Set's end for this Resentment.
 static func denunciation(resentment: int, params: ResentmentParams) -> int:
 	return roundi(params.denunciation.sample(float(resentment) / params.cap))
 
 
-## What every bot holds against the player at this Resentment.
+## Grudge every bot holds against the player at this Resentment.
 static func grudge(resentment: int, params: ResentmentParams) -> float:
 	return params.grudge_at_max * resentment / params.cap

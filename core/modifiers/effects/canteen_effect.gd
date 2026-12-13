@@ -1,17 +1,17 @@
 class_name CanteenEffect
 extends ModifierEffect
-## Each Trio, Trio with a Single and Trio with a Pair gains flat Zeal, given in hundredths,
-## for the holder and the holder's teammate (SeatScope, ADR 0039).
+## Canteen: each Trio, Trio with a Single and Trio with a Pair adds flat Zeal (in
+## hundredths) for the holder and the holder's teammate (SeatScope).
 
-## Parameter key: the flat Zeal each Trio adds, in hundredths.
+## Parameter key: flat Zeal each Trio adds, in hundredths.
 const ZEAL_PERCENT: String = "zeal_percent"
-## The hand types it counts: Trio, Trio with a Single and Trio with a Pair.
+## Hand types it applies to.
 const TRIOS: Array[Pattern.Type] = [
 	Pattern.Type.TRIO, Pattern.Type.TRIO_SINGLE, Pattern.Type.TRIO_PAIR
 ]
 
 
-## Needs the Zeal.
+## Returns the parameters the effect needs: the Zeal.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([ZEAL_PERCENT])
 

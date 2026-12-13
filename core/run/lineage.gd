@@ -1,12 +1,11 @@
 class_name Lineage
 extends RefCounted
-## What one finished run leaves the next (ADR 0025, "Lineage"): its kind, one of
-## RunLineage's (NONE, HEIRLOOM, LOYAL, LABEL), and the values that kind reads, as the
-## profile keeps them.
+## What a finished run leaves the next: a kind (one of RunLineage's NONE, HEIRLOOM,
+## LOYAL, LABEL) and that kind's values, as the profile stores them.
 
-## Which lineage it is: RunLineage.NONE for none.
+## The lineage kind; RunLineage.NONE for none.
 var kind: String = RunLineage.NONE
-## What the kind reads: an heirloom's rank and suit, or the loyal families.
+## The kind's data: an heirloom's rank and suit, or the loyal families.
 var values: Dictionary = {}
 
 

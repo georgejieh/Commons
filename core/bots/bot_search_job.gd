@@ -1,9 +1,9 @@
 class_name BotSearchJob
 extends RefCounted
-## One search, split into samples. Each sample writes only its own row, so a runner may
-## give samples to different threads. Everything here is pure.
+## One Expert search split into samples. Each sample writes only its own row, so a runner
+## may run samples on different threads.
 
-## What the policy would play. It stands if the search can't finish.
+## The policy's play, used when the search cannot decide.
 var fallback: BotPlay
 
 var _position: BotPosition
@@ -12,7 +12,7 @@ var _hands: Array[Array] = []
 var _results: Array[PackedInt32Array] = []
 
 
-## position is null for a decision with nothing to search, as when the bot slacks.
+## `position` is null for a decision with nothing to search, such as a slacking bot.
 func _init(position: BotPosition, legal: Array[Pattern], policy_play: BotPlay) -> void:
 	_position = position
 	fallback = policy_play
@@ -22,27 +22,26 @@ func _init(position: BotPosition, legal: Array[Pattern], policy_play: BotPlay) -
 	if _candidates.size() < 2:
 		return
 	for sample: int in position.config.search_samples():
-		var hands: Array[PackedByteArray] = ExpertSearch.deal_unseen(position, sample)
-		if hands.is_empty():
+		var dealt: Array[PackedByteArray] = ExpertSearch.deal_unseen(position, sample)
+		if dealt.is_empty():
 			_hands.clear()
 			return
-		_hands.append(hands)
+		_hands.append(dealt)
 		_results.append(PackedInt32Array())
 
 
-## False when there is no choice to make or the unseen cards can't be dealt.
+## Returns false when there is no choice to make or the unseen cards cannot be dealt.
 func is_ready() -> bool:
 	return not _hands.is_empty()
 
 
-## How many deals of the unseen cards the search plays out; 0 when there is nothing to
-## search.
+## Returns how many deals of the unseen cards the search plays out; 0 with nothing to search.
 func sample_count() -> int:
 	return _hands.size()
 
 
-## Runs one sample. If stop expires before it is done the sample is abandoned and
-## counts as not finished, so a search can be held to a ceiling.
+## Runs sample number `sample`. If `stop` expires first, the sample is abandoned and does
+## not count as finished.
 func run_sample(sample: int, stop: BotBudget) -> void:
 	var hands: Array[PackedByteArray] = []
 	hands.assign(_hands[sample])
@@ -55,8 +54,8 @@ func run_sample(sample: int, stop: BotBudget) -> void:
 	_results[sample] = row
 
 
-## Decides on the samples finished so far. The policy's play stands unless a rival beats
-## it by the margin, and stands outright if too few samples finished.
+## Returns the best play from the finished samples: the policy's play, unless a candidate
+## beats it by the margin or too few samples finished.
 func best() -> BotPlay:
 	var wins: PackedInt32Array = PackedInt32Array()
 	wins.resize(_candidates.size())
@@ -76,7 +75,7 @@ func best() -> BotPlay:
 	return BotPlay.new(_candidates[top], BotRationale.Code.SEARCHED)
 
 
-## How many samples ran to the end. One the budget cut short does not count.
+## Returns how many samples ran to the end.
 func finished_samples() -> int:
 	var finished: int = 0
 	for row: PackedInt32Array in _results:
@@ -85,6 +84,6 @@ func finished_samples() -> int:
 	return finished
 
 
-## True if a rival's lead over the policy's play, in wins, is enough to overturn it.
+## Returns true if a candidate's lead over the policy's play, in wins, overturns it.
 static func clears_margin(lead: int, finished: int, margin: float) -> bool:
 	return lead > 0 and lead >= ceili(finished * margin)

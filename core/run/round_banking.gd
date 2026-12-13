@@ -1,12 +1,11 @@
 class_name RoundBanking
 extends RefCounted
-## Banks a finished round. The landlord keeps their own total. Peasant totals go into
-## the Commons pool, which is then split by declared need, a caught lie paid nothing, and
-## emptied. Only what reaches
-## the player counts toward the Set's target.
+## Banks a finished round. The landlord keeps their own total; peasant totals go into the
+## Commons pool, which is split by declared need. Only what reaches the player counts
+## toward the Set's target.
 
 
-## Records each seat's total, banks the landlord and fills the pool.
+## Logs each seat's total, banks the landlord's and fills the Commons pool.
 static func bank(
 	state: RunState, totals: PackedFloat64Array, player: int, events: Array[RunEvent]
 ) -> void:
@@ -18,20 +17,17 @@ static func bank(
 		state.set_progress += totals[landlord]
 	for seat: int in Seats.COUNT:
 		if seat != landlord:
-			# Clamped before adding, so two saturated totals can't wrap past 2^63.
+			# Clamp before adding so saturated totals cannot overflow past 2^63.
 			var room: int = Banking.MAX_POOL - state.commons_pool
 			state.commons_pool += mini(Banking.to_pool_units(totals[seat]), room)
 
 
-## Bots declare on the ai stream. The player's need counts only when they are a peasant.
-## A debuff's cut takes from the player's share before it counts (ADR 0023).
-## Declarations are then audited: each seat rolls the audit die, and a face at or
-## below audit_faces checks its claim. Caught seats are appended to caught and are paid
-## nothing; the pool is split among the claims left standing (ADR 0047), and when none
-## stands nobody is paid and COMMONS_FORFEITED is logged. Returns true when the pool fell
-## short of the needs that stand, or no claim stood, a Commons shortfall. The audit's shown
-## faces, when it names any, are the faces the dice show: the arrival's authored rolls (ADR
-## 0026).
+## Splits the Commons pool by declared need. Bots declare on the ai stream; the player's
+## need counts only as a peasant. A debuff's `cut` reduces the player's share first.
+## Each claim is audited (a roll at or below `audit_faces` checks it); caught seats are
+## appended to `caught` and paid nothing. If every claim is caught, nobody is paid and
+## COMMONS_FORFEITED is logged. Returns true on a Commons shortfall: the pool fell short
+## of the standing needs, or no claim stood.
 static func split(
 	state: RunState,
 	player: int,
@@ -75,7 +71,7 @@ static func split(
 	var declared: int = 0
 	for need: int in needs:
 		declared += clampi(need, 0, Banking.MAX_NEED)
-	# Every claim caught: nobody is fed from the Commons, and the brigade takes it.
+	# Every claim caught: nobody is paid and the pool is forfeited.
 	var forfeited: bool = caught_now.size() == peasants.size()
 	var short: bool = forfeited or state.commons_pool < declared
 	if forfeited:
@@ -94,8 +90,8 @@ static func split(
 	return short
 
 
-## Each claim's share of pool: the claims not caught split it by need, a caught claim gets
-## nothing, and with every claim caught nobody gets anything.
+## Each claim's share of `pool`: uncaught claims split it by need; caught claims get
+## nothing.
 static func _shares(
 	pool: int, peasants: Array[int], needs: PackedInt64Array, caught: Array[int]
 ) -> PackedInt64Array:

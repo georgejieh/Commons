@@ -1,10 +1,8 @@
 class_name Endings
 extends RefCounted
-## How a run ends (ADR 0024), worked out from the final RunState alone, so a save loaded
-## at the run's end gives the same page. A run whose meter reached death gets the record
-## of that death and no epilogue. A run that survived its last Year gets one of six
-## endings from its class and the meter in its high band, or The Commons in place of The
-## Secret Contract when it also ended collective. Nothing here changes the state it reads.
+## Works out how a run ends from the final RunState alone: a death record (no epilogue),
+## or one of the endings chosen by class and by which meter is in its high band.
+## Nothing here changes the state it reads.
 
 ## The peasant ending when neither meter ended in its high band.
 const SECRET_CONTRACT: String = "secret_contract"
@@ -60,7 +58,7 @@ const WARY: String = "wary"
 const BITTER: String = "bitter"
 ## Every disposition, in the order an ending's epilogue lines are keyed by.
 const DISPOSITIONS: Array[String] = [WARM, WARY, BITTER]
-## The string key of the epilogue line for families away in reeducation.
+## String key of the epilogue line for families in reeducation.
 const REEDUCATION_KEY: String = "epilogue.state.reeducation"
 ## The string key of the epilogue line for deposed families.
 const DEPOSED_KEY: String = "epilogue.state.deposed"
@@ -92,16 +90,15 @@ static func is_death(outcome_id: String) -> bool:
 	return DEATHS.has(outcome_id)
 
 
-## The meter that ended a run, read from its saved values: Denunciation first when both
-## reached death, as the loop rules.
+## The meter that ended a run. Denunciation wins when both reached death.
 static func death_meter(state: RunState, meters: MeterTable) -> String:
 	if state.denunciation >= meters.denunciation.death:
 		return RunMeters.DENUNCIATION
 	return RunMeters.FAMINE
 
 
-## The meter in its high band, or "" for neither. When both are, the larger decides, and
-## Denunciation a tie.
+## The meter in its high band, or "" for neither. When both are, the larger wins;
+## Denunciation wins a tie.
 static func high_meter(state: RunState, meters: MeterTable) -> String:
 	var famine: bool = state.famine >= meters.famine.high
 	var denunciation: bool = state.denunciation >= meters.denunciation.high
@@ -110,8 +107,7 @@ static func high_meter(state: RunState, meters: MeterTable) -> String:
 	return RunMeters.FAMINE if famine else ""
 
 
-## Played through the collective without standing out: low Resentment, both meters
-## below mid.
+## True when the run was collective: low Resentment and both meters below mid.
 static func collective(state: RunState, meters: MeterTable, params: EndingParams) -> bool:
 	return (
 		state.resentment <= params.collective_resentment
@@ -120,11 +116,10 @@ static func collective(state: RunState, meters: MeterTable, params: EndingParams
 	)
 
 
-## Every family not dead is named in exactly one line: its state's line in reeducation or
-## deposed, otherwise the ending's line for its disposition. Families that would get the
-## same line share it, and the lines run in the roster order of each one's first family.
-## Lean Years and Full Granary add one line naming the dead, when there are any. A death
-## has no epilogue.
+## Epilogue lines for the ending. Each living family is in exactly one line: the
+## reeducation or deposed line for those states, otherwise the ending's line for its
+## disposition. Families sharing a line share one entry, ordered by first roster
+## appearance. Lean Years and Full Granary add a line naming the dead. Deaths get none.
 static func epilogue(
 	state: RunState,
 	outcome_id: String,
@@ -160,8 +155,8 @@ static func epilogue(
 	return lines
 
 
-## How a family remembers the player: warm when feeding outweighs harm, bitter when its
-## pull is at or above bitter_pull, wary otherwise, a family with no history included.
+## A family's disposition: warm when feeding outweighs harm, bitter when its pull is at
+## least `bitter_pull`, wary otherwise (including a family with no history).
 static func disposition(
 	memory: VillageMemory, family_id: String, weights: MemoryParams, params: EndingParams
 ) -> String:
@@ -205,8 +200,7 @@ static func _prefix(outcome_id: String) -> String:
 	return "ending." + outcome_id
 
 
-## A family's surname key, from its roster entry or its definition. A family the book
-## does not hold keeps its ID.
+## A family's surname key from its roster entry or definition; falls back to its ID.
 static func _name_key(book: VillageBook, entry: RosterEntry) -> String:
 	if not entry.name_key.is_empty():
 		return entry.name_key

@@ -1,15 +1,15 @@
 class_name Bosses
 extends RefCounted
-## Chooses who runs each boss Set. The run's last boss is always the New Landlord.
-## Before that, odd Years bring an official and even Years a risen villager, falling back
-## to an official when no risen villager is left. Officials do not repeat until all have
-## run. Draws are on the events stream.
+## Chooses who runs each boss Set. The last boss is always the New Landlord. Before that,
+## odd Years bring an official and even Years a risen villager, falling back to an official
+## when none is left. Officials do not repeat until all have run. Draws use the events
+## stream.
 
-## The family id when no one villager held the landlord seat through a whole Set.
+## Family ID used when no one villager held the landlord seat through a whole Set.
 const NO_FAMILY: String = ""
 
 
-## The boss for the state's Year, recording what it used.
+## Returns the boss for the state's Year, recording the family or official used.
 static func choose(
 	state: RunState, pool: BossPool, years: int, stream: RandomStream
 ) -> ModifierDef:
@@ -27,8 +27,8 @@ static func choose(
 	return _official(state, pool, stream)
 
 
-## A risen family can be the boss only while it is active in the village: not dead,
-## deposed or away in reeducation. A run with no roster seats anyone.
+# A risen family can be the boss only while active in the village: not dead, deposed or in
+# reeducation. A run with no roster seats anyone.
 static func _can_sit(state: RunState, family_id: String) -> bool:
 	if state.roster.is_empty():
 		return true
@@ -36,8 +36,8 @@ static func _can_sit(state: RunState, family_id: String) -> bool:
 	return entry != null and entry.status == RosterEntry.Status.ACTIVE
 
 
-## The family that held every round's landlord seat in a Set, or NO_FAMILY. A round's
-## holder is the seat named by its SEAT_KEPT or SEAT_LOST event.
+## Returns the family that held every round's landlord seat in a Set, or NO_FAMILY. A
+## round's holder is the seat named by its SEAT_KEPT or SEAT_LOST event.
 static func full_set_holder(events: Array[RunEvent], table: Array[String], player: int) -> String:
 	var holder: int = Seats.NONE
 	for event: RunEvent in events:
@@ -51,7 +51,7 @@ static func full_set_holder(events: Array[RunEvent], table: Array[String], playe
 	return table[holder]
 
 
-## Destroys up to count held Cadres, drawn at random. Returns their IDs.
+## Destroys up to `count` held Cadres, drawn at random. Returns their IDs.
 static func purge(inventory: RunInventory, count: int, stream: RandomStream) -> Array[String]:
 	var destroyed: Array[String] = []
 	for index: int in mini(count, inventory.cadres.size()):
@@ -62,13 +62,13 @@ static func purge(inventory: RunInventory, count: int, stream: RandomStream) -> 
 
 
 static func _official(state: RunState, pool: BossPool, stream: RandomStream) -> ModifierDef:
-	var open: Array[ModifierDef] = []
+	var unused: Array[ModifierDef] = []
 	for official: ModifierDef in pool.officials:
 		if not state.officials_used.has(official.id):
-			open.append(official)
-	if open.is_empty():
+			unused.append(official)
+	if unused.is_empty():
 		state.officials_used.clear()
-		open = pool.officials.duplicate()
-	var chosen: ModifierDef = open[stream.next_int(0, open.size() - 1)]
+		unused = pool.officials.duplicate()
+	var chosen: ModifierDef = unused[stream.next_int(0, unused.size() - 1)]
 	state.officials_used.append(chosen.id)
 	return chosen

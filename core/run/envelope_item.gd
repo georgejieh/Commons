@@ -1,8 +1,7 @@
 class_name EnvelopeItem
 extends RefCounted
-## One choice in an open envelope (ADR 0021): a Directive or a Campaign by its ID, or a
-## new card by its rank and suit: a plot card carrying the mark its kind names, or a card
-## for the communal deck with its enhancement or none (ADR 0042).
+## One choice in an open envelope: a Directive or Campaign by ID, a plot card with its
+## mark, or a deck card with an optional enhancement.
 
 ## What the item is: a Directive, a Campaign or one of the kinds of card.
 var content: EnvelopeDef.Content
@@ -42,7 +41,7 @@ func is_deck_card() -> bool:
 	)
 
 
-## The same item: no envelope shows one twice.
+## True when `other` is the same item; an envelope never shows one twice.
 func same_as(other: EnvelopeItem) -> bool:
 	return (
 		content == other.content
@@ -53,6 +52,6 @@ func same_as(other: EnvelopeItem) -> bool:
 	)
 
 
-## A new item equal to this one, so a view cannot change what the envelope shows.
+## Returns a new item equal to this one.
 func copy() -> EnvelopeItem:
 	return EnvelopeItem.new(content, item_id, rank, suit, enhancement)

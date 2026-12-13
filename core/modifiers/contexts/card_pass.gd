@@ -1,14 +1,14 @@
 class_name CardPass
 extends RefCounted
-## Cards a debuff moved from one hand to another before play (ADR 0023).
+## Cards a debuff moved from one hand to another before play.
 
 ## The seat the cards left.
 var from_seat: int
 ## The seat the cards went to.
 var to_seat: int
-## The IDs of the cards moved, a copy.
+## IDs of the cards moved (a copy).
 var card_ids: Array[int]
-## The ID of the debuff that moved them, as the debuff pool has it.
+## ID of the debuff that moved them.
 var debuff: String
 
 

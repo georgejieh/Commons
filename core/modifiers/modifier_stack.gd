@@ -1,10 +1,9 @@
 class_name ModifierStack
 extends RefCounted
-## The active modifiers. Every hook runs Cadres in slot order, then debuffs in ladder
-## order, then the boss twist. Anything else is held in slot order with the Cadres. The
-## four seat hooks skip an entry whose reach leaves the seat out (SeatScope, ADR 0039).
+## The active modifiers. Hooks run Cadres in slot order, then debuffs in ladder order, then
+## the boss twist. The seat hooks skip an entry whose SeatScope reach excludes the seat.
 
-## Changes with every add, remove, enable or disable, so caches can tell they are stale.
+## Increments on every add, remove, enable or disable, so caches can detect staleness.
 var revision: int = 0
 
 var _entries: Array[ActiveModifier] = []
@@ -16,7 +15,8 @@ func _init() -> void:
 	_changed()
 
 
-## memo is the Cadre's saved run state; without one the effect keeps a fresh one.
+## Adds an entry for `definition`. `memo` is the Cadre's saved run state; without one the
+## effect gets a fresh memo.
 func add(definition: ModifierDef, holder_seat: int, memo: CadreMemo = null) -> ActiveModifier:
 	var entry: ActiveModifier = ActiveModifier.new(
 		definition, EffectRegistry.create(definition, holder_seat, memo)
@@ -25,13 +25,13 @@ func add(definition: ModifierDef, holder_seat: int, memo: CadreMemo = null) -> A
 	return entry
 
 
-## Adds an entry already built, after the ones held, in its order group.
+## Adds a built entry after the held ones in its order group.
 func add_entry(entry: ActiveModifier) -> void:
 	_entries.append(entry)
 	_changed()
 
 
-## Removes the entry; an entry not held is ignored.
+## Removes the entry. An entry not held is ignored.
 func remove(entry: ActiveModifier) -> void:
 	_entries.erase(entry)
 	_changed()
@@ -43,7 +43,7 @@ func clear() -> void:
 	_changed()
 
 
-## Switches the entry on or off; an entry that is off runs no hook until switched on.
+## Switches the entry on or off. An entry that is off runs no hook.
 func set_enabled(entry: ActiveModifier, enabled: bool) -> void:
 	entry.enabled = enabled
 	_changed()
@@ -80,7 +80,8 @@ func run_round_start(context: RoundContext) -> void:
 		entry.effect.round_start(context)
 
 
-## With a trail, each hook's change is recorded as it runs, for the table.
+## Runs the play scored hook of every entry that scores the context's seat. With a trail,
+## each change is recorded as it runs.
 func run_play_scored(context: PlayContext, trail: ScoreTrail = null) -> void:
 	if trail != null:
 		trail.start_play(context)
@@ -92,16 +93,16 @@ func run_play_scored(context: PlayContext, trail: ScoreTrail = null) -> void:
 			trail.play_hook(entry.definition, context)
 
 
-## Runs the card scored hook of every entry that scores the context's seat. With a trail, each
-## change is recorded as it runs.
+## Runs the card scored hook of every entry that scores the context's seat. With a trail,
+## each change is recorded as it runs.
 func run_card_scored(context: CardContext, trail: ScoreTrail = null) -> void:
 	for entry: ActiveModifier in _by_hook[Hooks.CARD_SCORED]:
 		if not entry.scores_for(context.seat, context.landlord):
 			continue
-		var before: float = context.grain
+		var grain_before: float = context.grain
 		entry.effect.card_scored(context)
 		if trail != null:
-			trail.card_hook(entry.definition, context, before)
+			trail.card_hook(entry.definition, context, grain_before)
 
 
 ## Runs the round end hook of every entry, in hook order.
@@ -154,8 +155,8 @@ func _changed() -> void:
 			if entry.enabled and entry.order_group() == group:
 				_ordered.append(entry)
 	for hook: String in Hooks.ALL:
-		var listed: Array[ActiveModifier] = []
+		var hook_entries: Array[ActiveModifier] = []
 		for entry: ActiveModifier in _ordered:
 			if entry.definition.hooks.has(hook):
-				listed.append(entry)
-		_by_hook[hook] = listed
+				hook_entries.append(entry)
+		_by_hook[hook] = hook_entries

@@ -1,10 +1,7 @@
 class_name RunDefinitions
 extends RefCounted
-## Every definition a run names by ID, keyed by that ID, over RunPools' whole pools: the
-## debuffs, both counters' Cadres, the bosses, the Directives, both counters' Campaigns
-## and the Reforms. Each table is built once, when the class is first used. Read them
-## only: index one for an ID that must exist, or get() one that may not. A shop counter
-## looks up in the pool it was given instead, since the arrival and tests hand it others.
+## Lookup tables of every definition a run names by ID, built once from RunPools' whole
+## pools. Read-only. Shop counters use the pool they were given, not these tables.
 
 ## Every debuff, Cadre and boss by ID.
 static var modifiers: Dictionary[String, ModifierDef] = _modifiers()

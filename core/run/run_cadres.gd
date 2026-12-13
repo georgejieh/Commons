@@ -1,13 +1,11 @@
 class_name RunCadres
 extends RefCounted
-## The run loop's side of what Cadres keep and do across the run (ADR 0021): the turn
-## each real play or pass hands them, the Commons a round end may scale, the rank a
-## purchase saves, and the log line for each Cadre that fired, which the table shows on
-## that Cadre's card.
+## The run loop's handling of Cadres: turn hooks after plays and passes, Commons scaling,
+## rank checks on purchase, and logging each Cadre that fired.
 
 
 ## Runs the turn taken hook for a PLAYED or PASSED round event and pays the player the
-## coupons it earned. The caller adds the Resentment it returns.
+## coupons it earned. The caller applies the Resentment in the returned context.
 static func take_turn(
 	stack: ModifierStack, state: RunState, event: RoundEvent, round_state: RoundState, player: int
 ) -> TurnContext:
@@ -20,9 +18,9 @@ static func take_turn(
 	return turn
 
 
-## Runs the need settled hook once a round's Commons is split (ADR 0032), and pays the
-## player the coupons it earned. declared is NeedContext.NOT_DECLARED for a round the
-## player was landlord. The caller lowers Resentment by the fall it returns.
+## Runs the need settled hook after a round's Commons split and pays the player the
+## coupons it earned. `declared` is NeedContext.NOT_DECLARED when the player was
+## landlord. The caller lowers Resentment by the fall in the returned context.
 static func settle_need(
 	stack: ModifierStack,
 	state: RunState,
@@ -39,8 +37,8 @@ static func settle_need(
 	return settled
 
 
-## What the held Cadres change about the shops this visit: the shop open hook over each
-## of them, with its saved state, as they stand when the visit opens or after a purchase.
+## Runs the shop open hook over each held Cadre, with its saved state, and returns what
+## they change about the shops.
 static func shop_rules(
 	state: RunState, definitions: Dictionary[String, ModifierDef], player: int
 ) -> ShopContext:
@@ -52,8 +50,7 @@ static func shop_rules(
 	return context
 
 
-## Multiplies the peasants' round totals before they fill the Commons, so the ledger and
-## the pool agree on what was scored.
+## Multiplies the peasants' round totals before they fill the Commons.
 static func scale_commons(totals: PackedFloat64Array, landlord: int, scale: float) -> void:
 	if is_equal_approx(scale, 1.0):
 		return
@@ -62,8 +59,8 @@ static func scale_commons(totals: PackedFloat64Array, landlord: int, scale: floa
 			totals[seat] = Scorer.clamp_score(totals[seat] * scale)
 
 
-## Logs CADRE_FIRED for every held Cadre that fired since the last call: value is what it
-## fired for, text its ID.
+## Logs CADRE_FIRED for every held Cadre that fired since the last call: the event value
+## is what it fired for and its text is the Cadre ID.
 static func announce(state: RunState, set_log: SetLog, player: int) -> void:
 	for cadre_id: String in state.inventory.cadres:
 		if not state.cadre_memos.has(cadre_id):
@@ -75,15 +72,15 @@ static func announce(state: RunState, set_log: SetLog, player: int) -> void:
 			)
 
 
-## True when a purchase may go ahead with this rank: any rank, or none, for a Cadre that
-## needs no pick; a rank from 3 to 2 for one that does.
+## True when a purchase may proceed with `rank`: any rank for a Cadre that needs none, a
+## rank from 3 to 2 for one that does.
 static func rank_fits(definition: ModifierDef, rank: int) -> bool:
 	if definition == null or not definition.needs_rank:
 		return true
 	return rank >= Ranks.THREE and rank <= Ranks.TWO
 
 
-## A Cadre was bought: its state starts fresh, with the rank picked for it.
+## Resets the bought Cadre's state, storing the picked rank if it needs one.
 static func bought(state: RunState, definition: ModifierDef, rank: int) -> void:
 	var memo: CadreMemo = state.cadre_memos.reset(definition.id)
 	if definition.needs_rank:

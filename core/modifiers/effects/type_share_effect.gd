@@ -1,17 +1,17 @@
 class_name TypeShareEffect
 extends ModifierEffect
-## The holder's plays of one hand type keep only a percentage of their Grain, counting
-## Grain that Cadres added, or of their finished total.
+## Cuts the holder's plays of one hand type to a percentage of their Grain (including Grain
+## Cadres added) or of their finished total.
 
-## Parameter key: the hand type it cuts.
+## Parameter key: hand type to cut.
 const TYPE: String = "type"
-## Parameter key: the share kept, in percent.
+## Parameter key: share kept, in percent.
 const PERCENT: String = "percent"
-## 1 cuts the finished total; 0 cuts Grain only.
+## Parameter key: 1 cuts the finished total; 0 cuts Grain only.
 const WHOLE: String = "whole"
 
 
-## Needs the hand type, the share kept and whether it cuts the whole total.
+## Requires the hand type, the share kept and whether to cut the whole total.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([TYPE, PERCENT, WHOLE])
 

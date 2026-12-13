@@ -1,19 +1,17 @@
 class_name MassLineEffect
 extends ReformEffect
-## Mass Line (ADR 0029): every round, ranks drawn with the deal are wild for the player's
-## seat alone (ADR 0039).
-## RunLoop draws them on the deal stream after the deal, so the deal is unchanged and the
-## rank is known before anyone bids.
+## Mass Line: each round, ranks drawn with the deal are wild for the player's seat only.
+## RunLoop draws them on the deal stream after the deal, so the deal itself is unchanged.
 
-## Parameter key: how many ranks are drawn wild each round.
+## Parameter key: number of ranks drawn wild each round.
 const RANKS: String = "ranks"
 
 
-## Needs the number of ranks.
+## Requires the number of ranks.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([RANKS])
 
 
-## The ranks drawn wild each round, from the parameter.
+## Returns the number of ranks drawn wild each round.
 func wild_ranks_per_round() -> int:
 	return parameters[RANKS]

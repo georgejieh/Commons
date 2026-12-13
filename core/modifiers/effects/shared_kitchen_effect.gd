@@ -1,12 +1,12 @@
 class_name SharedKitchenEffect
 extends ModifierEffect
-## The holder may make only so many private-plot swaps each round (ADR 0023).
+## Limits the number of private-plot swaps the holder may make each round.
 
-## Parameter key: the most plot swaps the round allows.
+## Parameter key: most plot swaps allowed per round.
 const SWAPS: String = "swaps"
 
 
-## Needs the swap cap.
+## Requires the swap cap.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([SWAPS])
 

@@ -1,14 +1,14 @@
 class_name OwnerStampEffect
 extends ModifierEffect
-## Cards stamped with the holder's mark score extra Grain, only when the holder
-## plays them: dealt to anyone else a stamped card is plain. A private Cadre scores only
-## the holder's plays (SeatScope, ADR 0039), so nothing here can open it to another seat.
+## Red Ink: cards stamped with the holder's mark score extra Grain, but only when the holder
+## plays them; a stamped card dealt to anyone else is ordinary. Scores only the holder's
+## plays (SeatScope).
 
-## Parameter key: the Grain a card the holder stamped adds when scored.
+## Parameter key: Grain a card stamped by the holder adds when scored.
 const GRAIN: String = "grain"
 
 
-## Needs the Grain.
+## Returns the parameters the effect needs: the Grain.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([GRAIN])
 

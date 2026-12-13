@@ -1,39 +1,34 @@
 class_name HandDecomposer
 extends RefCounted
-## Finds the fewest plays that empty a hand, by depth-first search over chains.
-## At the lowest rank not yet settled, the search starts each chain there or settles the
-## rank as outside any chain. What is left when no rank remains is counted in closed form.
-## Scores add up along a path, so a lower score is simply better: fewer hands, then fewer
-## low singles, then more group strength. Keep one instance for one decision, so all its
-## candidates share the memo, and clear it for the next. Quads stay bombs unless a chain
-## takes from them, and trios stay whole, so neither is ever spent as kickers. Wild cards
-## (ADR 0029) are a budget: a chain may take one per rank where a rank is one short,
-## and the leaf places the rest (WildLeaf).
+## Finds the fewest plays that empty a hand, by depth-first search over chains. A lower
+## score is better: fewer plays, then fewer low singles, then more group strength.
+## Keep one instance per decision so candidates share the memo, and clear it for the next.
+## Wild cards are a budget: a chain takes one per short rank and WildLeaf places the rest.
 
-## Where a memo key keeps the rank position, above the packed counts.
+## Bit offset of the rank position in a memo key, above the packed counts.
 const POSITION_SHIFT: int = 60
-## Where a score keeps its count of hands. Low singles and strength fill the bits below.
+## Bit offset of the play count in a score; low singles and strength fill the bits below.
 const HAND_SHIFT: int = 32
-## Where a score keeps its count of low singles, above the strength it subtracts.
+## Bit offset of the low-single count in a score, above the subtracted strength.
 const LOW_SINGLE_SHIFT: int = 16
-## The most strength a score can hold, added back before its fields are read.
+## Maximum strength a score holds; added back before the fields are read.
 const STRENGTH_SPAN: int = 1 << LOW_SINGLE_SHIFT
-## Masks the low singles field once a score is shifted down to it.
+## Mask for the low-single field once a score is shifted down to it.
 const LOW_FIELD_MASK: int = (1 << (HAND_SHIFT - LOW_SINGLE_SHIFT)) - 1
-## A score above any real one, where a search for the lowest starts.
+## Score above any real one; the starting value of a minimum search.
 const NO_SCORE: int = 1 << 56
-## Where a packed airplane keeps its first rank, above its length.
+## Bit offset of an airplane's first rank in its packed value, above its length.
 const PLANE_LENGTH_SHIFT: int = 4
-## The bits one airplane takes in the plane code that tells memos apart.
+## Bits one airplane takes in the plane code that distinguishes memos.
 const PLANE_CODE_SHIFT: int = 8
-## Where a memo code keeps the wild cards not yet taken. The budget takes five bits: two
-## wild ranks at the deck's most copies (ADR 0042) can put sixteen in one hand.
+## Bit offset of the untaken wild cards in a memo code. The budget takes five bits because
+## two wild ranks at the maximum deck copies can put sixteen in one hand.
 const BUDGET_SHIFT: int = 40
-## Where a memo code keeps the hand's wild cards by printed rank.
+## Bit offset of the hand's wild cards by printed rank in a memo code.
 const OWN_SHIFT: int = 45
-## The bits one rank takes in the packed natural cards a chain took, so they can be put back.
+## Bits one rank takes in the packed count of natural cards a chain took.
 const TAKE_BITS: int = 2
-## Masks one rank's take out of the packed takes.
+## Mask for one rank's take in the packed takes.
 const TAKE_MASK: int = 3
 
 var _rules: RuleSet
@@ -41,19 +36,18 @@ var _rank_map: PackedByteArray
 var _cap: int
 var _last: int
 var _counts: PackedByteArray
-## One memo per set of airplanes taken, because wings depend on them.
+# One memo per set of airplanes taken, because wings depend on them.
 var _memos: Dictionary[int, Dictionary] = {}
 var _stored: int = 0
 var _planes: PackedInt32Array = PackedInt32Array()
 var _leaf: DecompositionLeaf
-## Wild cards not yet taken by a chain, and every wild card in the hand.
+# Wild cards not yet taken by a chain, and every wild card in the hand.
 var _budget: int = 0
 var _wilds: int = 0
 var _own: PackedByteArray = PackedByteArray()
-## The hand's wild cards by printed rank, packed, so hands that differ only there differ
-## in the memo.
+# The hand's wild cards by printed rank, packed, so hands differing only there get separate memos.
 var _own_code: int = 0
-## Places the spare wild cards at a leaf, made once a score for a hand that holds any.
+# Places spare wild cards at a leaf; created when a hand holds any.
 var _wild_leaf: WildLeaf = null
 
 
@@ -65,25 +59,24 @@ func _init(rules: RuleSet, rank_map: PackedByteArray, memo_cap: int) -> void:
 	_leaf = DecompositionLeaf.new(rules, rank_map)
 
 
-## The hands a score counts. Strength is subtracted below the low singles field and can
-## borrow from the fields above it, so the most strength a hand can have is added back
-## before the shift.
+## Returns the play count stored in a score. Strength can borrow from the higher fields, so
+## STRENGTH_SPAN is added back before shifting.
 static func hands_in(score_value: int) -> int:
 	return (score_value + STRENGTH_SPAN - 1) >> HAND_SHIFT
 
 
-## The low singles a score counts, read past the borrowed strength as hands_in reads.
+## Returns the low-single count stored in a score.
 static func low_singles_in(score_value: int) -> int:
 	return ((score_value + STRENGTH_SPAN - 1) >> LOW_SINGLE_SHIFT) & LOW_FIELD_MASK
 
 
-## Forgets the memo, so the decomposer can serve the next decision.
+## Clears the memo so the decomposer can serve the next decision.
 func clear() -> void:
 	_memos.clear()
 	_stored = 0
 
 
-## Positions remembered now. Never above the cap.
+## Returns the number of memoized positions; never above the cap.
 func memo_size() -> int:
 	return _stored
 
@@ -96,15 +89,14 @@ func score(counts: PackedByteArray) -> int:
 	return _search(0, CountKey.encode(_counts), 0)
 
 
-## Takes the wild cards out of the counts into the budget.
 func _split_wilds() -> void:
 	_own = PackedByteArray()
 	_own.resize(Ranks.COUNT)
 	_wilds = 0
 	_own_code = 0
 	for rank: int in _rules.wild_ranks():
-		# A wild rank held in no card still takes its place in the code, so the memo
-		# tells one wild rank's cards from the other's.
+		# A wild rank with no cards still takes its place in the code, so the memo
+		# distinguishes one wild rank's cards from the other's.
 		_own_code = (_own_code << CountKey.BITS_PER_RANK) | _counts[rank]
 		if _counts[rank] == 0:
 			continue
@@ -115,12 +107,12 @@ func _split_wilds() -> void:
 	_wild_leaf = WildLeaf.new(_leaf, _own) if _wilds > 0 else null
 
 
-## The hand's best split into plays, found by the same search as score.
+## Returns the hand's best split into plays, found by the same search as `score`.
 func decompose(counts: PackedByteArray) -> Decomposition:
-	var low: int = low_singles_in(score(counts))
+	var low_singles: int = low_singles_in(score(counts))
 	var groups: Array[Pattern] = []
 	_walk(0, CountKey.encode(_counts), 0, groups)
-	return Decomposition.new(groups, low)
+	return Decomposition.new(groups, low_singles)
 
 
 func _search(position: int, key: int, plane_code: int) -> int:
@@ -146,7 +138,6 @@ func _search(position: int, key: int, plane_code: int) -> int:
 	return best
 
 
-## The counts the leaf reads: with no wild card spare, the counts as they stand.
 func _leaf_counts() -> PackedByteArray:
 	if _budget == 0:
 		return _counts
@@ -161,7 +152,7 @@ func _chains_at(start: int, key: int, plane_code: int) -> int:
 		var chain_key: int = key
 		var takes: int = 0
 		var budget: int = _budget
-		# A chain may take one wild card per rank where it falls short (ADR 0029).
+		# A chain may take one wild card per rank where it falls one short.
 		while (
 			start + length <= _last
 			and (
@@ -182,7 +173,6 @@ func _chains_at(start: int, key: int, plane_code: int) -> int:
 	return best
 
 
-## Puts back the natural cards a chain took, as packed by _chains_at.
 func _restore(start: int, length: int, takes: int) -> void:
 	for offset: int in length:
 		_counts[start + offset] += (takes >> (offset * TAKE_BITS)) & TAKE_MASK
@@ -211,7 +201,6 @@ func _code_with(plane_code: int) -> int:
 	return (plane_code << PLANE_CODE_SHIFT) | _planes[-1]
 
 
-## Follows the choices that reach the best score, adding each chain and the leaf's groups.
 func _walk(position: int, key: int, plane_code: int, groups: Array[Pattern]) -> void:
 	var target: int = _search(position, key, plane_code)
 	while position <= _last and _counts[position] == 0:
@@ -232,8 +221,8 @@ func _walk_chain(
 		var chain_key: int = key
 		var takes: int = 0
 		var budget: int = _budget
-		# The chain walk of _chains_at, written out again rather than shared through a call
-		# per rank: this is the decomposer's innermost loop.
+		# Repeats the chain walk of _chains_at instead of calling it per rank: this is the
+		# innermost loop.
 		while (
 			start + length <= _last
 			and (

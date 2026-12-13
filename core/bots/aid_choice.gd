@@ -1,23 +1,21 @@
 class_name AidChoice
 extends RefCounted
-## Which cards a villager hands its teammate under Mutual Aid (ADR 0021): its lowest
-## cards that stand alone, a rank it holds once and no joker of a rocket, lowest by its
-## own rank order and then by card ID. With too few of those it makes up the count from
-## its lowest other cards. A plain rule, so a trade never needs a search.
+## Picks the cards a villager gives its teammate under Mutual Aid: the lowest singletons
+## first (not jokers of a rocket), then the lowest remaining cards.
 
 
-## The IDs of the count cards the villager hands over, the loose lowest first and then the
-## lowest of the rest; fewer when the hand holds fewer. Cards are ranked by rank_map.
+## Returns the IDs of up to `count` cards to hand over, lowest first by `rank_map`, with
+## singletons ahead of the rest.
 static func choose(view: SeatView, rank_map: PackedByteArray, count: int) -> Array[int]:
 	var loose: Array[CardInstance] = []
 	var rest: Array[CardInstance] = []
-	var rocket: bool = (
+	var has_rocket: bool = (
 		view.own_counts[Ranks.SMALL_JOKER] > 0 and view.own_counts[Ranks.BIG_JOKER] > 0
 	)
 	for card: CardInstance in view.own_cards:
 		var rank: int = card.base_rank()
-		var alone: bool = view.own_counts[rank] == 1
-		if alone and not (rocket and rank >= Ranks.SMALL_JOKER):
+		var is_alone: bool = view.own_counts[rank] == 1
+		if is_alone and not (has_rocket and rank >= Ranks.SMALL_JOKER):
 			loose.append(card)
 		else:
 			rest.append(card)

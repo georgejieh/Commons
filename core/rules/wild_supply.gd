@@ -1,30 +1,29 @@
 class_name WildSupply
 extends RefCounted
-## A hand's cards split into natural cards and wild cards (ADR 0029), and how a reading
-## is spent from them. A wild card may stand in for any rank from 3 to 2, never a joker.
-## A reading is spent natural cards first, then wild cards at their own rank, then
-## stand-ins: from the wild rank the hand holds fewer of, then the lower, so a larger
-## group of a wild rank stays whole and the higher card stays for its own rank.
+## A hand's cards split into natural and wild cards, and how a reading is spent from them. A
+## wild card may stand in for any rank from 3 to 2, never a joker. A reading spends natural
+## cards first, then wild cards at their own rank, then stand-ins, taken from the wild rank
+## the hand holds fewer of, then the lower.
 
-## What fill returns for a reading these cards cannot spend.
+## What fill() returns for a reading these cards cannot spend.
 const NOTHING: PackedByteArray = []
 
-## Printed counts with every wild rank at zero.
+## Printed counts with every wild rank set to zero.
 var natural: PackedByteArray = PackedByteArray()
 ## Printed counts of the wild ranks only.
 var wild: PackedByteArray = PackedByteArray()
-## Wild cards in all.
+## Total wild cards.
 var total: int = 0
-## The wild ranks the hand holds, in the order stand-ins are taken from them.
+## Wild ranks the hand holds, in the order stand-ins are taken from them.
 var order: PackedByteArray = PackedByteArray()
-## For MoveGenerator: true in lean generation, which leaves out the plays is_lean refuses.
+## For MoveGenerator: true in lean generation, which leaves out plays is_lean() refuses.
 var lean: bool = false
-## For MoveGenerator: the ranks a kicker of wild cards alone may read as in the kicker pool
-## being built, in order.
+## For MoveGenerator: the ranks a kicker made only of wild cards may read as in the kicker
+## pool being built, in order.
 var offered: PackedByteArray = PackedByteArray()
 
 
-## Returns null when the counts hold no wild card, so every caller keeps its plain path.
+## Returns the supply for `counts`, or null when they hold no wild card.
 static func of(counts: PackedByteArray, rules: RuleSet) -> WildSupply:
 	var ranks: Array[int] = rules.wild_ranks()
 	if ranks.is_empty():
@@ -52,7 +51,8 @@ func _init(counts: PackedByteArray, ranks: Array[int]) -> void:
 	order = PackedByteArray(sorted)
 
 
-## Cards that can read as each rank: its natural cards plus every wild card, for 3 to 2.
+## Returns the cards that can read as each rank: its natural cards plus every wild card, for
+## ranks 3 to 2.
 func available() -> PackedByteArray:
 	var result: PackedByteArray = natural.duplicate()
 	for rank: int in Ranks.TWO + 1:
@@ -60,9 +60,9 @@ func available() -> PackedByteArray:
 	return result
 
 
-## The printed counts that spend the reading, or nothing when these cards can't: too few
-## wild cards, a joker to stand in for, or a play of wild cards alone with none of them at
-## its own rank (rule 2).
+## Returns the printed counts that spend `reading`, or NOTHING when these cards cannot: too
+## few wild cards, a joker to stand in for, or a play of only wild cards with none at its
+## own rank.
 func fill(reading: PackedByteArray) -> PackedByteArray:
 	var printed: PackedByteArray = PackedByteArray()
 	printed.resize(Ranks.COUNT)
@@ -89,10 +89,9 @@ func fill(reading: PackedByteArray) -> PackedByteArray:
 	return NOTHING if standing > 0 else printed
 
 
-## The ranks a kicker made of wild cards alone reads as, in the order they are offered:
-## the wild ranks held, then ranks with no natural card from the lowest. Ranks set in
-## excluded are left out. Only the first of them are offered, because any two such
-## kickers spend the same cards and every rule compares a play by its body.
+## Returns the ranks a kicker made only of wild cards may read as, in offer order: the wild
+## ranks held, then ranks with no natural card from the lowest. Ranks set in `excluded` are
+## left out.
 func wild_only(excluded: int) -> PackedByteArray:
 	var result: PackedByteArray = PackedByteArray()
 	for rank: int in order:
@@ -104,28 +103,28 @@ func wild_only(excluded: int) -> PackedByteArray:
 	return result
 
 
-## Offers the first slots ranks a kicker of wild cards alone may read as (wild_only).
+## Offers the first `slots` ranks from wild_only() as readings of a wild-only kicker.
 func offer(excluded: int, slots: int) -> void:
 	offered = wild_only(excluded).slice(0, slots)
 
 
-## True for a rank with natural cards, or one of the first slots offered ranks.
+## Returns true for a rank with natural cards, or one of the first `slots` offered ranks.
 func is_offered(rank: int, slots: int) -> bool:
 	if natural[rank] > 0:
 		return true
-	var at: int = offered.find(rank)
-	return at >= 0 and at < slots
+	var position: int = offered.find(rank)
+	return position >= 0 and position < slots
 
 
-## Outside lean generation always true. In it, true when the rank's own cards, natural or
-## wild at their own rank, fill the width with no stand-in.
+## Returns true outside lean generation. In it, true when the rank's own cards fill `width`
+## with no stand-in.
 func fills_own(rank: int, width: int) -> bool:
 	return not lean or natural[rank] + wild[rank] >= width
 
 
-## Keeps the pool's ranks a kicker of this width may be: those with natural cards and the
-## first slots offered outside the excluded ranks, and in lean generation only those
-## their own cards fill.
+## Returns the ranks of `pool` a kicker of `width` may be: those with natural cards and the
+## first `slots` offered outside `excluded`; in lean generation only those their own cards
+## fill.
 func offered_pool(pool: PackedByteArray, excluded: int, slots: int, width: int) -> PackedByteArray:
 	offer(excluded, slots)
 	var kept: PackedByteArray = PackedByteArray()
@@ -135,9 +134,8 @@ func offered_pool(pool: PackedByteArray, excluded: int, slots: int, width: int) 
 	return kept
 
 
-## False for a play a bot never needs (ADR 0029): one with a wild card standing in for a
-## kicker, which a natural card or the wild card's own rank does as well, or a four with
-## two whose four needs a stand-in, which is a soft bomb broken up.
+## Returns false for a play a bot never needs: a wild card standing in for a kicker, or a
+## four with two whose four needs a stand-in.
 static func is_lean(move: Pattern) -> bool:
 	if move.spent.is_empty():
 		return true

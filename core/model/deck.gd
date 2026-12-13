@@ -1,28 +1,25 @@
 class_name Deck
 extends RefCounted
-## A 54-card deck by slot: the rank and suit of the card in each of the 54 slot IDs. A new
-## Deck is the plain deck, four of each rank from 3 to 2 in the four suits and the two
-## jokers; it is the only place a slot's card follows from its ID. The run's communal deck
-## is one Deck, changed only by an exchange at the state store, which puts another card in
-## a slot for the rest of the run (ADR 0042). Suit exists only for scoring and never
-## affects legality. The jokers stay in their own slots, since no exchange takes one out.
-## Marks are not part of a slot: CardMarks keeps them by slot ID.
+## A 54-card deck by slot: the rank and suit of the card in each slot ID. A new Deck is the
+## standard deck: four suits of ranks 3 to 2, plus two jokers. The run's deck is one Deck,
+## changed by exchanges that put another card in a slot. Suit only matters for scoring.
+## Marks are not part of a slot; CardMarks keeps them by slot ID.
 
-## The number of slots, so every deck card's ID is below it.
+## Number of slots; every deck card's ID is below it.
 const SIZE: int = 54
-## The number of suits a card of a plain rank can have.
+## Number of suits a non-joker card can have.
 const SUITS: int = 4
-## The slot of the small joker, which no exchange takes out.
+## Slot of the small joker; exchanges never replace it.
 const SMALL_JOKER_ID: int = 52
-## The slot of the big joker, which no exchange takes out.
+## Slot of the big joker; exchanges never replace it.
 const BIG_JOKER_ID: int = 53
-## The suit of a joker, which has none.
+## Suit value of a joker, which has none.
 const NO_SUIT: int = -1
-## A slot named by nothing, as an envelope pick that takes no deck card out.
+## Value meaning no slot, for example an envelope pick that removes no deck card.
 const NO_SLOT: int = -1
-## Where a saved slot's pair keeps its rank.
+## Index of the rank in a saved slot's pair.
 const RANK_AT: int = 0
-## Where a saved slot's pair keeps its suit.
+## Index of the suit in a saved slot's pair.
 const SUIT_AT: int = 1
 
 var _ranks: PackedByteArray = PackedByteArray()
@@ -42,8 +39,8 @@ func _init() -> void:
 	_suits[BIG_JOKER_ID] = NO_SUIT
 
 
-## A deck with the saved slots in place of the plain deck's cards. JSON keys are text, so
-## slot IDs come back from it as strings.
+## Returns a deck with the saved slots replacing the standard cards. JSON keys are text, so
+## slot IDs are parsed from strings.
 static func from_dict(data: Dictionary) -> Deck:
 	var deck: Deck = Deck.new()
 	for key: Variant in data:
@@ -52,8 +49,8 @@ static func from_dict(data: Dictionary) -> Deck:
 	return deck
 
 
-## True when data has the saved shape: slot IDs below the jokers', each to a rank from 3
-## to 2 and a suit.
+## Returns true when `value` has the saved shape: slot IDs below the jokers', each mapping
+## to a rank from 3 to 2 and a suit.
 static func is_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
@@ -77,8 +74,8 @@ static func is_valid(value: Variant) -> bool:
 	return true
 
 
-## The slots whose card is not the plain deck's, each to its rank and suit, so a deck
-## nobody changed saves as nothing.
+## Returns the slots that differ from the standard deck, each as [rank, suit]; an unchanged
+## deck gives an empty dictionary.
 func to_dict() -> Dictionary:
 	var changed: Dictionary[String, Array] = {}
 	for slot: int in changed_slots():
@@ -86,7 +83,7 @@ func to_dict() -> Dictionary:
 	return changed
 
 
-## A deck of its own with the same card in every slot, so changing one leaves the other.
+## Returns an independent deck with the same card in every slot.
 func copy() -> Deck:
 	var deck: Deck = Deck.new()
 	deck._ranks = _ranks.duplicate()
@@ -94,22 +91,22 @@ func copy() -> Deck:
 	return deck
 
 
-## The rank of the card in the slot, a Ranks index.
+## Returns the rank (a Ranks index) of the card in `slot`.
 func rank_of(slot: int) -> int:
 	return _ranks[slot]
 
 
-## The suit of the card in the slot, or NO_SUIT for a joker.
+## Returns the suit of the card in `slot`, or NO_SUIT for a joker.
 func suit_of(slot: int) -> int:
 	return _suits[slot]
 
 
-## A fresh, unmarked card for the slot, as a deal builds it.
+## Returns a new, unmarked card for `slot`.
 func card(slot: int) -> CardInstance:
 	return CardInstance.new(slot, _ranks[slot], _suits[slot], CardInstance.Origin.DECK)
 
 
-## A fresh, unmarked card for every slot, in slot order.
+## Returns a new, unmarked card for every slot, in slot order.
 func cards() -> Array[CardInstance]:
 	var all: Array[CardInstance] = []
 	for slot: int in SIZE:
@@ -117,7 +114,7 @@ func cards() -> Array[CardInstance]:
 	return all
 
 
-## How many cards of each rank the deck holds.
+## Returns how many cards of each rank the deck holds.
 func rank_counts() -> PackedByteArray:
 	var counts: PackedByteArray = PackedByteArray()
 	counts.resize(Ranks.COUNT)
@@ -126,13 +123,13 @@ func rank_counts() -> PackedByteArray:
 	return counts
 
 
-## Puts the card of rank and suit in the slot, in place of the one there.
+## Replaces the card in `slot` with one of `rank` and `suit`.
 func replace(slot: int, rank: int, suit: int) -> void:
 	_ranks[slot] = rank
 	_suits[slot] = suit
 
 
-## The slots whose card is not the plain deck's, in slot order.
+## Returns the slots that differ from the standard deck, in slot order.
 func changed_slots() -> Array[int]:
 	var plain: Deck = Deck.new()
 	var slots: Array[int] = []

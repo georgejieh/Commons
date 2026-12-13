@@ -1,14 +1,14 @@
 class_name IronRiceBowlEffect
 extends ModifierEffect
-## The holder's plays gain flat Grain, and their Rate can't rise above a cap.
+## Iron Rice Bowl: the holder's plays gain flat Grain, and their Rate cannot exceed a cap.
 
-## Parameter key: the flat Grain each of the holder's plays gains.
+## Parameter key: flat Grain each of the holder's plays gains.
 const GRAIN: String = "grain"
-## Parameter key: the most Rate the holder's plays may score with.
+## Parameter key: maximum Rate the holder's plays may score with.
 const RATE_CAP: String = "rate_cap"
 
 
-## Needs the Grain and the Rate cap.
+## Returns the parameters the effect needs: the Grain and the Rate cap.
 func required_parameters() -> PackedStringArray:
 	return PackedStringArray([GRAIN, RATE_CAP])
 

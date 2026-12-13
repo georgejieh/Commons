@@ -1,10 +1,10 @@
 class_name BotPlay
 extends RefCounted
-## A bot's decision on its turn. A pass is a pass pattern.
+## A bot's decision on its turn. A pass is a Pattern of type PASS.
 
-## The play the bot chose; a pass pattern when it passes.
+## The chosen play.
 var pattern: Pattern
-## Which rule picked the play, for tests; NONE when no rule is recorded.
+## Which rule picked the play; NONE when none is recorded.
 var rationale: BotRationale.Code
 
 
@@ -13,6 +13,6 @@ func _init(chosen: Pattern, why: BotRationale.Code = BotRationale.Code.NONE) -> 
 	rationale = why
 
 
-## True when the bot passes instead of playing cards.
+## Returns true when the bot passes.
 func is_pass() -> bool:
 	return pattern.type == Pattern.Type.PASS
