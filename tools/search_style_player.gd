@@ -95,7 +95,8 @@ static func tested_seat(deal_seed: int) -> int:
 ## `native` is the extension's NativeSearch object; `halving` holds the budget, the first
 ## round's deals and the plays kept; `outrank_margin` sets `margin` and `dealing` sets
 ## `inference`. `expert` returns a stock Expert's play for the same arguments as
-## SearchStrengthMatch.decide_a. The first `check` ranked decisions are also compared with
+## SearchStrengthMatch.decide_a, or is not valid to leave `expert_same` at 0. The first
+## `check` ranked decisions whose rollouts give no seat a lead habit are also compared with
 ## ExpertSearch.roll.
 func _init(
 	native: Object,
@@ -145,7 +146,8 @@ func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> Bot
 		config,
 		margin,
 		habits.model_rows(seat, view.public.landlord),
-		habits.in_replay()
+		habits.in_replay(),
+		habits.model_lead_rows(seat, view.public.landlord)
 	)
 	if ranking.plays.size() == 1:
 		return _taken(ranking.plays[0])
@@ -167,10 +169,11 @@ func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> Bot
 	_tally_room(ranking, chosen, round_state)
 	prep_ms.append((call_started - started) / USEC_PER_MSEC)
 	native_ms.append((finished - call_started) / USEC_PER_MSEC)
-	var expert_play: BotPlay = _expert.call(round_state, table, config)
-	if expert_play.pattern.equals(ranking.plays[order[0]]):
-		expert_same += 1
-	if _check_left > 0:
+	if _expert.is_valid():
+		var expert_play: BotPlay = _expert.call(round_state, table, config)
+		if expert_play.pattern.equals(ranking.plays[order[0]]):
+			expert_same += 1
+	if _check_left > 0 and ranking.is_checkable():
 		_check(ranking)
 	return _taken(ranking.plays[chosen])
 

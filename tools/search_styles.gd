@@ -14,18 +14,29 @@ extends SceneTree
 ## of the named groups (trios, pairs, chains, bombs, joined by "+"); --model rollouts gives
 ## B's seats that bias in A's rollouts, --model both in the replay that weighs dealt worlds
 ## too, and --model-size gives the model a size of its own.
+## --their-lead GROUPS (with --against medium) seats a habitual Medium in B's seats: each
+## decides by the native rollout policy and, when it leads and holds a group of a type of the
+## named groups, leads the weakest such group. --their-villager NAME seats a prototype villager
+## in B's seats instead, ranking on uniform deals with A's budget. --model then gives B's seats
+## the lead habit in A's rollouts, or in the replay too: B's own, or the types of the groups
+## --model-lead names. The rows count B's leads of those types, or of the villager's liked
+## types, among all its leads and among those where it could make one.
 ## Exits 1 on an illegal action, a ranking the native search refuses, a first round that
-## differs from GDScript under --check, or when the extension does not load.
+## differs from GDScript under --check, a habitual seat whose native policy with no lead habit
+## plays otherwise than Medium under --check, or when the extension does not load.
 
 const USAGE: String = (
 	"search_styles.gd -- [--deals N] [--seed S] [--villager NAME|all] [--partner NAME]"
 	+ " [--band F] [--liking F] [--cooperation F] [--budget N] [--first N] [--keep N]"
 	+ " [--margin F] [--oversample N] [--doubt F] [--partial F] [--pool N] [--cutoff F]"
-	+ " [--against medium|hard|expert] [--their-liking GROUPS:SIZE] [--model none|rollouts|both]"
-	+ " [--model-size F] [--wild N] [--check N] [--extension PATH] [--out PATH]"
+	+ " [--against medium|hard|expert] [--their-liking GROUPS:SIZE] [--their-lead GROUPS]"
+	+ " [--their-villager NAME] [--model none|rollouts|both] [--model-size F]"
+	+ " [--model-lead GROUPS] [--wild N] [--check N] [--extension PATH] [--out PATH]"
 )
 const DEFAULT_EXTENSION: String = "native/search_gd/search_gd.gdextension"
 const DEFAULT_OUT: String = "reports/search_styles.csv"
+## The opponent's name in the report when side B is a prototype villager.
+const VILLAGER_OPPONENT: String = "villager"
 ## Added to the report's name for the hand distances by stage of the game.
 const HANDS_SUFFIX: String = "_hands"
 const ALL: String = "all"
@@ -56,6 +67,9 @@ var _wild: int
 var _check: int
 var _partner: SearchStyle = null
 var _habits: SearchHabits
+var _their_villager: SearchStyle = null
+var _habitual: SearchHabitualSeat = null
+var _their_player: SearchStylePlayer = null
 
 
 func _initialize() -> void:
@@ -76,6 +90,7 @@ func _initialize() -> void:
 		"trios": TRIOS, "pairs": PAIRS, "chains": CHAINS, "bombs": BOMBS
 	}
 	_habits = SearchHabits.from_options(options, groups)
+	_read_opponent(options)
 	_check = options.integer("check", 0, 0)
 	_wild = options.integer("wild", 0, 0, TournamentRun.MAX_WILD)
 	var extension: String = options.path("extension", DEFAULT_EXTENSION)
@@ -143,9 +158,17 @@ func _run(chosen: Array[SearchStyle], deals: int, first_seed: int, out: String) 
 			match_play.play_deal(deal_seed)
 		if partner != player:
 			faults += partner.differences + partner.refused
+		var their_checks: Vector2i = Vector2i.ZERO
+		if _habitual != null:
+			their_checks = Vector2i(_habitual.checked, _habitual.differences)
+			faults += _habitual.differences + _habitual.refused
+		if _their_player != null:
+			faults += _their_player.refused
 		var seconds: float = (Time.get_ticks_msec() - started) / MSEC_PER_SEC
 		var settings: Array = _settings(villager, deals, first_seed)
-		lines.append(SearchStyleReport.row(player, match_play, settings, first_seed, seconds))
+		lines.append(
+			SearchStyleReport.row(player, match_play, settings, first_seed, seconds, their_checks)
+		)
 		print(lines[-1])
 		all_shares.append(player.type_shares())
 		hand_lines.append_array(_hand_lines(villager.name, player.accuracy, hand_lines.is_empty()))
@@ -159,7 +182,7 @@ func _run(chosen: Array[SearchStyle], deals: int, first_seed: int, out: String) 
 func _settings(villager: SearchStyle, deals: int, first_seed: int) -> Array:
 	var settings: Array = [deals, first_seed, _halving.x, _halving.y, _halving.z, _margin]
 	settings.append_array(Array(_inference))
-	settings.append(_against)
+	settings.append(VILLAGER_OPPONENT if _their_villager != null else _against)
 	settings.append(_partner.name if _partner != null else villager.name)
 	settings.append(_wild)
 	settings.append_array(_habits.settings())
@@ -175,17 +198,55 @@ func _player(villager: SearchStyle, match_play: SearchStrengthMatch) -> SearchSt
 
 
 # A stock Expert's config for side A, whose search seed and weights the ranking uses, and
-# side B's tier by name with its habit as its type bias.
+# side B's tier by name with its habit as its type bias, or an Expert's config for a villager.
 func _match() -> SearchStrengthMatch:
-	var side_b: BotConfig = BotConfig.new(
-		BotConfig.DEFAULT_WEIGHTS, SearchStrengthMatch.OPPONENTS[_against]
-	)
+	var tier: BotConfig.Tier = SearchStrengthMatch.OPPONENTS[_against]
+	if _their_villager != null:
+		tier = BotConfig.Tier.EXPERT
+	var side_b: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier)
 	side_b.type_bias = _habits.their_bias()
 	var match_play: SearchStrengthMatch = SearchStrengthMatch.new(
 		_native, BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT), side_b, 0
 	)
 	match_play.wild = _wild
+	match_play.b_lead_types = _habits.reported_leads()
+	_seat_b(match_play)
 	return match_play
+
+
+# Seats a habitual Medium or a villager in B's seats when asked; a new one for each match.
+func _seat_b(match_play: SearchStrengthMatch) -> void:
+	_habitual = null
+	_their_player = null
+	if not _habits.lead_liked.is_empty():
+		_habitual = SearchHabitualSeat.new(_native, _habits.their_lead(), _check > 0)
+		match_play.decide_b = _habitual.decide
+	elif _their_villager != null:
+		_their_player = SearchStylePlayer.new(
+			_native,
+			_their_villager,
+			_halving,
+			_margin,
+			PackedFloat64Array(SearchRanking.NO_INFERENCE),
+			Callable(),
+			0
+		)
+		match_play.decide_b = _their_player.decide
+		if match_play.b_lead_types.is_empty():
+			match_play.b_lead_types = _their_villager.liked_types()
+
+
+# Reads --their-villager and refuses opponents that do not go together.
+func _read_opponent(options: ToolOptions) -> void:
+	if not _habits.villager_name.is_empty():
+		var named: Array[SearchStyle] = _chosen(options, _habits.villager_name)
+		_their_villager = named[0] if named.size() == 1 else null
+		if named.size() > 1:
+			options.refuse("--their-villager takes one prototype's name.")
+		if not _habits.lead_liked.is_empty() or not _habits.liked.is_empty():
+			options.refuse("--their-villager takes neither --their-lead nor --their-liking.")
+	if not _habits.lead_liked.is_empty() and _against != "medium":
+		options.refuse("--their-lead seats a habitual Medium and takes --against medium.")
 
 
 # Side A's play with a partner: the landlord's seat and the tested peasant seat go to
@@ -237,7 +298,9 @@ static func _chosen(options: ToolOptions, wanted: String) -> Array[SearchStyle]:
 		if wanted == ALL or wanted == villager.name:
 			found.append(villager)
 	if found.is_empty():
-		options.refuse("--villager and --partner take a prototype's name, not '%s'." % wanted)
+		options.refuse(
+			"--villager, --partner and --their-villager take a prototype's name, not '%s'." % wanted
+		)
 	return found
 
 
