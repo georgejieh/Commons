@@ -1,8 +1,8 @@
 # Code standard
 
-One page: what every script in Commons is held to. It is Godot's [GDScript style guide](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html) and [best practices](https://docs.godotengine.org/en/4.7/tutorials/best_practices/index.html), plus the project's own rules. [CLAUDE.md](../CLAUDE.md) has the layers and the commands; [ARCHITECTURE.md](ARCHITECTURE.md) has the design.
+The rules every script in Commons follows: Godot's [GDScript style guide](https://docs.godotengine.org/en/4.7/tutorials/scripting/gdscript/gdscript_styleguide.html) and [best practices](https://docs.godotengine.org/en/4.7/tutorials/best_practices/index.html), plus the project's own rules. [DEVELOPMENT.md](DEVELOPMENT.md) has the commands and [ARCHITECTURE.md](ARCHITECTURE.md) has the design.
 
-These are rules, not a description. Code that does not meet one is at fault, whatever its age. The tools hold the first section; a reviewer holds the rest.
+The tools enforce the first section. A reviewer checks the rest.
 
 ## What the tools hold
 
@@ -20,6 +20,7 @@ The tools do not see what a name means, whether a comment is true, how long a fu
 ## Names and shape
 
 - Files `snake_case.gd`, one class a file, `class_name` in `PascalCase`. Functions and variables `snake_case`, private ones with a leading underscore. Constants `CONSTANT_CASE`, but a constant that holds a loaded class is `PascalCase`. Enums `PascalCase` and singular, members `CONSTANT_CASE`.
+- A parameter or local is named for what it holds: `text_width`, not `wide`; `is_landlord`, not `flag`. Descriptive, not wordy. Short conventional names (`i`, `x`, `rect`, `font`) are fine in a small scope.
 - A function is named for what it does (`deal`, `apply`), an accessor for what it returns (`path()`, `notice()`), a question as one (`is_open`, `has_card`, `shows_notice`). Signals are in the past tense (`changed`, `opened`, `dismissed`).
 - Order in a script, as the style guide has it: `@tool` and other script annotations, `class_name`, `extends`, the `##` doc comment, signals, enums, constants, static variables, exported variables, other variables, `@onready` variables, `_static_init` and the static functions, the engine's virtual functions (`_init`, `_enter_tree`, `_ready`, then the rest), overridden functions of the project's own, the remaining functions, inner classes. Public comes before private.
 - A file stays under about 400 lines and a function under about 50. One that must be longer says why in one line at its top, and the reason has to be true of the whole file, not of the part that was there first.
@@ -36,8 +37,11 @@ The tools do not see what a name means, whether a comment is true, how long a fu
 
 ## Comments
 
-- A `##` doc comment heads every script and every public member: what it is for and what a caller must know, in plain sentences. Each member gets its own; a comment above a group documents only the first.
-- A comment says why the code is so, for a reader a year from now. It cites the ADR that decided it. It does not cite a checklist item or a playtest, narrate a change ("now", "no longer", "as before"), restate the line under it, or run longer than its reason.
+- A `##` doc comment heads every script and every public member, and a test enforces it. Each member gets its own; a comment above a group documents only the first.
+- A class doc is one to three lines: what the class is and what it is responsible for. A member doc is one line: what it does or holds, with its unit. Do not restate the name or the type.
+- A doc comment is self-contained. It does not cite a decision record, a document, an issue, a playtest or the history of the code. If a reason matters, state the reason.
+- An inline `#` comment is for code that is not self-explanatory: a reason, a constraint, an engine quirk. It does not restate the line under it or narrate a change ("now", "no longer", "as before").
+- Write in plain technical English and the present tense. Leave out adjectives that carry no information.
 - An accessor that exists so a test can see a state says "for tests" and is named for what the player would see.
 
 ## Rules of the house
