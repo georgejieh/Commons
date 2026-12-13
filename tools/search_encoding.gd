@@ -61,6 +61,17 @@ static func weights(bot_weights: BotWeights) -> PackedFloat64Array:
 	return values
 
 
+## Returns each seat's bonus per Pattern.Type, seat by seat, for the native search to read
+## after the weights; a seat with no row or an empty one gets zeros.
+static func type_biases(rows: Array[PackedFloat32Array]) -> PackedFloat64Array:
+	var values: PackedFloat64Array = PackedFloat64Array()
+	for seat: int in Seats.COUNT:
+		var row: PackedFloat32Array = rows[seat] if seat < rows.size() else PackedFloat32Array()
+		for type: int in Pattern.Type.size():
+			values.append(row[type] if type < row.size() else 0.0)
+	return values
+
+
 ## Returns the position: landlord, seat, trick owner, passes, bomb flag, seat-table count,
 ## a flag and the play on the table, the candidates, then each seat table's rule-set index,
 ## rank order and standings.

@@ -32,7 +32,8 @@ pub struct Midround {
 /// Returns the decision of the seat to act after the first `moves` moves of `roll`, a
 /// rollout of `recorded` from a lead, with `seed` as the search seed. Returns `None` when
 /// the decision is not a lead, the moves end the round or run past it, the trick on the
-/// table holds a bomb, or the seat has fewer than two plays.
+/// table holds a bomb, or the seat has fewer than two plays or one that empties its hand,
+/// which leaves a ranking nothing to roll out.
 pub fn after(
     recorded: &RecordedDecision,
     roll: &RecordedRoll,
@@ -72,7 +73,13 @@ pub fn after(
     decision.owner = trick.owner;
     decision.passes = trick.passes;
     decision.candidates = candidates(&decision, &hands);
-    if decision.candidates.len() < 2 {
+    let hand_size = ranks::total(&hands[seat]);
+    if decision.candidates.len() < 2
+        || decision
+            .candidates
+            .iter()
+            .any(|play| play.card_count == hand_size)
+    {
         return None;
     }
     let deal = deal_for(&decision, &hands, moves, &landlord_played, seed)?;

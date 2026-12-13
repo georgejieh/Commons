@@ -1,10 +1,11 @@
 //! The play every seat makes inside a rollout: `Bot.decide_play` for the config rollouts play
-//! by (`BotConfig.rollout_config`), a Medium bot with a new config's traits. Medium does not
-//! read the table, so the Hard branches of the lead and follow policies never run here, and
-//! a new config neither slacks nor plays greedily.
+//! by (`BotConfig.rollout_config`), a Medium bot with a new config's traits and the seat's
+//! bonus per play kind as its `type_bias`. Medium does not read the table, so the Hard
+//! branches of the lead and follow policies never run here, and a new config neither slacks
+//! nor plays greedily.
 
 use crate::decomposer::HandDecomposer;
-use crate::pattern::{Kind, Pattern};
+use crate::pattern::{KIND_COUNT, Kind, Pattern};
 use crate::random::{self, Pcg32};
 use crate::ranks::{self, Counts};
 use crate::scorer::Scorer;
@@ -57,11 +58,13 @@ pub struct Scratch {
 }
 
 /// Returns the play for `legal` (from lean generation); a pass only when following.
+/// `type_bias` is added to the score of every play of its kind.
 pub fn decide(
     view: &View,
     legal: &mut Vec<Pattern>,
     table: &SeatTable,
     weights: &Weights,
+    type_bias: &[f64; KIND_COUNT],
     decomposer: &mut HandDecomposer,
     scratch: &mut Scratch,
 ) -> Pattern {
@@ -74,7 +77,14 @@ pub fn decide(
         scored,
         kept,
     } = scratch;
-    let scorer = Scorer::new(view.own, table.rank_map, weights, decomposer, scored);
+    let scorer = Scorer::new(
+        view.own,
+        table.rank_map,
+        weights,
+        type_bias,
+        decomposer,
+        scored,
+    );
     let mut position = Position::new(view, table, weights, scorer, groups);
     if view.current.is_none() {
         position.lead(legal)
