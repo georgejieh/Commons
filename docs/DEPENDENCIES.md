@@ -5,7 +5,10 @@
 | [Godot AI](https://github.com/hi-godot/godot-ai) (`addons/godot_ai`) | 4.3.1 (`35da2c2`) | MIT | Lets an AI coding agent drive the Godot editor; development only | Coding-Solo/godot-mcp, no commits since 2026-04-16 |
 | [gdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) (`addons/gdUnit4`) | v6.2.2 (`0127a55`) | MIT | Test framework; development only | Hand-written runner |
 | [gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit) | 4.5.0 | MIT | Lint and format; development only | Nothing |
-| [godot-rust (gdext)](https://github.com/godot-rust/gdext) | `godot` crate 0.5.6, pinned in `native/search_gd/Cargo.toml` | MPL-2.0 | Binds the native search prototype to GDScript; not shipped | Nothing |
+| [godot-rust (gdext)](https://github.com/godot-rust/gdext) (crates `godot`, `godot-core`, `godot-ffi`, `godot-cell`) | 0.5.6, unmodified, pinned in `native/search_gd/Cargo.toml` and `native/Cargo.lock` | MPL-2.0 | Binds the native search to the engine; linked into the native search library, which ships | Nothing |
+| [glam](https://github.com/bitshifter/glam-rs) | 0.32.1, unmodified, pinned in `native/Cargo.lock` | MIT OR Apache-2.0 | Vector types gdext uses; linked into the native search library, which ships | Nothing |
+| [libc](https://github.com/rust-lang/libc) | 0.2.191, unmodified, pinned in `native/Cargo.lock` | MIT OR Apache-2.0 | C types gdext uses on Linux; linked into the Linux native search library, which ships | Nothing |
+| [Rust standard library](https://github.com/rust-lang/rust) | 1.100.1, the toolchain CI builds with | MIT OR Apache-2.0 | Linked into the native search library, which ships | Nothing |
 | [Pillow](https://github.com/python-pillow/Pillow) | 12.0.0 | MIT-CMU | Image work in the art cleanup script; development only | Nothing |
 | [pytest](https://github.com/pytest-dev/pytest) | 8.4.1 | MIT | Tests for the Python tools in `tools/`; development only | Nothing |
 | [Ruff](https://github.com/astral-sh/ruff) | 0.12.9 | MIT | Lint and format for the Python tools, configured in `ruff.toml`; development only | Nothing |
@@ -32,3 +35,5 @@ The fonts are pinned by SHA-256. Re-download only from the google/fonts reposito
 - `NotoSerifSC-Black-subset.ttf` (what `python tools/subset_hanzi_font.py PATH/TO/NotoSerifSC[wght].ttf` writes from that source) b5ebb32ac762178b988fb115c67f6bba1ca5599994f5caa8898b91ba1ca9f0c9
 
 The OFL requires the license to travel with the fonts, so every export preset includes `art/fonts/*.txt`.
+
+The native search library ships beside the game's binary. `native/NOTICES.txt` holds the notices of what is linked into it, with the MIT and MPL-2.0 texts, and the release appends it to `THIRD-PARTY-NOTICES.txt`; update both with `native/Cargo.lock`. MPL-2.0 asks that the source of the files it covers be available: the gdext crates are used unmodified, so their source is the 0.5.6 release named in the table and in the notices.

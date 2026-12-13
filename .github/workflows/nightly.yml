@@ -21,6 +21,7 @@ jobs:
         with:
           lfs: true
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: ./.github/actions/build-native
       - run: bash tools/test.sh
       - name: Tournament
         run: godot --headless --path . --script res://tools/tournament.gd -- --games 2000 --a hard --b medium --bidding
@@ -43,6 +44,7 @@ jobs:
         with:
           lfs: true
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: ./.github/actions/build-native
       - run: godot --headless --path . --import
       - name: Balance
         run: godot --headless --path . --script res://tools/balance.gd -- --minutes 300 --jobs "$(nproc)" --expert-samples 12 --check
@@ -69,6 +71,7 @@ jobs:
         with:
           lfs: true
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: ./.github/actions/build-native
       - run: godot --headless --path . --import
       - name: Soak
         run: godot --headless --path . --script res://tools/soak.gd -- --runs 100 --jobs "$(nproc)" --expert-samples 12

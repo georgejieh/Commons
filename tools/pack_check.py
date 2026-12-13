@@ -1,10 +1,11 @@
 """Lists what a Godot pack holds and fails if anything in it should never ship.
 
-Reads a .pck, a Windows .exe with its pack embedded, or a macOS .zip holding one, in the
-pack formats Godot 4 writes (versions 2 to 4) when the directory is not encrypted. With
---list it prints every path, one per line. It exits 1 and names each path under FORBIDDEN.
-The release and CI exports run it on every preset's build, so a filter that lets a tool, a
-test, a development add-on or a working file into the game fails the build.
+Reads a .pck or a Windows .exe with its pack embedded, in the pack formats Godot 4 writes
+(versions 2 to 4) when the directory is not encrypted. With --list it prints every path, one
+per line. It exits 1 and names each path under FORBIDDEN or named in FORBIDDEN_NAMES. The
+release and CI exports run it on every preset's build, so a filter that lets a tool, a test,
+a development add-on, a working file or the native search's sources and builds into the game
+fails the build. The native library ships beside the game's binary, never inside its pack.
 
     python tools/pack_check.py PACK [PACK ...] [--list]
 """
@@ -12,7 +13,6 @@ test, a development add-on or a working file into the game fails the build.
 import argparse
 import struct
 import sys
-import zipfile
 from pathlib import Path
 
 MAGIC = 0x43504447  # "GDPC"
@@ -21,7 +21,8 @@ RELATIVE_FILE_BASE = 2
 RESERVED_WORDS = 16
 
 # Path prefixes, relative to res://, that never ship: development add-ons, tools, tests,
-# documents, reports, the art and sound working files, and local tooling folders.
+# documents, reports, the art and sound working files, the native search's sources and
+# builds, and local tooling folders.
 FORBIDDEN = (
     ".claude/",
     ".github/",
@@ -37,6 +38,7 @@ FORBIDDEN = (
     "build/",
     "design/",
     "docs/",
+    "native/",
     "reports/",
     "tests/",
     "tools/",
@@ -44,6 +46,8 @@ FORBIDDEN = (
     "README.md",
     "requirements-dev.txt",
 )
+# File names and endings that never ship wherever they are: Rust sources and manifests.
+FORBIDDEN_NAMES = (".rs", "Cargo.toml", "Cargo.lock")
 
 
 class PackError(Exception):
@@ -87,21 +91,9 @@ def paths(data: bytes) -> list[str]:
     return found
 
 
-def read(pack: str | Path) -> bytes:
-    """The bytes of the pack in a file: the file itself, or the .pck inside a .zip."""
-    pack = Path(pack)
-    if pack.suffix == ".zip":
-        with zipfile.ZipFile(pack) as bundle:
-            inside = [name for name in bundle.namelist() if name.endswith(".pck")]
-            if len(inside) != 1:
-                raise PackError(f"{pack} holds {len(inside)} packs")
-            return bundle.read(inside[0])
-    return pack.read_bytes()
-
-
 def forbidden(names: list[str]) -> list[str]:
-    """The names that are under a forbidden prefix."""
-    return [name for name in names if name.startswith(FORBIDDEN)]
+    """The names that are under a forbidden prefix or end in a forbidden name."""
+    return [name for name in names if name.startswith(FORBIDDEN) or name.endswith(FORBIDDEN_NAMES)]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -112,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     failed = False
     for pack in args.packs:
-        names = paths(read(pack))
+        names = paths(Path(pack).read_bytes())
         if args.list:
             print("\n".join(names))
         bad = forbidden(names)

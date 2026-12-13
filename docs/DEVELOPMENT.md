@@ -4,12 +4,15 @@ How to set up, test and build Commons. The design of the code is in [ARCHITECTUR
 
 ## Setup
 
-You need Godot 4.7.2 on your path as `godot`, Git LFS, and Python 3.10 or newer for the asset tools. `tools/test.sh` runs another binary when `GODOT_BIN` names one; the commands below call `godot` directly. An export also needs the Godot 4.7.2 export templates. The linters are `gdlint` and `gdformat` from gdtoolkit and `ruff`; install them from `requirements-dev.txt`, or have `uvx` available and the scripts fetch them.
+You need Godot 4.7.2 on your path as `godot`, Git LFS, Rust 1.100.1 for the native search library, and Python 3.10 or newer for the asset tools. `tools/test.sh` runs another binary when `GODOT_BIN` names one; the commands below call `godot` directly. An export also needs the Godot 4.7.2 export templates. The linters are `gdlint` and `gdformat` from gdtoolkit and `ruff`; install them from `requirements-dev.txt`, or have `uvx` available and the scripts fetch them.
 
 ```bash
 git config core.hooksPath .githooks   # lint on commit, once per clone
+bash tools/build_native.sh            # build the native search library, after every change to native/
 godot --headless --path . --import    # import assets, once per clone
 ```
+
+`tools/build_native.sh` builds the library in release for the system it runs on and copies it to `native/bin/`, where `native_search.gdextension` loads it from. On Linux, `--windows` also cross-builds the Windows library; it needs the `x86_64-pc-windows-gnu` Rust target and MinGW-w64. Without the library the game runs, logs an error that names the command, and its villagers play without searching.
 
 Run every command below from the repository root, in Bash.
 
@@ -35,7 +38,7 @@ godot --headless --path . --export-release Windows build/windows/Commons.exe
 python tools/pack_check.py build/windows/Commons.exe --list
 ```
 
-`Linux` exports the same way to `build/linux/Commons.x86_64`. `pack_check.py` lists what a build packs and exits 1 if it holds anything that must not ship (tools, tests, documents, development add-ons, working files). CI runs it on every export.
+`Linux` exports the same way to `build/linux/Commons.x86_64`. Build the native library for the target system first: the export copies it beside the binary (`search_gd.dll`, `libsearch_gd.so`), and a build needs that file to run. The game ships for Windows and Linux only. `pack_check.py` lists what a build packs and exits 1 if it holds anything that must not ship (tools, tests, documents, development add-ons, working files). CI runs it on every export.
 
 The game starts the full eight-Year run. Launch it with `-- --demo` for the one-Year demo.
 

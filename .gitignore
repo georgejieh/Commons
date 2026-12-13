@@ -9,7 +9,6 @@
 /export/
 *.pck
 *.AppImage
-*.dmg
 
 # Test and harness output
 /reports/
@@ -36,7 +35,7 @@ venv/
 # Optional DouZero benchmark weights
 *.ckpt
 
-# Secrets and signing (itch.io butler, Windows and macOS signing)
+# Secrets and signing (itch.io butler, Windows signing)
 .env
 .env.*
 !.env.example
@@ -69,4 +68,5 @@ AGENTS.md
 
 # Native search build output
 /native/target/
+/native/bin/
 /native/search/tests/fixtures/
