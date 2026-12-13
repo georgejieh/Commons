@@ -1,8 +1,6 @@
 extends GdUnitTestSuite
-## ADR 0025's lineage: every row of the table from a built final state, the loyal family
-## rule with its ties and with nobody warm, The Commons' two, a death leaving nothing; the
-## next run taking it once and clearing it from the profile, a family missing from its
-## roster skipped, and starting amounts adding up with the household and the stake.
+## Lineage left by a finished run and inherited by the next: each ending's lineage kind, the
+## loyal family rules, the profile written, and the starting values the next run takes.
 
 const START_TIME: int = 1_763_500_000
 const METERS: MeterTable = RunDefaults.METERS
@@ -24,8 +22,8 @@ func after_test() -> void:
 	_profile.delete()
 
 
-## A full run at its end: Famine, Denunciation, Resentment and the final Year's rounds as
-## landlord of four, with the village's first families.
+## Returns a finished full run with the given meters and landlord rounds (of four) in the
+## final Year, with the village's first families.
 func _ended(famine: int, denunciation: int, resentment: int, landlord_rounds: int) -> RunState:
 	var state: RunState = RunState.new(9300)
 	state.identity.kind = RunIdentity.Kind.FULL
@@ -114,12 +112,12 @@ func test_the_heirloom_varies_by_run_and_its_suits_are_even() -> void:
 
 
 func test_the_loyal_family_rule() -> void:
-	# A tie goes to the earlier in roster order: wang before li.
+	# A tie goes to the family earlier in roster order: wang before li.
 	var state: RunState = _ended(30, 20, 40, 0)
 	_feed(state, "li", 2)
 	_feed(state, "wang", 2)
 	assert_array(RunLineage.loyal_families(state, MEMORY, 1)).is_equal(["wang"])
-	# The lowest grudge wins over roster order.
+	# The lowest grudge beats roster order.
 	_feed(state, "li", 1)
 	assert_array(RunDefaults.VILLAGE.families.slice(0, 2).map(_id)).is_equal(["wang", "li"])
 	assert_array(RunLineage.loyal_families(state, MEMORY, 1)).is_equal(["li"])
@@ -127,12 +125,12 @@ func test_the_loyal_family_rule() -> void:
 	Roster.entry(state, "li").status = RosterEntry.Status.DEAD
 	Roster.entry(state, "wang").status = RosterEntry.Status.REEDUCATION
 	assert_array(RunLineage.loyal_families(state, MEMORY, 2)).is_empty()
-	# A grudge of zero or more is nobody's loyalty, and leaves no lineage.
+	# A grudge of zero or more is not loyalty and leaves no lineage.
 	var cold: RunState = _ended(30, 20, 40, 0)
 	_feed(cold, "zhao", 1, 1)
 	assert_float(cold.memory.grudge("zhao", MEMORY)).is_greater_equal(0.0)
 	assert_str(_left(cold).kind).is_equal(RunLineage.NONE)
-	# The Commons takes the two lowest that qualify, or the one there is.
+	# The Commons ending takes the two lowest grudges that qualify, or the one there is.
 	var commons: RunState = _ended(10, 10, 0, 0)
 	_feed(commons, "sun", 1)
 	assert_array(RunLineage.families(_left(commons).values)).is_equal(["sun"])
@@ -177,7 +175,7 @@ func test_the_heirloom_goes_into_the_plot_first_and_is_taken_once() -> void:
 	for card: CardInstance in state.inventory.plot.slice(1):
 		assert_str(card.enhancement_id()).is_empty()
 		assert_bool(card.base_rank() == Ranks.KING and card.suit() == 1).is_false()
-	# Taken out of the profile at the start: the next run inherits nothing.
+	# The lineage is removed from the profile at the start, so the next run inherits nothing.
 	assert_str(Profile.read(_profile).lineage_kind).is_empty()
 	assert_int(_start().inventory.plot.size()).is_equal(0)
 
@@ -194,7 +192,7 @@ func test_a_loyal_family_is_set_to_four_feedings_after_the_carry_over() -> void:
 	var state: RunState = _start()
 	assert_float(state.memory.count("wang", SetSummary.Kind.FED)).is_equal(4.0)
 	assert_float(state.memory.count("wang", SetSummary.Kind.BOMBED)).is_equal(0.0)
-	# The others carry over as usual, and Tang, not in this run's roster, is skipped.
+	# Other families carry over normally; Tang, not in this run's roster, is skipped.
 	assert_float(state.memory.count("li", SetSummary.Kind.FED)).is_equal(6.0 * MEMORY.kept_per_run)
 	assert_object(Roster.entry(state, "tang")).is_null()
 	assert_bool(state.memory.counts.has("tang")).is_false()
@@ -213,7 +211,7 @@ func test_a_finished_run_writes_the_next_lineage_and_a_death_none() -> void:
 	var landlord: RunState = _ended(30, 30, 40, 3)
 	ProfileCommits.commit(_profile, landlord, true)
 	assert_str(Profile.read(_profile).lineage_kind).is_equal(RunLineage.HEIRLOOM)
-	# The same record offered again writes nothing new.
+	# Committing the same record again writes nothing new.
 	var again: Dictionary = Profile.read(_profile).lineage_values
 	ProfileCommits.commit(_profile, landlord, true)
 	assert_dict(Profile.read(_profile).lineage_values).is_equal(again)
@@ -221,7 +219,7 @@ func test_a_finished_run_writes_the_next_lineage_and_a_death_none() -> void:
 	died.identity.id = "died"
 	ProfileCommits.commit(_profile, died, true)
 	assert_str(Profile.read(_profile).lineage_kind).is_empty()
-	# A demo run neither takes nor clears one.
+	# A demo run neither takes nor clears a lineage.
 	_write(RunLineage.LABEL, {})
 	var demo: RunState = RunStarter.state(
 		RunRequest.new(RunRequest.DEMO, 9600, START_TIME), _profile
@@ -241,9 +239,8 @@ func _id(family: FamilyDef) -> String:
 	return family.id
 
 
-## The profile file each lineage is written into at a run's end, and as the next run
-## takes it, is the same byte for byte as the committed one: an heirloom, a loyal family,
-## the label and a death's nothing.
+## The profile file written at a run's end and after the next run takes the lineage matches
+## the golden file byte for byte, for an heirloom, a loyal family, the label and a death.
 func test_the_profile_file_each_lineage_writes_is_unchanged() -> void:
 	var ends: Array[Array] = [[30, 30, 40, 3], [30, 20, 40, 0], [20, 80, 40, 1], [100, 40, 40, 3]]
 	var written: PackedStringArray = []

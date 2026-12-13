@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0021's Cadres on screen: the rank picker in the black market, counts on the
-## notice board, The Bookkeeper in the Quota report, and the collection's sections, the
-## Cadres of both shops first, that scroll with focus.
+## Cadres on screen: the rank picker in the black market, counts on the notice board, The
+## Bookkeeper in the Quota report, and the collection's sections (both shops' Cadres first),
+## which scroll with focus.
 
 const SEED: int = 4301
 
@@ -26,7 +26,7 @@ func _loop() -> RunLoop:
 	return _app.controller.run_loop()
 
 
-## Opens the black market with Rehabilitation on its first slot. The stock is set behind
+## Opens the black market with Rehabilitation in its first slot. The stock is set behind
 ## the controller, so this visit is never replayed.
 func _market_with_rehabilitation() -> StoreScreen:
 	_app.controller.finish_set()
@@ -57,7 +57,7 @@ func test_buying_a_rank_cadre_asks_for_a_rank_then_seals_it_with_the_rank() -> v
 	assert_int(chips[0].rank).is_equal(Ranks.THREE)
 	assert_int(chips[-1].rank).is_equal(Ranks.TWO)
 	await await_idle_frame()
-	# Focus lands on the first ticket and walks along the strip and down to Cancel.
+	# Focus lands on the first ticket, walks along the strip and then down to Cancel.
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(chips[0])
 	assert_object(chips[0].find_valid_focus_neighbor(SIDE_RIGHT)).is_same(chips[1])
 	var cancel: Button = picker.cancel_button
@@ -111,7 +111,7 @@ func test_a_cadre_with_a_count_shows_it_on_its_card_and_swells_when_it_fires() -
 	assert_str(cards[0].tip_rule()).contains("Now +6 Grain on each of your plays.")
 	board.fired(_app.controller, "the_bookkeeper", 2)
 	assert_str(board.count_at(1)).is_equal("+2")
-	# Drawn on the card, never a label over the table.
+	# Drawn on the card, not as a label over the table.
 	assert_int(board.find_children("*", "Label", true, false).size()).is_equal(0)
 
 

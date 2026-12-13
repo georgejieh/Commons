@@ -1,13 +1,13 @@
 extends GdUnitTestSuite
-## A full round can be played with each input method: mouse clicks on cards and
-## buttons, the keyboard alone, and a gamepad alone. Every input goes through the
-## engine's input path, as a player's would.
+## A full round can be played with each input method: mouse clicks on cards and buttons, the
+## keyboard alone, and a gamepad alone. Every input goes through the engine's input path, as a
+## player's would.
 
 enum Method { MOUSE, KEYBOARD, GAMEPAD }
 
 const SEED: int = 4301
 const MAX_STEPS: int = 400
-## Inside a card's uncovered left strip, clear of the next card in the fan.
+## A point inside a card's uncovered left strip, clear of the next card in the fan.
 const GRIP: Vector2 = Vector2(14, 60)
 const KEYS: Dictionary[String, Key] = {
 	"play": KEY_ENTER,
@@ -77,8 +77,8 @@ func _play_round(method: Method) -> void:
 	assert_int(_plays).is_greater(0)
 
 
-## The round is over when the run moved to the next round or the Set ended, not merely
-## when the table closed.
+## The round is over when the run moved to the next round or the Set ended, not just when the
+## table closed.
 func _round_over(start: int) -> bool:
 	var awaiting: int = _app.controller.awaiting()
 	return (

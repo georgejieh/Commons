@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## A scripted smoke test of the demo UI (ADR 0017): every demo screen
-## opens over a live run, back navigation keeps the run, and the table drives a whole
-## Set to its summary through the same buttons a player presses.
+## Smoke test of the demo UI: every demo screen opens over a live run, back navigation keeps
+## the run, and the table plays a whole Set to its summary through the player's buttons.
 
 const SEED: int = 4301
 const SCREENS: Array[String] = [
@@ -49,13 +48,13 @@ func test_every_demo_screen_opens() -> void:
 func test_back_navigation_keeps_the_run() -> void:
 	_app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
-	var was: Dictionary = _app.controller.state_copy().to_dict()
+	var saved_state: Dictionary = _app.controller.state_copy().to_dict()
 	_app.show_screen(ScreenId.SETTINGS)
 	await await_idle_frame()
 	_app.back()
 	await await_idle_frame()
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TABLE)
-	assert_dict(_app.controller.state_copy().to_dict()).is_equal(was)
+	assert_dict(_app.controller.state_copy().to_dict()).is_equal(saved_state)
 
 
 func test_the_table_plays_a_set_to_its_summary() -> void:
@@ -71,7 +70,7 @@ func test_the_table_plays_a_set_to_its_summary() -> void:
 		_press(table, driver)
 		await await_idle_frame()
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.SET_SUMMARY)
-	# The report fills its Quota bar to what was scored and seals it met or short.
+	# The Quota bar fills to the score and is sealed met or short.
 	var report: SetSummaryScreen = _app.switcher.current()
 	var state: RunState = _app.controller.state_copy()
 	var target: float = _app.controller.figures.target()
@@ -82,14 +81,14 @@ func test_the_table_plays_a_set_to_its_summary() -> void:
 	assert_bool(report.bar().is_met()).is_equal(met)
 	var word: String = tr("table.quota_met" if met else "summary.short").to_upper()
 	assert_str(report.bar().seal_word()).is_equal(word)
-	# Then what it paid or cost is counted in.
-	var now: Array[Control] = report.after
-	await TestWait.until(self, _shown.bind(now), "what the Quota paid or cost to be shown")
-	for piece: Control in now:
+	# Then the Quota's payout or cost is counted in.
+	var pieces: Array[Control] = report.after
+	await TestWait.until(self, _shown.bind(pieces), "what the Quota paid or cost to be shown")
+	for piece: Control in pieces:
 		assert_float(piece.modulate.a).is_equal_approx(1.0, 0.01)
 
 
-## Takes the player's turn through the table's own buttons and hand model.
+## Plays the player's turn through the table's buttons and hand model.
 func _press(table: TableScreen, driver: ControllerScript) -> void:
 	match _app.controller.awaiting():
 		RunController.AWAIT_BID:
@@ -107,7 +106,7 @@ func _press(table: TableScreen, driver: ControllerScript) -> void:
 			table.actions.play.pressed.emit()
 
 
-## After a command the buttons stay off until the bots' plays have been shown.
+## The buttons stay disabled after a command until the bots' plays have been shown.
 func test_buttons_lock_while_events_play() -> void:
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
@@ -132,7 +131,7 @@ func test_buttons_lock_while_events_play() -> void:
 		assert_bool(table.actions.play.disabled).is_true()
 
 
-## A shortcut presses the same button a click does: Pass on the bid turns the call down.
+## A shortcut presses the same button a click does: Pass on the bid declines the call.
 func test_a_shortcut_presses_its_button() -> void:
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
@@ -148,15 +147,15 @@ func test_a_shortcut_presses_its_button() -> void:
 
 ## The print pass follows its setting.
 func test_the_post_process_follows_its_setting() -> void:
-	var was: bool = bool(Settings.value("post_process"))
+	var previous_setting: bool = bool(Settings.value("post_process"))
 	Settings.set_value("post_process", false)
 	assert_bool(_app.post.is_on()).is_false()
 	Settings.set_value("post_process", true)
 	assert_bool(_app.post.is_on()).is_true()
-	Settings.set_value("post_process", was)
+	Settings.set_value("post_process", previous_setting)
 
 
-## Sort cycles rank, suit and groups, and the button names the current one.
+## Sort cycles through rank, suit and groups, and the button names the current mode.
 func test_sort_cycles_and_names_its_mode() -> void:
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
@@ -184,16 +183,16 @@ func test_overlays_open_above_the_table() -> void:
 	hud.menu.pressed.emit()
 	var pause: Control = table.pause
 	assert_bool(pause.visible).is_true()
-	# The menu stands on a canvas layer of its own, over everything of the table.
+	# The menu is on its own canvas layer, above the whole table.
 	var layer: CanvasLayer = pause.get_parent() as CanvasLayer
 	assert_object(layer).is_not_null()
 	assert_int(layer.layer).is_equal(PauseMenu.LAYER)
 
 
-## Joining a Set mid-way replays its earlier events without raising their banners.
+## Joining a Set midway replays its earlier events without raising their banners.
 func test_rejoining_the_table_raises_no_old_banner() -> void:
 	var driver: ControllerScript = ControllerScript.new()
-	# An array, so the count the handler keeps is the one the loop reads.
+	# An array, so the handler's count is the one the loop reads.
 	var ended: Array[int] = [0]
 	_app.controller.event_emitted.connect(
 		func(event: RunEvent) -> void:
@@ -206,7 +205,7 @@ func test_rejoining_the_table_raises_no_old_banner() -> void:
 	assert_int(ended[0]).override_failure_message("no round ended").is_greater_equal(1)
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	var moments: TableMoments = table.moments
-	# Timed: that no banner is raised is seen only by giving one the time to come.
+	# Timed: a banner that is never raised can only be shown absent by waiting for one.
 	await await_millis(400)
 	assert_bool(moments.callout.is_showing()).is_false()
 
@@ -249,7 +248,7 @@ func test_a_stocked_plot_opens_the_swap_sheet_over_the_table() -> void:
 		await await_idle_frame()
 	assert_bool(sheet.is_open()).is_true()
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TABLE)
-	# Keeping the hand closes the sheet, with the round ready to play at the same table.
+	# Keeping the hand closes the sheet and leaves the round ready to play.
 	sheet.keep_button().pressed.emit()
 	await await_idle_frame()
 	assert_bool(sheet.is_open()).is_false()
@@ -257,7 +256,7 @@ func test_a_stocked_plot_opens_the_swap_sheet_over_the_table() -> void:
 	assert_int(_app.controller.awaiting()).is_not_equal(RunController.AWAIT_SWAP)
 
 
-## A curve the first scoring round beats many times over.
+## A curve that the first scoring round beats many times over.
 func _easy_sets() -> SetConfig:
 	var params: SetParams = SetConfig.DEFAULT_PARAMS.duplicate()
 	params.targets = params.targets.duplicate()
@@ -265,9 +264,9 @@ func _easy_sets() -> SetConfig:
 	return SetConfig.new(params)
 
 
-## An overfulfilled Quota is sealed met, then overfulfilled in gold; the coupons count
-## in the bonus with the reward, and a second line says how far the norm rose. Reduced
-## motion shows the same at once.
+## An overfulfilled Quota is sealed met, then overfulfilled in gold. The coupon count includes
+## the bonus, and a second line gives how far the norm rose. Reduced motion shows the same
+## at once.
 func test_an_overfulfilled_quota_is_sealed_twice_and_counts_the_bonus() -> void:
 	for reduced: bool in [false, true]:
 		Settings.set_value("reduced_motion", reduced)
@@ -282,31 +281,31 @@ func test_an_overfulfilled_quota_is_sealed_twice_and_counts_the_bonus() -> void:
 		await await_idle_frame()
 		if not reduced:
 			assert_str(report.over_seal_word()).is_empty()
-		var over: Callable = func() -> bool: return not report.over_seal_word().is_empty()
-		await TestWait.until(self, over, "the bar to fill and be sealed twice")
+		var over_sealed: Callable = func() -> bool: return not report.over_seal_word().is_empty()
+		await TestWait.until(self, over_sealed, "the bar to fill and be sealed twice")
 		assert_str(report.bar().seal_word()).is_equal(tr("table.quota_met").to_upper())
 		assert_str(report.over_seal_word()).is_equal(tr("summary.over").to_upper())
-		var now: Array[Control] = report.after
+		var pieces: Array[Control] = report.after
 		var coupons: String = str(_app.controller.state_copy().coupons)
 		var counted: Callable = func() -> bool:
-			return _shown(now) and _number_in(now[0], 0).text == coupons
+			return _shown(pieces) and _number_in(pieces[0], 0).text == coupons
 		await TestWait.until(self, counted, "the pay and the bonus to be counted in")
-		assert_int(now.size()).is_equal(3)
+		assert_int(pieces.size()).is_equal(3)
 		var bonus: int = steps * SetConfig.DEFAULT_PARAMS.over_bonus_coupons
 		assert_int(_app.controller.figures.over_bonus()).is_equal(bonus)
 		var paid: int = _app.controller.figures.quota_reward() + bonus
-		var line: Label = now[1]
+		var line: Label = pieces[1]
 		assert_str(line.text).is_equal(Strings.count("summary.paid", paid))
-		var norm: Label = now[2]
+		var norm: Label = pieces[2]
 		var added: int = steps * SetConfig.DEFAULT_PARAMS.norm_percent_per_step
 		assert_str(norm.text).is_equal(report.norm_text())
 		assert_str(norm.text).contains("%d%%" % added)
-		var tile: Label = _number_in(now[0], 0)
+		var tile: Label = _number_in(pieces[0], 0)
 		assert_str(tile.text).is_equal(str(_app.controller.state_copy().coupons))
 	Settings.set_value("reduced_motion", false)
 
 
-## The Set after shows its raised target with a note saying how far the norm rose.
+## The next Set shows its raised target and a note on how far the norm rose.
 func test_the_next_quota_shows_the_raised_norm() -> void:
 	_app.controller.start_run(SEED, RunScript.bots(), _easy_sets())
 	var driver: ControllerScript = ControllerScript.new()
@@ -323,8 +322,7 @@ func test_the_next_quota_shows_the_raised_norm() -> void:
 	assert_bool(_has_label(_app.switcher.current(), note)).is_true()
 
 
-## The number on a stat tile: the tile's index-th title label.
-## True once every piece has faded fully in.
+## True once every piece has fully faded in.
 func _shown(pieces: Array[Control]) -> bool:
 	return pieces.all(func(piece: Control) -> bool: return piece.modulate.a >= 0.999)
 

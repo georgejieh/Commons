@@ -28,7 +28,7 @@ func test_each_wild_card_held_adds_to_the_bid() -> void:
 	params.wild_ranks = [RankText.rank("7")] as Array[int]
 	var wild: BotTable = BotTable.new(RuleSet.new(params), _map)
 	var counts: PackedByteArray = RankText.counts("3456779TJQKA")
-	# The shape of a hand is weighed apart, and a wild card may change it.
+	# Shape is scored separately, and a wild card may change it.
 	var no_shape: BotWeights = _weights.duplicate()
 	no_shape.shape_points = 0.0
 	var plain: float = BidPolicy.hand_points(counts, _table, no_shape)

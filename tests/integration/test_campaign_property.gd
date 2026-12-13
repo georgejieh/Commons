@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## A property over many seeds (ADR 0021): at random legal moments the player uses random
-## held Campaigns on random cards while villagers of every tier play on. No villager
-## makes an illegal action (the loop asserts on one, which fails the test), every card is
-## where exactly one seat or the played pile says, hand sizes match the public view, and
-## every round finishes.
+## Property test over many seeds: at random legal moments the player uses random held
+## Campaigns on random cards while villagers of every tier play on. No villager acts
+## illegally (the loop asserts, which fails the test), every card is in exactly one seat's
+## hand or the played pile, hand sizes match the public view, and every round finishes.
 
 const SEEDS: int = 24
 const TIERS: Array[BotConfig.Tier] = [
@@ -12,8 +11,8 @@ const TIERS: Array[BotConfig.Tier] = [
 ## Decisions a Set may take before it counts as stuck.
 const STEP_LIMIT: int = 900
 const TRY_PERCENT: int = 40
-## The expert searches a few samples here, so the test stays quick; its path is the one
-## the game runs.
+## Expert searches only a few samples here to keep the test quick; the code path is the
+## one the game runs.
 const EXPERT_SAMPLES: int = 4
 
 
@@ -68,8 +67,8 @@ func _play_set(loop: RunLoop, stream: RandomStream) -> int:
 	return used
 
 
-## Hands the player two random Campaigns for the round. Outside the commands, so this
-## Set is never replayed.
+## Gives the player two random Campaigns for the round. Done outside the commands, so
+## this Set is never replayed.
 func _refill(loop: RunLoop, stream: RandomStream) -> void:
 	var all: Array[CampaignDef] = RunCampaigns.all()
 	var held: Array[String] = []
@@ -100,8 +99,8 @@ func _try_campaign(loop: RunLoop, stream: RandomStream) -> bool:
 	return reason == RunLoop.Reason.OK
 
 
-## Every deck card is in exactly one hand or on the played pile, and each hand's size is
-## what the public view says.
+## Every deck card is in exactly one hand or on the played pile, and each hand's size
+## matches the public view.
 func _check_round(loop: RunLoop) -> void:
 	var round_state: RoundState = loop.round_state()
 	var seen: Dictionary[int, bool] = {}

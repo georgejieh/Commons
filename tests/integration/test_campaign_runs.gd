@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## Campaigns across a run (ADR 0021): each shop offers its own pool's Campaigns, the
-## same for the same seed, redrawn by a reroll and refused once the player holds as many
-## as they can; a Set with Campaign uses replays from its record to the same state, and a
-## save taken right after a use resumes there. Red Ink is back on the black market.
+## Campaigns across a run: each shop offers its own pool's Campaigns, the same for the same
+## seed, redrawn by a reroll and refused once the player holds as many as they can; a Set
+## with Campaign uses replays from its record to the same state, and a save taken right
+## after a use resumes there. Red Ink is on the black market.
 
 const STORE_POOL: CampaignPool = preload("res://data/run/campaign_pool.tres")
 const MARKET_POOL: CampaignPool = preload("res://data/run/market_campaign_pool.tres")
@@ -11,7 +11,7 @@ const MARKET: ShopParams = preload("res://data/run/black_market.tres")
 const CADRE_MARKET: CadrePool = preload("res://data/run/market_pool.tres")
 const SEEDS: int = 30
 const RICH: int = 1000
-## How often, out of 100 player decisions, a replayed Set tries a Campaign.
+## Chance, out of 100 player decisions, that a replayed Set tries a Campaign.
 const TRY_PERCENT: int = 35
 
 
@@ -23,8 +23,8 @@ func _in_pool(pool: CampaignPool, campaign_id: String) -> bool:
 
 
 func test_the_pools_hold_adr_0021s_campaigns_by_tag() -> void:
-	# ADR 0021's five, ADR 0029's Model Worker, ADR 0032's two and ADR 0041's three, all
-	# collective, and ADR 0021's three and ADR 0032's False Report, all private.
+	# The store pool holds the 11 collective Campaigns; the black market pool holds the 4
+	# private ones.
 	assert_int(STORE_POOL.campaigns.size()).is_equal(11)
 	assert_int(MARKET_POOL.campaigns.size()).is_equal(4)
 	for campaign: CampaignDef in STORE_POOL.campaigns:
@@ -50,7 +50,7 @@ func test_each_shop_offers_its_campaign_the_same_for_the_same_seed() -> void:
 		assert_array(first.visit.market.campaigns.stock()).is_equal(
 			second.visit.market.campaigns.stock()
 		)
-		# A reroll redraws, as repeatably.
+		# A reroll redraws, and does so repeatably.
 		assert_int(first.player_reroll()).is_equal(RunLoop.Reason.OK)
 		assert_int(second.player_reroll()).is_equal(RunLoop.Reason.OK)
 		assert_array(first.visit.shop.campaigns.stock()).is_equal(

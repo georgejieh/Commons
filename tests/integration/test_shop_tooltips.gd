@@ -1,10 +1,7 @@
 extends GdUnitTestSuite
-## On both shop pages one paper explains everything: the shared slip. No control there
-## shows the engine's plain tooltip; a Cadre held on the board or a Campaign in hand keeps
-## its TipHost, whose tooltip is drawn as the same slip. Resting the pointer on a Cadre's
-## Buy button, a Directive's document or its button, an upgrade ticket or the Deck button
-## opens the slip over its own paper, in the words its tooltip had. The deck sheet's
-## legend, opened over either shop or the table, explains each mark in the sheet's slip.
+## Shop tooltips: no control shows the engine's default tooltip. Held Cadres, held Campaigns,
+## Buy buttons, Directives, upgrade tickets and the Deck button show the shared slip, and the
+## deck sheet's legend explains each mark in the same slip.
 
 const SEED: int = 4242
 const MODEL_CARD: int = 0
@@ -47,7 +44,7 @@ func test_the_state_stores_buttons_and_documents_open_the_slip() -> void:
 	var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
 	await await_idle_frame()
 	var cadres: CadreCounter = store.cadres
-	# The first place was bought before the test, and a sold place has no button.
+	# The first place is already bought, and a sold place has no button.
 	var card: Control = cadres.row.get_child(1)
 	var buy: Button = card.find_children("*", "Button", true, false)[0]
 	await TestInput.point_at(self, buy)
@@ -98,7 +95,7 @@ func test_the_deck_sheets_legend_opens_its_slip_over_the_table() -> void:
 	await _check_legend(table.deck)
 
 
-## The stamp, Model and Surplus are in the deck, so the legend has an entry for each.
+## Puts the stamp, Model and Surplus in the deck, so the legend has an entry for each.
 func _mark_the_deck() -> void:
 	var state: RunState = _app.controller.run_loop().state
 	CardMarks.enhance(state, Deck.new().card(MODEL_CARD), CardInstance.MODEL)
@@ -107,8 +104,8 @@ func _mark_the_deck() -> void:
 	_app.controller.reseal_book()
 
 
-## Each legend entry, pointed at, opens the sheet's slip over itself with its mark's
-## meaning, and nothing in the open sheet shows a plain tooltip.
+## Pointing at each legend entry opens the sheet's slip over it with the mark's meaning, and
+## the open sheet shows no plain tooltip.
 func _check_legend(sheet: DeckSheet) -> void:
 	var meanings: Array[String] = []
 	for mark: String in [DeckSheet.STAMP] + CardInstance.ENHANCEMENTS:

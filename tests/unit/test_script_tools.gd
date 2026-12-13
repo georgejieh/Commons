@@ -1,19 +1,15 @@
 extends GdUnitTestSuite
-## Tools run with `godot --script` are compiled before the autoloads exist. A class named
-## in one can drag in scripts that use Settings or Strings, and the tool then fails to
-## compile. The test suite never sees that, because autoloads exist while it runs, so
-## every tool in tools/ that runs as a SceneTree is compiled here the way the cloud run
-## compiles it. A tool that fails must reach that node as Object or Node, not by its class
-## name.
+## Compiles every SceneTree tool in tools/ without autoloads, as `godot --script` does. A
+## tool that names a class using Settings or Strings fails there, though tests (which have
+## autoloads) never see it. Such a tool must reach the node as Object or Node instead.
 
 ## The first line of a script run with --script.
 const SCRIPT_TOOL: String = "extends SceneTree"
-## What Godot prints for a tool that does not compile: a compile error, or a parse error
-## such as a warning treated as one.
+## Text Godot prints for a script that does not compile, including a warning treated as an error.
 const FAILURES: Array[String] = ["Compile Error", "Parse Error"]
 
 
-## Every script under tools/ that extends SceneTree.
+## Returns every script under tools/ that extends SceneTree.
 func _script_tools() -> PackedStringArray:
 	var found: PackedStringArray = []
 	for path: String in ToolFiles.under("res://tools", ["gd"]):

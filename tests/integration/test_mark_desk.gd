@@ -1,11 +1,8 @@
 extends GdUnitTestSuite
-## The shops' desks (ADR 0041): each visit the state store's offers one enhancement, drawn
-## on a stream of its own, and the black market's stamps a card as the player's, each for
-## its price in data under the books' raise, once a visit, on any of the 54 deck cards.
-## The mark is saved on the card for the run and put back on it at every deal. A refusal (too
-## poor, used, the card already so marked, no such card, away from a shop) changes
-## nothing; the black market's use adds a private purchase's Resentment; a save replays a
-## use, and a save from before the desks loads.
+## The mark desks in the shops: the state store offers one enhancement per visit and the
+## black market stamps a card as the player's, each once per visit on any of the 54 deck
+## cards. Marks persist for the run. Refusals change nothing, the black market adds Resentment,
+## and saves replay a use (an older save still loads).
 
 const STORE: ShopParams = preload("res://data/run/default_shop.tres")
 const MARKET: ShopParams = preload("res://data/run/black_market.tres")
@@ -49,9 +46,9 @@ func test_the_store_desk_marks_a_deck_card_for_the_run() -> void:
 	assert_int(marked.type).is_equal(RunEvent.Type.DECK_CARD_MARKED)
 	assert_int(marked.value).is_equal(CardInstance.mark_value(offer))
 	assert_str(marked.text).is_equal(str(CARD))
-	# Once a visit: a second card is refused, and changes nothing.
+	# One use per visit: a second card is refused and changes nothing.
 	_refused(loop, CARD + 1, false)
-	# A deal builds the deck fresh and puts the saved mark back on the card.
+	# Each deal builds the deck fresh and reapplies the saved mark.
 	var dealt: Array[CardInstance] = [Deck.new().card(CARD)]
 	loop.state.card_marks.apply(dealt)
 	assert_str(dealt[0].enhancement_id()).is_equal(offer)
@@ -80,7 +77,7 @@ func test_the_black_market_stamps_the_card_and_adds_resentment() -> void:
 		func(event: RunEvent) -> bool: return event.type == RunEvent.Type.DECK_CARD_MARKED
 	)
 	assert_int(marked[-1].value).is_zero()
-	# The state store's desk is its own: it still marks a card this visit.
+	# The state store's desk is separate: it can still mark a card this visit.
 	assert_int(loop.player_mark_card(CARD + 1)).is_equal(RunLoop.Reason.OK)
 
 
@@ -127,10 +124,10 @@ func test_a_use_replays_from_a_save_and_an_older_save_still_loads() -> void:
 	assert_bool(resumed.visit.market.desk.used()).is_true()
 
 
-## A refused use leaves the state and the record as they were.
+## Checks that a refused use leaves the state and the record unchanged.
 func _refused(loop: RunLoop, card_id: int, market: bool) -> void:
-	var was: Dictionary = loop.state.to_dict()
+	var state_before: Dictionary = loop.state.to_dict()
 	var commands: int = loop.record.commands.size()
 	assert_int(loop.player_mark_card(card_id, market)).is_not_equal(RunLoop.Reason.OK)
-	assert_dict(loop.state.to_dict()).is_equal(was)
+	assert_dict(loop.state.to_dict()).is_equal(state_before)
 	assert_int(loop.record.commands.size()).is_equal(commands)

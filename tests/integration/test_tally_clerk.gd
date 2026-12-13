@@ -1,10 +1,7 @@
 extends GdUnitTestSuite
-## The Tally Clerk (ADR 0043): while the landlord seat is bid for, the player who holds it
-## sees the kitty the landlord will take, and is told of it by KITTY_SEEN after every deal
-## that is bid for, a redeal's too. Nothing else changes: a whole Set played holding it is
-## the same, villager for villager, bid for bid and play for play, as one holding Peek,
-## the other information Cadre with no hooks, so no bot sees through it. It is sold at the
-## black market for the Resentment every private purchase carries, from the first run.
+## The Tally Clerk Cadre: while the landlord seat is bid for, its holder sees the kitty,
+## announced by KITTY_SEEN after every deal. It changes no villager bid or play (compared
+## against Peek), and it is a private purchase at the black market from the first run.
 
 const CLERK: ModifierDef = preload("res://data/modifiers/the_tally_clerk.tres")
 const RESENTMENT: ResentmentParams = preload("res://data/run/resentment.tres")
@@ -29,8 +26,8 @@ func _ids(text: String) -> Array[int]:
 	return ids
 
 
-## Plays the Set, checking the bid's view at every player bid, and returns every villager's
-## bid and play, in order, as text.
+## Plays the Set, checking the bid view at every player bid, and returns every villager's
+## bids and plays in order as text.
 func _villagers(loop: RunLoop) -> PackedStringArray:
 	var script: RunScript = RunScript.new()
 	for _step: int in STEPS:

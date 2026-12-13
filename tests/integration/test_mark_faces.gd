@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## The enhancements on a card's face and at the table (ADR 0041): each draws its own mark,
-## of its own kind, where the Model rosette sits, and a card holds one at a time; each has
-## a keyword whose meaning quotes the data; and a scored play acts each one out with its
-## tag on its card, the Surplus coupon after the score with no figure of its own.
+## Enhancement marks on cards and at the table: each draws its own badge (one per card), has
+## a keyword quoting the data, and a scored play shows its tag; Surplus pays coupons after
+## the score without changing a figure.
 
 const HOLDER: int = 0
 const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
@@ -82,8 +81,8 @@ func test_a_coupon_step_and_a_pennant_step_say_what_they_gave() -> void:
 	assert_str(ScoreSequence.tag_text(zeal)).is_equal("+0.2 " + tr("keyword.zeal.name"))
 
 
-## A play with a Sheaf, a Pennant and a paid Surplus card acts out each mark with its tag
-## and lands on its total; the coupon changes no figure on the tally.
+## A play with a Sheaf, a Pennant and a Surplus card shows each mark's tag and reaches its
+## total; the coupon changes no figure on the tally.
 func test_a_marked_play_acts_out_each_mark() -> void:
 	var moments: TableMoments = auto_free(TableMoments.new())
 	var ledger: Ledger = auto_free(Ledger.new())

@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## The one-time tooltips (ADR 0026): each shows once per profile, the first time its
-## subject comes up in a full run, and never in the demo or the arrival. Dismissing one
-## writes it to the profile's seen list, so it stays dismissed across runs and restarts.
+## One-time tooltips: each shows once per profile, the first time its subject comes up in a
+## full run, and never in the demo or the arrival. Dismissing one records it in the profile.
 
 const SEED: int = 4242
 
@@ -23,7 +22,7 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 
 
-## A fresh app, as after a restart.
+## Creates a fresh app, as after a restart.
 func _launch() -> void:
 	if _app != null and is_instance_valid(_app):
 		_app.free()
@@ -35,7 +34,7 @@ func _loop() -> RunLoop:
 	return _app.controller.run_loop()
 
 
-## The tooltip slip a screen shows, or null.
+## Returns the tooltip slip shown on `screen`, or null.
 func _tip(screen: Node) -> TipSlip:
 	await await_idle_frame()
 	await await_idle_frame()
@@ -43,7 +42,7 @@ func _tip(screen: Node) -> TipSlip:
 	return null if found.is_empty() else found[0] as TipSlip
 
 
-## Opens the Quota page of a fresh full run, with a debuff on its ladder.
+## Opens the Quota page of a fresh full run with a debuff on its ladder.
 func _full_quota_page(memory: bool) -> Node:
 	assert_bool(_app.new_run(SEED, true)).is_true()
 	var state: RunState = _loop().state
@@ -65,8 +64,8 @@ func _dismiss_all(slip: TipSlip) -> Array[String]:
 	return seen
 
 
-## On the Quota page the slip stands whole on the screen, in the half the sheet leaves
-## free, level with the screen's middle.
+## On the Quota page the slip is fully on screen, in the half the sheet leaves free,
+## vertically centred.
 func test_the_slip_stands_beside_the_quota_sheet() -> void:
 	var slip: TipSlip = await _tip(_full_quota_page(false))
 	await await_idle_frame()

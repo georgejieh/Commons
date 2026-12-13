@@ -1,11 +1,9 @@
 extends GdUnitTestSuite
 ## The brigade roster is absent from the table, and takes no room, until its horror begins:
-## half of the first name is gone (DreadEffects.roster_begins), which needs a corrupted
-## profile (the layer is gated on the corruption stage) and, at the early stages, a hungry
-## village too. A sheet whose names all still read never hangs. From then it
-## stays for the run. It comes in by the motion kit's quiet fade, or is simply there under
-## reduced motion, and a table opened on a run already past it shows it from its first
-## frame with no fade. Nothing else on the table moves for it.
+## half of the first name is gone (DreadEffects.roster_begins). That needs a corrupted profile
+## and, at early stages, a hungry village. A sheet whose names all still read is never shown.
+## Once begun it stays for the run, fading in (or appearing at once under reduced motion); a
+## table opened on a run already past it shows it from the first frame. Nothing else moves.
 
 const SEED: int = 4301
 
@@ -41,13 +39,12 @@ func _table(level: int, screen: Vector2i) -> TableScreen:
 	return table
 
 
-## The pieces of the right column and the play area, which the roster must never move.
+## The pieces of the right column and the play area, which the roster must not move.
 func _layout(table: TableScreen) -> Array[Rect2]:
 	var pieces: Array[Rect2] = []
 	for piece: Control in [table.seats[Seats.RIGHT], table.debuffs] as Array[Control]:
 		pieces.append(piece.get_global_rect())
-	# The controls are the prompt's slip and the things (ADR 0046); the rest of their
-	# place is open glass.
+	# The controls are the prompt's slip and the things box; the rest of that area is empty.
 	pieces.append(table.actions.slip_rect())
 	pieces.append(table.actions.things_rect())
 	return pieces
@@ -78,7 +75,7 @@ func test_the_roster_is_absent_on_a_clean_board_and_comes_when_its_horror_begins
 				. is_true()
 			)
 			assert_array(_layout(table)).override_failure_message(where).is_equal(clean)
-			# With no rule in force the column has the room: it is up, over none of them.
+			# With no rule in force the column has room: the roster is shown and overlaps none.
 			assert_bool(dressing.roster().visible).override_failure_message(where).is_true()
 			for piece: Rect2 in clean:
 				(
@@ -119,7 +116,7 @@ func test_it_fades_in_when_it_begins_in_play_and_is_simply_there_otherwise() -> 
 	var table: TableScreen = await _table(0, ClipCheck.SIZES[0])
 	var dressing: DreadDressing = table.dressing
 	assert_bool(bool(dressing.call("roster_begun"))).is_false()
-	# The stage rises at a round's start: the board eases toward it as the table plays.
+	# The stage rises at a round's start; the board eases toward it as the table plays.
 	table.dread.board.set_inputs(10, 10, false, 4)
 	var begun: Callable = func() -> bool: return bool(dressing.call("roster_begun"))
 	await TestWait.until(self, begun, "the roster's horror to begin")

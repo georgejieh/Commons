@@ -1,17 +1,17 @@
 extends GdUnitTestSuite
-## A property over random exchanged decks (ADR 0042): every deal, shuffled, biased by
-## Planned Allocation, gathered and cut under Unplanned Economy, or dealt by the run, hands
-## out exactly the deck's 54 cards, each slot once with the rank and suit the deck holds
-## for it, and the deal counts the deck it was dealt from. Mass Line never makes a rank
-## wild that the deck holds no card of.
+## Property test over random exchanged decks: every deal (shuffled, biased by Planned
+## Allocation, gathered and cut under Unplanned Economy, or dealt by the run) hands out exactly
+## the deck's 54 cards, each slot once with the rank and suit the deck holds for it, and the
+## deal counts the deck it was dealt from. Mass Line never makes wild a rank the deck holds
+## no card of.
 
 const DECKS: int = 60
 const EXCHANGES: int = 30
 const RANK_MOST: int = 8
 
 
-## A deck with up to EXCHANGES random exchanges that keep every rank at or under the most
-## and never touch a joker.
+## A deck with up to EXCHANGES random exchanges that keep every rank at or under the most and
+## never touch a joker.
 func _random_deck(stream: RandomStream) -> RunState:
 	var state: RunState = RunState.new(stream.next_int(0, 1 << 30))
 	for _exchange: int in EXCHANGES:
@@ -96,14 +96,14 @@ func _check(state: RunState, deal: DealResult) -> void:
 	assert_that(deal.deck_counts).is_equal(state.deck.rank_counts())
 
 
-## The cards are the deck's 54, each slot once, as the deck and its saved marks hold it.
+## The cards are the deck's 54, each slot once, as the deck and its saved marks hold them.
 func _check_cards(state: RunState, held: Array[CardInstance]) -> void:
 	assert_int(held.size()).is_equal(Deck.SIZE)
-	var seen: Dictionary[int, bool] = {}
+	var slots_seen: Dictionary[int, bool] = {}
 	for card: CardInstance in held:
 		var slot: int = card.id()
-		assert_bool(slot >= 0 and slot < Deck.SIZE and not seen.has(slot)).is_true()
-		seen[slot] = true
+		assert_bool(slot >= 0 and slot < Deck.SIZE and not slots_seen.has(slot)).is_true()
+		slots_seen[slot] = true
 		assert_int(card.base_rank()).is_equal(state.deck.rank_of(slot))
 		assert_int(card.suit()).is_equal(state.deck.suit_of(slot))
 		var mark: String = state.card_marks.enhancements.get(slot, CardInstance.NO_ID)

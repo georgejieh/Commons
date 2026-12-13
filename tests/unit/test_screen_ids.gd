@@ -1,20 +1,19 @@
 extends GdUnitTestSuite
-## No script of the game, the screens, the tools or the tests names a screen by its string:
-## each reads the id from ScreenId. A literal spelled like an id but meaning something else
-## is not counted: a dictionary's key, a subscript, the member named to get, set, call or
-## has_method, or to a walk's view, member or invoke, and the two names below. A literal
-## before a colon is a key only when a value follows on its line and no condition leads
-## it, so a match case and an if are still read.
+## No script names a screen by its string literal; each reads the id from ScreenId. A
+## literal that only looks like an id is ignored: a dictionary key, a subscript, a member
+## name passed to get, set, call, has_method, view, member or invoke, and OTHER_NAMES. A
+## literal before a colon is a key only if a value follows on its line and no condition
+## leads it, so match cases and ifs still count.
 
 const FOLDERS: Array[String] = ["res://ui", "res://game", "res://tools", "res://tests"]
 const OWNER: String = "res://game/scenes/screen_id.gd"
-## Literals that share a screen's spelling, by path, each with its reason.
+## Literals that share a screen id's spelling, keyed by path and literal, with the reason.
 const OTHER_NAMES: Dictionary[String, String] = {
 	"res://game/autoload/settings.gd settings": "The settings file's section.",
 	"res://game/save/profile_data.gd surname": "A field of the saved profile.",
 }
-## Text before a literal that makes it a member's name: the first argument of get, set,
-## call or has_method, or the second of a walk's view, member or invoke.
+## Pattern for text before a literal that makes it a member name: the first argument of get,
+## set, call or has_method, or the second of view, member or invoke.
 const MEMBER_NAMED: String = (
 	r"(?:\b(?:get|set|call|has_method)\(\s*" + r"|\b(?:view|member|invoke)\([^,\n]*,\s*)$"
 )
@@ -73,7 +72,7 @@ static func _ids() -> Dictionary[String, bool]:
 	return ids
 
 
-## Each literal of the code that is a screen's id, as "path:line: id".
+## Returns each code literal that is a screen id, formatted "path:line: id".
 static func _offences(
 	path: String, text: String, ids: Dictionary[String, bool]
 ) -> PackedStringArray:

@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 const ITERATIONS: int = 2000
 const SEED: int = 3101
 const STREAM_DRAWS: int = 20
-## Above 2^53, so a JSON number could not hold it.
+## Larger than 2^53, which a JSON number cannot hold exactly.
 const UNSAFE_JSON_VALUE: int = 9007199254740993
 
 
@@ -41,7 +41,7 @@ func test_values_above_two_to_the_53_survive() -> void:
 	assert_int(restored.commons_pool).is_equal(UNSAFE_JSON_VALUE)
 
 
-## Full precision, as saves write it, so floats survive exactly.
+## Serializes with full precision, as saves do, so floats survive exactly.
 func _text(state: RunState) -> String:
 	return JSON.stringify(state.to_dict(), "", true, true)
 
@@ -94,7 +94,7 @@ func _random_state(rng: RandomNumberGenerator) -> RunState:
 	return state
 
 
-## The fields schema 3 gained: bosses used, Resentment, plot upgrades and the store's stock.
+## Sets the schema 3 fields: bosses used, Resentment, plot upgrades and the store's stock.
 func _fill_schema_3_fields(rng: RandomNumberGenerator, state: RunState) -> void:
 	for i: int in rng.randi_range(0, 3):
 		state.risen.append("family_%d" % i)

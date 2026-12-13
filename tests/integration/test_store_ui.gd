@@ -47,8 +47,8 @@ func test_a_bought_cadre_lasts_into_the_next_set() -> void:
 	_to_store(false)
 	var bought: String = await _buy_through_the_screen()
 	assert_str(bought).is_not_empty()
-	var held: Array[String] = _app.controller.state_copy().inventory.cadres
-	assert_array(held).contains([bought])
+	var held_cadres: Array[String] = _app.controller.state_copy().inventory.cadres
+	assert_array(held_cadres).contains([bought])
 	_app.controller.leave_store()
 	assert_array(_app.controller.state_copy().inventory.cadres).contains([bought])
 
@@ -64,8 +64,8 @@ func test_a_bought_cadre_survives_a_resume_before_the_store() -> void:
 	assert_array(_app.controller.state_copy().inventory.cadres).contains([bought])
 
 
-## A Cadre bought and a Directive issued with the keyboard leave the focus on the page when
-## the counter is made again, so the keyboard and the pad can go on.
+## Buying a Cadre and issuing a Directive with the keyboard leave focus on the page when the
+## counter is rebuilt, so the keyboard and pad can continue.
 func test_the_focus_stays_on_the_page_after_a_keyboard_purchase() -> void:
 	_to_store(false)
 	_app.controller.run_loop().state.coupons = 60
@@ -76,15 +76,15 @@ func test_the_focus_stays_on_the_page_after_a_keyboard_purchase() -> void:
 	for directive: bool in [false, true]:
 		if directive:
 			tag = store.directives.papers()[0].buy
-		var where: String = tag.text
+		var context: String = tag.text
 		var coupons: int = _app.controller.run.coupons()
 		tag.grab_focus()
 		await TestInput.tap_key(self, KEY_SPACE)
 		var settled: Callable = func() -> bool: return not store.is_issuing()
 		await TestWait.until(self, settled, "the purchase to play out")
-		assert_int(_app.controller.run.coupons()).override_failure_message(where).is_less(coupons)
+		assert_int(_app.controller.run.coupons()).override_failure_message(context).is_less(coupons)
 		(
 			assert_object(get_viewport().gui_get_focus_owner())
-			. override_failure_message(where)
+			. override_failure_message(context)
 			. is_not_null()
 		)

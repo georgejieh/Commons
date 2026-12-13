@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## The two shops between Sets. The state store sells collective Cadres cheaply
-## from a limited stock; the black market sells private ones dearer, with no limit, and
-## every purchase there raises Resentment. Both draw stock on the shop stream, so a
-## seed always sees the same counters.
+## The two shops between Sets. The state store sells collective Cadres cheaply from limited
+## stock; the black market sells private ones at a markup with no limit, and every purchase
+## there raises Resentment. Stock is drawn on the shop stream, so a seed always gives the
+## same counters.
 
 const STORE_POOL: CadrePool = preload("res://data/run/cadre_pool.tres")
 const MARKET_POOL: CadrePool = preload("res://data/run/market_pool.tres")
@@ -10,7 +10,7 @@ const STORE: ShopParams = preload("res://data/run/default_shop.tres")
 const MARKET: ShopParams = preload("res://data/run/black_market.tres")
 const UPGRADES: PlotUpgradeParams = preload("res://data/run/plot_upgrades.tres")
 const SEEDS: int = 200
-## Enough for anything either counter sells.
+## Coupon amount large enough to buy anything either counter sells.
 const RICH: int = 1000
 
 
@@ -37,7 +37,7 @@ func test_both_counters_draw_the_same_stock_for_the_same_seed() -> void:
 		assert_int(first.visit.market.stock().size()).is_equal(MARKET.slots)
 		for item_id: String in first.visit.market.stock():
 			assert_bool(MARKET_POOL.cadres.any(_is(item_id))).is_true()
-		# A reroll is a draw too, and is as repeatable.
+		# A reroll is a draw too, and repeats for the same seed.
 		assert_int(first.player_market_reroll()).is_equal(RunLoop.Reason.OK)
 		assert_int(second.player_market_reroll()).is_equal(RunLoop.Reason.OK)
 		assert_array(first.visit.market.stock()).is_equal(second.visit.market.stock())
@@ -52,11 +52,11 @@ func test_buying_from_the_black_market_always_raises_resentment() -> void:
 		for slot: int in loop.visit.market.stock().size():
 			if loop.visit.market.check_buy(slot) != RunShop.Reason.OK:
 				continue
-			var was: int = loop.state.resentment
+			var previous_resentment: int = loop.state.resentment
 			var events: int = _resentment_events(loop)
-			# A rank for the Cadres that ask for one; the others ignore it (ADR 0021).
+			# A rank for the Cadres that need one; the others ignore it.
 			assert_int(loop.player_market_buy(slot, Ranks.SEVEN)).is_equal(RunLoop.Reason.OK)
-			assert_int(loop.state.resentment).is_greater(was)
+			assert_int(loop.state.resentment).is_greater(previous_resentment)
 			assert_int(_resentment_events(loop)).is_equal(events + 1)
 			assert_str(loop.events()[-1].text).is_equal(Resentment.PRIVATE_PURCHASE)
 			bought += 1
@@ -65,19 +65,19 @@ func test_buying_from_the_black_market_always_raises_resentment() -> void:
 
 func test_a_refused_market_purchase_raises_nothing() -> void:
 	var loop: RunLoop = RunScript.at_the_shops(self, 11, 0)
-	var was: int = loop.state.resentment
+	var previous_resentment: int = loop.state.resentment
 	assert_int(loop.player_market_buy(0)).is_equal(RunLoop.Reason.ILLEGAL)
-	assert_int(loop.state.resentment).is_equal(was)
+	assert_int(loop.state.resentment).is_equal(previous_resentment)
 	assert_int(loop.player_upgrade(PlotUpgrades.CAPACITY)).is_equal(RunLoop.Reason.ILLEGAL)
-	assert_int(loop.state.resentment).is_equal(was)
+	assert_int(loop.state.resentment).is_equal(previous_resentment)
 
 
 func test_the_state_store_never_raises_resentment() -> void:
 	var loop: RunLoop = RunScript.at_the_shops(self, 12, RICH)
-	var was: int = loop.state.resentment
+	var previous_resentment: int = loop.state.resentment
 	for slot: int in loop.visit.shop.stock().size():
 		assert_int(loop.player_buy(slot)).is_equal(RunLoop.Reason.OK)
-	assert_int(loop.state.resentment).is_equal(was)
+	assert_int(loop.state.resentment).is_equal(previous_resentment)
 
 
 func test_the_market_charges_more_than_the_store_for_the_same_cost() -> void:
@@ -91,7 +91,7 @@ func test_the_market_charges_more_than_the_store_for_the_same_cost() -> void:
 		var across: int = market.stock().find(item_id)
 		if across >= 0:
 			assert_int(market.price(across)).is_greater(store.price(slot))
-	# The market's percent of the cost, rounded up: 120% of 5 is 6, and of 6 is 7.2, so 8.
+	# Market price is a percentage of the cost, rounded up: 120% of 5 is 6, of 6 is 7.2, so 8.
 	assert_int(MARKET.price_percent).is_greater(100)
 	for cost: int in [5, 6]:
 		var dear: RunShop = RunShop.new(RunState.new(1), MARKET, [_costing(cost)])
@@ -106,7 +106,7 @@ func test_the_state_store_runs_out_of_an_item_and_the_market_does_not() -> void:
 	assert_int(loop.visit.shop.left(item_id)).is_equal(STORE.stock_per_item)
 	assert_int(loop.player_buy(0)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.visit.shop.left(item_id)).is_equal(0)
-	# Lost again, as to a purge, it is still not restocked.
+	# A Cadre lost again, as to a purge, is still not restocked.
 	loop.state.inventory.cadres.erase(item_id)
 	for _reroll: int in 5:
 		loop.player_reroll()
@@ -132,9 +132,9 @@ func test_plot_upgrades_enlarge_the_plot_up_to_their_limit_and_raise_resentment(
 	var room: int = PlotSwap.capacity(loop.state, RunDefaults.PARAMS)
 	var coupons: int = loop.state.coupons
 	for step: int in UPGRADES.capacity_max:
-		var was: int = loop.state.resentment
+		var previous_resentment: int = loop.state.resentment
 		assert_int(loop.player_upgrade(PlotUpgrades.CAPACITY)).is_equal(RunLoop.Reason.OK)
-		assert_int(loop.state.resentment).is_greater(was)
+		assert_int(loop.state.resentment).is_greater(previous_resentment)
 		assert_int(PlotSwap.capacity(loop.state, RunDefaults.PARAMS)).is_equal(room + step + 1)
 	assert_int(loop.state.coupons).is_equal(
 		coupons - UPGRADES.capacity_cost * UPGRADES.capacity_max
@@ -153,7 +153,7 @@ func test_market_commands_replay_from_a_save() -> void:
 	assert_int(loop.player_upgrade(PlotUpgrades.SWAPS)).is_equal(RunLoop.Reason.OK)
 	assert_int(coupons).is_greater(loop.state.coupons)
 	var record: Dictionary = loop.record.to_dict()
-	# The checkpoint was marked at the Set's end, before the test handed out coupons.
+	# The checkpoint is marked at the Set's end, before the test grants coupons.
 	var checkpoint: Dictionary = record["checkpoint"]
 	checkpoint["coupons"] = RICH
 	var resumed: RunLoop = RunRecord.resume(record, RunScript.bots(), SetConfig.new())
@@ -185,8 +185,8 @@ func _costing(cost: int) -> ModifierDef:
 
 
 func test_a_private_cadre_from_the_market_is_counted_at_the_sets_end() -> void:
-	var held: Array[String] = [MARKET_POOL.cadres[0].id, STORE_POOL.cadres[0].id]
-	assert_int(Resentment.private_cadres(held, RunLoop.all_cadres())).is_equal(1)
+	var held_cadres: Array[String] = [MARKET_POOL.cadres[0].id, STORE_POOL.cadres[0].id]
+	assert_int(Resentment.private_cadres(held_cadres, RunLoop.all_cadres())).is_equal(1)
 
 
 func test_the_market_sells_cards_for_the_plot_the_same_for_the_same_seed() -> void:
@@ -207,7 +207,7 @@ func test_the_market_sells_cards_for_the_plot_the_same_for_the_same_seed() -> vo
 func test_a_bought_plot_card_enters_the_plot_and_raises_resentment() -> void:
 	var loop: RunLoop = RunScript.at_the_shops(self, 16, RICH)
 	var rank: int = loop.visit.stall.offers.rank(0)
-	var was: int = loop.state.resentment
+	var previous_resentment: int = loop.state.resentment
 	var coupons: int = loop.state.coupons
 	var price: int = loop.visit.stall.offers.price(0)
 	assert_int(loop.player_plot_card(0)).is_equal(RunLoop.Reason.OK)
@@ -217,8 +217,8 @@ func test_a_bought_plot_card_enters_the_plot_and_raises_resentment() -> void:
 	assert_int(card.id()).is_greater_equal(CardInstance.FIRST_PLOT_ID)
 	assert_int(card.origin()).is_equal(CardInstance.Origin.PLOT)
 	assert_int(loop.state.coupons).is_equal(coupons - price)
-	assert_int(loop.state.resentment).is_greater(was)
-	# Sold once, and refused without changing anything.
+	assert_int(loop.state.resentment).is_greater(previous_resentment)
+	# Sold once, then refused without changing anything.
 	var now: int = loop.state.resentment
 	assert_int(loop.player_plot_card(0)).is_equal(RunLoop.Reason.ILLEGAL)
 	assert_int(loop.state.resentment).is_equal(now)
@@ -257,9 +257,8 @@ func test_reeducation_can_exchange_for_a_private_cadre() -> void:
 
 func test_a_reroll_is_only_offered_when_it_can_change_the_counter() -> void:
 	var loop: RunLoop = RunScript.at_the_shops(self, 19, RICH)
-	# A counter with no more Cadres than slots would only reorder them on a reroll. The
-	# state store has more Cadres than slots since ADR 0021, and more Directives than
-	# their slots, and it redraws both.
+	# A counter with no more Cadres than slots would only reorder them on a reroll. The state
+	# store has more Cadres and more Directives than slots, so it redraws both.
 	var few: Array[ModifierDef] = STORE_POOL.cadres.slice(0, STORE.slots)
 	var cadres_only: RunShop = RunShop.new(loop.state, STORE, few)
 	cadres_only.open()

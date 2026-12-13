@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Every image under art/ is logged in art/sources/manifest.csv, which is also
-## the store's AI-disclosure record, and every row points at a file that exists.
+## Every image under art/ is listed in art/sources/manifest.csv (also the AI-disclosure
+## record), and every row points at an existing file.
 
 const ART: String = "res://art"
 const MANIFEST: String = "res://art/sources/manifest.csv"
@@ -52,7 +52,7 @@ func _rows() -> Array[PackedStringArray]:
 	return rows
 
 
-## Image paths under folder, relative to the project root, as the manifest writes them.
+## Returns image paths under `folder`, relative to the project root, as the manifest lists them.
 func _images(folder: String) -> PackedStringArray:
 	var found: PackedStringArray = []
 	for file_name: String in DirAccess.get_files_at(folder):

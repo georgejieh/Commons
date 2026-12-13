@@ -1,17 +1,13 @@
 extends GdUnitTestSuite
-## The prompt's slip at the bottom right (ADR 0046) on every prompt it can say, at every
-## text size on both windows: as wide as its words need up to its lane (TIGHT narrower,
-## they break again); its words' ink the pad inside its paper's paint beside their lines at
-## the left, and a line said alone as far from the paint at its right, a curled corner too
-## (fix 11: 17 left and 14 right), a wrapped prompt's box at least that far; their capitals
-## as far from its top as their last baseline from its foot; its paint's right edge on the
-## board's right line and its paint's foot on the board's foot line, prompt_foot clear of
-## the glass's bevel (fix 11: 6), whatever it says, so it grows left and up; and a prompt
-## that fits the lane on one line is said on one line.
+## The prompt slip at the bottom right, for every prompt it can show, at every text size in
+## both windows: its width fits its words up to the lane width; the words keep a fixed pad
+## inside the paper's paint (a line shown alone keeps the same pad at the right, a curled
+## corner included); the paint's right edge and foot sit on the board's right and foot
+## lines, so the slip grows left and up; and a prompt that fits the lane stays on one line.
 
 const SEED: int = 4301
-## How much narrower than its slip's words a label must break again: the label lets a
-## line stand up to a pixel or two past its width as its glyphs round.
+## How much narrower than its slip's words a label must be to count as breaking again:
+## a line may run a pixel or two past its width as glyphs round.
 const TIGHT: float = 3.0
 
 var _app: App
@@ -32,8 +28,8 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## Whether the label is as narrow as its words: TIGHT narrower, its lines break again. A
-## single word cannot break, so it holds.
+## Whether the label is as narrow as its words: TIGHT narrower and its lines would break
+## again. A single word cannot break, so it passes.
 func _tight(reading: Label) -> bool:
 	var lines: int = reading.get_line_count()
 	var width: float = reading.size.x
@@ -45,10 +41,8 @@ func _tight(reading: Label) -> bool:
 	return tight or not reading.text.strip_edges().contains(" ")
 
 
-## Every reason a play or a Campaign is refused is among the prompts the column is sized
-## for, named from where the reasons are defined, each a line of the table (fix 9: they were
-## listed from the compiled table, which cannot list its keys, so none was ever sized for
-## and every table open printed OptimizedTranslation's warning).
+## Every reason a play or a Campaign is refused is a prompt the column is sized for, named
+## from where the reasons are defined and each a line of the table.
 func test_every_refusal_is_a_prompt() -> void:
 	var prompts: Array[String] = PromptLines.every(_app.controller, false)
 	var keys: Array[String] = HandModel.reason_keys()
@@ -117,10 +111,10 @@ func test_every_prompt_has_even_padding_and_grows_left_and_up() -> void:
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## From the paper's paint beside the prompt's lines, less its painted border, to its words:
-## to their ink at the left (x); at the right (y), to the ink of a line said alone, or to
-## the box of wrapped lines. The paint is read at its deepest from the first line's capitals
-## to the last baseline, where a corner curls in.
+## Pad from the paper's paint beside the prompt's lines, less its painted border, to the
+## words: to their ink at the left (x), and at the right (y) to the ink of a line shown
+## alone or to the box of wrapped lines. The paint is read at its deepest between the first
+## line's capitals and the last baseline, where a corner curls in.
 func _sides(actions: ActionBar, where: String) -> Vector2:
 	var reading: Label = actions.reading
 	var slip: Control = reading.get_parent() as Control
@@ -128,27 +122,29 @@ func _sides(actions: ActionBar, where: String) -> Vector2:
 	var font: Font = reading.get_theme_font("font")
 	var px: int = reading.get_theme_font_size("font_size")
 	var words: Rect2 = reading.get_global_rect()
-	var at: Rect2 = slip.get_global_rect()
+	var slip_rect: Rect2 = slip.get_global_rect()
 	var lines: int = reading.get_line_count()
 	var pitch: float = font.get_height(px) + reading.get_theme_constant("line_spacing")
-	var top: float = words.position.y - at.position.y + WordBox.cap_drop(font, px)
+	var top: float = words.position.y - slip_rect.position.y + WordBox.cap_drop(font, px)
 	var foot: float = top - WordBox.cap_drop(font, px) + (lines - 1) * pitch + font.get_ascent(px)
-	var box: Rect2 = Rect2(Vector2.ZERO, at.size)
+	var box: Rect2 = Rect2(Vector2.ZERO, slip_rect.size)
 	var edge: Vector4 = TableDesk.DESK.prompt_edge
-	var left_paint: float = at.position.x + paper.paint_most(box, SIDE_LEFT, top, foot) + edge.x
-	var right_paint: float = at.end.x - paper.paint_most(box, SIDE_RIGHT, top, foot) - edge.z
-	var said: String = reading.text.strip_edges()
-	assert_bool(said.is_empty()).override_failure_message(where).is_false()
-	var ink_left: float = words.position.x + WordBox.bearings(font, px, said.left(1)).x
+	var left_paint: float = (
+		slip_rect.position.x + paper.paint_most(box, SIDE_LEFT, top, foot) + edge.x
+	)
+	var right_paint: float = slip_rect.end.x - paper.paint_most(box, SIDE_RIGHT, top, foot) - edge.z
+	var shown_text: String = reading.text.strip_edges()
+	assert_bool(shown_text.is_empty()).override_failure_message(where).is_false()
+	var ink_left: float = words.position.x + WordBox.bearings(font, px, shown_text.left(1)).x
 	var ends: float = words.end.x
 	if lines == 1:
-		var across: float = font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		ends = words.position.x + across - WordBox.bearings(font, px, said.right(1)).y
+		var across: float = font.get_string_size(shown_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		ends = words.position.x + across - WordBox.bearings(font, px, shown_text.right(1)).y
 	return Vector2(ink_left - left_paint, right_paint - ends)
 
 
-## The hint slip's sum with the type, grain, rate, zeal and total given, and percent its cut
-## where one is given.
+## The hint slip's sum for the given type, grain, rate, zeal and total, and the percent cut
+## when one is given.
 func _sum(type: String, figures: Array[String], percent: int = 0) -> String:
 	var keys: Array[String] = ["grain", "rate", "zeal", "total"]
 	var parts: Dictionary = {"type": type, "break": "\n"}
@@ -160,14 +156,15 @@ func _sum(type: String, figures: Array[String], percent: int = 0) -> String:
 	return said
 
 
-## The shortest sum the game prints and the longest the prompt is sized for, at each text
-## size on both windows: the total on a line of its own, the factors on one line unless
-## they alone do not fit, then broken after a "×" with the longer part first; and the slip
-## no wider than its longest line.
+## The shortest and longest sums the prompt is sized for, at each text size in both
+## windows: the total on its own line, the factors on one line unless they do not fit, then
+## broken after a "×" with the longer part first; the slip is no wider than its longest line.
 func test_a_sum_gives_its_total_a_line_of_its_own() -> void:
-	var wide: String = Strings.score(PromptLines.WIDE_SCORE)
+	var wide_score: String = Strings.score(PromptLines.WIDE_SCORE)
 	var longest: String = _sum(
-		"Four with Two Singles", [wide, wide, wide, wide], PromptLines.WIDE_PERCENT
+		"Four with Two Singles",
+		[wide_score, wide_score, wide_score, wide_score],
+		PromptLines.WIDE_PERCENT
 	)
 	var shortest: PackedStringArray = ["Single", "9 Grain × 1 Rate × 1 Zeal", "= 9"]
 	var broken: PackedStringArray = [
@@ -209,9 +206,9 @@ func test_a_sum_gives_its_total_a_line_of_its_own() -> void:
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## The slip's lane is measured from its paper's paint, so it is no whole number of pixels.
-## A prompt whose longest word is that wide to within two pixels once halved onto its own
-## floor for ever: the walk at Largest hung there on its fifth round (render 12).
+## The slip's lane is measured from its paper's paint, so it is not a whole number of
+## pixels. A prompt whose longest word is within two pixels of that width must not keep
+## halving onto its own floor, which hung the walk at Largest.
 func test_narrowing_ends_when_the_lane_is_a_fraction_wider_than_a_word() -> void:
 	var label: Label = auto_free(Label.new())
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -220,8 +217,8 @@ func test_narrowing_ends_when_the_lane_is_a_fraction_wider_than_a_word() -> void
 	var font: Font = label.get_theme_font("font")
 	var px: int = label.get_theme_font_size("font_size")
 	var word: float = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	for over: float in [0.25, 0.5, 0.75, 1.25, 1.5]:
-		var lane: float = ceilf(word) + over
+	for extra: float in [0.25, 0.5, 0.75, 1.25, 1.5]:
+		var lane: float = ceilf(word) + extra
 		label.custom_minimum_size.x = lane
 		label.size.x = lane
 		var lines: int = label.get_line_count()

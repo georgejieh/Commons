@@ -1,11 +1,10 @@
 extends GdUnitTestSuite
-## A notice on the title (ADR 0045) at every text size and both windows: it is nailed to
-## the signpost in the boards' place, its sheet under the sun and its choices boards down
-## the post under it, so the name and the line under it stand whole over a lighter dim
-## and stay the loudest thing on the page; its heading is the theme's title, its folder
-## is typed, no face is covered, and the boards come back when it is read.
+## The session notice on the title, at every text size and both window sizes: it is nailed to
+## the signpost in place of the boards, with its sheet below the sun and its choices as boards
+## below it. The name stays whole over a lighter dim, the heading uses the title style, the
+## folder path is typed, no face is covered, and the boards return once the notice is read.
 
-## A folder named as the game names one, under the deepest user folder a player may have.
+## A crash folder name as the game creates one, under the deepest user folder a player may have.
 const KEPT: String = "user://crashes/2000-01-01T00.00.00"
 const PAGE: TitlePage = TitlePoster.PAGE
 ## How far two edges that should meet may differ, in pixels.
@@ -31,7 +30,7 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 
 
-## The title with the notice of a session that did not close over it.
+## The title with the notice for a session that did not close.
 func _show() -> TitleScreen:
 	_app.kept_crash = KEPT
 	var title: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
@@ -63,59 +62,61 @@ func test_a_notice_hangs_on_the_post_under_the_name() -> void:
 			var title: TitleScreen = await _show()
 			var notice: SessionNotice = _notice(title)
 			var poster: TitlePoster = title.poster()
-			var where: String = "text size %d at %s" % [level, screen_size]
+			var context: String = "text size %d at %s" % [level, screen_size]
 			var screen: Rect2 = get_tree().root.get_visible_rect()
 			var sheet: Rect2 = notice.sheet().get_global_rect()
 			(
 				assert_bool(screen.grow(ClipCheck.SLACK).encloses(sheet))
-				. override_failure_message(where + ": sheet %s" % sheet)
+				. override_failure_message(context + ": sheet %s" % sheet)
 				. is_true()
 			)
 			assert_float(sheet.size.x).is_equal(PAGE.notice_width)
 			assert_float(sheet.end.x).is_equal_approx(screen.end.x - PAGE.plank_margin, EVEN)
 			var sun: float = poster.on_screen(Vector2(0.0, PAGE.sun_foot)).y
-			assert_float(sheet.position.y).override_failure_message(where).is_greater_equal(
+			assert_float(sheet.position.y).override_failure_message(context).is_greater_equal(
 				sun - EVEN
 			)
-			# The name stands whole: the sheet does not lie on it.
+			# The sheet does not overlap the name.
 			var named: Rect2 = title.word().get_global_rect()
-			assert_bool(sheet.intersects(named)).override_failure_message(where).is_false()
-			# The choices are boards nailed down the post under the sheet.
+			assert_bool(sheet.intersects(named)).override_failure_message(context).is_false()
+			# The choices are boards nailed to the post below the sheet.
 			var post: float = poster.on_screen(PAGE.post_top).x
-			assert_float(post).override_failure_message(where).is_between(
+			assert_float(post).override_failure_message(context).is_between(
 				sheet.position.x, sheet.end.x
 			)
-			var under: float = sheet.end.y
+			var previous_bottom: float = sheet.end.y
 			var choices: Array[Button] = notice.buttons()
 			assert_int(choices.size()).is_equal(2)
 			for choice: Button in choices:
-				var said: String = "%s: %s" % [where, choice.text]
-				assert_object(choice).override_failure_message(said).is_instanceof(SignBoard)
+				var message: String = "%s: %s" % [context, choice.text]
+				assert_object(choice).override_failure_message(message).is_instanceof(SignBoard)
 				var board: SignBoard = choice as SignBoard
 				var box: Rect2 = board.get_global_rect()
 				(
 					assert_bool(screen.grow(ClipCheck.SLACK).encloses(box))
-					. override_failure_message(said + ": %s" % box)
+					. override_failure_message(message + ": %s" % box)
 					. is_true()
 				)
 				var nails: float = box.position.x + board.nail_at(box.size.y)
-				assert_float(absf(nails - post)).override_failure_message(said).is_less(EVEN)
-				assert_float(box.position.y).override_failure_message(said).is_greater(under)
-				under = box.end.y
+				assert_float(absf(nails - post)).override_failure_message(message).is_less(EVEN)
+				assert_float(box.position.y).override_failure_message(message).is_greater(
+					previous_bottom
+				)
+				previous_bottom = box.end.y
 				var kept: bool = board.clear_wood().encloses(board.words_ink())
-				assert_bool(kept).override_failure_message(said).is_true()
+				assert_bool(kept).override_failure_message(message).is_true()
 				for face: Rect2 in PAGE.faces:
 					var on_face: bool = box.intersects(poster.box_on_screen(face))
-					assert_bool(on_face).override_failure_message(said).is_false()
+					assert_bool(on_face).override_failure_message(message).is_false()
 			for face: Rect2 in PAGE.faces:
 				var on_face: bool = sheet.intersects(poster.box_on_screen(face))
-				assert_bool(on_face).override_failure_message(where).is_false()
+				assert_bool(on_face).override_failure_message(context).is_false()
 			notice.free()
 
 
-## The notice's heading stands under the game's name: the theme's title, in ink, at well
-## under half the name's size, over a dim lighter than the game's other notices have. Its
-## folder is typed. While it is up, what hangs on the post is out of sight.
+## The notice's heading sits below the game's name, in the title style and ink, well under
+## half the name's size, over a lighter dim than other notices use. The folder path is typed.
+## While the notice is up, the boards on the post are hidden.
 func test_the_heading_stands_under_the_name_and_the_folder_is_typed() -> void:
 	_app.new_run(5311)
 	var title: TitleScreen = await _show()
@@ -134,8 +135,8 @@ func test_the_heading_stands_under_the_name_and_the_folder_is_typed() -> void:
 		assert_bool(board.visible).override_failure_message(board.text).is_false()
 
 
-## A folder's path breaks after a separator and never inside a name, at every text size,
-## and is typed at the body's own size, so the sheet holds three sizes of type.
+## A folder path breaks only after a separator, never inside a name, at every text size, and
+## is typed at the body's size, so the sheet uses at most three font sizes.
 func test_the_folders_path_breaks_at_its_separators() -> void:
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
@@ -148,14 +149,14 @@ func test_the_folders_path_breaks_at_its_separators() -> void:
 			var bounds: Rect2 = folder.get_character_bounds(index)
 			if bounds.position.y > row + 1.0:
 				var last: String = folder.text[index - 1]
-				var said: String = "text size %d: broken after '%s' at %d" % [level, last, index]
-				assert_bool(last in ["/", "\\", " "]).override_failure_message(said).is_true()
+				var message: String = "text size %d: broken after '%s' at %d" % [level, last, index]
+				assert_bool(last in ["/", "\\", " "]).override_failure_message(message).is_true()
 				row = bounds.position.y
 		var sizes: Dictionary[int, bool] = {}
 		for node: Node in notice.find_children("*", "Label", true, false):
 			sizes[(node as Label).get_theme_font_size("font_size")] = true
 		assert_int(sizes.size()).override_failure_message(str(sizes.keys())).is_less_equal(3)
-		# Its choices are boards, lettered at the size of the page's other boards.
+		# The choices are boards, lettered at the same size as the page's other boards.
 		for choice: Button in notice.buttons():
 			assert_int(choice.get_theme_font_size("font_size")).is_equal(
 				TextSize.px(PAGE.plank_text)
@@ -163,8 +164,8 @@ func test_the_folders_path_breaks_at_its_separators() -> void:
 		notice.free()
 
 
-## The first choice has the focus and is lit, one choice is lit at a time, and when the
-## notice is read the boards come back and the cloth takes the focus.
+## The first choice has focus and is lit, only one choice is lit at a time, and once the
+## notice is read the boards return and the cloth takes focus.
 func test_the_boards_come_back_when_the_notice_is_read() -> void:
 	var title: TitleScreen = await _show()
 	var notice: SessionNotice = _notice(title)

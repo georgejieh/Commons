@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## What each tier does, and its strength in small samples. tools/tournament.gd measures
-## the 2,000-game bar (ADR 0010).
+## What each tier does and its strength in small samples; tools/tournament.gd measures the
+## 2,000-game bar.
 
 const CLEAR_MARGIN: float = 0.55
 
@@ -86,8 +86,8 @@ func test_an_expired_budget_falls_back_to_the_hard_decision() -> void:
 	var view: SeatView = round_state.view_for(1)
 	var legal: Array[Pattern] = round_state.legal_moves()
 	var job: BotSearchJob = Bot.search_job(view, legal, table, _config(BotConfig.Tier.EXPERT))
-	# A clock that moves on a microsecond each time it is read: the budget is spent by the
-	# time the search first looks at it.
+	# A clock that advances one microsecond each time it is read, so the budget is spent by
+	# the time the search first checks it.
 	var now: Array[int] = [0]
 	var clock: Callable = func() -> int:
 		now[0] += 1

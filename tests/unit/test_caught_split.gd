@@ -1,16 +1,15 @@
 extends GdUnitTestSuite
-## A caught liar gets nothing from that split (ADR 0047): its need is 0 for the split, and
-## the pool is shared among the other claimants by their needs. When every claim is
-## caught nobody is paid, the brigade takes the pool, and the split says so and counts as
-## a Commons shortfall. The player and villagers alike.
+## Need audit split: a caught liar's need counts as 0 and the pool is shared among the other
+## claimants by need. When every claim is caught nobody is paid, the brigade takes the pool
+## and the split counts as a Commons shortfall. Applies to the player and villagers alike.
 
 const POOL: int = 1000
-## The player's claim when it lies: far above the true need.
+## The player's claim when it lies, far above the true need.
 const LIE: int = 90
 
 
-## A split of POOL with the landlord in seat 1, the player in seat 0 claiming need, and the
-## villager in seat 2 honest or lying. Every face of the die audits when audited.
+## Splits POOL with the landlord in seat 1, the player in seat 0 claiming `need`, and the
+## villager in seat 2 honest or lying. When `audited` is true every die face audits.
 func _split(need: int, villager_lies: bool, audited: bool) -> Dictionary:
 	var state: RunState = RunState.new(7)
 	state.landlord_seat = 1
@@ -72,7 +71,7 @@ func test_when_every_claim_is_caught_nobody_is_paid_and_the_pool_is_lost() -> vo
 	assert_int(state.commons_pool).is_equal(0)
 	assert_int(state.commons_paid).is_equal(0)
 	assert_float(state.set_progress).is_equal(0.0)
-	# Nobody was fed from the Commons: a shortfall.
+	# Nobody is fed from the Commons, so it counts as a shortfall.
 	assert_bool(result["short"]).is_true()
 
 
@@ -87,7 +86,7 @@ func test_with_nobody_caught_the_pool_is_split_by_the_needs_claimed() -> void:
 	assert_int(paid[0] + paid[2]).is_equal(POOL)
 
 
-## Whatever is caught, what is paid adds up to the pool, or to nothing when no claim stood.
+## Whatever is caught, the payments add up to the pool, or to nothing when no claim stands.
 func test_the_shares_paid_sum_to_the_pool_or_to_nothing() -> void:
 	for need: int in [RunDefaults.PARAMS.base_need, LIE]:
 		for lies: bool in [false, true]:

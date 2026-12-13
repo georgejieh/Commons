@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## The scoring, economy and meter debuffs of ADR 0023 at the table, through RunLoop: Short
-## Supply, Slogan of the Week, Work-Point Audit, Grain Tax, Overtime, Big-Character Poster
-## and Hungry Winter. Each is put in force from round 2 (index 1) by hand, so it applies
-## in every later round of the Set.
+## The scoring, economy and meter debuffs at the table, through RunLoop: Short Supply, Slogan of the
+## Week, Work-Point Audit, Grain Tax, Overtime, Big-Character Poster and Hungry Winter. Each is put
+## in force from round 2 (index 1) by hand, so it applies in every later round of the Set.
 
 const STORE: ShopParams = preload("res://data/run/default_shop.tres")
 const IN_FORCE: Array[int] = [1, 2, 3]
@@ -50,7 +49,7 @@ func test_short_supply_cuts_a_cadre_from_the_next_store_and_stacks_with_rationin
 		assert_int(loop.visit.market.short_cut).is_equal(0)
 
 
-## A Short Supply drawn for a round the Quota never reached never came into force.
+## A Short Supply drawn for a round the Quota never reached never comes into force.
 func test_short_supply_counts_only_once_it_came_into_force() -> void:
 	var state: RunState = RunState.new(1)
 	state.debuff_ladder.assign(["", "", "", "short_supply"])
@@ -85,7 +84,7 @@ func test_the_slogan_halves_its_hand_types_rate_rounded_up_for_you_alone() -> vo
 			halved.append(round_index)
 		assert_float(event.rate).is_equal(rate)
 	assert_int(halved.size()).is_greater(0)
-	# Its name and rules say which hand type it named.
+	# # Its name and rules name the hand type it drew.
 	var controller: RunController = auto_free(RunController.new())
 	controller.resume(loop)
 	assert_str(controller.texts.modifier_name("slogan_of_the_week")).is_equal(
@@ -151,7 +150,7 @@ func test_work_point_audit_adds_two_audit_faces_for_every_claim() -> void:
 	assert_int(players).is_greater(0)
 
 
-## ADR 0021's cap holds: never more than max_faces audit, so a check is never certain.
+## The cap holds: never more than max_faces are audited, so a check is never certain.
 func test_work_point_audit_stays_under_the_audit_cap() -> void:
 	var stack: ModifierStack = ModifierStack.new()
 	stack.add(DebuffScript.definition("work_point_audit"), RunLoop.PLAYER)
@@ -183,7 +182,7 @@ func test_grain_tax_takes_a_fifth_of_what_you_bank_rounded_against_you() -> void
 		progress += kept if landlord else kept - float(result["taxed"])
 	assert_int(taxed).is_greater(0)
 	assert_float(loop.state.set_progress).is_equal_approx(progress, 0.001)
-	# The round's result says what the tax took, on its own line.
+	# # The round's result shows what the tax took, on its own line.
 	var last: RoundResult = RoundResult.last(loop.events())
 	if float(results[-1]["taxed"]) > 0.0:
 		assert_array(RoundSummaryScreen.debuff_lines(last)).has_size(1)

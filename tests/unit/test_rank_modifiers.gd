@@ -1,10 +1,10 @@
 extends GdUnitTestSuite
-## The four rank modifiers, including that legal moves stay legal under each. A rank
-## Cadre changes its holder's map alone (ADR 0039), as the rank debuffs always did.
+## The four rank modifiers: legal moves stay legal under each, and a rank Cadre changes only
+## its holder's rank map.
 
 const SEED: int = 1904
 const GAMES: int = 200
-## Every three actions play at least one card, so a game can't need more.
+## A game cannot need more actions than this, since every three actions play a card.
 const MAX_ACTIONS: int = 162
 
 
@@ -154,7 +154,7 @@ func test_the_refresh_reads_the_players_own_map() -> void:
 	assert_int(_play(round_state, table, "7777")).is_equal(RoundState.Reason.OK)
 	var view: PublicView = round_state.public_view()
 	assert_int(table.map_for(1)[Ranks.SEVEN]).is_equal(Ranks.SEVEN)
-	# A play's key reads the seat's standings (ADR 0039), here turned twice over too.
+	# A play's key uses the seat's standings, even after the order is turned twice.
 	var expected: int = table.standing_for(1)[Ranks.SEVEN]
 	assert_int(expected).is_equal(Standing.identity()[Ranks.SEVEN])
 	assert_int(view.current_play.key & 0xFF).is_equal(expected)
@@ -187,8 +187,8 @@ func test_cultural_revolution_inverts_after_a_bomb_until_the_trick_ends() -> voi
 	assert_int(table.map_for(2)[Ranks.SIX]).is_equal(Ranks.SIX)
 
 
-## The holder's 7s bomb, then read in the holder's inverted order, stand above a
-## villager's 8s, read in the villager's own.
+## The holder's 7s bomb, ranked in the holder's inverted order, beats a villager's 8s,
+## ranked in the villager's own order.
 func test_a_higher_bomb_loses_once_ranks_are_inverted() -> void:
 	var table: SeatRules = _table(["cultural_revolution"], 1)
 	var round_state: RoundState = _round(table, ["34", "77775", "88886"])

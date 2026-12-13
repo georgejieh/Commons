@@ -1,18 +1,17 @@
 class_name FileWatchKit
 extends RefCounted
-## What the file's detector suites share (ADR 0022): a run save and a profile in the
-## suite's own folder, controllers whose detectors act or only log as asked and whose
-## logged lines are taken here so none reaches the output, and one honest command of
-## whatever the run waits on.
+## Shared setup for the file-detector suites: a run save and profile in the suite's folder,
+## controllers whose detector reports are collected in `lines`, and one valid command per
+## step of a run.
 
 const SEED: int = 7207
 const START_TIME: int = 1_763_300_000
-## A walk stops past this many commands, so a test that goes wrong ends by itself.
+## A walk stops after this many commands, so a failing test ends.
 const MAX_COMMANDS: int = 600
-## Besides the first time each stopping point is met, a walk continues from the save
-## every this many commands.
+## A walk also resumes from the save every this many commands, besides at each new
+## stopping point.
 const CONTINUE_EVERY: int = 17
-## What a refused or impossible answer reads as.
+## Result code for a refused or impossible command.
 const REFUSED: int = -1
 
 var saves: SaveService
@@ -33,14 +32,14 @@ func reset() -> void:
 	lines.clear()
 
 
-## A controller that searches with no limit, so a seed plays the same, whose detectors
-## act when acting is true. The caller frees it.
+## Returns a controller with unlimited search, so a seed plays the same each time. Its
+## detectors act when `acting` is true. The caller frees it.
 func controller(acting: bool) -> RunController:
-	var made: RunController = RunController.new()
-	made.live_search = false
-	made.file_watch.release = acting
-	made.file_watch.report = func(line: String) -> void: lines.append(line)
-	return made
+	var run: RunController = RunController.new()
+	run.live_search = false
+	run.file_watch.release = acting
+	run.file_watch.report = func(line: String) -> void: lines.append(line)
+	return run
 
 
 static func full(seed_value: int = SEED) -> RunRequest:
@@ -51,8 +50,8 @@ static func loop_of(run: RunController) -> RunLoop:
 	return run.run_loop()
 
 
-## One command of whatever the run waits on, honestly. False at the run's end, or when
-## the command was refused.
+## Gives one valid command for whatever the run awaits. Returns false at the run's end or
+## when the command is refused.
 func one_command(run: RunController) -> bool:
 	var awaiting: int = run.awaiting()
 	if awaiting == RunController.AWAIT_RUN_OVER:
@@ -76,7 +75,7 @@ func _answer(run: RunController, awaiting: int) -> int:
 	return RunController.OK if driver.act(run) else REFUSED
 
 
-## Buys the first Cadre the coupons allow, or leaves.
+## Buys the first affordable Cadre, or leaves the store.
 func _shop(run: RunController) -> int:
 	for slot: int in run.store.store_stock().size():
 		if run.store.can_buy(slot):
@@ -88,7 +87,7 @@ func entries() -> Array[FileEntry]:
 	return Profile.read(profile).file
 
 
-## The BOOKS_CORRECTED events in the Quota's log.
+## Returns the number of BOOKS_CORRECTED events in the Quota's log.
 static func corrections(run: RunController) -> int:
 	var count: int = 0
 	for event: RunEvent in run.set_events():
@@ -114,7 +113,7 @@ static func write_text(path: String, text: String) -> void:
 	file.close()
 
 
-## Rewrites a save file with change applied to its parsed JSON, seal and all.
+## Rewrites a save file after `change` edits its parsed JSON, seal included.
 static func edit(path: String, change: Callable) -> void:
 	var save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	change.call(save)
@@ -126,9 +125,9 @@ static func state_text(run: RunController) -> String:
 
 
 static func entry(key: String) -> FileEntry:
-	var made: FileEntry = FileEntry.new()
-	made.detector = FileEntry.BOOK
-	made.run_id = "1-2"
-	made.figures["coupons"] = 50.0
-	made.key = key
-	return made
+	var file_entry: FileEntry = FileEntry.new()
+	file_entry.detector = FileEntry.BOOK
+	file_entry.run_id = "1-2"
+	file_entry.figures["coupons"] = 50.0
+	file_entry.key = key
+	return file_entry

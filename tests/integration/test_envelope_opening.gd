@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## The envelope's opening act can be ended: an envelope is opened many times a
-## run, so a click lays its papers out at once, and that click chooses nothing.
+## The envelope's opening can be ended early: an envelope is opened many times in a run, so a
+## click lays its papers out at once and chooses nothing.
 
 const SEED: int = 4242
 
@@ -63,8 +63,8 @@ func test_a_click_ends_the_opening_and_chooses_nothing() -> void:
 		assert_vector(laid.position).is_equal(Vector2.ZERO)
 		assert_vector(laid.scale).is_equal(Vector2.ONE)
 		assert_float(laid.rotation).is_equal(0.0)
-	# Nothing of the act runs on after it: the papers stay where they were laid.
-	# Timed: that nothing moves is seen only over the time the act would have run.
+	# Nothing of the opening runs on after it: the papers stay where they were laid.
+	# Timed: that nothing moves can only be shown by waiting the time the opening would take.
 	await get_tree().create_timer(EnvelopeOpening.OPEN_TIME + EnvelopeOpening.FAN_TIME).timeout
 	assert_bool(is_instance_valid(overlay)).is_true()
 	assert_vector(paper.position).is_equal(Vector2.ZERO)

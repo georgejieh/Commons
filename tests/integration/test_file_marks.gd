@@ -1,17 +1,14 @@
 extends GdUnitTestSuite
-## What the family's file leaves on screen (ADR 0022): the title's card, only
-## with an entry, read at every stage and clear of every button and the title; the file's
-## page in the history, oldest first, absent with no entry; villagers' lines about the work team's
-## visit, only in a run that began with an entry; and the stage past the last, reached
-## only with an entry at the last stage, where the screens read as successes and the
-## small ledger keeps the true figures at the table and in both shops, all of it inside
-## the screen.
+## What the family file shows on screen: the title's card (only with an entry) at every stage,
+## clear of every button; the file's page in the history, oldest first; villagers' lines about the
+## work team's visit in runs that began with an entry; and the stage past the last, where the
+## screens read as successes and the ledger keeps the true figures at the table and in both shops.
 
 const SEED: int = 7217
 const FAMINE: int = 83
 const PAGE: TitlePage = TitlePoster.PAGE
 const VISIT: WorkTeamTalk = preload("res://data/ui/work_team_talk.tres")
-## Lines a seat is asked for in the villagers' test: enough that a 4% chance shows.
+## Lines requested per seat in the villagers' test: enough that a 4% chance shows.
 const SAID: int = 600
 
 var _app: App
@@ -90,15 +87,15 @@ func test_the_card_shows_only_with_an_entry_clear_of_the_buttons() -> void:
 				assert_int(stamp.get_index()).is_less(first.get_index())
 				var hidden: float = area.end.y - first.get_global_rect().position.y
 				var tuck: float = (PAGE.card_tuck - PAGE.plank_drop) * title.poster().zoom()
-				# The card's foot and the board's top are each set on a whole pixel.
+				# The card's foot and the board's top are each placed on a whole pixel.
 				assert_float(hidden).override_failure_message(where).is_between(0.0, tuck + 1.5)
 				continue
 			var clear: bool = not area.intersects(control.get_global_rect())
 			assert_bool(clear).override_failure_message(where).is_true()
 
 
-## The card's words are typed in ink on a calm the card keeps at every stage, so they are
-## read at every stage: ink stands off all but a speck of the ground under each line.
+## The card's words are ink on a calm area the card keeps at every stage, so they stay readable:
+## the ink contrasts with the ground under each line.
 func test_the_cards_words_are_read_at_every_stage() -> void:
 	_file(2)
 	for stage: int in [0, 6, 9]:
@@ -123,9 +120,9 @@ func test_the_cards_words_are_read_at_every_stage() -> void:
 	ArtStages.stage_override = -1
 
 
-## The card stands under the sun at every text size and both windows, its words never
-## under Standard and as large as the text size asks where there is room, and both lines
-## on the card: the name across it and the count clear of its seal.
+## The card fits at every text size and both windows: its words are never smaller than Standard,
+## are as large as the text size asks where there is room, and both lines fit on the card: the
+## name across it and the count clear of its seal.
 func test_the_card_stands_under_the_sun_at_every_size() -> void:
 	# The page is measured at rest, not while its poster settles.
 	Settings.set_value("reduced_motion", true)
@@ -237,7 +234,7 @@ func test_the_stage_past_the_last_needs_an_entry_at_the_last_stage() -> void:
 	_file(1, 95.0)
 	ArtStages.latch(Saves.profile_service())
 	assert_int(ArtStages.stage()).is_equal(ArtStages.FILED_STAGE)
-	# The art falls back to the last stage's, and the wear stays at its most.
+	# The art falls back to the last stage's, and the wear stays at its maximum.
 	ArtStages.intensity_override = 1.0
 	var title: Texture2D = ScreenKit.ART.title
 	var last: Texture2D = ArtStages.resolve(title, ArtStages.LAST_STAGE)
@@ -246,7 +243,7 @@ func test_the_stage_past_the_last_needs_an_entry_at_the_last_stage() -> void:
 	ArtStages.intensity_override = -1.0
 
 
-## The run's figures where no other number on the page is.
+## The run's figures, where no other number is on the page.
 func _figures() -> void:
 	var state: RunState = _loop().state
 	state.famine = FAMINE
@@ -308,7 +305,7 @@ func test_at_the_stage_past_the_last_both_shops_keep_the_small_ledger() -> void:
 			_check_blocks(shop, books, where)
 
 
-## Every block of the page and the slip lie inside the screen and apart.
+## Every block of the page and the slip lies inside the screen and apart from the others.
 func _check_blocks(shop: StoreScreen, books: Control, where: String) -> void:
 	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 	var rects: Dictionary[String, Rect2] = {}

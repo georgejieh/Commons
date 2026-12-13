@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## ADR 0032's Cadres that act outside scoring, one golden scenario each through the hook
-## the engine runs: the rule, its boundary, and who it reaches.
+## Cadres that act outside scoring, one scenario each through the hook the engine runs:
+## the rule, its boundary and which seats it affects.
 
 const HOLDER: int = 0
 const OTHER: int = 1
@@ -33,7 +33,7 @@ func test_open_accounts_lowers_resentment_for_a_claim_no_higher_than_the_need() 
 	assert_int(_settled(stack, OTHER, NEED, none).resentment_fall).is_equal(1)
 	assert_int(_settled(stack, OTHER, 3, none).resentment_fall).is_equal(1)
 	assert_int(_settled(stack, OTHER, NEED + 1, none).resentment_fall).is_equal(0)
-	# A round as landlord declares nothing and counts for nothing.
+	# A round as landlord declares nothing, so it does not count.
 	var landlord: NeedContext = _settled(stack, HOLDER, NeedContext.NOT_DECLARED, none)
 	assert_int(landlord.resentment_fall).is_equal(0)
 
@@ -81,8 +81,7 @@ func test_the_gleaners_grow_the_commons_by_the_landlords_cards_left() -> void:
 	assert_float(_ended(stack, THIRD, OTHER, 6).commons_scale).is_equal_approx(1.3, 0.0001)
 	assert_float(_ended(stack, THIRD, HOLDER, 1).commons_scale).is_equal_approx(1.05, 0.0001)
 	assert_float(_ended(stack, THIRD, THIRD, 6).commons_scale).is_equal(1.0)
-	# Held by the landlord it pays nothing: the peasants are the holder's opponents (ADR
-	# 0039).
+	# Held by the landlord it pays nothing, because the peasants are the holder's opponents.
 	assert_float(_ended(stack, HOLDER, OTHER, 4).commons_scale).is_equal(1.0)
 	var both: ModifierStack = _stack(["model_commune", "the_gleaners"])
 	var scale: float = _ended(both, THIRD, OTHER, 6).commons_scale
@@ -115,10 +114,10 @@ func test_back_door_makes_the_first_black_market_reroll_free() -> void:
 	state.coupons = 0
 	assert_int(market.reroll_price()).is_equal(0)
 	assert_int(market.reroll()).is_equal(RunShop.Reason.OK)
-	# The second costs what it always did: the base and one step.
+	# The second costs the base price plus one step.
 	assert_int(market.reroll_price()).is_equal(params.reroll_base + params.reroll_step)
 	assert_int(market.reroll()).is_equal(RunShop.Reason.TOO_POOR)
-	# A new visit is free again.
+	# A new visit makes the first reroll free again.
 	market.open()
 	assert_int(market.reroll_price()).is_equal(0)
 

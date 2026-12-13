@@ -1,22 +1,16 @@
 extends GdUnitTestSuite
-## Each paper that prints one item of a family is built with every item of that family at
-## the largest text size, on both screens, and nothing on it clips (ADR 0034). The
-## families covered here are the ones no other suite already runs at every size: Cadres
-## on the shops' cards and the board, Directive documents in the store, tutorial slips
-## and one-time tips, villager speech, the table's shouts, keyword slips, the stake
-## tickets and the longest names. The rest run at every size in their own suites: debuffs
-## (test_debuff_ui), envelopes and the shops (test_shop_layout), endings and epilogue
-## lines (test_ending_screen), the books notice (test_books_notice), households and
-## stakes on run setup and the collection (test_meta_screens), and every name through
-## every paper (test_readability).
+## Each paper that prints one item of a family is built with every item of that family at the
+## largest text size, on both screens, and nothing on it clips. Covers Cadres, Directives,
+## tutorial slips and tips, villager speech, table shouts, keyword slips, stake tickets and
+## the longest names; other families are covered in their own suites.
 
 const SEED: int = 5101
 const LARGEST: int = 2
-## The longest name a run can print: the longest given name in the pools and a typed
-## surname as long as it may be, in the widest letter.
+## The longest name a run can print: the longest given name and a maximum-length typed
+## surname in the widest letter.
 const LONGEST_GIVEN: String = "Changzheng"
 const LONGEST_SURNAME: String = "Wwwwwwwwwwww"
-## The table's seat width, where a villager speaks.
+## Seat width at the table, where a villager speaks.
 const SEAT: Vector2 = Vector2(380, 0)
 
 var _app: App
@@ -49,8 +43,8 @@ func _to_store() -> void:
 	_app.controller.finish_set()
 
 
-func _clips(root: Node, where: String, problems: PackedStringArray) -> void:
-	ClipCheck.check(root, "%s on %s" % [where, get_tree().root.size], problems)
+func _clips(root: Node, label: String, problems: PackedStringArray) -> void:
+	ClipCheck.check(root, "%s on %s" % [label, get_tree().root.size], problems)
 
 
 func _assert_none(problems: PackedStringArray) -> void:
@@ -73,8 +67,8 @@ func test_every_cadre_fits_its_shop_card() -> void:
 				ids.append(cadre.id)
 			for start: int in range(0, ids.size(), 3):
 				var stock: Array[String] = ids.slice(start, start + 3)
-				# A counter of the whole pool, built as the run builds one, so every Cadre is
-				# open here, whatever the run has unlocked.
+				# Build the counter from the whole pool, as a run does, so every Cadre is
+				# available regardless of unlocks.
 				var market: bool = screen_id == ScreenId.BLACK_MARKET
 				var pool: Array[ModifierDef] = []
 				pool.assign(counters[screen_id])
@@ -93,7 +87,7 @@ func test_every_cadre_fits_its_shop_card() -> void:
 	_assert_none(problems)
 
 
-## Every Cadre's name, and the widest counts, fit a full board's badge.
+## Every Cadre's name and the widest counts fit a badge on a full board.
 func test_every_cadre_fits_the_board() -> void:
 	var board: NoticeBoard = auto_free(NoticeBoard.new())
 	_app.add_child(board)
@@ -111,8 +105,10 @@ func test_every_cadre_fits_the_board() -> void:
 		)
 	for count: String in ["+999", "99s", "x9.9"]:
 		var count_px: int = CadreBadge.count_size(font, count)
-		var wide: float = font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, count_px).x
-		assert_float(wide).override_failure_message(count).is_less_equal(CadreBadge.TICKET.x)
+		var text_width: float = (
+			font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, count_px).x
+		)
+		assert_float(text_width).override_failure_message(count).is_less_equal(CadreBadge.TICKET.x)
 
 
 ## Every Directive on the store's documents, two at a time.
@@ -173,8 +169,8 @@ func test_every_one_time_tip_fits_its_slip() -> void:
 	_assert_none(problems)
 
 
-## Every speech line, from the shared book, each family's own and the work team's, in a
-## seat at the table's width under the longest surname.
+## Every speech line (shared book, each family's own, and the work team's) fits in a seat of
+## the table's width under the longest surname.
 func test_every_speech_line_fits_its_seat() -> void:
 	var lines: Array[SpeechLine] = []
 	lines.append_array(TableSpeech.BOOK.lines)
@@ -200,8 +196,8 @@ func test_every_speech_line_fits_its_seat() -> void:
 	_assert_none(problems)
 
 
-## Every shout the table makes, at both tiers: each word over the longest line under
-## it, and each line under the longest word, filled with the longest name.
+## Every shout the table makes, at both tiers: each word with the longest line below it, and
+## each line below the longest word, filled in with the longest name.
 func test_every_shout_fits_the_screen() -> void:
 	Settings.set_value("reduced_motion", true)
 	var words: Array[String] = []
@@ -268,7 +264,7 @@ func test_every_keyword_slip_fits_the_screen() -> void:
 	_assert_none(problems)
 
 
-## Every stake's ticket, open, with its name.
+## Every stake's open ticket with its name.
 func test_every_stake_fits_its_ticket() -> void:
 	var problems: PackedStringArray = []
 	for index: int in RunStakes.STAKES.stakes.size():
@@ -280,7 +276,7 @@ func test_every_stake_fits_its_ticket() -> void:
 	_assert_none(problems)
 
 
-## The longest name a run can print, on the Set intro's seated line and the settings
+## The longest name a run can print fits on the Set intro's seated line and the settings
 ## screen's family name.
 func test_the_longest_names_fit() -> void:
 	var data: ProfileData = Profile.read(Saves.profile_service())
@@ -302,8 +298,8 @@ func test_the_longest_names_fit() -> void:
 	_assert_none(problems)
 
 
-## Prose on its own paper scrolls when it is too long (ADR 0034): it offers focus only
-## then, up and down on a keyboard or gamepad move it, and with a cap it stands no taller.
+## Long prose scrolls: it takes focus only when too long, up and down keys scroll it, and
+## its height is capped.
 func test_long_prose_scrolls_on_its_paper_by_keys() -> void:
 	var lines: PackedStringArray = []
 	for key: String in _keys("tutorial.step."):
@@ -333,7 +329,7 @@ func test_long_prose_scrolls_on_its_paper_by_keys() -> void:
 	assert_float(short.custom_minimum_size.y).is_less(300.0)
 
 
-## Every key of the table that starts with prefix.
+## Every string table key that starts with `prefix`.
 func _keys(prefix: String) -> Array[String]:
 	var keys: Array[String] = []
 	for key: String in SourceScan.table_keys():
@@ -342,7 +338,7 @@ func _keys(prefix: String) -> Array[String]:
 	return keys
 
 
-## The village's longest surname, as a seat is named by it.
+## The village's longest surname.
 func _longest_surname() -> String:
 	var longest: String = ""
 	for family: FamilyDef in RunDefaults.VILLAGE.families:

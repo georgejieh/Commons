@@ -3,8 +3,8 @@ extends RefCounted
 ## Builds rounds for tests.
 
 
-## Deals stacked hands from text. Each seat's text picks the next unused cards of a plain
-## deck, and every seat counts the round against the whole plain deck.
+## Deals stacked hands from text. Each seat's text takes the next unused cards of a plain
+## deck; the deck's rank counts are those of the whole plain deck.
 static func stacked_deal(seat_texts: Array[String], kitty_text: String) -> DealResult:
 	var plain: Deck = Deck.new()
 	var pool: Array[CardInstance] = plain.cards()
@@ -19,14 +19,14 @@ static func stacked_deal(seat_texts: Array[String], kitty_text: String) -> DealR
 	return deal
 
 
-## Returns the seat's lowest-ID cards for the text, as an action.
+## Returns the action that plays the cards `text` names, using the seat's lowest-ID cards.
 static func play(round_state: RoundState, text: String) -> RoundAction:
 	var rules: RuleSet = RuleSet.default_rules()
 	var map: PackedByteArray = Ranks.identity_map()
 	return round_state.action_for(Classifier.classify(RankText.counts(text), rules, map).pattern)
 
 
-## Reads cards as printed through the classifier, as a player's own pick is read.
+## Classifies `cards` by their printed ranks, as a player's selection is classified.
 static func classify(
 	cards: Array[CardInstance], rules: RuleSet, rank_map: PackedByteArray
 ) -> Classification:

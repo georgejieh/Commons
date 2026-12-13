@@ -1,11 +1,9 @@
 extends GdUnitTestSuite
-## Landlord's Ledger through the real Scorer: while its holder is landlord, each kitty card
-## in a play's body scores its own Grain twice, and nothing else does. A card is the
-## kitty's by its own ID, so a second copy of its rank and suit is not; a kicker scores no
-## Grain, so a kitty kicker gains nothing; a wild kitty card in the body doubles its
-## printed Grain and a Model or Sheaf one its marked Grain; another Cadre's flat Grain on
-## the same card is not doubled, whichever runs first; and the holder as a peasant gains
-## nothing. The trail names each doubling as the Ledger's, on its card, under its label.
+## Landlord's Ledger through the real Scorer: while its holder is landlord, each kitty card in
+## a play's body scores its own Grain twice, and nothing else is doubled. Kitty cards are
+## identified by card ID, kicker cards score no Grain, wild kitty cards double their printed
+## Grain, and other Cadres' flat Grain is not doubled in either order. A peasant holder gains
+## nothing. The score trail names each doubling as the Ledger's.
 
 const LEDGER: ModifierDef = preload("res://data/modifiers/landlords_ledger.tres")
 const RED_BANNER: ModifierDef = preload("res://data/modifiers/red_banner.tres")
@@ -23,7 +21,7 @@ func _card(rank: int, suit: int) -> CardInstance:
 	return Deck.new().card(rank * Deck.SUITS + suit)
 
 
-## A deal whose kitty is these cards and whose hands hold none of them.
+## Returns a deal whose kitty is `kitty` and whose hands hold none of those cards.
 func _deal(kitty: Array[CardInstance]) -> DealResult:
 	var deal: DealResult = DealResult.new()
 	for _seat: int in Seats.COUNT:
@@ -32,7 +30,8 @@ func _deal(kitty: Array[CardInstance]) -> DealResult:
 	return deal
 
 
-## The Ledger, held by seat 0, over deal; other Cadres before or after it in slot order.
+## Returns a stack with the Ledger held by seat 0 for the deal, and other Cadres before or
+## after it in slot order.
 func _stack(
 	deal: DealResult, ahead: Array[ModifierDef] = [], behind: Array[ModifierDef] = []
 ) -> ModifierStack:
@@ -56,7 +55,7 @@ func _score(
 	return Scorer.score_play(cards, pattern, 1, HOLDER, landlord, stack, _params, 0, null, true)
 
 
-## The Grain the Ledger should add: each body card from the kitty's own Grain, once more.
+## Returns the Grain the Ledger should add: each kitty body card's own Grain, once more.
 func _kitty_grain(cards: Array[CardInstance], pattern: Pattern, kitty: Array[int]) -> float:
 	var extra: float = 0.0
 	var body: Array[bool] = Scorer.body_flags(cards, pattern)
@@ -67,7 +66,7 @@ func _kitty_grain(cards: Array[CardInstance], pattern: Pattern, kitty: Array[int
 	return extra
 
 
-## The IDs of the cards the trail says the Ledger doubled, each with what it added.
+## Returns the card IDs the trail says the Ledger doubled, each with the Grain it added.
 func _doubled(breakdown: ScoreBreakdown) -> Dictionary[int, float]:
 	var found: Dictionary[int, float] = {}
 	for step: ScoreStep in breakdown.trail:
@@ -84,9 +83,9 @@ func _ids(cards: Array[CardInstance]) -> Array[int]:
 	return ids
 
 
-## Scores cards with and without the Ledger and checks the arithmetic: the Grain rises by
-## the kitty body cards' own Grain, the total is that Grain at the same Rate and Zeal, and
-## the trail names exactly those cards. Returns the Grain the Ledger added.
+## Scores `cards` with and without the Ledger and checks the Grain rises by the kitty body
+## cards' own Grain at the same Rate and Zeal, and the trail names exactly those cards.
+## Returns the Grain the Ledger added.
 func _check(cards: Array[CardInstance], pattern: Pattern, kitty: Array[CardInstance]) -> float:
 	var plain: ScoreBreakdown = _score(cards, pattern, ModifierStack.new())
 	var held: ScoreBreakdown = _score(cards, pattern, _stack(_deal(kitty)))
@@ -158,8 +157,7 @@ func test_a_kitty_card_played_as_a_kicker_gains_nothing() -> void:
 
 
 func test_only_the_kitty_copy_of_a_duplicated_card_doubles() -> void:
-	# The deck stall can leave two cards of one rank and suit (ADR 0042): each is its own
-	# slot, so its own ID.
+	# A deck can hold two cards of one rank and suit; each has its own slot, so its own ID.
 	var deck: Deck = Deck.new()
 	var slot: int = Ranks.FIVE * Deck.SUITS + DIAMOND
 	deck.replace(slot, Ranks.NINE, SPADE)
@@ -187,7 +185,7 @@ func test_a_wild_kitty_card_doubles_its_printed_grain_in_the_body_only() -> void
 	assert_object(trio).is_not_null()
 	var kitty: Array[CardInstance] = [wild]
 	assert_float(_check(nines, trio, kitty)).is_equal(float(_params.card_grain[Ranks.SEVEN]))
-	# Read as the kicker of three 9s, the wild seven scores nothing, so neither does the Ledger.
+	# Read as the kicker of three 9s, the wild seven scores nothing, so the Ledger adds nothing.
 	var four: Array[CardInstance] = [
 		_card(Ranks.NINE, SPADE), _card(Ranks.NINE, CLUB), _card(Ranks.NINE, DIAMOND), wild
 	]
@@ -223,8 +221,8 @@ func test_the_holder_as_a_peasant_gains_nothing() -> void:
 
 
 func test_another_cadres_flat_grain_on_a_kitty_card_is_not_doubled_in_either_order() -> void:
-	# Red Banner adds flat Grain to hearts: the Ledger doubles the card's own Grain only, so
-	# the order the two are held in changes nothing (CardContext.own_grain).
+	# Red Banner adds flat Grain to hearts. The Ledger doubles only the card's own Grain
+	# (CardContext.own_grain), so the order the two are held in does not matter.
 	var heart: CardInstance = _card(Ranks.NINE, HEART)
 	var cards: Array[CardInstance] = [heart]
 	var deal: DealResult = _deal(cards)

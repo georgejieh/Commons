@@ -1,16 +1,15 @@
 extends GdUnitTestSuite
-## ADR 0032's scoring Cadres, one golden scenario each through the real Scorer: the
-## effect, its boundary, and who it reaches. A collective scoring Cadre changes its
-## holder's plays and, while the holder is a peasant, the teammate's, never an
-## opponent's (ADR 0039); a private one changes only its holder's.
+## Scoring Cadres, one scenario each through the real Scorer: the effect, its boundary and
+## which seats it affects. A collective Cadre changes its holder's plays and, while the holder
+## is a peasant, the teammate's, never an opponent's; a private one changes only its holder's.
 
 const HOLDER: int = 0
 const OTHER: int = 1
-## Seat and landlord, x and y, of the plays a collective scoring Cadre held by seat 0 pays
+## (seat, landlord) pairs, as x and y, that a collective scoring Cadre held by seat 0 pays
 ## on: the holder as a peasant, the teammate, and the holder as landlord.
 const PAID: Array[Vector2i] = [Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 0)]
-## And those it never pays on: the landlord against the holder, and a peasant against the
-## holder as landlord.
+## (seat, landlord) pairs it never pays on: the landlord against the holder, and a peasant
+## against the holder as landlord.
 const UNPAID: Array[Vector2i] = [Vector2i(2, 2), Vector2i(1, 0)]
 const SPADE: int = 0
 const HEART: int = 1
@@ -67,7 +66,7 @@ func _score(
 	)
 
 
-## Scores the cards for at.x in a round whose landlord is at.y.
+## Scores `cards` for seat `at.x` in a round whose landlord is seat `at.y`.
 func _score_at(
 	stack: ModifierStack, cards: Array[CardInstance], at: Vector2i, year: int = 0
 ) -> ScoreBreakdown:
@@ -103,7 +102,7 @@ func test_iron_and_coal_adds_to_the_holders_sides_spades_and_clubs_not_jokers() 
 	assert_float(_score(stack, joker).grain).is_equal(16.0)
 
 
-## J is printed 11 and A 14: each gains 4. A 10 and a 2 sit outside the range.
+## J is printed 11 and A 14, and each gains 4. A 10 and a 2 are outside the range.
 func test_advanced_cooperative_adds_to_cards_printed_jack_to_ace() -> void:
 	var stack: ModifierStack = _stack(["advanced_cooperative"])
 	for at: Vector2i in PAID:
@@ -160,7 +159,7 @@ func test_loudspeaker_raises_the_holders_twos_and_jokers_played_as_singles() -> 
 	assert_float(_score(stack, _cards([Ranks.TWO]), OTHER).zeal).is_equal(1.0)
 
 
-## A Model 5 is printed 5: Model alone makes it 10, Prize Exhibit 15, for the holder only.
+## A Model 5 is printed 5: Model alone makes it 10 and Prize Exhibit 15, for the holder only.
 func test_prize_exhibit_triples_the_holders_model_cards() -> void:
 	var stack: ModifierStack = _stack(["prize_exhibit"])
 	var model: CardInstance = _card(Ranks.FIVE, HEART)
@@ -168,7 +167,7 @@ func test_prize_exhibit_triples_the_holders_model_cards() -> void:
 	assert_float(_score(stack, [model]).grain).is_equal(15.0)
 	assert_float(_score(stack, [model], OTHER).grain).is_equal(10.0)
 	assert_float(_score(stack, [_card(Ranks.FIVE, SPADE)]).grain).is_equal(5.0)
-	# Flat Grain from another Cadre is never tripled: 15 + 2.
+	# Flat Grain from another Cadre is not tripled: 15 + 2.
 	var banner: ModifierStack = _stack(["prize_exhibit", "red_banner"])
 	assert_float(_score(banner, [model]).grain).is_equal(17.0)
 
@@ -179,7 +178,7 @@ func test_forged_seal_waives_only_the_holders_stamped_resentment() -> void:
 	assert_bool(_score(stack, single).stamps_resented).is_false()
 	assert_bool(_score(stack, single, OTHER).stamps_resented).is_true()
 	assert_bool(_score(ModifierStack.new(), single).stamps_resented).is_true()
-	# It changes no number.
+	# It changes no score.
 	assert_float(_score(stack, single).total).is_equal(_score(ModifierStack.new(), single).total)
 
 
@@ -187,9 +186,9 @@ func _out(seat: int, landlord: int, cards_left: int, pattern: Pattern) -> TurnCo
 	return TurnContext.new(seat, landlord, pattern, cards_left, HOLDER)
 
 
-## Each round the holder wins as landlord is 0.2 Zeal on later landlord plays, and 2
-## Resentment; a peasant's win, a pass, a play that leaves cards and a villager's win
-## count for nothing.
+## Each round the holder wins as landlord adds 0.2 Zeal to later landlord plays and 2
+## Resentment. A peasant's win, a pass, a play that leaves cards and a villager's win do
+## not count.
 func test_rent_book_grows_with_rounds_won_as_landlord() -> void:
 	var memo: CadreMemo = CadreMemo.new()
 	var stack: ModifierStack = _stack(["rent_book"], memo)

@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Each trigger in ADR 0012, on events built by hand.
+## SetSummary folds events into counts: each trigger, on events built by hand.
 
 const FAMILIES: Array[String] = ["player", "wang", "li"]
 const PLAYER: int = 0
@@ -8,7 +8,7 @@ const PAIR: String = "99"
 
 
 func test_a_bomb_on_an_opponent_counts_as_bombed_only() -> void:
-	# Player is a peasant; seat 1 is the landlord.
+	# The player is a peasant; seat 1 is the landlord.
 	var summary: SetSummary = _fold(1, [_play(1, "33"), _play(PLAYER, BOMB)])
 	assert_int(summary.count("wang", SetSummary.Kind.BOMBED)).is_equal(1)
 	assert_int(summary.count("wang", SetSummary.Kind.BETRAYED)).is_equal(0)

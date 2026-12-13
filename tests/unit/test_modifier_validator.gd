@@ -57,8 +57,7 @@ func test_every_definition_in_data_is_valid() -> void:
 			reforms += 1
 			assert_array(Array(ModifierValidator.validate_reform(reform, keys))).is_empty()
 	assert_bool(checked >= 4).is_true()
-	# ADR 0021's six Directives and eight Campaigns, ADR 0029's Model Worker,
-	# Mass Line and Industrialization, ADR 0032's three Campaigns and ADR 0041's three.
+	# Expected counts of Directives, Campaigns and Reforms in data.
 	assert_int(directives).is_equal(6)
 	assert_int(campaigns).is_equal(15)
 	assert_int(reforms).is_equal(8)
@@ -81,10 +80,9 @@ func test_a_broken_reform_is_caught() -> void:
 	assert_str("\n".join(ModifierValidator.validate_reform(stray, keys))).contains("no effect")
 
 
-## ADR 0021's 24 Cadres, ADR 0032's 16 and ADR 0043's Tally Clerk: 20 collective at the
-## state store and 21 private at the black market, each with its effect, its parameters,
-## its strings, an unlock tier and, where it keeps run state, the line that says where it
-## stands.
+## All 41 Cadres: 20 collective at the state store and 21 private at the black market, each
+## with an effect, parameters, strings and an unlock tier, plus a status line where it
+## keeps run state.
 func test_both_pools_hold_every_cadre_each_complete() -> void:
 	var keys: Dictionary[String, bool] = _string_keys()
 	var store: CadrePool = load(DATA + "run/cadre_pool.tres")
@@ -106,7 +104,7 @@ func test_both_pools_hold_every_cadre_each_complete() -> void:
 		assert_int(definition.tag).is_equal(ModifierDef.Tag.COLLECTIVE)
 	for definition: ModifierDef in market.cadres:
 		assert_int(definition.tag).is_equal(ModifierDef.Tag.PRIVATE)
-	# Only the two rank pickers ask for a rank.
+	# Only the two rank pickers take a rank.
 	var picking: Array[String] = []
 	for definition: ModifierDef in store.cadres + market.cadres:
 		if definition.needs_rank:
@@ -134,7 +132,7 @@ func test_the_validator_catches_a_cadre_missing_its_state_line_or_rank() -> void
 	assert_str(" ".join(ModifierValidator.validate(no_tier, keys))).contains("bad unlock tier")
 
 
-## Each reason a Campaign can be refused has its own line for the tray to show.
+## Each reason a Campaign can be refused has its own string for the tray to show.
 func test_every_campaign_refusal_has_a_reason_string() -> void:
 	var keys: Dictionary[String, bool] = _string_keys()
 	for reason: int in CampaignEffect.Reason.values():

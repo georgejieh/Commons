@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The envelope kinds in data (ADR 0021) pass the validator, and a broken one is caught.
+## The envelope kinds in data pass the validator, and a broken one is caught.
 
 const KINDS: Array[String] = ["directive_envelope", "campaign_envelope", "parcel", "deck_envelope"]
 
@@ -19,8 +19,8 @@ func _string_keys() -> Dictionary[String, bool]:
 	return keys
 
 
-## An envelope kind missing its strings, cost, choices or weights, or holding a kind
-## twice, is caught; the three kinds cost 4, open at tier 0 and show 3 each.
+## An envelope kind missing its strings, cost, choices or weights, or listing a kind twice,
+## is caught. The three kinds cost 4, open at tier 0 and show 3 choices each.
 func test_envelopes_are_checked_and_hold_adr_0021s_numbers() -> void:
 	var keys: Dictionary[String, bool] = _string_keys()
 	for envelope_id: String in ["directive_envelope", "campaign_envelope", "parcel"]:
@@ -49,7 +49,7 @@ func test_envelopes_are_checked_and_hold_adr_0021s_numbers() -> void:
 	assert_str("\n".join(ModifierValidator.validate_envelope(empty, keys))).contains("nothing")
 
 
-## Every envelope in data is one of ADR 0021's three, and each passes the validator.
+## Every envelope in data is one of the three kinds, and each passes the validator.
 func test_every_envelope_in_data_is_valid() -> void:
 	var keys: Dictionary[String, bool] = _string_keys()
 	var found: Array[String] = []

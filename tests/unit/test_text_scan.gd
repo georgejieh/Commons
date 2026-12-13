@@ -1,13 +1,11 @@
 extends GdUnitTestSuite
-## The text scans of ADR 0034, over every script, scene and resource in core/,
-## game/, ui/ and data/: no hard-coded player-facing text, every key used is in the
-## table, the table and the game are English only, and every font size in ui/ comes from
-## TextSize. SourceScan says how a literal is known to reach the player, and SizeScan how
-## a size is known to come from TextSize. Each failure names the file and line.
+## Scans scripts, scenes and resources in core/, game/, ui/ and data/ for hard-coded
+## player-facing text, keys missing from the string table, non-English text, and font sizes
+## in ui/ that do not come from TextSize. Each failure names the file and line.
 
 const SOURCE: Array[String] = ["gd", "tscn", "tres"]
-## The one allow list, by check and path (a folder covers everything under it), each
-## with its reason.
+## The allow list, keyed by check and path (a folder covers everything under it), with the
+## reason for each entry.
 const ALLOWED: Dictionary[String, String] = {
 	"text res://core/modifiers/modifier_validator.gd":
 	"Validation reports for tests and the content checks, never shown in play.",
@@ -50,8 +48,8 @@ func test_no_hard_coded_player_facing_text() -> void:
 	assert_array(offences).override_failure_message("\n".join(offences)).is_empty()
 
 
-## Every literal key handed to tr, TranslationServer.translate or Strings is in the
-## table, and every key built at run time starts or is shaped like at least one key.
+## Every literal key passed to tr, TranslationServer.translate or Strings is in the table,
+## and every key built at run time matches the start or shape of at least one key.
 func test_every_key_used_is_in_the_table() -> void:
 	var keys: Dictionary[String, bool] = SourceScan.table_keys()
 	var offences: PackedStringArray = []
@@ -73,8 +71,8 @@ func test_the_table_has_one_language_and_it_is_english() -> void:
 	assert_array(offences).override_failure_message("\n".join(offences)).is_empty()
 
 
-## Chinese characters are decoration: they appear only in the data the seals draw, and
-## every file on the allow list still holds some, so the list stays honest.
+## Chinese characters are decoration and appear only in the data the seals draw. Every
+## allow-listed file must still hold some, so the list stays accurate.
 func test_chinese_characters_appear_only_where_decoration_is_drawn() -> void:
 	var offences: PackedStringArray = []
 	var holding: Dictionary[String, bool] = {}
@@ -100,8 +98,8 @@ func test_every_font_size_in_ui_comes_from_text_size() -> void:
 	assert_array(offences).override_failure_message("\n".join(offences)).is_empty()
 
 
-## The scans catch what they are for: one made-up offence of each kind, and none in
-## the developer text and keys beside them.
+## Each scan catches a made-up offence of its kind and ignores the developer text and keys
+## beside it.
 func test_the_text_scan_catches_each_kind_of_hard_coded_text() -> void:
 	var keys: Dictionary[String, bool] = SourceScan.table_keys()
 	var script: String = (

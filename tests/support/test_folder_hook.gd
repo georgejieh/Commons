@@ -1,9 +1,6 @@
 extends GdUnitTestSessionHook
-## Keeps TestFolder's roots from piling up: a test run removes its own root when it ends,
-## and, when it starts, the root of every earlier run whose process is no longer alive. A
-## root whose process still runs belongs to a run going on beside this one and is left.
-## Registered in project.godot under gdunit4/hooks/session_hooks, so every gdUnit4 run,
-## from tools/test.sh or the editor, uses it.
+## Session hook that removes TestFolder roots: this run's root at shutdown, and at startup
+## the roots of earlier runs whose process has ended. Registered in project.godot.
 
 
 func _init() -> void:
@@ -22,8 +19,8 @@ func shutdown(_session: GdUnitTestSession) -> GdUnitResult:
 	return GdUnitResult.success()
 
 
-## Whether a process with this id runs now. The engine can only tell for a process it
-## started itself, so the system's own list is asked.
+## Returns whether process `pid` is running. The engine only knows its own child processes,
+## so this asks the operating system.
 static func _alive(pid: int) -> bool:
 	if pid == OS.get_process_id():
 		return true

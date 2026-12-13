@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The dice bowl is never clean, and gets dirtier with corruption (ADR 0018).
+## The dice bowl is never clean, and gets dirtier with corruption.
 
 
 func after_test() -> void:

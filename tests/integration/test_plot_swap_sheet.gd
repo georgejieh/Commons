@@ -1,10 +1,8 @@
 extends GdUnitTestSuite
-## The plot swap is a sheet over the table (ADR 0038). It opens once the table's queue is
-## empty and nothing at the table plays while it is open; answering it plays the round on
-## at the same table, the villager landlord's first play shown, not replayed. It shows
-## real cards in rank order with their marks; a click on each side trades, so does a drag,
-## Undo takes a pair back, a pick past the round's swaps is refused where the count is,
-## the keys move a cursor and press, and with reduced motion the cards stand at once.
+## The plot swap sheet over the table: it opens once the event queue is empty, nothing plays
+## while it is open, and answering it resumes the round at the same table. It shows real cards
+## with marks; clicks and drags trade, Undo reverts a pair, picks past the swap limit are
+## refused, keys move a cursor, and reduced motion places cards at once.
 
 const SEED: int = 4301
 const PLOT_CARDS: int = 3
@@ -27,8 +25,8 @@ func _loop() -> RunLoop:
 	return _app.controller.run_loop()
 
 
-## Stocks the plot, a Model card and a stamped one among it, and plays the table up to the
-## swap, declining every bid, so a villager is landlord.
+## Stocks the plot (including a Model card and a stamped one) and plays up to the swap,
+## declining every bid so a villager is landlord.
 func _to_swap() -> TableScreen:
 	var state: RunState = _loop().state
 	for index: int in PLOT_CARDS:
@@ -93,13 +91,16 @@ func test_the_board_shows_real_cards_in_rank_order_with_their_marks() -> void:
 	assert_int(hand.size()).is_equal(_app.controller.table.player_cards().size())
 	var rank_map: PackedByteArray = _app.hand.rank_map()
 	for index: int in range(1, hand.size()):
-		var was: CardInstance = _card(hand[index - 1])
-		var now: CardInstance = _card(hand[index])
-		assert_bool(rank_map[was.base_rank()] <= rank_map[now.base_rank()]).is_true()
+		var previous_card: CardInstance = _card(hand[index - 1])
+		var next_card: CardInstance = _card(hand[index])
+		(
+			assert_bool(rank_map[previous_card.base_rank()] <= rank_map[next_card.base_rank()])
+			. is_true()
+		)
 	var plot: Array[int] = board.place_ids(SwapBoard.Place.PLOT)
 	assert_int(plot.size()).is_equal(PLOT_CARDS)
-	var shown: String = board.view_of(CardInstance.FIRST_PLOT_ID).shown_enhancement()
-	assert_str(shown).is_equal(CardInstance.MODEL)
+	var enhancement: String = board.view_of(CardInstance.FIRST_PLOT_ID).shown_enhancement()
+	assert_str(enhancement).is_equal(CardInstance.MODEL)
 	assert_bool(board.view_of(CardInstance.FIRST_PLOT_ID + 1).shows_stamp()).is_true()
 	for card_id: int in hand + plot:
 		assert_vector(board.view_of(card_id).size).is_equal(SwapFit.CARD)
@@ -124,7 +125,7 @@ func test_a_click_on_each_side_trades_and_undo_takes_it_back() -> void:
 	var count: Label = sheet.count
 	assert_str(count.text).is_equal(tr("plot.left.count").format({"left": 0, "limit": 1}))
 	assert_bool(sheet.swap_button().disabled).is_false()
-	# No swap is left, so a fresh pick is refused, and the sheet says why.
+	# No swap is left, so a new pick is refused and the sheet says why.
 	var other: int = board.place_ids(SwapBoard.Place.HAND)[1]
 	assert_int(board.press(other)).is_equal(PlotTrade.Reason.NO_SWAPS_LEFT)
 	var status: Label = sheet.status
@@ -133,7 +134,7 @@ func test_a_click_on_each_side_trades_and_undo_takes_it_back() -> void:
 	sheet.undo_buttons()[0].pressed.emit()
 	assert_int(board.trade.pairs()).is_equal(0)
 	assert_array(board.place_ids(SwapBoard.Place.PLOT)).contains([taken])
-	# Traded again and sent: the plot card is in the hand, and the plot is as it was.
+	# After trading again and sending, the plot card is in the hand and the plot size is unchanged.
 	board.press(taken)
 	board.press(given)
 	var plot_before: int = _loop().state.inventory.plot.size()
@@ -199,17 +200,17 @@ func _card(card_id: int) -> CardInstance:
 	return null
 
 
-func _button(at: Vector2, pressed: bool) -> InputEventMouseButton:
+func _button(screen_position: Vector2, pressed: bool) -> InputEventMouseButton:
 	var event: InputEventMouseButton = InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = pressed
-	event.position = at
+	event.position = screen_position
 	return event
 
 
-func _motion(at: Vector2) -> InputEventMouseMotion:
+func _motion(screen_position: Vector2) -> InputEventMouseMotion:
 	var event: InputEventMouseMotion = InputEventMouseMotion.new()
-	event.position = at
+	event.position = screen_position
 	event.button_mask = MOUSE_BUTTON_MASK_LEFT
 	return event
 

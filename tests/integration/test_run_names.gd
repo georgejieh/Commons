@@ -1,12 +1,6 @@
 extends GdUnitTestSuite
-## Names (ADR 0028): 10,000 runs named through RunStarter's own path, with every
-## family, youth arriving, generations 1 to 6 and the player's surname each of the
-## offered, village and youth surnames, hold no given name twice and no blocked name. A
-## run's names survive a save, a load and a replay; the migration from schema 14 names an
-## old save the same way twice; the demo and the arrival name nobody new; a youth never
-## shares the player's surname; the surname stays across runs while the given name
-## changes; run setup shows the name the run then really uses; the pages that introduce
-## a person print the full name and the table the surname alone.
+## Run naming through RunStarter over 10,000 runs: no repeated or blocked given names,
+## names survive save, load and replay, surnames persist, and the screens print the right form.
 
 const RUNS: int = 10_000
 const GENERATIONS: int = 6
@@ -35,8 +29,8 @@ func after_test() -> void:
 	_profile.delete()
 
 
-## Every surname the player could hold for the test: the offered ones and every village
-## and youth surname's text.
+## Every surname the player could hold in the test: the offered ones and every village and
+## youth surname.
 func _surnames() -> Array[String]:
 	var all: Array[String] = Surnames.offered()
 	for text: String in Surnames.texts().values():
@@ -197,7 +191,7 @@ func test_the_migration_names_an_old_save_the_same_way_twice() -> void:
 	assert_str(names.player_surname).is_equal(BOOK.fallback_surname)
 	var roster: Array = old["checkpoint"]["roster"]
 	assert_int(names.given.size()).is_equal(roster.size() + 1)
-	# The player's is the name a run of that seed and generation would have drawn.
+	# The player's name is the one a run of that seed and generation would draw.
 	var expected: String = RunNames.player_given(606, 3, BOOK.fallback_surname)
 	assert_str(names.player_given_name()).is_equal(expected)
 	assert_dict(first["checkpoint"]["drift"]).is_empty()
@@ -248,7 +242,7 @@ func test_run_setup_shows_the_name_the_run_then_uses() -> void:
 	Profile.write(_profile, data)
 	for seed_value: int in [1, 99, 1_763_000_000]:
 		var view: SetupView = SetupView.of(_profile, seed_value)
-		# The run starts from a copy of the same profile, which it moves a generation on.
+		# The run starts from a copy of the same profile, which it advances one generation.
 		var copy: SaveService = Profile.service(_dir + "copy.json")
 		Profile.write(copy, data)
 		var request: RunRequest = RunRequest.new(RunRequest.FULL, seed_value, START_TIME)

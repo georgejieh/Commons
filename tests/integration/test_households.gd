@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0025's households: each one's opening state exactly, its plot cards the same for a
-## seed and plain cards of 10 to K, no setback fired before the run starts, and a
-## household above the open tier refused with nothing written.
+## Households: each one's exact opening state, plot cards that are the same for a seed and plain
+## cards of 10 to K, no setback fired before the run starts, and a household above the open tier
+## refused with nothing written.
 
 const START_TIME: int = 1_763_300_000
 const BASE: int = 4
@@ -129,7 +129,7 @@ func test_a_household_above_the_open_tier_is_refused() -> void:
 	assert_object(_start("middle_peasants")).is_not_null()
 
 
-## ADR 0025's four and ADR 0032's two, in run setup's order.
+## The first four households and the next two, in run setup's order.
 func test_the_six_households_are_the_adrs() -> void:
 	var pool: HouseholdPool = RunStarter.HOUSEHOLDS
 	var rows: Array[Array] = [
@@ -161,8 +161,8 @@ func test_the_six_households_are_the_adrs() -> void:
 			assert_str(tr(key)).is_not_equal(key)
 
 
-## Famine at 10 is below its low band: nothing has risen through mid, and the run says
-## so where it says what a household costs.
+## Famine at 10 is below its low band: nothing has risen through mid, and the run says so where
+## it shows what a household costs.
 func test_the_mutual_aid_team_starts_with_open_accounts_and_famine_at_ten() -> void:
 	_with_runs(2)
 	var state: RunState = _start("mutual_aid_team")
@@ -192,7 +192,7 @@ func test_the_returned_soldier_starts_with_loudspeaker_two_coupons_and_denunciat
 	assert_object(_start("returned_soldier")).is_null()
 
 
-## A household's Famine adds to the stake's, as every starting amount adds up (ADR 0025).
+## A household's Famine adds to the stake's, as every starting amount does.
 func test_a_households_famine_adds_to_the_stakes() -> void:
 	var state: RunState = RunState.new(1)
 	var sum: StakeDef = StakeDef.new()

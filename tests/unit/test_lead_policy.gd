@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## One scripted position per lead rule, in priority order.
 
-## Enough cards that a rival is never about to go out.
+## Enough cards that no rival is about to go out.
 const FAR: String = "456789TJQ"
 
 

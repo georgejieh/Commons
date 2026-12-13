@@ -1,12 +1,11 @@
 extends GdUnitTestSuite
-## The score tally never lies on the cards laid on the trick, the hand or a seat at 1920x1080
-## and 1280x800 and at every text size, through all of its motion: every frame of a big play's
-## sequence is measured, its chits' swell and its shake included, not only where it rests. The
-## trick holds a 20-card plane, a long pair run and plays buried under them. Fitted to its
-## room, its type is never smaller than at Standard.
+## The score tally stays clear of the cards on the trick, the hand and the seats, at 1920x1080
+## and 1280x800 and every text size, in every frame of a big play's sequence. The trick holds a
+## 20-card plane, a long pair run and plays buried under them. The tally's type is never smaller
+## than at Standard.
 
 const SEED: int = 3
-## The Quota target the play is measured against: small, so the play lands at its hardest.
+## The Quota target the play is measured against; small, so the play lands as a big one.
 const SMALL_TARGET: float = 50.0
 const MOST_FRAMES: int = 600
 
@@ -40,7 +39,7 @@ func _table(level: int, screen_size: Vector2i) -> TableScreen:
 	return table
 
 
-## Cards by deck ID from first, count of them.
+## `count` cards by deck ID, starting at `first`.
 func _run_of(first: int, count: int) -> Array[CardInstance]:
 	var cards: Array[CardInstance] = []
 	for index: int in count:
@@ -60,7 +59,7 @@ func _lay(pile: TrickPile, motion: TableMotion, last_first: int) -> void:
 	motion.set_still(false)
 
 
-## A play changed by several Cadres, scored through the engine, carrying its steps.
+## A play changed by several Cadres, scored through the engine, with its steps.
 func _big_play() -> RunEvent:
 	var stack: ModifierStack = ModifierStack.new()
 	for id: String in ["red_banner", "iron_and_coal", "poor_peasants_association", "canteen"]:
@@ -111,7 +110,7 @@ func _check_table(table: TableScreen, where: String) -> void:
 	for last_first: int in [0, 13, 27, 34]:
 		_lay(pile, motion, last_first)
 		await await_idle_frame()
-		# Every laid card stays above the lowest the pile says it reaches.
+		# Every laid card stays above the lowest point the pile reaches.
 		var floor_y: float = pile.global_position.y + pile.reach_below()
 		for card: Rect2 in pile.drawn_rects():
 			assert_float(card.end.y).override_failure_message(where).is_less_equal(floor_y + 0.5)
@@ -119,10 +118,10 @@ func _check_table(table: TableScreen, where: String) -> void:
 		moments.on_event(RunEvent.new(RunEvent.Type.SET_STARTED, Seats.NONE, 0, SMALL_TARGET))
 		moments.on_event(_big_play())
 		var rest: Array[Rect2] = moments.tally.drawn_rects()
-		# The line over the hand shares the tally's band, so it steps aside for it.
+		# The line over the hand shares the tally's band, so it moves aside.
 		var line: Label = table.you
 		assert_float(line.modulate.a).override_failure_message(where + " line").is_equal(0.0)
-		# Fitted to its room, its type is never drawn smaller than at Standard.
+		# The tally's type is never smaller than at Standard.
 		var drawn: float = moments.tally.scale.x * TextSize.factor()
 		assert_float(drawn).override_failure_message(where + " type").is_greater_equal(0.999)
 		var moved: bool = false
@@ -144,5 +143,5 @@ func _check_table(table: TableScreen, where: String) -> void:
 			await await_idle_frame()
 		if not moments.tally.visible:
 			assert_float(line.modulate.a).override_failure_message(where + " back").is_equal(1.0)
-		# The motion was measured, not only the rest.
+		# The motion itself was measured, not only the rest state.
 		assert_bool(moved).override_failure_message(where + " never moved").is_true()

@@ -1,15 +1,14 @@
 extends GdUnitTestSuite
-## Industrialization (ADR 0029, rule 6): five or more cards read as one rank are a bomb
-## for the player's seat alone (ADR 0039), through the private plot's fifth copy and
-## through wild cards, a bigger bomb beats a smaller one and the Rocket beats both, and
-## each card past the fourth adds its Zeal. With it not held nothing changes. The golden
-## numbers are five Nines' score.
+## Industrialization: five or more cards read as one rank are a bomb for the player's seat
+## alone, through the private plot's fifth copy and through wild cards. A bigger bomb beats a
+## smaller one, the Rocket beats both, and each card past the fourth adds its Zeal. Without
+## the Reform nothing changes. The golden numbers are five Nines' score.
 
 const SEED: int = 7301
 ## Five Nines as a bomb under Industrialization, the fifth from the plot: Grain, Rate, Zeal
 ## and total.
 const GOLDEN_BIG_BOMB: Array[float] = [45.0, 32.0, 2.0, 2880.0]
-## Plot IDs for the copies of a rank past the deck's four.
+## Base ID of the plot cards that add copies of a rank beyond the deck's four.
 const PLOT_ID: int = 900
 
 
@@ -28,7 +27,7 @@ func _rules(reforms: Array[String], wild: Array[int]) -> SeatRules:
 	return table
 
 
-## The player's seat's modifiers with these Reforms in force, as the run builds them.
+## Returns the player's seat's modifiers with these Reforms in force, as the run builds them.
 func _stack_of(reforms: Array[String]) -> ModifierStack:
 	var state: RunState = RunState.new(SEED)
 	state.reforms.assign(reforms)
@@ -45,23 +44,23 @@ func _has_bomb(readings: Array[Pattern], cards: int) -> bool:
 	)
 
 
-## Sevens wild for every seat here, as a test or the tournament makes them, so only the
-## Reform's reach differs between seats.
+## Sevens are wild for every seat, as in tests and the tournament, so only the Reform's
+## reach differs between seats.
 func test_industrialization_makes_five_of_a_rank_a_bomb_for_the_player_alone() -> void:
 	var sevens: Array[int] = [Ranks.SEVEN]
 	var big: SeatRules = _rules(["industrialization"], sevens)
 	var plain: SeatRules = _rules([], sevens)
 	var map: PackedByteArray = Ranks.identity_map()
 	for seat: int in Seats.COUNT:
-		var holds: bool = seat == RunLoop.PLAYER
-		assert_bool(big.rules_for(seat).five_plus_is_bomb()).is_equal(holds)
+		var is_player_seat: bool = seat == RunLoop.PLAYER
+		assert_bool(big.rules_for(seat).five_plus_is_bomb()).is_equal(is_player_seat)
 		assert_bool(plain.rules_for(seat).five_plus_is_bomb()).is_false()
 		# Through the private plot: five natural Nines.
 		var natural: Classification = Classifier.classify(
 			RankText.counts("99999"), big.rules_for(seat), map
 		)
-		assert_bool(natural.is_valid()).is_equal(holds)
-		if holds:
+		assert_bool(natural.is_valid()).is_equal(is_player_seat)
+		if is_player_seat:
 			assert_int(natural.pattern.type).is_equal(Pattern.Type.BOMB)
 		(
 			assert_bool(
@@ -71,7 +70,9 @@ func test_industrialization_makes_five_of_a_rank_a_bomb_for_the_player_alone() -
 		)
 		# Through wild cards: four Nines and a wild Seven.
 		var counts: PackedByteArray = RankText.counts("99997")
-		assert_bool(_has_bomb(Readings.of(counts, big.rules_for(seat), map), 5)).is_equal(holds)
+		assert_bool(_has_bomb(Readings.of(counts, big.rules_for(seat), map), 5)).is_equal(
+			is_player_seat
+		)
 		assert_bool(_has_bomb(Readings.of(counts, plain.rules_for(seat), map), 5)).is_false()
 
 
@@ -99,21 +100,21 @@ func test_industrialization_adds_zeal_for_each_card_past_the_fourth() -> void:
 			var score: ScoreBreakdown = Scorer.score_play(cards, pattern, 1, seat, false, stack)
 			assert_float(score.zeal).is_equal_approx(1.0 + (text.length() - 4), 0.0001)
 			if text == "99999":
-				var shown: Array[float] = [score.grain, score.rate, score.zeal, score.total]
-				assert_array(shown).is_equal(GOLDEN_BIG_BOMB)
-	# With none held a bomb's Zeal is the plain one.
+				var actual: Array[float] = [score.grain, score.rate, score.zeal, score.total]
+				assert_array(actual).is_equal(GOLDEN_BIG_BOMB)
+	# With none held a bomb's Zeal is unchanged.
 	var bare: SeatRules = _rules([], [])
-	var four: Array[CardInstance] = RoundScript.stacked_deal(["9999"], "").hands[0].cards()
+	var four_cards: Array[CardInstance] = RoundScript.stacked_deal(["9999"], "").hands[0].cards()
 	var bomb: Pattern = (
 		Classifier
 		. classify(RankText.counts("9999"), bare.rules_for(0), Ranks.identity_map())
 		. pattern
 	)
-	var plain: ScoreBreakdown = Scorer.score_play(four, bomb, 1, 0, false, _stack_of([]))
+	var plain: ScoreBreakdown = Scorer.score_play(four_cards, bomb, 1, 0, false, _stack_of([]))
 	assert_float(plain.zeal).is_equal_approx(1.0, 0.0001)
 
 
-## count Nines: the deck's four, then copies from the private plot.
+## Returns `count` Nines: the deck's four, then copies from the private plot.
 func _nines(count: int) -> Array[CardInstance]:
 	var cards: Array[CardInstance] = []
 	for index: int in count:
@@ -131,8 +132,8 @@ func test_industrialization_holds_at_the_table_for_the_player_alone() -> void:
 	var loop: RunLoop = _loop(SEED, ["industrialization"])
 	var bare: RunLoop = _loop(SEED, [])
 	for seat: int in Seats.COUNT:
-		var holds: bool = seat == RunLoop.PLAYER
-		assert_bool(loop.seat_table(seat).rules.five_plus_is_bomb()).is_equal(holds)
+		var is_player_seat: bool = seat == RunLoop.PLAYER
+		assert_bool(loop.seat_table(seat).rules.five_plus_is_bomb()).is_equal(is_player_seat)
 		assert_bool(bare.seat_table(seat).rules.five_plus_is_bomb()).is_false()
 	# It is a rule about bombs: no rank is made wild by it.
 	assert_array(loop.state.wild_ranks).is_empty()

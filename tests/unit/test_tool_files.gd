@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## A tool's report or picture is written whole, into a folder made for it, and the write
-## returns OK; a report no file can be written for returns the error, so the tool can
-## exit 1 on it.
+## ToolFiles writes a tool's report or picture whole into a newly made folder and returns
+## OK; when the file cannot be written it returns the error, so the tool can exit 1.
 
 static var _dir: String = TestFolder.of("test_tool_files")
 
@@ -20,15 +19,15 @@ func test_a_report_is_written_whole_into_a_new_folder() -> void:
 
 
 func test_a_report_that_cannot_be_written_returns_the_error() -> void:
-	# A folder stands where the file would go: no file can be opened there.
+	# A folder occupies the file's path, so the file cannot be opened.
 	var path: String = _dir + "taken"
 	DirAccess.make_dir_recursive_absolute(path)
 	assert_int(ToolFiles.write(path, "rows\n")).is_not_equal(OK)
 	assert_bool(DirAccess.dir_exists_absolute(path)).is_true()
 
 
-## Its failure is the engine's own error, which the engine prints as a fault, so only the
-## saved picture is tried here.
+## Only the success case is tested: a failed save raises an engine error, which the engine
+## prints as a fault.
 func test_a_picture_is_saved_into_a_new_folder() -> void:
 	var image: Image = Image.create(2, 2, false, Image.FORMAT_RGBA8)
 	var path: String = _dir + "made/picture.png"

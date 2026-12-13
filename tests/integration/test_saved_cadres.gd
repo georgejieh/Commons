@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## Schema 7 (ADR 0021): each Cadre's own run state. A schema 6 save gains it empty, it
-## survives a save and a load, and a damaged shape counts as damage, as in
-## test_saved_growth.gd.
+## Schema 7: each Cadre's run state. A schema 6 save loads with it empty, it survives a save
+## and load, and a damaged shape counts as damage.
 
 const SEED: int = 3701
 

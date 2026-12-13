@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Golden scores for the demo's Cadres and debuffs (ADR 0017), each against a known play
-## with and without the modifier. Values follow default_scoring.tres.
+## Golden scores for the demo's Cadres and debuffs, each on a known play with and without the
+## modifier. Values follow default_scoring.tres.
 
 const PLAYER: int = 0
 const OTHER: int = 1
@@ -101,7 +101,7 @@ func test_zeal_parameters_read_as_decimals() -> void:
 			+ " cards you play adds +0.05 to that, for the run."
 		)
 	)
-	# Multipliers in hundredths read as decimals too (ADR 0021).
+	# Multipliers stored in hundredths are read as decimals.
 	assert_str(_text("model_commune")).contains("multiplied by 1.5 before")
 	assert_str(_text("iron_rice_bowl")).is_equal(
 		"Your plays gain 30 Grain. Your Rate can't go above ×20."

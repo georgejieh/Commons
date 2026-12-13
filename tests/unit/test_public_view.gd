@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## What a seat can see, and that nothing it holds leads back into the round.
+## What a seat can see, and that nothing it holds references back into the round.
 
 var _rules: RuleSet = RuleSet.default_rules()
 var _map: PackedByteArray = Ranks.identity_map()

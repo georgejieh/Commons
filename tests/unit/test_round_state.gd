@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 const SEED: int = 1802
 const RANDOM_GAMES: int = 10000
 const TOTAL_CARDS: int = 54
-## Every three actions play at least one card, so a game can't need more.
+## A game cannot need more actions than this, since every three actions play a card.
 const MAX_ACTIONS: int = 162
 
 var _rules: RuleSet = RuleSet.default_rules()
@@ -70,7 +70,7 @@ func test_a_seat_cannot_pass_on_the_lead() -> void:
 
 func test_rejected_actions_change_nothing() -> void:
 	var round_state: RoundState = _round(["345", "6", "7"])
-	var was: int = round_state.events().size()
+	var previous_size: int = round_state.events().size()
 	assert_int(round_state.apply(RoundAction.new(1, [1]))).is_equal(RoundState.Reason.OUT_OF_TURN)
 	assert_int(round_state.apply(RoundAction.new(0, [99]))).is_equal(RoundState.Reason.UNKNOWN_CARD)
 	assert_int(round_state.apply(RoundAction.new(0, [0, 0]))).is_equal(
@@ -79,7 +79,7 @@ func test_rejected_actions_change_nothing() -> void:
 	assert_int(round_state.apply(RoundAction.new(0, [0, 4]))).is_equal(
 		RoundState.Reason.ILLEGAL_PLAY
 	)
-	assert_int(round_state.events().size()).is_equal(was)
+	assert_int(round_state.events().size()).is_equal(previous_size)
 	assert_array(Array(round_state.remaining())).is_equal([3, 1, 1])
 
 
@@ -146,7 +146,8 @@ func test_anti_spring_is_detected_even_when_it_does_not_double() -> void:
 	assert_int(_last_finish(round_state)).is_equal(RoundEvent.Finish.ANTI_SPRING)
 
 
-## Hands listed from the landlord round the table, for a landlord in the given seat.
+## Builds a round with the landlord in seat `landlord`; `hands` are listed from the landlord
+## around the table.
 func _round_for_landlord(landlord: int, hands: Array[String]) -> RoundState:
 	var seats: Array[String] = ["", "", ""]
 	var seat: int = landlord
@@ -214,11 +215,11 @@ func test_a_played_event_carries_copies_of_the_cards() -> void:
 
 func test_every_applied_action_emits_an_event() -> void:
 	var round_state: RoundState = _round(["34567", "8", "9"])
-	var was: int = round_state.events().size()
+	var previous_size: int = round_state.events().size()
 	_apply(round_state, "3")
-	assert_int(round_state.events().size()).is_equal(was + 1)
+	assert_int(round_state.events().size()).is_equal(previous_size + 1)
 	_pass(round_state)
-	assert_int(round_state.events().size()).is_equal(was + 2)
+	assert_int(round_state.events().size()).is_equal(previous_size + 2)
 
 
 func test_seats_get_their_turn_in_order() -> void:
@@ -227,8 +228,7 @@ func test_seats_get_their_turn_in_order() -> void:
 	assert_int(Seats.next(2)).is_equal(0)
 
 
-## Walks every object a bot can reach from its view. No type on the walk may lead to a
-## Hand or a round, and no card outside its own hand may appear.
+## Random legal games end, and every card is dealt to exactly one hand.
 func test_random_legal_games_terminate_with_every_card_accounted_for() -> void:
 	var stream: RandomStream = RandomStream.new(SEED)
 	for game: int in RANDOM_GAMES:

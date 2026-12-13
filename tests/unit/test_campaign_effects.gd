@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0021's Campaigns at the round's own API: a trade one for one keeps every hand's
-## size and the public counts, a kitty card that leaves the landlord leaves the public
-## kitty, a mark lands on the live card, Mutual Aid's villager gives its lowest loose
-## cards, and Seizure Notice picks its seat and its cards by the stated rule.
+## Campaigns through the round's API: a one-for-one trade keeps hand sizes and public counts,
+## a kitty card leaving the landlord leaves the public kitty, a mark lands on the live card,
+## Mutual Aid's villager gives its lowest loose cards, and Seizure Notice picks its seat and
+## cards by its rule.
 
 var _rules: RuleSet = RuleSet.default_rules()
 var _map: PackedByteArray = Ranks.identity_map()

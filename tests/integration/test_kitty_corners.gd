@@ -1,12 +1,11 @@
 extends GdUnitTestSuite
-## The kitty tab's wear at 42 x 21 px (fix 21): its two top corners are alike, whatever the
-## card's seed and the wear.
+## The kitty tab's wear at 42 x 21 px: its two top corners are alike, whatever the card's seed and
+## the wear.
 
 
-## The tab's two top corners are the same true round, about 4 px, whatever the card's seed
-## and the wear: each holds the same number of points of the outline inside its corner's
-## square, every one on the circle's rim, and the top edge between them wanders only
-## inward, so nothing paler or square cuts either corner (fix 21).
+## The tab's two top corners are the same true round, about 4 px, whatever the card's seed and
+## wear: each holds the same number of outline points inside its corner's square, all on the
+## circle's rim, and the top edge between them moves only inward, so nothing cuts either corner.
 func test_the_tabs_two_top_corners_are_the_same_true_round() -> void:
 	var box: Rect2 = Rect2(
 		Vector2.ZERO, Vector2(KittyTab.wide(), KittyTab.STANDS + KittyTab.TUCKED)
@@ -34,6 +33,6 @@ func test_the_tabs_two_top_corners_are_the_same_true_round() -> void:
 				)
 			assert_int(held[0].size()).is_greater_equal(KittyTab.ARC_STEPS)
 			assert_int(held[0].size()).is_equal(held[1].size())
-			# Nothing of the outline stands outside the cloth's own box: it wanders inward.
+			# No outline point lies outside the cloth's box; the edge only moves inward.
 			for point: Vector2 in edge:
 				assert_bool(box.grow(0.001).has_point(point)).is_true()

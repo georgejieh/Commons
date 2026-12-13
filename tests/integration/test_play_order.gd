@@ -1,15 +1,15 @@
 extends GdUnitTestSuite
-## A play lies on the trick as a player reads it, never out of rank order. The run hands a
-## play's cards over in the order they were chosen, so the pile lays them by its reading: body
-## low to high, each rank together, then kickers, a wild card with the rank it stands for.
+## Cards of a play are laid on the pile in reading order: body low to high with each rank
+## together, then kickers, and a wild card with the rank it stands for. The run supplies cards
+## in selection order, so the pile reorders them.
 
 const SEED: int = 3
-## Any mark that makes a card not plain.
+## Any enhancement id; it only needs to make the card non-plain.
 const ENHANCEMENT: String = "gilded"
 
 
-## The cause: a villager takes plain cards before marked ones, and a plot card's number
-## is past every deck card's, so a run holding either reaches the table out of rank order.
+## A villager picks plain cards before marked ones, and plot card IDs are above all deck IDs,
+## so a run holding either arrives out of rank order.
 func test_a_villagers_run_with_a_marked_card_comes_out_of_rank_order() -> void:
 	var hand: Hand = Hand.new()
 	var cards: Array[CardInstance] = _cards([0, 1, 4, 5, 8, 9])
@@ -52,7 +52,7 @@ func test_a_wild_card_lies_with_the_rank_it_stands_for() -> void:
 	)
 
 
-## A seat whose rank order is turned over still reads a run as its printed sequence.
+## A seat with an inverted rank order still reads a run in its printed sequence.
 func test_a_changed_rank_order_keeps_the_run_in_sequence() -> void:
 	var inverted: PackedByteArray = PackedByteArray()
 	for rank: int in Ranks.COUNT:
@@ -64,7 +64,7 @@ func test_a_changed_rank_order_keeps_the_run_in_sequence() -> void:
 	assert_array(_ids(_pick(cards, PlayOrder.arrange(cards, reading)))).is_equal([0, 1, 4, 5, 8, 9])
 
 
-## The trick itself lays the cards in that order, wherever they fly from.
+## The trick pile lays the cards in reading order, wherever they come from.
 func test_the_pile_lays_a_play_as_it_reads() -> void:
 	AppKit.fresh_saves(self)
 	var app: App = AppKit.make(self)

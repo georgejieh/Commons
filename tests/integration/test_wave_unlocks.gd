@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0032's unlock tiers: a sixth tier, 5, opens after five finished runs; the wave's
-## tier 4 and 5 pieces stay out of any run outside the profile, whose tiers stop at 3, and
-## its tier 1 to 3 pieces join those runs' pools; the collection shows every new piece,
-## locked until its tier.
+## The second wave's unlock tiers: tier 5 opens after five finished runs; the wave's tier 4
+## and 5 pieces stay out of runs outside the profile (whose tiers stop at 3), its tier 1 to 3
+## pieces join their pools, and the collection shows every new piece locked until its tier.
 
 const LATE: Array[String] = ["public_granary", "five_year_plan", "rent_book"]
 const LAST: Array[String] = ["grain_speculator", "prize_exhibit"]
@@ -63,7 +62,7 @@ func test_a_run_outside_the_profile_stays_at_tier_three_and_meets_the_early_piec
 		assert_bool(offered.has(item_id)).override_failure_message(item_id).is_true()
 
 
-## Each of the 21 pieces carries the ADR's tier, tag, cost and counter.
+## Each of the 21 pieces has its expected tier, tag, cost and counter.
 func test_every_piece_has_the_adrs_tier_tag_and_cost() -> void:
 	# id: [tier, private, cost]
 	var cadres: Dictionary[String, Array] = {
@@ -91,8 +90,8 @@ func test_every_piece_has_the_adrs_tier_tag_and_cost() -> void:
 			continue
 		var row: Array = cadres[definition.id]
 		assert_int(definition.unlock_tier).override_failure_message(definition.id).is_equal(row[0])
-		var private: bool = definition.tag == ModifierDef.Tag.PRIVATE
-		assert_bool(private).override_failure_message(definition.id).is_equal(row[1])
+		var is_private: bool = definition.tag == ModifierDef.Tag.PRIVATE
+		assert_bool(is_private).override_failure_message(definition.id).is_equal(row[1])
 		assert_bool(market.has(definition)).is_equal(row[1])
 		assert_int(definition.cost).is_equal(row[2])
 		cadres.erase(definition.id)
@@ -106,13 +105,13 @@ func test_every_piece_has_the_adrs_tier_tag_and_cost() -> void:
 		if not campaigns.has(definition.id):
 			continue
 		var row: Array = campaigns[definition.id]
-		var got: Array = [
+		var actual_row: Array = [
 			definition.unlock_tier,
 			definition.tag == ModifierDef.Tag.PRIVATE,
 			definition.cost,
 			definition.when,
 		]
-		assert_array(got).override_failure_message(definition.id).is_equal(row)
+		assert_array(actual_row).override_failure_message(definition.id).is_equal(row)
 		var pool: Array[CampaignDef] = RunPools.MARKET_CAMPAIGNS.campaigns
 		if not row[1]:
 			pool = RunPools.STORE_CAMPAIGNS.campaigns
@@ -132,21 +131,21 @@ func test_the_collection_shows_the_new_pieces_locked_until_their_tier() -> void:
 		tiers[campaign.id] = campaign.unlock_tier
 	for finished: int in [0, 3, 5]:
 		var view: CollectionView = CollectionView.for_runs(finished)
-		var open: Dictionary[String, bool] = {}
-		var locked: int = 0
+		var open_ids: Dictionary[String, bool] = {}
+		var locked_count: int = 0
 		for section: int in [
 			CollectionView.COLLECTIVE, CollectionView.PRIVATE, CollectionView.CAMPAIGNS
 		]:
 			for sheet: UnlockSheet in view.sheets(section):
 				if sheet.open:
-					open[sheet.id] = true
+					open_ids[sheet.id] = true
 				else:
-					locked += 1
+					locked_count += 1
 		var expected_locked: int = 0
 		for item_id: String in tiers:
 			if tiers[item_id] > finished:
 				expected_locked += 1
-		assert_int(locked).override_failure_message(str(finished)).is_equal(expected_locked)
+		assert_int(locked_count).override_failure_message(str(finished)).is_equal(expected_locked)
 		for item_id: String in pieces:
-			assert_bool(open.has(item_id)).is_equal(tiers[item_id] <= finished)
+			assert_bool(open_ids.has(item_id)).is_equal(tiers[item_id] <= finished)
 	assert_int(CollectionView.for_runs(5).open_count()).is_equal(CollectionView.for_runs(5).total())

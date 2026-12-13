@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## A count on a Cadre's card reads at a glance: its band fills with a count of so many out of
-## so many and empties when the count starts again; a count that is not out of anything, a
-## number, a factor or a rank, has no band.
+## A count on a Cadre's card shows as a band: it fills with a count out of a total and
+## empties when the count restarts; a count that is not out of anything (a number, factor or
+## rank) has no band.
 
 const SEED: int = 5104
 const CAP: int = 3
@@ -20,7 +20,7 @@ func test_any_other_count_has_no_band() -> void:
 		assert_float(CadreBadge.meter(count)).override_failure_message(count).is_less(0.0)
 
 
-## Drawn at every step without fault, and the badge says how full it stands.
+## Draws at every step without fault, and the badge shows how full the band is.
 func test_the_badge_draws_each_step() -> void:
 	var badge: CadreBadge = auto_free(CadreBadge.new())
 	add_child(badge)
@@ -34,8 +34,8 @@ func test_the_badge_draws_each_step() -> void:
 	assert_float(badge.fill_share()).is_less(0.0)
 
 
-## Over a real Quota the count Ration Coupon shows rises a step at a time as passes pay,
-## and starts again at the Quota's end, so the band fills and then empties.
+## Over a real Quota the count Ration Coupon shows rises one step per paying pass and
+## restarts at the Quota's end, so the band fills and then empties.
 func test_ration_coupons_band_fills_through_a_quota_and_empties_at_its_end() -> void:
 	var state: RunState = RunState.new(SEED)
 	state.inventory.cadres.assign(["ration_coupon"])
@@ -48,7 +48,7 @@ func test_ration_coupons_band_fills_through_a_quota_and_empties_at_its_end() -> 
 		if now != fills[-1]:
 			fills.append(now)
 	assert_int(loop.awaiting()).is_equal(RunLoop.Awaiting.SET_OVER)
-	# It rose one coupon at a time, and was emptied by the Quota's end.
+	# It rose one coupon at a time, then was emptied by the Quota's end.
 	assert_int(fills.size()).is_greater(2)
 	assert_float(fills[-1]).is_equal(0.0)
 	for index: int in range(1, fills.size() - 1):

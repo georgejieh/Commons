@@ -1,15 +1,14 @@
 extends GdUnitTestSuite
-## A picture card's wash of card stock over its art fades out with no line anywhere: down
-## a column and along a row through its end no step between neighbouring pixels is more
-## than STEP, and it has gone to nothing at the edges of its rect that lie over the art,
-## on every court card and both jokers, at the scales the hand and the pile draw a card.
+## The card-stock wash over a picture card's art fades without a visible line: no step above STEP
+## between neighbouring pixels along a column or row, and no wash at the rect edges over the art.
+## Checked on every court card and both jokers, at the hand and pile scales.
 
 const CARD_VIEW: PackedScene = preload("res://ui/cards/card_view.tscn")
-## The most the wash's alpha may change between neighbouring pixels.
+## Largest allowed change in the wash's alpha between neighbouring pixels.
 const STEP: float = 0.03
-## How clear the wash must be at its rect's edges over the art.
+## Largest allowed wash alpha at the rect edges over the art.
 const GONE: float = 0.01
-## The scales a card rests at: in the hand and on the pile.
+## Scales a card is drawn at: in the hand and on the pile.
 const SCALES: Array[float] = [1.0, TrickPile.PLAY_SCALE]
 
 

@@ -7,7 +7,7 @@ const ALLOWED: Dictionary[String, String] = {
 	"Saves": "res://game/autoload/saves.gd",
 	"Audio": "res://game/autoload/audio.gd",
 }
-## Development add-ons that export presets exclude (ADR 0017).
+## Development add-ons that the export presets exclude.
 const DEV_ONLY_PREFIX: String = "res://addons/godot_ai/"
 ## Types that carry a run. An autoload may not name or hold any of them.
 const RUN_TYPES: Array[String] = [
@@ -60,8 +60,8 @@ func test_no_autoload_holds_an_object_field() -> void:
 				continue
 			var held: Variant = node.get(property["name"])
 			if held is Object:
-				# The music, voice, effects and ambience players hold audio, cues and line
-				# plans, never run state; the key bindings hold keys.
+				# The audio players hold audio, cues and line plans, never run state; the key
+				# bindings hold keys.
 				var allowed: bool = (
 					held is SaveService
 					or held is MusicPlayer
@@ -93,8 +93,8 @@ func test_settings_default_then_round_trip_through_the_file() -> void:
 	DirAccess.remove_absolute(path)
 
 
-## Settings are written whole and renamed into place: a write that cannot be finished
-## leaves the last file as it was.
+## Settings are written whole and renamed into place, so a write that cannot finish leaves
+## the last file intact.
 func test_a_settings_write_that_cannot_finish_leaves_the_last_file() -> void:
 	var folder: String = TestFolder.of("test_settings_write")
 	var path: String = folder + "settings.cfg"
@@ -104,7 +104,7 @@ func test_a_settings_write_that_cannot_finish_leaves_the_last_file() -> void:
 	settings.set_value("music_volume", 0.25)
 	assert_int(settings.save()).is_equal(OK)
 	var last: String = FileAccess.get_file_as_string(path)
-	# A folder where the temporary file would go: the write cannot open it.
+	# A folder at the temporary file's path, so the write cannot open it.
 	DirAccess.make_dir_recursive_absolute(path + SaveService.TEMP_SUFFIX)
 	settings.set_value("music_volume", 0.75)
 	assert_int(settings.save()).is_not_equal(OK)
@@ -130,9 +130,9 @@ func test_audio_adds_the_three_buses() -> void:
 		assert_int(AudioServer.get_bus_index(bus)).is_not_equal(-1)
 
 
-## A debug build takes another settings file from the environment, which is how the test
-## run keeps a file of its own; a release build never does. Without one, the game keeps the
-## player's file and a tool or test the sandbox's.
+## A debug build takes its settings file from the environment, so test runs keep a file of
+## their own; a release build never does. Without an override the game uses the player's
+## file, and tools and tests use the sandbox's.
 func test_settings_file_can_be_overridden_only_in_a_debug_build() -> void:
 	var other: String = "user://other.cfg"
 	var sandboxed: String = SavePaths.of(SettingsStore.PATH, false)

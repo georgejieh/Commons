@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## Reforms (ADR 0021): the state store offers one a visit, the same for the same seed,
-## never one held or held back (none is, now that envelopes exist), redrawn by a reroll;
-## buying one needs the coupons and is a saved command; and each of the six does what
-## its rule says, up to its limit, in every place that reads it.
+## Reforms: the state store offers one per visit, the same for the same seed, never one
+## already held or held back, redrawn by a reroll; buying one needs the coupons and is a
+## saved command; and each of the six does what its rule says, up to its limit, in every
+## place that reads it.
 
 const POOL: ReformPool = preload("res://data/run/reform_pool.tres")
 const STORE: ShopParams = preload("res://data/run/default_shop.tres")
@@ -67,13 +67,13 @@ func test_the_store_offers_one_reform_the_same_for_the_same_seed() -> void:
 		assert_int(second.player_reroll()).is_equal(RunLoop.Reason.OK)
 		assert_array(first.visit.shop.reforms.stock()).is_equal(second.visit.shop.reforms.stock())
 		seen[offer[0]] = true
-	# Every Reform a run outside the profile may be offered turns up across the seeds, Supply
-	# Cooperative too; the wild ranks' tier is not among them (ADR 0029).
+	# Every Reform a run outside the profile may be offered appears across the seeds, Supply
+	# Cooperative too; the wild ranks' tier is not among them.
 	assert_int(seen.size()).is_equal(RunPools.new(RunState.new(0).identity).reforms.size())
 	assert_bool(seen.has("mass_line") or seen.has("industrialization")).is_false()
 
 
-## The draw comes last on the shop stream, so every other draw is as it was.
+## The draw comes last on the shop stream, so every other draw is unchanged.
 func test_the_reform_draw_leaves_the_other_stock_alone() -> void:
 	for seed_value: int in 6:
 		var loop: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
@@ -244,7 +244,7 @@ func test_supply_cooperative_reports_its_extra_envelope_choice() -> void:
 	assert_bool(RunReforms.gathers_deck(state)).is_false()
 
 
-## A schema 7 save gains no Reforms and no gathered deck; damaged shapes are damage.
+## A schema 7 save gains no Reforms and no gathered deck; malformed shapes count as damage.
 func test_a_schema_7_save_migrates_and_bad_shapes_fail() -> void:
 	var record: RunRecord = RunRecord.new()
 	var state: RunState = RunState.new(77)

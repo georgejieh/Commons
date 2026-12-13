@@ -1,10 +1,6 @@
 extends GdUnitTestSuite
-## Envelopes on screen (ADR 0021): each shop's offer is an envelope on the counter whose
-## rules the shared slip shows; buying opens it over the page, which takes no purchase
-## until it is answered; its papers are readable, focus lands on the first that can be
-## kept, left and right move, a single cancel never throws it away; keeping updates the
-## page, a Directive is issued with its seal; reduced motion skips the show; a load in
-## mid-opening shows it open again; nothing is left behind; and the paper wears.
+## Envelope overlay on screen: the shop offers, opening, focus and keyboard handling, keeping,
+## reduced motion, resuming from a save, cleanup and paper wear.
 
 const SEED: int = 4242
 const WAIT_SECONDS: float = 5.0
@@ -48,7 +44,7 @@ func _stall(store: StoreScreen) -> EnvelopeStall:
 	return store.envelope_stall
 
 
-## Puts one kind on the state store's counter, as only tests do.
+## Sets the state store's offer to the envelope `envelope_id`.
 func _offer(envelope_id: String) -> void:
 	var stock: Array[String] = [envelope_id]
 	_loop().visit.shop.envelopes.stock_with(stock)
@@ -58,8 +54,7 @@ func _sealed(overlay: EnvelopeOverlay) -> void:
 	await TestWait.until(self, func() -> bool: return overlay.seal().visible, "the seal")
 
 
-## Waits for the overlay to settle, or to close: a kept item closes it, so the wait holds
-## it only weakly and never reads it once it is freed.
+## Waits until the overlay is idle or freed. It is held weakly because keeping an item frees it.
 func _wait(overlay: EnvelopeOverlay) -> void:
 	var held: WeakRef = weakref(overlay)
 	var settled: Callable = func() -> bool:
@@ -73,8 +68,7 @@ func _bought(store: StoreScreen) -> EnvelopeOverlay:
 	return _stall(store).overlay()
 
 
-## No piece of the overlay is left, and the page holds as many nodes as a fresh redraw
-## of it does.
+## Checks that no overlay node remains and the page has as many nodes as after a fresh rebuild.
 func _check_nothing_left(store: StoreScreen) -> void:
 	await await_idle_frame()
 	await await_idle_frame()
@@ -155,7 +149,7 @@ func test_buying_opens_it_and_holds_every_other_purchase() -> void:
 	var papers: Array[ChoicePaper] = overlay.papers()
 	assert_int(papers.size()).is_equal(3)
 	assert_bool(papers[0].keep.has_focus()).is_true()
-	# Still held while the papers are at rest, until one is kept or none.
+	# The overlay stays open while the papers are at rest, until one is kept or none can be.
 	reroll.pressed.emit()
 	assert_int(_loop().record.commands.size()).is_equal(commands + 1)
 
@@ -185,9 +179,8 @@ func test_focus_moves_along_the_row_and_one_cancel_never_throws_it_away() -> voi
 	assert_bool(_stall(store).is_busy()).is_false()
 
 
-## A choice that cannot be kept stays at full strength, its Keep off, with a refusal on
-## a paper strip in dark red at a readable size; a reason every paper shares is said once,
-## under the envelope's name (test_envelope_reads).
+## A choice that cannot be kept stays at full strength with Keep disabled and a dark red refusal
+## on a paper strip. A reason shared by every paper is shown once under the envelope's name.
 func test_a_choice_that_cannot_be_kept_says_why_at_full_strength() -> void:
 	Settings.set_value("reduced_motion", true)
 	_offer("campaign_envelope")
@@ -195,7 +188,7 @@ func test_a_choice_that_cannot_be_kept_says_why_at_full_strength() -> void:
 	var store: StoreScreen = await _open()
 	var overlay: EnvelopeOverlay = _bought(store)
 	await await_idle_frame()
-	# With nothing to keep, the first paper is still explained and Take Nothing has focus.
+	# Take Nothing has focus, and the first paper still shows its explanation.
 	assert_str(overlay.shown_title()).is_equal(overlay.papers()[0].title)
 	assert_str(overlay.shown_title()).is_not_empty()
 	assert_bool(overlay.nothing_button().has_focus()).is_true()
@@ -278,7 +271,7 @@ func test_reduced_motion_opens_and_keeps_at_once() -> void:
 	await _check_nothing_left(store)
 
 
-## The Parcel's plot cards show their marks plainly, with a caption saying what each does.
+## The Parcel's plot cards show their marks with a caption describing each.
 func test_parcel_cards_show_their_marks() -> void:
 	Settings.set_value("reduced_motion", true)
 	var seen: int = 0
@@ -302,7 +295,7 @@ func test_parcel_cards_show_their_marks() -> void:
 		overlay.nothing_button().pressed.emit()
 		if seen > 0:
 			break
-		# Another visit for another Parcel.
+		# A new visit offers a new Parcel.
 		_app.controller.leave_store()
 		var driver: ControllerScript = ControllerScript.new()
 		driver.play_to(self, _app.controller, RunController.AWAIT_SET_OVER)
@@ -312,7 +305,7 @@ func test_parcel_cards_show_their_marks() -> void:
 	assert_int(seen).is_greater(0)
 
 
-## A save taken while choosing loads back into the same envelope, open on the page.
+## A save taken while choosing loads back into the same open envelope.
 func test_a_load_mid_opening_shows_the_envelope_open() -> void:
 	Settings.set_value("reduced_motion", true)
 	var store: StoreScreen = await _open()
@@ -334,7 +327,7 @@ func test_a_load_mid_opening_shows_the_envelope_open() -> void:
 	assert_array(shown).is_equal(titles)
 
 
-## Nothing drawn is clean: envelope paper is aged at stage 0 and more so at the last.
+## Envelope paper is aged at stage 0 and more so at the last stage.
 func test_envelope_paper_is_aged_and_wears_with_the_stage() -> void:
 	ArtStages.stage_override = 0
 	for wrapping: EnvelopeDef.Wrapping in [
@@ -346,16 +339,14 @@ func test_envelope_paper_is_aged_and_wears_with_the_stage() -> void:
 		var worn: Color = EnvelopePaper.paper(wrapping, BowlGrime.wear())
 		assert_float(worn.get_luminance()).is_less(fresh.get_luminance())
 		ArtStages.stage_override = 0
-	# The two state store envelopes tell apart at a glance: different paper and closure.
+	# The two state store envelopes differ in paper and closure.
 	var tie: Color = EnvelopePaper.paper(EnvelopeDef.Wrapping.STRING_TIE, 0.3)
 	var seal: Color = EnvelopePaper.paper(EnvelopeDef.Wrapping.WAX_SEAL, 0.3)
 	assert_float(absf(tie.get_luminance() - seal.get_luminance())).is_greater(0.1)
 
 
-## A paper is its own button: it shows no Keep button, a click on the item keeps it, and
-## the pointed paper is the one lit, with a Keep tag, while the others are not. An
-## envelope of Directives has no explanation under the row, since each document says
-## everything itself; an envelope of Campaigns has one.
+## Clicking a paper keeps its item, and only the paper under the pointer is lit with a Keep tag.
+## A Directive envelope has no explanation under the row; a Campaign envelope has one.
 func test_a_paper_is_kept_by_clicking_it_and_only_the_pointed_one_is_lit() -> void:
 	Settings.set_value("reduced_motion", true)
 	_offer("directive_envelope")

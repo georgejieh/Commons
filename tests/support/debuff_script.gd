@@ -1,8 +1,7 @@
 class_name DebuffScript
 extends RefCounted
-## Runs for the debuff tests (ADR 0023): a Set with a chosen debuff in force from a chosen
-## round, played by RunScript, with a hook that sees each round once it waits on the
-## player. A Set's target no one can meet keeps every round in play.
+## Builds and plays Sets with a chosen debuff in force from a chosen round, for debuff tests.
+## Targets are unreachable, so every round is played.
 
 const POOL: DebuffPool = preload("res://data/run/debuff_pool.tres")
 const STEPS: int = 3000
@@ -15,7 +14,7 @@ static func definition(debuff_id: String) -> ModifierDef:
 	return null
 
 
-## A pool of just these debuffs, for ladders drawn the real way.
+## Returns the definitions of `ids`, as a pool for drawing ladders.
 static func pool(ids: Array[String]) -> Array[ModifierDef]:
 	var chosen: Array[ModifierDef] = []
 	for debuff_id: String in ids:
@@ -23,7 +22,7 @@ static func pool(ids: Array[String]) -> Array[ModifierDef]:
 	return chosen
 
 
-## A curve no Set can meet, so every round plays.
+## Returns a config whose targets no Set can meet, so every round plays.
 static func hard_sets() -> SetConfig:
 	var params: SetParams = SetConfig.DEFAULT_PARAMS.duplicate()
 	params.targets = params.targets.duplicate()
@@ -31,10 +30,10 @@ static func hard_sets() -> SetConfig:
 	return SetConfig.new(params)
 
 
-## A Set with debuff_id in force from round from on: the ladder is set by hand once drawn,
-## so it is never replayed from a record. setup gets the state before the Set starts.
+## Starts a Set with `debuff_id` in force from round `from_round`. The ladder is set by hand,
+## so it cannot be replayed from a record. `setup` receives the state before the Set starts.
 static func loop_with(
-	seed_value: int, debuff_id: String, from: int = 1, setup: Callable = Callable()
+	seed_value: int, debuff_id: String, from_round: int = 1, setup: Callable = Callable()
 ) -> RunLoop:
 	var state: RunState = RunState.new(seed_value)
 	if setup.is_valid():
@@ -44,15 +43,15 @@ static func loop_with(
 	var ladder: Array[String] = []
 	for _round: int in loop.sets().max_rounds():
 		ladder.append(RunState.NO_DEBUFF)
-	ladder[from] = debuff_id
+	ladder[from_round] = debuff_id
 	state.debuff_ladder = ladder
 	return loop
 
 
-## A Set whose ladder the real draw made from a pool of the one debuff, from the first
-## seed at or after seed_value where it comes into force by round by.
+## Starts a Set whose ladder is drawn from a pool of only `debuff_id`, using the first seed
+## from `seed_value` on that puts it in force by round `by_round`. Returns null if none does.
 static func drawn(
-	seed_value: int, debuff_id: String, by: int = 3, setup: Callable = Callable()
+	seed_value: int, debuff_id: String, by_round: int = 3, setup: Callable = Callable()
 ) -> RunLoop:
 	for offset: int in 200:
 		var state: RunState = RunState.new(seed_value + offset)
@@ -62,15 +61,14 @@ static func drawn(
 			state, RunScript.bots(), hard_sets(), RunDefaults.PARAMS, pool([debuff_id])
 		)
 		loop.start_set()
-		var at: int = state.debuff_ladder.find(debuff_id)
-		if at > 0 and at <= by:
+		var debuff_round: int = state.debuff_ladder.find(debuff_id)
+		if debuff_round > 0 and debuff_round <= by_round:
 			return loop
 	return null
 
 
-## Plays the player's seat to the Set's end. check gets the loop once in each round, the
-## first time the round waits on the player; it may act for the player and returns true
-## when it did.
+## Plays the player's seat to the Set's end. `check` receives the loop the first time each
+## round waits on the player; it returns true if it acted for the player.
 static func play(loop: RunLoop, check: Callable = Callable()) -> void:
 	var script: RunScript = RunScript.new()
 	var seen: int = -1
@@ -83,7 +81,7 @@ static func play(loop: RunLoop, check: Callable = Callable()) -> void:
 			return
 
 
-## Plays the player's seat until the round round_index has seen at least plays plays.
+## Plays the player's seat until round `round_index` has at least `plays` plays.
 static func play_into(loop: RunLoop, round_index: int, plays: int) -> bool:
 	var script: RunScript = RunScript.new()
 	for _step: int in STEPS:
@@ -100,8 +98,8 @@ static func play_into(loop: RunLoop, round_index: int, plays: int) -> bool:
 	return false
 
 
-## The events of type in each round, by round index: a round runs from the end of the one
-## before, so what happens at its start, before the deal, counts in it.
+## Returns the events of `type` grouped by round index. A round starts when the previous
+## one ends, so events before its deal belong to it.
 static func per_round(loop: RunLoop, type: RunEvent.Type) -> Dictionary[int, Array]:
 	var rounds: Dictionary[int, Array] = {}
 	var round_index: int = 0
@@ -115,7 +113,7 @@ static func per_round(loop: RunLoop, type: RunEvent.Type) -> Dictionary[int, Arr
 	return rounds
 
 
-## Every event of type in the Set.
+## Returns every event of `type` in the Set.
 static func all_of(loop: RunLoop, type: RunEvent.Type) -> Array[RunEvent]:
 	var found: Array[RunEvent] = []
 	for event: RunEvent in loop.events():
@@ -124,7 +122,7 @@ static func all_of(loop: RunLoop, type: RunEvent.Type) -> Array[RunEvent]:
 	return found
 
 
-## Each change of a meter in the Set, in order.
+## Returns each change of `meter` in the Set, in order.
 static func rises(loop: RunLoop, meter: String) -> PackedInt32Array:
 	var changes: PackedInt32Array = []
 	for event: RunEvent in all_of(loop, RunEvent.Type.METER_CHANGED):
@@ -140,7 +138,7 @@ static func sum(values: PackedInt32Array) -> int:
 	return total
 
 
-## The state, the round's hands and public view, and the log, as text to compare.
+## Returns the state, the round's hands and public view, and the event log as text.
 static func snapshot(loop: RunLoop) -> String:
 	var parts: PackedStringArray = [JSON.stringify(loop.state.to_dict(), "", true)]
 	var round_state: RoundState = loop.round_state()

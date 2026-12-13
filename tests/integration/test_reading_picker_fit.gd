@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## The reading slip with as many readings as one play can have (ADR 0029): every reading
-## and Cancel stay on screen and clear of the cards it asks about.
+## The reading slip with as many readings as one play can have: every reading and Cancel
+## stay on screen and clear of the cards it asks about.
 
 const SCREEN: Rect2 = Rect2(0, 0, 1920, 1080)
 ## Chosen cards lifted out of the fan's middle, as the table's hand shows them.
@@ -49,6 +49,6 @@ func test_a_short_slip_is_drawn_full_size() -> void:
 	picker.open(readings, CHOSEN)
 	await TestWait.still(self, picker.slip_rect, "the slip to open")
 	assert_float(picker.slip_rect().size.x).is_equal_approx(ReadingPicker.WIDTH, 0.5)
-	# Above the cards, its foot a gap over them.
+	# The slip sits above the cards, its foot a gap over them.
 	var foot: float = CHOSEN.position.y - ReadingPicker.GAP
 	assert_float(picker.slip_rect().end.y).is_equal_approx(foot, 0.5)

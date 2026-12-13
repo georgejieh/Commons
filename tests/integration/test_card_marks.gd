@@ -1,10 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0021: an owner's stamp and the Model mark are saved per deck card and put back on
-## every deal, through a whole Set, a save and a load, and a replay; a plot card keeps
-## its own marks, in the plot and in the hand it is swapped into for a round, and a deck
-## card a swap sets aside keeps its saved marks for the next deal (ADR 0038). A Model card
-## doubles its Grain for whoever scores it, never as a kicker, and a stamped card scores
-## Red Ink's Grain only for its owner and breeds Resentment when the owner scores it.
+## Per-card marks (player stamp and Model) are saved per deck card and restored on every deal,
+## through a Set, a save and load, a replay and plot swaps. Model doubles Grain for whoever scores
+## it, never as a kicker; a stamped card scores Red Ink's Grain only for the player who stamped it
+## and breeds Resentment.
 
 const RED_INK: ModifierDef = preload("res://data/modifiers/red_ink.tres")
 const SEED: int = 5101
@@ -65,8 +63,8 @@ func _to_play(loop: RunLoop, script: RunScript) -> void:
 	script.play_to(self, loop, RunLoop.Awaiting.PLAYER_PLAY)
 
 
-## With a marked plot swapping every round: before each round's first play, the 54 cards
-## held are all different and none is in the plot, so no card is made or lost.
+## With a marked plot swapping every round, the 54 held cards are all different and none is in the
+## plot before each round's first play, so no card is made or lost.
 func test_marks_survive_every_deal_of_a_whole_set() -> void:
 	var state: RunState = _marked_state()
 	for index: int in 2:
@@ -88,7 +86,7 @@ func test_marks_survive_every_deal_of_a_whole_set() -> void:
 		if not script.act(loop):
 			break
 	assert_int(deals).is_greater(1)
-	# A swap moves no mark: every saved mark is still saved, and no other.
+	# # A swap changes no mark: the saved marks are exactly the same.
 	assert_int(loop.state.card_marks.stamps.size()).is_equal(STAMPED.size())
 	assert_int(loop.state.card_marks.enhancements.size()).is_equal(MODELS.size())
 	for card_id: int in loop.state.card_marks.stamps:
@@ -155,7 +153,7 @@ func test_a_plot_card_saves_its_own_marks() -> void:
 		state.take_plot_id(), Ranks.NINE, 0, CardInstance.Origin.PLOT
 	)
 	state.inventory.plot.append(plot_card)
-	# Marked through another copy, as a view would hold: the plot's own card changes.
+	# # Mark a copy, as a view does; the plot's own card still changes.
 	var copy: CardInstance = plot_card.snapshot()
 	CardMarks.enhance(state, copy, CardInstance.MODEL)
 	CardMarks.stamp(state, copy, RunLoop.PLAYER)
@@ -167,9 +165,9 @@ func test_a_plot_card_saves_its_own_marks() -> void:
 	assert_int(saved.inventory.plot[0].owner_stamp()).is_equal(RunLoop.PLAYER)
 
 
-## A marked plot card swapped into the hand keeps its marks there and in the plot, which
-## the swap leaves as it was; the marked deck card it replaced sits the round out and is
-## dealt with its marks the next round (ADR 0038). No card is created, lost or repeated.
+## A marked plot card swapped into the hand keeps its marks there and in the plot; the marked deck
+## card it replaced sits the round out and is dealt with its marks the next round. No card is
+## created, lost or repeated.
 func test_a_swap_keeps_marks_both_ways() -> void:
 	var state: RunState = RunState.new(SEED)
 	for deck_id: int in DECK_SIZE:
@@ -201,7 +199,8 @@ func test_a_swap_keeps_marks_both_ways() -> void:
 	assert_str(arrived.enhancement_id()).is_equal(CardInstance.MODEL)
 	assert_int(arrived.owner_stamp()).is_equal(RunLoop.PLAYER)
 	assert_bool(_held(loop).has(given.id())).is_false()
-	# Next round the given card is dealt again with its marks, and the plot card is home.
+	# # Next round the given card is dealt again with its marks, and the plot card is back in the
+	# plot.
 	var round_index: int = state.round_index
 	while state.round_index == round_index and loop.awaiting() != RunLoop.Awaiting.SET_OVER:
 		script.act(loop)
@@ -241,8 +240,7 @@ func test_a_model_card_doubles_its_grain_for_whoever_scores_it() -> void:
 		assert_float(scored.grain).is_equal(base * 2.0)
 
 
-## Dealt to an opponent, the player's Model card doubles for the opponent, through the
-## loop's own scoring.
+## A Model card dealt to an opponent doubles Grain for that opponent, through the loop's scoring.
 func test_a_model_card_dealt_to_an_opponent_doubles_for_them() -> void:
 	var state: RunState = RunState.new(SEED)
 	for deck_id: int in DECK_SIZE:
@@ -286,8 +284,8 @@ func test_a_model_kicker_still_scores_nothing() -> void:
 	assert_float(Scorer.score_play(cards, pattern, 1, 0, false, stack).total).is_equal(plain)
 
 
-## Red Ink, held by the player, reads stamps that a deal put back on: the player's
-## stamped card scores its Grain for the player and is plain for anyone else.
+## Red Ink held by the player reads stamps restored by a deal: the player's stamped card scores
+## Grain for the player and not for anyone else.
 func test_red_ink_reads_a_saved_stamp_only_for_its_owner() -> void:
 	var state: RunState = RunState.new(SEED)
 	CardMarks.stamp(state, Deck.new().card(20), RunLoop.PLAYER)
@@ -305,7 +303,7 @@ func test_red_ink_reads_a_saved_stamp_only_for_its_owner() -> void:
 	assert_float(Scorer.score_play(dealt, pattern, 1, 1, false, stack).grain).is_equal(plain)
 
 
-## Each saved stamp the player scores adds Resentment, as a stamp always has.
+## Each saved stamp the player scores adds Resentment.
 func test_scoring_saved_stamps_breeds_resentment() -> void:
 	var state: RunState = RunState.new(SEED)
 	for deck_id: int in DECK_SIZE:

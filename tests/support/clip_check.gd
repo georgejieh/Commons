@@ -1,38 +1,34 @@
 class_name ClipCheck
 extends RefCounted
-## What "without clipping" means in the tests (ADR 0034), for any tree of controls:
-## every visible control sits inside the visible area; no single line of text is wider
-## than its box; no wrapped label has more lines than it shows, and no rich text outside
-## a scroll is taller than its box; and nothing the player reads is set under the least
-## text size. Inside a ScrollContainer only width counts, since the text scrolls into
-## view; the scroll itself must sit on screen. And no text lies on the printed border of
-## the paper it is on.
+## Layout check for a tree of controls. Every visible control must be on screen, no text may
+## be wider or taller than its box, no text may be below the least text size, and no text
+## may overlap its paper's printed border. Inside a ScrollContainer only width counts.
 
-## The window sizes a layout test runs at: the 16:9 screen the game is laid out for and
-## the Steam Deck's 16:10.
+## Window sizes a layout test runs at: 16:9 and the Steam Deck's 16:10.
 const SIZES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
-## Sub-pixel rounding allowance, in canvas pixels, for every layout test.
+## Sub-pixel rounding allowance in canvas pixels.
 const SLACK: float = 1.0
-## The paper sheet's printed lines end 17 px in from its edge; words keep inside them.
+## Distance in pixels from a paper sheet's edge inside which text must stay.
 const PAPER_LINES: float = 18.0
 
 
-## Checks node and everything under it, adding each problem to problems.
+## Checks `node` and everything under it, adding each problem to `problems`. `context`
+## prefixes each message.
 static func check(
-	node: Node, where: String, problems: PackedStringArray, scrolled: bool = false
+	node: Node, context: String, problems: PackedStringArray, scrolled: bool = false
 ) -> void:
 	var control: Control = node as Control
 	if control != null:
 		if not control.is_visible_in_tree():
 			return
-		_check_control(control, where, problems, scrolled)
-	var inside: bool = scrolled or node is ScrollContainer
+		_check_control(control, context, problems, scrolled)
+	var is_scrolled: bool = scrolled or node is ScrollContainer
 	for child: Node in node.get_children():
-		check(child, where, problems, inside)
+		check(child, context, problems, is_scrolled)
 
 
 static func _check_control(
-	control: Control, where: String, problems: PackedStringArray, scrolled: bool
+	control: Control, context: String, problems: PackedStringArray, scrolled: bool
 ) -> void:
 	var visible: Rect2 = control.get_viewport().get_visible_rect().grow(SLACK)
 	var rect: Rect2 = control.get_global_rect()
@@ -40,40 +36,42 @@ static func _check_control(
 	var offscreen: bool = not visible.encloses(rect) and not _is_backdrop(control)
 	var path: NodePath = control.get_path()
 	if drawn and offscreen and not scrolled:
-		problems.append("%s: %s at %s" % [where, path, rect])
+		problems.append("%s: %s at %s" % [context, path, rect])
 	var overflow: float = text_overflow(control)
 	if overflow > SLACK:
-		problems.append("%s: %s text %.0f px too wide" % [where, path, overflow])
+		problems.append("%s: %s text %.0f px too wide" % [context, path, overflow])
 	if not scrolled and hidden_lines(control) > 0:
-		problems.append("%s: %s hides %d lines" % [where, path, hidden_lines(control)])
+		problems.append("%s: %s hides %d lines" % [context, path, hidden_lines(control)])
 	var font_size: int = read_size(control)
 	if font_size > 0 and font_size < TextSize.PARAMS.least_text_px:
-		problems.append("%s: %s set at %d px" % [where, path, font_size])
+		problems.append("%s: %s set at %d px" % [context, path, font_size])
 	var on_border: float = 0.0 if scrolled else border_overlap(control)
 	if on_border > SLACK:
 		var words: String = shown_text(control).left(24)
 		problems.append(
-			"%s: %s '%s' is %.0f px onto its paper's border" % [where, path, words, on_border]
+			"%s: %s '%s' is %.0f px onto its paper's border" % [context, path, words, on_border]
 		)
 
 
-## How far a control that prints text reaches onto the printed border of the paper sheet
-## it stands on, or 0: its box against the nearest paper's, PAPER_LINES in from each edge.
+## Returns how far a control's text box reaches past PAPER_LINES inside the nearest paper
+## sheet's edge, or 0.
 static func border_overlap(control: Control) -> float:
 	if read_size(control) == 0 or control is Button:
 		return 0.0
 	var paper: Control = _paper_under(control)
 	if paper == null:
 		return 0.0
-	var inside: Rect2 = _drawn(paper).grow(-PAPER_LINES)
+	var text_area: Rect2 = _drawn(paper).grow(-PAPER_LINES)
 	var box: Rect2 = _drawn(control)
-	var over: float = maxf(inside.position.x - box.position.x, box.end.x - inside.end.x)
-	over = maxf(over, maxf(inside.position.y - box.position.y, box.end.y - inside.end.y))
-	return maxf(over, 0.0)
+	var overlap: float = maxf(text_area.position.x - box.position.x, box.end.x - text_area.end.x)
+	overlap = maxf(
+		overlap, maxf(text_area.position.y - box.position.y, box.end.y - text_area.end.y)
+	)
+	return maxf(overlap, 0.0)
 
 
-## The nearest ancestor drawn as a paper sheet: a panel whose style is the paper texture
-## with the sheet's border. A ticket button's smaller border does not count.
+## Returns the nearest ancestor panel styled as a paper sheet (a ticket button's smaller
+## border does not count), or null.
 static func _paper_under(control: Control) -> Control:
 	var node: Node = control.get_parent()
 	while node != null:
@@ -90,13 +88,13 @@ static func _paper_under(control: Control) -> Control:
 	return null
 
 
-## A control's box as drawn, its scale counted.
+## A control's box in global space, scale included.
 static func _drawn(control: Control) -> Rect2:
-	var shown: Transform2D = control.get_global_transform()
-	return Rect2(shown.origin, control.size * shown.get_scale())
+	var global_transform: Transform2D = control.get_global_transform()
+	return Rect2(global_transform.origin, control.size * global_transform.get_scale())
 
 
-## How far single-line text runs past its control's width, or 0.
+## Returns how far single-line text runs past its control's width, or 0.
 static func text_overflow(control: Control) -> float:
 	var label: Label = control as Label
 	if (
@@ -118,8 +116,8 @@ static func text_overflow(control: Control) -> float:
 	return 0.0
 
 
-## How many lines of wrapped text its box leaves out: a label's lines past those it
-## shows, or for rich text, any content taller than its box.
+## Returns how many lines of wrapped text the box cuts off: for a label, lines past those
+## it shows; for rich text, 1 if the content is taller than the box.
 static func hidden_lines(control: Control) -> int:
 	var label: Label = control as Label
 	if (
@@ -134,7 +132,7 @@ static func hidden_lines(control: Control) -> int:
 	return 0
 
 
-## The words a control prints, or "".
+## Returns the text a label prints, or "" for other controls.
 static func shown_text(control: Control) -> String:
 	if control is Label:
 		return (control as Label).text
@@ -143,7 +141,7 @@ static func shown_text(control: Control) -> String:
 	return ""
 
 
-## The font size text is set at in a control that prints text, or 0.
+## Returns the font size of a control's text, or 0 if it prints none.
 static func read_size(control: Control) -> int:
 	var label: Label = control as Label
 	if label != null and not label.text.is_empty():
@@ -157,7 +155,7 @@ static func read_size(control: Control) -> int:
 	return 0
 
 
-## Full-screen art and the offscreen card-pool parent are allowed past the edges.
+## Full-screen art and the offscreen card pool may extend past the screen edges.
 static func _is_backdrop(control: Control) -> bool:
 	if control is TextureRect or control is ColorRect or control is TitlePoster:
 		return true

@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## The prompt over the action buttons stands in its box at every text size (ADR 0034, rule
-## 10): the box is as tall as the tallest prompt at Standard, and a prompt keeps the chosen
-## size unless it would stand taller than the box there, when its type fits down, never
-## under Standard.
+## The prompt above the action buttons fits its box at every text size: the box is as tall
+## as the tallest prompt at Standard, and a prompt keeps the chosen size unless it would be
+## taller than the box, when it shrinks to fit but never below Standard.
 
 const SEED: int = 4301
 
@@ -44,7 +43,7 @@ func test_every_prompt_stands_in_its_box_at_the_chosen_size_or_fitted_down() -> 
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## The box is the tallest prompt at Standard, whatever size is chosen.
+## The box is as tall as the tallest prompt at Standard, whatever size is chosen.
 func test_the_box_is_the_tallest_prompt_at_standard() -> void:
 	var rooms: Array[float] = []
 	for level: int in TextSize.count():
@@ -57,10 +56,10 @@ func test_the_box_is_the_tallest_prompt_at_standard() -> void:
 		assert_float(room).is_equal(rooms[0])
 
 
-## Whether the prompt shown now would stand taller than its box at font_size.
+## Whether the prompt currently showing would be taller than its box at font_size.
 func _overflows_at(actions: ActionBar, font_size: int) -> bool:
 	var fitted: int = actions.prompt_size()
 	actions.reading.add_theme_font_size_override("font_size", font_size)
-	var over: bool = actions.reading.get_minimum_size().y > actions.prompt_room()
+	var is_taller: bool = actions.reading.get_minimum_size().y > actions.prompt_room()
 	actions.reading.add_theme_font_size_override("font_size", fitted)
-	return over
+	return is_taller

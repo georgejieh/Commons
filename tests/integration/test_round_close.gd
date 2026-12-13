@@ -1,10 +1,10 @@
 extends GdUnitTestSuite
-## A finished round plays out and is put away before the next hand is dealt: the run
-## deals as soon as the round is settled, and the table shows the next hand only once the
-## round's end has been shown.
+## A finished round plays out and is put away before the next hand is dealt: the run deals
+## as soon as the round is settled, and the table shows the next hand only once the round's
+## end has been shown.
 
 const SEED: int = 3
-## Seconds the walk through a round's end may take at most.
+## The most seconds the walk through a round's end may take.
 const WAIT_SECONDS: float = 12.0
 
 var _app: App
@@ -44,8 +44,8 @@ func test_closing_comes_once_between_a_rounds_end_and_the_next_deal() -> void:
 	assert_bool(player.deal_waiting()).is_false()
 
 
-## The player's round-ending play leaves the fan without the next hand showing, the round's
-## end stays in view for its beat, its trick is swept off, and only then is the hand dealt.
+## The player's round-ending play leaves the fan without the next hand, the round's end
+## stays in view for its beat, its trick is swept off, and only then is the hand dealt.
 func test_the_next_hand_waits_until_the_round_is_put_away() -> void:
 	var table: TableScreen = await _open_table()
 	var player: EventPlayer = table.player
@@ -58,7 +58,7 @@ func test_the_next_hand_waits_until_the_round_is_put_away() -> void:
 	for event: RunEvent in _round_end(card):
 		player.push(event)
 	await _until_dealt(table, marks)
-	# The run already holds the next hand, but the fan never showed it before the deal.
+	# The run already holds the next hand, but the fan has not shown it before the deal.
 	assert_bool(marks.get("shown_after_play", true)).is_false()
 	assert_bool(marks.has("closing")).is_true()
 	var read: float = UiMotion.PRESETS.round_close_steps * player.step
@@ -68,7 +68,7 @@ func test_the_next_hand_waits_until_the_round_is_put_away() -> void:
 	assert_bool(marks["slip_at_deal"]).is_false()
 
 
-## Reduced motion keeps every fact: the round's end is still read before the deal.
+## Reduced motion keeps every fact: the round's end is still shown before the deal.
 func test_reduced_motion_still_reads_the_round_before_the_deal() -> void:
 	Settings.set_value("reduced_motion", true)
 	var table: TableScreen = await _open_table()
@@ -88,8 +88,8 @@ func test_reduced_motion_still_reads_the_round_before_the_deal() -> void:
 	assert_float(float(marks["dealt"]) - float(marks["closing"])).is_greater_equal(read)
 
 
-## Waits for the next deal, letting the round's result go with the confirm key once it may
-## go, as the player does: it stands until then (ADR 0046).
+## Waits for the next deal, dismissing the round's result with the confirm key once it can
+## be dismissed, as the player does; it stays until then.
 func _until_dealt(table: TableScreen, marks: Dictionary) -> void:
 	var waited: float = 0.0
 	while not marks.has("dealt") and waited < WAIT_SECONDS:
@@ -112,7 +112,7 @@ func _on_played(
 		marks["slip_at_deal"] = moments.slip.visible
 
 
-## The player's last card, the round's end, a share paid, and the next deal, as the run
+## The player's last card, the round's end, a share paid and the next deal, as the run
 ## would queue them once the round is settled.
 func _round_end(card: CardInstance) -> Array[RunEvent]:
 	var rank: int = card.base_rank()

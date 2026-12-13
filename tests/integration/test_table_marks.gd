@@ -1,14 +1,11 @@
 extends GdUnitTestSuite
-## The table's smaller marks, each held by a
-## rectangle at both screen sizes and every text size: a glow behind the sheet of the
-## villager whose turn it is, following the events, under the sheet so its border is the
-## same in every state; the brigade notice on worn paper with
-## its words inside the printed border; each rule's name closed before its text on the
-## rules slip; and the reading picker beside the cards it asks about, never on them or on
-## a button.
+## The table's smaller marks, each kept within a rectangle at both screen sizes and every
+## text size: the turn glow behind the current villager's sheet, the brigade notice's words
+## inside its printed border, each rule's name before its text on the rules slip, and the
+## reading picker beside the cards it asks about, never over them or a button.
 
 const SEED: int = 4301
-## A tremble of the slip's edge against its subject's, in pixels.
+## Allowed offset between the slip's edge and its subject's, in pixels.
 const TREMBLE: float = 0.5
 
 var _app: App
@@ -52,16 +49,16 @@ func test_the_turn_mark_stands_over_the_seat_whose_turn_it_is() -> void:
 			var table: TableScreen = await _table(level, screen)
 			var turn: TurnMark = table.turn
 			var seats: Dictionary[int, SeatPanel] = table.seats
-			var where: String = "size %d on %s" % [level, screen]
+			var context: String = "size %d on %s" % [level, screen]
 			assert_int(turn.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 			# Your play hands the turn to the right seat, its pass to the left one, and
 			# the left seat's pass back to you, where no seat is marked.
 			turn.on_event(_round(RoundEvent.Type.PLAYED, 0))
-			_assert_over(turn, seats[1], where)
+			_assert_over(turn, seats[1], context)
 			turn.on_event(_round(RoundEvent.Type.PASSED, 1))
-			_assert_over(turn, seats[2], where)
+			_assert_over(turn, seats[2], context)
 			turn.on_event(_round(RoundEvent.Type.PASSED, 2))
-			assert_bool(turn.visible).override_failure_message(where).is_false()
+			assert_bool(turn.visible).override_failure_message(context).is_false()
 			turn.on_event(RunEvent.new(RunEvent.Type.BID, 0))
 			assert_int(turn.seat).is_equal(1)
 			turn.on_event(_round(RoundEvent.Type.ROUND_STARTED, 2))
@@ -72,32 +69,32 @@ func test_the_turn_mark_stands_over_the_seat_whose_turn_it_is() -> void:
 			assert_bool(turn.visible).is_false()
 
 
-## A seat's sheet keeps one printed border whatever it shows: at rest, speaking, as the
-## landlord and while its turn is marked, since the mark lies under the sheet.
+## A seat's sheet keeps one printed border in every state: at rest, speaking, as landlord and
+## while its turn is marked, since the mark lies under the sheet.
 func test_a_seats_border_is_the_same_in_every_state() -> void:
 	var table: TableScreen = await _table(0, ClipCheck.SIZES[0])
 	var turn: TurnMark = table.turn
 	for seat: int in [Seats.RIGHT, Seats.LEFT]:
 		var panel: SeatPanel = table.seats[seat]
 		var paper: StyleBox = panel.get_theme_stylebox("panel")
-		var where: String = "seat %d" % seat
-		assert_int(turn.get_index()).override_failure_message(where).is_less(panel.get_index())
+		var context: String = "seat %d" % seat
+		assert_int(turn.get_index()).override_failure_message(context).is_less(panel.get_index())
 		panel.say(tr("table.card_last"))
 		panel.set_role(true, false)
 		turn.mark(seat)
 		await await_idle_frame()
-		assert_object(panel.get_theme_stylebox("panel")).override_failure_message(where).is_same(
+		assert_object(panel.get_theme_stylebox("panel")).override_failure_message(context).is_same(
 			paper
 		)
 		assert_object(turn.get_parent()).is_same(panel.get_parent())
 		assert_int(turn.get_child_count()).is_equal(0)
 
 
-func _assert_over(turn: TurnMark, seat: SeatPanel, where: String) -> void:
-	assert_bool(turn.visible).override_failure_message(where).is_true()
+func _assert_over(turn: TurnMark, seat: SeatPanel, context: String) -> void:
+	assert_bool(turn.visible).override_failure_message(context).is_true()
 	var frame: Rect2 = turn.get_global_rect()
 	var sheet: Rect2 = seat.get_global_rect()
-	var at: String = "%s: frame %s on seat %s" % [where, frame, sheet]
+	var at: String = "%s: frame %s on seat %s" % [context, frame, sheet]
 	assert_bool(frame.is_equal_approx(sheet)).override_failure_message(at).is_true()
 
 
@@ -107,12 +104,12 @@ func test_the_brigade_notice_is_worn_paper_with_its_words_inside_the_border() ->
 			var table: TableScreen = await _table(level, screen)
 			var dressing: DreadDressing = table.dressing
 			var notice: PanelContainer = dressing.notice_paper
-			var where: String = "size %d on %s" % [level, screen]
+			var context: String = "size %d on %s" % [level, screen]
 			var paper: StyleBox = notice.get_theme_stylebox("panel")
-			assert_bool(paper is StyleBoxTexture).override_failure_message(where).is_true()
+			assert_bool(paper is StyleBoxTexture).override_failure_message(context).is_true()
 			var inside: Rect2 = dressing.notice_rect().grow(-DreadDressing.NOTICE_PADDING + TREMBLE)
 			var words: Rect2 = dressing.notice_words().get_global_rect()
-			var at: String = "%s: %s in %s" % [where, words, inside]
+			var at: String = "%s: %s in %s" % [context, words, inside]
 			assert_bool(inside.encloses(words)).override_failure_message(at).is_true()
 
 
@@ -131,12 +128,12 @@ func test_each_rule_name_is_closed_before_its_text() -> void:
 			strip.show_debuffs(_app.controller)
 			await await_idle_frame()
 			var shown: String = strip.shown_text()
-			var where: String = "size %d on %s: %s" % [level, screen, shown]
-			assert_str(shown).override_failure_message(where).contains(
+			var context: String = "size %d on %s: %s" % [level, screen, shown]
+			assert_str(shown).override_failure_message(context).contains(
 				wild + DebuffStrip.NAME_END + " "
 			)
 			if not strip.is_named():
-				assert_str(shown).override_failure_message(where).contains(
+				assert_str(shown).override_failure_message(context).contains(
 					title + DebuffStrip.NAME_END + " "
 				)
 
@@ -157,23 +154,23 @@ func test_the_reading_picker_stands_beside_the_chosen_cards() -> void:
 				wild.picker.open(readings, chosen)
 				await await_idle_frame()
 				var slip: Rect2 = wild.picker.slip_rect()
-				var where: String = "size %d on %s: %s by %s" % [level, screen, slip, chosen]
-				_assert_beside(slip, chosen, table, where)
+				var context: String = "size %d on %s: %s by %s" % [level, screen, slip, chosen]
+				_assert_beside(slip, chosen, table, context)
 				wild.picker.close()
 			_app.hand.clear()
 
 
-func _assert_beside(slip: Rect2, chosen: Rect2, table: TableScreen, where: String) -> void:
-	assert_bool(slip.intersects(chosen)).override_failure_message(where).is_false()
+func _assert_beside(slip: Rect2, chosen: Rect2, table: TableScreen, context: String) -> void:
+	assert_bool(slip.intersects(chosen)).override_failure_message(context).is_false()
 	var gap: float = SlipPlacer.distance(slip, chosen)
-	assert_bool(gap <= SlipPlacer.REACH + TREMBLE).override_failure_message(where).is_true()
+	assert_bool(gap <= SlipPlacer.REACH + TREMBLE).override_failure_message(context).is_true()
 	var column: Rect2 = table.actions.get_global_rect()
-	assert_bool(slip.intersects(column)).override_failure_message(where).is_false()
+	assert_bool(slip.intersects(column)).override_failure_message(context).is_false()
 	var screen: Rect2 = Rect2(0, ReadingPicker.TOP, 1920, 1080 - ReadingPicker.TOP).grow(TREMBLE)
-	assert_bool(screen.encloses(slip)).override_failure_message(where).is_true()
+	assert_bool(screen.encloses(slip)).override_failure_message(context).is_true()
 
 
-## Sevens wild, and the lead 3 4 7 7 7 7: more than a dozen readings.
+## Returns the readings of the lead 3 4 7 7 7 7 with sevens wild: more than a dozen.
 func _many() -> Array[Pattern]:
 	var sevens: RuleSet = WildReference.rules([Ranks.SEVEN] as Array[int], false)
 	return Readings.of(RankText.counts("347777"), sevens, Ranks.identity_map())

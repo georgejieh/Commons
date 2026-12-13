@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## The scene switcher shows one screen at a time with a back stack, and going back or
-## changing screens never touches the run, which lives beside it.
+## The scene switcher shows one screen at a time with a back stack; changing screens or going
+## back never touches the run, which lives beside it.
 
 const SCREEN: String = "res://tests/fixtures/screens/blank_screen.tscn"
 

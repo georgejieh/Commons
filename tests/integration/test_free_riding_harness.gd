@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## The same Sets played with the player holding a fair Commons share and
-## holding all of it. A low-cooperation teammate scores measurably less in the second.
+## The same Sets played with the player holding a fair Commons share and holding all of it. A
+## low-cooperation teammate scores measurably less in the second.
 
 const SEEDS: Array[int] = [4401, 4402, 4403, 4404, 4405, 4406, 4407, 4408]
 const BIG: int = 1_000_000_000

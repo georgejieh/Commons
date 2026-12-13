@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Equal patterns compare and hash equal, and keys order plays of one shape.
+## Equal patterns compare and hash equal, and keys order plays of the same shape.
 
 
 func _trio_single(main: int, kicker: int, effective: int = main) -> Pattern:

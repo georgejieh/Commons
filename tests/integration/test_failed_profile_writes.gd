@@ -1,9 +1,7 @@
 extends GdUnitTestSuite
-## A profile write that fails is reported as failed: filing an entry and committing a
-## Quota both say they wrote nothing, so no caller tells the player it was recorded, and
-## once the profile can be written again the same entry and Quota are taken. A finished
-## run whose record cannot be written keeps its save, so Continue opens its ending again
-## and leaving it records the run once the profile can be written.
+## A failed profile write is reported as failed: filing an entry and committing a Quota say they
+## wrote nothing, and both are taken once the profile can be written. A finished run whose record
+## cannot be written keeps its save, and leaving its ending records it once the write works.
 
 const SEED: int = 5281
 
@@ -29,7 +27,7 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 
 
-## A folder where the temporary file would go: no write can open it.
+## Makes a folder at the temporary file's path, so no write can open it.
 func _block(path: String) -> void:
 	DirAccess.make_dir_recursive_absolute(path + SaveService.TEMP_SUFFIX)
 
@@ -46,8 +44,8 @@ func _quota_state() -> RunState:
 	return state
 
 
-## A full run at its end saved where the app keeps runs, and a profile that has seen the
-## arrival, so the app opens as on any later launch, and the app made over them.
+## Builds an App with a finished run saved, and a profile that has seen the arrival, so it opens
+## as on a later launch.
 func _app_at_a_finished_run() -> App:
 	var state: RunState = _quota_state()
 	state.identity.generation = 1
@@ -104,9 +102,9 @@ func test_a_quota_that_could_not_be_written_is_not_reported_as_taken() -> void:
 	assert_str(Profile.read(_profile).committed_run).is_equal(state.identity.id)
 
 
-## A full run started while the profile cannot be written still starts, with no heirloom:
-## the profile keeps it for the next run that can take it, and that run takes it once. The
-## profile's generation did not move for the first, so the heir is given the same one.
+## A full run started while the profile cannot be written still starts, with no heirloom. The
+## profile keeps it for the next run that can take it, once. Its generation did not move for the
+## first run, so the heir gets the same one.
 func test_a_run_started_on_a_failed_write_inherits_nothing() -> void:
 	var data: ProfileData = ProfileData.new()
 	data.lineage_kind = RunLineage.HEIRLOOM
@@ -128,8 +126,8 @@ func test_a_run_started_on_a_failed_write_inherits_nothing() -> void:
 	assert_array(next.inventory.plot).is_empty()
 
 
-## A Set's end the profile could not take: the controller says the profile is not whole,
-## and once the profile can be written, asking again takes that Quota.
+## At a Set's end the profile could not take, the controller reports the profile is not whole,
+## and asking again once the profile can be written takes that Quota.
 func test_a_set_end_the_profile_missed_is_taken_when_asked() -> void:
 	var controller: RunController = auto_free(RunController.new())
 	controller.live_search = false
@@ -161,7 +159,7 @@ func test_a_finished_run_whose_record_cannot_be_written_keeps_its_save() -> void
 	assert_object(notice).override_failure_message("the title said nothing").is_not_null()
 	assert_bool(app.kept_run).is_false()
 	assert_str(notice.buttons()[0].text).is_equal(tr("session.run_kept.ok"))
-	# The profile can be written again: Continue opens the ending, and leaving records it.
+	# The profile can be written again: Continue opens the ending and leaving records it.
 	_unblock(Saves.profile_service().path())
 	app.resume_to_screen()
 	await await_idle_frame()

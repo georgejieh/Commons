@@ -1,13 +1,11 @@
 extends GdUnitTestSuite
-## The tips of a household's marks on its seat card (ADR 0048): each on the table's own
-## slip, wrapped at the width every tip keeps (UiStyle.tip_width), standing under its card
-## and off the rail, inside the board's brackets by 8 px and on its card's left edge, or its
-## right edge where the left runs past the board, in the longest words of its kind, at every
-## text size in both windows, both seats (fix 18: it ran 17 px past the board's right
-## bracket at Standard and started 24 px left of its card at Largest).
+## Tips of a household's marks on its seat card: each on the table's slip, wrapped at
+## UiStyle.tip_width, below its card and off the rail, inside the board's brackets by 8 px, and
+## aligned to its card's left edge (or its right edge where the left runs past the board). Uses
+## the longest text of its kind at every text size in both windows, for both seats.
 
 const SEED: int = 7731
-## How far a tip keeps inside the board's brackets, in pixels.
+## Distance a tip keeps inside the board's brackets, in pixels.
 const BOARD_CLEAR: float = 8.0
 
 var _app: App
@@ -39,9 +37,9 @@ func _table() -> TableScreen:
 	return table
 
 
-## Each mark's tip, in the longest words of its kind, on the table's own slip as a Cadre's
-## is: wrapped at the width every tip keeps, standing on the screen under its card, off the
-## card it speaks for and off the rail over the desk, at every text size in both windows.
+## Each mark's tip, with the longest text of its kind, on the table's slip as a Cadre's is:
+## wrapped at the shared tip width, below its card, and off both the card and the rail over
+## the desk, at every text size in both windows.
 func test_each_marks_tip_wraps_on_the_tables_slip_under_its_card() -> void:
 	var placer: TipPlacer = auto_free(TipPlacer.new())
 	add_child(placer)
@@ -105,9 +103,9 @@ func _check_tip(placer: TipPlacer, panel: SeatPanel, mark: SlipTip, where: Strin
 	popup.queue_free()
 
 
-## The tip inside the board's brackets, BOARD_CLEAR clear of the glass's edges and of each
-## corner clip, under its card and on its line: its left edge on the card's left edge
-## where that fits, else its right edge on the card's right edge.
+## The tip inside the board's brackets, BOARD_CLEAR clear of the glass's edges and each
+## corner clip, below its card: its left edge on the card's left edge where that fits, else
+## its right edge on the card's right edge.
 func _check_on_board(panel: SeatPanel, rect: Rect2, where: String) -> void:
 	var table: TableScreen = _app.switcher.current() as TableScreen
 	var board: Rect2 = table.desk.glass.get_global_rect()

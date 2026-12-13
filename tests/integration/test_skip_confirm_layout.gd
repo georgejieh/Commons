@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## The Skip question stands over the whole screen as the game makes it: its dim covers the
-## screen and its sheet stands in the middle, on the arrival page and over the table
-## mid-arrival, at 1920x1080 and 1280x800.
+## Skip question layout at 1920x1080 and 1280x800, on the arrival page and over the table
+## mid-arrival: the dim covers the screen and the sheet is centred.
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion"]
 
@@ -42,7 +41,7 @@ func _launch(screen_size: Vector2i) -> void:
 func test_the_question_on_the_arrival_page_covers_the_screen() -> void:
 	for screen_size: Vector2i in ClipCheck.SIZES:
 		await _launch(screen_size)
-		# The surname page's default with Enter, then the arrival page, as on a first launch.
+		# Enter accepts the surname page's default, then the arrival page opens, as at first launch.
 		assert_str(_app.switcher.current_id()).is_equal(ScreenId.SURNAME)
 		await TestInput.tap_key(self, KEY_ENTER)
 		await await_idle_frame()
@@ -63,28 +62,28 @@ func test_the_question_over_the_table_covers_the_screen() -> void:
 		_assert_covers(layer.confirm(), screen_size, "table at %s" % screen_size)
 
 
-func _assert_covers(confirm: SkipConfirm, screen_size: Vector2i, where: String) -> void:
-	# The window's size, as the stretch to the base resolution shows it.
+func _assert_covers(confirm: SkipConfirm, screen_size: Vector2i, context: String) -> void:
+	# Window size after the stretch to the base resolution.
 	var screen: Rect2 = confirm.get_viewport_rect()
 	assert_float(screen.size.aspect()).is_equal_approx(float(screen_size.aspect()), 0.01)
-	assert_bool(confirm.is_asking()).override_failure_message(where).is_true()
+	assert_bool(confirm.is_asking()).override_failure_message(context).is_true()
 	var dim: ColorRect = confirm.get_child(0) as ColorRect
-	_assert_rect(dim.get_global_rect(), screen, where + " dim")
+	_assert_rect(dim.get_global_rect(), screen, context + " dim")
 	var sheets: Array[Node] = confirm.find_children("*", "PanelContainer", true, false)
-	assert_int(sheets.size()).override_failure_message(where).is_equal(1)
+	assert_int(sheets.size()).override_failure_message(context).is_equal(1)
 	var sheet: Rect2 = (sheets[0] as Control).get_global_rect()
-	assert_bool(sheet.has_area()).override_failure_message(where + " sheet size").is_true()
+	assert_bool(sheet.has_area()).override_failure_message(context + " sheet size").is_true()
 	var off: Vector2 = (sheet.get_center() - screen.get_center()).abs()
 	(
 		assert_bool(off.x <= ClipCheck.SLACK and off.y <= ClipCheck.SLACK)
-		. override_failure_message("%s sheet at %s, off the middle by %s" % [where, sheet, off])
+		. override_failure_message("%s sheet at %s, off the middle by %s" % [context, sheet, off])
 		. is_true()
 	)
 
 
-func _assert_rect(found: Rect2, wanted: Rect2, where: String) -> void:
+func _assert_rect(found: Rect2, wanted: Rect2, context: String) -> void:
 	var close: bool = (
 		found.position.distance_to(wanted.position) <= ClipCheck.SLACK
 		and found.size.distance_to(wanted.size) <= ClipCheck.SLACK
 	)
-	assert_bool(close).override_failure_message("%s is %s" % [where, found]).is_true()
+	assert_bool(close).override_failure_message("%s is %s" % [context, found]).is_true()

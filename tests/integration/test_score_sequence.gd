@@ -1,15 +1,12 @@
 extends GdUnitTestSuite
-## A scored play acted out: the cards tick,
-## Rate and Zeal land, then each Cadre, mark, level or debuff that changed the score fires
-## one at a time in the engine's order, with a tag of what it added and a sound a step up
-## (or down, for a cut); then the total rolls and is stamped. The table waits for it, a
-## click hurries it, sitting out plays villagers' at the hurried pace, the pace setting
-## scales it, long chains speed up within a cap, and reduced motion keeps every tag,
-## figure and sound with nothing moving.
+## A scored play acted out: cards tick, Rate and Zeal land, then each Cadre, mark, level or
+## debuff that changed the score fires in the engine's order with a tag and a sound; then the
+## total rolls and is stamped. Covers waiting for the table, a click hurrying it, the pace setting,
+## speed-up on long chains, and reduced motion keeping every tag, figure and sound.
 
 const HOLDER: int = 0
 
-## The event queue the last moments made were set up with.
+## The event queue the sequence under test plays from.
 var _events: EventPlayer
 
 
@@ -91,7 +88,7 @@ func test_each_change_fires_in_order_with_its_tag_and_sound() -> void:
 	assert_array(kinds.slice(0, 7)).is_equal(expected)
 	assert_int(kinds[-2]).is_equal(ScoreBeats.Kind.ROLL)
 	assert_int(kinds[-1]).is_equal(ScoreBeats.Kind.STAMP)
-	# One tag per change, in the engine's order, each saying what it did.
+	# One tag per change, in the engine's order, each naming what it did.
 	var changes: Array[String] = []
 	for each: ScoreStep in event.steps:
 		if not _is_base(each):
@@ -116,8 +113,8 @@ func test_a_tag_says_what_a_step_added() -> void:
 	)
 	assert_str(ScoreSequence.tag_text(cut)).is_equal("−0.5 " + tr("keyword.zeal.name"))
 	assert_that(ScoreSequence.ink_of(cut)).is_equal(ScreenKit.LOSS)
-	# A step whose modifier names it, as Landlord's Ledger's doubling of a kitty card, is
-	# printed under that name, its figure kept.
+	# A step whose modifier has a name, such as Landlord's Ledger doubling a kitty card, is
+	# printed under that name with its figure.
 	var kitty: ScoreStep = ScoreStep.new(
 		ScoreStep.Figure.GRAIN, ScoreStep.Source.MODIFIER, ScoreStep.Op.ADD, 10.0, 10.0, 20.0
 	)
@@ -144,7 +141,7 @@ func test_the_table_waits_for_the_sequence_and_a_click_hurries_it() -> void:
 	await await_idle_frame()
 	assert_bool(moments.sequence.is_running()).is_true()
 	var planned: float = ScoreBeats.lay_out(event.steps, 1.0).total()
-	# Timed: that the table waits is seen only by giving the next event the time to come.
+	# Timed: waiting is only visible if the next event is given time to arrive.
 	await await_millis(200)
 	assert_int(next[0]).is_equal(0)
 	# A click on the table, clear of the trick and the ledger, hurries the rest.
@@ -163,8 +160,8 @@ func test_the_table_waits_for_the_sequence_and_a_click_hurries_it() -> void:
 
 func test_sitting_out_plays_a_villagers_score_at_the_hurried_pace() -> void:
 	var moments: TableMoments = _moments()
-	# A Cadre never scores for an opponent (ADR 0039), so the villager's play here
-	# is the holder's scored play at the villager's seat: the same steps to act out.
+	# A Cadre never scores for an opponent, so a villager's play here is the holder's scored
+	# play at the villager's seat: the same steps to act out.
 	var event: RunEvent = _scored("999", ["canteen"], HOLDER)
 	event.seat = 1
 	var full: float = moments.sequence.play(event, 1.0)
@@ -173,7 +170,7 @@ func test_sitting_out_plays_a_villagers_score_at_the_hurried_pace() -> void:
 	var hurried: float = moments.sequence.play(event, 1.0)
 	assert_float(hurried).is_equal_approx(full * UiMotion.PRESETS.score_hurried, 0.01)
 	moments.sequence.stop()
-	# The player's own play is never hurried for it.
+	# The player's own play is never hurried.
 	var own: RunEvent = _scored("999", ["canteen"], HOLDER)
 	assert_float(moments.sequence.play(own, 1.0)).is_equal_approx(full, 0.01)
 	moments.sequence.stop()
@@ -229,7 +226,7 @@ func test_reduced_motion_keeps_every_tag_figure_and_sound_and_moves_nothing() ->
 	)
 	moments.on_event(event)
 	rest = moments.tally.position
-	# The sequence runs, so the frames below are watched while it does.
+	# The sequence runs while the frames below are checked.
 	assert_bool(moments.sequence.is_running()).is_true()
 	while moments.sequence.is_running():
 		for tile: Control in moments.tally.find_children("*", "PanelContainer", false, false):
@@ -246,8 +243,8 @@ func test_reduced_motion_keeps_every_tag_figure_and_sound_and_moves_nothing() ->
 	assert_str(moments.tally.shown()).ends_with(Strings.score(event.amount))
 
 
-## The steps that build the score before anything changes it, which take no tag: the
-## cards' printed Grain, the hand's Rate and Zeal's start.
+## The steps that build the score before anything changes it and take no tag: the cards'
+## printed Grain, the hand's Rate and Zeal's start.
 func _is_base(step: ScoreStep) -> bool:
 	var base: Array[ScoreStep.Source] = [
 		ScoreStep.Source.CARD, ScoreStep.Source.HAND, ScoreStep.Source.START

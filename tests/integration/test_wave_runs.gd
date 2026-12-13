@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## ADR 0032's Cadres across a Quota of the real run loop: each one's effect as the loop
-## logs it, against the events that say when it should have acted.
+## The second wave's Cadres across a Quota of the real run loop: each effect as the loop logs
+## it, against the events that say when it should have acted.
 
 const SEEDS: int = 40
 const HONEST: int = 10
@@ -13,7 +13,7 @@ func _loop(seed_value: int, cadres: Array, sets: SetConfig = SetConfig.new()) ->
 	return loop
 
 
-## Villagers who always claim more than their need, so audits catch them.
+## Returns a loop whose villagers always claim more than their need, so audits catch them.
 func _liars(seed_value: int, cadres: Array) -> RunLoop:
 	var bots: Array[BotConfig] = RunScript.bots()
 	for config: BotConfig in bots:
@@ -41,7 +41,7 @@ func _of(loop: RunLoop, type: RunEvent.Type, text: String = "") -> Array[RunEven
 	)
 
 
-## Rounds the peasants won with the player among them: the round's landlord lost the seat.
+## Counts rounds the peasants won with the player among them: the round's landlord lost the seat.
 func _won_as_peasant(loop: RunLoop) -> int:
 	var lost: Array[RunEvent] = _of(loop, RunEvent.Type.SEAT_LOST)
 	return lost.filter(func(event: RunEvent) -> bool: return event.seat != 0).size()
@@ -90,15 +90,15 @@ func test_public_granarys_fall_comes_before_the_rounds_scores() -> void:
 	fail("no seed won a round")
 
 
-## True when the round's scores come after index before the round's need or seat does.
+## True when a ROUND_SCORED event follows `index` before any need or seat event.
 func _scored_next(events: Array[RunEvent], index: int) -> bool:
-	var later: Array[RunEvent.Type] = [
+	var stop_types: Array[RunEvent.Type] = [
 		RunEvent.Type.NEED_DECLARED, RunEvent.Type.SEAT_KEPT, RunEvent.Type.SEAT_LOST
 	]
-	for next: int in range(index + 1, events.size()):
-		if events[next].type == RunEvent.Type.ROUND_SCORED:
+	for later_index: int in range(index + 1, events.size()):
+		if events[later_index].type == RunEvent.Type.ROUND_SCORED:
 			return true
-		if later.has(events[next].type):
+		if stop_types.has(events[later_index].type):
 			return false
 	return false
 
@@ -174,8 +174,8 @@ func test_grain_speculator_adds_to_what_each_step_pays_and_costs() -> void:
 	assert_int(results[1].norm_steps).is_equal(results[0].norm_steps)
 	assert_int(results[1].coupons).is_equal(results[0].coupons + steps)
 	# A private Cadre held at the Quota's end is resented as every one is.
-	var held: int = RunDefaults.RESENTMENT.private_cadre
-	assert_int(results[1].resentment).is_equal(results[0].resentment + steps + held)
+	var private_resentment: int = RunDefaults.RESENTMENT.private_cadre
+	assert_int(results[1].resentment).is_equal(results[0].resentment + steps + private_resentment)
 
 
 func test_rent_book_counts_each_round_won_as_landlord_and_resents_it() -> void:
@@ -242,7 +242,7 @@ func test_back_door_frees_the_first_black_market_reroll_and_replays() -> void:
 	var slot: int = loop.visit.market.stock().find("back_door")
 	assert_int(slot).is_greater_equal(0)
 	assert_int(loop.player_market_buy(slot)).is_equal(RunLoop.Reason.OK)
-	# Bought now, it works at once, unless this visit's first reroll is already spent.
+	# Bought mid-visit, it works at once unless this visit's first reroll is already spent.
 	assert_bool(loop.visit.market.reroll_price() == 0).is_equal(rerolled == 0)
 	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.OK)
 	_play_set(loop)

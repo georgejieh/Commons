@@ -1,8 +1,7 @@
 class_name RoundRead
 extends RefCounted
-## One played round read back from a Set's log, for the tests of what a round banks (ADR
-## 0047): who held the seat and who won, each seat's plays' scores and banked total, the
-## Commons shares, and every other run event the round logged.
+## One round read back from a Set's log: landlord, winner, each seat's play scores and banked
+## total, Commons shares and the other run events logged.
 
 ## The round's landlord.
 var landlord: int = Seats.NONE
@@ -10,45 +9,45 @@ var landlord: int = Seats.NONE
 var winner: int = Seats.NONE
 ## How the round ended.
 var finish: RoundEvent.Finish = RoundEvent.Finish.NORMAL
-## Each seat's plays' scores summed, before the round's multipliers.
+## Each seat's play scores summed, before the round's multipliers.
 var scores: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0])
 ## Each seat's ROUND_SCORED total.
 var banked: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0])
 ## Each seat's Commons share, 0 for the landlord.
 var shares: PackedInt64Array = PackedInt64Array([0, 0, 0])
-## Every run event the round logged once it started, round play left out.
+## Every run event logged after the round started, excluding round play events.
 var logged: Array[RunEvent] = []
 
 
-## Every round in events, in order.
+## Returns every round in `events`, in order.
 static func read(events: Array[RunEvent]) -> Array[RoundRead]:
 	var rounds: Array[RoundRead] = []
-	var at: RoundRead = null
+	var current: RoundRead = null
 	for event: RunEvent in events:
 		if event.round_event != null:
 			var played: RoundEvent = event.round_event
 			if played.type == RoundEvent.Type.ROUND_STARTED:
-				at = RoundRead.new()
-				at.landlord = played.seat
-				rounds.append(at)
+				current = RoundRead.new()
+				current.landlord = played.seat
+				rounds.append(current)
 			elif played.type == RoundEvent.Type.ROUND_ENDED:
-				at.winner = played.seat
-				at.finish = played.value as RoundEvent.Finish
+				current.winner = played.seat
+				current.finish = played.value as RoundEvent.Finish
 			continue
-		if at == null:
+		if current == null:
 			continue
-		at.logged.append(event)
+		current.logged.append(event)
 		match event.type:
 			RunEvent.Type.PLAY_SCORED:
-				at.scores[event.seat] += event.amount
+				current.scores[event.seat] += event.amount
 			RunEvent.Type.ROUND_SCORED:
-				at.banked[event.seat] = event.amount
+				current.banked[event.seat] = event.amount
 			RunEvent.Type.SHARE_PAID:
-				at.shares[event.seat] = event.value
+				current.shares[event.seat] = event.value
 	return rounds
 
 
-## The round's events of type, in order.
+## Returns the round's logged events of `type`, in order.
 func of(type: RunEvent.Type) -> Array[RunEvent]:
 	var found: Array[RunEvent] = []
 	for event: RunEvent in logged:
@@ -57,8 +56,8 @@ func of(type: RunEvent.Type) -> Array[RunEvent]:
 	return found
 
 
-## The totals the round's own rules give, with the losers' share moved to the winners:
-## what every Cadre, Campaign and debuff after them reads.
+## Returns the round totals after the losers' share moves to the winners; this is what
+## Cadres, Campaigns and debuffs read.
 func after_stakes(params: ScoreParams = Scorer.DEFAULT_PARAMS) -> PackedFloat64Array:
 	var totals: PackedFloat64Array = RoundTotals.totals(
 		scores, landlord, winner, finish, RuleSet.default_rules()

@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## Whose wild ranks the table shows (ADR 0039). Every item that
-## makes a rank wild is the player's, so the ranks are the player's alone: the call-out and
-## the rules strip say so, a villager's played card of the rank lands on the pile plain,
-## with no ribbon and no stand-in label, the player's own lands with its ribbon, and a
-## Reform's rule that changes play is listed as the player's, never as the whole table's.
+## Whose wild ranks the table shows: every item that makes a rank wild is the player's, so the
+## ranks are the player's alone. The call-out and rules strip say so, a villager's card of the
+## rank lands on the pile plain, the player's lands with its ribbon, and a Reform's rule that
+## changes play is listed as the player's, not the whole table's.
 
 const SEED: int = 4242
 const WAIT_SECONDS: float = 12.0
@@ -57,14 +56,14 @@ func _wait_idle(table: TableScreen) -> void:
 	)
 
 
-## Two cards of the rank, as a seat's play of them reads under that seat's rules.
+## Returns a PLAYED event of two cards of `rank` by `seat`, read under that seat's rules.
 func _pair_event(seat: int, rank: int) -> RoundEvent:
 	var cards: Array[CardInstance] = [
 		Deck.new().card(rank * Deck.SUITS), Deck.new().card(rank * Deck.SUITS + 1)
 	]
-	var table: BotTable = _loop().seat_table(seat)
+	var bot_table: BotTable = _loop().seat_table(seat)
 	var counts: PackedByteArray = CardSelection.printed_counts(cards)
-	var reading: Pattern = Classifier.classify(counts, table.rules, table.standing).pattern
+	var reading: Pattern = Classifier.classify(counts, bot_table.rules, bot_table.standing).pattern
 	var ids: Array[int] = [cards[0].id(), cards[1].id()]
 	var event: RoundEvent = RoundEvent.new(RoundEvent.Type.PLAYED, seat, ids, reading)
 	event.cards.assign(cards)
@@ -116,9 +115,9 @@ func test_a_reforms_rule_is_listed_as_the_players() -> void:
 	_loop().rebuild_modifiers()
 	var strip: DebuffStrip = table.debuffs
 	strip.show_debuffs(_app.controller)
-	var shown: String = strip.shown_text()
-	assert_str(shown).contains(tr("table.rules_reforms").to_upper())
-	assert_str(shown).contains(tr("reform.industrialization.name"))
+	var strip_text: String = strip.shown_text()
+	assert_str(strip_text).contains(tr("table.rules_reforms").to_upper())
+	assert_str(strip_text).contains(tr("reform.industrialization.name"))
 	assert_bool(_loop().seat_table(0).rules.five_plus_is_bomb()).is_true()
 	assert_bool(_loop().seat_table(1).rules.five_plus_is_bomb()).is_false()
 	for key: String in ["reform.industrialization.text", "reform.mass_line.text"]:

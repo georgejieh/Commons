@@ -1,8 +1,8 @@
 class_name HandReference
 extends RefCounted
-## Brute-force fewest plays, for tests only: tries every legal lead that keeps to the
-## search's groups. Trios and bombs stay whole outside chains, kickers come from whole
-## singles and pairs, four-with-two is left out, and the rocket stays together.
+## Brute-force fewest plays to empty a hand. It tries every legal lead that keeps the search's
+## groups: trios and bombs whole outside chains, kickers from whole singles and pairs, no
+## four-with-two, and the rocket together.
 
 const NO_PLAYS: int = 99
 

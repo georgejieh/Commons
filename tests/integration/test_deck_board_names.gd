@@ -1,9 +1,7 @@
 extends GdUnitTestSuite
-## The deck sheet's group names stand clear of every card (ADR 0041): read-only and
-## choosing for an exchange, with the card coming in beside the heading, at both screens
-## and every text size, no card covers a rank's name, a joker's or the plot's, nor does a
-## picked card where it lifts. The slip that names a card's marks keeps off the sheet's own
-## words, which it does not explain.
+## The deck sheet's group names stay clear of every card, read-only and when choosing for an
+## exchange, at both screens and every text size. The slip naming a card's marks stays off the
+## sheet's own words.
 
 const SEED: int = 4242
 

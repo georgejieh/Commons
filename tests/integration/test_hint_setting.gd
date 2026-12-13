@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## The Hint can be turned off: a setting on the sheet, on by default. Off, the table shows no
-## Hint button, its key does nothing, the button's press does nothing, and the Controls page
-## leaves its row out; turned on again at an open table, the button is back at once.
+## The Hint setting is on the sheet and on by default. Off, the table shows no Hint button, its
+## key and press do nothing, and the Controls page omits its row; turned on again at an open table,
+## the button returns at once.
 
 const SEED: int = 3
 const WAIT_FRAMES: int = 600
@@ -21,7 +21,7 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## The table, played on until the run waits on the player's play.
+## The table, played on until the run waits for the player's play.
 func _table_at_play() -> TableScreen:
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
@@ -76,7 +76,7 @@ func test_with_the_hint_off_neither_button_nor_key_does_anything() -> void:
 	await await_idle_frame()
 	assert_array(_app.hand.selected_ids()).is_empty()
 	assert_str(table.actions.reading.text).is_equal(reading)
-	# Turned on again at the open table, the button is back at once.
+	# Turned on again at the open table, the button returns at once.
 	Settings.set_value(HintSetting.SETTING, true)
 	assert_bool(hint.is_visible_in_tree()).is_true()
 
@@ -93,7 +93,7 @@ func test_the_controls_page_leaves_the_hint_out_while_it_is_off() -> void:
 		if (node as Label).is_visible_in_tree():
 			labels.append((node as Label).text)
 	assert_array(labels).not_contains([tr("controls.action.commons_hint")])
-	# The focus runs past where the row was.
+	# Focus skips the omitted row.
 	var play: Button = page.ticket("commons_play")
 	var pass_ticket: Button = page.ticket("commons_pass")
 	var below_pass: Button = pass_ticket.get_node(pass_ticket.focus_neighbor_bottom) as Button

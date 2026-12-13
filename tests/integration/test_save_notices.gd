@@ -1,12 +1,9 @@
 extends GdUnitTestSuite
-## What the first read of the run save and the profile found reaches the player once, on
-## the title, before anything is opened (ADR 0037). A run restored from its backup is said
-## and continues; a run neither save of which can be read, or one a newer version wrote,
-## is said, offers no Continue and stays on disk as it was. A Continue that finds the save
-## gone bad since the title offered it says so in the same way. A family's history
-## restored from its backup, or not loaded, damaged or from a newer version, is said in
-## its own words, the title goes on with what loaded, and a damaged one is kept. Two
-## notices are said one after the other.
+## What the first read of the run save and the profile found is shown once on the title,
+## before anything is opened: a run restored from its backup, one neither save of which can
+## be read, one written by a newer version, a Continue that finds the save gone bad, and the
+## same cases for the family history. Unreadable files are kept on disk, no Continue is
+## offered for a bad run, and two notices are shown one after the other.
 
 const SEED: int = 7713
 
@@ -36,7 +33,7 @@ func _files() -> Array[String]:
 	return [runs.path(), runs.backup_path(), profile.path(), profile.backup_path()]
 
 
-## A finished full run saved twice, so a backup stands behind the save.
+## A finished full run saved twice, so a backup exists.
 func _save_run() -> void:
 	var state: RunState = RunState.new(SEED)
 	state.identity.id = RunIdentity.make_id(SEED, 5)
@@ -51,8 +48,8 @@ func _save_run() -> void:
 	assert_int(Saves.run_service().save(record.to_dict())).is_equal(OK)
 
 
-## A profile that has seen the arrival, written twice, so the app opens on the title as
-## on any later launch and a backup stands behind it.
+## A profile that has seen the arrival, written twice, so the app opens on the title as on
+## any later launch and a backup exists behind it.
 func _save_profile() -> void:
 	assert_int(ProfileSeen.mark(Saves.profile_service(), ProfileSeen.TUTORIAL)).is_equal(OK)
 	var data: ProfileData = Profile.read(Saves.profile_service())
@@ -67,8 +64,7 @@ func _open() -> TitleScreen:
 	return _app.switcher.current()
 
 
-## Waits for the title pressed on to be left down its road (ADR 0045) and another screen,
-## or the title built again, to be served.
+## Waits until the app leaves title, by switching to another screen or rebuilding it.
 func _left(title: TitleScreen) -> void:
 	var gone: Callable = func() -> bool: return _app.switcher.current() != title
 	await TestWait.until(self, gone, "the title to be left")
@@ -90,7 +86,7 @@ func _texts(notice: SessionNotice) -> Array[String]:
 
 
 ## Asserts the notice on the title reads title_key over body_key, with OK focused, and
-## takes it away with Enter.
+## dismisses it with Enter.
 func _assert_said(title_key: String, body_key: String) -> void:
 	var notice: SessionNotice = _notice()
 	assert_object(notice).override_failure_message("the title said nothing").is_not_null()
@@ -109,7 +105,7 @@ func _has_button(title: TitleScreen, key: String) -> bool:
 	return false
 
 
-## Shows the title again: what was said once is not said again.
+## Shows the title again: a notice shown once is not shown again.
 func _assert_said_once() -> TitleScreen:
 	var title: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
 	await await_idle_frame()
@@ -197,7 +193,7 @@ func test_a_history_only_a_newer_version_can_read_is_said_once_and_kept() -> voi
 
 
 ## Neither save of the history reads: the title says so, and the writes that follow keep
-## both files beside the new history as they were.
+## both files as they were beside the new history.
 func test_a_history_neither_save_of_which_reads_is_said_once_and_kept() -> void:
 	_save_profile()
 	var service: SaveService = Saves.profile_service()

@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## A run save keeps the stamp of the content it was written against, and a save from other
-## content, or one whose commands no longer apply, resumes at its checkpoint (ADR 0033).
+## A run save keeps the stamp of the content it was written against. A save from other content, or
+## one whose commands no longer apply, resumes at its checkpoint.
 
 const SEED: int = 3701
 const OTHER: String = "0.0.0:another build"
@@ -26,7 +26,7 @@ func _in_the_store(service: SaveService) -> RunController:
 	return controller
 
 
-## Writes the save again as another build would have: the same data, its stamp changed.
+## Rewrites the save as another build would: same data, changed stamp.
 func _restamp(service: SaveService, stamp: Variant, commands: Array = []) -> void:
 	var loaded: SaveLoad = service.load_save()
 	var extras: Dictionary = loaded.extras.duplicate()
@@ -65,8 +65,8 @@ func test_a_save_of_this_build_replays_its_commands() -> void:
 	service.delete()
 
 
-## The purchase was made against another build's shelf, so it is left out: the run stands
-## where its Quota ended, before the store, with the coupons it had then.
+## The purchase was made against another build's shelf, so it is dropped: the run resumes where its
+## Quota ended, before the store, with the coupons it had then.
 func test_a_save_from_other_content_resumes_at_its_checkpoint() -> void:
 	for stamp: Variant in [OTHER, null]:
 		var service: SaveService = _service()
@@ -78,7 +78,7 @@ func test_a_save_from_other_content_resumes_at_its_checkpoint() -> void:
 		assert_int(resumed.awaiting()).is_equal(RunController.AWAIT_SET_OVER)
 		assert_array(resumed.state_copy().inventory.cadres).is_empty()
 		assert_int(resumed.state_copy().set_index).is_equal(controller.state_copy().set_index)
-		# It goes on from there, and its next save is this build's and replays whole.
+		# # It continues from there; its next save is this build's and replays completely.
 		resumed.finish_set()
 		assert_int(resumed.awaiting()).is_equal(RunController.AWAIT_STORE)
 		assert_bool(ContentStamp.matches(service.load_save().extras)).is_true()
@@ -86,7 +86,7 @@ func test_a_save_from_other_content_resumes_at_its_checkpoint() -> void:
 		service.delete()
 
 
-## Mid-round, another build's save starts its Quota again from the first deal.
+## Mid-round, a save from another build restarts its Quota from the first deal.
 func test_a_round_from_other_content_starts_its_quota_again() -> void:
 	var service: SaveService = _service()
 	var controller: RunController = auto_free(RunController.new())
@@ -105,7 +105,7 @@ func test_a_round_from_other_content_starts_its_quota_again() -> void:
 	service.delete()
 
 
-## A command that no longer applies does not strand the run: it resumes at the checkpoint.
+## A command that no longer applies does not strand the run; it resumes at the checkpoint.
 func test_a_save_whose_commands_no_longer_apply_resumes_at_its_checkpoint() -> void:
 	var service: SaveService = _service()
 	_in_the_store(service)
@@ -116,8 +116,8 @@ func test_a_save_whose_commands_no_longer_apply_resumes_at_its_checkpoint() -> v
 	service.delete()
 
 
-## The villagers a Quota seats and the bosses it may face are drawn after the
-## checkpoint too, so both are in what the stamp reads (ADR 0033).
+## The villagers a Quota seats and the bosses it may face are drawn after the checkpoint too, so the
+## stamp covers both.
 func test_the_stamp_reads_the_village_and_every_boss() -> void:
 	var drawn: Array[Resource] = ContentStamp.drawn()
 	for boss: ModifierDef in RunPools.BOSSES.all():
@@ -153,10 +153,10 @@ func test_the_stamp_reads_a_definitions_plain_values_and_the_version() -> void:
 	var later: ModifierDef = cadre.duplicate()
 	later.unlock_tier += 1
 	assert_str(ContentStamp.of([later], "1")).is_not_equal(ContentStamp.of(one, "1"))
-	# One more definition in a pool is other content, as the second wave was.
+	# # One more definition in a pool counts as other content.
 	var two: Array[Resource] = [cadre, RunPools.STORE_CADRES.cadres[1]]
 	assert_str(ContentStamp.of(two, "1")).is_not_equal(ContentStamp.of(one, "1"))
-	# The same on every launch: nothing in it names where a Resource sits in memory.
+	# # The stamp is the same on every launch: nothing in it depends on a Resource's memory address.
 	assert_str(ContentStamp.of(ContentStamp.drawn(), "1")).is_equal(
 		ContentStamp.of(ContentStamp.drawn(), "1")
 	)

@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## Every project script compiles under the project's warning rules.
 
 const BROKEN: String = "res://tests/fixtures/broken/"
-## The engine warnings project.godot makes errors, so a script that trips one does not load.
+## project.godot turns engine warnings into errors, so a script that triggers one does not load.
 const ERRORS: Array[String] = [
 	"untyped_declaration",
 	"unsafe_property_access",
@@ -86,5 +86,5 @@ func _check_in_new_process(path: String) -> int:
 		"--check",
 		path,
 	]
-	# OS.execute has no time limit of its own: tools/test.sh bounds the whole run.
+	# OS.execute has no timeout; tools/test.sh bounds the whole run.
 	return OS.execute(OS.get_executable_path(), arguments)

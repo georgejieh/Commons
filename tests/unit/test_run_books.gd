@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0022's books command: figures reported from outside the game are taken as
-## official, never refused for being untrue. Each figure raised and lowered, the clamp,
-## the norm and price proportions against the data, the caps, and a malformed command
-## refused. Saves, replays and the file's raise are in test_books_saves.gd.
+## The books command: figures reported from outside the game are accepted even when untrue.
+## Covers raising and lowering each figure, clamping, norm and price proportions, caps and
+## refusal of malformed commands. Saves and replays are in test_books_saves.gd.
 
 const SEED: int = 4719
 const BOOKS: BooksParams = preload("res://data/run/books.tres")
@@ -16,7 +15,7 @@ func _loop(coupons: int = 10, seed_value: int = SEED) -> RunLoop:
 	return loop
 
 
-## A loop past its first Quota, waiting at the Quota's end.
+## Returns a loop that has played its first Quota and is waiting at the Quota's end.
 func _at_set_over(coupons: int = 10) -> RunLoop:
 	var loop: RunLoop = _loop(coupons)
 	RunScript.new().play_until_set_over(loop)
@@ -36,7 +35,7 @@ func test_a_raised_coupon_count_becomes_the_plan() -> void:
 	var loop: RunLoop = _loop(10)
 	assert_int(loop.player_books({"coupons": 25})).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.state.coupons).is_equal(25)
-	# Reported over true, 2.5 times: every later target and every price rise 150%.
+	# Reported 2.5 times the true figure, so every later target and price rises 150%.
 	assert_int(loop.state.books.norm_percent).is_equal(150)
 	assert_int(loop.state.books.price_percent).is_equal(150)
 	assert_int(loop.state.books.corrections).is_equal(1)
@@ -51,9 +50,9 @@ func test_a_raised_coupon_count_becomes_the_plan() -> void:
 func test_the_raised_norm_waits_for_the_next_quota() -> void:
 	var honest: RunLoop = _loop(10)
 	var cheated: RunLoop = _loop(10)
-	var was: float = cheated.target()
+	var previous_target: float = cheated.target()
 	cheated.player_books({"coupons": 20})
-	assert_float(cheated.target()).is_equal(was)
+	assert_float(cheated.target()).is_equal(previous_target)
 	for loop: RunLoop in [honest, cheated]:
 		RunScript.new().play_until_set_over(loop)
 		assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.OK)
@@ -102,7 +101,7 @@ func test_a_lowered_meter_goes_dark_and_keeps_counting() -> void:
 		assert_array(loop.state.books.dark).contains_exactly([meter])
 		var event: RunEvent = _corrections(loop)[0]
 		assert_array(event.correction.dark).contains_exactly([meter])
-		# Lowered again, it is already dark and stays so once.
+		# A second lowering leaves it dark, listed once.
 		loop.player_books({meter: 1})
 		assert_array(loop.state.books.dark).contains_exactly([meter])
 
@@ -135,10 +134,10 @@ func test_raised_resentment_becomes_official() -> void:
 
 func test_the_norm_raised_is_accepted_and_lowered_goes_dark() -> void:
 	var loop: RunLoop = _loop()
-	var was: float = loop.target()
+	var previous_target: float = loop.target()
 	loop.player_books({"norm": 5})
 	assert_int(loop.state.norm_steps).is_equal(5)
-	assert_float(loop.target()).is_greater(was)
+	assert_float(loop.target()).is_greater(previous_target)
 	loop.player_books({"norm": 1})
 	assert_int(loop.state.norm_steps).is_equal(5)
 	assert_array(loop.state.books.dark).contains_exactly(["norm"])
@@ -187,7 +186,7 @@ func test_corrections_compound() -> void:
 	var loop: RunLoop = _loop(10)
 	loop.player_books({"coupons": 20})
 	loop.player_books({"coupons": 40})
-	# Twice, then twice again: four times, 300% over the first.
+	# Doubled twice is four times the figure, 300% above the original.
 	assert_int(loop.state.books.norm_percent).is_equal(300)
 	assert_int(loop.state.books.price_percent).is_equal(300)
 	assert_int(loop.state.books.corrections).is_equal(2)
@@ -214,10 +213,10 @@ func test_malformed_figures_are_refused_and_change_nothing() -> void:
 		{"grain": 4}, {"coupons": "lots"}, {"coupons": [3]}, {"progress": "nothex"}, {3: 4}
 	]:
 		var loop: RunLoop = _loop(10)
-		var was: String = JSON.stringify(loop.state.to_dict())
+		var saved_state: String = JSON.stringify(loop.state.to_dict())
 		var commands: int = loop.record.commands.size()
 		assert_int(loop.player_books(bad)).is_equal(RunLoop.Reason.ILLEGAL)
-		assert_str(JSON.stringify(loop.state.to_dict())).is_equal(was)
+		assert_str(JSON.stringify(loop.state.to_dict())).is_equal(saved_state)
 		assert_int(loop.record.commands.size()).is_equal(commands)
 
 

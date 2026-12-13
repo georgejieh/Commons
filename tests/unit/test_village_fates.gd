@@ -1,15 +1,15 @@
 extends GdUnitTestSuite
-## ADR 0025: a seated family starves at a Quota's end in high Famine, a risen villager
-## whose boss Quota is met is deposed until the next Year, and neither touches a boss or
-## a run without a roster.
+## VillageFates: a seated family starves at a Quota's end in high Famine, and a risen
+## villager whose boss Quota is met is deposed until the next Year. Neither affects a boss
+## or a run without a roster.
 
 const VILLAGE: VillageBook = preload("res://data/villagers/village.tres")
 const METERS: MeterTable = preload("res://data/run/meters.tres")
 const BOSSES: BossPool = preload("res://data/run/boss_pool.tres")
 
 
-## A roster run at a Quota's end, seating two families, with Famine as given and each
-## seated family fed as often as fed says.
+## Returns a roster run at a Quota's end seating the two `seated` families, with `famine`
+## as given and each family fed the number of times in `fed`.
 func _state(seated: Array[String], fed: Array[int], famine: int) -> RunState:
 	var state: RunState = RunState.new(7)
 	Roster.start(state, VILLAGE, [])
@@ -99,7 +99,7 @@ func test_a_run_without_a_roster_loses_nobody() -> void:
 	)
 
 
-## The dead never sit again; when too few are left, a sent-down youth takes the seat.
+## The dead never sit again; when too few families remain, a sent-down youth takes the seat.
 func test_the_dead_are_never_seated_and_youth_fill_in() -> void:
 	var state: RunState = _state(["li", "chen"], [0, 1], METERS.famine.high)
 	VillageFates.starve(state, METERS.famine, VILLAGE.starvations_per_year, SetLog.new())
@@ -145,7 +145,7 @@ func test_at_most_one_family_starves_a_year() -> void:
 	assert_str(VillageFates.starve(state, METERS.famine, per_year, SetLog.new())).is_equal("chen")
 
 
-## The Year's count is saved, so a reload mid-Year does not open the way to a second death.
+## The Year's starvation count is saved, so reloading mid-Year does not allow a second death.
 func test_the_years_count_survives_save_and_load() -> void:
 	var state: RunState = _state(["li", "chen"], [0, 1], METERS.famine.high)
 	VillageFates.starve(state, METERS.famine, VILLAGE.starvations_per_year, SetLog.new())
@@ -192,8 +192,8 @@ func test_only_a_risen_villager_is_deposed() -> void:
 		assert_int(entry.status).is_equal(RosterEntry.Status.ACTIVE)
 
 
-## A deposed family has run its boss Set, so the boss pool never offers it again this
-## run, even once it is back in the village.
+## A deposed family has played its boss Set, so the boss pool does not offer it again this
+## run, even after it returns to the village.
 func test_a_deposed_family_leaves_the_boss_pool_for_the_run() -> void:
 	var state: RunState = _state(["li", "chen"], [0, 0], 0)
 	state.risen.assign(["li"])

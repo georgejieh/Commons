@@ -1,21 +1,21 @@
 extends GdUnitTestSuite
-## A written sum's lines (SumLines, ADR 0046): one line where it fits the lane; else its
-## factors on one line and its total on the next, starting with "="; and only where the
-## factors alone do not fit, they break after a "×", the longer part first. No line is a
-## lone operator. Here a line fits where it has at most a given count of characters.
+## SumLines splits a written sum: one line if it fits; otherwise the factors on one line and
+## the total on the next, starting with "="; if the factors alone do not fit, they break
+## after a "×", longer part first. No line is a lone operator. A line fits here if it has
+## at most a given number of characters.
 
-## A sum as the hint slip writes it, its spaces where it may break.
+## A sum as the hint slip writes it, with spaces where it may break.
 const SUM: String = "60 Grain × 7 Rate × 1 Zeal = 420"
-## The same with a debuff's cut after its total.
+## The same sum with a debuff's cut after the total.
 const CUT: String = "60 Grain × 7 Rate × 1 Zeal = 420 (after × 80%)"
 
 
 func _lines(sum: String, chars: int) -> PackedStringArray:
 	var fits: Callable = func(line: String) -> bool: return line.length() <= chars
-	var made: PackedStringArray = []
+	var broken_lines: PackedStringArray = []
 	for line: String in SumLines.lines_of(sum, fits):
-		made.append(line.replace(SumLines.NO_BREAK, " "))
-	return made
+		broken_lines.append(line.replace(SumLines.NO_BREAK, " "))
+	return broken_lines
 
 
 func test_a_sum_that_fits_stays_on_one_line() -> void:
@@ -42,7 +42,7 @@ func test_a_cut_stays_with_the_total() -> void:
 func test_no_line_is_a_lone_operator_and_only_its_breaks_are_breakable() -> void:
 	for chars: int in range(1, CUT.length() + 1):
 		for line: String in SumLines.lines_of(
-			CUT, func(l: String) -> bool: return l.length() <= chars
+			CUT, func(candidate: String) -> bool: return candidate.length() <= chars
 		):
 			var bare: String = line.replace(SumLines.NO_BREAK, " ").strip_edges()
 			assert_bool(bare in ["×", "="]).is_false()

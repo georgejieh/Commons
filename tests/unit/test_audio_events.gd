@@ -56,12 +56,12 @@ func test_rockets_and_bombs_have_their_own_names() -> void:
 func test_a_round_is_won_or_lost_from_the_players_side() -> void:
 	var landlord_out: RunEvent = RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_ENDED, 2))
 	var peasant_out: RunEvent = RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_ENDED, 1))
-	# You hold the seat: only your own finish wins.
+	# The player is landlord, so only the player's own finish wins.
 	assert_str(AudioEvents.name_for(peasant_out, 0)).is_equal(AudioEvents.ROUND_LOST)
-	# A villager holds seat 2: your teammate's finish is your win.
+	# A villager is landlord, so the other peasant's finish is a win.
 	assert_str(AudioEvents.name_for(peasant_out, 2)).is_equal(AudioEvents.ROUND_WON)
 	assert_str(AudioEvents.name_for(landlord_out, 2)).is_equal(AudioEvents.ROUND_LOST)
-	# Without a landlord the plain name stands.
+	# Without a landlord the event keeps its plain name.
 	assert_str(AudioEvents.name_for(landlord_out)).is_equal("round_ended")
 
 

@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## The window's mode, size and vertical sync (DisplayWindow): on the settings sheet, put
-## on the window as the display starts and as each changes, and a new mode or size kept
-## only when the player says so, else put back, on the sheet too, and saved. A test, like
-## any run under a script, never touches the window.
+## DisplayWindow's mode, size and vertical sync: the settings sheet, applying them to the
+## window at start and on each change, and keeping a new mode or size only when the player
+## confirms, else reverting it (on the sheet too) and saving. Tests never touch the real window.
 
 const KEYS: Array[String] = [DisplayWindow.MODE, DisplayWindow.SIZE, DisplayWindow.VSYNC]
 const BORDERLESS: int = 1
@@ -93,14 +92,14 @@ func test_a_new_mode_stands_once_kept() -> void:
 	assert_object(display.notice()).is_null()
 	assert_int(int(Settings.value(DisplayWindow.MODE))).is_equal(EXCLUSIVE)
 	assert_bool(display.revert_timer.is_stopped()).is_true()
-	# Kept, it is the one a later change goes back to.
+	# Once kept, it is the mode a later change reverts to.
 	Settings.set_value(DisplayWindow.MODE, DisplayWindow.WINDOWED)
 	display.notice().buttons()[1].pressed.emit()
 	assert_int(int(Settings.value(DisplayWindow.MODE))).is_equal(EXCLUSIVE)
 	assert_int(_last()[0]).is_equal(Window.MODE_EXCLUSIVE_FULLSCREEN)
 
 
-## Unkept, by the clock, Change back or Escape, the old mode returns to the window, the
+## When unkept (by the clock, Change back or Escape), the old mode returns to the window, the
 ## settings and the file.
 func test_a_new_mode_unkept_goes_back_and_is_saved() -> void:
 	for way: String in ["clock", "button", "escape"]:
@@ -145,7 +144,7 @@ func test_the_clock_is_data() -> void:
 	assert_float(timer.wait_time).is_equal(float(SettingsStore.DEFAULTS.display_check_seconds))
 
 
-## A size asks only for a window: in full screen it is kept for later, and nothing moves.
+## A size asks only for a window: in full screen it is kept for later and nothing moves.
 func test_a_size_asks_only_for_a_window() -> void:
 	var display: DisplayWindow = _display()
 	Settings.set_value(DisplayWindow.SIZE, 0)
@@ -160,7 +159,7 @@ func test_a_size_asks_only_for_a_window() -> void:
 	assert_int(int(Settings.value(DisplayWindow.SIZE))).is_equal(0)
 
 
-## Only the sizes a screen has room for are offered, and the smallest always is.
+## Only the sizes that fit the screen are offered, and the smallest always is.
 func test_the_sizes_offered_fit_the_screen() -> void:
 	var all: int = SettingsStore.DEFAULTS.window_sizes.size()
 	assert_int(DisplayWindow.offered(Vector2i.ZERO).size()).is_equal(all)
@@ -172,8 +171,8 @@ func test_the_sizes_offered_fit_the_screen() -> void:
 	assert_int(DisplayWindow.size_chosen(Vector2i.ZERO)).is_equal(3)
 
 
-## The sheet offers the three modes and the sizes; the sizes can be picked only for a
-## window, and the ticks follow a mode that goes back.
+## The sheet offers the three modes and the sizes; sizes can be picked only for a window, and
+## the ticks follow a mode that is reverted.
 func test_the_sheet_offers_the_window() -> void:
 	var display: DisplayWindow = _display()
 	var sheet: Control = auto_free(WindowSheet.build())
@@ -204,22 +203,21 @@ func _box_named(root: Node, text: String) -> CheckBox:
 	return null
 
 
-## The Window page stands whole and unclipped at both screens and every text size, as a
-## screen from the settings and as a page of the table's menu, and Back on it saves and
-## goes back.
+## The Window page fits whole and unclipped on both screens at every text size, as a page of
+## the settings screen and of the table's menu, and Back on it saves and goes back.
 func test_the_window_page_stands_whole_at_every_size() -> void:
-	var was: Vector2i = get_tree().root.size
+	var previous_size: Vector2i = get_tree().root.size
 	var app: App = _app()
 	app.new_run(4301)
 	for level: int in TextSize.count():
 		for screen_size: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 800)]:
 			Settings.set_value(TextSize.SETTING, level)
 			get_tree().root.size = screen_size
-			var where: String = "text size %d at %s" % [level, screen_size]
+			var context: String = "text size %d at %s" % [level, screen_size]
 			var screen: WindowScreen = app.show_screen(ScreenId.WINDOW, true)
 			await await_idle_frame()
 			await await_idle_frame()
-			_assert_whole(screen, where + " screen")
+			_assert_whole(screen, context + " screen")
 			var table: TableScreen = app.show_screen(ScreenId.TABLE, true)
 			await await_idle_frame()
 			table.hud.menu.pressed.emit()
@@ -229,20 +227,24 @@ func test_the_window_page_stands_whole_at_every_size() -> void:
 			await await_idle_frame()
 			await await_idle_frame()
 			var page: Control = pause.window
-			assert_bool(page.visible).override_failure_message(where).is_true()
-			_assert_whole(page, where + " menu")
+			assert_bool(page.visible).override_failure_message(context).is_true()
+			_assert_whole(page, context + " menu")
 			pause.visible = false
 	Settings.set_value(TextSize.SETTING, 0)
-	get_tree().root.size = was
+	get_tree().root.size = previous_size
 	Saves.run_service().delete()
 	Saves.profile_service().delete()
 
 
-func _assert_whole(root: Control, where: String) -> void:
+func _assert_whole(root: Control, context: String) -> void:
 	var view: Rect2 = root.get_viewport_rect().grow(1.5)
 	for node: Node in root.find_children("*", "CheckBox", true, false):
 		var rect: Rect2 = (node as Control).get_global_rect()
-		assert_bool(view.encloses(rect)).override_failure_message("%s %s" % [where, rect]).is_true()
+		(
+			assert_bool(view.encloses(rect))
+			. override_failure_message("%s %s" % [context, rect])
+			. is_true()
+		)
 	var problems: PackedStringArray = []
-	ClipCheck.check(root, where, problems)
+	ClipCheck.check(root, context, problems)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()

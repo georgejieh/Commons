@@ -1,16 +1,14 @@
 extends GdUnitTestSuite
-## The village history's past generations and Settings' card backs (ADR 0025), at
-## 1920x1080 and at 1280x800: every line on screen or in the scroll, which follows focus;
-## type 18 px or more; the exact record line; locked designs as blank sheets saying when
-## they open; a chosen design no longer open falling back to the first; and play the same
-## whichever back is chosen. The history page is one ink sheet across the page, and the
-## run in progress reads as a record, one line per family a Quota touched.
+## The village history's past generations and Settings' card backs, at 1920x1080 and 1280x800:
+## lines on screen or in the focus-following scroll at 18 px or more, the exact record line,
+## locked designs as blank sheets, fallback to the first design, and identical play with any
+## back. The history is one ink sheet, and the run in progress reads as a record.
 
 const READABLE: int = 18
 const SEED: int = 9321
-## The darkest a page's ink may be read as light: its luminance stays under this.
+## Maximum luminance of the page's ink; darker ink stays under this.
 const DARK_INK: float = 0.35
-
+## Ink luminance must stay under this to count as dark.
 var _app: App
 var _was_size: Vector2i
 var _was_back: String
@@ -89,8 +87,8 @@ func test_no_generation_yet() -> void:
 	)
 
 
-## Fifty generations, newest first, all reached by scrolling with focus at both sizes,
-## in type 18 px or more.
+## Fifty generations, newest first, all reached by scrolling with focus at both sizes, in type 18 px
+## or more.
 func test_fifty_generations_scroll_by_focus_at_both_sizes() -> void:
 	var entries: Array[HistoryEntry] = []
 	for index: int in ProfileData.HISTORY_CAP:
@@ -111,7 +109,7 @@ func test_fifty_generations_scroll_by_focus_at_both_sizes() -> void:
 		var visible: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 		assert_bool(visible.encloses(screen.back_button().get_global_rect())).is_true()
 		assert_bool(visible.encloses(screen.scroll().get_global_rect())).is_true()
-		# The arrows and the d-pad walk the sheets, and the scroll follows to the last.
+		# Arrow keys and the d-pad walk the sheets, and the scroll follows to the last.
 		assert_object(records[0].find_valid_focus_neighbor(SIDE_BOTTOM)).is_same(records[1])
 		records[-1].grab_focus()
 		await await_idle_frame()
@@ -178,9 +176,9 @@ func test_no_run_no_run_section() -> void:
 		assert_str((node as Label).text).is_not_equal(tr("hist.title"))
 
 
-## The page is one paper sheet across the screen: everything visible sits inside it, in
-## dark ink with no halo, 18 px or more, at both sizes, with a run in progress and fifty
-## generations behind it, and focus still scrolls to the last record.
+## The page is one paper sheet across the screen: everything visible sits inside it, in dark ink
+## with no halo, 18 px or more, at both sizes, with a run in progress and fifty generations, and
+## focus still scrolls to the last record.
 func test_the_page_is_one_ink_sheet_at_both_sizes() -> void:
 	var entries: Array[HistoryEntry] = []
 	for index: int in ProfileData.HISTORY_CAP:
@@ -211,8 +209,8 @@ func test_the_page_is_one_ink_sheet_at_both_sizes() -> void:
 		assert_bool(view.encloses(records[-1].get_global_rect())).is_true()
 
 
-## Every visible control lies inside the sheet: across it always, and down it too unless
-## the scroll holds it.
+## Every visible control lies inside the sheet: horizontally always, and vertically unless the
+## scroll holds it.
 func _check_inside(screen: VillageHistoryScreen, sheet: Rect2, where: String) -> void:
 	for node: Node in screen.sheet().find_children("*", "Control", true, false):
 		var control: Control = node as Control
@@ -253,8 +251,8 @@ func _settings() -> SettingsScreen:
 	return screen
 
 
-## A fresh profile: Sunrise is open and chosen; Wheat and Lattice are blank sheets that
-## say when they open, and nothing more. With their runs done they wait for their art.
+## A fresh profile: Sunrise is open and chosen; Wheat and Lattice are blank sheets showing when
+## they open. With their runs done they wait for their art.
 func test_the_card_back_row_at_both_sizes() -> void:
 	for runs: int in [0, 5]:
 		var data: ProfileData = ProfileData.new()
@@ -294,8 +292,8 @@ func test_the_card_back_row_at_both_sizes() -> void:
 			assert_object(swatches[0].find_valid_focus_neighbor(SIDE_RIGHT)).is_same(swatches[1])
 
 
-## A choice stays only while its design is open: a locked, waiting or unknown one falls
-## back to the first, and an accept press on an open swatch chooses it.
+## A choice holds only while its design is open: a locked, waiting or unknown one falls back to
+## the first, and an accept press on an open swatch chooses it.
 func test_a_choice_falls_back_to_the_first() -> void:
 	var first: CardBackDef = CardBacks.POOL.backs[0]
 	assert_object(CardBacks.chosen("wheat", 0)).is_same(first)
@@ -314,8 +312,8 @@ func test_a_choice_falls_back_to_the_first() -> void:
 	assert_str(str(Settings.value(CardBacks.SETTING))).is_equal("sunrise")
 
 
-## The backs that fly between the villagers and the seat panels' fans show the chosen
-## design's picture (fix 20: the flying backs were drawn as a lattice).
+## The card backs that fly between the villagers and the seat panels' fans show the picture of the
+## chosen design.
 func test_the_table_draws_the_chosen_design() -> void:
 	_app.new_run(SEED)
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
@@ -332,8 +330,7 @@ func test_the_table_draws_the_chosen_design() -> void:
 	assert_object(picture.texture).is_same(CardBacks.picture(CardBacks.current()))
 
 
-## Nothing about play changes with the back chosen: the same seed and the same commands
-## leave the same run.
+## The back chosen does not change play: the same seed and commands leave the same run.
 func test_play_is_the_same_with_either_back() -> void:
 	var states: Array[Dictionary] = []
 	for choice: String in ["sunrise", "lattice"]:
@@ -348,7 +345,7 @@ func test_play_is_the_same_with_either_back() -> void:
 			if not script.act(_app.controller):
 				break
 		var state: Dictionary = _app.controller.state_copy().to_dict()
-		# The run's ID holds the clock it started at; everything else must match.
+		# The run's ID holds its start time; everything else must match.
 		state.erase("identity")
 		states.append(state)
 	assert_dict(states[0]).is_equal(states[1])

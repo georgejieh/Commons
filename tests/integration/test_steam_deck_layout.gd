@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## Nothing clips at any text size (ADR 0034), at 1920x1080 and at 1280x800, the Steam
-## Deck's screen. With the canvas_items stretch and expand aspect, a 16:10
-## window shows a 1920x1200 canvas. Every screen and the table's menus are opened at each
-## size on each screen, and ClipCheck says what clipping is. The Controls page (ADR 0035)
-## is a screen of its own at the title and a page of the table's menu, so both are opened.
+## Nothing clips at any text size, at 1920x1080 and at 1280x800 (the Steam Deck's screen).
+## With the canvas_items stretch and expand aspect, a 16:10 window shows a 1920x1200 canvas.
+## Every screen and the table's menus are opened at each size, and ClipCheck detects clipping.
+## The Controls page is a screen of its own at the title and a page of the table's menu, so
+## both are opened.
 
 const SEED: int = 4301
 const DECK: Vector2i = Vector2i(1280, 800)
@@ -32,8 +32,8 @@ func test_the_canvas_is_16_by_10() -> void:
 	assert_float(visible.size.x / visible.size.y).is_equal_approx(1.6, 0.01)
 
 
-## A window wider than 16:9, as a maximized one is, shows the same 1920 by 1080 canvas
-## with bars at its sides: nothing is laid out for a wider one.
+## A window wider than 16:9, such as a maximized one, shows the same 1920 by 1080 canvas with
+## bars at its sides: nothing is laid out for the wider shape.
 func test_a_wider_window_keeps_the_canvas() -> void:
 	for window: Vector2i in [Vector2i(1920, 1017), Vector2i(2560, 1080), Vector2i(3440, 1440)]:
 		get_tree().root.size = window
@@ -91,9 +91,9 @@ func test_the_table_menus_do_not_clip_at_any_text_size() -> void:
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## The check itself catches text that grows past the screen's edge, a control off
-## screen, a wrapped label with lines it cannot show, rich text taller than its box and
-## type under the least size.
+## The check catches text that grows past the screen edge, a control off screen, a wrapped
+## label with lines it cannot show, rich text taller than its box, and type under the least
+## size.
 func test_the_check_catches_each_kind_of_clipping() -> void:
 	var holder: Control = auto_free(Control.new())
 	add_child(holder)
@@ -128,17 +128,16 @@ func test_the_check_catches_each_kind_of_clipping() -> void:
 	assert_array(problems).override_failure_message("\n".join(problems)).has_size(5)
 
 
-## A new size from the settings sheet shows on the sheet at once. The table under the
-## menu is not built again mid-round: when the menu closes it is the same table, in the
-## tree, with the run, the selection, the hand's sort and what it shows as they were, and
-## nothing on it clips with the theme at the new size and its own pieces at the old. At
-## the next deal it is built again at the new size, the sort kept, the old table gone
-## and no search waiting.
+## A new size from the settings sheet shows on the sheet at once. The table under the menu
+## is not rebuilt mid-round: when the menu closes it is the same table, in the tree, with the
+## run, selection, hand sort and displayed state unchanged, and nothing clips with the theme
+## at the new size and its own pieces at the old. At the next deal it is rebuilt at the new
+## size, the sort kept, the old table gone and no search pending.
 func test_a_new_text_size_reaches_the_table_at_the_next_deal() -> void:
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
 	var view: RunTableView = _app.controller.table
-	# A play made this round, so the next deal is a new one.
+	# One play was made this round, so the next deal is a new one.
 	var plays: Callable = func() -> bool:
 		var seen: SeatView = view.seat_view()
 		return seen != null and not seen.public.history.is_empty()
@@ -146,7 +145,7 @@ func test_a_new_text_size_reaches_the_table_at_the_next_deal() -> void:
 	var cards: Array[CardInstance] = _app.hand.cards()
 	_app.hand.toggle(cards[0].id())
 	table.keep_sort(HandView.Sort.SUIT)
-	var was: Array = _round(table)
+	var round_before: Array = _round(table)
 	var deals: int = _deals()
 	table.hud.menu.pressed.emit()
 	var pause: PauseMenu = table.pause
@@ -167,7 +166,7 @@ func test_a_new_text_size_reaches_the_table_at_the_next_deal() -> void:
 	await await_idle_frame()
 	assert_object(_app.switcher.current()).is_same(table)
 	assert_bool(table.is_inside_tree() and pause.is_inside_tree() and not pause.visible).is_true()
-	assert_array(_round(table)).is_equal(was)
+	assert_array(_round(table)).is_equal(round_before)
 	var problems: PackedStringArray = []
 	ClipCheck.check(table, "table after the menu", problems)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
@@ -185,8 +184,8 @@ func test_a_new_text_size_reaches_the_table_at_the_next_deal() -> void:
 	assert_bool(start).override_failure_message(str(awaiting)).is_true()
 	assert_int(_app.controller.searches_running()).is_equal(0)
 	assert_int(opened.hand_view.sort_mode).is_equal(HandView.Sort.SUIT)
-	# The new table is set at the new size: the prompt takes it whole, and the line over
-	# the hand grows as far as its room between the notice and a lifted card lets it.
+	# The new table is set at the new size: the prompt takes it whole, and the line over the
+	# hand grows as far as the room between the notice and a lifted card allows.
 	var opened_actions: ActionBar = opened.actions
 	var prompt_px: int = opened_actions.reading.get_theme_font_size("font_size")
 	assert_int(prompt_px).is_equal(TextSize.px(24))
@@ -200,7 +199,7 @@ func test_a_new_text_size_reaches_the_table_at_the_next_deal() -> void:
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## Acts for the player, the table acting each step out at once, until done or the Set ends.
+## Plays for the player, with the table acting out each step at once, until `done` or the Set ends.
 func _play_until(table: TableScreen, done: Callable) -> bool:
 	var driver: ControllerScript = ControllerScript.new()
 	for _step: int in 400:
@@ -237,8 +236,8 @@ func _labelled(root: Node, text: String) -> Label:
 	return null
 
 
-## Display type holds its size at every text size (ADR 0034): the headline and title
-## steps, and any base of the display size or more.
+## Display type keeps its size at every text size: the headline and title steps, and any
+## base of the display size or more.
 func test_display_type_holds_its_size() -> void:
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
@@ -257,7 +256,7 @@ func test_display_type_holds_its_size() -> void:
 		)
 
 
-## Away from the table the screen under the menu is built again when it closes, with the
+## Away from the table, the screen under the menu is rebuilt when the menu closes, with the
 ## way back kept.
 func test_a_new_text_size_rebuilds_a_run_screen_when_the_menu_closes() -> void:
 	_app.show_screen(ScreenId.TITLE, true)
@@ -280,8 +279,8 @@ func test_a_new_text_size_rebuilds_a_run_screen_when_the_menu_closes() -> void:
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TITLE)
 
 
-## The round as the run and the table hold it: what the run waits on, its events, the
-## hand and its selection, the hand's sort and what the table shows.
+## The round as the run and table hold it: what the run waits on, its events, the hand and
+## selection, the hand sort and what the table shows.
 func _round(table: TableScreen) -> Array:
 	var ids: Array[int] = []
 	for card: CardInstance in _app.hand.cards():

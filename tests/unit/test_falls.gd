@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0032: a meter and Resentment can fall, each through one path. A fall stops at 0,
-## is logged as a rise is with a negative value, and a meter that falls back below mid by
-## the table's margin re-arms its setback, which lifts rationing and lets the setback fire
-## again on the next rise.
+## Falls of a meter and of Resentment, each through one path. A fall stops at 0 and is logged
+## as a rise with a negative value. A meter that falls below mid by the table's margin
+## re-arms its setback: rationing lifts and the setback can fire on the next rise.
 
 const TABLE: MeterTable = preload("res://data/run/meters.tres")
 const RESENTMENT: ResentmentParams = preload("res://data/run/resentment.tres")
@@ -52,9 +51,9 @@ func test_a_fall_stops_at_zero() -> void:
 	assert_int(_of(RunEvent.Type.METER_CHANGED)[1].value).is_equal(0)
 
 
-## Famine rose through mid (50): rationing started. Falling to 46 is not below the margin
-## (45), so it holds; falling to 44 lifts it and re-arms the setback, which fires again
-## when Famine rises back through mid.
+## Famine rises through mid (50) and rationing starts. Falling to 46 is not below the margin
+## (45), so rationing holds; falling to 44 lifts it and re-arms the setback, which fires
+## again when Famine rises back through mid.
 func test_a_meter_that_falls_back_below_its_band_re_arms_its_setback() -> void:
 	var bands: MeterBands = TABLE.famine
 	_state.famine = bands.mid - 2
@@ -76,7 +75,7 @@ func test_a_meter_that_falls_back_below_its_band_re_arms_its_setback() -> void:
 	assert_int(_of(RunEvent.Type.SETBACK).size()).is_equal(3)
 
 
-## Denunciation's setback is owed once: a fall re-arms it, and the reeducation already owed
+## Denunciation's setback is owed once: a fall re-arms it, and reeducation already owed
 ## stays owed.
 func test_denunciation_re_arms_and_keeps_an_owed_reeducation() -> void:
 	var bands: MeterBands = TABLE.denunciation
@@ -98,13 +97,13 @@ func test_resentment_falls_through_its_one_path_and_never_below_zero() -> void:
 	Resentment.lower(_state, 6, Resentment.CAMPAIGN, RESENTMENT, _events)
 	assert_int(_state.resentment).is_equal(0)
 	assert_int(_of(RunEvent.Type.RESENTMENT)[1].value).is_equal(-2)
-	# From 0 nothing falls, so nothing is logged, as a rise at the top logs nothing.
+	# From 0 nothing falls, so nothing is logged, just as a rise at the maximum logs nothing.
 	Resentment.lower(_state, 1, Resentment.CADRE, RESENTMENT, _events)
 	assert_int(_of(RunEvent.Type.RESENTMENT).size()).is_equal(2)
 
 
-## The rows the falls and Self-Criticism's rise move through carry no amount of their own:
-## the item's data gives it.
+## The rows used by the falls and by Self-Criticism's rise carry no amount; the item's data
+## supplies it.
 func test_the_new_meter_rows_take_their_amount_from_the_item() -> void:
 	for source_id: String in [RunMeters.CADRE_FAMINE, CampaignContext.DENUNCIATION_SOURCE]:
 		var row: MeterSource = TABLE.source(source_id)

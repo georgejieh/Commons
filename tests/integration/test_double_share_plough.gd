@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0032's Double-Share Plough: a Pair Run of 2 pairs is a hand for its holder's seat
-## while it is in force, and for no other seat (ADR 0039) and never otherwise. The
-## classifier reads it, the move generator offers it, and every bot tier plays it legally.
+## The Double-Share Plough: a Pair Run of 2 pairs is a hand for its holder's seat while it is
+## in force, and for no other seat or time. The classifier reads it, the move generator
+## offers it, and every bot tier plays it legally.
 
 const TIERS: Array[BotConfig.Tier] = [
 	BotConfig.Tier.EASY, BotConfig.Tier.MEDIUM, BotConfig.Tier.HARD, BotConfig.Tier.EXPERT
@@ -48,8 +48,8 @@ func test_the_classifier_and_move_generator_read_two_pairs_only_under_the_plough
 				RankText.counts("33445566"), _mask(counts), null, seat_rules, Ranks.identity_map()
 			)
 			assert_bool(moves.any(_is_short_run)).is_equal(ploughed)
-	# Three pairs still read as they always did, and a 2-pair run is answered by a higher
-	# 2-pair run, never by a longer one.
+	# Three pairs read as before, and a 2-pair run is beaten only by a higher 2-pair run, never
+	# by a longer one.
 	var rules: RuleSet = _plough().rules_for(0)
 	var three: Classification = Classifier.classify(
 		RankText.counts("334455"), rules, Ranks.identity_map()
@@ -65,8 +65,8 @@ func test_the_classifier_and_move_generator_read_two_pairs_only_under_the_plough
 	assert_int(answers.size()).is_equal(2)
 
 
-## The landlord holds 3 3 4 4 and leads: going out in one play is a 2-pair run, which
-## every tier takes; without the plough each plays something legal and smaller.
+## The landlord holds 3 3 4 4 and leads: going out in one play is a 2-pair run, which every
+## tier takes; without the plough each plays something legal and smaller.
 func test_every_tier_leads_a_two_pair_run_to_go_out() -> void:
 	for tier: BotConfig.Tier in TIERS:
 		var config: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier)
@@ -110,8 +110,8 @@ func _games(tier: BotConfig.Tier, table: SeatRules, games: int) -> Vector2i:
 	return Vector2i(illegal, short_runs)
 
 
-## Whole rounds: no tier makes an illegal action with the plough or without it, 2-pair
-## runs are played under it, and none ever without it.
+## Whole rounds: no tier makes an illegal action with or without the plough, 2-pair runs are
+## played with it, and never without it.
 func test_every_tier_plays_whole_rounds_legally_under_the_plough() -> void:
 	var ploughed_runs: int = 0
 	for tier: BotConfig.Tier in TIERS:

@@ -1,28 +1,17 @@
 extends GdUnitTestSuite
-## The table at its worst (ADR 0034): at each text size, at 1920x1080 and at 1280x800,
-## every text piece holds the longest string of its family, measured in its own type, the
-## trick a twenty-card play, the hand twenty cards and the Campaign tray three leaflets,
-## with and without the tallest intel on both seats and with and without a Campaign
-## armed. The rules slip holds the worst boss (ADR 0043) and either the three debuffs
-## that stand tallest in full, or the most it can ever name: the longest names, every
-## table-rule Reform, table-wide Cadres on the board and two wild ranks. Every piece is
-## wholly on screen and no two pieces overlap. ClipCheck sees each control against its
-## own box and so cannot see one piece grow into another.
-##
-## Which form the slip takes and which steps the left column takes are asserted for every
-## case, so a string that flips one is seen. The sheets that lie over the table on purpose
-## (the need panel, the audit slip, the call-outs, the pause menu, the reading and rank
-## pickers and tooltips) are left out of the pairwise rule; the need panel and the pause
-## menu are checked on screen here, the rest in their own suites.
+## Worst-case table layout at each text size on 1920x1080 and 1280x800: every text piece
+## holds the longest string of its family, the trick and hand hold twenty cards, the Campaign
+## tray three leaflets, with and without intel and an armed Campaign. Every piece must be
+## fully on screen and no two may overlap; the slip's form and the left column's fitting
+## steps are asserted for each case. Overlay sheets are exempt from the overlap rule.
 
 const SEED: int = 4301
 const SCREENS_AT: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
-## Pairs that may overlap by design, by name, and why. None: ADR 0034's rules 6 to 10 make
-## room for everything.
+## Pieces that may overlap by design, mapped to the reason. Empty: nothing may overlap.
 const ALLOWED: Dictionary[String, String] = {}
-## For each slip case, size, intel and armed tray, the same on both screens: the slip's
-## form, then whether the notice stays up, then each seat's intel type, the most the left
-## seat's words are set at, the slip's type and its room.
+## Expected result per case key (slip case, text size, intel, armed tray), the same on both
+## screens: the slip's form, whether the notice stays up, each seat's intel font size, the
+## left seat's word size, the slip's font size and its room.
 const EXPECTED: Dictionary[String, String] = {
 	"full|0|false|false": "NAMED notice:true intel:17/17 words:20 slip:20 room:356",
 	"full|0|false|true": "NAMED notice:false intel:17/17 words:20 slip:20 room:356",
@@ -49,7 +38,7 @@ const EXPECTED: Dictionary[String, String] = {
 	"named|2|true|false": "COUNTED notice:false intel:17/17 words:20 slip:24 room:189",
 	"named|2|true|true": "COUNTED notice:false intel:17/17 words:26 slip:24 room:189",
 }
-## The text sizes at which arming a Campaign puts the left seat's intel away.
+## Text sizes at which arming a Campaign hides the left seat's intel.
 const EXPECTED_AWAY: Array[int] = [0, 1, 2]
 
 var _app: App
@@ -62,7 +51,7 @@ func before_test() -> void:
 	Saves.run_service().delete()
 	_app = AppKit.make(self)
 	_app.new_run(SEED)
-	# The pieces at rest: no swell or stamp caught halfway.
+	# Reduced motion keeps pieces at rest, with no swell or stamp caught halfway.
 	Settings.set_value("reduced_motion", true)
 
 
@@ -114,31 +103,31 @@ func _each_state(
 				TableWorstCase.fill(_app, table, options)
 				await await_idle_frame()
 				await await_idle_frame()
-				var where: String = (
+				var context: String = (
 					"%s intel %s armed %s bidding %s" % [case, intel, armed, bidding]
 				)
 				if armed and table.campaigns.tray.armed_slot() < 0:
-					problems.append("%s: no Campaign could be armed" % where)
-				# The slip's last step, counted, must fit too: nothing gives way after it.
+					problems.append("%s: no Campaign could be armed" % context)
+				# The slip's final step, the counted form, must fit too.
 				if not table.debuffs.fits():
-					problems.append("%s: the slip does not fit its room" % where)
-				_check(TableWorstCase.pieces(table), where, problems)
-				_note_column(table, where, problems)
-				ClipCheck.check(table, where, problems)
+					problems.append("%s: the slip does not fit its room" % context)
+				_check(TableWorstCase.pieces(table), context, problems)
+				_note_column(table, context, problems)
+				ClipCheck.check(table, context, problems)
 				var pile: TrickPile = table.pile
-				# The trick never leaves the place the desk's grid gives it (ADR 0046).
+				# The trick pile stays at the position the desk layout gives it.
 				if not pile.position.is_equal_approx(TableDesk.pile_rect().position):
-					problems.append("%s: the trick moved to %s" % [where, pile.position])
-				# One answer per case, whatever the screen and whoever is bidding.
+					problems.append("%s: the trick moved to %s" % [context, pile.position])
+				# A case gives the same steps on every screen and whoever is bidding.
 				var key: String = "%s|%s|%s" % [case.rsplit("|", true, 1)[0], intel, armed]
 				var steps: String = _steps(table)
 				if seen.get(key, steps) != steps:
-					problems.append("%s: %s, but %s before" % [where, steps, seen[key]])
+					problems.append("%s: %s, but %s before" % [context, steps, seen[key]])
 				seen[key] = steps
 
 
-## Numbers for a left column that does not fit even after its last step.
-func _note_column(table: TableScreen, where: String, problems: PackedStringArray) -> void:
+## Reports the left column's measurements when it overflows even after its last step.
+func _note_column(table: TableScreen, context: String, problems: PackedStringArray) -> void:
 	var seats: Dictionary[int, SeatPanel] = table.seats
 	var campaigns: TableCampaigns = table.campaigns
 	var tray: CampaignTray = campaigns.tray
@@ -148,7 +137,7 @@ func _note_column(table: TableScreen, where: String, problems: PackedStringArray
 			(
 				"%s: left seat %.0f tall (intel %d px), tray %.0f to %.0f, notice foot %.0f"
 				% [
-					where,
+					context,
 					seats[2].get_combined_minimum_size().y,
 					seats[2].intel_size(),
 					tray.position.y,
@@ -159,7 +148,7 @@ func _note_column(table: TableScreen, where: String, problems: PackedStringArray
 		)
 
 
-## The slip's form, the notice, each seat's intel type and the left seat's words' type.
+## Describes the slip's form, the notice, each seat's intel size and the left seat's word size.
 func _steps(table: TableScreen) -> String:
 	var strip: DebuffStrip = table.debuffs
 	var dressing: DreadDressing = table.dressing
@@ -178,9 +167,9 @@ func _steps(table: TableScreen) -> String:
 	)
 
 
-## With no rule in force, no intel and nothing armed, at Standard, everything stands where
-## the desk lays it (ADR 0046): the tray with no heading, 12 px over the notice, the
-## notice up, the trick, the controls and the hand in their places, and no slip.
+## With no rule in force, no intel and nothing armed, at Standard size, every piece is at the
+## position the desk layout gives it: the tray has no heading and sits 12 px above the
+## notice, and there is no slip.
 func test_a_table_with_no_rule_stands_as_before_at_standard() -> void:
 	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.inventory.consumables.assign(["mutual_aid"])
@@ -206,8 +195,8 @@ func test_a_table_with_no_rule_stands_as_before_at_standard() -> void:
 		assert_bool(hand.get_global_rect().is_equal_approx(TableDesk.DESK.hand)).is_true()
 
 
-## The Rules sheet has every rule the slip can name or count, in full: in the named worst
-## case each debuff, table-wide Cadre and table-rule Reform with its rule text.
+## In the named worst case the Rules sheet lists every debuff, table-wide Cadre and
+## table-rule Reform with its full rule text.
 func test_the_rules_sheet_has_every_rule_in_force_in_full() -> void:
 	var table: TableScreen = await TableWorstCase.open(_app, self, true)
 	TableWorstCase.fill(_app, table, {"wild": true})
@@ -227,7 +216,7 @@ func test_the_rules_sheet_has_every_rule_in_force_in_full() -> void:
 		assert_str(shown).contains(_app.controller.texts.reform_text(reform_id))
 
 
-## The worst case is the worst: each piece's string is the longest of its family.
+## Each piece's worst-case string is the longest of its family.
 func test_the_strings_are_the_longest_of_their_families() -> void:
 	var table: TableScreen = await TableWorstCase.open(_app, self)
 	TableWorstCase.fill(_app, table, {})
@@ -238,10 +227,10 @@ func test_the_strings_are_the_longest_of_their_families() -> void:
 	var font_size: int = role.get_theme_font_size("font_size")
 	var shown: float = font.get_string_size(role.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	for line: String in TableWorstCase.role_lines():
-		var wide: float = (
+		var text_width: float = (
 			font.get_string_size(line.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		)
-		assert_float(wide).override_failure_message(line).is_less_equal(shown)
+		assert_float(text_width).override_failure_message(line).is_less_equal(shown)
 	var prompt: Label = table.actions.reading
 	assert_int(prompt.get_line_count()).is_greater_equal(2)
 	var strip: DebuffStrip = table.debuffs
@@ -256,8 +245,8 @@ func test_the_strings_are_the_longest_of_their_families() -> void:
 	assert_int(_app.hand.cards().size()).is_equal(TableWorstCase.MOST_CARDS)
 
 
-## The slip stands in front of the room's dressing, the right chair included, and the
-## moments layer, where the dice bowl lands, lies over the slip.
+## The slip draws above the room dressing, including the right chair, and below the moments
+## layer, which holds the dice bowl.
 func test_the_slip_draws_over_the_dressing_and_under_the_moments() -> void:
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
@@ -269,10 +258,9 @@ func test_the_slip_draws_over_the_dressing_and_under_the_moments() -> void:
 	assert_bool(moments.is_ancestor_of(moments.dice)).is_true()
 
 
-## Rule 8's last step: with intel on the left seat, arming a Campaign puts the intel away
-## only when the column is still short after the heading, the notice and the intel's type;
-## putting the Campaign down brings the intel back. Using it ends the arming through the
-## same signal, but its moment reads the seats afresh, which clears the staged intel.
+## With intel on the left seat, arming a Campaign hides the intel only when the column is
+## still too short after the heading, notice and intel font size; putting the Campaign down
+## restores it.
 func test_an_armed_campaign_puts_the_intel_away_only_when_still_short() -> void:
 	var away_at: Array[int] = []
 	for level: int in TextSize.count():
@@ -300,10 +288,10 @@ func test_an_armed_campaign_puts_the_intel_away_only_when_still_short() -> void:
 	assert_array(away_at).is_equal(EXPECTED_AWAY)
 
 
-## Whether an armed tray would still overflow with the intel at its Standard size.
+## Whether an armed tray still overflows with the intel at its smallest allowed size.
 func _short_when_armed(columns: TableColumns, tray: CampaignTray, left: SeatPanel) -> bool:
 	assert_int(TableWorstCase.arm(tray)).is_greater_equal(0)
-	# Arming lays the column out, which may put the intel away: it is measured shown.
+	# Arming lays the column out and may hide the intel, so measure with it shown.
 	left.put_away_intel(false)
 	left.fit_intel(TextSize.least(SeatPanel.INTEL_SIZE))
 	var foot: float = left.position.y + left.get_combined_minimum_size().y + 4.0
@@ -314,9 +302,8 @@ func _short_when_armed(columns: TableColumns, tray: CampaignTray, left: SeatPane
 	return short
 
 
-## The columns are laid out on the table's own moments, never on a size change they made:
-## in the worst case, with intel on both seats and a Campaign armed, the layout is the same
-## frame after frame and the count of layouts stops.
+## In the worst case, with intel on both seats and a Campaign armed, the layout stays the
+## same from frame to frame and the columns stop refitting.
 func test_the_columns_settle_and_stop_laying_out() -> void:
 	Settings.set_value(TextSize.SETTING, TextSize.count() - 1)
 	var table: TableScreen = await TableWorstCase.open(_app, self, true)
@@ -348,13 +335,15 @@ func _layout(table: TableScreen) -> String:
 	)
 
 
-func _check(pieces: Dictionary[String, Rect2], where: String, problems: PackedStringArray) -> void:
+func _check(
+	pieces: Dictionary[String, Rect2], context: String, problems: PackedStringArray
+) -> void:
 	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 	var names: Array[String] = []
 	names.assign(pieces.keys())
 	for piece: String in names:
 		if not screen.encloses(pieces[piece]):
-			problems.append("%s: %s off screen at %s" % [where, piece, pieces[piece]])
+			problems.append("%s: %s off screen at %s" % [context, piece, pieces[piece]])
 	for first: int in names.size():
 		for second: int in range(first + 1, names.size()):
 			var pair: String = "%s|%s" % [names[first], names[second]]
@@ -367,7 +356,7 @@ func _check(pieces: Dictionary[String, Rect2], where: String, problems: PackedSt
 					(
 						"%s: %s %s meets %s %s"
 						% [
-							where,
+							context,
 							names[first],
 							pieces[names[first]],
 							names[second],
@@ -377,20 +366,20 @@ func _check(pieces: Dictionary[String, Rect2], where: String, problems: PackedSt
 				)
 
 
-## The sheets laid over the table on purpose stay whole on the screen and do not clip.
-func _check_sheets(table: TableScreen, where: String, problems: PackedStringArray) -> void:
+## Sheets that overlay the table stay fully on screen and do not clip.
+func _check_sheets(table: TableScreen, context: String, problems: PackedStringArray) -> void:
 	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 	var need: NeedPanel = table.need_panel
 	need.visible = true
 	need.ask(9999, TableWorstCase.longest_surname(_app.controller), 0.5)
 	await await_idle_frame()
 	if not screen.encloses(need.get_global_rect()):
-		problems.append("%s: need panel off screen at %s" % [where, need.get_global_rect()])
-	ClipCheck.check(need, where + " need panel", problems)
+		problems.append("%s: need panel off screen at %s" % [context, need.get_global_rect()])
+	ClipCheck.check(need, context + " need panel", problems)
 	need.visible = false
 	table.hud.menu.pressed.emit()
 	await await_idle_frame()
 	var pause: PauseMenu = table.pause
-	ClipCheck.check(pause, where + " pause", problems)
+	ClipCheck.check(pause, context + " pause", problems)
 	pause.close()
 	await await_idle_frame()

@@ -1,38 +1,37 @@
 class_name ClothArt
 extends RefCounted
-## The title's cloth as it is painted (ADR 0045), for tests that read its pictures: the
-## box that holds it, the cloth at a stage in each of its states, and how light a part of
-## a picture is.
+## Reads the title cloth's painted pictures for tests: its bounding box, its states at a
+## stage, and the lightness of regions.
 
 const PAGE: TitlePage = TitlePoster.PAGE
 
 
-## The box that holds the cloth's outline on its painting.
+## Returns the bounding box of the cloth's outline on the title painting.
 static func box() -> Rect2:
-	var made: Rect2 = Rect2(PAGE.cloth[0], Vector2.ZERO)
+	var bounds: Rect2 = Rect2(PAGE.cloth[0], Vector2.ZERO)
 	for point: Vector2 in PAGE.cloth:
-		made = made.expand(point)
-	return made
+		bounds = bounds.expand(point)
+	return bounds
 
 
-## The cloth as it is painted at a stage, in each of its states: at rest ("rest"), and
-## lit, by its part's name. Leaves the stage forced.
+## Returns the cloth painted at `stage`: "rest", plus each lit state keyed by its part's
+## name. Leaves `ArtStages.stage_override` set.
 static func grounds(stage: int) -> Dictionary[String, Image]:
 	ArtStages.stage_override = stage
 	var rest: Image = ArtStages.picture(ScreenKit.ART.title_poster, stage).get_image()
 	rest = rest.get_region(Rect2i(box()))
 	rest.convert(Image.FORMAT_RGBA8)
-	var made: Dictionary[String, Image] = {"rest": rest}
+	var pictures: Dictionary[String, Image] = {"rest": rest}
 	for part: String in [RoomParts.CLOTH_GLOW]:
 		var lit: Image = RoomKit.art(part).get_image()
 		lit.convert(Image.FORMAT_RGBA8)
-		var over: Image = rest.duplicate()
-		over.blend_rect(lit, Rect2i(Vector2i.ZERO, lit.get_size()), Vector2i.ZERO)
-		made[part] = over
-	return made
+		var blended: Image = rest.duplicate()
+		blended.blend_rect(lit, Rect2i(Vector2i.ZERO, lit.get_size()), Vector2i.ZERO)
+		pictures[part] = blended
+	return pictures
 
 
-## How light a box of a picture is on the average, from 0 to 1.
+## Returns the average luminance of `area` of `picture`, from 0 to 1.
 static func light(picture: Image, area: Rect2i) -> float:
 	var sum: float = 0.0
 	var seen: int = 0
@@ -43,9 +42,8 @@ static func light(picture: Image, area: Rect2i) -> float:
 	return sum / seen
 
 
-## How closely one list of lightnesses follows another, point for point: their
-## correlation, 1 where each rises and falls with the other and 0 where neither tells of
-## the other.
+## Returns the correlation of two lightness lists, point for point: 1 when they rise and
+## fall together, 0 when unrelated.
 static func follows(these: PackedFloat32Array, those: PackedFloat32Array) -> float:
 	var count: int = these.size()
 	var mean_these: float = 0.0

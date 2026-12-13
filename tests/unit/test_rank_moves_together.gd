@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## The rank-moving Cadres held together (ADR 0039): Promotion of the Masses, Rehabilitation
-## and Class Label, in every slot order. In the holder's standings every rank none of them
-## moved stays at its printed standing, so it ties a villager's same rank, and each moved
-## rank sits in the gap just above the rank its seat order puts it over.
+## Promotion of the Masses, Rehabilitation and Class Label held together in every slot
+## order. Unmoved ranks keep their printed standing and tie a villager's same rank; each
+## moved rank sits in the gap just above the rank it passes in the seat's order.
 
 const HOLDER: int = 0
 const VILLAGER: int = 1
@@ -11,7 +10,7 @@ const REHABILITATION: String = "rehabilitation"
 const CLASS_LABEL: String = "class_label"
 const REVOLUTION: String = "cultural_revolution"
 const INVERTED: String = "inverted_order"
-## Rehabilitation's pick and Years held: some stop short of the 2, some reach it.
+## Rehabilitation picks (rank, Years held); some stop below the 2, some reach it.
 const REHAB_PICKS: Array[Vector2i] = [
 	Vector2i(Ranks.ACE, 0),
 	Vector2i(Ranks.KING, 1),
@@ -40,7 +39,7 @@ func _memo(pick: Vector2i) -> CadreMemo:
 	return memo
 
 
-## Every ordered pair and triple of the three Cadres.
+## Returns every ordered pair and triple of the three Cadres.
 func _orders() -> Array[Array]:
 	var ids: Array[String] = [PROMOTION, REHABILITATION, CLASS_LABEL]
 	var orders: Array[Array] = []
@@ -55,7 +54,7 @@ func _orders() -> Array[Array]:
 	return orders
 
 
-## The ranks the held Cadres may move.
+## Returns the ranks the held Cadres can move.
 func _moving(order: Array, pick: Vector2i, stamped: int) -> Dictionary[int, bool]:
 	var moving: Dictionary[int, bool] = {}
 	for id: String in order:
@@ -134,18 +133,18 @@ func test_standings_order_every_pair_as_the_seats_own_order() -> void:
 		for bombed: bool in [false, true]:
 			var order: PackedByteArray = table.map_in(HOLDER, bombed)
 			var standing: PackedByteArray = table.standing_in(HOLDER, bombed)
-			for a: int in Ranks.COUNT:
-				for b: int in Ranks.COUNT:
-					var label: String = "%s %d %d" % [_name(case), a, b]
+			for rank_a: int in Ranks.COUNT:
+				for rank_b: int in Ranks.COUNT:
+					var label: String = "%s %d %d" % [_name(case), rank_a, rank_b]
 					(
-						assert_int(signi(standing[a] - standing[b]))
+						assert_int(signi(standing[rank_a] - standing[rank_b]))
 						. override_failure_message(label)
-						. is_equal(signi(order[a] - order[b]))
+						. is_equal(signi(order[rank_a] - order[rank_b]))
 					)
 
 
-## An unmoved rank ties a villager's same rank and beats the one below; a moved rank beats
-## a villager's rank it was put over and loses to the next printed rank above that.
+## An unmoved rank ties a villager's same rank and beats the one below. A moved rank beats
+## the villager's rank it passes and loses to the next printed rank above that.
 func test_holder_ranks_meet_a_villagers_as_their_seat_order_says() -> void:
 	for case: Array in _cases():
 		var table: SeatRules = _table(case[0], case[1], case[2])
@@ -189,7 +188,7 @@ func test_holder_ranks_meet_a_villagers_as_their_seat_order_says() -> void:
 				assert_bool(_beats(table, VILLAGER, Ranks.SMALL_JOKER, HOLDER, rank)).is_true()
 
 
-## The highest rank no Cadre moved that the seat's order puts below rank.
+## Returns the highest unmoved rank that the seat's order places below `rank`.
 func _unmoved_under(order: PackedByteArray, moving: Dictionary[int, bool], rank: int) -> int:
 	var found: int = Ranks.INVALID
 	for other: int in Ranks.COUNT:
@@ -200,8 +199,8 @@ func _unmoved_under(order: PackedByteArray, moving: Dictionary[int, bool], rank:
 	return found
 
 
-## The reviewer's probe: Rehabilitation (the A, bought this Year) then Promotion. The
-## holder's K must tie a villager's K, and the promoted 3 must beat a villager's 2.
+## Rehabilitation (the A, bought this Year) then Promotion: the holder's K ties a villager's
+## K, and the promoted 3 beats a villager's 2.
 func test_rehabilitation_then_promotion_keeps_the_kings_level() -> void:
 	var table: SeatRules = _table([REHABILITATION, PROMOTION], Vector2i(Ranks.ACE, 0), 0)
 	assert_bool(_beats(table, VILLAGER, Ranks.KING, HOLDER, Ranks.KING)).is_false()
@@ -224,7 +223,7 @@ func _rehab_then_promotion(order: Array) -> SeatRules:
 	return SeatRules.new(stack)
 
 
-## Plays text for the seat to act, then passes until seat is to act.
+## Plays `text`, then passes until it is `seat`'s turn.
 func _lead(round_state: RoundState, text: String, seat: int) -> void:
 	assert_int(round_state.apply(RoundScript.play(round_state, text))).is_equal(
 		RoundState.Reason.OK
@@ -233,9 +232,8 @@ func _lead(round_state: RoundState, text: String, seat: int) -> void:
 		round_state.apply(RoundAction.new(round_state.seat_to_act()))
 
 
-## Through the round, with Rehabilitation and Promotion held in either order: a villager
-## may not play a K over the holder's K but may play an A, and the holder may play its
-## promoted 3 over a villager's 2.
+## With Rehabilitation and Promotion held in either order, a villager cannot play a K over
+## the holder's K but can play an A, and the holder can play its promoted 3 over a 2.
 func test_the_round_keeps_the_kings_level_and_the_three_over_the_two() -> void:
 	for order: Array in [[REHABILITATION, PROMOTION], [PROMOTION, REHABILITATION]]:
 		var label: String = str(order)
@@ -255,12 +253,10 @@ func test_the_round_keeps_the_kings_level_and_the_three_over_the_two() -> void:
 		assert_bool(_has_single(moves, Ranks.QUEEN)).override_failure_message(label).is_false()
 
 
-## Every rank-moving Cadre at once, two of each, with one or both order reversals among
-## them (Cultural Revolution after a bomb and the Inverted Order debuff), in many slot
-## orders and on both sides of a bomb: the 2 and the jokers stay on their printed
-## standings, any rank on a printed standing is on its own (or its own turned over), and
-## standings keep the seat's order. Moved ranks pile into one gap here, so a gap that
-## overflowed would show, and a turn that left the scale would break the order.
+## Two of each rank-moving Cadre plus one or both order reversals (Cultural Revolution
+## after a bomb, Inverted Order), in many slot orders, before and after a bomb. The 2 and
+## jokers keep their printed standings, and standings keep the seat's order. Moved ranks
+## crowd into one gap, so an overflowing gap or a turn off the scale breaks the order.
 func test_every_rank_mover_at_once_stays_inside_its_gaps() -> void:
 	var ids: Array[String] = [
 		PROMOTION,
@@ -280,7 +276,7 @@ func test_every_rank_mover_at_once_stays_inside_its_gaps() -> void:
 		var rehabs: int = turn
 		for index: int in ids.size():
 			var id: String = ids[(index * (turn % 7 + 1) + turn) % ids.size()]
-			# Every third turn holds one reversal, the rest both.
+			# Every third turn holds only one of the two reversals; the rest hold both.
 			if turn % 3 == 0 and id == (REVOLUTION if turn % 2 == 0 else INVERTED):
 				continue
 			var memo: CadreMemo = null
@@ -316,9 +312,9 @@ func _assert_gaps_hold(table: SeatRules, bombed: bool, case: String) -> void:
 			)
 
 
-## Cultural Revolution turns the order over after a bomb, Rehabilitation then lifts its 4
-## past the turned-over 3 into the gap above the top standing, and Inverted Order turns it
-## back: the 4 must end up lowest in standings as in the seat's order, inside the scale.
+## Cultural Revolution reverses the order after a bomb, Rehabilitation lifts the 4 above the
+## top standing, and Inverted Order reverses again: the 4 must end up lowest, in standings
+## and in the seat's order, inside the scale.
 func test_a_rank_above_the_top_turns_over_to_below_the_bottom() -> void:
 	var stack: ModifierStack = ModifierStack.new()
 	stack.add(_def(REVOLUTION), HOLDER)
@@ -334,7 +330,7 @@ func test_a_rank_above_the_top_turns_over_to_below_the_bottom() -> void:
 			assert_int(order[Ranks.FOUR]).is_less(order[rank])
 			assert_int(standing[Ranks.FOUR]).is_less(standing[rank])
 	_assert_gaps_hold(table, true, "climb")
-	# Every rank but the 4 stands level with a villager's same rank.
+	# Every rank except the 4 ties the villager's same rank.
 	for rank: int in Ranks.COUNT:
 		if rank != Ranks.FOUR:
 			assert_int(standing[rank]).is_equal(table.standing_in(VILLAGER, true)[rank])

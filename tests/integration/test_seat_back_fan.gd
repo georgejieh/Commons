@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## A villager's fan of card backs is cut round at every corner (fix 16): however small a
-## back is drawn, each corner's radius is at least LEAST, so it reads as a card's and not a
-## square, as the seat card's backs did at 0 to 1 px.
+## A villager's fan of card backs has rounded corners at any size: each corner's radius is at
+## least LEAST, so it reads as a card and not a square.
 
-## The least radius a back's corner is cut round at, in pixels.
+## The least corner radius of a card back, in pixels.
 const LEAST: float = 3.0
 
 
@@ -24,7 +23,7 @@ func test_the_cut_leaves_each_corner_bare() -> void:
 	var corners: Array[Vector2] = [
 		face.position, Vector2(face.end.x, 0.0), face.end, Vector2(0.0, face.end.y)
 	]
-	# The arc's nearest pass to its corner is its radius times (sqrt 2 - 1) away.
+	# The arc's nearest point to its corner is its radius times (sqrt 2 - 1) away.
 	var least: float = LEAST * (sqrt(2.0) - 1.0) - 0.05
 	for corner: Vector2 in corners:
 		var nearest: float = INF

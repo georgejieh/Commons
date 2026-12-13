@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## The names SaveService gives the files beside a save, its temporary file, its backup and
-## a newer or unreadable file set aside, are spelled once, on SaveService: every other script
-## of the game, the screens and the tools that writes such a file reads them from there.
+## The suffixes of the files beside a save (temporary, backup, newer, unreadable) are spelled
+## only in SaveService; every other script reads them from there.
 
 const FOLDERS: Array[String] = ["res://core", "res://game", "res://ui", "res://tools"]
 const OWNER: String = "res://game/save/save_service.gd"
@@ -26,11 +25,11 @@ func test_the_scan_catches_a_suffix_spelled_again() -> void:
 	assert_array(_offences("res://game/x.gd", spelled)).has_size(1)
 	var read: String = "var temp: String = path + SaveService.TEMP_SUFFIX"
 	assert_array(_offences("res://game/x.gd", read)).is_empty()
-	var said: String = '# A file named "%s" beside it.' % SaveService.BACKUP_SUFFIX
-	assert_array(_offences("res://game/x.gd", said)).is_empty()
+	var commented: String = '# A file named "%s" beside it.' % SaveService.BACKUP_SUFFIX
+	assert_array(_offences("res://game/x.gd", commented)).is_empty()
 
 
-## Each line of path's code, comments cut, that holds a save suffix as a string literal.
+## Returns each line of `path`'s code, comments removed, that has a save suffix as a string literal.
 func _offences(path: String, text: String) -> PackedStringArray:
 	var found: PackedStringArray = []
 	var lines: PackedStringArray = ScriptText.code_of(text).split("\n")

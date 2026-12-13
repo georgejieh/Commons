@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## The black market's cards for the private plot are drawn as the table draws a card, at
-## a card's proportions, over Buy tickets wider than they are, on both screens at every
-## text size, never squashed to the ticket's width, the tickets hanging plainly apart.
+## The black market's plot cards keep a card's proportions even though the Buy tickets are
+## wider, at every text size on both windows, and neighbouring tickets stay apart.
 
 const SEED: int = 4301
 ## The least room between two plot cards' tickets, cords included, in pixels.
@@ -56,8 +55,8 @@ func test_the_black_markets_plot_cards_keep_a_cards_proportions() -> void:
 			)
 
 
-## A plot card's Buy ticket is explained in the page's slip, as every piece on the counter
-## is, with the card's name over the stall's rule, and carries no tooltip of its own.
+## A plot card's Buy ticket is explained in the page's slip, like every counter piece, with
+## the card's name above the stall's rule, and has no tooltip.
 func test_a_plot_cards_ticket_is_explained_in_the_slip() -> void:
 	var driver: ControllerScript = ControllerScript.new()
 	driver.play_to(self, _app.controller, RunController.AWAIT_SET_OVER)
@@ -74,7 +73,7 @@ func test_a_plot_cards_ticket_is_explained_in_the_slip() -> void:
 	assert_str(market.slip.shown_rule()).is_empty()
 
 
-## Where a ticket is drawn on the screen, its cord included.
+## Returns the screen rectangle a ticket is drawn in, including its cord.
 func _drawn(ticket: Button) -> Rect2:
-	var tag: RoomBox = ticket.get_theme_stylebox("normal")
-	return tag.drawn_rect(ticket.get_global_rect())
+	var ticket_style: RoomBox = ticket.get_theme_stylebox("normal")
+	return ticket_style.drawn_rect(ticket.get_global_rect())

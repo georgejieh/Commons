@@ -1,16 +1,15 @@
 extends GdUnitTestSuite
-## The state store's Directive column (ADR 0021): each document names its Rate change for
-## every hand type it raises, from the same table the scorer uses; issuing one seals it,
-## ticks the Rates, holds rerolls while it is acted out, then files it away, and under
-## reduced motion goes straight to the result. The cheat sheet shows the raised Rate and
-## its level. A card view shows a stamp's chop and a Model card's rosette, clear of the
-## rank note and the selection edge.
+## The state store's Directive column: each document names its Rate change for every hand
+## type it raises, using the scorer's table. Issuing one seals it, ticks the Rates, holds
+## rerolls while it plays out, then files it away (immediately with reduced motion). The
+## cheat sheet shows the raised Rate and level. Card views show a stamp's chop and a Model
+## card's rosette clear of the rank note and the selection edge.
 
 const SEED: int = 4242
 const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
-## Seconds an issue may take to act out before the test gives up on it.
+## Seconds an issue may take to play out before the test gives up.
 const ISSUE_SECONDS: float = 4.0
-## How far inside the card's edge a mark stays, past the selection edge's width.
+## Distance a mark keeps inside the card's edge, beyond the selection edge's width.
 const EDGE_INSET: float = 6.0
 
 var _app: App
@@ -110,20 +109,20 @@ func test_issuing_seals_ticks_holds_rerolls_and_files_the_document() -> void:
 	var ticket: Button = _affordable(row)
 	assert_object(ticket).is_not_null()
 	var stock: Array[String] = _app.controller.store.desk(false).directive_stock()
-	var was: int = _app.controller.state_copy().coupons
+	var coupons_before: int = _app.controller.state_copy().coupons
 	ticket.pressed.emit()
 	var issued: String = ""
 	for directive_id: String in stock:
 		if not _app.controller.store.desk(false).directive_stock().has(directive_id):
 			issued = directive_id
 	assert_str(issued).is_not_empty()
-	assert_int(_app.controller.state_copy().coupons).is_less(was)
+	assert_int(_app.controller.state_copy().coupons).is_less(coupons_before)
 	assert_bool(row.is_busy()).is_true()
 	assert_bool(store.is_issuing()).is_true()
 	assert_bool(row.seal().visible).is_true()
 	assert_str(row.seal().word()).is_equal(tr("directive.issued").to_upper())
 	_check_seal_clear(row, ticket)
-	# A reroll waits for the issue: the counter keeps its stock and its coupons.
+	# A reroll waits for the issue; the counter keeps its stock and coupons.
 	var coupons: int = _app.controller.state_copy().coupons
 	store.shelf.reroll.pressed.emit()
 	assert_int(_app.controller.state_copy().coupons).is_equal(coupons)
@@ -137,8 +136,8 @@ func test_issuing_seals_ticks_holds_rerolls_and_files_the_document() -> void:
 	assert_int(_documents(row).size()).is_equal(stock.size())
 
 
-## At 1920x1080 the seal presses on the spent Buy ticket, at the document's top right,
-## and covers neither the name nor a Rate line.
+## At 1920x1080 the seal sits on the spent Buy ticket's top right corner and covers neither
+## the name nor a Rate line.
 func _check_seal_clear(row: DirectiveRow, ticket: Button) -> void:
 	assert_vector(get_tree().root.get_visible_rect().size).is_equal(Vector2(1920, 1080))
 	var seal: Rect2 = row.seal().get_global_rect()
@@ -154,10 +153,10 @@ func _check_seal_clear(row: DirectiveRow, ticket: Button) -> void:
 			continue
 		var font: Font = label.get_theme_font("font")
 		var font_size: int = label.get_theme_font_size("font_size")
-		var wide: float = (
+		var text_width: float = (
 			font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		)
-		var printed: Rect2 = Rect2(label.global_position, Vector2(wide, label.size.y))
+		var printed: Rect2 = Rect2(label.global_position, Vector2(text_width, label.size.y))
 		assert_bool(seal.intersects(printed)).override_failure_message(label.text).is_false()
 
 
@@ -236,8 +235,8 @@ func test_a_card_view_shows_each_mark_clear_of_the_note_and_edge() -> void:
 				var size: int = (
 					CardView.JOKER_SIZE if key.contains("joker") else CardView.GLYPH_SIZE
 				)
-				var wide: float = (
+				var glyph_width: float = (
 					font.get_string_size(tr(key), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 				)
-				var glyph: Rect2 = Rect2(rank.position, Vector2(wide, size))
+				var glyph: Rect2 = Rect2(rank.position, Vector2(glyph_width, size))
 				assert_bool(box.intersects(glyph)).override_failure_message(key).is_false()

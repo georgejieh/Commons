@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Words printed in colour on paper read at 4.5:1 (WCAG 2.2): the red of a warning on the
-## room's paper and on a Campaign leaflet's, from the cleanest paper to the most worn.
+## The warning red meets a 4.5:1 contrast ratio on room paper and Campaign leaflet paper,
+## from clean to most worn.
 
 
 func test_the_warning_red_reads_on_every_paper() -> void:

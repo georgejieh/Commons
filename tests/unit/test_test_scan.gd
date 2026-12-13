@@ -1,35 +1,31 @@
 extends GdUnitTestSuite
-## Scans the tests and the tools for the ways a test can pass on nothing, or pass only
-## when the machine is quick enough. The fixtures of the layer check are left out: they
-## break the rules on purpose.
+## Scans tests and tools for patterns that let a test pass on nothing or depend on machine
+## speed. The layer check's fixtures are excluded because they break the rules on purpose.
 
 const FIXTURES: String = "res://tests/fixtures/"
-## A private member reached by its name in a string, which a rename leaves reading null:
-## got, set or called, made into a Callable, asked after, connected by its signal's name,
-## or indexed.
+## Matches a private member reached by a string name (get, set, call, Callable, has_method,
+## connect or an index). A rename breaks such a reference silently, leaving a null.
 const NAMED_REACH: String = (
 	r"(?:\b(?:get|set|call|callv|call_deferred|set_deferred|has_method|connect|is_connected"
 	+ r'|disconnect)\(|\bCallable\([^,()]*,|\[)\s*&?"_'
 )
-## A line for each way NAMED_REACH must see.
+## Fixture with one line for each form NAMED_REACH must match.
 const REACHES: String = "res://tests/fixtures/named_reach/reaches.gd"
-## Another object's member read or called by its private name.
+## Matches another object's member read or called by its private name.
 const PRIVATE_ACCESS: String = r"([\w)\]]+)\._([A-Za-z]\w*)"
-## The engine's frame steps, which a test may call to step time by hand.
+## Engine frame callbacks that a test may call directly to step time.
 const STEPS: Array[String] = ["process", "physics_process"]
-## The comment that must stand on the line above a frame step called by hand.
+## Comment marker required on the line above a frame callback called directly.
 const STEPPED: String = "# Stepped:"
-## A wait for a fixed time of the wall clock.
+## Matches a wait for a fixed wall-clock time.
 const WALL_CLOCK: String = r"\b(?:create_timer|await_millis|OS\.delay_(?:msec|usec))\("
-## The comment that must stand on the line above a wait for a fixed time.
+## Comment marker required on the line above a fixed-time wait.
 const TIMED: String = "# Timed:"
 
 
-## A test or a tool reaches what it checks by a typed name, never a private member by its
-## string: a rename compiles and the string then reads null, so the test may pass on
-## nothing. A test does not touch another object's private member either, but for its
-## _process or _physics_process, which it may call to step time by hand when the line
-## above opens with "# Stepped:" and says so.
+## Tests and tools reach what they check by typed name, never a private member by string,
+## since a rename would leave the string reading null. Tests also avoid another object's
+## private members, except _process or _physics_process under a "# Stepped:" comment.
 func test_no_test_or_tool_reaches_a_private_member() -> void:
 	var offences: PackedStringArray = []
 	for path: String in _scripts(["res://tests", "res://tools"]):
@@ -50,8 +46,8 @@ func test_no_test_or_tool_reaches_a_private_member() -> void:
 	assert_array(offences).override_failure_message("\n".join(offences)).is_empty()
 
 
-## The scan sees every way of reaching a private member by name: each line of the
-## fixture's function reaches one, and each is found.
+## NAMED_REACH matches every line of the fixture function, each of which reaches a private
+## member by name.
 func test_the_scan_sees_each_way_of_naming_a_private_member() -> void:
 	var code: String = ScriptText.code_of(SourceScan.read(REACHES))
 	var body: PackedStringArray = code.get_slice("-> void:", 1).strip_edges().split("\n")
@@ -63,10 +59,9 @@ func test_the_scan_sees_each_way_of_naming_a_private_member() -> void:
 	assert_array(missed).override_failure_message("\n".join(missed)).is_empty()
 
 
-## A test waits for what it set off, through TestWait, never for a fixed time: a sleep is
-## slow when the thing came early and flaky when it came late. A wait for a fixed time is
-## kept only where the time itself is the subject, such as a thing that must not happen
-## within it, under a line that opens with "# Timed:" and says so.
+## Tests wait through TestWait, not for a fixed time, which is slow when the event comes
+## early and flaky when it comes late. A fixed wait is allowed only when the time is the
+## subject (such as something that must not happen within it), under a "# Timed:" comment.
 func test_no_test_waits_a_fixed_time_unless_the_time_is_the_subject() -> void:
 	var offences: PackedStringArray = []
 	for path: String in _scripts(["res://tests"]):
@@ -80,7 +75,7 @@ func test_no_test_waits_a_fixed_time_unless_the_time_is_the_subject() -> void:
 	assert_array(offences).override_failure_message("\n".join(offences)).is_empty()
 
 
-## Every script under roots but the layer check's fixtures.
+## Returns every script under `roots` except the layer check's fixtures.
 func _scripts(roots: Array[String]) -> PackedStringArray:
 	var kept: PackedStringArray = []
 	for path: String in SourceScan.files(roots, ["gd"]):
@@ -89,7 +84,7 @@ func _scripts(roots: Array[String]) -> PackedStringArray:
 	return kept
 
 
-## The line above index, as written, without its indent.
+## Returns the line above `index`, without its indentation.
 func _above(text: PackedStringArray, index: int) -> String:
 	return text[index - 1].strip_edges() if index > 0 else ""
 

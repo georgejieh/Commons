@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0025's stakes: the six as data, each number applied and every lower stake's kept,
-## both audit paths reading the run's own copy, a loaded save rebuilding the same numbers,
-## the shared Resources never changed, and a win at the highest stake unlocked opening the
-## next, once.
+## Stakes: the six stakes as data, each applying its numbers on top of every lower stake's;
+## both audit paths reading the run's own copy; a loaded save rebuilding the same numbers;
+## shared Resources left unchanged; and a win at the highest unlocked stake opening the next,
+## once.
 
 const START_TIME: int = 1_763_400_000
 const LADDER: LadderParams = preload("res://data/run/default_ladder.tres")
@@ -123,9 +123,9 @@ func test_the_starting_meters_add_up_with_the_household_and_the_label() -> void:
 	assert_bool(state.reeducation_due).is_false()
 
 
-## The audit's chance the table shows and the faces the split rolls against both read the
-## run's copy: one face more at Watchful Eyes, in the first round, which no debuff or
-## informer touches.
+## The audit chance shown at the table and the faces the split rolls against both read the
+## run's copy: one more face at Watchful Eyes in the first round, which no debuff or
+## informer affects.
 func test_both_audit_paths_read_the_runs_copy() -> void:
 	for stake: int in [0, 4]:
 		var expected: int = RunPools.AUDIT.base_faces + (1 if stake == 4 else 0)
@@ -198,7 +198,7 @@ func test_a_stake_above_the_highest_unlocked_is_refused() -> void:
 	assert_object(RunStarter.state(request, _profile)).is_not_null()
 
 
-## A win at the highest stake unlocked opens the next, once; a win below it, a death, or a
+## A win at the highest unlocked stake opens the next, once; a win below it, a death or a
 ## second record of the same run opens nothing; the last stake stays the last.
 func test_a_win_at_the_top_stake_unlocks_the_next_once() -> void:
 	var data: ProfileData = ProfileData.new()
@@ -215,8 +215,8 @@ func test_a_win_at_the_top_stake_unlocks_the_next_once() -> void:
 	assert_int(_finish(5, false, "e")).is_equal(5)
 
 
-## Records a full run at stake, won or dead, under run ID suffix; returns the profile's
-## highest stake after.
+## Records a full run at `stake`, won or dead, under `run_id`; returns the profile's highest
+## stake afterwards.
 func _finish(stake: int, died: bool, run_id: String) -> int:
 	var state: RunState = RunState.new(8800)
 	state.identity.kind = RunIdentity.Kind.FULL

@@ -1,11 +1,10 @@
 extends GdUnitTestSuite
-## The Handicap through the run (ADR 0043): in its boss Set every deal, redeals included,
-## sets the Year's count of the player's cards aside before the bid and logs them, the
-## player bids and plays short, every seat counts the round without them, and the bots play
-## whole Sets around it with no refused action.
+## The Handicap in its boss Set: every deal, redeals included, sets the Year's count of the
+## player's cards aside before the bid and logs them. The player bids and plays short, every seat
+## counts the round without them, and the bots play whole Sets with no refused action.
 
 const HANDICAP: ModifierDef = preload("res://data/modifiers/bosses/the_handicap.tres")
-## Every other official, as if each had already run, so the Year's official is the Handicap.
+## Every other official as if already run, so the Year's official is the Handicap.
 const OTHERS: Array[String] = ["struggle_session", "requisition", "great_leap", "the_purge"]
 const STEPS: int = 1500
 
@@ -81,9 +80,9 @@ func test_a_set_without_the_handicap_sets_nothing_aside() -> void:
 	assert_int(loop.player_cards().size()).is_equal(Dealer.HAND_SIZE)
 
 
-## Every seat, a villager as much as the player, counts the round without the cards set
-## aside: the counts it was handed add up to the deck less them, and less any card a plot
-## swap set aside for the player alone.
+## Every seat, villager or player, counts the round without the set-aside cards: the counts it
+## received add up to the deck minus those cards, and minus any card a plot swap set aside for the
+## player alone.
 func _check_counts(loop: RunLoop, short: int) -> void:
 	for seat: int in range(1, Seats.COUNT):
 		var total: int = 0

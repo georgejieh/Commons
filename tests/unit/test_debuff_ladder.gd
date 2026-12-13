@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Ladders never break a draw rule, over random pools and over the real pool, which holds
-## ADR 0023's twenty debuffs at their tiers and levers.
+## Ladders never break a draw rule, over random pools and over the real pool of twenty
+## debuffs with their tiers and levers.
 
 const LADDERS: int = 100000
 const SEED: int = 3401
@@ -8,7 +8,7 @@ const MAX_POOL: int = 30
 const MAX_ROUNDS: int = 6
 const PLAN_LADDERS: int = 10000
 const POOL: DebuffPool = preload("res://data/run/debuff_pool.tres")
-## ADR 0023's table and the six built before it: ID, tier, lever.
+## The expected debuffs: ID, tier and lever.
 const TABLE: Array[Array] = [
 	["ration_cut", 1, ModifierDef.Lever.SCORING],
 	["paperwork", 1, ModifierDef.Lever.SCORING],
@@ -64,7 +64,8 @@ func test_the_real_pool_holds_every_debuff_at_its_tier_and_lever() -> void:
 		assert_int(definition.lever).override_failure_message(row[0]).is_equal(row[2])
 
 
-## A round can stay clean when the budget and levers leave nothing; the report shows how often.
+## A round can stay clean when the budget and levers leave nothing to draw; the report
+## shows how often.
 func test_the_real_pool_never_breaks_a_rule() -> void:
 	var stream: RandomStream = RandomStream.new(SEED)
 	var pool: Array[ModifierDef] = POOL.debuffs
@@ -129,7 +130,7 @@ func _violations(
 	return 1 if spent > _params.severity_budgets[set_type] else 0
 
 
-## Mixed kinds, tiers and levers, so lever and kind filters both get exercised.
+## Returns a pool of mixed kinds, tiers and levers, so the lever and kind filters are both used.
 func _random_pool(rng: RandomNumberGenerator) -> Array[ModifierDef]:
 	var pool: Array[ModifierDef] = []
 	for index: int in rng.randi_range(0, MAX_POOL):

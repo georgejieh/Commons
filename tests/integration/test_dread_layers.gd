@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## Dread layers: weights follow the Plan's seven board states and ease toward
-## them; horror intensity 0 gives the clean board; horror never changes a value the
-## player reads; no-flash stops every flicker; and the content note leads a first launch.
+## Dread layers: weights follow the seven board states and ease toward them; horror intensity
+## 0 gives the clean board; horror never changes a value the player reads; no-flash stops every
+## flicker; and the content note appears on a first launch.
 
 const SEED: int = 4301
 const CONFIG: HorrorConfig = preload("res://data/horror/horror_config.tres")
@@ -104,8 +104,8 @@ func test_intensity_zero_is_the_clean_board() -> void:
 			var material: ShaderMaterial = materials[key.get_slice(":", 0)]
 			var written: float = material.get_shader_parameter(key.get_slice(":", 1))
 			assert_float(written).is_equal_approx(dread.param_clean(key), 0.0001)
-		for piece: String in layer.dressing:
-			assert_float(dread.piece_weight(piece)).is_equal(0.0)
+		for piece_name: String in layer.dressing:
+			assert_float(dread.piece_weight(piece_name)).is_equal(0.0)
 
 
 func test_full_horror_changes_the_board() -> void:

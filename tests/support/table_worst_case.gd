@@ -1,29 +1,22 @@
 class_name TableWorstCase
 extends RefCounted
-## The table with every text piece holding the longest string of its family, measured in
-## the piece's own type (ADR 0034), and each piece's place on screen by name, for the
-## tests. ClipCheck sees each control against its own box; this sees the pieces against
-## one another.
+## Stages the table with every text piece at its longest string and reports each piece's
+## on-screen rect by name, so pieces can be checked against one another.
 
-## The dressing the worst case puts up: the household notice and the extra chair keep
-## clear of every piece; the room's chairs, the spotlight and the gilt lie under them.
+## Dressing shown in the worst case; the notice and extra chair must stay clear of pieces.
 const DRESSING: Array[String] = ["poster", "extra_chair", "empty_chairs", "gilt"]
 ## A full Campaign tray needs Courier's Bag.
 const TRAY_REFORM: String = "couriers_bag"
 const TRAY_SIZE: int = 3
-## The most cards a hand or one play holds: the landlord's hand after the kitty.
+## Most cards a hand or one play holds: the landlord's hand after taking the kitty.
 const MOST_CARDS: int = 20
-## Card ids for the staged play, clear of the deck's, which the hand holds.
+## First card ID for the staged play, outside the deck's IDs that the hand uses.
 const PLAY_IDS: int = 100
 
 
-## Opens the table at a text size with the run's state set for the worst case: the player
-## leading as landlord with the twenty cards the bid gave, a full Campaign tray of the
-## longest names, and either the three debuffs that make the strip
-## tallest in full, or, with named, the most the strip can ever name: the three debuffs
-## with the longest names, every Reform held, a full board of the longest-named Cadres,
-## and two wild ranks (set by fill); and either way the worst boss (BossWorstCase).
-## Cadres are never on the strip (ADR 0039).
+## Opens the table with the run in its worst case: player as landlord with twenty cards, a
+## full Campaign tray of the longest names and the worst boss. The rules slip shows the three
+## tallest debuffs, or with `named` the longest-named ones, every Reform and a full Cadre board.
 static func open(app: App, suite: GdUnitTestSuite, named: bool = false) -> TableScreen:
 	var loop: RunLoop = app.controller.run_loop()
 	var state: RunState = loop.state
@@ -43,7 +36,7 @@ static func open(app: App, suite: GdUnitTestSuite, named: bool = false) -> Table
 	else:
 		state.inventory.cadres.clear()
 		debuffs = await tallest_debuffs(app, suite)
-	# A boss Set's slip holds its boss too (ADR 0043).
+	# A boss Set's rules slip lists its boss too.
 	await BossWorstCase.worst(app, suite, named)
 	state.debuff_ladder.assign(["", debuffs[0], debuffs[1], debuffs[2]])
 	state.round_index = 3
@@ -53,10 +46,10 @@ static func open(app: App, suite: GdUnitTestSuite, named: bool = false) -> Table
 	return table
 
 
-## Fills every text piece with its longest string. bidding shows Call and Pass in place of
-## the play set; redacted lays the bars over the brigade notice; wild names two wild
-## ranks on the slip; intel puts the tallest intel lines on both seats; armed arms the
-## tray's first Campaign that can be used now, so Use and Cancel show.
+## Fills every text piece with its longest string. `options` keys: bidding shows Call and
+## Pass instead of the play buttons; redacted covers the brigade notice; wild names two wild
+## ranks on the slip; intel shows the tallest intel on both seats; armed arms the tray's
+## first usable Campaign so Use and Cancel show.
 static func fill(app: App, table: TableScreen, options: Dictionary) -> void:
 	table.motion.set_still(true)
 	var seats: Dictionary[int, SeatPanel] = table.seats
@@ -81,9 +74,9 @@ static func fill(app: App, table: TableScreen, options: Dictionary) -> void:
 	actions.show_bidding(bidding)
 	var dressing: DreadDressing = table.dressing
 	dressing.show_piece("redaction", 1.0 if options.get("redacted", false) else 0.0)
-	# The notice of every pool that stands tallest (test_brigade_notice).
+	# Use the tallest notice of every pool.
 	dressing.post_notice(dressing.tallest_notice())
-	# Every piece of dressing up, so the pieces that must keep clear are seen doing it.
+	# Show every dressing piece so the ones that must keep clear can be checked.
 	for piece: String in DRESSING:
 		dressing.show_piece(piece, 1.0)
 	var hand: HandView = table.hand_view
@@ -104,14 +97,12 @@ static func fill(app: App, table: TableScreen, options: Dictionary) -> void:
 	strip.show_debuffs(app.controller)
 	var columns: TableColumns = table.columns
 	columns.fit()
-	# Last, as the hand and the tray set the prompt line whenever they change. The tallest
-	# is found at the chosen size, then shown as the table shows it, fitted to its box.
+	# Last, because the hand and the tray reset the prompt line whenever they change.
 	actions.say("")
 	actions.say(tallest(actions.reading, PromptLines.every(app.controller, bidding)))
 
 
-## Arms the tray's first Campaign that can be used now, as a click on it does, and returns
-## its slot, or -1 when none can be.
+## Arms the tray's first usable Campaign, as a click does, and returns its slot, or -1.
 static func arm(tray: CampaignTray) -> int:
 	for slot: int in tray.campaign_count():
 		if tray.leaflet(slot).visible and tray.leaflet(slot).reason == RunController.CAMPAIGN_OK:
@@ -120,7 +111,7 @@ static func arm(tray: CampaignTray) -> int:
 	return -1
 
 
-## Each piece of the table that must stay clear of the others, by name, as drawn.
+## Returns each table piece that must stay clear of the others, by name, as drawn.
 static func pieces(table: TableScreen) -> Dictionary[String, Rect2]:
 	var seats: Dictionary[int, SeatPanel] = table.seats
 	var actions: ActionBar = table.actions
@@ -152,7 +143,7 @@ static func pieces(table: TableScreen) -> Dictionary[String, Rect2]:
 	return found
 
 
-## A piece of dressing as drawn: its own box, or its parts' for a group; nothing hidden.
+## Returns a dressing piece's drawn rect: its own box, or its parts' for a group; empty if hidden.
 static func _piece_rect(dressing: DreadDressing, piece: String) -> Rect2:
 	var dressed: Dictionary[String, Control] = dressing.pieces
 	var control: Control = dressed[piece]
@@ -163,13 +154,13 @@ static func _piece_rect(dressing: DreadDressing, piece: String) -> Rect2:
 	return _drawn_children(control)
 
 
-## The rect a control covers as drawn, turned and scaled as it is.
+## Returns the rect a control covers as drawn, including rotation and scale.
 static func drawn(control: Control) -> Rect2:
-	var xform: Transform2D = control.get_global_transform()
+	var global_transform: Transform2D = control.get_global_transform()
 	var box: Rect2 = Rect2(Vector2.ZERO, control.size)
-	var area: Rect2 = Rect2(xform * box.position, Vector2.ZERO)
+	var area: Rect2 = Rect2(global_transform * box.position, Vector2.ZERO)
 	for corner: Vector2 in [Vector2(box.end.x, 0.0), box.end, Vector2(0.0, box.end.y)]:
-		area = area.expand(xform * corner)
+		area = area.expand(global_transform * corner)
 	return area
 
 
@@ -190,7 +181,7 @@ static func _cards_area(hand: HandView) -> Rect2:
 	return area
 
 
-## The tray's head, leaflets and buttons as shown; the tray's own box is a holder.
+## Returns the union of the visible children's rects, ignoring the container's own box.
 static func _drawn_children(holder: Control) -> Rect2:
 	var area: Rect2 = Rect2()
 	for child: Node in holder.get_children():
@@ -210,32 +201,33 @@ static func _buttons(actions: ActionBar) -> Rect2:
 	return area
 
 
-## Twenty cards of ranks and suits that cycle, with ids from first.
+## Returns twenty cards cycling through ranks and suits, with IDs starting at `first`.
 static func cards(first: int) -> Array[CardInstance]:
-	var made: Array[CardInstance] = []
+	var result: Array[CardInstance] = []
 	for index: int in MOST_CARDS:
 		var rank: int = index % Ranks.SMALL_JOKER
-		made.append(CardInstance.new(first + index, rank, index % 4, CardInstance.Origin.DECK))
-	return made
+		result.append(CardInstance.new(first + index, rank, index % 4, CardInstance.Origin.DECK))
+	return result
 
 
-## Of texts, the one widest on one line in label's type, upper-cased when upper.
+## Returns the widest of `texts` on one line in `label`'s font, upper-cased if `upper`.
 static func widest(label: Label, texts: Array[String], upper: bool = false) -> String:
 	var font: Font = label.get_theme_font("font")
 	var font_size: int = label.get_theme_font_size("font_size")
 	var best: String = ""
-	var best_wide: float = -1.0
+	var best_width: float = -1.0
 	for text: String in texts:
 		var shown: String = text.to_upper() if upper else text
-		var wide: float = font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		if wide > best_wide:
+		var text_width: float = (
+			font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		)
+		if text_width > best_width:
 			best = shown
-			best_wide = wide
+			best_width = text_width
 	return best
 
 
-## Of texts, the one that wraps tallest in label's type at label's width, the wider of two
-## as tall.
+## Returns the text that wraps tallest at `label`'s width and font, the wider one on a tie.
 static func tallest(label: Label, texts: Array[String]) -> String:
 	var font: Font = label.get_theme_font("font")
 	var font_size: int = label.get_theme_font_size("font_size")
@@ -243,17 +235,22 @@ static func tallest(label: Label, texts: Array[String]) -> String:
 	var best: String = ""
 	var best_size: Vector2 = Vector2(-1.0, -1.0)
 	for text: String in texts:
-		var tall: float = (
+		var wrapped_height: float = (
 			font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, room, font_size).y
 		)
-		var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		if tall > best_size.y or (is_equal_approx(tall, best_size.y) and wide > best_size.x):
+		var line_width: float = (
+			font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		)
+		if (
+			wrapped_height > best_size.y
+			or (is_equal_approx(wrapped_height, best_size.y) and line_width > best_size.x)
+		):
 			best = text
-			best_size = Vector2(wide, tall)
+			best_size = Vector2(line_width, wrapped_height)
 	return best
 
 
-## What the role line can say: a role, a bid, or a flashed pass.
+## Returns every text the role line can show: a role, a bid or a flashed pass.
 static func role_lines() -> Array[String]:
 	var lines: Array[String] = texts_of("table.role.")
 	lines.append_array(texts_of("bid."))
@@ -262,22 +259,24 @@ static func role_lines() -> Array[String]:
 	return lines
 
 
-## Every count line a seat can show, from a full hand down to the last card.
+## Returns the card count whose count line is widest, from a full hand to one card.
 static func _widest_count(label: Label) -> int:
 	var font: Font = label.get_theme_font("font")
 	var font_size: int = label.get_theme_font_size("font_size")
 	var best: int = 1
-	var best_wide: float = -1.0
+	var best_width: float = -1.0
 	for cards_left: int in range(1, MOST_CARDS + 1):
 		var text: String = SeatPanel.count_text(cards_left)
-		var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		if wide > best_wide:
+		var text_width: float = (
+			font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		)
+		if text_width > best_width:
 			best = cards_left
-			best_wide = wide
+			best_width = text_width
 	return best
 
 
-## Every line a villager can say at the table.
+## Returns every line a villager can say at the table.
 static func speech_lines() -> Array[String]:
 	var lines: Array[SpeechLine] = []
 	lines.append_array(TableSpeech.BOOK.lines)
@@ -294,13 +293,12 @@ static func speech_lines() -> Array[String]:
 	return texts
 
 
-## The rules slip's width on the table: the right seat's card's over it (ADR 0046).
+## Returns the rules slip's width on the table, which is the seat width.
 static func strip_width() -> float:
 	return TableDesk.DESK.seat_width
 
 
-## The three debuffs that stand tallest on the strip, each measured on a strip of the
-## table's width at the text size now.
+## Returns the three debuffs whose strip is tallest at the table's strip width.
 static func tallest_debuffs(app: App, suite: GdUnitTestSuite) -> Array[String]:
 	var loop: RunLoop = app.controller.run_loop()
 	var state: RunState = loop.state
@@ -321,30 +319,34 @@ static func tallest_debuffs(app: App, suite: GdUnitTestSuite) -> Array[String]:
 	return ids.slice(0, 3)
 
 
-## The three debuffs with the longest names.
+## Returns the three debuffs with the longest names.
 static func longest_named_debuffs(controller: RunController) -> Array[String]:
 	var ids: Array[String] = []
 	for debuff: ModifierDef in DebuffScript.POOL.debuffs:
 		ids.append(debuff.id)
-	var named: Callable = func(id: String) -> int:
+	var name_length: Callable = func(id: String) -> int:
 		return controller.texts.modifier_name(id).length()
-	ids.sort_custom(func(a: String, b: String) -> bool: return named.call(a) > named.call(b))
+	ids.sort_custom(
+		func(a: String, b: String) -> bool: return name_length.call(a) > name_length.call(b)
+	)
 	return ids.slice(0, 3)
 
 
-## The Cadres with the longest names, as many as the slots hold.
+## Returns the Cadres with the longest names, as many as the board has slots.
 static func longest_named_cadres(controller: RunController) -> Array[String]:
 	var ids: Array[String] = []
 	for cadre: ModifierDef in RunLoop.all_cadres():
 		if not ids.has(cadre.id):
 			ids.append(cadre.id)
-	var named: Callable = func(id: String) -> int:
+	var name_length: Callable = func(id: String) -> int:
 		return controller.texts.modifier_name(id).length()
-	ids.sort_custom(func(a: String, b: String) -> bool: return named.call(a) > named.call(b))
+	ids.sort_custom(
+		func(a: String, b: String) -> bool: return name_length.call(a) > name_length.call(b)
+	)
 	return ids.slice(0, controller.figures.cadre_slots())
 
 
-## The two wild ranks whose line on the strip is longest.
+## Returns the two wild ranks whose line on the strip is longest.
 static func longest_wild_ranks() -> Array[int]:
 	var best: Array[int] = [0, 1]
 	for first: int in Ranks.TWO + 1:
@@ -355,7 +357,7 @@ static func longest_wild_ranks() -> Array[int]:
 	return best
 
 
-## The Slogan's longest hand type, for the longest Slogan name.
+## Returns the hand type with the longest plural name, which gives the longest Slogan name.
 static func longest_slogan_type() -> int:
 	var best: int = Pattern.Type.PAIR
 	var longest: int = 0
@@ -368,27 +370,27 @@ static func longest_slogan_type() -> int:
 	return best
 
 
-## The held Campaigns with the longest names, as many as a full tray holds. Each of them
-## can be used on the landlord's lead, so the armed tray is one the player can have.
+## Returns the longest-named Campaigns, as many as a full tray holds.
 static func longest_campaigns(app: App) -> Array[String]:
 	var ids: Array[String] = []
 	for pool: CampaignPool in [RunPools.STORE_CAMPAIGNS, RunPools.MARKET_CAMPAIGNS]:
 		for campaign: CampaignDef in pool.campaigns:
 			ids.append(campaign.id)
-	var named: Callable = func(id: String) -> int:
+	var name_length: Callable = func(id: String) -> int:
 		return app.controller.texts.campaign_name(id).length()
 	ids.sort_custom(
-		func(a: String, b: String) -> bool: return int(named.call(a)) > int(named.call(b))
+		func(a: String, b: String) -> bool:
+			return int(name_length.call(a)) > int(name_length.call(b))
 	)
 	return ids.slice(0, TRAY_SIZE)
 
 
-## The village's longest surname, as a seat is named by it.
+## Returns the village's longest surname as a seat is named by it.
 static func longest_surname(controller: RunController) -> String:
 	return PromptLines.longest_seat_name(controller)
 
 
-## Every string of the table whose key starts with prefix.
+## Returns every string table entry whose key starts with `prefix`.
 static func texts_of(prefix: String) -> Array[String]:
 	var texts: Array[String] = []
 	for key: String in SourceScan.table_keys():

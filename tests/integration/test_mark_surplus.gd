@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## Surplus cards through a whole Set (ADR 0041): with every deck card marked Surplus, each
-## of the player's scored plays pays a coupon for each such card, at most two in a round,
-## shown as a coupon step on the card that paid; a villager's plays pay nothing and show
-## none.
+## Surplus cards over a whole Set: with every deck card marked Surplus, each of the player's
+## scored plays pays a coupon per such card (at most two a round) shown as a coupon step;
+## villagers' plays pay nothing.
 
 const SEED: int = 5101
 const DECK_SIZE: int = 54
@@ -18,7 +17,7 @@ func _surplus_loop(seed_value: int) -> RunLoop:
 	return loop
 
 
-## The coupons a play's steps paid. They come after every step of the score.
+## Returns the coupons a play's steps paid; coupon steps must follow all score steps.
 func _coupon_steps(event: RunEvent) -> int:
 	var count: int = 0
 	for step: ScoreStep in event.steps:
@@ -36,13 +35,13 @@ func test_the_player_is_paid_up_to_two_a_round_and_villagers_nothing() -> void:
 	var script: RunScript = RunScript.new()
 	var paid_by_round: Dictionary[int, int] = {}
 	var round_index: int = -1
-	var seen: int = 0
+	var events_seen: int = 0
 	var player_plays: int = 0
 	for _step: int in 2000:
 		if loop.awaiting() == RunLoop.Awaiting.SET_OVER:
 			break
 		var events: Array[RunEvent] = loop.events()
-		for index: int in range(seen, events.size()):
+		for index: int in range(events_seen, events.size()):
 			var event: RunEvent = events[index]
 			if event.type == RunEvent.Type.DEALT:
 				round_index += 1
@@ -54,10 +53,10 @@ func test_the_player_is_paid_up_to_two_a_round_and_villagers_nothing() -> void:
 				paid_by_round[round_index] = paid_by_round.get(round_index, 0) + coupons
 			else:
 				assert_int(coupons).is_zero()
-		seen = events.size()
+		events_seen = events.size()
 		if not script.act(loop):
 			break
 	assert_int(player_plays).is_greater(0)
 	assert_bool(paid_by_round.is_empty()).is_false()
-	for each: int in paid_by_round:
-		assert_int(paid_by_round[each]).is_between(1, MOST)
+	for round_number: int in paid_by_round:
+		assert_int(paid_by_round[round_number]).is_between(1, MOST)

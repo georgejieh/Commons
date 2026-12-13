@@ -1,10 +1,10 @@
 class_name CampaignTrayLayout
 extends RefCounted
-## The table's Campaign tray against everything it must keep clear of, for the tests.
+## Layout check of the table's Campaign tray against the pieces it must keep clear of.
 
 
-## Every visible piece of the tray, its head, leaflets and buttons, keeps clear of the
-## table's pieces and of where the dice bowl lands, and stays on screen.
+## Asserts every visible piece of the tray stays on screen and clear of the table's pieces
+## and the dice bowl.
 static func check_clear(suite: GdUnitTestSuite, table: TableScreen, screen: Vector2) -> void:
 	var campaigns: TableCampaigns = table.campaigns
 	var tray: CampaignTray = campaigns.tray
@@ -28,7 +28,7 @@ static func check_clear(suite: GdUnitTestSuite, table: TableScreen, screen: Vect
 		):
 			keep_clear.append(child as Control)
 	suite.assert_int(keep_clear.size()).is_equal(10)
-	# A notice the column has taken down is fading out: the tray may lie over it.
+	# A notice that has been taken down is fading out, so the tray may overlap it.
 	if dressing.is_notice_down():
 		keep_clear.pop_back()
 	var bowl: Vector2 = TableMoments.BOWL_AT

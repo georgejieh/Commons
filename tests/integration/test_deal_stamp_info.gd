@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## Planned Allocation biases the deal through the deal hook, an owner stamp scores
-## only for its owner in the card-scored hook, and information upgrades add to the
-## player's view through explicit flags, so with none it equals a bot's public view.
+## Planned Allocation biases the deal through the deal hook, a stamp scores only for the player who
+## stamped it in the card-scored hook, and information upgrades add to the player's view through
+## explicit flags, so with none it equals a bot's public view.
 
 const ALLOCATION: ModifierDef = preload("res://data/modifiers/planned_allocation.tres")
 const RED_INK: ModifierDef = preload("res://data/modifiers/red_ink.tres")

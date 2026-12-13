@@ -97,10 +97,10 @@ const VALID_CASES: Array[Array] = [
 	["JJQQKK", "PAIR_CHAIN J x3 "],
 ]
 
-## Each illegal row is "cards" and the expected reason.
+## Each illegal row is "cards" plus the expected reason.
 const INVALID_CASES: Array[Array] = [
 	["", Classification.Reason.EMPTY],
-	# The two jokers are never a pair, and only form the rocket alone.
+	# The two jokers never form a pair; alone they form the rocket.
 	["ss b", Classification.Reason.UNKNOWN_SHAPE],
 	["3s", Classification.Reason.UNCHAINABLE_RANK],
 	["2s", Classification.Reason.UNCHAINABLE_RANK],
@@ -145,19 +145,19 @@ const INVALID_CASES: Array[Array] = [
 	["333444556", Classification.Reason.BAD_WINGS],
 	["3334445566778", Classification.Reason.BAD_WINGS],
 	["3334445556677889", Classification.Reason.BAD_WINGS],
-	# The rocket as wings.
+	# Rocket used as wings.
 	["333444sb", Classification.Reason.ROCKET_AS_KICKER],
 	["333444555sb6", Classification.Reason.ROCKET_AS_KICKER],
-	# A bomb as wings.
+	# Bomb used as wings.
 	["3334447777", Classification.Reason.BAD_KICKERS],
 	["3334445555", Classification.Reason.BAD_KICKERS],
 	["333444555666 7777", Classification.Reason.BAD_KICKERS],
-	# A trio as a wing, consecutive or not.
+	# Trio used as a wing, consecutive or not.
 	["333444555777", Classification.Reason.UNKNOWN_SHAPE],
 	["33344455577", Classification.Reason.BAD_WINGS],
 	["333444555666 7779", Classification.Reason.BAD_WINGS],
 	["333444777", Classification.Reason.UNKNOWN_SHAPE],
-	# A rank spread across body and wing.
+	# A rank split between body and wing.
 	["33334445", Classification.Reason.BAD_KICKERS],
 	# Four with two.
 	["33334", Classification.Reason.BAD_KICKERS],
@@ -172,7 +172,7 @@ const INVALID_CASES: Array[Array] = [
 	["3333445", Classification.Reason.BAD_KICKERS],
 	["333355", Classification.Reason.BAD_KICKERS],
 	["33344455555", Classification.Reason.UNKNOWN_SHAPE],
-	# Five of a kind, off by default.
+	# Five of a kind, disabled by default.
 	["33333", Classification.Reason.UNKNOWN_SHAPE],
 	["333334", Classification.Reason.UNKNOWN_SHAPE],
 ]

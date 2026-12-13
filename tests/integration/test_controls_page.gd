@@ -1,12 +1,10 @@
 extends GdUnitTestSuite
-## The Controls page (ADR 0035), at the title and in the pause menu, driven through the
-## engine's input path as a player's keys are: the Enter that presses a ticket is never
-## taken as its new key, the next key is; Escape and the gamepad's B cancel the asking
-## and then back out; a bare modifier is refused; Restore defaults puts every key back;
-## the focus is never lost; and no set of bindings can lock the page in or out.
+## The Controls page at the title and in the pause menu, driven through real input events: rebinding
+## capture and cancel, bare modifiers refused, Restore defaults, focus never lost, and no set of
+## bindings that locks the page in or out.
 
 const SEED: int = 4301
-## Bindings on the keys the menus use, as hostile as the rules allow.
+## Bindings on the keys the menus use: the worst case the rules allow.
 const HOSTILE: Dictionary[String, Key] = {
 	"commons_play": KEY_ENTER,
 	"commons_pass": KEY_KP_ENTER,
@@ -41,7 +39,7 @@ func _key(key: Key, pressed: bool) -> InputEventKey:
 	return event
 
 
-## A key pressed and let go, a frame apart, through the root viewport.
+## Presses and releases `key` one frame apart through the root viewport.
 func _tap(key: Key) -> void:
 	get_tree().root.push_input(_key(key, true))
 	await await_idle_frame()
@@ -68,7 +66,7 @@ func _assert_focus_in(page: Control) -> void:
 	assert_bool(inside).override_failure_message("focus on %s" % focus).is_true()
 
 
-## The title's settings, then its Controls ticket pressed with Enter.
+## Opens the title's settings, then its Controls ticket with Enter.
 func _open_from_title() -> ControlsPage:
 	_app.show_screen(ScreenId.TITLE, true)
 	var settings: SettingsScreen = _app.show_screen(ScreenId.SETTINGS)
@@ -101,14 +99,14 @@ func test_the_enter_that_presses_a_ticket_is_not_its_new_key() -> void:
 	assert_int(Settings.bindings.key("commons_hint")).is_equal(KEY_J)
 	assert_str(ticket.text).is_equal("J")
 	assert_object(_focus()).is_same(ticket)
-	# Saved at once.
+	# # Saved immediately.
 	var file: ConfigFile = ConfigFile.new()
 	file.load(OS.get_environment(SettingsStore.PATH_OVERRIDE))
 	assert_int(int(file.get_value(KeyBindings.SECTION, "commons_hint", 0))).is_equal(KEY_J)
 
 
-## A ticket that answers on the press, not the release: the press that opened the asking
-## comes in the same frame and is let go by.
+## A ticket that acts on press, not release: the press that opened the capture arrives in the same
+## frame and is ignored.
 func test_a_press_in_the_frame_the_asking_began_is_let_go_by() -> void:
 	var page: ControlsPage = await _open_from_title()
 	page.capture("commons_play")
@@ -145,7 +143,7 @@ func test_the_gamepad_cancels_and_a_bare_modifier_is_refused() -> void:
 	await _tap(KEY_SHIFT)
 	await _tap(KEY_CTRL)
 	assert_str(page.capturing()).is_equal("commons_rules")
-	# Arrow keys are taken by the asking, so the focus stays put.
+	# # Arrow keys are consumed by the capture, so focus stays put.
 	await _tap(KEY_DOWN)
 	assert_int(Settings.bindings.key("commons_rules")).is_equal(KEY_DOWN)
 	_assert_focus_in(page)
@@ -173,8 +171,8 @@ func test_a_clash_swaps_and_restore_puts_every_key_back() -> void:
 	assert_object(_focus()).is_same(page.restore_button())
 
 
-## Down runs from the first ticket through every key, Restore defaults and Back, and up
-## runs back; the focus never leaves the page.
+## Down moves from the first ticket through every key, Restore defaults and Back, and up moves back;
+## focus never leaves the page.
 func test_the_focus_runs_down_the_page_and_never_leaves_it() -> void:
 	var page: ControlsPage = await _open_from_title()
 	var order: Array[Control] = []
@@ -193,7 +191,7 @@ func test_the_focus_runs_down_the_page_and_never_leaves_it() -> void:
 	assert_object(_focus()).is_same(order[0])
 
 
-## Every action on a key the menus use: the title still reaches the page with Enter and
+## With every action bound to a key the menus use, the title still reaches the page with Enter and
 ## leaves it with Escape, and so does the table's menu.
 func test_no_binding_set_locks_the_page() -> void:
 	for action: String in HOSTILE:

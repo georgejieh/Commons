@@ -1,9 +1,7 @@
 extends GdUnitTestSuite
-## Where a round-start debuff's events stand in the run's log (ADR 0023): after the round's
-## start and the kitty taken, as the rule says, so the table that plays the log shows the
-## landlord named and the kitty taken before any card moves or any plot card is seized
-## (fix 20: Levy's and Redistribution's cards passed during the bid). It holds when the
-## seat is kept with no bid and when the player is the landlord.
+## Position of a round-start debuff's events in the run's log: after the round's start and the
+## kitty, before any card moves or any plot card is seized. Covers a kept seat with no bid and a
+## landlord player.
 
 ## Seeds played for each debuff; enough that a kept seat and a landlord player both come.
 const SEEDS: Array[int] = [11, 12, 13, 14, 15, 16, 17, 18]
@@ -34,8 +32,8 @@ func test_a_debuff_acts_after_the_round_starts_and_the_kitty_is_taken() -> void:
 	)
 
 
-## With Levy and Redistribution both in force in one round, each move says which of the two
-## made it: two moves are Levy's and three Redistribution's (fix 20b).
+## With Levy and Redistribution both in force in one round, each move names the debuff that made it:
+## two moves are Levy's and three Redistribution's.
 func test_each_move_names_the_debuff_that_made_it_with_both_in_force() -> void:
 	var counted: Dictionary[String, int] = {"levy": 0, "redistribution": 0}
 	for seed_value: int in SEEDS:
@@ -60,8 +58,8 @@ func test_each_move_names_the_debuff_that_made_it_with_both_in_force() -> void:
 	assert_int(counted["redistribution"]).is_equal(3 * SEEDS.size())
 
 
-## Each round of the Set's log, from one deal to the next: every debuff event stands after
-## the round's start and the kitty, and before the first play.
+## Each round of the Set's log, from one deal to the next: every debuff event comes after the
+## round's start and the kitty, and before the first play.
 func _check_rounds(events: Array[RunEvent], where: String, seen: Dictionary[String, int]) -> void:
 	var kept: bool = false
 	var started: int = -1

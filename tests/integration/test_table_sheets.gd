@@ -1,11 +1,7 @@
 extends GdUnitTestSuite
-## Faults a reader of the table's frames would see, each held by a rectangle
-## and not by an eye: the buttons under the prompt stay where they are when the prompt
-## takes a second line; a play's sum and its score share one line of the ledger at a
-## size that can be read; the claim sheet leaves no half line showing under it; the
-## Glass Walls pane covers a full hand and its slip never lies on the line over the hand;
-## a board of empty Cadre slots is not shown; the arrival's Quota is a figure; and the claim
-## sheet's Declare stands as far over its inner rule as under the line above it.
+## Layout checks on the table, made with rectangles: buttons keep their place when the prompt
+## wraps, a play's sum and score share a readable ledger line, the claim sheet and the Glass
+## Walls pane cover what they should, empty Cadre slots are hidden, and Declare is centred.
 
 const SEED: int = 3
 const TUTORIAL: TutorialScript = preload("res://data/run/tutorial/arrival.tres")
@@ -48,7 +44,7 @@ func test_the_buttons_stay_put_when_the_prompt_takes_a_second_line() -> void:
 	assert_int(actions.reading.get_line_count()).is_greater(1)
 	assert_float(actions.play.global_position.y).is_equal(play_at)
 	assert_float(actions.hint.global_position.y).is_equal(hint_at)
-	# The longer prompt grew upward, into the table.
+	# The longer prompt grows upward.
 	assert_float(actions.reading.global_position.y).is_less(prompt_at)
 
 
@@ -61,7 +57,7 @@ func test_a_plays_sum_and_score_share_one_readable_line() -> void:
 	await await_idle_frame()
 	await await_idle_frame()
 	var plays: KeywordText = ledger.plays
-	# Who played what, then the whole sum with its score: two lines, never three.
+	# Two lines: who played what, then the sum with its score.
 	assert_int(plays.get_line_count()).is_equal(2)
 	assert_str(plays.get_parsed_text().get_slice("\n", 1)).ends_with(Strings.score(675.0))
 	assert_int(TextSize.px(Ledger.SUM_SIZE)).is_greater_equal(LEAST_TYPE)
@@ -79,11 +75,11 @@ func test_no_half_line_shows_under_the_claim_sheet() -> void:
 	await await_idle_frame()
 	var need: NeedPanel = table.need_panel
 	assert_bool(need.visible).is_true()
-	# The line lies on its strip under the glass, and the strip is put away (ADR 0046).
+	# The status line and the glass strip are both hidden while the sheet is open.
 	assert_bool(line.is_visible_in_tree()).is_false()
 	var beats: DebuffMoments = table.debuff_beats
 	assert_bool(beats.glass.slip().visible).is_false()
-	# The sheet stands between the seats, clear of both.
+	# The sheet sits between the seats without overlapping them.
 	var sheet: Rect2 = need.get_global_rect()
 	var seats: Dictionary[int, SeatPanel] = table.seats
 	for seat: int in seats:
@@ -104,7 +100,7 @@ func test_the_glass_covers_a_full_hand_and_its_slip_keeps_off_the_line() -> void
 	beats.clear_slip(table.you, false)
 	await await_idle_frame()
 	var pane: Rect2 = glass.get_global_rect()
-	# Every card of the hand lies under the pane, its leaning ends too.
+	# Every card of the hand, including tilted ends, lies within the pane.
 	var shown: int = 0
 	for view: CardView in hand_view.views():
 		if view.visible:
@@ -120,7 +116,7 @@ func test_the_glass_covers_a_full_hand_and_its_slip_keeps_off_the_line() -> void
 	var slip: Control = glass.slip()
 	if slip.visible:
 		assert_float(slip.global_position.x).is_greater_equal(line.global_position.x + words)
-	# A line that reaches the slip's place puts the slip away, never under it.
+	# A line long enough to reach the slip hides the slip instead of overlapping it.
 	line.text = "W".repeat(60)
 	beats.clear_slip(line, false)
 	assert_bool(slip.visible).is_false()
@@ -160,15 +156,15 @@ func test_at_the_largest_text_the_claim_sheet_and_the_line_keep_off_the_hand() -
 	assert_float(sheet.end.y).is_less_equal(hand_top)
 	assert_float(sheet.position.y).is_greater_equal(72.0)
 	need.visible = false
-	# The line over the hand ends where it does at Standard, above a lifted card's top.
+	# At Standard size the line ends above the top of a lifted card.
 	var line: Label = table.you
 	var face: Font = line.get_theme_font("font")
 	var tall: float = face.get_height(line.get_theme_font_size("font_size"))
 	assert_float(line.global_position.y + tall).is_less_equal(hand_top - HandView.LIFT)
 
 
-## Declare stands as far over the claim sheet's inner rule as it stands under the baseline
-## of the line above it, within a pixel, at every text size on both windows.
+## The gap between Declare and the baseline above it matches the gap between Declare and the
+## claim sheet's inner rule, within a pixel, at every text size and both window sizes.
 func test_declare_has_as_much_room_under_it_as_over_it() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -184,10 +180,10 @@ func test_declare_has_as_much_room_under_it_as_over_it() -> void:
 			var line: PackedFloat64Array = LedgerRules.of_label(need.note, need)
 			var baseline: float = need.get_global_position().y + line[-1]
 			var rule: float = need.get_global_rect().end.y - NeedPanel.INNER_RULE
-			var over: float = declare.position.y - baseline
-			var under: float = rule - declare.end.y
+			var gap_above: float = declare.position.y - baseline
+			var gap_below: float = rule - declare.end.y
 			var seen: String = (
-				"size %d %s: %.1f over Declare, %.1f under" % [level, screen, over, under]
+				"size %d %s: %.1f over Declare, %.1f under" % [level, screen, gap_above, gap_below]
 			)
-			assert_float(under).override_failure_message(seen).is_equal_approx(over, 1.0)
+			assert_float(gap_below).override_failure_message(seen).is_equal_approx(gap_above, 1.0)
 	get_tree().root.size = ClipCheck.SIZES[0]

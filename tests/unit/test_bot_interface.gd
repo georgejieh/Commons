@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 const SCANNED_FOLDERS: PackedStringArray = ["res://core/", "res://game/", "res://ui/"]
 const EXPORT_PRESETS: String = "res://export_presets.cfg"
 const BOT_FOLDER: String = "res://core/bots/"
-## Everything in core/bots/ except the interface and what callers must pass or read.
+## Files in core/bots/ that outside callers may use: the interface and types passed or read.
 const PUBLIC_FILES: PackedStringArray = [
 	"bot.gd",
 	"bot_budget.gd",
@@ -64,8 +64,7 @@ func test_only_the_interface_is_used_outside_the_bots_folder() -> void:
 				continue
 			var code: String = ScriptText.code_of(FileAccess.get_file_as_string(path))
 			for member: String in private_names:
-				# By whole name in code, so the Controls page (ADR 0035) and its comments do
-				# not read as the bots' Controls.
+				# Match whole names in code only, so unrelated words and comments do not match.
 				var named: RegEx = RegEx.create_from_string("\\b%s\\b" % member)
 				(
 					assert_object(named.search(code))

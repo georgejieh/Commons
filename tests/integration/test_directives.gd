@@ -1,17 +1,16 @@
 extends GdUnitTestSuite
-## ADR 0021's six Directives: each raises its family of hand types one level at once and
-## leaves every other type alone; levels are saved run state that survives a save, a load
-## and a replay; the state store offers Directives the same for the same seed, never one
-## whose family is all at the top level; buying spends coupons and is refused without
-## them.
+## The six Directives: each raises its family of hand types one level at once and leaves
+## every other type alone. Levels are saved run state that survives a save, load and replay.
+## The state store offers the same Directives for the same seed, never one whose family is
+## all at the top level, and buying spends coupons and is refused without them.
 
 const POOL: DirectivePool = preload("res://data/run/directive_pool.tres")
 const STORE: ShopParams = preload("res://data/run/default_shop.tres")
 const MARKET: ShopParams = preload("res://data/run/black_market.tres")
 const SEEDS: int = 60
 const RICH: int = 1000
-## Each Directive's family and every type's Rate at level 1 and level 2, from
-## default_scoring.tres, written out so a change to either shows here.
+## Each Directive's family and every type's Rate at levels 1 and 2, as in default_scoring.tres,
+## so that a change to either shows up here.
 const FAMILIES: Dictionary[String, Array] = {
 	"on_hand_tools": [Pattern.Type.SINGLE, Pattern.Type.PAIR],
 	"on_work_teams": [Pattern.Type.TRIO, Pattern.Type.TRIO_SINGLE, Pattern.Type.TRIO_PAIR],
@@ -88,8 +87,8 @@ func test_the_pool_is_adr_0021s_six_directives_covering_every_type_once() -> voi
 	assert_int(covered.size()).is_equal(Pattern.Type.size() - 1)
 
 
-## One scenario per Directive: its family's Rates go from level 1's to level 2's, and
-## every other type keeps level 1's.
+## One scenario per Directive: its family's Rates go from level 1's to level 2's, and every
+## other type keeps level 1's.
 func test_each_directive_raises_its_family_and_nothing_else() -> void:
 	for directive_id: String in FAMILIES:
 		var state: RunState = RunState.new(7)
@@ -110,7 +109,7 @@ func test_each_directive_raises_its_family_and_nothing_else() -> void:
 			)
 
 
-## A raised level reaches the table: the next Set's Pairs score at level 2's Rate.
+## A raised level reaches the table: the next Set's Pairs score at the level 2 Rate.
 func test_a_raised_level_scores_in_play() -> void:
 	var loop: RunLoop = RunScript.at_the_shops(self, 31, RICH)
 	var counter: Array[String] = loop.visit.shop.directive_stock()
@@ -139,15 +138,15 @@ func test_a_raised_level_scores_in_play() -> void:
 func test_buying_spends_coupons_and_is_refused_without_them() -> void:
 	var loop: RunLoop = RunScript.at_the_shops(self, 32, 0)
 	assert_int(loop.visit.shop.directive_stock().size()).is_equal(STORE.directive_slots)
-	var was: Array[int] = loop.state.hand_levels.to_array()
+	var levels_before: Array[int] = loop.state.hand_levels.to_array()
 	assert_int(loop.player_directive(0)).is_equal(RunLoop.Reason.ILLEGAL)
-	assert_array(loop.state.hand_levels.to_array()).is_equal(was)
+	assert_array(loop.state.hand_levels.to_array()).is_equal(levels_before)
 	assert_int(loop.state.coupons).is_equal(0)
 	var price: int = loop.visit.shop.directive_price(0)
 	loop.state.coupons = price
 	assert_int(loop.player_directive(0)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.state.coupons).is_equal(0)
-	assert_array(loop.state.hand_levels.to_array()).is_not_equal(was)
+	assert_array(loop.state.hand_levels.to_array()).is_not_equal(levels_before)
 	# Issued once, then gone from the counter.
 	loop.state.coupons = RICH
 	assert_int(loop.player_directive(0)).is_equal(RunLoop.Reason.ILLEGAL)
@@ -175,7 +174,7 @@ func test_the_directive_stock_is_the_same_for_the_same_seed() -> void:
 	assert_int(seen.size()).is_greater(10)
 
 
-## A family all at the top level is never offered; one with a type left below it is.
+## A family with every type at the top level is never offered; one with a type below it is.
 func test_a_capped_family_is_not_offered() -> void:
 	var max_level: int = Scorer.DEFAULT_PARAMS.max_level
 	for seed_value: int in SEEDS:
@@ -204,7 +203,7 @@ func test_a_capped_family_is_not_offered() -> void:
 	assert_int(satellites.buy_directive(0)).is_equal(RunShop.Reason.OK)
 	assert_int(partial.hand_levels.level_of(Pattern.Type.BOMB)).is_equal(max_level)
 	assert_int(partial.hand_levels.level_of(Pattern.Type.ROCKET)).is_equal(2)
-	# Once every type is at the top, the store has no Directive to offer at all.
+	# Once every type is at the top, the store has no Directive to offer.
 	var full: RunState = RunState.new(2)
 	var top: Array[int] = []
 	for type: int in Pattern.Type.size():
@@ -225,7 +224,7 @@ func test_levels_survive_a_save_a_load_and_a_replay() -> void:
 	assert_int(loop.player_reroll()).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.player_directive(1)).is_equal(RunLoop.Reason.OK)
 	var record: Dictionary = loop.record.to_dict()
-	# The checkpoint was marked at the Set's end, before the test handed out coupons.
+	# The checkpoint was marked at the Set's end, before the test gave out coupons.
 	var checkpoint: Dictionary = record["checkpoint"]
 	checkpoint["coupons"] = RICH
 	assert_int(service.save(record)).is_equal(OK)
@@ -270,7 +269,7 @@ func test_every_directive_in_data_is_valid_and_the_validator_catches_bad_ones() 
 	assert_str("\n".join(ModifierValidator.validate_directive(bad, keys))).contains("no hand")
 
 
-## Every Cadre carries its unlock tier from ADR 0021's table, ADR 0032's and ADR 0043's.
+## Every Cadre carries its expected unlock tier.
 func test_cadres_carry_their_unlock_tiers() -> void:
 	var tiers: Dictionary[String, int] = {
 		"iron_rice_bowl": 0,
@@ -297,7 +296,6 @@ func test_cadres_carry_their_unlock_tiers() -> void:
 		"class_label": 2,
 		"rehabilitation": 3,
 		"steel_target": 3,
-		# ADR 0032's second wave.
 		"night_school": 1,
 		"iron_and_coal": 1,
 		"back_door": 1,
@@ -314,7 +312,6 @@ func test_cadres_carry_their_unlock_tiers() -> void:
 		"rent_book": 4,
 		"grain_speculator": 5,
 		"prize_exhibit": 5,
-		# ADR 0043's.
 		"the_tally_clerk": 0,
 	}
 	var cadres: Array[ModifierDef] = RunLoop.all_cadres()

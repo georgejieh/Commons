@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0032's three Campaigns played through the run loop: each one's effect at the table
-## and, where its rule allows, in a shop; where each stops; and a fall replayed from a
-## save to the same state.
+## The second wave's three Campaigns played through the run loop: each effect at the table
+## and, where its rule allows, in a shop; where each stops; and a fall replayed from a save
+## to the same state.
 
 const SEEDS: int = 80
 
@@ -120,7 +120,7 @@ func test_relief_grain_below_the_band_lifts_rationing() -> void:
 	assert_bool(loop.state.famine_armed).is_true()
 
 
-## The fall replays from the record to the same state: the use is a saved command.
+## A Campaign's fall replays from the record to the same state, since its use is a saved command.
 func test_a_fall_replays_from_a_save_to_the_same_state() -> void:
 	var loop: RunLoop = _find(["relief_grain", "self_criticism"], _my_turn)
 	var none: Array[int] = []
@@ -134,16 +134,16 @@ func test_a_fall_replays_from_a_save_to_the_same_state() -> void:
 
 func test_relief_grain_and_self_criticism_are_not_used_outside_their_moments() -> void:
 	var loop: RunLoop = _loop(3, ["relief_grain", "self_criticism"])
-	var bidding: Callable = func(at: RunLoop) -> bool:
-		return at.awaiting() == RunLoop.Awaiting.PLAYER_BID
+	var bidding: Callable = func(run_loop: RunLoop) -> bool:
+		return run_loop.awaiting() == RunLoop.Awaiting.PLAYER_BID
 	assert_bool(_drive(loop, bidding)).is_true()
 	var none: Array[int] = []
 	for slot: int in 2:
 		assert_int(loop.campaign_reason(slot, none)).is_equal(CampaignEffect.Reason.NOT_NOW)
 
 
-## Progress rises by 15% of the target, the norm one step for later Quotas while this
-## Quota's target stays, and Resentment 2.
+## Progress rises by 15% of the target, the norm by one step for later Quotas while this
+## Quota's target stays, and Resentment by 2.
 func test_false_report_raises_progress_and_the_norm_for_later_quotas() -> void:
 	var loop: RunLoop = _find(["false_report"], _my_turn)
 	var target: float = loop.target()

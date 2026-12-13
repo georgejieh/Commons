@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## The brigade notice on the table's wall at every text size (ADR 0034): its paper grows
-## upward from where it hangs at Standard, its bottom and left edges and its width kept,
-## so its words stay on it and clear of the status line under it and the Campaign tray
-## above; the redaction bars each lie over one of the first lines of its text. ClipCheck
-## does not see this: nothing clips, the notice only grew into the status line's room.
+## The brigade notice on the table's wall at every text size: its paper grows upward from its
+## Standard position, keeping its bottom and left edges and its width, so its words stay on it
+## and clear of the status line below and the Campaign tray above; each redaction bar lies
+## over one of the first lines of text. ClipCheck cannot catch this: nothing clips, but the
+## notice could grow into the status line's space.
 
 const SEED: int = 4301
 const SCREEN: Vector2i = Vector2i(1920, 1080)
@@ -77,8 +77,8 @@ func test_each_redaction_bar_lies_over_a_line_of_the_notice() -> void:
 		for shown: bool in [false, true]:
 			var table: TableScreen = await _table_at(level)
 			var dressing: DreadDressing = table.dressing
-			# The dread layers drive the bars' weight each update; the bars' place is the
-			# same either way.
+			# The dread layers set the bars' weight on each update; their position is the same
+			# either way.
 			dressing.show_piece("redaction", 1.0 if shown else 0.0)
 			await await_idle_frame()
 			var words: Label = dressing.notice_words()
@@ -124,8 +124,8 @@ func _sequence(run_seed: int) -> Array[String]:
 	return keys
 
 
-## A Year's stretch is its own for its first two Quotas; its boss Quota posts from the
-## next stretch along, and the last stretch is the last.
+## A Year's stretch applies to its first two Quotas; its boss Quota uses the next stretch,
+## and the last stretch is the final one.
 func test_the_stretch_follows_the_year_and_steps_on_at_the_boss() -> void:
 	var expected: Dictionary[Vector2i, int] = {
 		Vector2i(1, 0): 0,
@@ -149,8 +149,8 @@ func test_the_stretch_follows_the_year_and_steps_on_at_the_boss() -> void:
 		assert_str(key).override_failure_message(key).contains(middle)
 
 
-## Within a stretch each pass through its pool posts every notice once, two deals in a row
-## never post the same one, and every key is a real string.
+## Within a stretch each pass through its pool posts every notice once, two consecutive
+## deals never post the same one, and every key is a real string.
 func test_no_notice_comes_again_until_its_pool_is_used_up() -> void:
 	for run_seed: int in [SEED, 7, 90210]:
 		var by_stretch: Dictionary[int, Array] = {}
@@ -194,8 +194,8 @@ func test_a_resumed_table_posts_the_same_notice() -> void:
 	assert_str(table.dressing.notice_text()).is_equal(posted)
 
 
-## No notice of any pool stands taller than the first at any text size, so nothing laid
-## out round the notice moves when it changes.
+## No notice in any pool is taller than the first at any text size, so nothing laid out
+## around the notice moves when it changes.
 func test_no_notice_stands_taller_than_the_first() -> void:
 	for level: int in TextSize.count():
 		var table: TableScreen = await _table_at(level)
@@ -215,26 +215,26 @@ func test_no_notice_stands_taller_than_the_first() -> void:
 
 
 ## The score tally keeps clear of the notice on its left and of the action column on its
-## right for an ordinary play; a sum of very wide numbers may lie over the notice, which
-## is dressing, and still never over the column.
+## right for an ordinary play; a sum of very wide numbers may overlap the notice, which is
+## decoration, but never the column.
 func test_the_tally_keeps_clear_of_the_notice_and_the_buttons() -> void:
 	Settings.set_value("reduced_motion", true)
 	var table: TableScreen = await _table_at(0)
 	var dressing: DreadDressing = table.dressing
 	var moments: TableMoments = table.moments
-	for wide: bool in [false, true]:
+	for is_wide: bool in [false, true]:
 		var scored: RunEvent = RunEvent.new(
-			RunEvent.Type.PLAY_SCORED, 0, 0, 999999.0 if wide else 567.0
+			RunEvent.Type.PLAY_SCORED, 0, 0, 999999.0 if is_wide else 567.0
 		)
-		scored.grain = 9999.0 if wide else 54.0
-		scored.rate = 96.0 if wide else 7.0
-		scored.zeal = 12.5 if wide else 1.5
+		scored.grain = 9999.0 if is_wide else 54.0
+		scored.rate = 96.0 if is_wide else 7.0
+		scored.zeal = 12.5 if is_wide else 1.5
 		moments.sequence.play(scored, 0.0)
 		await await_idle_frame()
 		await await_idle_frame()
 		var tally: Rect2 = moments.tally.get_global_rect()
 		assert_bool(tally.has_area()).is_true()
 		assert_bool(tally.intersects(table.actions.get_global_rect())).is_false()
-		if not wide:
+		if not is_wide:
 			assert_bool(tally.intersects(dressing.notice_rect())).is_false()
 	Settings.set_value("reduced_motion", false)

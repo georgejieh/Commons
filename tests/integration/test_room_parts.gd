@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## The painted parts of a page built as a room (ADR 0044) are found once for the stage the
-## art shows and held apart from the cache of Cadre pictures, so a visit to the store drops
-## no Cadre picture, and a new stage brings that stage's parts.
+## The painted parts of a page built as a room are found once per stage the art shows and
+## cached apart from the Cadre pictures, so a store visit drops no Cadre picture and a new
+## stage brings that stage's parts.
 
 const SEED: int = 4242
 
@@ -32,11 +32,11 @@ func test_opening_the_store_drops_no_cadre_picture() -> void:
 		if not stock.has(cadre_id):
 			other = cadre_id
 			break
-	var held: String = ScreenKit.cadre_art(other).resource_path
+	var cadre_path: String = ScreenKit.cadre_art(other).resource_path
 	_app.show_screen(ScreenId.STORE, true)
 	await await_idle_frame()
 	await await_idle_frame()
-	assert_bool(cache.holds(held)).is_true()
+	assert_bool(cache.holds(cadre_path)).is_true()
 	assert_int(cache.held_count()).is_less_equal(1 + stock.size())
 
 

@@ -1,10 +1,8 @@
 extends GdUnitTestSuite
-## Three things seen in the menu pages' frames: the Collection's text is ink on
-## its paper, with no halo; the two Settings sheets stand as tall as each other; and run
-## setup's papers stand into the page's spare room, with nothing moving when a stake is
-## picked.
+## Menu page layout: Collection text has no outline halo, the two Settings sheets are equally
+## tall, and run setup's papers fill the spare room without moving when a stake is picked.
 
-## The most of run setup's sheet that may stand empty under the rules at 1080.
+## Largest fraction of run setup's sheet that may be empty below the rules at 1080.
 const EMPTY_AT_MOST: float = 0.12
 
 var _app: App
@@ -24,7 +22,7 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 
 
-## A profile with three finished runs and the third stake unlocked.
+## Writes a profile with three finished runs and the third stake unlocked.
 func _veteran() -> void:
 	var data: ProfileData = ProfileData.new()
 	data.finished_runs = 3
@@ -46,9 +44,9 @@ func test_the_collections_text_is_ink_with_no_halo() -> void:
 	assert_int(labels.size()).is_greater(10)
 	for node: Node in labels:
 		var label: Label = node as Label
-		var where: String = "%s '%s'" % [label.get_path(), label.text.left(30)]
+		var context: String = "%s '%s'" % [label.get_path(), label.text.left(30)]
 		var halo: int = label.get_theme_constant("outline_size")
-		assert_int(halo).override_failure_message(where).is_equal(0)
+		assert_int(halo).override_failure_message(context).is_equal(0)
 
 
 func test_the_settings_sheets_stand_as_tall_as_each_other() -> void:
@@ -57,17 +55,17 @@ func test_the_settings_sheets_stand_as_tall_as_each_other() -> void:
 		for screen_size: Vector2i in ClipCheck.SIZES:
 			get_tree().root.size = screen_size
 			var screen: SettingsScreen = await _open(ScreenId.SETTINGS)
-			# A new text size builds the page again a frame later.
+			# A new text size rebuilds the page a frame later.
 			await await_idle_frame()
 			screen = _app.switcher.current()
 			var sheets: Array[Control] = screen.sheets()
 			assert_int(sheets.size()).is_equal(2)
 			var left: Rect2 = sheets[0].get_global_rect()
 			var right: Rect2 = sheets[1].get_global_rect()
-			var where: String = "size %d %s: %s and %s" % [level, screen_size, left, right]
+			var context: String = "size %d %s: %s and %s" % [level, screen_size, left, right]
 			var level_tops: bool = absf(left.position.y - right.position.y) <= ClipCheck.SLACK
 			var level_feet: bool = absf(left.end.y - right.end.y) <= ClipCheck.SLACK
-			assert_bool(level_tops and level_feet).override_failure_message(where).is_true()
+			assert_bool(level_tops and level_feet).override_failure_message(context).is_true()
 
 
 func test_run_setups_papers_stand_into_the_spare_room() -> void:
@@ -76,11 +74,11 @@ func test_run_setups_papers_stand_into_the_spare_room() -> void:
 	var content: Control = screen.scroll().get_child(0)
 	var foot: Control = content.get_child(content.get_child_count() - 1)
 	var tall: float = screen.scroll().size.y
-	var where: String = "foot %.0f of %.0f" % [foot.size.y, tall]
-	assert_float(foot.size.y).override_failure_message(where).is_less(tall * EMPTY_AT_MOST)
+	var context: String = "foot %.0f of %.0f" % [foot.size.y, tall]
+	assert_float(foot.size.y).override_failure_message(context).is_less(tall * EMPTY_AT_MOST)
 	for paper: AgedSheet in screen.papers():
 		assert_float(paper.size.y).is_greater(RunSetupScreen.PAPER_MIN.y + 40.0)
-	# Nothing has to scroll for it.
+	# Nothing needs to scroll.
 	assert_float(content.size.y).is_less_equal(tall + ClipCheck.SLACK)
 
 
@@ -100,9 +98,9 @@ func test_picking_a_stake_moves_nothing_on_run_setup() -> void:
 		lines[screen.rules_text().count("\n")] = true
 		var at: int = 0
 		for piece: Control in screen.papers() + tickets:
-			var where: String = "stake %d moved %s" % [stake, piece.get_path()]
+			var context: String = "stake %d moved %s" % [stake, piece.get_path()]
 			var still: bool = piece.get_global_rect().is_equal_approx(placed[at])
-			assert_bool(still).override_failure_message(where).is_true()
+			assert_bool(still).override_failure_message(context).is_true()
 			at += 1
-	# The rules did change length, so room was kept for the longest.
+	# The rules text changed length, so room was kept for the longest.
 	assert_int(lines.size()).is_greater(1)

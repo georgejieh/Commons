@@ -1,15 +1,14 @@
 extends GdUnitTestSuite
-## The Arrival page before the arrival (ADR 0026): its words and buttons keep clear of the
-## sheet's printed border, the line stands evenly between the border's sides, and the two
-## buttons stand together in the sheet's middle, at every text size and both window shapes.
-## The heading and the line are set on the middle too, nothing empty stands over the
-## heading, and the foot is deeper than the head, so the block does not sit low.
+## Arrival page before the arrival: its text and buttons keep clear of the sheet's printed
+## border, the line is centred between the border's sides, and the buttons, heading and line
+## are centred on the sheet, at every text size and window shape. The padding above the
+## heading and below the buttons matches the page's constants, so the block does not sit low.
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion"]
-## The least clear between anything on the sheet and the paper's edge, in pixels: the
-## printed rule is about 18 px in, and the words keep 24 px inside it.
+## Minimum distance between anything on the sheet and the paper's edge, in pixels. The
+## printed border is about 18 px in; text stays 24 px inside it.
 const CLEAR: float = 40.0
-## How far two gaps that should match may differ, in pixels.
+## Largest allowed difference between two gaps that should match, in pixels.
 const EVEN: float = 2.0
 
 static var _save_path: String = TestFolder.of("test_arrival_page") + "run.json"
@@ -55,7 +54,7 @@ func test_the_page_keeps_clear_of_its_border_and_stands_even() -> void:
 
 
 func _check(page: ArrivalScreen, where: String) -> void:
-	# Found by what they are, so this reads on a page built either way.
+	# Found by node type, so the check works however the page is built.
 	var panel: Control = page.find_children("*", "PanelContainer", true, false)[0]
 	var paper: Rect2 = panel.get_global_rect()
 	var line: Rect2 = Rect2()
@@ -66,19 +65,19 @@ func _check(page: ArrivalScreen, where: String) -> void:
 		page.skip_button().get_global_rect()
 	)
 	for piece: Rect2 in [line, row]:
-		var said: String = "%s: %s in %s" % [where, piece, paper]
-		assert_bool(paper.grow(-CLEAR).encloses(piece)).override_failure_message(said).is_true()
+		var message: String = "%s: %s in %s" % [where, piece, paper]
+		assert_bool(paper.grow(-CLEAR).encloses(piece)).override_failure_message(message).is_true()
 	var left: float = line.position.x - paper.position.x
 	var right: float = paper.end.x - line.end.x
 	assert_float(left).override_failure_message("%s line" % where).is_equal_approx(right, EVEN)
 	assert_float(row.get_center().x).override_failure_message("%s buttons" % where).is_equal_approx(
 		paper.get_center().x, EVEN
 	)
-	# The owner's build had an empty line over the heading and the words set left, so the
-	# block sat low and left of buttons that stood in the middle.
+	# Guards against an empty line above the heading and left-aligned text, which left the
+	# block low and off-centre from the buttons.
 	for label: Label in [page.title_label(), page.line_label()]:
-		var set_on: int = label.horizontal_alignment
-		assert_int(set_on).override_failure_message(where).is_equal(HORIZONTAL_ALIGNMENT_CENTER)
+		var alignment: int = label.horizontal_alignment
+		assert_int(alignment).override_failure_message(where).is_equal(HORIZONTAL_ALIGNMENT_CENTER)
 	var head: float = page.title_label().get_global_rect().position.y - paper.position.y
 	var foot: float = paper.end.y - row.end.y
 	assert_float(head).override_failure_message("%s head" % where).is_equal_approx(

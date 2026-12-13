@@ -1,12 +1,8 @@
 extends GdUnitTestSuite
-## Wild ranks at the table (ADR 0029). A rank made wild is called out and named on the
-## rules strip, one rank or two; every wild card in the hand carries its ribbon and no card
-## does without one, clear of the index and every other mark in the narrowest fan; the
-## reading picker opens only when the chosen cards can be played more than one way, plays
-## the reading chosen, cancels with the selection kept and works by keyboard actions,
-## clear of the hand and the buttons; a stand-in on the pile names the rank it stands for;
-## the hint plays the reading it meant; and the Rules sheet has a section on wild ranks
-## only while one is wild, inside the screen.
+## Wild ranks at the table: the call-out and rules strip name them, wild cards in the hand
+## carry a ribbon clear of other marks, and the reading picker opens only for ambiguous plays,
+## plays the chosen reading and cancels cleanly. Stand-ins on the pile name their rank, the
+## hint plays its reading, and the Rules sheet has a wild section only while a rank is wild.
 
 const SEED: int = 4242
 const SEEDS: int = 12
@@ -35,8 +31,8 @@ func _loop() -> RunLoop:
 	return _app.controller.run_loop()
 
 
-## A new run with the player holding these Campaigns, played to the player's first turn as
-## landlord, where Model Worker may be used and the player leads.
+## Starts a new run with the player holding `held` Campaigns and plays to the player's first
+## turn as landlord, where Model Worker may be used and the player leads.
 func _to_first_lead(seed_value: int, held: Array[String]) -> bool:
 	_app.new_run(seed_value)
 	_loop().state.inventory.consumables.assign(held)
@@ -89,8 +85,8 @@ func _rank_of(card_id: int) -> int:
 	return Ranks.INVALID
 
 
-## Cards the player could play more than one way now: three of a rank and one other card,
-## the first such set found, or none.
+## Returns cards the player could play more than one way: three of a rank and one other
+## card, the first such set found, or none.
 func _choice_ids() -> Array[int]:
 	var cards: Array[CardInstance] = _app.controller.table.player_cards()
 	var by_rank: Dictionary[int, Array] = {}
@@ -102,19 +98,19 @@ func _choice_ids() -> Array[int]:
 	for rank: int in by_rank:
 		if by_rank[rank].size() < 3:
 			continue
-		for other: CardInstance in cards:
-			if other.base_rank() == rank or other.base_rank() > Ranks.TWO:
+		for extra: CardInstance in cards:
+			if extra.base_rank() == rank or extra.base_rank() > Ranks.TWO:
 				continue
 			var ids: Array[int] = []
 			ids.assign(by_rank[rank].slice(0, 3))
-			ids.append(other.id())
+			ids.append(extra.id())
 			if _app.controller.table.readings_for(ids).size() > 1:
 				return ids
 	return []
 
 
-## Over a few seeds, a table where Model Worker made a rank wild and the player, leading,
-## holds cards with a choice of reading. Returns the cards, or none.
+## Finds, over a few seeds, a table where Model Worker made a rank wild and the leading
+## player holds cards with a choice of reading. Returns [table, ids], or none.
 func _table_with_choice() -> Array:
 	for seed_value: int in range(SEED, SEED + SEEDS):
 		if not _to_first_lead(seed_value, WORKERS):
@@ -154,24 +150,25 @@ func test_the_call_out_strip_and_ribbons_name_the_wild_ranks() -> void:
 	await TestWait.until(
 		self, func() -> bool: return moments.callout.is_showing(), "the callout", WAIT_SECONDS
 	)
-	var one: Array[int] = [first]
-	assert_str(moments.callout.shown_word()).is_equal(ReadingText.wild_line(one).to_upper())
+	var first_ranks: Array[int] = [first]
+	assert_str(moments.callout.shown_word()).is_equal(ReadingText.wild_line(first_ranks).to_upper())
 	await _wait_idle(table)
 	# The wild ranks are the strip's first line, above anything the trick may cover.
-	assert_str(strip.shown_text()).starts_with(ReadingText.wild_line(one))
-	var marked: int = 0
+	assert_str(strip.shown_text()).starts_with(ReadingText.wild_line(first_ranks))
+	var ribboned: int = 0
 	for view: CardView in hand_view.views():
-		var wild: bool = _rank_of(view.card_id) == first
-		assert_bool(view.shows_wild()).is_equal(wild)
-		marked += 1 if wild else 0
-	assert_int(marked).is_equal(_count_of(first))
+		var is_wild: bool = _rank_of(view.card_id) == first
+		assert_bool(view.shows_wild()).is_equal(is_wild)
+		ribboned += 1 if is_wild else 0
+	assert_int(ribboned).is_equal(_count_of(first))
 	# A second rank reads as two, on the strip and under the call-out.
 	assert_int(_app.controller.campaign(0)).is_equal(RunController.OK)
 	var both: Array[int] = _app.controller.table.wild_ranks()
 	assert_int(both.size()).is_equal(2)
-	var line: String = ReadingText.wild_line(both)
-	var said: Callable = func() -> bool: return moments.callout.shown_sub().contains(line)
-	await TestWait.until(self, said, "the callout's line", WAIT_SECONDS)
+	var both_line: String = ReadingText.wild_line(both)
+	var line_shown: Callable = func() -> bool:
+		return moments.callout.shown_sub().contains(both_line)
+	await TestWait.until(self, line_shown, "the callout's line", WAIT_SECONDS)
 	assert_str(moments.callout.shown_sub()).contains(ReadingText.wild_line(both))
 	await _wait_idle(table)
 	assert_str(strip.shown_text()).contains(ReadingText.wild_line(both))
@@ -211,8 +208,8 @@ func test_the_ribbon_keeps_clear_of_the_index_and_every_mark_in_the_narrowest_fa
 			assert_bool(ribbon.intersects(box)).override_failure_message(part.name).is_false()
 		# Under the rank glyph, which ends where the suit pip begins.
 		var rank: Label = view.get_node("Frame/Rank")
-		var glyph: float = rank.position.y + rank.get_combined_minimum_size().y
-		assert_float(ribbon.position.y).is_greater_equal(glyph)
+		var glyph_bottom: float = rank.position.y + rank.get_combined_minimum_size().y
+		assert_float(ribbon.position.y).is_greater_equal(glyph_bottom)
 	# The narrowest fan the hand makes, a landlord's twenty cards, leaves the ribbon showing.
 	var hand_width: float = 1080.0
 	var spacing: float = minf(HandView.MAX_SPACING, hand_width / 20.0)
@@ -222,10 +219,10 @@ func test_the_ribbon_keeps_clear_of_the_index_and_every_mark_in_the_narrowest_fa
 
 
 func test_the_picker_opens_only_with_a_choice_plays_by_keys_and_cancels_cleanly() -> void:
-	var found: Array = await _table_with_choice()
-	assert_bool(found.is_empty()).override_failure_message("no choice found").is_false()
-	var table: TableScreen = found[0]
-	var ids: Array[int] = found[1]
+	var choice: Array = await _table_with_choice()
+	assert_bool(choice.is_empty()).override_failure_message("no choice found").is_false()
+	var table: TableScreen = choice[0]
+	var ids: Array[int] = choice[1]
 	var picker: ReadingPicker = _wild(table).picker
 	var readings: Array[Pattern] = _app.controller.table.readings_for(ids)
 	_select(ids)
@@ -234,11 +231,11 @@ func test_the_picker_opens_only_with_a_choice_plays_by_keys_and_cancels_cleanly(
 	assert_array(Array(picker.shown())).is_equal(Array(ReadingText.describe_all(readings)))
 	assert_int(picker.focused()).is_equal(0)
 	assert_int(picker.get_index()).is_equal(table.get_child_count() - 1)
-	var slip: Rect2 = picker.slip_rect()
+	var picker_rect: Rect2 = picker.slip_rect()
 	var hand_view: HandView = table.hand_view
-	assert_bool(slip.intersects(hand_view.get_global_rect())).is_false()
-	assert_bool(slip.intersects(table.actions.get_global_rect())).is_false()
-	assert_bool(Rect2(Vector2.ZERO, Vector2(SCREEN)).encloses(slip)).is_true()
+	assert_bool(picker_rect.intersects(hand_view.get_global_rect())).is_false()
+	assert_bool(picker_rect.intersects(table.actions.get_global_rect())).is_false()
+	assert_bool(Rect2(Vector2.ZERO, Vector2(SCREEN)).encloses(picker_rect)).is_true()
 	# Cancel closes it with the selection kept and nothing sent.
 	var commands: int = _loop().record.commands.size()
 	_press("ui_down")
@@ -246,20 +243,20 @@ func test_the_picker_opens_only_with_a_choice_plays_by_keys_and_cancels_cleanly(
 	_press("ui_cancel")
 	assert_bool(picker.visible).is_false()
 	assert_int(_loop().record.commands.size()).is_equal(commands)
-	var kept: Array[int] = _app.hand.selected_ids()
-	kept.sort()
+	var kept_ids: Array[int] = _app.hand.selected_ids()
+	kept_ids.sort()
 	var wanted: Array[int] = ids.duplicate()
 	wanted.sort()
-	assert_array(kept).is_equal(wanted)
+	assert_array(kept_ids).is_equal(wanted)
 	# Opened again, down and confirm play the second reading.
 	table.actions.play.pressed.emit()
 	assert_int(picker.focused()).is_equal(0)
 	_press("ui_down")
 	_press("ui_accept")
 	assert_bool(picker.visible).is_false()
-	var last: Dictionary = _last_command()
-	assert_str(str(last["type"])).is_equal("play")
-	var played: Pattern = ReadingCodec.decode(last[ReadingCodec.KEY])
+	var last_command: Dictionary = _last_command()
+	assert_str(str(last_command["type"])).is_equal("play")
+	var played: Pattern = ReadingCodec.decode(last_command[ReadingCodec.KEY])
 	assert_bool(played.same_reading(readings[1])).is_true()
 
 
@@ -277,16 +274,16 @@ func test_one_reading_plays_straight_away() -> void:
 
 
 func test_a_stand_in_on_the_pile_names_the_rank_it_stands_for() -> void:
-	var found: Array = await _table_with_choice()
-	assert_bool(found.is_empty()).is_false()
-	var table: TableScreen = found[0]
-	var ids: Array[int] = found[1]
+	var found_table: Array = await _table_with_choice()
+	assert_bool(found_table.is_empty()).is_false()
+	var table: TableScreen = found_table[0]
+	var ids: Array[int] = found_table[1]
 	var readings: Array[Pattern] = _app.controller.table.readings_for(ids)
 	# The strongest reading is the bomb, in which wild cards stand in.
 	var strongest: Pattern = readings[0]
-	var held: Dictionary[int, CardInstance] = {}
+	var held_cards: Dictionary[int, CardInstance] = {}
 	for card: CardInstance in _app.controller.table.player_cards():
-		held[card.id()] = card
+		held_cards[card.id()] = card
 	_select(ids)
 	table.actions.play.pressed.emit()
 	_wild(table).picker.choice(0).pressed.emit()
@@ -300,34 +297,33 @@ func test_a_stand_in_on_the_pile_names_the_rank_it_stands_for() -> void:
 	var cards: Array[CardInstance] = []
 	var views: Array[CardView] = pile.top_views()
 	for view: CardView in views:
-		cards.append(held[view.card_id])
+		cards.append(held_cards[view.card_id])
 	var stands: PackedByteArray = PlayPlacement.stands_for(cards, strongest)
-	var wild: Array[int] = _app.controller.table.wild_ranks()
-	var noted: int = 0
+	var wild_rank_ids: Array[int] = _app.controller.table.wild_ranks()
+	var note_count: int = 0
 	for index: int in views.size():
-		var own: int = cards[index].base_rank()
-		assert_bool(views[index].shows_wild()).is_equal(wild.has(own))
-		if stands[index] != own:
-			noted += 1
-			var named: String = tr(CardView.RANK_KEYS[stands[index]])
+		var own_rank: int = cards[index].base_rank()
+		assert_bool(views[index].shows_wild()).is_equal(wild_rank_ids.has(own_rank))
+		if stands[index] != own_rank:
+			note_count += 1
+			var rank_name: String = tr(CardView.RANK_KEYS[stands[index]])
 			assert_str(views[index].rank_note()).is_equal(
-				tr("card.rank_as").format({"rank": named})
+				tr("card.rank_as").format({"rank": rank_name})
 			)
 		else:
 			assert_str(views[index].rank_note()).is_empty()
-	assert_int(noted).is_equal(strongest.stand_ins())
+	assert_int(note_count).is_equal(strongest.stand_ins())
 
 
 func test_the_hint_plays_the_reading_it_meant() -> void:
-	var found: Array = await _table_with_choice()
-	assert_bool(found.is_empty()).is_false()
-	var table: TableScreen = found[0]
-	# The hint keeps the reading of the play it offers, and pressing Play plays that one
-	# with no reading asked for.
+	var choice: Array = await _table_with_choice()
+	assert_bool(choice.is_empty()).is_false()
+	var table: TableScreen = choice[0]
+	# The hint keeps the offered play's reading, and Play uses it without asking.
 	var hinted: Array[int] = _app.hand.take_hint()
 	assert_array(hinted).is_not_empty()
-	var meant: Pattern = _app.hand.hint_reading()
-	assert_int(hinted.size()).is_equal(meant.card_count)
+	var hinted_reading: Pattern = _app.hand.hint_reading()
+	assert_int(hinted.size()).is_equal(hinted_reading.card_count)
 	table.actions.play.pressed.emit()
 	assert_bool(_wild(table).picker.visible).is_false()
 	var played: Array[int] = []
@@ -365,7 +361,7 @@ func test_the_rules_sheet_explains_wild_ranks_only_while_one_is_wild() -> void:
 	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(SCREEN))
 	var inside: bool = screen.encloses(sheet.sheet_rect())
 	assert_bool(inside).override_failure_message(str(sheet.sheet_rect())).is_true()
-	# However many rules are in play, the booklet gains pages, never cut off (ADR 0046).
+	# However many rules are in play, the booklet gains pages instead of cutting text off.
 	var spreads: int = sheet.spreads()
 	for _more: int in 4:
 		active.text = "\n".join(PackedStringArray([active.text, active.text]))

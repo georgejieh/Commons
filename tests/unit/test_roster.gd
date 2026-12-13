@@ -1,11 +1,11 @@
 extends GdUnitTestSuite
-## The village's fourteen families, the roster's states, and the replacement rule
-## that keeps two opponents at every Set.
+## The village's fourteen families, the roster's states, and the replacement rule that keeps
+## two opponents at every Set.
 
 const VILLAGE: VillageBook = preload("res://data/villagers/village.tres")
 const RUNS: int = 10000
 const SETS: int = 24
-## Harsh odds, far above anything play will cause, so the replacement rule is tested hard.
+## Per-entry harm chance, far above real play, to stress the replacement rule.
 const HARM_CHANCE: float = 0.2
 
 
@@ -22,20 +22,24 @@ func test_the_village_has_fourteen_families_eight_at_the_start() -> void:
 
 func test_every_family_is_complete() -> void:
 	for family: FamilyDef in VILLAGE.families + VILLAGE.youth_templates:
-		var where: String = family.id
-		assert_object(family.personality).override_failure_message(where).is_not_null()
-		assert_object(family.voice).override_failure_message(where).is_not_null()
-		assert_object(family.speech).override_failure_message(where).is_not_null()
-		assert_bool(family.speech.lines.is_empty()).override_failure_message(where).is_false()
-		# Youth templates take a surname from the pool when they arrive.
+		var family_id: String = family.id
+		assert_object(family.personality).override_failure_message(family_id).is_not_null()
+		assert_object(family.voice).override_failure_message(family_id).is_not_null()
+		assert_object(family.speech).override_failure_message(family_id).is_not_null()
+		assert_bool(family.speech.lines.is_empty()).override_failure_message(family_id).is_false()
+		# Youth templates get their surname from the pool on arrival, so they have no name key.
 		if VILLAGE.families.has(family):
-			assert_str(tr(family.name_key)).override_failure_message(where).is_not_equal(
+			assert_str(tr(family.name_key)).override_failure_message(family_id).is_not_equal(
 				family.name_key
 			)
 		for line: SpeechLine in family.speech.lines:
-			assert_bool(SpeechBook.EVENTS.has(line.event)).override_failure_message(where).is_true()
+			(
+				assert_bool(SpeechBook.EVENTS.has(line.event))
+				. override_failure_message(family_id)
+				. is_true()
+			)
 			var voiced: bool = VoiceScript.DEFAULT.moods.has(line.mood)
-			assert_bool(voiced).override_failure_message(where).is_true()
+			assert_bool(voiced).override_failure_message(family_id).is_true()
 			assert_str(tr(line.text_key)).override_failure_message(line.text_key).is_not_equal(
 				line.text_key
 			)
@@ -89,8 +93,8 @@ func test_a_rising_family_gains_tiers_as_it_sits() -> void:
 	assert_int(Roster.config_for(VILLAGE, entry, 0).tier).is_equal(BotConfig.Tier.HARD)
 
 
-## The Done-when check: 10,000 runs of 24 Sets, with harm far harsher than play, and
-## never a Set with fewer than two opponents.
+## Over 10,000 runs of 24 Sets with far harsher harm than real play, no Set seats fewer
+## than two opponents.
 func test_10000_runs_never_seat_fewer_than_two_opponents() -> void:
 	var short_sets: int = 0
 	var harm: RandomStream = RandomStream.new(4500)

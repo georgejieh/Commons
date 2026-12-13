@@ -1,15 +1,14 @@
 extends GdUnitTestSuite
-## The ambience follows the board: every board state resolves to beds whose loops
-## load, the clean board is silent, beds crossfade to their targets, dip under hero
-## effects, the crowd hushes when the player plays, and the beds sit on their own bus
-## under Effects, keyed down by voices. The score ships with its beds held back until
-## the music is in, so every other case here turns them on for itself.
+## Ambience beds: each board state resolves to beds with loadable loops, the clean board is
+## silent, beds crossfade to their targets and dip under hero effects, the crowd hushes when
+## the player plays, and the beds use their own bus under Effects, keyed down by voices. The
+## score ships with beds disabled until the music is in, so each case enables them itself.
 
 const SCORE: AmbienceScore = preload("res://data/audio/ambience_score.tres")
 const CONFIG: HorrorConfig = preload("res://data/horror/horror_config.tres")
-## A frame, for stepping fades.
+## Step length for stepping fades, in seconds.
 const FRAME: float = 0.05
-## Beds each board state must sound, and beds it must leave silent.
+## Beds each board state must play, and beds it must keep silent.
 const HEARD: Dictionary[String, Array] = {
 	"both_low": [],
 	"famine_mid": ["wind"],
@@ -210,12 +209,12 @@ func test_the_table_moves_the_beds_and_leaving_it_silences_them() -> void:
 	dread.setup(materials, dressing, seats)
 	Audio.ambience.plays = true
 	dread.force(90, 90, false)
-	# Stepped: one step as long as a whole fade, so the test waits on no frame of play.
+	# Stepped: one step longer than a whole fade, so no frame is waited for.
 	Audio.ambience._process(SCORE.fade_seconds + 0.1)
 	assert_float(Audio.ambience.bed_level("crowd")).is_equal(1.0)
 	assert_float(Audio.ambience.bed_level("drone")).is_equal(0.0)
 	dread.clear()
-	# Stepped: one step as long as a whole fade, so the test waits on no frame of play.
+	# Stepped: one step longer than a whole fade, so no frame is waited for.
 	Audio.ambience._process(SCORE.fade_seconds + 0.1)
 	assert_float(Audio.ambience.bed_level("crowd")).is_equal(0.0)
 	Settings.set_value("horror_intensity", intensity)
@@ -255,7 +254,7 @@ func _settle_on(state: String, intensity: float) -> void:
 func _step(seconds: float) -> void:
 	var left: float = seconds
 	while left > 0.0:
-		# Stepped: the fade is stepped a frame's length at a time, with no frame waited for.
+		# Stepped: advances the fade one frame length at a time, with no frame waited for.
 		_ambience._process(minf(FRAME, left))
 		left -= FRAME
 

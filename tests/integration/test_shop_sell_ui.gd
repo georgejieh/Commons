@@ -1,11 +1,6 @@
 extends GdUnitTestSuite
-## Selling back in the shops (ADR 0040): in both shops each held Cadre on the board and
-## each held Campaign in the tray shows a Sell ticket naming what it pays while hovered or
-## focused; the first press only asks again, leaving the paper takes the question back,
-## and the second press sells, counting the coupons up, freeing the place and clearing
-## "No room" on the counter in the same visit. Keyboard focus reaches it and shows the
-## item's slip beside it. At both window sizes and every text size the ticket and the
-## slip stay on the screen, and the slip keeps off the ticket.
+## Selling back in the shops: the Sell ticket on held Cadres and Campaigns, the
+## two-press confirmation, keyboard focus, and placement at every window and text size.
 
 const SEED: int = 4242
 
@@ -38,7 +33,7 @@ func _loop() -> RunLoop:
 	return _app.controller.run_loop()
 
 
-## Holds count Cadres the counters do not offer, and one Campaign.
+## Holds `count` Cadres the counters do not offer, and one Campaign.
 func _hold(count: int) -> void:
 	var state: RunState = _loop().state
 	var offered: Array[String] = _loop().visit.shop.stock() + _loop().visit.market.stock()
@@ -89,7 +84,7 @@ func test_a_cadre_sells_in_two_presses_at_either_shop() -> void:
 		assert_bool(tag.is_asking()).is_true()
 		assert_str(tag.button.text).is_equal(tr("store.sell.confirm").format({"price": paid}))
 		assert_array(_app.controller.state_copy().inventory.cadres).is_equal(held)
-		# Leaving the paper takes the question back.
+		# Leaving the paper cancels the question.
 		tile.mouse_exited.emit()
 		assert_bool(tag.is_asking()).is_false()
 		tile.mouse_entered.emit()
@@ -105,7 +100,7 @@ func test_a_cadre_sells_in_two_presses_at_either_shop() -> void:
 		tile.mouse_exited.emit()
 
 
-## The coupons a sale pays count up on the booklet rather than jumping to what they come to.
+## The coupons a sale pays count up on the booklet rather than jumping to the new total.
 func test_a_sale_counts_the_coupons_up() -> void:
 	Settings.set_value("reduced_motion", false)
 	_hold(2)

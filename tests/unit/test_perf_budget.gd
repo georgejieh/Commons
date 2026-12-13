@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## tools/perf_budget.gd, run headless with tiny samples in its own process: it writes a
-## report with every headless row, and every windowed row marked NOT MEASURED even when
-## asked for, since there is no window. Its two save repetitions are fewer than a time is
-## judged on, so the save and load times are NOT MEASURED too. It exits 1 exactly when a
-## measured row missed.
+## tools/perf_budget.gd run headless with tiny samples in its own process: the report has
+## every headless row, every windowed row is NOT MEASURED (there is no window), and save and
+## load times are NOT MEASURED because two repetitions are too few. It exits 1 exactly when a
+## measured row misses.
 
 const HEADLESS_ROWS: Array[String] = [
 	"Hand classification",
@@ -17,7 +16,7 @@ const HEADLESS_ROWS: Array[String] = [
 	"Static memory, run loaded (headless)",
 	"Resident memory, run loaded (headless)",
 ]
-## Timed fewer times than PerfLimits.MIN_SAVE_REPS by the tiny run.
+## Rows the tiny run times fewer than PerfLimits.MIN_SAVE_REPS times, so they are NOT MEASURED.
 const TIME_ROWS: Array[String] = ["Save time", "Load time"]
 const WINDOWED_ROWS: Array[String] = [
 	"Startup to title",
@@ -59,7 +58,7 @@ func _run(extra: PackedStringArray) -> int:
 	arguments.append_array(TINY)
 	arguments.append_array(extra)
 	arguments.append_array(["--out", _report])
-	# OS.execute has no time limit of its own: tools/test.sh bounds the whole run.
+	# OS.execute has no timeout; tools/test.sh bounds the whole run.
 	return OS.execute(OS.get_executable_path(), arguments)
 
 

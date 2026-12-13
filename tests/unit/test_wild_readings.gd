@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The readings and bomb tiers of ADR 0029, rules 2 to 6, on hands written out.
+## Wild-card readings and bomb ordering, checked on hands written out as rank text.
 
 var _map: PackedByteArray = Ranks.identity_map()
 var _sevens: RuleSet = WildReference.rules([Ranks.SEVEN] as Array[int], false)
@@ -16,7 +16,7 @@ func _names(readings: Array[Pattern]) -> PackedStringArray:
 	return names
 
 
-## A bomb read from these printed cards as rank, which must be one of their readings.
+## Returns the bomb of rank `rank` among the readings of the printed cards `text`, or null.
 func _bomb(text: String, rank: String, rules: RuleSet) -> Pattern:
 	for reading: Pattern in _readings(text, rules):
 		if reading.type == Pattern.Type.BOMB and reading.main_rank == RankText.rank(rank):

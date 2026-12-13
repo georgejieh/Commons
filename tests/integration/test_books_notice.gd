@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## ADR 0022's notice: a live correction brings the state's notice over whatever
-## screen the player is on, saying what the event says and never a dark figure's true
-## value; it holds the table's events until a key or button acknowledges it, keeps the
-## focus and takes every other key; it shows again for the next correction, and never on
-## a replay, a reload or a table that joins the run. It fits the screen at its longest.
+## Books-correction notice: a live correction shows the state's notice over whatever screen
+## the player is on, saying what the event says and never a dark figure's true value. It holds
+## the table's events until a key or button acknowledges it, keeps focus, consumes every other
+## key, shows again for the next correction, and never shows on a replay, a reload or a table
+## that joins the run. It fits the screen at its longest.
 
 const SEED: int = 7211
 
@@ -54,8 +54,8 @@ func _start_full_run() -> void:
 	assert_bool(_app.new_run(SEED, true)).is_true()
 
 
-## A figure changed behind the controller, then one honest command, as a release build
-## sees it: the detector corrects the books and the notice comes over the table.
+## A figure changed behind the controller, then one valid command, as a release build sees
+## it: the detector corrects the books and the notice shows over the table.
 func test_a_live_correction_brings_the_notice_over_the_table_and_holds_it() -> void:
 	_start_full_run()
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
@@ -84,8 +84,8 @@ func test_a_live_correction_brings_the_notice_over_the_table_and_holds_it() -> v
 	assert_array(Array(_lines)).is_empty()
 
 
-## Loading the corrected run replays its books command, and the table that opens on it
-## replays the Quota's log: neither is live, so no notice shows.
+## Loading the corrected run replays its books command, and a table opening on it replays
+## the Quota's log: neither is live, so no notice shows.
 func test_no_notice_on_a_reload_or_a_table_joining_the_run() -> void:
 	_start_full_run()
 	_loop().state.coupons += 300
@@ -105,7 +105,7 @@ func test_no_notice_on_a_reload_or_a_table_joining_the_run() -> void:
 	assert_bool(_app.notice.is_showing()).is_false()
 
 
-## The notice comes over each of a run's screens off the table too, and a gamepad's A
+## The notice shows over each of a run's screens off the table too, and a gamepad's A
 ## acknowledges it. A second correction waits behind the first and shows after it.
 func test_the_notice_on_every_kind_of_screen_and_every_time() -> void:
 	_app.new_run(SEED)
@@ -139,8 +139,8 @@ func _shown_and_acknowledged() -> void:
 	assert_bool(_app.notice.is_showing()).is_false()
 
 
-## What the event says, line by line: a raise with its percents, a lowered meter that
-## went dark with only the value reported, and a broken seal with no figures at all.
+## What the event says, line by line: a raise with its percents, a lowered meter that went
+## dark reported with only its value, and a broken seal with no figures at all.
 func test_the_notice_says_what_the_event_says() -> void:
 	var none: Array[String] = []
 	var raised: BooksNoticeText = BooksNoticeText.of(_raised(), none)
@@ -164,11 +164,11 @@ func test_the_notice_says_what_the_event_says() -> void:
 	assert_int(dark.lines.size()).is_equal(1)
 	assert_str(dark.lines[0]).contains("3").contains(ShownFigures.none_reported())
 	assert_str(" ".join(dark.all_lines())).not_contains("47")
-	# A meter dark before this correction keeps its true value unprinted when raised.
+	# A meter already dark before this correction keeps its true value hidden when raised.
 	var risen: BooksCorrection = BooksCorrection.new()
 	risen.add("denunciation", 41, 60)
-	var already: Array[String] = ["denunciation"]
-	assert_str(" ".join(BooksNoticeText.of(risen, already).all_lines())).not_contains("41")
+	var already_dark: Array[String] = ["denunciation"]
+	assert_str(" ".join(BooksNoticeText.of(risen, already_dark).all_lines())).not_contains("41")
 	var seal: BooksNoticeText = BooksNoticeText.of(BooksCorrection.new(), none)
 	assert_str(seal.title).is_equal(TranslationServer.translate("notice.seal.title"))
 	assert_array(Array(seal.lines)).is_empty()
@@ -187,7 +187,7 @@ func test_the_longest_notice_fits_the_screen() -> void:
 	longest.price_added = 900
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
-		# The notice takes the text size as it is shown.
+		# The notice takes the text size set before it is shown.
 		await _send(longest)
 		for screen_size: Vector2i in ClipCheck.SIZES:
 			get_tree().root.size = screen_size
@@ -195,7 +195,7 @@ func test_the_longest_notice_fits_the_screen() -> void:
 			await await_idle_frame()
 			var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 			# The notice covers the whole screen, so nothing under it takes a click, and its
-			# sheet sits in the middle.
+			# sheet is centred.
 			var whole: Rect2 = get_tree().root.get_visible_rect()
 			(
 				assert_bool(_app.notice.get_global_rect().grow(ClipCheck.SLACK).encloses(whole))
@@ -204,9 +204,9 @@ func test_the_longest_notice_fits_the_screen() -> void:
 			var sheet: Rect2 = (
 				_app.notice.acknowledge_button().get_parent_control().get_global_rect()
 			)
-			var off: Vector2 = sheet.get_center() - whole.get_center()
-			assert_float(absf(off.x)).override_failure_message(str(sheet)).is_less(4.0)
-			assert_float(absf(off.y)).override_failure_message(str(sheet)).is_less(4.0)
+			var center_offset: Vector2 = sheet.get_center() - whole.get_center()
+			assert_float(absf(center_offset.x)).override_failure_message(str(sheet)).is_less(4.0)
+			assert_float(absf(center_offset.y)).override_failure_message(str(sheet)).is_less(4.0)
 			for node: Node in _app.notice.find_children("*", "Control", true, false):
 				var control: Control = node as Control
 				if not control.is_visible_in_tree() or control is ColorRect:
@@ -218,7 +218,7 @@ func test_the_longest_notice_fits_the_screen() -> void:
 		await TestInput.tap_key(self, KEY_ENTER)
 
 
-## Nothing under root clips, as ClipCheck says (ADR 0034).
+## Checks that nothing under root clips (see ClipCheck).
 func _clips(root: Node, where: String) -> void:
 	var problems: PackedStringArray = []
 	ClipCheck.check(root, "%s at text size %d" % [where, TextSize.level()], problems)

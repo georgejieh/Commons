@@ -1,11 +1,10 @@
 extends GdUnitTestSuite
-## Hand interaction through real mouse input: press, drag across cards and
-## release select or clear them, and the Play button and reading follow the selection.
-## Nothing marks a card while the mouse is in use; the keys' cursor lifts its card a little
-## and glows, and draws no bar.
+## Hand interaction through real mouse input: press, drag across cards and release select or
+## clear them, and the Play button and reading follow the selection. With the mouse in use no card
+## is marked; the keys' cursor lifts its card and glows, and draws no bar.
 
 const SEED: int = 4301
-## Inside a card's uncovered left strip, clear of the next card in the fan.
+## A point inside a card's uncovered left strip, clear of the next card in the fan.
 const GRIP: Vector2 = Vector2(14, 60)
 
 var _app: App
@@ -67,9 +66,8 @@ func test_one_clicked_card_reads_as_a_single() -> void:
 	_assert_actions_follow_the_model()
 
 
-## The tutorial points the cursor at a card, as it did when the owner saw a pale bar under
-## two cards while playing with the mouse: with the mouse in use nothing shows, and with
-## keys the cursor's card alone rises and glows.
+## The tutorial points the cursor at a card. With the mouse in use nothing shows, and with keys
+## only the cursor's card rises and glows, with no bar under cards.
 func test_the_cursor_shows_only_for_keys_and_is_no_bar() -> void:
 	_table.skip_events()
 	await await_idle_frame()
@@ -190,7 +188,7 @@ func _release() -> void:
 		Input.flush_buffered_events()
 
 
-## A window point on the view's uncovered strip. The window may be smaller than the
-## 1920x1080 canvas (headless runs use 64x64), so the root's stretch transform applies.
+## A window point on the view's uncovered strip. The window may be smaller than the 1920x1080
+## canvas (headless runs use 64x64), so the root's stretch transform applies.
 func _grip(view: CardView) -> Vector2:
 	return get_tree().root.get_final_transform() * (view.get_global_transform_with_canvas() * GRIP)

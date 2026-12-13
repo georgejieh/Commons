@@ -1,12 +1,12 @@
 extends GdUnitTestSuite
-## The note that says which debuff moved cards and what moved (DebuffMoments), in the
-## fullest table TableWorstCase stands: where it stands and what it says.
+## The note that names which debuff moved cards and what moved (DebuffMoments), in the fullest table
+## TableWorstCase builds: where it sits and what it says.
 
 const SEED: int = 4303
 const SCREENS_AT: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
-## The least room, in pixels, between the debuff note and the pieces it keeps off.
+## Minimum gap, in pixels, between the debuff note and the pieces it must stay clear of.
 const NOTE_CLEAR: float = 8.0
-## A villager's name longer than any the village gives, so the note is tried at its widest.
+## A villager name longer than any in the village, so the note is tested at its widest.
 const LONG_NAME: String = "Comrade Ouyang"
 
 var _app: App
@@ -28,12 +28,11 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## The debuff note that says which debuff moved cards stands on the board's centre line,
-## NOTE_CLEAR or more from the Campaign leaflets, the Brigade notice, the seat cards and
-## their speech scraps, the Cadre board and the kitty's tabs, in the fullest table at
-## every text size in both windows (fix 18: it stood over a leaflet and a seat card), at
-## its fullest: Redistribution's most cards, the two jokers, given to the longest name, on
-## two lines where one would run past the pile's room (fix 20).
+## The debuff note sits on the board's centre line, at least NOTE_CLEAR from the Campaign leaflets,
+## the Brigade notice, the seat cards and their speech scraps, the Cadre board and the kitty's tabs,
+## in the fullest table at every text size in both windows. Tested at its fullest: Redistribution's
+## most cards, the two jokers, given to the longest name, on two lines where one would run past the
+## pile's room.
 func test_the_debuff_note_stands_clear_on_the_centre_line() -> void:
 	var problems: PackedStringArray = []
 	for level: int in TextSize.count():
@@ -116,8 +115,8 @@ func _check_note(
 	print("DEBUFF NOTE %s %s" % [where, note])
 
 
-## Redistribution's rules say "1 card" when it passes one and "2 cards" when it passes two,
-## by the string table's ".one" form (fix 18).
+## Redistribution's rules say "1 card" when it passes one and "2 cards" when it passes two, using
+## the string table's ".one" form.
 func test_redistribution_rules_count_one_card() -> void:
 	var definition: ModifierDef = RunDefinitions.modifiers["redistribution"].duplicate()
 	for cards: int in [1, 2]:

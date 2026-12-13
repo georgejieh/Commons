@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## Table motion: the deal, sweep and count-up run as tweens bound to the nodes
-## they move, so none is left once the table is gone; a sweep hands its cards back to
-## the pool; and reduced motion turns shake and hit-stop off.
+## Table motion: deal, sweep and count-up tweens end with the table, a sweep returns its cards
+## to the pool, and reduced motion turns off shake and hit-stop.
 
 const SEED: int = 4301
 ## Long enough that any tween left without its node would still be running.
@@ -30,8 +29,8 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## Tweens are told apart by identity: those running before the table was shown may run
-## on, and every one made since must end within the settle once the table is gone.
+## Tweens that were already running before the table was shown may continue; every tween
+## created since must end within SETTLE after the table is gone.
 func test_no_tween_outlives_the_table() -> void:
 	_slow_presets()
 	var earlier: Array[Tween] = get_tree().get_processed_tweens()
@@ -40,7 +39,7 @@ func test_no_tween_outlives_the_table() -> void:
 	_start_every_motion(table)
 	assert_array(TweenWatch.running_since(get_tree(), earlier)).is_not_empty()
 	_app.show_screen(ScreenId.SETTINGS, true)
-	# Within the settle, as a tween left without its node runs SLOW seconds on.
+	# A tween that outlived its node would keep running for SLOW seconds.
 	var ended: Callable = func() -> bool:
 		return TweenWatch.running_since(get_tree(), earlier).is_empty()
 	await TestWait.until(self, ended, "the table's tweens to end with it", SETTLE)
@@ -72,7 +71,7 @@ func test_a_ledger_score_counts_up_to_its_value() -> void:
 	assert_bool(ledger.is_counting()).is_true()
 	await TestWait.until(self, func() -> bool: return not ledger.is_counting(), "the count")
 	assert_float(ledger.total_of(1)).is_equal(480.0)
-	# The Commons pool is what the two peasants scored between them.
+	# The Commons pool is the sum of the two peasants' scores.
 	assert_float(ledger.pool()).is_equal(100.0)
 	assert_str(ledger.row_texts()[0]).contains(Strings.score(480.0))
 	assert_bool(_shown_texts(ledger).has(Strings.score(480.0))).is_true()
@@ -110,7 +109,7 @@ func test_reduced_motion_clears_a_sweep_at_once() -> void:
 	assert_int(pile.card_count()).is_equal(0)
 
 
-## A deal, a play dropped and swept, a ledger count and a bomb's shake, all at once.
+## Starts a deal, a play and its sweep, a ledger count and a bomb's shake together.
 func _start_every_motion(table: TableScreen) -> void:
 	var hand_view: HandView = table.hand_view
 	hand_view.show_cards()

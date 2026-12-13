@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## The table's pace is the player's to set: Slow gives every step of the table
-## longer, Fast less, Standard is as it was, and a change takes hold at once at a table
-## already open, with the beat before a villager's play scaled to match.
+## Table pace setting: Slow lengthens every table step, Fast shortens it, and a change applies
+## immediately to an open table, including the pause before a villager's play.
 
 const SEED: int = 3
 const SLOW: int = 0
@@ -40,7 +39,7 @@ func test_slow_is_longer_and_fast_is_shorter() -> void:
 	assert_float(fast).is_equal_approx(presets.event_step * presets.pace_scales[FAST], 0.0001)
 	assert_float(slow).is_greater(presets.event_step)
 	assert_float(fast).is_less(presets.event_step)
-	# A value from a damaged file is held inside the scales, never past them.
+	# A value outside the scales (from a damaged file) is clamped to the nearest one.
 	Settings.set_value("table_pace", 9)
 	assert_float(_app.motion_step()).is_equal_approx(fast, 0.0001)
 

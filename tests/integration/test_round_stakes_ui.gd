@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## The table says what a round's stakes moved (ADR 0047): the round's close names it in
-## the one line under the result, and the ledger writes it as a row of its own, who paid
-## over how much went to whom, so the totals it shows once the round is banked add up to
-## the plays above and the row. The
-## audit slip shows a caught claim paid nothing, and a pool the brigade took.
+## The table says what a round's stakes moved: the round's close names it in the one line
+## under the result, and the ledger writes it as a row of its own, who paid over how much
+## went to whom, so the totals shown once the round is banked add up to the plays above and
+## the row. The audit slip shows a caught claim paid nothing, and a pool the brigade took.
 
 
 func after_test() -> void:
@@ -31,11 +30,11 @@ func _round(event_type: RoundEvent.Type, seat: int) -> RunEvent:
 	return RunEvent.wrap(RoundEvent.new(event_type, seat))
 
 
-## The round's end, with what the run logged after it still queued, as the table meets it.
+## The round's end, with what the run logged after it still queued, as the table receives it.
 func _close(landlord: int, winner: int, queued: Array[RunEvent]) -> TableMoments:
-	var made: Array[Node] = _moments()
-	var moments: TableMoments = made[0]
-	var player: EventPlayer = made[2]
+	var nodes: Array[Node] = _moments()
+	var moments: TableMoments = nodes[0]
+	var player: EventPlayer = nodes[2]
 	moments.on_event(_round(RoundEvent.Type.ROUND_STARTED, landlord))
 	for event: RunEvent in queued:
 		player.push(event)
@@ -66,17 +65,17 @@ func test_the_close_says_what_was_taken_and_from_whom() -> void:
 		tr("banner.seized.you").format({"amount": Strings.score(62.0)})
 	)
 	# Nothing moved: the close says only who won.
-	var none: Array[RunEvent] = []
-	assert_str(_close(1, 2, none).callout.shown_sub()).is_equal(tr("banner.peasants_win"))
-	# What the next deal brings is not this round's.
+	var no_events: Array[RunEvent] = []
+	assert_str(_close(1, 2, no_events).callout.shown_sub()).is_equal(tr("banner.peasants_win"))
+	# What the next deal brings is not part of this round.
 	var later: Array[RunEvent] = [RunEvent.new(RunEvent.Type.DEALT), rent]
 	assert_str(_close(1, 1, later).callout.shown_sub()).is_equal(tr("banner.landlord_wins"))
 
 
 func test_the_ledger_writes_the_stakes_as_a_row_and_its_totals_add_up() -> void:
-	var made: Array[Node] = _moments()
-	var moments: TableMoments = made[0]
-	var ledger: Ledger = made[1]
+	var nodes: Array[Node] = _moments()
+	var moments: TableMoments = nodes[0]
+	var ledger: Ledger = nodes[1]
 	ledger.start_round(0)
 	ledger.add_play(0, 10.0, 6.0, 1.0, 60.0)
 	ledger.add_play(1, 10.0, 3.0, 1.0, 30.0)
@@ -114,8 +113,8 @@ func test_the_ledger_writes_the_stakes_as_a_row_and_its_totals_add_up() -> void:
 
 
 func test_the_audit_slip_shows_a_caught_claim_paid_nothing_and_a_pool_taken() -> void:
-	var made: Array[Node] = _moments()
-	var moments: TableMoments = made[0]
+	var nodes: Array[Node] = _moments()
+	var moments: TableMoments = nodes[0]
 	var slip: AuditSlip = moments.slip
 	moments.on_event(RunEvent.new(RunEvent.Type.NEED_DECLARED, 0, 30))
 	moments.on_event(RunEvent.new(RunEvent.Type.NEED_DECLARED, 2, 10))

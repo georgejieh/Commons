@@ -1,16 +1,6 @@
 extends GdUnitTestSuite
-## A household's marks on its seat card (ADR 0048): each mark and each pair shows for its
-## state and not otherwise; none reaches the name, the cards left, the placard, the fan
-## and its eye or the speech slip, and all stay on the card's paint, clear of the turn's
-## glow round it, at every text size in both windows with the widest name, the placard
-## on and both marks; the hunger stamp grows with the text size and lies on the card's
-## paper, 4 px or more inside its painted edge, off the photograph, 8 px or more by paint
-## from the name's ink, the count's words and the fan, and clear of the role row; the
-## starving photograph keeps a tenth of its colour or less; each reads by its shape and
-## words in grayscale; reduced motion shows
-## a mark with no stamping; the audit's event stamps the watch mark and a hunger event
-## stamps nothing; and the Set summary, the Set's sheet and the dossier say the same in
-## words.
+## Household marks on a seat card: when each mark shows, that it stays clear of the card's
+## other parts at every text size and window, the hunger stamp, grayscale and reduced motion.
 
 const SEED: int = 7731
 const HUNGERS: Array[VillagerStates.Hunger] = [
@@ -19,16 +9,15 @@ const HUNGERS: Array[VillagerStates.Hunger] = [
 const WATCHES: Array[VillagerStates.Watch] = [
 	VillagerStates.Watch.NONE, VillagerStates.Watch.WATCHED, VillagerStates.Watch.MARKED
 ]
-## Each band's mark by its tooltip's key.
+## Each band's mark, keyed by its tooltip key.
 const HUNGER_KEYS: Array[String] = ["", "seat.mark.hungry", "seat.mark.starving"]
 const WATCH_KEYS: Array[String] = ["", "seat.mark.watched", "seat.mark.marked"]
-## The least room, by paint, between a watch mark and the fan, the placard, the role's and
-## the count's words.
+## Least gap, by paint, between a watch mark and the fan, the placard, and the role's and count's
+## words.
 const WATCH_CLEAR: float = 8.0
-## The least room, by paint, between the hunger stamp and the name's ink, the count's words
-## and the fan.
+## Least gap, by paint, between the hunger stamp and the name's ink, the count's words and the fan.
 const RATION_CLEAR: float = 8.0
-## How far inside the card's painted edge the hunger stamp's ink stays, in pixels.
+## Least distance, in pixels, from the card's painted edge to the hunger stamp's ink.
 const RATION_INSIDE: float = 4.0
 
 var _app: App
@@ -81,8 +70,8 @@ func test_each_mark_and_each_pair_shows_for_its_state_only() -> void:
 				)
 
 
-## The fullest card: the widest name, the placard on, the widest count and words on the
-## scrap, the dread's eye on the fan, and a mark of each kind.
+## The fullest card: the widest name, the placard on, the widest count and words on the scrap,
+## the dread's eye on the fan, and a mark of each kind.
 func test_no_mark_reaches_what_the_card_must_show() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -116,7 +105,7 @@ func _check_clear(panel: SeatPanel, where: String) -> void:
 	var box: RoomBox = RoomBox.new(
 		RoomParts.CARD, RoomShadow.Kind.STANDS, TableDesk.DESK.card_inset
 	)
-	# The card is drawn scaled to its column: its paint on screen is scaled with it.
+	# The card is drawn scaled to its column, so its paint on screen is scaled too.
 	var paint: Rect2 = (
 		panel.card.get_global_transform() * box.painted_rect(Rect2(Vector2.ZERO, panel.card.size))
 	)
@@ -150,8 +139,8 @@ func _check_clear(panel: SeatPanel, where: String) -> void:
 	_check_watch(panel, where)
 
 
-## The watch marks, the slip and the reeducation band, 8 px or more by paint from the fan's
-## backs as drawn, the placard, the role line's words and the count's words.
+## The watch marks, the slip and the reeducation band, 8 px or more by paint from the fan's backs
+## as drawn, the placard, the role line's words and the count's words.
 func _check_watch(panel: SeatPanel, where: String) -> void:
 	var keep: Dictionary[String, Rect2] = {
 		"fan": panel.fan.get_global_transform() * panel.fan.painted(),
@@ -182,11 +171,10 @@ func _check_watch(panel: SeatPanel, where: String) -> void:
 	assert_int(checked).override_failure_message(where).is_equal(1)
 
 
-## The hunger stamp on the card's paper: its ink 4 px or more inside the card's painted edge
-## (it may cross the red rule), off the photograph and its clip, 8 px or more by paint from
-## the name's ink, the count's words and the fan's backs as drawn, clear of the role row
-## and the placard, and clear of the watch marks; its type grows with the text size as the
-## role's words do.
+## The hunger stamp on the card's paper: its ink 4 px or more inside the card's painted edge (it
+## may cross the red rule), off the photograph and its clip, 8 px or more by paint from the name's
+## ink, the count's words and the fan's backs as drawn, clear of the role row, the placard and the
+## watch marks; its type grows with the text size as the role's words do.
 func _check_ration(panel: SeatPanel, paint: Rect2, where: String) -> void:
 	var marks: HouseholdMarks = panel.marks
 	var portrait: ClipPortrait = marks.get_parent()
@@ -235,9 +223,9 @@ func _check_ration(panel: SeatPanel, paint: Rect2, where: String) -> void:
 		)
 
 
-## Grayscale keeps each mark: its ink stands off its paper by luminance, the two watch marks
-## carry words, and the hunger stamp carries one word when hungry, open, and another when
-## starving, in a solid band.
+## Grayscale keeps each mark: its ink contrasts with its paper by luminance, the two watch marks
+## carry words, and the hunger stamp carries one word when hungry and another when starving, in a
+## solid band.
 func test_the_marks_read_without_colour() -> void:
 	var paper: Color = CampaignPaper.paper(BowlGrime.wear())
 	assert_float(Contrast.ratio(OfficeStamp.inked(ScreenKit.INK), ScreenKit.OLD_PAPER)).is_greater(
@@ -259,16 +247,16 @@ func test_the_marks_read_without_colour() -> void:
 	var band: Vector2 = OfficeStamp.band_size(
 		starving, marks.ration_type(), HouseholdMarks.RATION_PAD
 	)
-	# The hunger stamp has room for the starving word's band; the slip lies flat and long;
-	# the stamp is turned across the corner.
+	# The hunger stamp has room for the starving word's band; the slip lies flat and long; the stamp
+	# is turned across the corner.
 	assert_float(marks.ration.size.x).is_greater_equal(band.x)
 	assert_float(marks.ration.size.y).is_greater_equal(band.y)
 	assert_float(watched.x / watched.y).is_greater(3.0)
 	assert_float(marked.y).is_greater(watched.y)
 
 
-## A starving household's photograph keeps a tenth of its colour or less; a hungry one's
-## and a fed one's keep all of it, and a household fed again gets its colour back.
+## A starving household's photograph keeps a tenth of its colour or less; a hungry or fed one
+## keeps all of it, and a household fed again gets its colour back.
 func test_the_starving_photograph_is_drained() -> void:
 	var table: TableScreen = await _table()
 	var marks: HouseholdMarks = table.seats[Seats.RIGHT].marks
@@ -302,9 +290,9 @@ func test_reduced_motion_shows_a_mark_with_no_stamping() -> void:
 	assert_vector(marks.ration.scale).is_not_equal(Vector2.ONE)
 
 
-## The audit's event stamps a household's watch mark on as the table plays it; a hunger
-## event, which comes only at a Quota's close, stamps nothing at the table, where the
-## summary says it, and the hunger stamp follows only the run's state.
+## The audit's event stamps a household's watch mark as the table plays it. A hunger event, which
+## comes only at a Quota's close, stamps nothing at the table; the summary reports it, and the
+## hunger stamp follows only the run's state.
 func test_the_audits_event_stamps_the_watch_and_hunger_stamps_nothing() -> void:
 	var table: TableScreen = await _table()
 	var state: RunState = _app.controller.run_loop().state
@@ -319,7 +307,7 @@ func test_the_audits_event_stamps_the_watch_and_hunger_stamps_nothing() -> void:
 	table.player.flush()
 	assert_int(marks.shown_hunger()).is_equal(VillagerStates.Hunger.NONE)
 	assert_int(marks.shown_watch()).is_equal(VillagerStates.Watch.WATCHED)
-	# The event alone: the run's state is left as it was, so only a stamp could show it.
+	# Only the event is sent, not the run's state, so only a stamp could show it.
 	var hungry: int = meters.villager_hungry
 	table.player.push(
 		RunEvent.new(RunEvent.Type.VILLAGER_HUNGER, Seats.RIGHT, hungry, hungry, family_id)
@@ -329,8 +317,8 @@ func test_the_audits_event_stamps_the_watch_and_hunger_stamps_nothing() -> void:
 	assert_int(marks.shown_watch()).is_equal(VillagerStates.Watch.WATCHED)
 
 
-## A household that sits down hungry and watched carries its marks from the start; the
-## player's own seat has none to carry.
+## A household that sits down hungry and watched carries its marks from the start; the player's
+## own seat has none.
 func test_a_household_sits_down_with_its_marks() -> void:
 	var state: RunState = _app.controller.run_loop().state
 	state.villager_hunger[state.table[Seats.LEFT]] = RunDefaults.METERS.villager_starving
@@ -343,8 +331,8 @@ func test_a_household_sits_down_with_its_marks() -> void:
 	assert_int(table.seats[Seats.RIGHT].marks.shown().size()).is_equal(0)
 
 
-## The dossier says in words what the card carries, the Set's sheet names a household back
-## from reeducation, and the Set summary names one sent there.
+## The dossier says in words what the card carries, the Set's sheet names a household back from
+## reeducation, and the Set summary names one sent there.
 func test_the_dossier_the_sheet_and_the_summary_say_it_in_words() -> void:
 	var loop: RunLoop = _app.controller.run_loop()
 	var state: RunState = loop.state

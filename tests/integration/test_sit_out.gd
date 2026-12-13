@@ -1,13 +1,12 @@
 extends GdUnitTestSuite
-## Sitting out a trick. When the player must follow and
-## nothing they hold is legal, Sit out stands beside Pass; pressed, or pressed by its key,
-## it passes for them through the ordinary pass command until the trick ends, the table's
-## step shortened meanwhile, and it never reaches into the next trick. It is never offered
-## while any play is legal, a bomb or rocket included, nor during the arrival.
+## Sit out: when the player must follow and nothing they hold is legal, Sit out appears
+## beside Pass. Pressing it (or its key) passes for the player until the trick ends, with the
+## table's step shortened, and never carries into the next trick. It is not offered while any
+## play is legal, a bomb or rocket included, or during the arrival.
 
 const SEEDS: Array[int] = [3, 5, 7, 11, 13, 17, 19, 23]
 const WAIT_SECONDS: float = 40.0
-## Seeds tried for a sit-out the table waits through on a searching villager.
+## Seeds to try for a sit-out while the table waits on a searching villager.
 const SEARCH_SEEDS: Array[int] = [3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]
 
 var _app: App
@@ -24,8 +23,8 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## Plays the run forward until the player must follow with an answer (answer true) or with
-## none (false). False when no seed reaches it.
+## Plays forward until the player must follow, with a legal answer if `answer` is true or
+## without one if false. Returns false when no seed reaches that.
 func _to_turn(
 	answer: bool, configs: Array[BotConfig] = [], seeds: Array[int] = SEEDS, led_by: int = -1
 ) -> bool:
@@ -49,7 +48,7 @@ func _to_turn(
 	return false
 
 
-## The seat of the last play on the table, or -1 with none.
+## Seat of the last play on the table, or -1 if there is none.
 func _last_player(view: SeatView) -> int:
 	for index: int in range(view.public.history.size() - 1, -1, -1):
 		var entry: PublicPlay = view.public.history[index]
@@ -70,7 +69,7 @@ func test_it_is_offered_only_with_nothing_but_a_pass() -> void:
 	var table: TableScreen = await _open_table()
 	assert_bool(table.actions.sit_out.visible).is_true()
 	assert_str(table.actions.sit_out.tooltip_text).is_equal(tr("action.sit_out_tip"))
-	# With any legal play in hand, a bomb or rocket among them, it is not offered.
+	# Sit out is not offered while any play is legal, a bomb or rocket included.
 	assert_bool(_to_turn(true)).is_true()
 	table = await _open_table()
 	assert_bool(table.actions.sit_out.visible).is_false()
@@ -97,22 +96,22 @@ func test_sitting_out_passes_to_the_tricks_end_at_a_faster_step() -> void:
 		WAIT_SECONDS
 	)
 	await TestWait.until(self, player.is_idle, "the table's events to play", WAIT_SECONDS)
-	# The trick's end came while still sitting out, and every turn of the player's in that
-	# trick was a pass, through the pass command.
+	# The trick ended while sitting out, and every player turn in that trick was a pass through
+	# the pass command.
 	assert_bool(bool(seen["ended"])).is_true()
 	assert_bool(bool(seen.get("dropped", false))).is_false()
 	assert_int(int(seen["passes"])).is_greater(0)
 	assert_int(int(seen["plays"])).is_equal(0)
 	assert_bool(bool(seen["fast"])).is_true()
-	# It ended with the trick, the step is back, and it does not reach the next trick.
+	# It ended with the trick, the step is back to normal, and it does not carry over.
 	assert_bool(sit_out.is_active()).is_false()
 	assert_float(player.step).is_equal_approx(normal, 0.0001)
 
 
-## Seat 1, next after the player, is an Expert as the game seats one, searched on the pool
-## to its real deadline: the queue drains while the table waits on its search, and sitting
-## out holds through that wait to the trick's end. Seeds are tried until one has the
-## player sit out of seat 2's play while the table waits on seat 1's answer.
+## Seat 1, next after the player, is an Expert searched on the pool to its real deadline.
+## The queue drains while the table waits on that search, and sitting out holds through the
+## wait to the trick's end. Tries seeds until the player sits out of seat 2's play while the
+## table waits on seat 1's answer.
 func test_sitting_out_holds_while_a_villager_searches() -> void:
 	var configs: Array[BotConfig] = [
 		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM),
@@ -146,8 +145,8 @@ func test_sitting_out_holds_while_a_villager_searches() -> void:
 	assert_bool(waited_on_search).is_true()
 
 
-## True once the trick has ended; notes when sitting out stopped before that, and when
-## the table waited on a villager's search for an answer in the trick while sitting out.
+## Returns true once the trick has ended. Records in `seen` when sitting out stopped early and
+## when the table waited on a villager's search during the sit-out.
 func _sat_out_to_the_end(seen: Dictionary, sit_out: SitOut) -> bool:
 	if bool(seen["ended"]):
 		return true
@@ -161,7 +160,7 @@ func _sat_out_to_the_end(seen: Dictionary, sit_out: SitOut) -> bool:
 	return false
 
 
-## The key bound to sitting out presses the same button.
+## The key bound to sit out presses the same button.
 func test_the_key_sits_out_as_the_button_does() -> void:
 	assert_bool(_to_turn(false)).is_true()
 	var table: TableScreen = await _open_table()

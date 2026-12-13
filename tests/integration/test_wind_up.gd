@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## The beat before a villager's play: the table marks the seat, and its cards
-## leave a moment later, so a play the player did not choose can be followed. Their own
-## play answers at once.
+## The wind-up before a villager's play: the table marks the seat and its cards leave a
+## moment later, so a play the player did not choose can be followed. The player's own play
+## answers at once.
 
 
 ## A villager's play is announced a beat before it happens, and the player's own is not:
@@ -54,7 +54,7 @@ func test_a_wound_up_seat_swells_and_settles() -> void:
 	add_child(seat)
 	var presets: MotionPresets = UiMotion.PRESETS
 	motion.wind_up(seat, presets.wind_up)
-	# Timed: the seat at the wind-up's end is the moment looked at.
+	# Timed: wait the wind-up's duration, then check.
 	await await_millis(int(presets.wind_up * 1000.0))
 	assert_float(seat.scale.x).is_greater(1.0)
 	assert_float(seat.scale.x).is_less_equal(presets.wind_scale + 0.001)
@@ -62,11 +62,11 @@ func test_a_wound_up_seat_swells_and_settles() -> void:
 	await TestWait.until(self, func() -> bool: return seat.scale == Vector2.ONE, "the seat to rest")
 	motion.set_still(true)
 	motion.wind_up(seat, presets.wind_up)
-	# Timed: that a still table leaves the seat alone is seen over a few frames of play.
+	# Timed: wait a few frames to see that a still table leaves the seat alone.
 	await await_millis(60)
 	assert_vector(seat.scale).is_equal(Vector2.ONE)
 
 
-## Waits until the player has announced or played count events.
+## Waits until `count` events have been announced or played.
 func _heard(seen: Array[String], count: int) -> void:
 	await TestWait.until(self, func() -> bool: return seen.size() >= count, "%d events" % count)

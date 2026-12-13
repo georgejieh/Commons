@@ -1,11 +1,10 @@
 extends GdUnitTestSuite
-## Every public member of core/, game/, ui/ and data/ has a ## doc line of its own directly
-## above it (docs/CODE_STANDARD.md): a func, var, const, signal, enum or inner class whose
-## name does not start with an underscore, at the top of its script or of an inner class.
-## An annotation line, such as @export or @warning_ignore, may stand between the doc and
-## the member; a comment above a group documents only the first of it.
+## Every public member of core/, game/, ui/ and data/ has its own ## doc line directly above
+## it: a func, var, const, signal, enum or inner class whose name does not start with an
+## underscore. An annotation line may sit between the doc and the member; a comment above
+## a group documents only its first member.
 
-## A member line: annotations on the same line, static, then the kind and a public name.
+## Matches a member line: optional annotations and static, then the kind and a public name.
 const MEMBER: String = (
 	r"^(\t?)(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?"
 	+ r"(func|var|const|signal|enum|class)\s+([A-Za-z]\w*)"
@@ -58,7 +57,7 @@ func test_the_scan_catches_a_member_with_no_doc_line_of_its_own() -> void:
 	assert_array(names).contains_exactly(["opened", "SECOND", "shown", "make", "field"])
 
 
-## Each public member of the script with no ## line above it, as "path:line kind name".
+## Returns each public member without a ## line above it, as "path:line kind name".
 static func _undocumented(path: String, text: String) -> PackedStringArray:
 	var lines: PackedStringArray = text.split("\n")
 	var offences: PackedStringArray = []

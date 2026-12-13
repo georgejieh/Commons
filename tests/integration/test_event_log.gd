@@ -1,14 +1,14 @@
 extends GdUnitTestSuite
-## A full 24-Set run keeps only the current Set's log, and every Set's summary matches a
-## recount of that Set's raw events.
+## A full 24-Set run keeps only the current Set's log, and each Set's summary matches a recount
+## of that Set's raw events.
 
 const SEED: int = 3701
 const SETS: int = 24
-## Set intros before memory is first compared, so caches and pools have filled.
+## Set intros to skip before memory is compared, so caches and pools have filled.
 const WARM_UP: int = 4
-## One SetSummary per Set is the only growth allowed, with room for engine noise.
+## Growth allowed in object count: one SetSummary per Set, plus engine noise.
 const OBJECT_SLACK: int = 10
-## Far above one Set's events, far below 24 Sets' worth.
+## Upper bound on one Set's events; well below the total for 24 Sets.
 const MAX_SET_EVENTS: int = 2000
 
 var _mismatches: int = 0
@@ -19,7 +19,7 @@ var _sets_played: int = 0
 
 
 func before() -> void:
-	# Death is out of reach here, so the run lasts all 24 Sets whatever the bots score.
+	# Death is out of reach, so the run lasts all 24 Sets whatever the bots score.
 	var meters: MeterTable = RunDefaults.METERS.duplicate(true)
 	meters.famine.death = RunDefaults.PARAMS.meter_max + 1
 	meters.denunciation.death = RunDefaults.PARAMS.meter_max + 1
@@ -63,7 +63,7 @@ func _check_set(loop: RunLoop) -> void:
 	_sets_played += 1
 	var expected: SetSummary = _recount(loop.events(), loop.state.table)
 	var actual: SetSummary = loop.state.summaries[-1]
-	# Asserts here would add gdUnit objects to the count, so mismatches are tallied.
+	# Mismatches are counted because asserts here would add gdUnit objects to the count.
 	if actual.set_number != loop.state.set_number():
 		_mismatches += 1
 	for family: String in loop.state.table:
@@ -75,13 +75,13 @@ func _check_set(loop: RunLoop) -> void:
 	_log_sizes.append(loop.events().size())
 
 
-## At Set intro the last Set's log is gone, so what is left is the run itself.
+## At Set intro the previous Set's log is gone, so only the run itself remains.
 func _measure(loop: RunLoop) -> void:
 	if loop.flow.state() == RunFlow.State.SET_INTRO:
 		_objects.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
 
 
-## Walks the whole Set's log round by round, as ADR 0012 defines each count.
+## Recounts the whole Set's log round by round.
 func _recount(events: Array[RunEvent], families: Array[String]) -> SetSummary:
 	var summary: SetSummary = SetSummary.new(-1)
 	var landlord: int = Seats.NONE

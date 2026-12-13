@@ -1,11 +1,10 @@
 extends GdUnitTestSuite
-## ADR 0022's dark figures: every screen that shows Famine, Denunciation,
-## Resentment or the Quota's target shows "None reported" for a dark one and never its
-## true value, with no warning: no pulse, no sound and no dread on the board. The
-## setback, or the death, still comes.
+## Dark figures: every screen that shows Famine, Denunciation, Resentment or the Quota's target
+## shows "None reported" for a dark one and never its true value, with no warning (no pulse, sound
+## or dread on the board). The setback or the death still happens.
 
 const SEED: int = 7213
-## Values no other number on these screens shares.
+## Values that no other number on these screens shares.
 const FAMINE: int = 83
 const DENUNCIATION: int = 79
 const RESENTMENT: int = 71
@@ -33,7 +32,7 @@ func _loop() -> RunLoop:
 	return _app.controller.run_loop()
 
 
-## Puts the figures where no other number is and darkens those named, behind the
+## Gives the figures values no other number shares and darkens the named ones, behind the
 ## controller, as only tests and tools do.
 func _darken(figures: Array[String]) -> void:
 	var state: RunState = _loop().state
@@ -85,9 +84,9 @@ func test_the_table_hud_shows_a_dark_meter_and_norm_as_none_reported() -> void:
 	assert_str(_shown(hud)).contains(ShownFigures.none_reported())
 
 
-## With both meters and the norm dark, and at the stage past the last, where every figure
-## reads as a success in words, the words keep each figure's width, so the status line
-## stands whole at every text size on both screens.
+## With both meters and the norm dark, and at the stage past the last (where every figure reads as a
+## success in words), the words keep each figure's width, so the status line fits whole at every
+## text size on both screens.
 func test_the_status_line_stays_whole_while_figures_read_as_words() -> void:
 	_darken([RunCorrections.FAMINE, RunCorrections.DENUNCIATION, RunCorrections.NORM])
 	for filed: bool in [false, true]:
@@ -193,8 +192,8 @@ func test_the_year_and_round_pages_and_the_ending_show_none_reported() -> void:
 	_never_shows(ending, [DENUNCIATION])
 
 
-## The true meter keeps counting under the dark one: reported up past mid, its setback
-## comes as it always would.
+## The true meter keeps counting under the dark one: once reported up past mid, its setback comes as
+## usual.
 func test_the_setback_still_comes_for_a_dark_meter() -> void:
 	var state: RunState = RunState.new(SEED)
 	var loop: RunLoop = RunLoop.new(state, RunScript.bots(), SetConfig.new())

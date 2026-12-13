@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## Wild ranks (ADR 0029) in the rules engine: every generated move is a legal reading of
-## the cards it spends, every legal reading of every set of cards is generated, readings
-## of one set come strongest first, and with no wild card nothing changes.
+## Wild ranks in the rules engine: every generated move is a legal reading of the cards it
+## spends, every legal reading of a set of cards is generated, readings of one set come
+## strongest first, and with no wild card nothing changes.
 
 const SEED: int = 2918
 const FULL_HAND: int = 20
@@ -33,8 +33,8 @@ func _configs() -> Array[RuleSet]:
 	]
 
 
-## A random hand of cards, holding wilds wild cards first, as many as the deck has. Every
-## loop has a step limit, so a bad request ends the test instead of hanging it.
+## Returns rank counts for a random hand of `cards` cards that holds `wilds` wild cards (at
+## most as many as the deck has). Loops have a step limit so a bad request fails the test.
 func _hand(stream: RandomStream, cards: int, wilds: int, rules: RuleSet) -> PackedByteArray:
 	var counts: PackedByteArray = PackedByteArray()
 	counts.resize(Ranks.COUNT)
@@ -64,7 +64,7 @@ func _generate(counts: PackedByteArray, current: Pattern, rules: RuleSet) -> Arr
 	return MoveGenerator.generate(counts, MoveReference.mask_of(counts), current, rules, _map)
 
 
-## A random play from a random wild hand, to answer.
+## Returns a random play from a random wild hand, for the tests to answer.
 func _random_play(stream: RandomStream, rules: RuleSet) -> Pattern:
 	var moves: Array[Pattern] = _generate(
 		_hand(stream, FULL_HAND, stream.next_int(0, 4), rules), null, rules
@@ -105,7 +105,7 @@ func test_every_generated_move_is_a_legal_reading_of_its_cards() -> void:
 	assert_array(Array(failures.slice(0, 5))).is_empty()
 
 
-## Small hands, so the brute force can read every subset.
+## Checks a small hand, so the brute force can read every subset.
 func _subset_failures(
 	counts: PackedByteArray, current: Pattern, rules: RuleSet
 ) -> PackedStringArray:
@@ -144,7 +144,7 @@ func test_every_reading_of_every_subset_is_generated() -> void:
 	assert_array(Array(failures.slice(0, 5))).is_empty()
 
 
-## The rank orders the Cadres make: reversed (Inverted Order), a 3 above the 2s
+## Returns the rank orders the Cadres create: reversed (Inverted Order), a 3 above the 2s
 ## (Promotion of the Masses), and two ranks ranking as one (Class Enemy).
 func _changed_maps() -> Array[PackedByteArray]:
 	var reversed: PackedByteArray = Ranks.identity_map()
@@ -156,9 +156,9 @@ func _changed_maps() -> Array[PackedByteArray]:
 	return [reversed, promoted, shared]
 
 
-## The same two properties under the rules that change rank order or run length
-## (ADR 0021, ADR 0032): every generated move is a legal reading of its cards, and every
-## reading of every small subset is generated.
+## The same two properties under rules that change rank order or run length: every
+## generated move is a legal reading of its cards, and every reading of every small subset
+## is generated.
 func test_wild_moves_hold_under_changed_rank_orders_and_two_pair_runs() -> void:
 	var stream: RandomStream = RandomStream.new(SEED + 7)
 	var failures: PackedStringArray = []
@@ -211,7 +211,7 @@ func test_a_hand_with_no_wild_card_gets_exactly_the_plain_moves() -> void:
 	assert_int(mismatches).is_equal(0)
 
 
-## Plays of every kind from wild hands, for the order properties.
+## Returns plays of every kind from wild hands, for the order tests.
 func _sample(stream: RandomStream, rules: RuleSet, count: int) -> Array[Pattern]:
 	var sample: Array[Pattern] = []
 	for _try: int in count:
@@ -244,7 +244,8 @@ func test_comparison_is_a_strict_order() -> void:
 	assert_int(broken).is_equal(0)
 
 
-## Asymmetric, total where the shapes can meet, and transitive through every c.
+## Counts violations: `beats` must be asymmetric, total where the shapes can meet, and
+## transitive through every `c`.
 func _order_breaks(a: Pattern, b: Pattern, sample: Array[Pattern], rules: RuleSet) -> int:
 	var breaks: int = 0
 	var ab: bool = PlayComparator.beats(a, b, rules)
@@ -303,9 +304,9 @@ func test_lean_generation_is_the_complete_list_less_what_bots_never_need() -> vo
 	assert_int(mismatches).is_equal(0)
 
 
-## Budgets (ADR 0029): bots and Expert's rollouts use lean generation, the round the
-## complete list. Measured medians are about 2.6 ms and 5 ms for 20-card hands with one
-## wild rank, against 0.5 ms with none; the budgets leave room for a slower machine.
+## Bots and Expert's rollouts use lean generation, the round the complete list. Medians are
+## about 2.6 ms and 5 ms for 20-card hands with one wild rank, against 0.5 ms with none; the
+## budgets leave room for a slower machine.
 func test_wild_generation_stays_inside_its_budget() -> void:
 	var stream: RandomStream = RandomStream.new(SEED + 6)
 	var rules: RuleSet = _configs()[0]

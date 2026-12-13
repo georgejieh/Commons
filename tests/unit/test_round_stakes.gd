@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## A round has stakes (ADR 0047): once its multipliers are in, the losing side gives the
-## winners loser_pays_percent of what it scored. A landlord's win takes rent from each
-## peasant; a peasants' win seizes the landlord's share and halves it between them. Each
-## share is rounded down to a whole point, a total below zero gives nothing, and the three
-## totals keep their sum.
+## Round stakes: after multipliers, the losing side pays the winners loser_pays_percent of
+## its score. A landlord win takes rent from each peasant; a peasant win takes the landlord's
+## share and splits it between the peasants. Shares round down, totals below zero pay
+## nothing, and the three totals keep their sum.
 
 
 func _params(percent: int) -> ScoreParams:
@@ -12,7 +11,7 @@ func _params(percent: int) -> ScoreParams:
 	return params
 
 
-## A loser's share at the starting percent, as the rule rounds it.
+## Returns a loser's share at the default 33 percent, rounded down.
 func _share(total: float) -> float:
 	return floorf(total * 33 / 100.0)
 
@@ -56,7 +55,7 @@ func test_a_peasant_win_seizes_the_landlords_share_and_halves_it() -> void:
 		var moved: float = RoundTotals.stakes(totals, landlord, winner, _params(33))
 		assert_float(moved).is_equal(33.0)
 		assert_float(totals[landlord]).is_equal(67.0)
-		# 33 is odd: the lower peasant seat takes the extra point, so all of it is paid.
+		# 33 is odd, so the lower peasant seat takes the extra point and the whole share is paid.
 		var first: int = 0 if landlord != 0 else 1
 		var second: int = 3 - landlord - first
 		assert_float(totals[first]).is_equal(37.0)

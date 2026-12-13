@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## ADR 0030: a searching villager's plays are written to the run record, a resume replays
-## them without asking the searcher, a written play that no longer fits fails the resume,
+## Searched decisions: a searching villager's plays are written to the run record and a resume
+## replays them without asking the searcher. A written play that no longer fits fails the resume,
 ## an older save replays with the unlimited search, and only the live game searches.
 
 const SEED: int = 3007
@@ -37,8 +37,8 @@ func _configs() -> Array[BotConfig]:
 	]
 
 
-## A searcher that plays the first legal move the policy would not, so a replay that
-## searched again would not land where the run did.
+## A searcher that plays the first legal move the policy would not, so a replay that searched
+## again would not land where the run did.
 func _overturn(
 	view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig
 ) -> BotPlay:
@@ -137,7 +137,7 @@ func test_a_written_decision_that_no_longer_fits_fails_the_resume() -> void:
 		"left over": left_over
 	}
 	for case: String in tampered:
-		# Each keeps the shape a save may have: the replay refuses it, not the validator.
+		# Each keeps a shape a save may have: the replay refuses it, not the validator.
 		(
 			assert_bool(RunRecordCheck.is_valid(tampered[case]))
 			. override_failure_message(case)
@@ -146,9 +146,9 @@ func test_a_written_decision_that_no_longer_fits_fails_the_resume() -> void:
 		assert_object(_resume(tampered[case])).override_failure_message(case).is_null()
 
 
-## The game saves at every state move, and one inside a command comes before the
-## villagers that command sets playing. Such a save holds none of their plays, and the
-## resume decides them then, with the searcher, landing where the run did.
+## The game saves at every state move, and a save inside a command comes before the
+## villagers that command sets playing. Such a save holds none of their plays, so the resume
+## decides them with the searcher and lands where the run did.
 func test_a_save_written_inside_its_last_command_goes_on_live() -> void:
 	var loop: RunLoop = _loop(_overturn, TURNS)
 	var saved: Dictionary = _saved_inside_a_command(loop)
@@ -162,8 +162,8 @@ func test_a_save_written_inside_its_last_command_goes_on_live() -> void:
 	assert_str(_text(resumed.record.to_dict())).is_equal(_text(loop.record.to_dict()))
 
 
-## The villagers such a resume decides take the weights a tool hands in, as the run that
-## was saved gave them (ADR 0027).
+## The villagers such a resume decides use the weights a tool hands in, as the saved run
+## gave them.
 func test_a_resume_decides_with_the_weights_handed_in() -> void:
 	var saved: Dictionary = _saved_inside_a_command(_loop(_overturn, TURNS))
 	var seen: Array[int] = []
@@ -189,8 +189,8 @@ func test_a_resume_decides_with_the_weights_handed_in() -> void:
 		assert_int(samples).is_equal(12)
 
 
-## Plays on until a command sets a searching villager playing, and returns the record as
-## a save made inside that command reads back: without the plays the command led to.
+## Plays on until a command sets a searching villager playing, and returns the record as a
+## save made inside that command reads back, without the plays the command led to.
 func _saved_inside_a_command(loop: RunLoop) -> Dictionary:
 	var script: RunScript = RunScript.new()
 	var was: int = loop.record.decisions.size()
@@ -281,7 +281,7 @@ func test_a_scripted_or_unsearching_seat_is_never_searched() -> void:
 	assert_bool(SearchedDecisions.searches(configs[1])).is_false()
 
 
-## A searching seat decides with the weights a tool hands in, and gets its own back.
+## A searching seat decides with the weights a tool hands in, and gets its own back afterwards.
 func test_a_searching_seat_decides_with_the_weights_handed_in() -> void:
 	var rules: RuleSet = RuleSet.default_rules()
 	var deal: DealResult = SelfPlay.deal_from_seed(SEED)

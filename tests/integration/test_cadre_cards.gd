@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## On the store counter a Cadre card prints its art, or the empty frame for it, its name
-## and its full rules, and its Buy button carries the tooltip; on the table's notice board
-## a card shows its art and keeps its name and rules in its tooltip.
+## Cadre cards on the store counter print their art (or the empty frame), name and full
+## rules, and the Buy button carries the tooltip; on the table's notice board a card shows
+## its art and keeps its name and rules in its tooltip.
 
 const SEED: int = 4301
 
@@ -39,7 +39,7 @@ func test_store_cards_print_name_and_rules_and_buy_shows_no_plain_tooltip() -> v
 		var buy: Button = panel.find_children("*", "Button", true, false)[0]
 		assert_str(buy.tooltip_text).is_empty()
 		var title: String = tr("modifier.%s.name" % stock[slot])
-		# The name is printed once, and the full rules under it.
+		# The name is printed once, with the full rules under it.
 		var names: Array[Node] = _labels(panel).filter(
 			func(label: Node) -> bool: return (label as Label).text == title
 		)
@@ -64,7 +64,7 @@ func test_focusing_a_buy_button_reads_the_cadre_out() -> void:
 	var buy: Button = card.find_children("*", "Button", true, false)[0]
 	buy.focus_entered.emit()
 	await await_idle_frame()
-	# The shared slip reads it out, under the card and clear of it.
+	# The shared slip shows the rules under the card and clear of it.
 	assert_bool(slip.visible).is_true()
 	var first: String = _app.controller.store.store_stock()[0]
 	assert_str(slip.shown_rule()).is_equal(ScreenKit.rule_text(_app.controller, first))
@@ -89,8 +89,8 @@ func test_the_notice_board_cards_carry_the_tooltip() -> void:
 	assert_int(_labels(board).size()).is_equal(0)
 
 
-## A Cadre that changes two plays' scores in quick succession swings and swells once on
-## its pin: the second jiggle ends the first's swing and swell.
+## A Cadre that changes the scores of two plays in quick succession swings and swells once
+## on its pin: the second jiggle ends the first's swing and swell.
 func test_a_second_jiggle_ends_the_first() -> void:
 	Settings.set_value("reduced_motion", false)
 	var stock: Array[String] = _app.controller.store.store_stock()
@@ -121,7 +121,7 @@ func test_buying_seals_the_card_and_pins_it_to_your_board() -> void:
 	var counter: HBoxContainer = cadres.row
 	var buy: Button = counter.get_child(slot).find_children("*", "Button", true, false)[0]
 	buy.pressed.emit()
-	# The purchase is made at once; only its show takes time.
+	# The purchase happens at once; only its animation takes time.
 	assert_array(_app.controller.state_copy().inventory.cadres).contains([bought])
 	assert_bool(store.cadres.is_buying()).is_true()
 	var seal: InkSeal = cadres.seal

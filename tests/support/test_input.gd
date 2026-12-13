@@ -1,11 +1,10 @@
 class_name TestInput
 extends RefCounted
-## A player's presses for tests. Each goes through Input as a real press does, down and
-## then up, so it reaches whatever handles it the way the player's would; the suite then
-## waits two frames for what the press set off.
+## Simulated player input for tests. Presses go through Input as down then up, and the suite
+## then waits two frames for the effects.
 
 
-## Presses and lets go of the key code.
+## Presses and releases key `code`.
 static func tap_key(suite: GdUnitTestSuite, code: Key) -> void:
 	for down: bool in [true, false]:
 		var key: InputEventKey = InputEventKey.new()
@@ -17,7 +16,7 @@ static func tap_key(suite: GdUnitTestSuite, code: Key) -> void:
 	await _settle(suite)
 
 
-## Presses and lets go of a pad's button.
+## Presses and releases a gamepad button.
 static func tap_pad(suite: GdUnitTestSuite, button: JoyButton) -> void:
 	for down: bool in [true, false]:
 		var pad: InputEventJoypadButton = InputEventJoypadButton.new()
@@ -28,13 +27,13 @@ static func tap_pad(suite: GdUnitTestSuite, button: JoyButton) -> void:
 	await _settle(suite)
 
 
-## Sends event into the suite's viewport, its position in the viewport's own pixels: a
-## mouse event reaches the control under its position, any other the control with the focus.
+## Sends `event` into the suite's viewport, with its position in viewport pixels. A mouse
+## event reaches the control under it; any other reaches the focused control.
 static func push(suite: GdUnitTestSuite, event: InputEvent) -> void:
 	suite.get_viewport().push_input(event, true)
 
 
-## Moves the pointer onto control's middle, as the player's mouse does, and waits a frame.
+## Moves the pointer to the centre of `control` and waits a frame.
 static func point_at(suite: GdUnitTestSuite, control: Control) -> void:
 	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
 	var middle: Vector2 = control.get_global_rect().get_center()
@@ -44,8 +43,8 @@ static func point_at(suite: GdUnitTestSuite, control: Control) -> void:
 	await suite.await_idle_frame()
 
 
-## Presses the shown button under root whose words are text, as a click does, and fails
-## suite when there is none.
+## Presses the visible button under `root` with label `text`, failing `suite` if there is
+## none.
 static func press(suite: GdUnitTestSuite, root: Node, text: String) -> void:
 	for button: Node in root.find_children("*", "BaseButton", true, false):
 		if button is Button and (button as Button).text == text:

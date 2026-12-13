@@ -1,15 +1,13 @@
 extends GdUnitTestSuite
-## A villager family's hunger and Denunciation through the run loop (ADR 0048): nothing
-## moves a household's hunger inside a Quota; at its close each seated household's moves
-## once, by whether what reached it met its own Quota, before starvation reads it; two
-## caught lies send a family to reeducation at the Quota's close with its count reset, and
-## the Set it comes back for names it; and both counts survive a save, from before this
-## change and from the middle of a Set.
+## Villager hunger and Denunciation through the run loop: hunger moves only at a Quota's
+## close, once per seated household, by whether what reached it met its own Quota, before
+## starvation reads it. Two caught lies send a family to reeducation with its count reset,
+## and both counts survive a save, including one from the middle of a Set.
 
 const SEEDS: int = 6
 
 
-## A roster run's first Set on sets, or on a curve no Set meets.
+## Starts a roster run's first Set on `sets`, or on a curve no Set meets if null.
 func _loop(seed_value: int, sets: SetConfig = null) -> RunLoop:
 	if sets == null:
 		sets = DebuffScript.hard_sets()
@@ -21,24 +19,23 @@ func _loop(seed_value: int, sets: SetConfig = null) -> RunLoop:
 	return loop
 
 
-## What reached the household in seat over the Quota's events: its landlord's banks and
+## Returns what reached the household in `seat` over `events`: its landlord's banks and
 ## its shares.
 func _take(events: Array[RunEvent], seat: int) -> float:
-	var took: float = 0.0
+	var total: float = 0.0
 	for event: RunEvent in events:
 		if event.seat != seat:
 			continue
 		if event.type == RunEvent.Type.BANKED:
-			took += event.amount
+			total += event.amount
 		elif event.type == RunEvent.Type.SHARE_PAID:
-			took += event.value
-	return took
+			total += event.value
+	return total
 
 
-## Across whole played Quotas, no household's hunger moves until the close; there each
-## seated household moves once, after the last split, down by the met row when what
-## reached it is at least half the curve's target for the rounds played, up by the missed
-## row when under; and both have happened.
+## Hunger moves only at the Quota's close: each seated household once, after the last split,
+## by the met row if what reached it is at least half the target for the rounds played, else
+## by the missed row. Both outcomes occur.
 func test_hunger_moves_once_at_the_close_by_the_households_quota() -> void:
 	var seen: Dictionary[String, bool] = {}
 	for seed_value: int in range(1, 2 * SEEDS + 1):
@@ -63,20 +60,20 @@ func test_hunger_moves_once_at_the_close_by_the_households_quota() -> void:
 			assert_int(move.seat).is_not_equal(RunLoop.PLAYER)
 			var met: bool = _take(events, move.seat) >= quota
 			var row: String = VillagerStates.MET if met else VillagerStates.MISSED
-			var most: int = RunDefaults.PARAMS.meter_max
-			var now: int = clampi(RunDefaults.METERS.source(row).amount, 0, most)
-			assert_int(move.value).is_equal(now)
-			assert_float(move.amount).is_equal(float(now))
+			var max_hunger: int = RunDefaults.PARAMS.meter_max
+			var new_hunger: int = clampi(RunDefaults.METERS.source(row).amount, 0, max_hunger)
+			assert_int(move.value).is_equal(new_hunger)
+			assert_float(move.amount).is_equal(float(new_hunger))
 			assert_str(move.text).is_equal(state.table[move.seat])
-			assert_int(state.villager_hunger[move.text]).is_equal(now)
+			assert_int(state.villager_hunger[move.text]).is_equal(new_hunger)
 			seen[row] = true
 	assert_bool(seen.has(VillagerStates.MET)).is_true()
 	assert_bool(seen.has(VillagerStates.MISSED)).is_true()
 
 
-## Starvation reads the hunger the close has just moved: the household that held the seat
-## and met its Quota falls from 20 to 0, its neighbour that was paid nothing rises to 40,
-## and the neighbour starves where the hunger before the close would have taken the other.
+## Starvation reads the hunger after the close has moved it: the household that held the
+## seat and met its Quota falls from 20 to 0, its neighbour that was paid nothing rises to
+## 40 and starves, where the hunger before the close would have taken the other.
 func test_starvation_reads_the_hunger_the_close_left() -> void:
 	var loop: RunLoop = _loop(4)
 	var state: RunState = loop.state
@@ -85,11 +82,11 @@ func test_starvation_reads_the_hunger_the_close_left() -> void:
 	state.villager_hunger[holder] = 20
 	state.famine = RunDefaults.METERS.famine.high
 	state.round_index = SetConfig.new().max_rounds()
-	var logged: SetLog = loop.set_log
-	logged.add(RunEvent.new(RunEvent.Type.BANKED, 1, 0, 750.0))
-	logged.add(RunEvent.new(RunEvent.Type.SHARE_PAID, 2, 0))
+	var events_log: SetLog = loop.set_log
+	events_log.add(RunEvent.new(RunEvent.Type.BANKED, 1, 0, 750.0))
+	events_log.add(RunEvent.new(RunEvent.Type.SHARE_PAID, 2, 0))
 	var close: QuotaClose = QuotaClose.new(
-		state, logged, ModifierStack.new(), RunDefaults.METERS, RunDefaults.PARAMS
+		state, events_log, ModifierStack.new(), RunDefaults.METERS, RunDefaults.PARAMS
 	)
 	close.close(SetConfig.new(), 1e9)
 	assert_int(state.villager_hunger[holder]).is_equal(0)
@@ -114,24 +111,24 @@ func test_two_caught_lies_send_a_family_away_and_its_return_is_named() -> void:
 	assert_int(Roster.entry(state, family_id).status).is_equal(RosterEntry.Status.REEDUCATION)
 	assert_int(state.villager_denunciation[family_id]).is_equal(0)
 	assert_int(_roster_changes(loop, family_id, RosterEntry.Status.REEDUCATION)).is_equal(1)
-	var back: bool = false
+	var returned: bool = false
 	for _set: int in RunDefaults.VILLAGE.reeducation_sets + 1:
 		assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.OK)
 		if _roster_changes(loop, family_id, RosterEntry.Status.ACTIVE) > 0:
-			back = true
+			returned = true
 			assert_int(Roster.entry(state, family_id).status).is_equal(RosterEntry.Status.ACTIVE)
 			break
 		RunScript.new().play_until_set_over(loop)
-	assert_bool(back).is_true()
+	assert_bool(returned).is_true()
 
 
 func _roster_changes(loop: RunLoop, family_id: String, status: RosterEntry.Status) -> int:
-	var found: int = 0
+	var count: int = 0
 	for event: RunEvent in loop.events():
-		var changed: bool = event.type == RunEvent.Type.ROSTER_CHANGED
-		if changed and event.text == family_id and event.value == status:
-			found += 1
-	return found
+		var is_roster_change: bool = event.type == RunEvent.Type.ROSTER_CHANGED
+		if is_roster_change and event.text == family_id and event.value == status:
+			count += 1
+	return count
 
 
 ## A save from before hunger loads with none, valid, and resumes.

@@ -1,19 +1,16 @@
 extends GdUnitTestSuite
-## Landlord's Ledger through real rounds of a run, the player holding it: while the player
-## is landlord, exactly the body cards of each play that the round's KITTY_TAKEN named are
-## doubled, by their own Grain, and the play's total is that arithmetic; as a peasant
-## nothing is. It holds with Struggle Session swapping a card into the kitty, with Levy
-## and Redistribution moving kitty cards to a peasant, after a redeal, across rounds the
-## player holds the seat in a row, and over a save resumed mid-round. Each doubling is
-## logged as the Ledger's CADRE_FIRED for the Grain it added, after the play's score.
+## Landlord's Ledger over real rounds with the player holding it: as landlord, exactly the
+## kitty cards in each play's body are doubled and the score matches; as a peasant, nothing
+## is. Also covers Struggle Session, Levy, Redistribution, redeals, consecutive landlord
+## rounds and a mid-round resume.
 
 const LEDGER: String = "landlords_ledger"
 const STEPS: int = 5000
 const SEEDS: int = 8
 
 
-## A run whose player holds the Ledger, in a Set no one can meet so every round plays, with
-## no debuffs unless pool names them.
+## Returns a run whose player holds the Ledger, in a Set with an unreachable Quota so every
+## round plays, with no debuffs unless `pool` names them.
 func _loop(seed_value: int, pool: Array[ModifierDef] = []) -> RunLoop:
 	var state: RunState = RunState.new(seed_value)
 	state.inventory.cadres.assign([LEDGER])
@@ -24,9 +21,9 @@ func _loop(seed_value: int, pool: Array[ModifierDef] = []) -> RunLoop:
 	return loop
 
 
-## Plays the Set out: the player claims the seat at every chance, or, with after_redeal,
-## only once the round has been dealt again, and else plays as RunScript does. check gets
-## the loop the first time each round waits on the player to play or swap.
+## Plays the Set out. The player bids for landlord at every chance, or with `after_redeal`
+## only after a redeal, and otherwise plays as RunScript does. Calls `check` with the loop
+## the first time each round waits on the player to play or swap.
 func _drive(loop: RunLoop, after_redeal: bool = false, check: Callable = Callable()) -> void:
 	var script: RunScript = RunScript.new()
 	var seen: int = -1
@@ -52,24 +49,24 @@ static func _redealt(loop: RunLoop) -> bool:
 	return false
 
 
-## Checks one play: the Ledger doubled exactly the kitty body cards when the player played
-## as landlord, by their own Grain, and nothing otherwise, and the score is that sum.
+## Checks one play: the Ledger doubled exactly the kitty cards in its body when the player
+## played as landlord and nothing otherwise, and the score equals the resulting sum.
 func _check_play(play: KittyPlay, loop: RunLoop) -> void:
-	var paid: bool = play.seat == RunLoop.PLAYER and play.landlord == RunLoop.PLAYER
+	var is_doubled_play: bool = play.seat == RunLoop.PLAYER and play.landlord == RunLoop.PLAYER
 	var expected: Array[int] = []
-	if paid:
+	if is_doubled_play:
 		expected = play.kitty_body()
 	assert_array(play.doubled()).contains_exactly_in_any_order(expected)
-	var extra: float = play.kitty_grain() if paid else 0.0
+	var extra: float = play.kitty_grain() if is_doubled_play else 0.0
 	assert_float(play.doubled_grain()).is_equal_approx(extra, 1e-9)
 	if play.seat != RunLoop.PLAYER:
 		return
 	var level: int = loop.state.hand_levels.level_of(play.pattern.type)
-	var plain: ScoreBreakdown = Scorer.score_play(
-		play.cards, play.pattern, level, RunLoop.PLAYER, paid, ModifierStack.new()
+	var base_score: ScoreBreakdown = Scorer.score_play(
+		play.cards, play.pattern, level, RunLoop.PLAYER, is_doubled_play, ModifierStack.new()
 	)
-	assert_float(play.scored.grain).is_equal_approx(plain.grain + extra, 1e-9)
-	var total: float = (plain.grain + extra) * plain.rate * plain.zeal
+	assert_float(play.scored.grain).is_equal_approx(base_score.grain + extra, 1e-9)
+	var total: float = (base_score.grain + extra) * base_score.rate * base_score.zeal
 	assert_float(play.scored.amount).is_equal_approx(total, 1e-6)
 
 
@@ -111,18 +108,18 @@ func test_struggle_sessions_swap_is_the_kitty_the_ledger_doubles() -> void:
 	for seed_value: int in range(1, SEEDS + 1):
 		var loop: RunLoop = _loop(seed_value)
 		loop.state.boss_id = "struggle_session"
-		var check: Callable = func(at: RunLoop) -> void:
-			if at.state.landlord_seat != RunLoop.PLAYER or at.state.round_index < 2:
+		var check: Callable = func(round_loop: RunLoop) -> void:
+			if round_loop.state.landlord_seat != RunLoop.PLAYER or round_loop.state.round_index < 2:
 				return
-			# Struggle Session put the player's highest card in the kitty before the bid,
-			# so the kitty the player took holds a card at least as high as the rest.
+			# Struggle Session moves the player's highest card into the kitty before the bid,
+			# so the kitty holds a card at least as high as any other in the hand.
 			var kitty: Array[int] = []
 			var top_kitty: int = -1
-			for card: CardInstance in at.deal().kitty:
+			for card: CardInstance in round_loop.deal().kitty:
 				kitty.append(card.id())
 				top_kitty = maxi(top_kitty, card.base_rank())
 			var top_rest: int = -1
-			for card: CardInstance in at.player_cards():
+			for card: CardInstance in round_loop.player_cards():
 				if not kitty.has(card.id()):
 					top_rest = maxi(top_rest, card.base_rank())
 			assert_int(top_kitty).is_greater_equal(top_rest)
@@ -183,19 +180,19 @@ func test_after_a_redeal_the_new_kitty_doubles_and_the_old_one_does_not() -> voi
 	var found: int = 0
 	for seed_value: int in range(1, 41):
 		var loop: RunLoop = _loop(seed_value)
-		# The kitties of the deals each round threw away, by the round's place in the log.
+		# Kitties discarded by redeals, keyed by the index of the round that follows.
 		var thrown: Dictionary[int, Array] = {}
 		var last_kitty: Array[int] = []
 		var script: RunScript = RunScript.new()
 		for _step: int in STEPS:
 			if loop.awaiting() == RunLoop.Awaiting.PLAYER_BID:
-				var now: Array[int] = _ids(loop.deal().kitty)
-				if _redealt(loop) and now != last_kitty:
+				var current_kitty: Array[int] = _ids(loop.deal().kitty)
+				if _redealt(loop) and current_kitty != last_kitty:
 					var upcoming: int = _started(loop)
 					if not thrown.has(upcoming):
 						thrown[upcoming] = []
 					thrown[upcoming].append_array(last_kitty)
-				last_kitty = now
+				last_kitty = current_kitty
 				loop.player_bid(_redealt(loop))
 				continue
 			if not script.act(loop):
@@ -206,9 +203,9 @@ func test_after_a_redeal_the_new_kitty_doubles_and_the_old_one_does_not() -> voi
 			if not redealt.has(play.round_number) or play.landlord != RunLoop.PLAYER:
 				continue
 			found += 1
-			var old: Array = thrown.get(play.round_number, [])
+			var old_kitty: Array = thrown.get(play.round_number, [])
 			for card: CardInstance in play.cards:
-				var old_only: bool = old.has(card.id()) and not play.kitty.has(card.id())
+				var old_only: bool = old_kitty.has(card.id()) and not play.kitty.has(card.id())
 				if old_only:
 					assert_bool(play.doubled().has(card.id())).is_false()
 		if found >= 4:
@@ -276,7 +273,7 @@ func test_a_save_mid_round_resumes_to_the_same_doublings() -> void:
 	assert_int(checked).is_greater(1)
 
 
-## How many rounds have started in the log so far.
+## Returns the number of rounds started in the log so far.
 static func _started(loop: RunLoop) -> int:
 	var count: int = 0
 	for event: RunEvent in loop.events():
@@ -285,7 +282,7 @@ static func _started(loop: RunLoop) -> int:
 	return count
 
 
-## The rounds, counted from 0, that were dealt again before they started.
+## Returns the zero-based indexes of rounds that were redealt before starting.
 static func _redealt_rounds(loop: RunLoop) -> Array[int]:
 	var found: Array[int] = []
 	var rounds: int = -1
@@ -301,7 +298,7 @@ static func _redealt_rounds(loop: RunLoop) -> Array[int]:
 	return found
 
 
-## Each play's doubled card IDs, in order.
+## Returns each play's doubled card IDs, in play order.
 func _doublings(loop: RunLoop) -> Array:
 	var all: Array = []
 	for play: KittyPlay in _plays(loop):

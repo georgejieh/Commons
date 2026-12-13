@@ -109,8 +109,8 @@ func test_every_round_accounts_for_all_cards() -> void:
 			played += event.round_event.card_ids.size()
 		elif event.round_event.type == RoundEvent.Type.ROUND_ENDED:
 			rounds += 1
-	# A finished round leaves cards only in the two losing hands, so play alone can't
-	# reach 54; every round still plays at least the winner's whole hand.
+	# A finished round leaves cards only in the two losing hands, so play alone cannot reach
+	# 54; every round still plays at least the winner's whole hand.
 	assert_int(rounds).is_greater(0)
 	assert_int(played).is_greater_equal(rounds * 17)
 
@@ -127,7 +127,7 @@ func test_plot_swaps_conserve_cards() -> void:
 	while loop.awaiting() == RunLoop.Awaiting.PLAYER_BID:
 		script.act(loop)
 	assert_int(loop.awaiting()).is_equal(RunLoop.Awaiting.PLAYER_SWAP)
-	var was: Array[int] = _ids(loop.player_cards()) + _ids(state.inventory.plot)
+	var ids_before: Array[int] = _ids(loop.player_cards()) + _ids(state.inventory.plot)
 	var hand_ids: Array[int] = [loop.player_cards()[0].id()]
 	var plot_ids: Array[int] = [state.inventory.plot[0].id()]
 	assert_int(loop.player_swap(hand_ids, [] as Array[int])).is_equal(RunLoop.Reason.ILLEGAL)
@@ -136,9 +136,9 @@ func test_plot_swaps_conserve_cards() -> void:
 	for card: CardInstance in loop.round_state().view_for(RunLoop.PLAYER).own_cards:
 		given = card if card.id() == plot_ids[0] else given
 	var now: Array[int] = _ids(loop.player_cards()) + _ids(state.inventory.plot)
-	# The kitty is in the landlord's hand by the swap; the plot card is in both (ADR 0038).
-	assert_int(now.size()).is_equal(was.size())
-	for card_id: int in was:
+	# The kitty is in the landlord's hand by the swap; the plot card is in both.
+	assert_int(now.size()).is_equal(ids_before.size())
+	for card_id: int in ids_before:
 		if card_id != hand_ids[0]:
 			assert_bool(now.has(card_id)).is_true()
 	assert_object(given).is_not_null()
@@ -151,19 +151,19 @@ func test_commands_out_of_turn_are_refused() -> void:
 	var loop: RunLoop = RunLoop.new(RunState.new(SEEDS[0]), RunScript.bots())
 	assert_int(loop.player_bid(true)).is_equal(RunLoop.Reason.NOT_AWAITED)
 	assert_int(loop.start_set()).is_equal(RunLoop.Reason.OK)
-	var was: String = JSON.stringify(loop.state.to_dict())
+	var json_before: String = JSON.stringify(loop.state.to_dict())
 	assert_int(loop.start_set()).is_equal(RunLoop.Reason.NOT_AWAITED)
-	assert_str(JSON.stringify(loop.state.to_dict())).is_equal(was)
-	var none: Array[int] = []
+	assert_str(JSON.stringify(loop.state.to_dict())).is_equal(json_before)
+	var no_ids: Array[int] = []
 	if loop.awaiting() != RunLoop.Awaiting.PLAYER_NEED:
 		assert_int(loop.player_need(1)).is_equal(RunLoop.Reason.NOT_AWAITED)
 	if loop.awaiting() != RunLoop.Awaiting.PLAYER_PLAY:
-		assert_int(loop.player_play(none)).is_equal(RunLoop.Reason.NOT_AWAITED)
+		assert_int(loop.player_play(no_ids)).is_equal(RunLoop.Reason.NOT_AWAITED)
 	if loop.awaiting() != RunLoop.Awaiting.PLAYER_BID:
 		assert_int(loop.player_bid(false)).is_equal(RunLoop.Reason.NOT_AWAITED)
-	assert_int(loop.player_swap(none, none)).is_equal(RunLoop.Reason.NOT_AWAITED)
+	assert_int(loop.player_swap(no_ids, no_ids)).is_equal(RunLoop.Reason.NOT_AWAITED)
 	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.NOT_AWAITED)
-	assert_str(JSON.stringify(loop.state.to_dict())).is_equal(was)
+	assert_str(JSON.stringify(loop.state.to_dict())).is_equal(json_before)
 
 
 ## An all-pass bid redeals on the deal stream and bidding starts again.
@@ -176,12 +176,12 @@ func test_an_all_pass_redeals_and_the_round_goes_on() -> void:
 		var types: Array[int] = []
 		for event: RunEvent in loop.events():
 			types.append(event.type)
-		var at: int = types.find(RunEvent.Type.REDEALT)
-		if at < 0:
+		var redeal_index: int = types.find(RunEvent.Type.REDEALT)
+		if redeal_index < 0:
 			continue
 		found = true
-		assert_int(types[at + 1]).is_equal(RunEvent.Type.DEALT)
-		assert_int(types.find(RunEvent.Type.LANDLORD_CHOSEN, at)).is_greater(at)
+		assert_int(types[redeal_index + 1]).is_equal(RunEvent.Type.DEALT)
+		assert_int(types.find(RunEvent.Type.LANDLORD_CHOSEN, redeal_index)).is_greater(redeal_index)
 		assert_int(loop.awaiting()).is_equal(RunLoop.Awaiting.SET_OVER)
 		break
 	assert_bool(found).is_true()
@@ -227,8 +227,8 @@ func _ids(cards: Array[CardInstance]) -> Array[int]:
 	return ids
 
 
-## The meter table with the missed target moved to another meter and size, so a missed
-## Set drives that meter through the loop's real path.
+## The meter table with the missed target moved to another meter and size, so a missed Set
+## drives that meter through the loop's real path.
 func _meters_with_miss(meter: String, amount: int) -> MeterTable:
 	var table: MeterTable = RunDefaults.METERS.duplicate()
 	var sources: Array[MeterSource] = []
@@ -276,7 +276,7 @@ func test_mid_denunciation_sends_you_to_reeducation_in_place_of_the_store() -> v
 	var meters: MeterTable = _meters_with_miss(RunMeters.DENUNCIATION, 50)
 	var loop: RunLoop = _missed_set(meters, state)
 	assert_bool(state.reeducation_due).is_true()
-	# Filled after play, so the script needn't swap; the Set-end checkpoint keeps it.
+	# Filled after play so the script need not swap; the Set-end checkpoint keeps it.
 	state.inventory.plot.append(
 		CardInstance.new(CardInstance.FIRST_PLOT_ID, 12, 0, CardInstance.Origin.PLOT)
 	)
@@ -336,7 +336,7 @@ func test_caught_lies_raise_the_liars_denunciation() -> void:
 	assert_int(player_caught + villagers_caught.size()).is_greater(0)
 	var per_lie: int = RunDefaults.METERS.source(RunMeters.CAUGHT_LIE).amount
 	assert_int(state.denunciation).is_equal(player_caught * per_lie)
-	# A villager's own row is its own (ADR 0048), up to the meter's most.
+	# A villager's own row is its own, up to the meter's maximum.
 	var villager_lie: int = RunDefaults.METERS.source(VillagerStates.CAUGHT_LIE).amount
 	for family_id: String in villagers_caught:
 		assert_int(state.villager_denunciation[family_id]).is_equal(

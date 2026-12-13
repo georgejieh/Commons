@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## Each declaring seat rolls the audit die once, and a face at or below the audit
-## faces checks its claim. The faces are base + informer + the audit hook, capped below
-## certain; a checked lie is caught and stands at nothing, so the split is made among the
-## claims left standing (ADR 0047).
+## Each declaring seat rolls the audit die once, and a face at or below the audit faces
+## checks its claim. Audit faces are base + informer + the audit hook, capped below certain.
+## A checked lie is caught and counts as nothing, so the split is among the remaining claims.
 
 const PARAMS: AuditParams = preload("res://data/run/audit.tres")
 const TRUE_NEED: int = 10
@@ -10,7 +9,7 @@ const SPLITS: int = 10000
 const SEEDS: int = 4000
 
 
-## Adds every face it can to the audit, as the Work-Point Audit debuff might.
+## Adds enough faces to audit every seat, like the Work-Point Audit debuff.
 class AuditAll:
 	extends ModifierEffect
 
@@ -64,7 +63,7 @@ func test_every_seat_rolls_and_every_roll_comes_before_any_audit() -> void:
 	var caught: Array[int] = NeedAudit.run(
 		seats, needs, TRUE_NEED, PARAMS.die_sides, PARAMS.die_sides, RandomStream.new(5), events
 	)
-	# Every face is an audit face here, so both claims are checked.
+	# Every face is an audit face, so both claims are checked.
 	assert_array(caught).contains_exactly([0])
 	assert_int(needs[0]).is_equal(0)
 	assert_int(events.size()).is_equal(4)
@@ -102,8 +101,8 @@ func test_the_roll_is_the_same_for_the_same_seed() -> void:
 			assert_str(first[index].describe()).is_equal(second[index].describe())
 
 
-## The face each roll shows is what decided it: an audit follows exactly the seats whose
-## face was at or below the audit faces.
+## The audit outcome follows the roll: exactly the seats whose face is at or below the
+## audit faces are audited.
 func test_the_face_in_the_event_decides_the_audit() -> void:
 	for seed_value: int in 300:
 		var faces: int = 1 + seed_value % 3
@@ -131,8 +130,8 @@ func test_the_stream_moves_the_same_whether_or_not_anyone_lied() -> void:
 	assert_str(honest.save_state()).is_equal(lying.save_state())
 
 
-## Over many seeds the share of claims audited comes to the faces over the sides: one
-## face in six alone, two with the informer.
+## Over many seeds the share of claims audited equals audit faces over die sides: one in six
+## alone, two in six with the informer.
 func test_the_audit_share_comes_to_the_faces_over_the_sides() -> void:
 	var informer: int = PARAMS.base_faces + PARAMS.informer_faces
 	for faces: int in [PARAMS.base_faces, informer]:
@@ -161,10 +160,9 @@ func test_the_split_after_a_caught_lie_pays_the_liar_nothing() -> void:
 	assert_float(state.set_progress).is_equal(0.0)
 
 
-## Over 10,000 splits, every bot lies and the player declares above true need. Checked
-## declarations come to the faces over the sides within a point and a half, the shares
-## paid always equal a split among the claims left standing, nothing when none stands, and
-## a lone caught liar is paid nothing.
+## Over 10,000 splits where every bot lies and the player declares above true need: audited
+## shares match audit faces over die sides within 1.5 points, payments always equal a split
+## among the remaining claims (nothing when none remain), and a lone caught liar gets nothing.
 func _simulate(faces: int) -> float:
 	var state: RunState = RunState.new(77)
 	state.landlord_seat = 1
@@ -204,7 +202,7 @@ func test_audit_rates_match_the_configuration_over_10000_splits() -> void:
 		assert_float(rate).is_between(expected - 0.015, expected + 0.015)
 
 
-## Two lying seats rolled on a stream seeded seed_value, at faces audit faces.
+## Rolls the audit for two lying seats on a stream seeded `seed_value` with `faces` audit faces.
 func _roll(seed_value: int, faces: int) -> Array[RunEvent]:
 	var events: Array[RunEvent] = []
 	var seats: Array[int] = [0, 2]
@@ -214,7 +212,7 @@ func _roll(seed_value: int, faces: int) -> Array[RunEvent]:
 	return events
 
 
-## What a split of 10,000 pays each seat when the claims not caught share it by need.
+## Returns what a split of 10,000 pays each seat when the uncaught claims share it by need.
 func _standing_split(seats: Array[int], needs: PackedInt64Array, caught: Array[int]) -> Array:
 	var paid: Array = [0, 0]
 	var standing: PackedInt64Array = PackedInt64Array()

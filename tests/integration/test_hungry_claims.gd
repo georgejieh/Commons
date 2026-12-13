@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## Qin at the table when Famine is high (ADR 0043): in a whole Set above the band, every
-## claim Qin makes above the fair half is counted for the dossier, and none is below it;
-## the dossier says so once there is one to report and not before; a save from before the
-## count loads with none; and the bots play the Sets with no refused action.
+## Qin at the table when Famine is high: in a whole Set above the band, every claim Qin makes
+## above the fair half is counted for the dossier, and none below it. The dossier reports it only
+## once there is a count, a save from before the count loads with none, and the bots play the Sets
+## with no refused action.
 
 const SEED: int = 4311
 const STEPS: int = 1500
@@ -17,7 +17,7 @@ func after_test() -> void:
 		_app = null
 
 
-## A run whose only families are Qin and Wang, so both are seated, at the Famine given.
+## A run whose only families are Qin and Wang, so both are seated, at the given Famine.
 func _loop(seed_value: int, famine: int) -> RunLoop:
 	var state: RunState = RunState.new(seed_value)
 	Roster.start(state, RunDefaults.VILLAGE, [])

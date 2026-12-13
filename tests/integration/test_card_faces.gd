@@ -76,8 +76,8 @@ func test_the_card_stock_is_lit_through_its_normal_map() -> void:
 	assert_int(frame.light_mask).is_equal(Lighting.MASK)
 
 
-## What each rank shows in the middle, written out rather than asked of CardArt: pips
-## (3 to 10, ace and two) show their suit, jack to king their court art, jokers theirs.
+## Expected centre picture of `card`, written out independently of CardArt: suit pips for 3 to 10,
+## ace and two; court art for jack to king; joker art for jokers.
 func _expected_picture(art: CardArt, card: CardInstance) -> Texture2D:
 	match card.base_rank():
 		Ranks.JACK:

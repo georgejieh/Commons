@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## The round's result stands on its banner until the player lets it go (ADR 0047): no time
-## takes it down; a click, the confirm key or a pad's A lets it go, once, and only after
-## the banner is in and has stood its least time; the input that lets it go reaches nothing
-## under it; the queue holds the round's last events until then and plays them after; and
-## the line under it names the confirm key as it is bound.
+## The round's result stays on its banner until the player dismisses it: no time takes it
+## down; a click, the confirm key or a pad's A dismisses it once, and only after the banner
+## is in and has shown for its minimum time; that input reaches nothing under it; the queue
+## holds the round's last events until then and plays them after; and the line under it
+## names the confirm key as bound.
 
 const SEED: int = 4242
 
@@ -39,7 +39,7 @@ func _stage() -> Array[Node]:
 	var seats: Dictionary[int, SeatPanel] = {}
 	moments.setup(ledger, pile, motion, player, seats, names, {})
 	ledger.setup(names)
-	# As the table does: what a skip plays at once is played quietly.
+	# As the table does: events a skip plays at once play silently.
 	player.played.connect(func(event: RunEvent) -> void: moments.on_event(event, player.flushing))
 	return [moments, player, under]
 
@@ -61,8 +61,8 @@ func _can_go(moments: TableMoments) -> Callable:
 	return func() -> bool: return moments.result.can_let_go()
 
 
-## No time takes the result down: past the whole show and hold a banner had before, and
-## the round's hold, it still stands and the round's last events wait behind it.
+## No time takes the result down: past the banner's whole show and hold and the round's
+## hold, it still shows and the round's last events wait behind it.
 func test_the_result_stands_until_the_player_lets_it_go() -> void:
 	Settings.set_value("reduced_motion", false)
 	var staged: Array[Node] = _stage()
@@ -70,9 +70,9 @@ func test_the_result_stands_until_the_player_lets_it_go() -> void:
 	var player: EventPlayer = staged[1]
 	_end_round(player)
 	await TestWait.until(self, _waiting(moments), "the result to stand")
-	var held: float = Callout.seconds_for(Callout.Tier.TAKEOVER)
+	var takeover_seconds: float = Callout.seconds_for(Callout.Tier.TAKEOVER)
 	# Timed: the subject is that no time takes the result down, so time passes.
-	await get_tree().create_timer(held + UiMotion.PRESETS.round_end_hold + 0.5).timeout
+	await get_tree().create_timer(takeover_seconds + UiMotion.PRESETS.round_end_hold + 0.5).timeout
 	assert_bool(moments.callout.is_waiting()).is_true()
 	assert_bool(player.is_idle()).is_false()
 	assert_int(player.next_event().type).is_equal(RunEvent.Type.STAKES_PAID)
@@ -82,8 +82,8 @@ func test_the_result_stands_until_the_player_lets_it_go() -> void:
 	assert_str(moments.result.hint()).contains(ResultBanner.confirm_key())
 
 
-## A click, the confirm key and a pad's A each let the result go, once, only after its
-## least time; what lets it go presses nothing under it, and the queue plays on.
+## A click, the confirm key and a pad's A each dismiss the result once, only after its
+## minimum time; the dismissing input presses nothing under it, and the queue plays on.
 func test_each_input_lets_it_go_once_and_only_after_its_least_time() -> void:
 	Settings.set_value("reduced_motion", false)
 	for input: String in ["click", "key", "pad"]:
@@ -107,7 +107,7 @@ func test_each_input_lets_it_go_once_and_only_after_its_least_time() -> void:
 		var idle: Callable = func() -> bool: return player.is_idle()
 		await TestWait.until(self, idle, "the queue to play on after " + input)
 		assert_int(pressed[0]).override_failure_message(input + " pressed under").is_equal(0)
-		# Once it is gone the next press lets nothing more go, and a click is the table's
+		# Once it is gone the next press dismisses nothing more, and a click goes to the table
 		# again: it reaches the button under.
 		await _give(input)
 		assert_int(gone[0]).override_failure_message(input).is_equal(1)
@@ -120,19 +120,19 @@ func test_each_input_lets_it_go_once_and_only_after_its_least_time() -> void:
 		await await_idle_frame()
 
 
-## One press of input, as the player makes it: a click in the window's middle, the
-## confirm key or a pad's A.
+## One press of input as the player makes it: a click in the window's middle, the confirm
+## key or a pad's A.
 func _give(input: String) -> void:
 	match input:
 		"click":
 			var middle: Vector2 = get_viewport().get_visible_rect().get_center()
-			for down: bool in [true, false]:
+			for is_pressed: bool in [true, false]:
 				var click: InputEventMouseButton = InputEventMouseButton.new()
 				click.button_index = MOUSE_BUTTON_LEFT
-				click.pressed = down
+				click.pressed = is_pressed
 				click.position = middle
 				click.global_position = middle
-				click.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+				click.button_mask = MOUSE_BUTTON_MASK_LEFT if is_pressed else 0
 				TestInput.push(self, click)
 			await await_idle_frame()
 			await await_idle_frame()
@@ -142,8 +142,8 @@ func _give(input: String) -> void:
 			await TestInput.tap_pad(self, JOY_BUTTON_A)
 
 
-## Under motion off the result stands the same: no time takes it down, and it can be let
-## go as soon as it has stood its least time.
+## With motion off the result behaves the same: no time takes it down, and it can be
+## dismissed as soon as its minimum time has passed.
 func test_with_motion_off_the_result_waits_the_same() -> void:
 	Settings.set_value("reduced_motion", true)
 	var staged: Array[Node] = _stage()
@@ -172,8 +172,8 @@ func test_a_skipped_round_end_waits_on_nothing() -> void:
 	assert_bool(player.is_idle()).is_true()
 
 
-## The line under the result names the space bar while it is a confirm key, the confirm
-## key as it is bound once it is not, and the pad's button once a pad was used last.
+## The line under the result names the space bar while it is a confirm key, the confirm key
+## as bound once it is not, and the pad's button once a pad was last used.
 func test_the_hint_names_the_key_as_bound() -> void:
 	var staged: Array[Node] = _stage()
 	var result: ResultBanner = (staged[0] as TableMoments).result
@@ -192,8 +192,8 @@ func test_the_hint_names_the_key_as_bound() -> void:
 	assert_str(result.hint()).is_equal(tr("banner.go_on").format({"key": KeyBindings.label(KEY_F)}))
 
 
-## At the table itself: a real round's end stands over the hand and Play, and the click
-## that lets it go picks no card and presses nothing of the table's.
+## At the table itself: a real round's end shows over the hand and Play, and the click that
+## dismisses it picks no card and presses no table button.
 func test_at_the_table_the_click_reaches_nothing_under() -> void:
 	Settings.set_value("reduced_motion", true)
 	AppKit.fresh_saves(self)
@@ -219,21 +219,21 @@ func test_at_the_table_the_click_reaches_nothing_under() -> void:
 	var clicked: Array[int] = [0]
 	for button: Node in table.find_children("*", "BaseButton", true, false):
 		(button as BaseButton).pressed.connect(func() -> void: clicked[0] += 1)
-	# On a card of the hand if one shows, or else on a button of the action bar.
+	# On a card of the hand if one shows, otherwise on a button of the action bar.
 	var targets: Array[Node] = table.hand_view.find_children("*", "CardView", true, false)
 	targets.append_array(table.actions.find_children("*", "BaseButton", true, false))
-	var at: Vector2 = get_tree().root.get_visible_rect().get_center()
+	var center: Vector2 = get_tree().root.get_visible_rect().get_center()
 	for target: Node in targets:
 		if (target as Control).is_visible_in_tree():
-			at = (target as Control).get_global_rect().get_center()
+			center = (target as Control).get_global_rect().get_center()
 			break
-	for down: bool in [true, false]:
+	for is_pressed: bool in [true, false]:
 		var click: InputEventMouseButton = InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
-		click.pressed = down
-		click.position = get_tree().root.get_final_transform() * at
+		click.pressed = is_pressed
+		click.position = get_tree().root.get_final_transform() * center
 		click.global_position = click.position
-		click.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		click.button_mask = MOUSE_BUTTON_MASK_LEFT if is_pressed else 0
 		Input.parse_input_event(click)
 		Input.flush_buffered_events()
 	await await_idle_frame()

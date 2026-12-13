@@ -1,11 +1,11 @@
 extends GdUnitTestSuite
-## Every meter source moves its meter by its table row, mid-band setbacks fire once
-## per upward crossing with hysteresis, and either meter's death threshold is death.
+## Each meter source moves its meter by its table row, mid-band setbacks fire once per
+## upward crossing (with hysteresis), and either meter's death threshold is death.
 
 const TABLE: MeterTable = preload("res://data/run/meters.tres")
 
 
-## Halves every meter change, as a softening Cadre would.
+## Halves every meter change, like a softening Cadre.
 class Halve:
 	extends ModifierEffect
 
@@ -87,7 +87,7 @@ func test_rationing_starts_once_per_crossing_and_lifts_below_the_margin() -> voi
 	_apply(RunMeters.MISSED_TARGET)
 	_apply(RunMeters.DEBUFF_FAMINE)
 	assert_int(_setbacks(RunMeters.RATIONING).size()).is_equal(1)
-	# Dropping to just under mid stays inside the margin: rationing holds.
+	# Dropping just below mid stays inside the hysteresis margin, so rationing holds.
 	_state.famine = TABLE.famine.mid
 	_state.famine_armed = false
 	_state.famine -= 1
@@ -155,7 +155,7 @@ func test_bands_follow_the_thresholds() -> void:
 	assert_int(bands.band(bands.death)).is_equal(MeterBands.Band.DEATH)
 
 
-## Lowers a meter through a one-off source row, as a future relief source would.
+## Lowers a meter through a one-off source row, like a relief source.
 func _apply_lowering(meter: String, amount: int) -> void:
 	var table: MeterTable = MeterTable.new()
 	table.famine = TABLE.famine

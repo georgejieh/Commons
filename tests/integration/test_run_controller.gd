@@ -15,19 +15,19 @@ func test_ui_has_no_core_mutator_references() -> void:
 
 
 ## The bad fixtures each break the boundary once: one calls a loop command, one takes the
-## loop through the controller's way in for tests and tools, and one takes it after a
-## string with a hash in it, which is not a comment.
+## loop through the controller's entry point for tests and tools, and one does so after a
+## string containing a hash, which is not a comment.
 func test_checker_flags_a_mutator_and_ignores_comments() -> void:
 	assert_array(UiBoundaryCheck.scan(FIXTURES + "bad")).has_size(3)
 	assert_array(UiBoundaryCheck.scan(FIXTURES + "good")).is_empty()
 	assert_array(UiBoundaryCheck.scan(FIXTURES + "missing")).has_size(1)
-	# The seams tests and tools stock a shop and rebuild a run's modifiers through.
+	# The seams through which tests and tools stock a shop and rebuild a run's modifiers.
 	assert_array(UiBoundaryCheck.scan(FIXTURES + "seams")).has_size(2)
 
 
-## Every command the loop takes from the player is sent by the controller, and only
-## through _act(), which saves the run and reports a refusal: read from both scripts, so
-## a command added to the loop is checked without a list to keep.
+## Every command the loop takes from the player is sent by the controller, and only through
+## _act(), which saves the run and reports a refusal. Read from both scripts, so a command
+## added to the loop is checked without a list to keep.
 func test_every_player_command_goes_through_act() -> void:
 	var commands: Array[String] = []
 	for method: Dictionary in LOOP.get_script_method_list():
@@ -110,10 +110,10 @@ func test_a_refused_command_signals_and_changes_nothing() -> void:
 	controller.command_refused.connect(
 		func(command: String, _reason: int) -> void: refused.append(command)
 	)
-	var was: Dictionary = controller.state_copy().to_dict()
+	var dict_before: Dictionary = controller.state_copy().to_dict()
 	assert_int(controller.declare_need(5)).is_equal(RunLoop.Reason.NOT_AWAITED)
 	assert_array(refused).contains_exactly(["declare_need"])
-	assert_dict(controller.state_copy().to_dict()).is_equal(was)
+	assert_dict(controller.state_copy().to_dict()).is_equal(dict_before)
 
 
 func test_state_copy_is_not_the_run_state() -> void:
@@ -174,7 +174,7 @@ func test_a_save_in_the_store_resumes_with_the_same_stock() -> void:
 	service.delete()
 
 
-## A run resumed mid-round hands the view only events it has not read from the log.
+## A run resumed mid-round gives the view only events it has not read from the log.
 func test_a_resumed_run_never_repeats_an_event() -> void:
 	var service: SaveService = SaveService.for_run(TestFolder.of("test_controller") + "run.json")
 	service.delete()

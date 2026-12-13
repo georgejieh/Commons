@@ -1,17 +1,17 @@
 extends GdUnitTestSuite
-## ADR 0021's scoring Cadres, one golden scenario each through the real Scorer: the
-## effect, its boundary, and who it reaches. A private Cadre changes only its holder's
-## plays; a collective scoring one its holder's and, while the holder is a peasant, the
-## teammate's, never an opponent's (ADR 0039). Also how Model, Red Banner, Poor Peasants'
-## Association and Red Ink stack on one card, and where Zeal multipliers sit.
+## Scoring Cadres, one golden scenario each through the real Scorer: effect, boundary and
+## who it reaches. A private Cadre changes only its holder's plays; a collective one also
+## the teammate's while the holder is a peasant, never an opponent's. Also how Model, Red
+## Banner, Poor Peasants' Association and Red Ink stack on one card, and where Zeal
+## multipliers apply.
 
 const HOLDER: int = 0
 const OTHER: int = 1
-## Seat and landlord, x and y, of the plays a collective scoring Cadre held by seat 0 pays
+## (seat, landlord) pairs, as x and y, that a collective scoring Cadre held by seat 0 pays
 ## on: the holder as a peasant, the teammate, and the holder as landlord.
 const PAID: Array[Vector2i] = [Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 0)]
-## And those it never pays on: the landlord against the holder, and a peasant against the
-## holder as landlord.
+## (seat, landlord) pairs it never pays on: the landlord against the holder, and a peasant
+## against the holder as landlord.
 const UNPAID: Array[Vector2i] = [Vector2i(2, 2), Vector2i(1, 0)]
 const SPADE: int = 0
 const HEART: int = 1
@@ -47,13 +47,23 @@ func _score(
 	)
 
 
-## Scores the cards for at.x in a round whose landlord is at.y.
-func _score_at(stack: ModifierStack, cards: Array[CardInstance], at: Vector2i) -> ScoreBreakdown:
+## Scores `cards` for seat `seat_landlord.x` in a round whose landlord is `seat_landlord.y`.
+func _score_at(
+	stack: ModifierStack, cards: Array[CardInstance], seat_landlord: Vector2i
+) -> ScoreBreakdown:
 	var facts: PlayFacts = PlayFacts.new(
-		at.y, -1, PackedInt32Array([0, 0, 0]), PackedFloat64Array([0, 0, 0])
+		seat_landlord.y, -1, PackedInt32Array([0, 0, 0]), PackedFloat64Array([0, 0, 0])
 	)
 	return Scorer.score_play(
-		cards, _pattern(cards), 1, at.x, at.x == at.y, stack, Scorer.DEFAULT_PARAMS, 0, facts
+		cards,
+		_pattern(cards),
+		1,
+		seat_landlord.x,
+		seat_landlord.x == seat_landlord.y,
+		stack,
+		Scorer.DEFAULT_PARAMS,
+		0,
+		facts
 	)
 
 
@@ -71,11 +81,11 @@ func test_canteen_gives_the_holders_sides_trios_their_zeal_and_nothing_else() ->
 	]
 	var with_single: Array[CardInstance] = trio.duplicate()
 	with_single.append(_card(Ranks.KING, SPADE))
-	for at: Vector2i in PAID:
-		assert_float(_score_at(stack, trio, at).zeal).is_equal_approx(1.5, 0.0001)
-		assert_float(_score_at(stack, with_single, at).zeal).is_equal_approx(1.5, 0.0001)
-	for at: Vector2i in UNPAID:
-		assert_float(_score_at(stack, trio, at).zeal).is_equal(1.0)
+	for seat_landlord: Vector2i in PAID:
+		assert_float(_score_at(stack, trio, seat_landlord).zeal).is_equal_approx(1.5, 0.0001)
+		assert_float(_score_at(stack, with_single, seat_landlord).zeal).is_equal_approx(1.5, 0.0001)
+	for seat_landlord: Vector2i in UNPAID:
+		assert_float(_score_at(stack, trio, seat_landlord).zeal).is_equal(1.0)
 	# Outside a round nobody has a teammate.
 	assert_float(_score(stack, trio, OTHER).zeal).is_equal(1.0)
 	var pair: Array[CardInstance] = [_card(Ranks.FIVE, SPADE), _card(Ranks.FIVE, HEART)]
@@ -84,24 +94,40 @@ func test_canteen_gives_the_holders_sides_trios_their_zeal_and_nothing_else() ->
 
 func test_red_banner_adds_to_the_holders_sides_hearts_and_diamonds_not_jokers() -> void:
 	var stack: ModifierStack = _stack(["red_banner"])
-	for at: Vector2i in PAID:
-		assert_float(_score_at(stack, [_card(Ranks.SEVEN, HEART)], at).grain).is_equal(9.0)
-		assert_float(_score_at(stack, [_card(Ranks.SEVEN, DIAMOND)], at).grain).is_equal(9.0)
-		assert_float(_score_at(stack, [_card(Ranks.SEVEN, SPADE)], at).grain).is_equal(7.0)
-	for at: Vector2i in UNPAID:
-		assert_float(_score_at(stack, [_card(Ranks.SEVEN, HEART)], at).grain).is_equal(7.0)
+	for seat_landlord: Vector2i in PAID:
+		assert_float(_score_at(stack, [_card(Ranks.SEVEN, HEART)], seat_landlord).grain).is_equal(
+			9.0
+		)
+		assert_float(_score_at(stack, [_card(Ranks.SEVEN, DIAMOND)], seat_landlord).grain).is_equal(
+			9.0
+		)
+		assert_float(_score_at(stack, [_card(Ranks.SEVEN, SPADE)], seat_landlord).grain).is_equal(
+			7.0
+		)
+	for seat_landlord: Vector2i in UNPAID:
+		assert_float(_score_at(stack, [_card(Ranks.SEVEN, HEART)], seat_landlord).grain).is_equal(
+			7.0
+		)
 	var joker: Array[CardInstance] = [Deck.new().card(Deck.BIG_JOKER_ID)]
 	assert_float(_score(stack, joker).grain).is_equal(17.0)
 
 
 func test_poor_peasants_double_the_holders_sides_cards_printed_3_to_7() -> void:
 	var stack: ModifierStack = _stack(["poor_peasants_association"])
-	for at: Vector2i in PAID:
-		assert_float(_score_at(stack, [_card(Ranks.THREE, SPADE)], at).grain).is_equal(6.0)
-		assert_float(_score_at(stack, [_card(Ranks.SEVEN, SPADE)], at).grain).is_equal(14.0)
-		assert_float(_score_at(stack, [_card(Ranks.EIGHT, SPADE)], at).grain).is_equal(8.0)
-	for at: Vector2i in UNPAID:
-		assert_float(_score_at(stack, [_card(Ranks.THREE, SPADE)], at).grain).is_equal(3.0)
+	for seat_landlord: Vector2i in PAID:
+		assert_float(_score_at(stack, [_card(Ranks.THREE, SPADE)], seat_landlord).grain).is_equal(
+			6.0
+		)
+		assert_float(_score_at(stack, [_card(Ranks.SEVEN, SPADE)], seat_landlord).grain).is_equal(
+			14.0
+		)
+		assert_float(_score_at(stack, [_card(Ranks.EIGHT, SPADE)], seat_landlord).grain).is_equal(
+			8.0
+		)
+	for seat_landlord: Vector2i in UNPAID:
+		assert_float(_score_at(stack, [_card(Ranks.THREE, SPADE)], seat_landlord).grain).is_equal(
+			3.0
+		)
 
 
 ## A kicker scores nothing whatever its rank: a Trio of 8s carrying a 3.
@@ -165,10 +191,10 @@ func test_seed_grain_counts_met_quotas_and_feeds_the_holders_side() -> void:
 	stack.run_set_end(SetContext.new(0, true))
 	stack.run_set_end(SetContext.new(1, false))
 	stack.run_set_end(SetContext.new(2, true))
-	for at: Vector2i in PAID:
-		assert_float(_score_at(stack, single, at).grain).is_equal(7.0 + 6.0)
-	for at: Vector2i in UNPAID:
-		assert_float(_score_at(stack, single, at).grain).is_equal(7.0)
+	for seat_landlord: Vector2i in PAID:
+		assert_float(_score_at(stack, single, seat_landlord).grain).is_equal(7.0 + 6.0)
+	for seat_landlord: Vector2i in UNPAID:
+		assert_float(_score_at(stack, single, seat_landlord).grain).is_equal(7.0)
 	var effect: ModifierEffect = stack.ordered_entries()[0].effect
 	assert_int(effect.memo.value(SeedGrainEffect.MET)).is_equal(2)
 	assert_bool(effect.memo.fired).is_true()
@@ -243,7 +269,7 @@ func test_stakhanovite_grows_from_long_straights_from_the_next_one_on() -> void:
 	stack.run_turn_taken(TurnContext.new(HOLDER, OTHER, _pattern(six), 11, HOLDER))
 	assert_float(_score(stack, seven).zeal).is_equal_approx(2.0, 0.0001)
 	stack.run_turn_taken(TurnContext.new(HOLDER, OTHER, _pattern(seven), 4, HOLDER))
-	# Now 0.55 a card.
+	# After the second turn it is 0.55 a card.
 	assert_float(_score(stack, seven).zeal).is_equal_approx(2.1, 0.0001)
 	assert_float(_score(stack, six).zeal).is_equal_approx(1.55, 0.0001)
 	assert_float(_score(stack, seven, OTHER).zeal).is_equal(1.0)

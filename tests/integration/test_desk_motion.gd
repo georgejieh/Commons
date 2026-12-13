@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## The desk's things move as things (ADR 0046's amendment of 2026-12-05). Each control
-## plays its own motion when used and ends at rest; a press during a motion restarts it
-## and loses no command; the spectacles, the dish and the booklet hold their motion while
-## what they answer stands. A toy answers a touch with a motion and nothing else. Under
-## reduced motion nothing tweens and each control shows its end at once.
+## The desk's props move on use. Each control plays its motion and ends at rest; a press
+## during a motion restarts it and loses no command; the spectacles, dish and booklet hold
+## their motion while what they answer remains; a toy answers a touch with a motion and
+## nothing else. With reduced motion nothing tweens and each control shows its end at once.
 
 const SEEDS: Array[int] = [3, 5, 7, 11, 13, 17, 19, 23]
 const MOST_STEPS: int = 400
@@ -32,7 +31,7 @@ func _table() -> TableScreen:
 	return table
 
 
-## Plays the run on until the player is to lead a trick. False when no seed reaches it.
+## Plays the run on until the player is to lead a trick. False when no seed reaches that.
 func _to_lead() -> bool:
 	var driver: ControllerScript = ControllerScript.new()
 	for seed_value: int in SEEDS:
@@ -51,7 +50,7 @@ func _rested(button: PropButton) -> bool:
 	return not button.mover.is_running()
 
 
-## Every toy on the desk, the rack's and the pencil and the paperweight.
+## Every toy on the desk: the rack's, the pencil and the paperweight.
 func _toys(table: TableScreen) -> Array[DeskToy]:
 	var toys: Array[DeskToy] = []
 	toys.assign(table.hud.toys.values())
@@ -60,7 +59,7 @@ func _toys(table: TableScreen) -> Array[DeskToy]:
 	return toys
 
 
-## Clicks control's middle, through its turn: the pencil lies turned on its side.
+## Clicks the middle of `control`, through its turn; the pencil lies turned on its side.
 func _click(control: Control) -> void:
 	var middle: Vector2 = control.get_global_transform() * (control.size / 2.0)
 	var at: Vector2 = control.get_viewport().get_canvas_transform() * middle
@@ -87,7 +86,7 @@ func test_every_motion_begins_and_ends_at_rest() -> void:
 			_assert_rest(kind, 1.0, false, named)
 		else:
 			_assert_rest(kind, 1.0, true, named)
-			# A swing crosses its rest at each half swing, so this point is off any of them.
+			# A swing crosses its rest at each half swing, so this point is off all of them.
 			_assert_rest(kind, 0.3, false, named)
 	# A toy begins where it lies, and its strength never leaves it elsewhere.
 	for kind: ThingMotion.Kind in [
@@ -163,7 +162,7 @@ func test_the_spectacles_stay_open_while_the_hint_stands() -> void:
 	assert_bool(glasses.pose().face == ThingPose.Face.OPEN).is_true()
 	await await_idle_frame()
 	assert_float(glasses.mover.clock).is_equal(1.0)
-	# Another choice of cards is not the hint's: they fold and go back.
+	# A different choice of cards is not the hint's: the spectacles fold and go back.
 	_app.hand.clear()
 	var shut: Callable = func() -> bool: return glasses.mover.clock <= 0.0
 	await TestWait.until(self, shut, "the spectacles to fold")
@@ -194,7 +193,7 @@ func test_the_booklet_opens_out_of_the_rules_and_runs_back_into_it() -> void:
 	await TestWait.until(self, out, "the spread to come out")
 	assert_bool(rules.mover.is_held()).is_true()
 	sheet.shut()
-	# On its way back it takes no clicks, and goes once it is in the booklet.
+	# On its way back it takes no clicks, and disappears once it is in the booklet.
 	assert_bool(sheet.visible).is_true()
 	assert_int(sheet.mouse_behavior_recursive).is_equal(Control.MOUSE_BEHAVIOR_DISABLED)
 	var gone: Callable = func() -> bool: return not sheet.visible
@@ -218,22 +217,26 @@ func test_a_toy_answers_a_touch_and_does_nothing_else() -> void:
 	var awaiting: int = _app.controller.awaiting()
 	var chosen: Array[int] = _app.hand.selected_ids()
 	for toy: DeskToy in _toys(table):
-		var thing: Control = toy.target()
-		var rest: Transform2D = thing.get_global_transform()
-		assert_bool(thing.is_visible_in_tree()).override_failure_message(str(thing)).is_true()
-		assert_int(thing.focus_mode).is_equal(Control.FOCUS_NONE)
-		await _click(thing)
+		var toy_node: Control = toy.target()
+		var rest: Transform2D = toy_node.get_global_transform()
+		assert_bool(toy_node.is_visible_in_tree()).override_failure_message(str(toy_node)).is_true()
+		assert_int(toy_node.focus_mode).is_equal(Control.FOCUS_NONE)
+		await _click(toy_node)
 		var named: String = ThingMotion.Kind.find_key(toy.kind)
 		assert_bool(toy.mover.is_running()).override_failure_message(named).is_true()
 		var done: Callable = func() -> bool: return not toy.mover.is_running()
 		await TestWait.until(self, done, "%s to rest" % named)
-		assert_float(thing.rotation).override_failure_message(named).is_equal_approx(
+		assert_float(toy_node.rotation).override_failure_message(named).is_equal_approx(
 			toy.rest_turn(), 0.0001
 		)
-		assert_vector(thing.scale).override_failure_message(named).is_equal(Vector2.ONE)
+		assert_vector(toy_node.scale).override_failure_message(named).is_equal(Vector2.ONE)
 		# It ends where it began, to the pixel.
-		var now: Transform2D = thing.get_global_transform()
-		assert_bool(now.is_equal_approx(rest)).override_failure_message(named).is_true()
+		var current_transform: Transform2D = toy_node.get_global_transform()
+		(
+			assert_bool(current_transform.is_equal_approx(rest))
+			. override_failure_message(named)
+			. is_true()
+		)
 	assert_int(events[0]).is_equal(0)
 	assert_int(_app.controller.awaiting()).is_equal(awaiting)
 	assert_array(_app.hand.selected_ids()).is_equal(chosen)
@@ -262,7 +265,7 @@ func test_under_reduced_motion_nothing_tweens() -> void:
 	assert_bool(sheet.visible).is_false()
 
 
-## The furthest a motion turns over the share of its clock from 0 to until, in degrees.
+## The furthest a motion turns, in degrees, over the share of its clock from 0 to `until`.
 func _widest_turn(kind: ThingMotion.Kind, until: float) -> float:
 	var widest: float = 0.0
 	for step: int in 101:
@@ -288,12 +291,12 @@ func test_each_motion_is_big_enough_to_see() -> void:
 		if pose.face == ThingPose.Face.OPEN:
 			lifted = minf(lifted, pose.offset.y)
 	assert_float(lifted).is_less_equal(-20.0)
-	# The keys' first swing, and the paperweight's rock.
+	# The keys' first swing and the paperweight's rock.
 	assert_float(_widest_turn(ThingMotion.Kind.KEYS, 0.25)).is_greater_equal(14.0)
 	assert_float(_widest_turn(ThingMotion.Kind.ROCK, 1.0)).is_greater_equal(6.0)
 
 
-## The lowest key's tip at the keys' furthest point stands 16 px or more aside of rest.
+## The lowest key's tip at the keys' furthest point is 16 px or more from rest.
 func test_the_keys_tip_swings_far_enough_to_see() -> void:
 	var table: TableScreen = await _table()
 	var keys: PropButton = table.hud.menu
@@ -305,7 +308,7 @@ func test_the_keys_tip_swings_far_enough_to_see() -> void:
 	keys.mover.at(ThingMotion.Kind.KEYS, 1.0)
 
 
-## The tile on edge still shows its thickness, and at each end it stands its full height.
+## The tile on edge still shows its thickness, and at each end it is full height.
 func test_the_tile_turns_through_its_edge_and_ends_full_size() -> void:
 	var table: TableScreen = await _table()
 	var tile: PropButton = table.actions.sort
@@ -318,8 +321,8 @@ func test_the_tile_turns_through_its_edge_and_ends_full_size() -> void:
 	assert_object(tile.thing_rect()).is_equal(rest)
 
 
-## Unfolded, the spectacles spread across and stand centred over their label, rising no
-## higher than their open picture (fix 11: they lifted 22 px onto Pass's plate).
+## Unfolded, the spectacles spread across and are centred over their label, rising no
+## higher than their open picture.
 func test_the_spectacles_unfold_centred_over_their_label() -> void:
 	var table: TableScreen = await _table()
 	var glasses: PropButton = table.actions.hint

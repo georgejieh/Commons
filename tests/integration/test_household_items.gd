@@ -1,12 +1,9 @@
 extends GdUnitTestSuite
-## ADR 0039: whatever the player buys that changes how the game
-## is played works for the player's seat alone. Golden tricks from both sides for Mass
-## Line's and Model Worker's wild ranks and Industrialization's bigger bombs, alone, with
-## each other, and with Promotion of the Masses and Shock Brigade: what the player may play
-## and beat, what a villager may and may not play against it, and that a villager's card of
-## the player's wild rank is a plain card. The player is seat 0, as in a run; the landlord
-## leads and turns go 0, 1, 2. At the table Mass Line and Model Worker are the same thing,
-## ranks wild for the player's seat; one rank stands for Mass Line, two for both together.
+## Purchases that change how the game is played work for the player's seat alone: Mass Line's
+## and Model Worker's wild ranks and Industrialization's bigger bombs, alone and combined with each
+## other and with Promotion of the Masses and Shock Brigade. Covers what the player may play and
+## beat, what a villager may play against it, and that a villager's card of the player's wild rank
+## is a plain card. The player is seat 0; the landlord leads and turns go 0, 1, 2.
 
 const PLAYER: int = RunLoop.PLAYER
 const OK: RoundState.Reason = RoundState.Reason.OK
@@ -15,11 +12,11 @@ const ILLEGAL: RoundState.Reason = RoundState.Reason.ILLEGAL_PLAY
 const SEVENS: Array[int] = [Ranks.SEVEN]
 const SEVENS_QUEENS: Array[int] = [Ranks.SEVEN, Ranks.QUEEN]
 const BIG: Array[String] = ["industrialization"]
-## IDs for copies of a rank past the deck's four, as the private plot holds them.
+## IDs for copies of a rank beyond the deck's four, as the private plot holds them.
 const PLOT_ID: int = 900
 
 
-## Empty typed arrays, made fresh: two empty constants may be one array of one type.
+## Fresh empty typed arrays; two empty constants may be one array of one type.
 func _no_reform() -> Array[String]:
 	return []
 
@@ -28,8 +25,8 @@ func _no_wild() -> Array[int]:
 	return []
 
 
-## The table a run builds: the Cadres and Reforms held by the player, and the round's
-## wild ranks for the player's seat.
+## The table a run builds: the Cadres and Reforms the player holds and the round's wild ranks for
+## the player's seat.
 func _table(cadres: Array[String], reforms: Array[String], wild: Array[int]) -> SeatRules:
 	var stack: ModifierStack = ModifierStack.new()
 	for cadre: String in cadres:
@@ -44,7 +41,7 @@ func _table(cadres: Array[String], reforms: Array[String], wild: Array[int]) -> 
 	return table
 
 
-## Stacked hands; plot gives a seat extra copies of ranks past the deck's four.
+## Stacked hands; `plot` gives a seat extra copies of ranks beyond the deck's four.
 func _round(
 	table: SeatRules, seats: Array[String], landlord: int = 0, plot: Dictionary = {}
 ) -> RoundState:
@@ -60,8 +57,8 @@ func _round(
 	return RoundState.new(deal, landlord, table)
 
 
-## The seat to act plays its lowest-ID cards of these printed ranks, read the strongest
-## way its rules allow now.
+## The seat to act plays its lowest-ID cards of these printed ranks, read the strongest way its
+## current rules allow.
 func _play(round_state: RoundState, text: String) -> RoundState.Reason:
 	var seat: int = round_state.seat_to_act()
 	var wanted: PackedByteArray = RankText.counts(text)
@@ -102,7 +99,7 @@ func test_only_the_player_holds_the_wild_ranks() -> void:
 		assert_array(table.rules_for(PLAYER).wild_ranks()).is_equal(wild)
 		for villager: int in [1, 2]:
 			assert_array(table.rules_for(villager).wild_ranks()).is_empty()
-	# A test or the tournament still makes a rank wild for every seat.
+	# A test or the tournament can still make a rank wild for every seat.
 	var everyone: SeatRules = SeatRules.new(ModifierStack.new())
 	everyone.set_wild_ranks(SEVENS)
 	everyone.refresh()
@@ -110,7 +107,7 @@ func test_only_the_player_holds_the_wild_ranks() -> void:
 		assert_array(everyone.rules_for(seat).wild_ranks()).is_equal(SEVENS)
 
 
-## The player's 7 stands in; a villager's 7 is a 7, in what they may play and in what they
+## The player's 7 stands in; a villager's 7 is a 7, both in what they may play and in what they
 ## are offered.
 func test_the_player_alone_may_play_a_wild_card_as_another_rank() -> void:
 	var table: SeatRules = _table([], _no_reform(), SEVENS)
@@ -126,7 +123,7 @@ func test_the_player_alone_may_play_a_wild_card_as_another_rank() -> void:
 	assert_bool(_offers(pair, Pattern.Type.PAIR)).is_false()
 	assert_int(_play(pair, "J")).is_equal(OK)
 	_pass(pair)
-	# The player's lone 7 is a 7, as a play of wild cards alone keeps one at its own rank.
+	# The player's lone 7 stays a 7, since a play of only wild cards keeps its own rank.
 	assert_int(_play(pair, "7")).is_equal(DOES_NOT_BEAT)
 	# The same two cards are a Pair for the player.
 	var mine: RoundState = _round(table, ["T7JQ", "4457", "3456"])
@@ -134,7 +131,7 @@ func test_the_player_alone_may_play_a_wild_card_as_another_rank() -> void:
 	assert_int(_table_play(mine).type).is_equal(Pattern.Type.PAIR)
 
 
-## With two ranks wild, both are the player's alone.
+## With two ranks wild, both are wild for the player alone.
 func test_two_wild_ranks_are_both_the_players() -> void:
 	var table: SeatRules = _table([], _no_reform(), SEVENS_QUEENS)
 	var trick: RoundState = _round(table, ["Q7KK3", "Q7AA4", "3456"])
@@ -145,8 +142,8 @@ func test_two_wild_ranks_are_both_the_players() -> void:
 	assert_int(_play(trick, "AA")).is_equal(OK)
 
 
-## A villager's four 7s are a Bomb with no stand-in; the player's are the pure-wild bomb,
-## above every other Bomb and below the Rocket, whoever answers it.
+## A villager's four 7s are a Bomb with no stand-in; the player's are the pure-wild bomb, above
+## every other Bomb and below the Rocket, whoever answers it.
 func test_four_of_the_wild_rank_are_pure_wild_for_the_player_alone() -> void:
 	var table: SeatRules = _table([], _no_reform(), SEVENS)
 	var theirs: RoundState = _round(table, ["8888K", "7777Q", "3456"], 1)
@@ -177,8 +174,8 @@ func test_the_players_soft_bomb_falls_to_a_villagers_natural_bomb() -> void:
 	assert_int(_play(lead, "AAA7")).is_equal(DOES_NOT_BEAT)
 
 
-## Only the player may play a Bomb of five or more cards. Against one a villager has only
-## the Rocket: more cards beat fewer, so no villager Bomb of four answers it.
+## Only the player may play a Bomb of five or more cards. A villager can answer one only with the
+## Rocket, since more cards beat fewer and no four-card Bomb answers it.
 func test_industrialization_gives_the_player_alone_bigger_bombs() -> void:
 	var table: SeatRules = _table([], BIG, _no_wild())
 	var trick: RoundState = _round(table, ["9999K", "AAAA2", "sb34"], 0, {0: "9"})
@@ -200,8 +197,8 @@ func test_industrialization_gives_the_player_alone_bigger_bombs() -> void:
 	assert_int(_play(five, "8888")).is_equal(OK)
 
 
-## Together: the player's wild card makes a fifth, and four of a villager's own 7s never
-## answer it.
+## Combined: the player's wild card makes a fifth, and four of a villager's own 7s never answer
+## it.
 func test_mass_line_and_industrialization_together() -> void:
 	var table: SeatRules = _table([], BIG, SEVENS)
 	var trick: RoundState = _round(table, ["99997K", "AAAAQ", "sb34"])
@@ -214,15 +211,15 @@ func test_mass_line_and_industrialization_together() -> void:
 	var theirs: RoundState = _round(table, ["3456K", "7777A", "9999"], 1)
 	assert_int(_play(theirs, "7777A")).is_equal(ILLEGAL)
 	assert_int(_play(theirs, "7777")).is_equal(OK)
-	# Two ranks wild: the player's Q and 7 both stand in for a fifth and a sixth 9.
+	# Two ranks wild: the player's Q and 7 both stand in, making a fifth and a sixth 9.
 	var two: RoundState = _round(_table([], BIG, SEVENS_QUEENS), ["9999Q7K", "AAAAJ", "sb34"])
 	assert_int(_play(two, "9999Q7")).is_equal(OK)
 	assert_int(_table_play(two).card_count).is_equal(6)
 	assert_int(_play(two, "AAAA")).is_equal(DOES_NOT_BEAT)
 
 
-## Promotion of the Masses with a wild rank: the player's 7 standing in for a 3 is a
-## promoted 3, over a villager's 2s; a villager's 3s and 7s stay plain and low.
+## Promotion of the Masses with a wild rank: the player's 7 standing in for a 3 is a promoted 3
+## over a villager's 2s; a villager's 3s and 7s stay plain and low.
 func test_wild_ranks_with_promotion_of_the_masses() -> void:
 	var table: SeatRules = _table(["promotion_of_the_masses"], _no_reform(), SEVENS)
 	var trick: RoundState = _round(table, ["37K", "22Q", "456"], 1)
@@ -242,9 +239,9 @@ func test_wild_ranks_with_promotion_of_the_masses() -> void:
 	assert_int(_play(bomb, "33333")).is_equal(OK)
 
 
-## Shock Brigade with a wild rank: the player's 7 fills a 4-card Straight. A villager has
-## no 4-card Straight to answer with, and no wild 7 to fill one; a Bomb answers, and the
-## player's Bomb of five answers that.
+## Shock Brigade with a wild rank: the player's 7 fills a 4-card Straight. A villager has no
+## 4-card Straight to answer with and no wild 7 to fill one; a Bomb answers, and the player's
+## Bomb of five answers that.
 func test_wild_ranks_and_bigger_bombs_with_shock_brigade() -> void:
 	var table: SeatRules = _table(["shock_brigade"], _no_reform(), SEVENS)
 	var short: RoundState = _round(table, ["5677K", "689T3333", "JQKA"])
@@ -263,8 +260,8 @@ func test_wild_ranks_and_bigger_bombs_with_shock_brigade() -> void:
 	assert_int(_play(trick, "AAAA")).is_equal(DOES_NOT_BEAT)
 
 
-## The player's reading picker and hint read the player's rules: the same cards read two
-## ways for the player and one way, or none, for a villager.
+## The player's reading picker and hint use the player's rules: the same cards read two ways for
+## the player and one way, or none, for a villager.
 func test_readings_follow_the_seat_that_holds_the_cards() -> void:
 	var table: SeatRules = _table([], _no_reform(), SEVENS)
 	var round_state: RoundState = _round(table, ["9997K", "9", "3456"])
@@ -275,7 +272,7 @@ func test_readings_follow_the_seat_that_holds_the_cards() -> void:
 	var mine: PlayReading = round_state.read_play(PLAYER, ids)
 	assert_int(mine.readings.size()).is_greater(1)
 	assert_int(mine.pattern.type).is_equal(Pattern.Type.BOMB)
-	# Two cards a Pair for the player read no way at all for a villager.
+	# Two cards that are a Pair for the player read no way at all for a villager.
 	var pair: Array[Pattern] = Readings.of(
 		RankText.counts("97"), table.rules_for(PLAYER), table.standing_for(PLAYER)
 	)
@@ -289,8 +286,8 @@ func test_readings_follow_the_seat_that_holds_the_cards() -> void:
 		assert_array(none).is_empty()
 
 
-## Cultural Revolution with a wild rank: after a villager's Bomb the player's order turns
-## over, and a Bomb with a stand-in still falls below one without.
+## Cultural Revolution with a wild rank: after a villager's Bomb the player's order reverses, and a
+## Bomb with a stand-in still falls below one without.
 func test_wild_ranks_with_cultural_revolution() -> void:
 	var table: SeatRules = _table(["cultural_revolution"], _no_reform(), SEVENS)
 	var trick: RoundState = _round(table, ["8888KKK7", "9999Q", "3456"], 1)

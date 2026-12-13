@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## The table actions' keys (ADR 0035): the defaults are the project's, a change reaches
-## the InputMap at once with the gamepad button kept, a key in use swaps, Escape and bare
-## modifiers are refused, the defaults come back, and the settings file holds them, with
-## each bad value falling back and a clash in the file sending every key home. Every
-## commons_ action has a binding, a row and a string.
+## The table actions' keys: defaults come from the project, a change reaches the InputMap at once
+## with the gamepad button kept, a key in use swaps, Escape and bare modifiers are refused, and the
+## defaults can be restored. The settings file holds the keys, with each bad value falling back and
+## a clash sending every key to its default. Every commons_ action has a binding, a row and a
+## string.
 
 const ACTION_PREFIX: String = "commons_"
 
@@ -12,7 +12,7 @@ static var _path: String = TestFolder.of("test_key_bindings") + "key_bindings.cf
 
 func after_test() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_path))
-	# A test's own bindings write the shared InputMap: the autoload's put it back.
+	# A test's own bindings write the shared InputMap, so restore the autoload's.
 	Settings.bindings.restore_defaults()
 
 
@@ -98,8 +98,8 @@ func test_escape_and_bare_modifiers_are_refused() -> void:
 			. override_failure_message(str(key))
 			. is_false()
 		)
-	# A key held with a modifier is a Key and its mask, which no member of Key names, and
-	# what an event can hand bind all the same.
+	# A key held with a modifier is a Key plus a mask, which no member of Key names, but events can
+	# produce it and it still binds.
 	@warning_ignore("int_as_enum_without_match")
 	assert_bool(bindings.bind("commons_play", (KEY_J | KEY_MASK_SHIFT) as Key)).is_false()
 	assert_bool(_is_default(bindings)).is_true()
@@ -136,8 +136,8 @@ func test_the_settings_file_round_trip() -> void:
 	assert_int(reloaded.bindings.key("commons_play")).is_equal(KEY_ENTER)
 
 
-## Missing, not a key, a string, Escape or a modifier: that action's default, the rest
-## as written.
+## Missing, not a key, a string, Escape or a modifier: that action gets its default and the rest
+## stay as written.
 func test_each_bad_value_falls_back_to_its_default() -> void:
 	var bad: Dictionary[String, Variant] = {
 		"commons_pass": "Space",
@@ -162,7 +162,7 @@ func test_each_bad_value_falls_back_to_its_default() -> void:
 			)
 
 
-## Two actions on one key after the fallbacks: every key is the default.
+## Two actions on one key after the fallbacks: every key goes to its default.
 func test_a_clash_in_the_file_sends_every_key_home() -> void:
 	var file: ConfigFile = ConfigFile.new()
 	file.set_value(KeyBindings.SECTION, "commons_play", int(KEY_P))
@@ -185,8 +185,8 @@ func test_a_missing_file_loads_the_defaults() -> void:
 	assert_bool(_is_default(store.bindings)).is_true()
 
 
-## Every commons_ action in the project has a key, a row on the page, a name and a pad
-## button's name in the table.
+## Every commons_ action in the project has a key, a row on the page, a name and a pad button's
+## name in the string table.
 func test_every_action_has_a_binding_a_row_and_a_string() -> void:
 	var found: Array[String] = []
 	for property: Dictionary in ProjectSettings.get_property_list():
@@ -206,8 +206,8 @@ func test_every_action_has_a_binding_a_row_and_a_string() -> void:
 		assert_str(ControlsPage.pad_name(action)).override_failure_message(action).is_not_empty()
 
 
-## No script of the game or the screens names an action by its string: each uses the
-## constant on KeyBindings.
+## No script of the game or the screens names an action by its string; each uses the constant on
+## KeyBindings.
 func test_no_script_names_an_action_by_its_string() -> void:
 	var named: Array[String] = []
 	for folder: String in ["res://ui", "res://game"]:

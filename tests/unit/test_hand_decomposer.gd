@@ -71,8 +71,8 @@ func test_the_memo_never_passes_its_cap() -> void:
 			assert_int(capped.memo_size()).is_less_equal(cap)
 
 
-## The work a twenty-card hand takes is bounded by the memo's cap; its time is measured
-## by tools/perf_budget.gd.
+## The work for a twenty-card hand is bounded by the memo cap. Time is measured by
+## tools/perf_budget.gd.
 func test_a_twenty_card_hand_keeps_the_memo_inside_its_cap() -> void:
 	var stream: RandomStream = RandomStream.new(2203)
 	var largest: int = 0

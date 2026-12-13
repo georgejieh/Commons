@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Every pressable thing in both rooms of the shop (ADR 0044) glows behind itself in its own
-## shape while the hand or the focus is on it, and nothing draws a box round it.
+## Every pressable item in both shop rooms glows behind itself, in its own shape, while the
+## hand or focus is on it, and nothing draws a box round it.
 
 const SEED: int = 4242
 const REFORMS: Array[String] = [
@@ -46,10 +46,9 @@ func _hold(reforms: Array[String]) -> void:
 	_app.controller.reseal_book()
 
 
-## Every pressable thing in both rooms, the tags hung on prints and Directives, the shelf's
-## things and their labels, the door, the counter's stands and the rail's slips, glows
-## behind itself while the hand or the focus is on it, at every text size, at the art's
-## stages, and under reduced motion; its focus draws no box.
+## Every pressable item in both rooms (tags on prints and Directives, shelf items and
+## labels, the door, counter stands, rail slips) glows while hovered or focused, at every
+## text size, art stage and under reduced motion, and its focus draws no box.
 func test_every_pressable_thing_glows_and_draws_no_box() -> void:
 	_hold(REFORMS)
 	for level: int in TextSize.count():
@@ -63,7 +62,7 @@ func test_every_pressable_thing_glows_and_draws_no_box() -> void:
 		_check_glows(await _open(), "stage %d, reduced motion" % stage)
 
 
-func _check_glows(store: StoreScreen, where: String) -> void:
+func _check_glows(store: StoreScreen, context: String) -> void:
 	var things: Array[Control] = []
 	for node: Node in store.find_children("*", "Button", true, false):
 		var button: Button = node as Button
@@ -73,41 +72,45 @@ func _check_glows(store: StoreScreen, where: String) -> void:
 	var strip: ReformStrip = store.reform_stall.strip
 	for index: int in strip.held_count():
 		things.append(strip.tag(index))
-	assert_bool(things.has(store.shelf.door)).override_failure_message(where).is_true()
-	assert_int(things.size()).override_failure_message(where).is_greater(8)
+	assert_bool(things.has(store.shelf.door)).override_failure_message(context).is_true()
+	assert_int(things.size()).override_failure_message(context).is_greater(8)
 	var elsewhere: Control = Control.new()
 	elsewhere.focus_mode = Control.FOCUS_ALL
 	store.add_child(elsewhere)
 	elsewhere.grab_focus()
-	for thing: Control in things:
-		var named: String = "%s %s" % [where, thing.name]
-		var glow: Control = _glow_of(thing)
-		assert_object(glow).override_failure_message(named + " has no glow").is_not_null()
+	for pressable: Control in things:
+		var message: String = "%s %s" % [context, pressable.name]
+		var glow: Control = _glow_of(pressable)
+		assert_object(glow).override_failure_message(message + " has no glow").is_not_null()
 		if glow == null:
 			continue
-		assert_bool(glow.show_behind_parent).override_failure_message(named).is_true()
+		assert_bool(glow.show_behind_parent).override_failure_message(message).is_true()
 		# A button draws its focus style over itself; a slip on the rail draws none.
-		var box: StyleBox = thing.get_theme_stylebox("focus") if thing is Button else null
+		var box: StyleBox = pressable.get_theme_stylebox("focus") if pressable is Button else null
 		(
 			assert_bool(box == null or box is StyleBoxEmpty)
-			. override_failure_message(named + " draws a box for its focus")
+			. override_failure_message(message + " draws a box for its focus")
 			. is_true()
 		)
-		var off: bool = thing is BaseButton and (thing as BaseButton).disabled
-		assert_bool(glow.call("lit")).override_failure_message(named + " at rest").is_false()
-		thing.mouse_entered.emit()
-		assert_bool(glow.call("lit")).override_failure_message(named + " hovered").is_equal(not off)
-		thing.mouse_exited.emit()
-		thing.grab_focus()
-		assert_bool(glow.call("lit")).override_failure_message(named + " focused").is_equal(not off)
+		var off: bool = pressable is BaseButton and (pressable as BaseButton).disabled
+		assert_bool(glow.call("lit")).override_failure_message(message + " at rest").is_false()
+		pressable.mouse_entered.emit()
+		assert_bool(glow.call("lit")).override_failure_message(message + " hovered").is_equal(
+			not off
+		)
+		pressable.mouse_exited.emit()
+		pressable.grab_focus()
+		assert_bool(glow.call("lit")).override_failure_message(message + " focused").is_equal(
+			not off
+		)
 		elsewhere.grab_focus()
-		assert_bool(glow.call("lit")).override_failure_message(named + " after").is_false()
+		assert_bool(glow.call("lit")).override_failure_message(message + " after").is_false()
 	elsewhere.queue_free()
 
 
-func _glow_of(thing: Control) -> Control:
-	# By what it answers, not its class, so this reads on a tree that has none.
-	for child: Node in thing.get_children(true):
+func _glow_of(pressable: Control) -> Control:
+	# Identified by what it answers to, not its class, so this reads on a tree that has none.
+	for child: Node in pressable.get_children(true):
 		if child is Control and child.has_method("lit") and child.has_method("copies"):
 			return child as Control
 	return null

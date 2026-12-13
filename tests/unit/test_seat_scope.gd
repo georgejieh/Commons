@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## ADR 0039: SeatScope, the one place that says whose seat a modifier acts for, and the
-## rule it keeps for every Cadre in the pool: none changes what a villager may play or
-## what a villager's cards beat, and none pays on a play by the holder's opponents.
+## SeatScope decides which seats a modifier acts for. No Cadre in the pool changes what a
+## villager may play or what its cards beat, and none scores plays by the holder's opponents.
 
 const HOLDER: int = 0
 
@@ -27,8 +26,8 @@ func test_reach_follows_how_a_modifier_is_held() -> void:
 	for other: ModifierDef in [debuff, boss]:
 		assert_int(SeatScope.rules_reach(other)).is_equal(SeatScope.Reach.TABLE)
 		assert_int(SeatScope.score_reach(other)).is_equal(SeatScope.Reach.TABLE)
-	# A Reform's rule is the player's alone, like a Cadre's (ADR 0039);
-	# its Zeal scores whatever play the rule allows, which only the holder can make.
+	# A Reform's rule applies to the holder only, like a Cadre's; its Zeal scores any play
+	# the rule allows, which only the holder can make.
 	assert_int(SeatScope.rules_reach(reform)).is_equal(SeatScope.Reach.HOLDER)
 	assert_int(SeatScope.score_reach(reform)).is_equal(SeatScope.Reach.TABLE)
 
@@ -71,8 +70,8 @@ func test_only_a_collective_scoring_cadre_may_count_for_the_teammate() -> void:
 
 
 ## Every Cadre in the pool, held by seat 0, leaves the other seats' rules, orders and
-## standings exactly as a table with no modifier has them, on both sides of a bomb, as
-## landlord or peasant, whatever the holder's stamps.
+## standings the same as with no modifier, before and after a bomb, as landlord or peasant,
+## whatever the holder's stamps.
 func test_no_cadre_changes_a_villagers_rules_or_ranks() -> void:
 	var plain: SeatRules = SeatRules.new(ModifierStack.new())
 	for cadre: ModifierDef in RunLoop.all_cadres():
@@ -107,7 +106,7 @@ func _card(rank: int, suit: int) -> CardInstance:
 	return Deck.new().card(rank * Deck.SUITS + suit)
 
 
-## Plays of many shapes, with Model, stamped and kitty cards among them.
+## Returns plays of many shapes, including Model, stamped and kitty cards.
 func _plays() -> Array[Array]:
 	var model: CardInstance = _card(Ranks.FIVE, 1)
 	CardModifiers.enhance(model, CardInstance.MODEL)
@@ -143,9 +142,9 @@ func _total(stack: ModifierStack, cards: Array, seat: int, landlord: int) -> flo
 	return breakdown.total
 
 
-## Every Cadre in the pool, held by seat 0 with a met Quota and a run's wins behind it,
-## scores the holder's opponents' plays exactly as no Cadre would: the landlord's while the
-## holder is a peasant, and both peasants' while the holder is landlord.
+## With a met Quota and wins behind it, every Cadre held by seat 0 scores its opponents'
+## plays the same as no Cadre: the landlord's when the holder is a peasant, both peasants'
+## when the holder is the landlord.
 func test_no_cadre_pays_on_an_opponents_play() -> void:
 	var empty: ModifierStack = ModifierStack.new()
 	for cadre: ModifierDef in RunLoop.all_cadres():
@@ -155,9 +154,9 @@ func test_no_cadre_pays_on_an_opponents_play() -> void:
 		var stack: ModifierStack = ModifierStack.new()
 		stack.add(cadre, HOLDER, memo)
 		# seat, landlord
-		for at: Vector2i in [Vector2i(2, 2), Vector2i(1, 0), Vector2i(2, 0)]:
+		for seat_landlord: Vector2i in [Vector2i(2, 2), Vector2i(1, 0), Vector2i(2, 0)]:
 			for cards: Array in _plays():
-				var case: String = "%s %s %d" % [cadre.id, at, cards.size()]
-				var theirs: float = _total(stack, cards, at.x, at.y)
-				var plain: float = _total(empty, cards, at.x, at.y)
+				var case: String = "%s %s %d" % [cadre.id, seat_landlord, cards.size()]
+				var theirs: float = _total(stack, cards, seat_landlord.x, seat_landlord.y)
+				var plain: float = _total(empty, cards, seat_landlord.x, seat_landlord.y)
 				assert_float(theirs).override_failure_message(case).is_equal(plain)

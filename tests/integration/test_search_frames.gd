@@ -1,18 +1,18 @@
 extends GdUnitTestSuite
-## The Expert's search through the controller in the tree, as the game runs it: an Expert villager's
-## search runs on the worker pool while frames go on, its play is handed in, saved and
-## sealed into the second book, a save taken while one thinks loads and searches again,
-## and a run abandoned or replaced mid-search leaves nothing behind.
+## Expert search through the controller in the tree: an Expert villager's search runs on the
+## worker pool while frames continue, and its play is handed in, saved and sealed into the second
+## book. A save taken mid-search loads and searches again, and a run abandoned or replaced
+## mid-search leaves nothing behind.
 
 const SEED: int = 5021
 ## Rounds played by frames in the frame test.
 const ROUNDS: int = 3
 ## The longest a frame may take while a villager thinks.
 const FRAME_LIMIT_USEC: int = 50_000
-## The search's own time must be well above that for the frame test to mean anything.
+## The search's own time must be well above that for the frame test to be meaningful.
 const SEARCH_FLOOR_USEC: int = 3 * FRAME_LIMIT_USEC
-## Deals each slow search would sample: far more than its deadline lets finish, so every
-## search that has a choice runs to its deadline.
+## Deals each slow search would sample: more than its deadline lets finish, so every search
+## with a choice runs to its deadline.
 const SLOW_SAMPLES: int = 480
 ## A test that goes wrong stops after this long.
 const TIME_LIMIT_MSEC: int = 180_000
@@ -73,7 +73,7 @@ func after_test() -> void:
 	ArtStages.latch_value(0.0)
 
 
-## Seats 1 and 2 are Expert, sampling the given deals.
+## Seats 1 and 2 are Expert, sampling the given number of deals.
 static func _configs(samples: int) -> Array[BotConfig]:
 	return [
 		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM),
@@ -92,7 +92,7 @@ static func _fast() -> Array[BotConfig]:
 	return _configs(BotConfig.DEFAULT_WEIGHTS.expert_min_samples)
 
 
-## A controller in the tree, which searches live, watched by the handlers below.
+## A controller in the tree that searches live, watched by the handlers below.
 func _in_tree() -> RunController:
 	var controller: RunController = auto_free(RunController.new())
 	add_child(controller)
@@ -114,8 +114,7 @@ func _on_frame() -> void:
 	if _last_frame > 0 and _last_thinking:
 		_longest_gap = maxi(_longest_gap, now - _last_frame)
 		_thinking_frames += 1
-		# Told apart for the report: frames that handed a play in, and frames that only
-		# waited.
+		# Counted separately: frames that handed a play in, and frames that only waited.
 		if _hand_ins != _frame_hand_ins:
 			_longest_hand_in = maxi(_longest_hand_in, now - _last_frame)
 		else:
@@ -169,9 +168,8 @@ func _out_of_time(began: int) -> bool:
 	return Time.get_ticks_msec() - began > TIME_LIMIT_MSEC
 
 
-## Plays the player's seat a frame at a time until done says so, waiting while a villager
-## thinks. False when the run stopped somewhere the driver does not answer, or time ran
-## out.
+## Plays the player's seat a frame at a time until `done` says so, waiting while a villager
+## thinks. False when the run stopped somewhere the driver does not answer, or time ran out.
 func _play_by_frames(controller: RunController, done: Callable) -> bool:
 	var began: int = Time.get_ticks_msec()
 	while not done.call():
@@ -187,7 +185,7 @@ func _play_by_frames(controller: RunController, done: Callable) -> bool:
 	return true
 
 
-## Waits frames until a villager thinks, by the player's commands.
+## Waits frames, playing by the player's commands, until a villager thinks.
 func _to_a_villager(controller: RunController) -> void:
 	var thinking: Callable = func() -> bool: return _thinking(controller)
 	assert_bool(await _play_by_frames(controller, thinking)).is_true()
@@ -222,7 +220,7 @@ func test_frames_go_on_while_two_experts_think() -> void:
 	assert_int(slowest).is_greater(SEARCH_FLOOR_USEC)
 	assert_int(_thinking_frames).is_greater(_hand_ins)
 	assert_int(_longest_gap).is_less(FRAME_LIMIT_USEC)
-	# Every villager the run waited on was handed in, and told after it.
+	# Every villager the run waited on was handed in, and told afterwards.
 	assert_int(_villager_signals).is_equal(_hand_ins)
 	var loop: RunLoop = _loop_of(controller)
 	assert_int(loop.refused_bot_actions).is_equal(0)
@@ -250,7 +248,7 @@ func test_a_save_taken_while_a_villager_thinks_loads_and_searches_again() -> voi
 	await _to_a_villager(first)
 	assert_int(first.searches_running()).is_equal(1)
 	var shown: String = _state_text(first)
-	# Leaving the tree stops the search and keeps the run standing still for it.
+	# Leaving the tree stops the search and keeps the run paused for it.
 	remove_child(first)
 	assert_int(first.searches_running()).is_equal(0)
 	assert_int(first.awaiting()).is_equal(RunController.AWAIT_VILLAGER)
@@ -267,7 +265,7 @@ func test_a_save_taken_while_a_villager_thinks_loads_and_searches_again() -> voi
 	assert_bool(headless.resume_saved(_saves, _fast(), SetConfig.new())).is_true()
 	assert_int(headless.awaiting()).is_not_equal(RunController.AWAIT_VILLAGER)
 	assert_int(headless.searches_running()).is_equal(0)
-	# The first controller, out of the tree, makes its villager's play when asked to.
+	# The first controller, out of the tree, makes its villager's play when asked.
 	first.settle_search()
 	assert_int(first.awaiting()).is_not_equal(RunController.AWAIT_VILLAGER)
 
@@ -284,7 +282,7 @@ func test_a_run_replaced_or_dropped_mid_search_leaves_nothing_behind() -> void:
 	var settled: Callable = func() -> bool:
 		return controller.searches_running() == (1 if _thinking(controller) else 0)
 	assert_bool(await _wait_until(settled)).is_true()
-	# The search for the run let go of finished and was thrown away.
+	# The search of the abandoned run finished and was discarded.
 	assert_int(old.awaiting()).is_equal(RunLoop.Awaiting.VILLAGER_SEARCH)
 	assert_object(old.search_request()).is_same(request)
 	assert_int(old.record.decisions.size()).is_equal(written)
@@ -305,9 +303,9 @@ func test_a_run_replaced_or_dropped_mid_search_leaves_nothing_behind() -> void:
 		await get_tree().process_frame
 
 
-## A full run with a profile, with the file's detectors acting, on the first seed from
-## SEED that seats an Expert family at the table, so that villager's plays are searched
-## off the frame, the ones that end a round among them.
+## A full run with a profile and the file's detectors on, starting at the first seed from SEED
+## that seats an Expert family, so that villager's plays are searched off the frame, including
+## ones that end a round.
 func _full_run_with_an_expert() -> RunController:
 	for seed_value: int in range(SEED, SEED + EXPERT_SEEDS):
 		_with_unlocked_profile()
@@ -334,8 +332,8 @@ func _with_unlocked_profile() -> void:
 	assert_int(Profile.write(_kit.profile, data)).is_equal(OK)
 
 
-## A villager's play can end a round and bank Grain. Sealed again after the play, the
-## second book takes that as the run's own and the player's next command is honest.
+## A villager's play can end a round and bank Grain. The second book is sealed again after the
+## play and takes that as the run's own, so the player's next command is accepted.
 func test_an_expert_play_off_the_frame_then_a_command_is_no_offence() -> void:
 	var controller: RunController = _full_run_with_an_expert()
 	assert_object(controller).is_not_null()

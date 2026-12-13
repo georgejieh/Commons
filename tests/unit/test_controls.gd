@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## What counts as a control, from what a seat has not seen.
+## Which cards count as controls, judged from the cards a seat has not seen.
 
 var _table: BotTable = BotTable.new(RuleSet.default_rules(), Ranks.identity_map())
 
@@ -67,8 +67,8 @@ func test_an_answer_larger_than_any_hand_does_not_count() -> void:
 	assert_bool(_controls(view, "34567", 4).flags[0]).is_true()
 
 
-## Seat 1's position holding KKKK and one card of every rank above it, with the player
-## (seat 0) holding QQQQ and, when named, a Cadre.
+## Builds a position where seat 1 holds KKKK and one card of every higher rank, and the
+## player (seat 0) holds QQQQ and, when `cadre` is given, that Cadre.
 func _bomb_position(cadre: String) -> BotPosition:
 	var stack: ModifierStack = ModifierStack.new()
 	if not cadre.is_empty():
@@ -93,9 +93,9 @@ func _bomb_flag(position: BotPosition) -> bool:
 	return false
 
 
-## ADR 0039: a bot's bomb is judged under the standings after a bomb. With no Cadre at the
-## table nothing unseen beats KKKK; with the player holding Cultural Revolution, whose
-## order a bomb turns over, the player's unseen QQQQ would beat it, so it is no control.
+## A bot's bomb is judged under the rank order that applies after a bomb. With no Cadre
+## nothing unseen beats KKKK. With the player holding Cultural Revolution, which reverses
+## the order after a bomb, the player's unseen QQQQ beats it, so it is not a control.
 func test_a_bomb_is_judged_under_the_order_a_bomb_brings() -> void:
 	assert_bool(_bomb_flag(_bomb_position(""))).is_true()
 	assert_bool(_bomb_flag(_bomb_position("cultural_revolution"))).is_false()

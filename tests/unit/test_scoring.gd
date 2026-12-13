@@ -6,7 +6,7 @@ var _rules: RuleSet = RuleSet.default_rules()
 var _map: PackedByteArray = Ranks.identity_map()
 
 
-## Every scoring hook, with fixed adjustments that show their order.
+## Effect with a fixed adjustment in each scoring hook, so the trail shows their order.
 class Adder:
 	extends ModifierEffect
 	var seen_seat: int = Seats.NONE
@@ -23,7 +23,7 @@ class Adder:
 		context.grain += 1.0
 
 
-## Takes more Zeal than any play has.
+## Effect that subtracts more Zeal than any play has.
 class Drain:
 	extends ModifierEffect
 
@@ -31,7 +31,7 @@ class Drain:
 		context.add_zeal -= 5.0
 
 
-## Caps Rate at 2.
+## Effect that caps Rate at 2.
 class Capper:
 	extends ModifierEffect
 
@@ -39,7 +39,7 @@ class Capper:
 		context.rate_cap = minf(context.rate_cap, 2.0)
 
 
-## Sends a huge value through the hooks.
+## Effect that sets Zeal to infinity.
 class Overflow:
 	extends ModifierEffect
 
@@ -49,7 +49,7 @@ class Overflow:
 
 func _scoring_stack(effect: ModifierEffect) -> ModifierStack:
 	var definition: ModifierDef = ModifierDef.new()
-	# A debuff's hooks reach every seat (ADR 0039), so any seat's play shows the steps.
+	# A debuff's hooks apply to every seat, so any seat's play shows the steps.
 	definition.kind = ModifierDef.Kind.DEBUFF
 	var hooks: Array[String] = [Hooks.PLAY_SCORED, Hooks.CARD_SCORED]
 	definition.hooks = hooks
@@ -70,7 +70,7 @@ func _score(text: String, stack: ModifierStack = _stack) -> ScoreBreakdown:
 	return Scorer.score_play(_cards(text), _pattern(text), 1, 0, false, stack)
 
 
-## Scores as a real play does, keeping the trail of every change.
+## Scores like a real play, recording the trail of every change.
 func _recorded(text: String, stack: ModifierStack) -> ScoreBreakdown:
 	return Scorer.score_play(
 		_cards(text), _pattern(text), 1, 0, false, stack, Scorer.DEFAULT_PARAMS, 0, null, true
@@ -94,7 +94,7 @@ func test_a_pair_scores_card_grain_times_rate_times_zeal() -> void:
 
 
 func test_face_cards_and_twos_count_their_rank() -> void:
-	# J 11, Q 12, K 13, A 14, 2 15.
+	# Grain values: J 11, Q 12, K 13, A 14, 2 15.
 	assert_float(_score("J").grain).is_equal(11.0)
 	assert_float(_score("KK").grain).is_equal(26.0)
 	assert_float(_score("A").grain).is_equal(14.0)
@@ -128,8 +128,8 @@ func test_hooks_apply_grain_then_rate_then_added_then_multiplied_zeal() -> void:
 	assert_float(result.rate).is_equal(1.0)
 	assert_float(result.zeal).is_equal((1.0 + 2.0) * 3.0)
 	assert_float(result.total).is_equal(20.0 * 9.0)
-	# The trail lays the base out first, then the card hook, then the play hook's Grain
-	# and its one Zeal step, which lands on (1 + 2) * 3.
+	# The trail lists the base, then the card hook, then the play hook's Grain step and its
+	# single Zeal step, which gives (1 + 2) * 3.
 	var trail: Array[ScoreStep] = result.trail
 	var figures: Array[int] = []
 	for step: ScoreStep in trail:

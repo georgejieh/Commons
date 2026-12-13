@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## A tool can play a run again: with the app's fixed seed set, run setup begins the full
-## run and the demo with that seed; with none set, a run takes the clock's.
+## A tool can replay a run: with the app's fixed seed set, run setup starts the full run and the
+## demo with that seed; with none set, a run uses the clock.
 
 const SEED: int = 90210
-## Seconds the clock may move while the page is built.
+## Seconds the clock may advance while the page is built.
 const SLACK: int = 5
 
 var _app: App

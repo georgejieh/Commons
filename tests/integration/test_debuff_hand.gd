@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## The hand debuffs of ADR 0023 at the table, through RunLoop: Levy, Night Shift, Shared
-## Kitchen, Confiscation, Glass Walls, Redistribution and Plot Seized. Each is put in
-## force from round 2 (index 1) by hand, so it applies in every later round of the Set,
-## and each test proves it acts in each of those rounds and in no round before.
+## The hand debuffs at the table, through RunLoop: Levy, Night Shift, Shared Kitchen, Confiscation,
+## Glass Walls, Redistribution and Plot Seized. Each is forced in from round 2 and checked to act in
+## every later round and in none before.
 
 const IN_FORCE: Array[int] = [1, 2, 3]
 
@@ -96,8 +95,7 @@ func test_levy_gives_your_highest_card_left_and_takes_their_lowest_each_round() 
 		assert_int(loop.state.card_marks.stamps[given]).is_equal(RunLoop.PLAYER)
 
 
-## Appeal is used after the cards moved: they stay moved, and the debuff still applies in
-## the next round.
+## After Appeal is used the cards stay moved, and the debuff still applies in the next round.
 func test_appeal_after_a_levy_leaves_the_cards_moved() -> void:
 	for seed_value: int in range(40, 80):
 		var loop: RunLoop = DebuffScript.loop_with(
@@ -163,8 +161,8 @@ func test_night_shift_refuses_the_first_pass_while_a_play_beats_the_table() -> v
 	assert_int(free_passes).is_greater(0)
 
 
-## With nothing that beats the table, the first pass goes through and spends the rule;
-## a hand that can beat it may not pass.
+## With nothing that beats the table, the first pass goes through and spends the rule; a hand that
+## can beat it may not pass.
 func test_night_shift_never_traps_a_hand_that_cannot_beat_the_table() -> void:
 	for holds_joker: bool in [false, true]:
 		var stack: ModifierStack = ModifierStack.new()
@@ -367,7 +365,7 @@ func test_plot_seized_with_an_empty_plot_only_stops_the_swap() -> void:
 	assert_array(loop.state.inventory.plot).is_empty()
 
 
-## Appeal, used at the opening of a round the debuff is in force: what it still does this
+## Appeal used at the start of a round where the debuff is in force: what the debuff still does this
 ## round is lifted, and what it already did stays done.
 func test_appeal_ends_glass_walls_for_the_round_and_leaves_a_seized_card_destroyed() -> void:
 	var glass: Callable = func(at: RunLoop) -> void:

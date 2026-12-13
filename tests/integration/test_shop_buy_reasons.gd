@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## A Buy button that cannot be pressed still reads and says why (commons-screens
-## states.md, "a disabled choice says why, where it stands"): short of coupons it says
-## what is needed, with a full board it says there is no room, and its words are dark
-## ink on the faded ticket. The reroll reads when off, and the black market's plot cards
-## say Buy like every other price.
+## A Buy button that cannot be pressed still reads and says why: short of coupons it says what
+## is needed, with a full board it says there is no room, and its text is dark ink on the faded
+## ticket. The reroll reads when off, and the black market's plot cards say Buy like every other
+## price.
 
 const SEED: int = 4242
 const FIVE: Array[String] = ["iron_rice_bowl", "red_banner", "peek", "stakhanovite", "red_ink"]
@@ -102,7 +101,7 @@ func test_plot_cards_say_buy_and_their_price() -> void:
 
 
 ## A Campaign sold back this visit says so on the copy still on the shelf, whatever the
-## coupons, and cannot be pressed (ADR 0040).
+## coupons, and cannot be pressed.
 func test_a_campaign_sold_back_says_it_returns_next_visit() -> void:
 	_loop().state.coupons = 40
 	var campaign_id: String = _loop().visit.shop.campaigns.stock()[0]

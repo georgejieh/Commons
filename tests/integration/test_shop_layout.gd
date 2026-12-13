@@ -1,10 +1,8 @@
 extends GdUnitTestSuite
-## Both shops fit the screen (ADR 0021): at 1920x1080 and at the Steam Deck's 1280x800,
-## every visible control lies inside the screen and no two of the page's main blocks
-## overlap, both with a fresh run and with the most a run can hold: six Cadres, three
-## Campaigns, all six Reforms in force, rationing and Short Supply with the one Cadre they
-## leave and their notes in its bare places, the two tallest Directives and a set black
-## market counter.
+## Both shops fit the screen at 1920x1080 and 1280x800: every visible control lies inside the
+## screen and no two of the page's main blocks overlap, with a fresh run and with the most a run
+## can hold (six Cadres, three Campaigns, all six Reforms in force, rationing and Short Supply,
+## the two tallest Directives and a set black market counter).
 
 const SEED: int = 4242
 const SIX: Array[String] = [
@@ -43,7 +41,7 @@ func _loop() -> RunLoop:
 	return _app.controller.run_loop()
 
 
-## Hands the run the most it can hold, behind the controller, as only tests do.
+## Hands the run the most it can hold, behind the controller.
 func _fill() -> void:
 	var state: RunState = _loop().state
 	state.reforms.assign(ALL_REFORMS)
@@ -56,11 +54,11 @@ func _fill() -> void:
 	state.resentment = 88
 	_app.controller.reseal_book()
 	var tall: Array[String] = ["on_combined_brigades", "on_launching_satellites"]
-	# As many Cadres as the cuts leave, the notes hanging in the places of the rest.
+	# As many Cadres as the cuts leave, with the notes shown in the places of the rest.
 	var cut: Array[String] = _loop().visit.shop.stock().slice(0, _loop().visit.shop.slot_count())
 	_loop().visit.shop.stock_with(cut, tall)
-	# The black market's counter is set, not drawn, so a larger pool does not change what
-	# the page is checked with; the Tally Clerk stands in its empty frame (ADR 0043).
+	# The black market's counter is set, not drawn, so a larger pool does not change what the
+	# page is checked with; the Tally Clerk sits in its empty frame.
 	var counter: Array[String] = ["the_tally_clerk", "last_sheaf", "the_bookkeeper"]
 	_loop().visit.market.stock_with(counter, _loop().visit.market.directive_stock())
 
@@ -159,8 +157,8 @@ func test_returning_from_the_black_market_shows_the_store_whole() -> void:
 	_check_inside(store, "returned store")
 
 
-## The rank picker opens whole on the screen over the black market's counter, so its
-## Cancel can be reached.
+## The rank picker opens whole on the screen over the black market's counter, so its Cancel
+## can be reached.
 func test_the_rank_picker_opens_on_the_screen() -> void:
 	for screen_size: Vector2i in ClipCheck.SIZES:
 		get_tree().root.size = screen_size
@@ -182,9 +180,9 @@ func test_the_rank_picker_opens_on_the_screen() -> void:
 		picker.close()
 
 
-## An envelope open over each shop fits both screens with three choices and with four,
-## Supply Cooperative's: every visible piece on screen, no two papers overlapping, and
-## the heading, row, explanation and Take Nothing apart.
+## An envelope open over each shop fits both screens with three choices and with four, Supply
+## Cooperative's included: every visible piece on screen, no two papers overlapping, and the
+## heading, row, explanation and Take Nothing apart.
 func test_an_open_envelope_fits_with_three_and_four_choices() -> void:
 	Settings.set_value("reduced_motion", true)
 	for reforms: Array[String] in [[] as Array[String], ["supply_cooperative"] as Array[String]]:
@@ -250,10 +248,9 @@ func _check_apart(overlay: EnvelopeOverlay, where: String) -> void:
 			)
 
 
-## A choice is the main thing on the screen: its item fills its place along one side, at
-## the size the count of choices gives, and the item is its own button, with no face and
-## exactly as wide as the paper; a caption sits on paper at a readable size, and nothing
-## in a choice is faded.
+## A choice is the main element on the screen: its item fills its place along one side at the
+## size the choice count gives, the item is its own button with no face and exactly as wide as the
+## paper, a caption sits on paper at a readable size, and nothing in a choice is faded.
 func _check_paper(paper: ChoicePaper, count: int, where: String) -> void:
 	var place: Vector2 = ChoicePaper.item_for(count)
 	assert_bool(place.x >= (200.0 if count <= 3 else 190.0)).is_true()
@@ -284,9 +281,9 @@ func _check_paper(paper: ChoicePaper, count: int, where: String) -> void:
 		node = node.get_parent()
 
 
-## Every choice in one envelope is one size with one top: the papers, and the items on
-## them, a Directive's document as tall as a leaflet or a card, its whole text inside it
-## with its Rate lines at 16 px or more.
+## Every choice in one envelope has one size and one top: the papers and the items on them, a
+## Directive's document as tall as a leaflet or a card, with its whole text inside it and its
+## Rate lines at 16 px or more.
 func _check_aligned(overlay: EnvelopeOverlay, where: String) -> void:
 	var papers: Array[ChoicePaper] = overlay.papers()
 	var first: Rect2 = papers[0].get_global_rect()
@@ -317,8 +314,8 @@ func _check_aligned(overlay: EnvelopeOverlay, where: String) -> void:
 			assert_int(line.get_theme_font_size("font_size")).is_greater_equal(16)
 
 
-## Every Directive's document fits an envelope's smaller place whole: no Rate line, at
-## 16 px or more, runs past its bottom.
+## Every Directive's document fits an envelope's smaller place whole: no Rate line, at 16 px
+## or more, runs past its bottom.
 func test_every_directive_document_fits_the_smaller_place() -> void:
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
@@ -340,17 +337,17 @@ func test_every_directive_document_fits_the_smaller_place() -> void:
 				assert_int(line.get_theme_font_size("font_size")).is_greater_equal(16)
 
 
-## Nothing under root clips, as ClipCheck says (ADR 0034).
+## Nothing under root clips, as ClipCheck checks.
 func _clips(root: Node, where: String) -> void:
 	var problems: PackedStringArray = []
 	ClipCheck.check(root, "%s at text size %d" % [where, TextSize.level()], problems)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## Each shop at its worst (ADR 0034): every other shelf at its fullest, and the counter
-## holding the three Cadres of that shop's own pool with the longest rules, then the three
-## with the longest names, found from the data. At both screens and every text size the
-## page fits, no two blocks overlap and no text is clipped.
+## Each shop at its worst: every other shelf at its fullest and the counter holding the three
+## Cadres of that shop's pool with the longest rules, then the three with the longest names,
+## found from the data. At both screens and every text size the page fits, no two blocks overlap
+## and no text is clipped.
 func test_both_shops_fit_their_longest_cadres() -> void:
 	_fill()
 	for market: bool in [false, true]:
@@ -373,7 +370,7 @@ func test_both_shops_fit_their_longest_cadres() -> void:
 					_clips(store, label)
 
 
-## The three Cadres of pool that measure longest.
+## The three Cadres of `pool` that measure longest.
 func _longest(pool: CadrePool, measure: Callable) -> Array[String]:
 	var ids: Array[String] = []
 	for cadre: ModifierDef in pool.cadres:

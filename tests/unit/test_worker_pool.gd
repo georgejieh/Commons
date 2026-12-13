@@ -1,10 +1,10 @@
 extends GdUnitTestSuite
-## The tools' worker pool: the first task is played alone on the calling thread, before
-## any thread starts (ADR 0037), and every task is played once whatever the job count.
+## The tools' worker pool: the first task runs alone on the calling thread before any
+## thread starts, and every task runs once whatever the job count.
 
 const TASKS: int = 12
 const JOBS: int = 3
-## Long enough that a thread started with the first task would begin its own inside it.
+## Long enough that a thread started during the first task would begin its own task inside it.
 const TASK_MSEC: int = 5
 
 var _lock: Mutex = Mutex.new()
@@ -21,7 +21,7 @@ func before_test() -> void:
 		times.fill(0)
 
 
-## Takes the next task and plays it, as a tool's does; false once none are left.
+## Takes and runs the next task, as a tool's task function does; returns false when none are left.
 func _play_next() -> bool:
 	_lock.lock()
 	var task: int = _taken

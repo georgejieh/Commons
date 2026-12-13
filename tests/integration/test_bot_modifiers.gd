@@ -9,7 +9,7 @@ const MODIFIERS: Array[String] = [
 	"shock_brigade",
 	"double_share_plough",
 ]
-## The Cadres that change what one seat may play or what its cards beat (ADR 0039).
+## The Cadres that change what one seat may play or what its cards beat.
 const SEAT_CADRES: Array[String] = [
 	"promotion_of_the_masses", "cultural_revolution", "shock_brigade", "double_share_plough"
 ]
@@ -18,7 +18,7 @@ const TIERS: Array[BotConfig.Tier] = [
 ]
 const SEARCHED_GAMES: int = 3
 const HELD_GAMES: int = 12
-## Rank-moving Cadres held two at a time by seat 0, in both slot orders (ADR 0039).
+## Rank-moving Cadres held two at a time by seat 0, in both slot orders.
 const RANK_PAIRS: Array[Array] = [
 	["rehabilitation", "promotion_of_the_masses"],
 	["promotion_of_the_masses", "rehabilitation"],
@@ -29,9 +29,9 @@ const PAIR_GAMES: int = 4
 ## Cultural Revolution, then Rehabilitation on the 4, then Inverted Order: after a bomb the
 ## 4 climbs past the turned-over 3 and is turned over again.
 const CLIMB: Array[String] = ["cultural_revolution", "rehabilitation", "inverted_order"]
-## What the player buys that changes play, held by seat 0 alone (ADR 0039): wild
-## ranks (Mass Line, Model Worker), Industrialization, and each with a
-## rank Cadre and a rule Cadre. Each row: the wild ranks, the Reforms, the Cadres.
+## What the player buys that changes play, held by seat 0 alone: wild ranks (Mass Line,
+## Model Worker), Industrialization, and each combined with a rank Cadre and a rule Cadre.
+## Each row: the wild ranks, the Reforms, the Cadres.
 const HOUSEHOLD: Array[Array] = [
 	[[Ranks.SEVEN], [], []],
 	[[Ranks.SEVEN, Ranks.QUEEN], [], []],
@@ -82,9 +82,9 @@ func test_searching_bots_stay_legal_under_modifiers() -> void:
 		_assert_clean(game_seed, [expert, expert, expert])
 
 
-## Each Cadre held by seat 0 alone, as the player holds it, with every tier at every seat
-## and Expert in one game each: no bot makes an illegal action against the seat that
-## plays by other rules, or while holding them.
+## Each Cadre held by seat 0 alone, with every tier at every seat and Expert in one game
+## each: no bot acts illegally against the seat that plays by other rules, or while holding
+## them.
 func test_no_bot_acts_illegally_while_one_seat_holds_a_cadre() -> void:
 	var expert: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT)
 	for modifier_id: String in SEAT_CADRES:

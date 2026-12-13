@@ -1,13 +1,11 @@
 extends GdUnitTestSuite
-## The wear on a banner's photograph is drawn large enough to measure (fix 20: its paper
-## edge was an even 3.5 px keyline with a 5 px thumbed corner): on a cut-in's photograph the
-## paper's width wanders along every side between about 3 and 5 px (a little narrower at
-## its narrowest as the stages wear it), and the top right corner is dog-eared at least
+## Wear on a banner photograph: the paper edge width varies along every side between about 3
+## and 5 px (slightly narrower at higher wear), and the top right corner is dog-eared at least
 ## 8 px along each edge.
 
-## A cut-in's photograph's side, in pixels.
+## Side length of a cut-in photograph, in pixels.
 const SIDE: float = 180.0
-## Points this near a corner are left out of a side's widths.
+## Points within this distance of a corner are excluded from a side's widths, in pixels.
 const CORNER_ROOM: float = 20.0
 
 
@@ -22,7 +20,7 @@ func test_the_paper_edge_wanders_between_three_and_five_pixels_on_every_side() -
 	var photo: BannerPhoto = _photo()
 	var edge: float = BannerPhoto.edge_for(SIDE)
 	assert_float(edge).is_equal_approx(5.0, 0.01)
-	# Each side's widths: the paper from its painted edge to the picture.
+	# Each side's widths: paper from its outer edge to the picture.
 	var widths: Array[PackedFloat32Array] = [[], [], [], []]
 	for point: Vector2 in photo.outline():
 		var along_top: bool = point.x > CORNER_ROOM and point.x < SIDE - CORNER_ROOM
@@ -37,19 +35,19 @@ func test_the_paper_edge_wanders_between_three_and_five_pixels_on_every_side() -
 			widths[1].append(point.x - (SIDE - edge))
 	for side: int in 4:
 		var found: PackedFloat32Array = widths[side]
-		var where: String = "side %d: %s" % [side, found]
-		assert_bool(found.is_empty()).override_failure_message(where).is_false()
+		var context: String = "side %d: %s" % [side, found]
+		assert_bool(found.is_empty()).override_failure_message(context).is_false()
 		var least: float = INF
 		var most: float = -INF
 		for width: float in found:
 			least = minf(least, width)
 			most = maxf(most, width)
-		# About 3 px at its narrowest at stage 0, a little less as the stages wear it.
+		# About 3 px at the narrowest at stage 0, slightly less as wear increases.
 		var narrowest: float = (
 			edge - lerpf(BannerPhoto.WANDER.x, BannerPhoto.WANDER.y, BowlGrime.wear())
 		)
-		assert_float(least).override_failure_message(where).is_between(narrowest - 0.01, 3.6)
-		assert_float(most).override_failure_message(where).is_between(4.4, 5.01)
+		assert_float(least).override_failure_message(context).is_between(narrowest - 0.01, 3.6)
+		assert_float(most).override_failure_message(context).is_between(4.4, 5.01)
 
 
 func test_the_top_right_corner_is_dog_eared() -> void:

@@ -1,10 +1,10 @@
 extends GdUnitTestSuite
-## ADR 0037's log lines: one at start, one when a run starts, resumes or ends, one for a
-## save that fails and for a load that fails or falls back to its backup, and none of
-## them holding the family's name, a path outside the game's folder or anything typed.
+## Log lines: one at start, one when a run starts, resumes or ends, one for a failed save and for
+## a load that fails or falls back to its backup. None holds the family's name, a path outside the
+## game's folder or anything typed.
 
 const SEED: int = 4417
-## A family name as a player might type one.
+## A family name as a player might type it.
 const FAMILY: String = "Zhaoqiandu"
 
 static var _folder: String = TestFolder.of("test_game_log")
@@ -55,7 +55,7 @@ func _said(part: String) -> bool:
 func test_a_run_logs_its_start_resume_and_end_with_its_seed() -> void:
 	GameLog.started()
 	assert_bool(_said("renderer, screen ")).is_true()
-	# The crash step knows the game's own log by how this line begins.
+	# The crash step recognises the game's log by how this line begins.
 	assert_str(_lines.said[0]).starts_with(GameLog.STARTED.strip_edges())
 	assert_bool(_app.new_run(SEED)).is_true()
 	(
@@ -73,7 +73,7 @@ func test_a_run_logs_its_start_resume_and_end_with_its_seed() -> void:
 
 func test_a_save_that_fails_and_loads_that_fall_back_or_fail_are_logged() -> void:
 	var service: SaveService = SaveService.new(_folder.path_join("blocked.json"))
-	# A folder where the temporary file would go: the write cannot open it.
+	# A folder at the temporary file's path, so the write cannot open it.
 	DirAccess.make_dir_recursive_absolute(service.path() + SaveService.TEMP_SUFFIX)
 	assert_int(service.save({"a": 1})).is_not_equal(OK)
 	assert_bool(_said("save of blocked.json failed: ")).is_true()
@@ -93,8 +93,8 @@ func test_a_save_that_fails_and_loads_that_fall_back_or_fail_are_logged() -> voi
 	fallback.delete()
 
 
-## Every line the game adds, from a run of a family with a typed name through a failed
-## save, names files by their names alone and holds nothing of the player's.
+## Every line from a run of a family with a typed name through a failed save names files by file
+## name only and holds nothing personal.
 func test_no_line_holds_anything_personal() -> void:
 	var profile: ProfileData = Profile.read(Saves.profile_service())
 	profile.surname = FAMILY

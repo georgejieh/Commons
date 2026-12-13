@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## Unplanned Economy (ADR 0021): between a Quota's rounds the deck is gathered in the
-## order the last round left it, cut once on the deal stream and dealt in order, for every
-## seat. The first round of a Quota is shuffled as before, every deal still holds each
-## deck card once with its saved marks, and villagers of every tier stay legal.
+## The Unplanned Economy reform: between a Quota's rounds the deck is gathered in the order
+## the last round left it, cut once on the deal stream and dealt in order to every seat. The
+## first round is shuffled as usual, each deal holds every deck card once with its saved marks,
+## and villagers of every tier stay legal.
 
 const SETS: SetParams = preload("res://data/run/default_sets.tres")
 const TIERS: Array[BotConfig.Tier] = [
@@ -13,7 +13,7 @@ const STEP_LIMIT: int = 1200
 const EXPERT_SAMPLES: int = 4
 
 
-## A curve no Set can meet, so every Set plays all its rounds.
+## Returns a config with targets no Set can meet, so every Set plays all its rounds.
 func _hard_sets() -> SetConfig:
 	var params: SetParams = SETS.duplicate()
 	params.targets = params.targets.duplicate()
@@ -35,7 +35,7 @@ func _ids(cards: Array[CardInstance]) -> Array[int]:
 	return ids
 
 
-## Plays until the loop's round index reaches round_index, or the Set is over.
+## Plays until the loop's round index reaches `round_index`, or the Set is over.
 func _play_to_round(loop: RunLoop, round_index: int, script: RunScript) -> void:
 	while loop.state.round_index < round_index and script.act(loop):
 		pass
@@ -72,16 +72,16 @@ func test_a_later_round_deals_the_gathered_deck_cut_once() -> void:
 		# Seat 0's hand is a run of the gathered deck after one cut.
 		var hand: Array[int] = _ids(loop.player_cards())
 		hand.sort()
-		var found: bool = false
-		for at: int in range(1, Deck.SIZE):
-			var cut_order: Array[int] = DeckOrder.cut(order, at)
+		var matches_a_cut: bool = false
+		for cut_index: int in range(1, Deck.SIZE):
+			var cut_order: Array[int] = DeckOrder.cut(order, cut_index)
 			var dealt: Array[int] = cut_order.slice(0, Dealer.HAND_SIZE)
 			# A kept landlord seat has already taken the kitty, the last cards dealt.
 			if hand.size() > Dealer.HAND_SIZE:
 				dealt.append_array(cut_order.slice(Deck.SIZE - Dealer.KITTY_SIZE))
 			dealt.sort()
-			found = found or dealt == hand
-		assert_bool(found).override_failure_message("seed %d" % seed_value).is_true()
+			matches_a_cut = matches_a_cut or dealt == hand
+		assert_bool(matches_a_cut).override_failure_message("seed %d" % seed_value).is_true()
 		var shuffled: Array[int] = _ids(plain.player_cards())
 		shuffled.sort()
 		if shuffled != hand:
@@ -95,11 +95,11 @@ func _first_round_plays(loop: RunLoop) -> Array[int]:
 	for event: RunEvent in loop.events():
 		if event.type != RunEvent.Type.ROUND:
 			continue
-		var inner: RoundEvent = event.round_event
-		if inner.type == RoundEvent.Type.ROUND_STARTED:
+		var inner_event: RoundEvent = event.round_event
+		if inner_event.type == RoundEvent.Type.ROUND_STARTED:
 			rounds += 1
-		elif inner.type == RoundEvent.Type.PLAYED and rounds == 1:
-			played.append_array(inner.card_ids)
+		elif inner_event.type == RoundEvent.Type.PLAYED and rounds == 1:
+			played.append_array(inner_event.card_ids)
 	return played
 
 
@@ -197,8 +197,14 @@ func test_gathered_rounds_stay_legal_and_whole_for_every_tier() -> void:
 					gathered += 1
 			if not script.act(loop):
 				break
-		var over: Array[RunLoop.Awaiting] = [RunLoop.Awaiting.SET_OVER, RunLoop.Awaiting.RUN_OVER]
-		assert_bool(over.has(loop.awaiting())).override_failure_message("stuck").is_true()
+		var finished_states: Array[RunLoop.Awaiting] = [
+			RunLoop.Awaiting.SET_OVER, RunLoop.Awaiting.RUN_OVER
+		]
+		(
+			assert_bool(finished_states.has(loop.awaiting()))
+			. override_failure_message("stuck")
+			. is_true()
+		)
 	assert_int(tiers_seen.size()).is_equal(TIERS.size())
 	assert_int(gathered).is_greater(PROPERTY_SEEDS)
 

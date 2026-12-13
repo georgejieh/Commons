@@ -1,13 +1,13 @@
 extends GdUnitTestSuite
-## A seat's card is as tall as what it holds (ADR 0046): with or without the landlord's
-## placard, with or without "Last card", at every text size on both windows, it settles at
-## once, grows by no more than the placard's overflow and 40 px, and leaves no blank band
-## between its last row and its red rule wider than its own foot padding allows.
+## A seat's card is as tall as its content, with or without the landlord's placard or "Last
+## card", at every text size in both windows: it settles at once, grows by no more than the
+## placard's overflow and 40 px, and leaves no blank band above its red rule wider than its foot
+## padding allows.
 
 ## The most a card may grow for the placard.
 const MOST_GROWN: float = 40.0
-## The widest blank band between a card's last row and its rule: the card's own foot
-## padding at Standard is 14 px, so 2 px over it.
+## The widest blank band between a card's last row and its rule: the foot padding at
+## Standard is 14 px, so 2 px over it.
 const MOST_BLANK: float = 16.0
 
 var _app: App
@@ -34,8 +34,8 @@ func _frames(count: int) -> void:
 		await await_idle_frame()
 
 
-## The foot of the card's last row: the placard's foot while it hangs, else the foot of
-## its lowest line of words.
+## The bottom of the card's last row: the placard's bottom while it hangs, else the bottom of
+## its lowest line of text.
 func _last_row(panel: SeatPanel) -> float:
 	var lowest: float = 0.0
 	for found: Node in panel.card.find_children("*", "Label", true, false):

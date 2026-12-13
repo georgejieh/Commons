@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## Five to eight natural copies of a rank in one hand, as an exchanged deck allows (ADR
-## 0042), read by the rule a fifth copy from the plot already reads by (ADR 0029): without
+## Five to eight natural copies of one rank in a hand, as a modified deck allows. Without
 ## five_plus_is_bomb, four of them are a Bomb and more are no single play; with it, all of
-## them are one Bomb, larger as it holds more. The move generator, the hand decomposer and
-## the count key hold them whole.
+## them are one Bomb, larger as it holds more. The move generator, hand decomposer and
+## count key must handle them.
 
 const MOST: int = 8
 

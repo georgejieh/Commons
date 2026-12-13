@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## ADR 0025: a family's warmth is the mirror of its pull, and a warm teammate's
-## cooperation rises by warmth times loyal_cooperation, never past certain.
+## A family's warmth mirrors its pull, and a warm teammate's cooperation rises by warmth
+## times loyal_cooperation, capped at certain.
 
 const MEMORY: MemoryParams = preload("res://data/villagers/memory.tres")
 const FAR: String = "3456789TJQKA"
@@ -32,9 +32,9 @@ func test_loyalty_never_lifts_cooperation_past_its_maximum() -> void:
 	assert_float(config.team_cooperation()).is_equal(0.5)
 
 
-## The same seeded position, the teammate's low single on the table and the landlord
+## The same seeded position, with the teammate's low single on the table and the landlord
 ## passed: a warm teammate leaves the trick to its partner more often, and never answers
-## where a neutral one would have passed.
+## when a neutral one would have passed.
 func test_a_warm_teammate_covers_where_a_neutral_one_answers() -> void:
 	var seats: Array[String] = [FAR, "6KK", "4" + FAR.substr(1)]
 	var plays: Array[String] = ["3", "", "4", ""]

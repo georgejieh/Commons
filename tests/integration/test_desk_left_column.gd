@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## The left column keeps its pieces apart (ADR 0046): the seat, the Campaign leaflet, the
-## brigade notice and the strip that says what the player is, at every text size on both
-## windows, with the seat holding the landlord's placard.
+## The left column keeps its pieces apart at every text size on both windows: the seat, the
+## Campaign leaflet, the brigade notice and the role strip, with the seat holding the
+## landlord placard.
 
 var _app: App
 
@@ -37,12 +37,12 @@ func _table_with_campaign() -> TableScreen:
 	return table
 
 
-## With a Campaign held, the left seat the landlord and the strip saying the most it
-## does, nothing in the left column lies on another piece, at every text size on both
-## windows, frame after frame.
+## With a Campaign held, the left seat as landlord and the strip showing its longest text,
+## nothing in the left column overlaps another piece, at every text size on both windows,
+## frame after frame.
 func test_the_left_column_keeps_its_pieces_apart() -> void:
 	Settings.set_value("reduced_motion", true)
-	var was: Vector2i = get_tree().root.size
+	var previous_size: Vector2i = get_tree().root.size
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -70,15 +70,15 @@ func test_the_left_column_keeps_its_pieces_apart() -> void:
 					)
 					var meet: bool = a.has_area() and b.has_area() and a.intersects(b)
 					assert_bool(meet).override_failure_message(seen).is_false()
-	get_tree().root.size = was
+	get_tree().root.size = previous_size
 
 
-## Leaflets rest over the notice's paper edge by the 12 px the design gives them at most,
-## never over its words: one, two and three of the longest titles, and the pair the walk
-## shows, with the longest notice and the role strip, at every text size on both windows.
+## Leaflets overlap the notice's paper edge by at most 12 px and never its words: one, two and
+## three of the longest titles, and the pair the walk shows, with the longest notice and role
+## strip, at every text size on both windows.
 func test_the_leaflets_never_cover_the_notices_words() -> void:
 	Settings.set_value("reduced_motion", true)
-	var was: Vector2i = get_tree().root.size
+	var previous_size: Vector2i = get_tree().root.size
 	var longest: Array[String] = TableWorstCase.longest_campaigns(_app)
 	var hands: Array = [["grain_loan", "anonymous_letter"]]
 	for count: int in range(1, longest.size() + 1):
@@ -92,18 +92,18 @@ func test_the_leaflets_never_cover_the_notices_words() -> void:
 			var you: Label = table.you
 			you.text = TableWorstCase.widest(you, TableWorstCase.texts_of("table.you."))
 			for held: Array in hands:
-				# Each hand comes to a tray that held none, as when the leaflets are used up:
-				# the notice is back, and the new leaflets must take it down again.
-				var where: String = "size %d %s %s" % [level, screen, held]
+				# Each hand goes to a tray that held none, as when the leaflets are used up: the notice
+				# comes back, and the new leaflets must take it down again.
+				var context: String = "size %d %s %s" % [level, screen, held]
 				await _hold(table, [])
 				(
 					assert_bool(table.dressing.is_notice_down())
-					. override_failure_message(where)
+					. override_failure_message(context)
 					. is_false()
 				)
 				await _hold(table, held)
-				_check_notice(table, where)
-	get_tree().root.size = was
+				_check_notice(table, context)
+	get_tree().root.size = previous_size
 
 
 func _hold(table: TableScreen, held: Array) -> void:
@@ -113,7 +113,7 @@ func _hold(table: TableScreen, held: Array) -> void:
 		await await_idle_frame()
 
 
-func _check_notice(table: TableScreen, where: String) -> void:
+func _check_notice(table: TableScreen, context: String) -> void:
 	var notice: Rect2 = table.dressing.notice_rect()
 	if not notice.has_area():
 		return
@@ -121,8 +121,8 @@ func _check_notice(table: TableScreen, where: String) -> void:
 	var tray: CampaignTray = table.campaigns.tray
 	for slot: int in tray.campaign_count():
 		var paper: Rect2 = tray.leaflet(slot).get_global_rect()
-		var seen: String = "%s: leaflet %s on notice %s" % [where, paper, notice]
-		var over: float = paper.end.y - notice.position.y
-		assert_float(over).override_failure_message(seen).is_less_equal(TableColumns.NOTICE_GAP)
+		var seen: String = "%s: leaflet %s on notice %s" % [context, paper, notice]
+		var overlap: float = paper.end.y - notice.position.y
+		assert_float(overlap).override_failure_message(seen).is_less_equal(TableColumns.NOTICE_GAP)
 		for box: Rect2 in words:
 			assert_bool(paper.intersects(box)).override_failure_message(seen).is_false()

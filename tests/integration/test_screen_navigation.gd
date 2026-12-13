@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Every screen is reachable through the buttons a player presses, and going
-## back from a screen opened over the run never changes the run.
+## Every screen is reachable through buttons a player presses, and going back from a screen
+## opened over the run never changes the run.
 
 const SEED: int = 4301
 
@@ -75,7 +75,7 @@ func test_the_store_reaches_the_black_market_and_back() -> void:
 	assert_dict(_app.controller.state_copy().to_dict()).is_equal(was)
 
 
-## Waits for a page that is left with a moment (ADR 0044) to serve the next.
+## Waits for a page that is left with a delay to serve the next.
 func _served(screen_id: String) -> void:
 	var served: Callable = func() -> bool: return _app.switcher.current_id() == screen_id
 	await TestWait.until(self, served, screen_id)
@@ -128,7 +128,7 @@ func _press_first() -> void:
 	button.pressed.emit()
 
 
-## The first visible button with this text, or the first visible one when text is empty.
+## The first visible button with this text, or the first visible one when `text` is empty.
 func _find_button(node: Node, text: String) -> Button:
 	var button: Button = node as Button
 	if button != null and button.is_visible_in_tree() and (text.is_empty() or button.text == text):
@@ -157,8 +157,8 @@ func test_last_round_reports_exact_values_and_keeps_them() -> void:
 	assert_bool(lost.won).is_false()
 
 
-## A run saved while its plot swap waits continues at the table, which opens the swap's
-## sheet over itself (ADR 0038): there is no swap screen to land on.
+## A run saved while its plot swap waits resumes at the table, which opens the swap's sheet
+## over itself; there is no swap screen to land on.
 func test_a_waiting_swap_continues_at_the_table() -> void:
 	_app.new_run(SEED)
 	assert_str(_app.screen_for(RunController.AWAIT_SWAP)).is_equal(ScreenId.TABLE)

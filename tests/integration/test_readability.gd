@@ -1,15 +1,12 @@
 extends GdUnitTestSuite
-## Grime never costs readability (art/STYLE.md, "Nothing is clean"): names and rules the
-## player must read are dark type at 16 px or more on a 1080 screen, and nothing a rule
-## depends on is shown by hover alone. Shop Cadre cards print their full rules; Campaign
-## leaflets keep their names large; the Reforms strip and the board's names fit without
-## clipping; a card's marks sit in the strip a fanned hand leaves showing; the rank picker
-## stands over a scrim; paper is never shorter than its own printed border; and the
-## collection and the village history each sit on one sheet with the shops' heading colour.
+## Grime never costs readability: names and rules the player must read are dark type of at
+## least 16 px on a 1080 screen, nothing a rule depends on is shown by hover alone, and
+## names, papers, marks and sheets (shop cards, leaflets, Reforms strip, board, rank picker,
+## collection, village history) stay readable and unclipped.
 
 const SEED: int = 4242
 const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
-## The least type that reads on a 1080 screen, and the least a board name may shrink to.
+## The smallest type that reads on a 1080 screen, and the smallest a board name may shrink to.
 const READABLE: int = 16
 const SHRUNK: int = 14
 ## How much of a card's left edge a fanned hand leaves showing, in card pixels.
@@ -130,7 +127,7 @@ func test_the_reforms_strip_and_board_names_fit_without_clipping() -> void:
 	var notes: Control = store.blocks()["notes"]
 	assert_float(strip.size.x).is_greater(notes.size.x - 2.0)
 	var font: Font = strip.get_theme_default_font()
-	# The narrowest a board's name may be set in: a card of a full board of six.
+	# The narrowest a board name may be set: a card on a full board of six.
 	var board: NoticeBoard = auto_free(NoticeBoard.new())
 	add_child(board)
 	board.setup(6, StoreScreen.BOARD_BOX)
@@ -183,7 +180,7 @@ func test_the_rank_picker_stands_over_a_scrim() -> void:
 ## A profile with every tier open, so the collection shows every item.
 func _open_everything() -> void:
 	var data: ProfileData = Profile.read(Saves.profile_service())
-	# Past the last tier (ADR 0032), so every Cadre's sheet is open.
+	# Past the last tier, so every Cadre's sheet is open.
 	data.finished_runs = RunUnlocks.LAST_TIER
 	Profile.write(Saves.profile_service(), data)
 
@@ -227,8 +224,8 @@ func test_the_village_history_sits_on_one_sheet_with_a_red_heading() -> void:
 	assert_int(headings).is_equal(3)
 
 
-## Every name, through every paper that prints it, breaks only between words: a word
-## wider than its paper shrinks the name instead.
+## Every name breaks only between words through every paper that prints it; a word wider
+## than its paper shrinks the name instead.
 func test_no_name_breaks_inside_a_word() -> void:
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
@@ -335,7 +332,7 @@ func _assert_fits(label: Label, where: String) -> void:
 	)
 
 
-## Multiples print as rules text has them: a whole one with no decimal.
+## Multiples print as rules text has them: a whole number has no decimal.
 func test_whole_multiples_print_without_a_decimal() -> void:
 	assert_str(ModifierDef.multiple(2.0)).is_equal("2")
 	assert_str(ModifierDef.multiple(1.5)).is_equal("1.5")
@@ -347,7 +344,7 @@ func test_whole_multiples_print_without_a_decimal() -> void:
 	assert_str(caption).not_contains("2.0")
 
 
-## Nothing under root clips, as ClipCheck says (ADR 0034).
+## Nothing under root clips, as ClipCheck reports.
 func _clips(root: Node, where: String) -> void:
 	var problems: PackedStringArray = []
 	ClipCheck.check(root, "%s at text size %d" % [where, TextSize.level()], problems)

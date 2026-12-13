@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## SavePaths: the game keeps the player's files where they are; anything run by a script
-## (a tool, the playtest, the test run) keeps its defaults in the sandbox.
+## SavePaths: the game uses the player's real files; anything run by a script (a tool, the
+## playtest, the test run) uses its defaults in the sandbox.
 
 
 func test_the_game_keeps_the_players_paths() -> void:

@@ -1,35 +1,33 @@
 extends GdUnitTestSuite
-## The title cloth's lit picture (ADR 0045), read as an image at every stage the painting
-## has. It is the same cloth with light in it: lighter than the cloth at rest and light
-## and dark where that cloth is, with the painting's folds kept, and at the last stage
-## its stains, its eye and its hands plain. Held down it stands under the cloth at rest.
-## The tool that cuts it and the page agree on the cloth's outline.
+## The title cloth's lit picture, checked as an image at every painting stage. It is the cloth
+## at rest with light added: lighter overall, following the same light and dark areas and
+## folds, and showing the stains, eye and hands at the last stage. Held down it is darker than
+## the cloth at rest. The cutting tool and the page agree on the cloth's outline.
 
 const PAGE: TitlePage = TitlePoster.PAGE
-## How closely the lit cloth's lightness follows the cloth's at rest, point for point, at
-## the least (a correlation): it is that cloth lit, not another laid in its place. And
-## the same before the last stage, where nothing shows through the cloth: the light adds
-## no stripe, border or pattern of its own.
+## Minimum correlation between the lit cloth's lightness and the cloth at rest, point for
+## point, so the lit picture is that cloth and not another. PLAIN is the same minimum before
+## the last stage, where the light must add no stripe, border or pattern of its own.
 const SAME: float = 0.7
 const PLAIN: float = 0.9
-## How much lighter the lit cloth is than the cloth at rest, on the average, at the least.
+## Minimum average amount by which the lit cloth is lighter than the cloth at rest.
 const LIGHTER: float = 0.04
-## How far a fold of the painting dips under the cloth beside it, at the least, to count
-## as one, and how far the lit cloth dips at the painting's folds on the average.
+## Minimum dip below the surrounding cloth for a painted point to count as a fold, and the
+## minimum average dip the lit cloth keeps at those folds.
 const FOLD: float = 0.08
 const FOLD_KEPT: float = 0.1
-## How far the lightest tenth of the last stage's lit cloth stands from its darkest, across
-## its middle: its eye and hands are plain.
+## Minimum spread between the lightest and darkest tenths of the last stage's lit cloth across
+## its middle, which shows its eye and hands.
 const MARKED: float = 0.25
-## How far under the cloth at rest the cloth held down stands, at the least: 15 grey levels.
+## Minimum amount by which the held cloth is darker than the cloth at rest (15 grey levels).
 const HELD_UNDER: float = 0.06
-## How light the cloth held down is, as a share of the cloth lit, at the least and the most.
+## Minimum and maximum lightness of the held cloth as a share of the lit cloth.
 const HELD_SHARE: Vector2 = Vector2(0.66, 0.74)
-## How far the press's ink steps down from its red to its green and from its green to its
-## blue, at the least: a warm brown.
+## Minimum step down from red to green and from green to blue in the press colour, which
+## makes it a warm brown.
 const WARM: float = 0.1
-## How far the lit cloth's lightness stands from the cloth's at rest, on the average, as a
-## share of white: enough to find it in a copy with no colour.
+## Minimum average lightness difference between the lit cloth and the cloth at rest, as a
+## share of white; enough to tell them apart in grayscale.
 const TOLD: float = 0.09
 
 
@@ -37,8 +35,8 @@ func after_test() -> void:
 	ArtStages.stage_override = -1
 
 
-## The lit cloth is a picture made for it at every stage the painting has, and the tool
-## that cuts it and the page agree on the cloth's outline.
+## The lit cloth has its own picture at every painting stage, and the cutting tool and the
+## page agree on the cloth's outline.
 func test_the_lit_cloth_is_painted_for_every_stage() -> void:
 	var files: Dictionary[int, String] = {}
 	for stage: int in [0, 3, 4, 6, 7, 9]:
@@ -61,18 +59,16 @@ func test_the_lit_cloth_is_painted_for_every_stage() -> void:
 		assert_vector(Vector2(cut[index][0], cut[index][1])).is_equal(PAGE.cloth[index])
 
 
-## The lit cloth has the sun behind it. At every stage it is lighter than
-## the cloth at rest, as a lit board is lighter than a board at rest, and it is found with
-## no colour: its lightness stands off the cloth's at rest on the average. And it is the
-## cloth at rest, lit: where that cloth is lighter or darker, point for point, so is this,
-## and until an eye and hands show through it at the last stage the light adds nothing
-## else, no woven border and no stripe.
+## At every stage the lit cloth is lighter than the cloth at rest and the difference shows
+## in grayscale. It is the same cloth, lit: it is lighter and darker where the rest cloth is,
+## and before the last stage adds nothing else, such as a woven border or stripe. Held down,
+## it is darker than the rest cloth and shifted warm.
 func test_the_lit_cloth_is_lighter_than_at_rest_and_is_the_same_cloth() -> void:
 	for stage: int in [0, 4, 7]:
 		var grounds: Dictionary[String, Image] = ClothArt.grounds(stage)
 		var glow: Image = grounds[RoomParts.CLOTH_GLOW]
 		var rest: Image = grounds["rest"]
-		# Where the lit picture is whole: inside the cloth's own ink outline.
+		# Only pixels where the lit picture is fully opaque, inside the cloth's ink outline.
 		var whole: Image = RoomKit.art(RoomParts.CLOTH_GLOW).get_image()
 		var moved: float = 0.0
 		var lit_sum: float = 0.0
@@ -86,25 +82,24 @@ func test_the_lit_cloth_is_lighter_than_at_rest_and_is_the_same_cloth() -> void:
 				if whole.get_pixel(x, y).a < 0.99:
 					continue
 				var lit: float = glow.get_pixel(x, y).get_luminance()
-				var was: float = rest.get_pixel(x, y).get_luminance()
-				moved += absf(lit - was)
+				var rest_luminance: float = rest.get_pixel(x, y).get_luminance()
+				moved += absf(lit - rest_luminance)
 				lit_sum += lit
-				rest_sum += was
+				rest_sum += rest_luminance
 				held_sum += (glow.get_pixel(x, y) * PAGE.cloth_press).get_luminance()
 				seen += 1
 				lits.append(lit)
-				rests.append(was)
-		var said: String = (
+				rests.append(rest_luminance)
+		var message: String = (
 			"stage %d: lit %.2f, rest %.2f, %.2f apart"
 			% [stage, lit_sum / seen, rest_sum / seen, moved / seen]
 		)
-		assert_float(lit_sum / seen).override_failure_message(said).is_greater_equal(
+		assert_float(lit_sum / seen).override_failure_message(message).is_greater_equal(
 			rest_sum / seen + LIGHTER
 		)
-		assert_float(moved / seen).override_failure_message(said).is_greater(TOLD)
-		# Held down, the lit picture is darkened to stand under the cloth at rest, about
-		# three tenths under the cloth lit, and darkened warm: toward the brown of the
-		# cloth's own shadow, never a grey that turns the cream cloth green.
+		assert_float(moved / seen).override_failure_message(message).is_greater(TOLD)
+		# Held down, the lit picture is darker than the cloth at rest (about three tenths
+		# below the lit cloth) and darkened warm, toward brown; a grey would turn it green.
 		var held: float = held_sum / seen
 		var pressed: String = (
 			"stage %d: held %.2f, rest %.2f, lit %.2f"
@@ -126,10 +121,9 @@ func test_the_lit_cloth_is_lighter_than_at_rest_and_is_the_same_cloth() -> void:
 		)
 
 
-## The lit cloth is the same cloth with light in it. Where the painting has a fold, a
-## crease or a stain, darker than the cloth beside it, the lit cloth has it too. And from
-## the last stage it is not bleached clean: across its middle, where its eye looks out and
-## hands press against it, its lightness ranges widely, as the first stage's does not.
+## The lit cloth keeps the painting's folds, creases and stains that are darker than the
+## cloth beside them. From the last stage it is not bleached clean: across its middle, where
+## the eye and hands show, its lightness ranges widely, unlike the first stage.
 func test_the_lit_cloth_keeps_the_paintings_folds_and_the_last_stages_marks() -> void:
 	var spread: Dictionary[int, float] = {}
 	for stage: int in [0, 4, 7]:
@@ -152,12 +146,12 @@ func test_the_lit_cloth_keeps_the_paintings_folds_and_the_last_stages_marks() ->
 					continue
 				folds += 1
 				dip += ClothArt.light(glow, beside) - lit
-		var said: String = (
+		var message: String = (
 			"stage %d: %d fold points, %.3f under the cloth beside them"
 			% [stage, folds, dip / maxi(folds, 1)]
 		)
-		assert_int(folds).override_failure_message(said).is_greater(100)
-		assert_float(dip / folds).override_failure_message(said).is_greater_equal(FOLD_KEPT)
+		assert_int(folds).override_failure_message(message).is_greater(100)
+		assert_float(dip / folds).override_failure_message(message).is_greater_equal(FOLD_KEPT)
 		lights.sort()
 		spread[stage] = lights[int(lights.size() * 0.9)] - lights[int(lights.size() * 0.1)]
 	var marks: String = "middle's range of lightness: %s" % [spread]

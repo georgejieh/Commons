@@ -1,13 +1,11 @@
 extends GdUnitTestSuite
-## The title's arrival: the poster is laid down, the name is pressed letter by letter, and
-## the line under it, the cloth and the boards down the post fade in after it, the whole
-## page in about a second and a half and every control live from the first frame. Under
-## reduced motion it stands printed at once. The name is never clean and sits worse at
-## each stage.
+## The title's entrance: the poster appears, the name prints letter by letter, then the cloth
+## and boards fade in, finishing in about a second and a half with every control live from the
+## first frame. With reduced motion everything appears at once.
 
-## The page is whole by this, the motion rule's "about a second and a half".
+## Time in seconds by which the whole page must have arrived.
 const WHOLE_BY: float = 1.6
-## What a headless frame may run late by, in seconds.
+## Allowed lateness of a headless frame, in seconds.
 const SLACK: float = 0.3
 
 var _app: App
@@ -37,7 +35,7 @@ func test_the_title_arrives_in_order_and_is_whole_in_time() -> void:
 	var cloth: ClothButton = title.cloth()
 	var boards: Array[SignBoard] = title.boards()
 	var last: int = word.letter_count() - 1
-	# Nothing is in yet, and the cloth that starts a run already holds the focus.
+	# Nothing is visible yet, but the cloth that starts a run already has focus.
 	assert_float(cloth.modulate.a).is_equal(0.0)
 	assert_float(boards[0].modulate.a).is_equal(0.0)
 	assert_float(boards[-1].modulate.a).is_equal(0.0)
@@ -46,9 +44,9 @@ func test_the_title_arrives_in_order_and_is_whole_in_time() -> void:
 	assert_bool(cloth.has_focus()).is_true()
 	assert_float(title.arrives_in()).is_greater(1.0)
 	assert_float(title.arrives_in()).is_less_equal(WHOLE_BY)
-	# Part way: the first letter is coming, the last letter is not down and the boards
-	# have not started.
-	# Timed: the page part way through is the moment looked at.
+	# Part way through, the first letter is landing, the last letter has not landed and the
+	# boards have not started.
+	# Timed: the check needs the page partway through its entrance.
 	await await_millis(int((presets.title_start + presets.title_stagger + 0.25) * 1000.0))
 	assert_float(word.landed(0)).is_greater(0.0)
 	assert_float(word.landed(last)).is_less(1.0)
@@ -60,12 +58,12 @@ func test_the_title_arrives_in_order_and_is_whole_in_time() -> void:
 		return word.is_printed() and shown and title.poster().scale.is_equal_approx(Vector2.ONE)
 	var within: float = maxf(title.arrives_in(), presets.settle_time) + SLACK
 	await TestWait.until(self, whole, "the whole page to arrive", within)
-	# The entrance moved nothing off its place: every piece has only faded.
+	# The entrance only fades pieces in; none is scaled.
 	for piece: Control in pieces:
 		assert_vector(piece.scale).is_equal(Vector2.ONE)
 
 
-## However many boards the post holds, the page is whole in the same time or sooner.
+## However many boards the post holds, the page arrives within the same time.
 func test_the_fullest_post_arrives_in_time() -> void:
 	_app.new_run(4411)
 	ProfileSeen.mark(Saves.profile_service(), ProfileSeen.TUTORIAL)
@@ -84,8 +82,7 @@ func test_reduced_motion_prints_the_title_at_once() -> void:
 	assert_vector(title.poster().scale).is_equal(Vector2.ONE)
 
 
-## With motion on the title looks at rest as it does with motion reduced: every piece
-## ends exactly where reduced motion sets it.
+## With motion on, every piece ends at the same position it has with reduced motion.
 func test_the_arrival_ends_where_reduced_motion_stands() -> void:
 	Settings.set_value("reduced_motion", true)
 	var still: TitleScreen = _app.show_screen(ScreenId.TITLE, true)
@@ -102,6 +99,6 @@ func test_the_arrival_ends_where_reduced_motion_stands() -> void:
 	for board: SignBoard in title.boards():
 		moved.append(board.get_global_rect())
 	for index: int in places.size():
-		var said: String = "piece %d: %s, at rest %s" % [index, moved[index], places[index]]
+		var message: String = "piece %d: %s, at rest %s" % [index, moved[index], places[index]]
 		var same: bool = moved[index].is_equal_approx(places[index])
-		assert_bool(same).override_failure_message(said).is_true()
+		assert_bool(same).override_failure_message(message).is_true()

@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## The informant's reading of the opponents' hands reads each opponent's cards under
-## that opponent's own rules (ADR 0039): a Cadre that lets the player play a short Straight
-## or a two-pair run never shows a villager holding one, and the player's wild rank never
-## makes a villager's card a stand-in (ADR 0039).
+## The informant's view of the opponents' hands reads each opponent's cards under that
+## opponent's own rules: a Cadre that lets the player play a short Straight or a two-pair
+## run never shows a villager holding one, and the player's wild rank never makes a
+## villager's card a stand-in.
 
 const PLAYER: int = 0
 
@@ -34,7 +34,7 @@ func test_a_two_pair_run_the_player_may_play_is_not_shown_in_a_villagers_hand() 
 	assert_int(types[Pattern.Type.PAIR]).is_equal(2)
 
 
-## The player's 7 is wild; a villager's 7 beside a 9 is two Singles, not a Pair of 9s.
+## The player's 7 is wild, but a villager's 7 beside a 9 is two Singles, not a Pair of 9s.
 func test_a_villagers_card_of_the_players_wild_rank_is_shown_plain() -> void:
 	var sevens: Array[int] = [Ranks.SEVEN]
 	var types: PackedInt32Array = _types("", "79", sevens)

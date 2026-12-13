@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0037's session file: written when a copy opens, written again at each beat,
-## removed when it closes and only by the copy that wrote it; a file left unwritten past
-## the stale beats, or one cut off, is a copy that stopped; a beat is written whole.
+## The session file: written when a copy opens and at each beat, removed when it closes and
+## only by the copy that wrote it. A file unwritten past the stale beats, or cut off, means a copy
+## that stopped; a beat is written whole.
 
 const PARAMS: SessionParams = preload("res://data/session/session_params.tres")
 
@@ -48,7 +48,7 @@ func test_a_file_unwritten_past_the_stale_beats_is_a_copy_that_stopped() -> void
 	_file.begin(now)
 	assert_int(_file.look(now + PARAMS.stale_after())).is_equal(SessionFile.Found.LIVE)
 	assert_int(_file.look(now + PARAMS.stale_after() + 1.0)).is_equal(SessionFile.Found.STALE)
-	# A beat ahead of the clock, as after the clock was set back, still looks open.
+	# A beat ahead of the clock, as after the clock was set back, still counts as open.
 	assert_int(_file.look(now - 3600.0)).is_equal(SessionFile.Found.LIVE)
 
 
@@ -69,8 +69,8 @@ func test_only_the_copy_that_began_the_file_removes_it() -> void:
 	assert_bool(FileAccess.file_exists(_file.path())).is_false()
 
 
-## A beat is written whole to a temporary file and renamed into place, so one that cannot
-## be written leaves the last whole beat, never a cut-off file that reads as a crash.
+## A beat is written whole to a temporary file and renamed into place, so a failed write
+## leaves the last whole beat, never a cut-off file that reads as a crash.
 func test_a_beat_that_cannot_be_written_leaves_the_last_one_whole() -> void:
 	var now: float = 3_000_000.0
 	assert_int(_file.begin(now)).is_equal(OK)

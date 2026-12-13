@@ -1,11 +1,10 @@
 class_name TweenWatch
 extends RefCounted
-## Tells a test which tweens it set off: those running now that were not among the ones it
-## took before, told apart by identity, so a tween of something else that is still running
-## never hides one or counts as one.
+## Finds the tweens a test started: those running now that were not in an earlier snapshot,
+## compared by identity.
 
 
-## The tweens of tree still running that were not among earlier.
+## Returns the running tweens of `tree` that are not in `earlier`.
 static func running_since(tree: SceneTree, earlier: Array[Tween]) -> Array[Tween]:
 	var running: Array[Tween] = []
 	for tween: Tween in tree.get_processed_tweens():

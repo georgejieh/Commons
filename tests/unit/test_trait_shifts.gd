@@ -1,14 +1,14 @@
 extends GdUnitTestSuite
-## Trait shifts (ADR 0043): Qin's honesty falls to Low while Famine stands in its high band
-## and is back at its own once Famine falls below it. The claims Qin makes on either side
-## of the band are golden, and every family's shifts name a real meter, trait and line.
+## Trait shifts: Qin's honesty drops to Low while Famine is in its high band and returns to
+## its own level once Famine falls below it. Qin's claims on either side of the band are
+## golden, and every family's shifts name a real meter, trait and line.
 
 const VILLAGE: VillageBook = preload("res://data/villagers/village.tres")
 const SEED: int = 4307
 const CLAIMS: int = 12
-## Qin's claims, from SEED's stream, with Famine one under the high band and at it. The
-## fair half is the run's base need, 10: below the band a lie adds half of it, at the band
-## the whole of it, and more of the claims are lies.
+## Qin's claims from SEED's stream, with Famine one below the high band and at it. The
+## truthful claim equals the run's base need, 10. A lie adds half of it below the band and
+## all of it at the band, and more claims are lies.
 const GOLDEN_BELOW: Array[int] = [15, 10, 15, 15, 15, 10, 15, 10, 10, 10, 10, 10]
 const GOLDEN_AT: Array[int] = [20, 10, 20, 20, 20, 20, 20, 10, 20, 10, 20, 10]
 
@@ -70,11 +70,11 @@ func test_qins_honesty_falls_at_the_band_and_returns_below_it() -> void:
 		assert_float(configs[1].honesty).is_equal_approx(table.honesty[case[1]], 1e-6)
 		assert_float(configs[1].lie_share).is_equal_approx(table.lie_share[case[1]], 1e-6)
 		assert_array(shifted).is_equal([1] if case[1] == Personality.Level.LOW else [])
-		# Wang carries no shift and keeps the config the run made.
+		# Wang has no shift and keeps the config the run created.
 		assert_float(configs[2].honesty).is_equal_approx(
 			table.honesty[Personality.Level.HIGH], 1e-6
 		)
-	# Once Famine falls back under the band, Qin's own honesty is back on the same config.
+	# When Famine falls back below the band, Qin's own honesty returns on the same config.
 	var easing: RunState = _qin_run(high)
 	var seated: Array[BotConfig] = _configs()
 	TraitShifts.apply(easing, seated, VILLAGE, RunDefaults.METERS)
@@ -89,8 +89,8 @@ func test_qins_claims_either_side_of_the_band_are_golden() -> void:
 	assert_array(_claims(high)).is_equal(GOLDEN_AT)
 
 
-## Drift moves a family's own level; while the shift holds, the shift's level stands in
-## its place, and below the band the drifted level is what Qin plays by.
+## Drift moves a family's own level. While the shift holds, its level replaces the drifted
+## one; below the band Qin plays by the drifted level.
 func test_the_shift_stands_over_drift_and_drift_returns_below_the_band() -> void:
 	var high: int = RunDefaults.METERS.famine.high
 	var state: RunState = _qin_run(high - 1)

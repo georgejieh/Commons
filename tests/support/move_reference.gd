@@ -1,8 +1,7 @@
 class_name MoveReference
 extends RefCounted
-## Brute force for checking the move generator. It tries every sub-multiset of a hand, so
-## it proves the generator agrees with the classifier and comparator, which have their own
-## hand-written tables.
+## Brute-force reference for the move generator: tries every sub-multiset of a hand and
+## keeps those the classifier accepts and the comparator says beat the current play.
 
 
 static func mask_of(counts: PackedByteArray) -> int:

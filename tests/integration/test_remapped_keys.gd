@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## A key changed on the Controls page (ADR 0035) moves the action everywhere it is read:
-## at the table, in the Campaign tray and into the reading picker, and the old key no
-## longer does it. Key events go to the table as the engine hands them on.
+## A key changed on the Controls page moves the action everywhere it is read: at the table,
+## in the Campaign tray and in the reading picker, and the old key does nothing. Key events
+## go to the table as the engine delivers them.
 
 const SEED: int = 4242
 const SEEDS: int = 12
@@ -133,8 +133,8 @@ func test_a_moved_play_key_opens_the_reading_picker() -> void:
 	assert_int(_loop().record.commands.size()).is_equal(commands)
 
 
-## Over a few seeds, a table where Model Worker made a rank wild and the player, leading,
-## holds cards with a choice of reading. Returns the table and the cards, or nothing.
+## Over a few seeds, finds a table where Model Worker made a rank wild and the player,
+## leading, holds cards with a choice of reading. Returns the table and the cards, or nothing.
 func _table_with_choice() -> Array:
 	for seed_value: int in range(SEED, SEED + SEEDS):
 		if not _to_first_lead(seed_value, WORKERS):
@@ -150,7 +150,7 @@ func _table_with_choice() -> Array:
 	return []
 
 
-## Three of a rank and one other card the player could play more than one way now.
+## Three of a rank and one other card that the player can play more than one way.
 func _choice_ids() -> Array[int]:
 	var cards: Array[CardInstance] = _app.controller.table.player_cards()
 	var by_rank: Dictionary[int, Array] = {}

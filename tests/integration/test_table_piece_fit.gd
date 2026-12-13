@@ -1,9 +1,6 @@
 extends GdUnitTestSuite
-## Single pieces of the table at every text size (ADR 0034), so a failure names the
-## piece: a seat with the longest of each line keeps its width and its landlord tag
-## clear of its name, the tag never set under its Standard size; the action column keeps
-## its foot and its width whatever the prompt says; and the rules sheet keeps a clear gap
-## between its text and its scroll bar.
+## Fit of single table pieces at every text size: seat width and landlord tag, the action
+## column's foot and width, and the Rules booklet's pages.
 
 const SEED: int = 4301
 const SCREENS_AT: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
@@ -45,21 +42,21 @@ func test_a_seat_keeps_its_width_and_its_tag_clear_of_its_name() -> void:
 		panel.say(TableWorstCase.widest(speech, TableWorstCase.speech_lines()))
 		await await_idle_frame()
 		await await_idle_frame()
-		var where: String = "size %d" % level
+		var context: String = "size %d" % level
 		var banner_label: Label = panel.banner
 		var name_label: Label = panel.name_label
 		var tag: Rect2 = banner_label.get_global_rect()
 		var name_rect: Rect2 = name_label.get_global_rect()
 		if tag.intersects(name_rect):
-			problems.append("%s: tag %s meets name %s" % [where, tag, name_rect])
+			problems.append("%s: tag %s meets name %s" % [context, tag, name_rect])
 		var banner: Label = panel.banner
 		var tag_size: int = banner.get_theme_font_size("font_size")
 		if tag_size < base or tag_size > TextSize.px(base):
-			problems.append("%s: tag set at %d" % [where, tag_size])
+			problems.append("%s: tag set at %d" % [context, tag_size])
 		if not panel.get_global_rect().encloses(tag):
-			problems.append("%s: tag %s off its seat" % [where, tag])
+			problems.append("%s: tag %s off its seat" % [context, tag])
 		if absf(panel.size.x - TableDesk.DESK.seat_width) > ClipCheck.SLACK:
-			problems.append("%s: seat %.0f wide" % [where, panel.size.x])
+			problems.append("%s: seat %.0f wide" % [context, panel.size.x])
 			var pieces: Array[Control] = [
 				panel.name_label,
 				panel.count_row,
@@ -70,12 +67,12 @@ func test_a_seat_keeps_its_width_and_its_tag_clear_of_its_name() -> void:
 			]
 			for piece: Control in pieces:
 				problems.append("  %s min %s" % [piece, piece.get_combined_minimum_size()])
-		ClipCheck.check(panel, where, problems)
+		ClipCheck.check(panel, context, problems)
 		panel.queue_free()
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## At Standard the tag is the width it always was, its word at its Standard size.
+## At Standard text size the tag keeps its natural board width and font size.
 func test_the_tag_is_unchanged_at_standard() -> void:
 	var panel: SeatPanel = auto_free(SeatPanel.new())
 	_app.add_child(panel)
@@ -93,20 +90,19 @@ func test_the_tag_is_unchanged_at_standard() -> void:
 	assert_float(panel.placard.board_width()).is_equal_approx(natural, 1.0)
 
 
-## A seat that takes the landlord's seat and loses it before the stamp lands, as a resume
-## replays it, shows no tag once the stamp's time has passed.
+## A seat that gains and loses the landlord role before the stamp finishes (as a resume
+## replays it) shows no tag afterwards.
 func test_a_tag_stamped_and_lost_at_once_stays_off() -> void:
 	Settings.set_value("reduced_motion", false)
 	var panel: SeatPanel = auto_free(SeatPanel.new())
 	_app.add_child(panel)
 	panel.setup(1, TableWorstCase.longest_surname(_app.controller))
-	# As the table seats it: a peasant first, so taking the seat is stamped.
+	# Start as a peasant, as the table does, so taking the landlord role is stamped.
 	panel.set_role(false, false)
 	panel.set_role(true, false)
 	panel.set_role(false, false)
-	# Timed: that the tag stays off is seen over the time its stamp would have taken.
+	# Timed: the tag must stay off for as long as its stamp would have taken.
 	await get_tree().create_timer(UiMotion.PRESETS.stamp_time + 0.2).timeout
-	# The tag is the placard hung from the clip, its word on it (ADR 0046).
 	var banner: Control = panel.placard
 	assert_float(banner.modulate.a).is_equal(0.0)
 	panel.set_role(true, false)
@@ -131,21 +127,21 @@ func test_the_action_column_keeps_its_foot_and_width() -> void:
 				actions.say(TableWorstCase.tallest(actions.reading, prompts))
 				await await_idle_frame()
 				await await_idle_frame()
-				var where: String = "size %d on %s, bidding %s" % [level, screen, bidding]
-				_check_column(actions, where, problems)
+				var context: String = "size %d on %s, bidding %s" % [level, screen, bidding]
+				_check_column(actions, context, problems)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-func _check_column(actions: ActionBar, where: String, problems: PackedStringArray) -> void:
+func _check_column(actions: ActionBar, context: String, problems: PackedStringArray) -> void:
 	var column: Rect2 = actions.get_global_rect()
-	var at: Rect2 = actions.held()
-	if absf(column.end.y - at.end.y) > ClipCheck.SLACK:
-		problems.append("%s: column foot at %.0f" % [where, column.end.y])
+	var held_rect: Rect2 = actions.held()
+	if absf(column.end.y - held_rect.end.y) > ClipCheck.SLACK:
+		problems.append("%s: column foot at %.0f" % [context, column.end.y])
 	if (
-		absf(column.position.x - at.position.x) > ClipCheck.SLACK
-		or column.size.x > at.size.x + ClipCheck.SLACK
+		absf(column.position.x - held_rect.position.x) > ClipCheck.SLACK
+		or column.size.x > held_rect.size.x + ClipCheck.SLACK
 	):
-		problems.append("%s: column %s wider than %s" % [where, column, at])
+		problems.append("%s: column %s wider than %s" % [context, column, held_rect])
 		for child: Node in actions.find_children("*", "Control", true, false):
 			var part: Control = child as Control
 			if part.is_visible_in_tree():
@@ -155,12 +151,12 @@ func _check_column(actions: ActionBar, where: String, problems: PackedStringArra
 			button.is_visible_in_tree()
 			and not column.grow(ClipCheck.SLACK).encloses(button.get_global_rect())
 		):
-			problems.append("%s: %s outside the column" % [where, button.text])
-	ClipCheck.check(actions, where, problems)
+			problems.append("%s: %s outside the column" % [context, button.text])
+	ClipCheck.check(actions, context, problems)
 
 
-## The Rules booklet (ADR 0046) fits at every text size on both shapes: on screen, every
-## page's lines inside its page, never drawn smaller; a part too long gains a spread.
+## The Rules booklet fits on screen at every text size and both screen sizes, with each
+## page's lines inside the page; a part that is too long gets an extra spread.
 func test_the_rules_booklet_fits_its_pages() -> void:
 	var problems: PackedStringArray = []
 	for level: int in TextSize.count():
@@ -173,12 +169,12 @@ func test_the_rules_booklet_fits_its_pages() -> void:
 			sheet.toggle(_app.controller)
 			await await_idle_frame()
 			await await_idle_frame()
-			var where: String = "size %d on %s" % [level, screen]
+			var context: String = "size %d on %s" % [level, screen]
 			var book: Rect2 = sheet.sheet_rect()
 			if not table.get_viewport_rect().encloses(book):
-				problems.append("%s: booklet %s off screen" % [where, book])
+				problems.append("%s: booklet %s off screen" % [context, book])
 			if sheet.spreads() < CheatSheet.PARTS.size():
-				problems.append("%s: %d spreads" % [where, sheet.spreads()])
+				problems.append("%s: %d spreads" % [context, sheet.spreads()])
 			var foot: float = book.end.y - TableDesk.DESK.page_margin.w + ClipCheck.SLACK
 			for spread: int in sheet.spreads():
 				sheet.turn_to(spread)
@@ -186,6 +182,6 @@ func test_the_rules_booklet_fits_its_pages() -> void:
 				for page: Control in sheet.pages():
 					if page.get_global_rect().end.y > foot:
 						var end: float = page.get_global_rect().end.y
-						problems.append("%s: spread %d runs to %.0f" % [where, spread, end])
+						problems.append("%s: spread %d runs to %.0f" % [context, spread, end])
 			sheet.toggle(_app.controller)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()

@@ -1,13 +1,8 @@
 class_name SizeScan
 extends RefCounted
-## The font size scan of ADR 0034. In ui/, every size handed to
-## add_theme_font_size_override, draw_string, draw_multiline_string, a theme's
-## set_font_size or default_font_size, NameFit and BBCode's font_size tag comes from
-## TextSize. A size passes when its call holds TextSize itself, or names a value the same
-## script took from TextSize, or calls a function of the same script that asks TextSize.
-## A name is matched by its spelling within the script, so a value of the same name set
-## another way elsewhere in it would pass too. Scenes and resources under ui/ set no font
-## size at all.
+## Scans ui/ scripts for font sizes that do not come from TextSize. A size passes if its call
+## contains TextSize, or uses a name the script took from TextSize, or calls a function of
+## the script that asks TextSize. Names are matched by spelling within the script.
 
 const SIZE_CALLS: String = (
 	r"(?<!\w)(?:add_theme_font_size_override|draw_string|draw_multiline_string"
@@ -20,7 +15,7 @@ const WORD: String = r"[A-Za-z_]\w*"
 const ASKS: String = "TextSize."
 
 
-## The font sizes in one file that do not come from TextSize.
+## Returns the font sizes in one file that do not come from TextSize.
 static func offences(path: String, text: String) -> PackedStringArray:
 	var found: PackedStringArray = []
 	if path.get_extension() != "gd":
@@ -43,8 +38,8 @@ static func offences(path: String, text: String) -> PackedStringArray:
 	return found
 
 
-## The functions of the script that ask TextSize, and the values it takes from TextSize
-## or from those functions.
+## Returns the names of functions that ask TextSize and of values taken from TextSize or
+## from those functions.
 static func sized_names(code: String) -> Dictionary[String, bool]:
 	var sized: Dictionary[String, bool] = {}
 	var heads: Array[RegExMatch] = SourceScan.pattern(FUNC).search_all(code)

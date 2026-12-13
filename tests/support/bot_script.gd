@@ -19,12 +19,12 @@ static func round_after(
 	return round_state
 
 
-## Hard, which plays by rules alone.
+## A Hard bot config, which plays by rules alone.
 static func policy_only() -> BotConfig:
 	return BotConfig.new()
 
 
-## What the seat to act decides.
+## Returns the play the seat to act decides on.
 static func decide(
 	seats: Array[String],
 	plays: Array[String] = [],

@@ -1,23 +1,22 @@
 extends GdUnitTestSuite
-## The prompt's slip is on the table only while the player can do what it asks now (fix
-## 15b): on their own turn to play or bid, and at the opening. Through a played round it is
-## down while another seat plays, under a callout, through the scoring, the need, the dice,
-## the audit slip and the round's close, and while the player sits out; it comes back with
-## the player's turn. Its box never moves while it stands up or down.
+## The prompt slip is shown only while the player can act on it: on their own turn to play
+## or bid, and at the opening. During a round it is hidden while another seat plays, under a
+## callout, during the scoring, the need, the dice, the audit slip and the round's close, and
+## while the player sits out. Its box never moves as it is shown or hidden.
 
 const SEED: int = 4301
-## Seeds tried for a turn where the player has nothing to play but a pass.
+## Seeds tried to find a turn where the player has nothing to play but a pass.
 const SIT_SEEDS: Array[int] = [3, 5, 7, 11, 13, 17, 19, 23]
-## The run's moments the player can act on, where the slip stands up.
+## The run's moments where the player can act and the slip is shown.
 const ASKS: Array[int] = [
 	RunController.AWAIT_PLAY, RunController.AWAIT_BID, RunController.AWAIT_OPENING
 ]
-## The moments the slip must be seen down through, each by name.
+## The moments the slip must be hidden through, by name.
 const DOWN: Array[String] = [
 	"another seat", "callout", "score", "need", "dice", "audit", "round close"
 ]
 const WAIT_SECONDS: float = 60.0
-## The most commands the round takes before the test gives up on it.
+## The most commands a round may take before the test gives up.
 const MOST_TURNS: int = 300
 
 var _app: App
@@ -34,7 +33,7 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## The moments of the table showing now, by name.
+## The table moments currently showing, by name.
 func _moments(table: TableScreen, closing: Array[bool]) -> Array[String]:
 	var named: Array[String] = []
 	var player: EventPlayer = table.player
@@ -57,8 +56,8 @@ func _moments(table: TableScreen, closing: Array[bool]) -> Array[String]:
 	return named
 
 
-## Each frame: the slip is down through every moment showing, and up on the player's own
-## turn with none showing.
+## Each frame: the slip is hidden during every moment showing, and shown on the player's
+## own turn when none is.
 func _sample(
 	table: TableScreen, closing: Array[bool], seen: Dictionary[String, int], wrong: Array[String]
 ) -> void:
@@ -75,7 +74,7 @@ func _sample(
 			wrong.append("own turn")
 
 
-## The round's close runs from its end to the next deal.
+## The round's close, from its end to the next deal.
 func _follow_close(event: RunEvent, closing: Array[bool]) -> void:
 	if event.type == RunEvent.Type.ROUND:
 		if event.round_event.type == RoundEvent.Type.ROUND_ENDED:
@@ -118,7 +117,7 @@ func test_the_slip_stands_only_on_the_players_own_turns() -> void:
 	assert_array(wrong).override_failure_message("the slip stood wrong at %s" % [wrong]).is_empty()
 
 
-## Sitting out, the slip is down until the turn is the player's again.
+## While the player sits out, the slip stays hidden until the turn is theirs again.
 func test_the_slip_is_down_while_the_player_sits_out() -> void:
 	var driver: ControllerScript = ControllerScript.new()
 	var found: bool = false
@@ -142,7 +141,7 @@ func test_the_slip_is_down_while_the_player_sits_out() -> void:
 	await await_idle_frame()
 	await TestWait.until(self, table.player.is_idle, "the table's events", WAIT_SECONDS)
 	assert_bool(table.actions.prompt_up()).is_true()
-	# Standing down and up again, the slip keeps its box, so nothing beside it moves.
+	# Hiding and showing the slip must not move its box, so nothing beside it moves.
 	var box: Rect2 = table.actions.slip_rect()
 	table.actions.show_prompt(false)
 	assert_bool(table.actions.slip_rect().is_equal_approx(box)).is_true()

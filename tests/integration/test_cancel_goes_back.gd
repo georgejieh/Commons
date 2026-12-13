@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
 ## Every page with a Back button goes back on Cancel (Escape, or B on a pad), as Back does:
-## the title's settings, collection, village history and run setup, the dossier and the
-## last round's summary, and the black market back to the state store. The state store's
-## Leave ends the visit, so Cancel there leaves the page where it is.
+## the title's settings, collection, village history and run setup, the dossier and the last
+## round's summary, and the black market back to the state store. The state store's Leave
+## ends the visit, so Cancel there leaves the page where it is.
 
 const SEED: int = 4242
 const TITLE_PAGES: Array[String] = [
@@ -48,7 +48,7 @@ func test_cancel_goes_back_from_the_black_market_and_not_from_the_store() -> voi
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.STORE)
 
 
-## Opens page over from, presses Cancel, and checks that it went back.
+## Opens `page` from `from`, presses Cancel, and checks that it went back.
 func _check_back(page: String, from: String) -> void:
 	_app.show_screen(from, true)
 	await await_idle_frame()

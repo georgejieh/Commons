@@ -1,10 +1,9 @@
 class_name IntelWorstCase
 extends RefCounted
-## What an information Cadre can print on a seat at its worst (ADR 0034, rule 9), from
-## real hands: the Holds line that wraps tallest, and a Cards line of twenty of the
-## widest glyphs. For the tests.
+## Worst-case intel text a seat can show, from real hands: the tallest-wrapping Holds line
+## and a Cards line of twenty of the widest glyphs.
 
-## Seeded hands the worst Holds line is drawn from, of each size.
+## Seeded hands drawn per hand size when searching for the worst Holds line.
 const INTEL_HANDS: int = 2000
 const INTEL_SEED: int = 5303
 const MOST_CARDS: int = 20
@@ -12,8 +11,8 @@ const MOST_CARDS: int = 20
 static var _holds: Array[String] = []
 
 
-## Every Holds line an Informant can print, from seeded hands of 17 and 20 cards grouped
-## as the game groups them, each line once.
+## Returns every distinct Holds line an Informant can print, from seeded hands of 17 and 20
+## cards.
 static func holds_lines(app: App) -> Array[String]:
 	if not _holds.is_empty():
 		return _holds
@@ -42,23 +41,28 @@ static func holds_lines(app: App) -> Array[String]:
 	return _holds
 
 
-## The intel a seat can show at its worst: the Holds line that wraps tallest across the
-## sheet at the type now, and a Cards line of twenty of the widest glyphs.
+## Returns the worst-case intel for `panel`: the Holds line that wraps tallest at the current
+## text size, then a Cards line of twenty of the widest glyphs.
 static func worst_intel(app: App, panel: SeatPanel) -> String:
 	var label: Label = panel.intel_line
 	var font: Font = label.get_theme_font("font")
 	var font_size: int = TextSize.px(SeatPanel.INTEL_SIZE)
-	var wide: float = panel.size.x - panel.get_theme_stylebox("panel").get_minimum_size().x
+	var text_width: float = panel.size.x - panel.get_theme_stylebox("panel").get_minimum_size().x
 	var best: String = ""
 	var best_size: Vector2 = Vector2(-1.0, -1.0)
 	for line: String in holds_lines(app):
-		var tall: float = (
-			font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, wide, font_size).y
+		var line_height: float = (
+			font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, text_width, font_size).y
 		)
-		var long: float = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		if tall > best_size.y or (is_equal_approx(tall, best_size.y) and long > best_size.x):
+		var line_width: float = (
+			font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		)
+		if (
+			line_height > best_size.y
+			or (is_equal_approx(line_height, best_size.y) and line_width > best_size.x)
+		):
 			best = line
-			best_size = Vector2(long, tall)
+			best_size = Vector2(line_width, line_height)
 	var ranks: Array[int] = []
 	for rank: int in Ranks.COUNT:
 		ranks.append(rank)
@@ -68,11 +72,11 @@ static func worst_intel(app: App, panel: SeatPanel) -> String:
 	ranks.sort_custom(func(a: int, b: int) -> bool: return glyph.call(a) > glyph.call(b))
 	var counts: PackedByteArray = PackedByteArray()
 	counts.resize(Ranks.COUNT)
-	var left: int = MOST_CARDS
+	var cards_left: int = MOST_CARDS
 	for rank: int in ranks:
-		var copies: int = mini(1 if rank >= Ranks.SMALL_JOKER else 4, left)
+		var copies: int = mini(1 if rank >= Ranks.SMALL_JOKER else 4, cards_left)
 		counts[rank] = copies
-		left -= copies
+		cards_left -= copies
 	var cards_line: String = TranslationServer.translate("intel.cards").format(
 		{"list": IntelText.cards_text(counts)}
 	)

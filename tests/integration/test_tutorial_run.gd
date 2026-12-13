@@ -1,17 +1,15 @@
 extends GdUnitTestSuite
-## The arrival played whole with its authored inputs (ADR 0026): through the run
-## controller and the director, every step takes exactly its one action and refuses a
-## wrong one, no scripted villager move is refused, the player goes out first as a
-## peasant and then as landlord, Famine and Denunciation each change once, and both
-## purchases happen. In round 2 the player calls the open seat, Wang grabs it and the
-## player grabs it back, which adds the grab's Resentment. A tutorial run writes no save
-## and no profile.
+## The tutorial played start to finish with its scripted inputs, through the run controller and
+## director: each step accepts only its one action, no scripted villager move is refused, the
+## player goes out first as a peasant then as landlord, Famine and Denunciation each change
+## once, both purchases happen, and the round 2 grab back adds Resentment. It writes no save
+## or profile.
 
 static var _save_path: String = TestFolder.of("test_tutorial_run") + "run.json"
 
 var _controller: RunController
 var _director: TutorialDirector
-## The screen the test stands on, as the app would show it.
+## The screen the test is on, as the app would show it.
 var _screen: String = ScreenId.TABLE
 ## Who held the landlord seat at each bid step's prompt.
 var _holders: Array[int] = []
@@ -37,7 +35,7 @@ func _loop() -> RunLoop:
 	return _controller.run_loop()
 
 
-## Reports the screen the run now shows, as a settled screen would.
+## Reports the screen the run shows, as a settled screen would.
 func _report() -> void:
 	match _controller.awaiting():
 		RunController.AWAIT_SET_OVER:
@@ -50,7 +48,7 @@ func _report() -> void:
 	_director.ready(_screen, _controller.awaiting())
 
 
-## A wrong action of another kind than the step's, which must be refused.
+## An action of a different kind than the step's, which must be refused.
 func _wrong(step: TutorialStep) -> Array:
 	var wrong: Dictionary[TutorialStep.Action, Array] = {
 		TutorialStep.Action.PASS: ["hint", null],
@@ -66,7 +64,7 @@ func _wrong(step: TutorialStep) -> Array:
 	return wrong[step.action]
 
 
-## Sends the step's action to the run, as its screen would after the director took it.
+## Sends the step's action to the run, as its screen would once the director accepted it.
 func _act(step: TutorialStep) -> void:
 	var ids: Array[int] = []
 	ids.assign(Array(step.cards))
@@ -132,9 +130,9 @@ func _play_through() -> Array[RunEvent]:
 			TutorialDirector.Phase.PROMPT
 		)
 		var wrong: Array = _wrong(step)
-		var was: int = _controller.awaiting()
+		var awaiting_before: int = _controller.awaiting()
 		assert_bool(_director.attempt(wrong[0], wrong[1])).is_false()
-		assert_int(_controller.awaiting()).is_equal(was)
+		assert_int(_controller.awaiting()).is_equal(awaiting_before)
 		if not step.via.is_empty():
 			assert_bool(_director.attempt(step.via)).is_true()
 			_screen = ScreenId.BLACK_MARKET
@@ -170,10 +168,10 @@ func test_the_arrival_plays_through_with_its_authored_inputs() -> void:
 			if event.round_event.type == RoundEvent.Type.ROUND_ENDED:
 				first_out.append(event.round_event.seat)
 	assert_array(landlords).is_equal([2, 0])
-	# From the player's first bid, round 1's pass on Zhao's call; then round 2: Zhao
-	# passes, the player calls, Wang grabs and the player grabs it back.
+	# Bids are (seat, bid): from the player's first bid, round 1's pass on Zhao's call; then
+	# round 2, where Zhao passes, the player calls, Wang grabs and the player grabs it back.
 	assert_array(bids).is_equal([[0, 0], [2, 0], [0, 1], [1, 1], [0, 1]])
-	# The call was of an open seat; the grab step's was of the seat Wang held.
+	# The call was on an open seat; the grab step's was on the seat Wang held.
 	assert_array(_holders).is_equal([Seats.NONE, 1])
 	assert_array(first_out).is_equal([0, 0])
 	assert_dict(meters).is_equal({"famine": 1, "denunciation": 1})
@@ -188,8 +186,8 @@ func test_the_arrival_plays_through_with_its_authored_inputs() -> void:
 	assert_bool(ProfileSeen.exists(Saves.profile_service())).is_false()
 
 
-## The grab back is the only Resentment before the black market, and it is not enough to
-## turn into Denunciation at the Quota's end, so the one Denunciation is the plot card's.
+## The grab back is the only Resentment before the black market and is too little to become
+## Denunciation at the Quota's end, so the one Denunciation comes from the plot card.
 func test_the_grab_back_adds_its_resentment_and_no_denunciation() -> void:
 	var events: Array[RunEvent] = _play_through()
 	var causes: Array[Array] = []
@@ -215,7 +213,7 @@ func test_the_audit_shows_the_authored_faces() -> void:
 
 func test_a_wrong_scripted_move_is_a_fault_and_falls_back_to_a_legal_one() -> void:
 	var seat: TutorialSeat = TutorialSeat.new()
-	# Three 7s where only a single is legal, then nothing left for the next turn.
+	# Three 7s where only a single is legal, then no scripted play left for the next turn.
 	seat.plays.append(PackedInt32Array([17, 18, 19]))
 	var faults: Array[int] = [0]
 	var villager: ScriptedVillager = ScriptedVillager.new(2)
@@ -243,13 +241,13 @@ func test_a_wrong_scripted_move_is_a_fault_and_falls_back_to_a_legal_one() -> vo
 
 func test_a_fault_counts_as_a_refused_bot_action_in_the_run() -> void:
 	var loop: RunLoop = _loop()
-	var was: int = loop.refused_bot_actions
+	var refused_before: int = loop.refused_bot_actions
 	loop.tutorial.on_fault.call()
-	assert_int(loop.refused_bot_actions).is_equal(was + 1)
+	assert_int(loop.refused_bot_actions).is_equal(refused_before + 1)
 
 
-## The director names every line the script says on a screen, each one a string in the
-## table, and names none for a screen the script never stands on.
+## The director names every line the script says on a screen, each a string table key, and
+## none for a screen the script never uses.
 func test_the_director_names_each_line_a_screen_says() -> void:
 	var keys: PackedStringArray = TutorialDirector.new().line_keys(ScreenId.TABLE)
 	assert_int(keys.size()).is_greater(0)

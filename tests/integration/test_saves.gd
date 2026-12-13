@@ -40,8 +40,8 @@ func test_a_kill_at_any_boundary_or_command_continues_exactly() -> void:
 		var resumed: RunLoop = _resume(snapshots[index])
 		if waits[index] >= 0 and resumed.awaiting() != waits[index]:
 			wrong_waits += 1
-		# A Set's end has folded its log into the summary, so only a resume inside the
-		# last Set rebuilds that log.
+		# A Set's end folds its log into the summary, so only a resume inside the last Set
+		# rebuilds that log.
 		var inside_set: bool = resumed.awaiting() < RunLoop.Awaiting.SET_OVER
 		if _drive(resumed, PackedStringArray(), [] as Array[int]) != expected:
 			mismatches += 1
@@ -219,7 +219,7 @@ func test_a_long_run_save_stays_under_64_kb() -> void:
 
 
 ## Plays to the run's end and returns the final state and the last Set's log as text.
-## Saves after every player command, which is how a quit mid-round is kept.
+## Saves after every player command, as a quit mid-round would.
 func _drive(loop: RunLoop, snapshots: PackedStringArray, waits: Array[int]) -> String:
 	var script: RunScript = RunScript.new()
 	while loop.awaiting() != RunLoop.Awaiting.RUN_OVER:
@@ -235,7 +235,7 @@ func _drive(loop: RunLoop, snapshots: PackedStringArray, waits: Array[int]) -> S
 	return JSON.stringify(loop.state.to_dict(), "", true, true)
 
 
-## wait is what the loop is waiting for when saved, or -1 inside a move.
+## `wait` is what the loop is waiting for when saved, or -1 inside a move.
 func _snapshot(loop: RunLoop, snapshots: PackedStringArray, waits: Array[int], wait: int) -> void:
 	snapshots.append(_saved_text(loop))
 	waits.append(wait)
@@ -273,7 +273,7 @@ func _log_lines(loop: RunLoop) -> PackedStringArray:
 	return lines
 
 
-## A valid run record whose coupons stand for a turn number.
+## A valid run record whose coupons hold a turn number.
 func _record(turn: int) -> Dictionary:
 	var state: RunState = RunState.new(SEED)
 	state.coupons = turn
@@ -296,8 +296,8 @@ func _string_keys() -> Dictionary[String, bool]:
 	return keys
 
 
-## A field holding the wrong kind of value would crash the load, so it counts as damage
-## and the backup is used instead.
+## A field of the wrong type would crash the load, so it counts as damage and the backup
+## is used.
 func test_a_save_with_a_field_of_the_wrong_kind_is_damaged() -> void:
 	assert_bool(RunRecordCheck.is_valid(_record(2))).is_true()
 	var wrong: Dictionary[String, Variant] = {
@@ -310,8 +310,8 @@ func test_a_save_with_a_field_of_the_wrong_kind_is_damaged() -> void:
 		assert_bool(RunRecordCheck.is_valid(data)).override_failure_message(field).is_false()
 
 
-## A schema 4 run save, from before overfulfilment, loads with no norm raised, and a
-## raised norm survives a save and a load.
+## A schema 4 run save, from before overfulfilment, loads with no norm raised, and a raised
+## norm survives a save and load.
 func test_a_schema_4_run_save_gains_the_norm_and_the_norm_is_saved() -> void:
 	var data: Dictionary = _record(6)
 	var checkpoint: Dictionary = data["checkpoint"]

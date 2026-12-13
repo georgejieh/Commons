@@ -1,10 +1,9 @@
 extends GdUnitTestSuite
-## Selling Cadres and Campaigns back at either shop (ADR 0040): a
-## sale pays sell_percent of the item's price at that counter now, rounded
-## down and never under one coupon; the item leaves for good with its saved state, frees
-## its place at once, is not offered again that visit, gives back nothing its purchase
-## changed and changes no meter; a sale is refused away from the shops, for an item not
-## held, and for a Cadre a debuff holds; and a save replays every sale.
+## Selling Cadres and Campaigns back at either shop: a sale pays sell_percent of the item's
+## price at that counter, rounded down and never under one coupon. The item leaves for good with
+## its saved state, frees its place at once, is not offered again that visit, gives back nothing
+## its purchase changed and changes no meter. A sale is refused away from the shops, for an item
+## not held, and for a Cadre a debuff holds; a save replays every sale.
 
 const STORE: ShopParams = preload("res://data/run/default_shop.tres")
 const MARKET: ShopParams = preload("res://data/run/black_market.tres")
@@ -111,7 +110,7 @@ func test_a_refused_sale_changes_nothing() -> void:
 	assert_int(loop.player_sell_cadre(99)).is_equal(RunLoop.Reason.ILLEGAL)
 	assert_int(loop.player_sell_campaign(99)).is_equal(RunLoop.Reason.ILLEGAL)
 	assert_dict(loop.state.to_dict()).is_equal(was)
-	# A Cadre a debuff holds stays; the reason says so.
+	# A Cadre a debuff holds stays; the refusal reason says so.
 	if loop.state.inventory.cadres.is_empty():
 		loop.state.inventory.cadres.append(RunLoop.all_cadres()[0].id)
 	var held: String = loop.state.inventory.cadres[0]
@@ -159,7 +158,7 @@ func test_selling_a_campaign_pays_frees_its_place_and_keeps_it_off_the_counter()
 
 func test_sales_replay_from_a_save_and_an_older_save_still_loads() -> void:
 	var loop: RunLoop = RunScript.at_the_shops(self, 28, RICH)
-	# A record with no sale in it, as every save before ADR 0040, loads as it did.
+	# A record with no sale in it, as every save from before sales, loads as it did.
 	var older: Dictionary = loop.record.to_dict()
 	var checkpoint: Dictionary = older["checkpoint"]
 	checkpoint["coupons"] = RICH
@@ -182,8 +181,8 @@ func test_sales_replay_from_a_save_and_an_older_save_still_loads() -> void:
 	assert_dict(resumed.state.store_sold).is_equal(loop.state.store_sold)
 
 
-## A loop at the shops holding a copy of the Campaign the counter offers in slot 0, as a
-## player who bought it on an earlier visit would.
+## A loop at the shops holding a copy of the Campaign the counter offers in slot 0, as if
+## bought on an earlier visit.
 func _holding_the_shelfs_campaign(seed_value: int, at_market: bool) -> RunLoop:
 	var probe: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
 	var counter: CampaignCounter = (
@@ -214,8 +213,8 @@ func _record_of(loop: RunLoop, campaign_id: String) -> Dictionary:
 	return record
 
 
-## ADR 0040: the Campaign just sold cannot be bought straight back from the copy already
-## on the shelf, at either counter, and the save replays the sale and the refusal alike.
+## The Campaign just sold cannot be bought straight back from the copy already on the shelf,
+## at either counter, and the save replays the sale and the refusal alike.
 func test_a_sold_campaign_cannot_be_bought_back_from_the_shelf_that_visit() -> void:
 	for at_market: bool in [false, true]:
 		var loop: RunLoop = _holding_the_shelfs_campaign(29, at_market)

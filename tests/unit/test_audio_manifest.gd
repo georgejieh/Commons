@@ -1,13 +1,13 @@
 extends GdUnitTestSuite
-## Every sound under audio/ is logged with a license we may ship (commons-sfx):
-## no row, no ship, and nothing NC, SA or Sampling+.
+## Every sound under audio/ is listed in the manifest with a shippable license: no NC, SA or
+## Sampling+ terms.
 
 const ROOT: String = "res://audio"
 const MANIFEST: String = "res://audio/sources/manifest.csv"
-## Local working folders, gitignored and never shipped.
+## Local working folders that are gitignored and never shipped.
 const SKIPPED: PackedStringArray = ["res://audio/sources/raw", "res://audio/preview"]
 const AUDIO_EXTENSIONS: PackedStringArray = ["wav", "ogg", "mp3", "flac", "opus"]
-## Whole-word license terms we never use.
+## Whole-word license terms that must not appear.
 const BANNED: PackedStringArray = ["NC", "SA", "Sampling+"]
 
 
@@ -54,7 +54,7 @@ func test_the_license_check_catches_nc_and_sa() -> void:
 	assert_bool(_has_term("Original", "SA")).is_false()
 
 
-## File path to license, from the manifest's header row.
+## Returns a map from file path to license, using the manifest's header row.
 func _manifest() -> Dictionary[String, String]:
 	var rows: Dictionary[String, String] = {}
 	var file: FileAccess = FileAccess.open(MANIFEST, FileAccess.READ)
@@ -81,7 +81,7 @@ func _collect(dir_path: String, out: PackedStringArray) -> void:
 			out.append(dir_path.path_join(file))
 
 
-## A license term as a whole word, so "SA" never matches inside another word.
+## Returns whether `license` contains `term` as a whole word.
 func _has_term(license: String, term: String) -> bool:
 	var escaped: String = term.replace("+", "\\+")
 	var pattern: RegEx = RegEx.create_from_string("(^|[^A-Za-z])%s([^A-Za-z]|$)" % escaped)

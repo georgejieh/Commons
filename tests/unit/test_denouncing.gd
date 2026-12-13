@@ -1,13 +1,12 @@
 extends GdUnitTestSuite
-## ADR 0025: the Anonymous Letter is the player's denunciation. The family it forces to
-## pass, teammate or opponent, is denounced; a wasted Letter denounces nobody; and the
-## memory weighs the denunciation.
+## The Anonymous Letter is the player's denunciation: the family it forces to pass, teammate
+## or opponent, is denounced; a wasted Letter denounces nobody; and the memory weighs it.
 
 const MEMORY: MemoryParams = preload("res://data/villagers/memory.tres")
 const FAMILIES: Array[String] = ["player", "li", "chen"]
 
 
-## One round with the landlord in seat landlord and a Letter's result at the end.
+## Returns the events of one round with the landlord in seat `landlord`, ending with `letter`.
 func _round(landlord: int, letter: RunEvent) -> Array[RunEvent]:
 	var events: Array[RunEvent] = [
 		RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_STARTED, landlord)),
@@ -43,7 +42,7 @@ func test_a_wasted_letter_denounces_nobody() -> void:
 		assert_int(summary.count(family, SetSummary.Kind.DENOUNCED)).is_equal(0)
 
 
-## Being caught lying at audit is the village's business, not the player's denunciation.
+## Being caught lying at audit is not counted as the player's denunciation.
 func test_an_audit_alone_denounces_nobody() -> void:
 	var caught: RunEvent = RunEvent.new(RunEvent.Type.AUDITED, 1, 1)
 	var summary: SetSummary = _fold(_round(0, caught))

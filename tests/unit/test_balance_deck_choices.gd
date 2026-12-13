@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0027's strategies at the deck's counters, from plain values: collective buys the
-## deck stall's cards and the state store's mark after everything else it buys there,
-## private the black market's stamp after a Cadre, mixed both under its own limits; the
-## card a desk marks and the card a deck card replaces; and where their coupons are
-## counted; and the villager households' own Quotas the rows count (ADR 0048).
+## Balance strategies at the deck counters: Collective buys deck cards and the state store's
+## mark after everything else there, Private the black market's stamp after a Cadre, Mixed
+## both under its limits. Also which card a desk marks, which card a deck card replaces,
+## how coupons are counted, and how villager households' own Quotas are counted.
 
 
 func _offer(kind: int, price: int, market: bool, slot: int = 0) -> BalanceOffer:

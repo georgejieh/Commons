@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0039: a Cadre works for the household that holds it. Golden tricks for the four
-## Cadres that change what may be played or what beats what, from both sides: what the
-## holder may play and beat, and what a villager may and may not play against it. Seat 1
-## holds the Cadre. The landlord leads, and turns go 0, 1, 2.
+## A Cadre works for the household that holds it. Golden tricks for the four Cadres that
+## change what may be played or what beats what, from both sides: what the holder may play
+## and beat, and what a villager may play against it. Seat 1 holds the Cadre, the landlord
+## leads, and turns go 0, 1, 2.
 
 const HOLDER: int = 1
 const OK: RoundState.Reason = RoundState.Reason.OK
@@ -20,7 +20,7 @@ func _round(table: SeatRules, seats: Array[String], landlord: int = 0) -> RoundS
 	return RoundState.new(RoundScript.stacked_deal(seats, ""), landlord, table)
 
 
-## The seat to act plays its lowest-ID cards of these ranks, read as its rules read them.
+## The seat to act plays its lowest-ID cards of these ranks, as its own rules read them.
 func _play(round_state: RoundState, text: String) -> RoundState.Reason:
 	var seat: int = round_state.seat_to_act()
 	var wanted: PackedByteArray = RankText.counts(text)
@@ -70,8 +70,8 @@ func test_promotion_raises_the_holders_threes_alone() -> void:
 
 
 ## After any bomb the holder's order turns over until the trick ends; the villagers' does
-## not. A villager's 9s bomb is beaten by the holder's 8s, now high, but not by the
-## holder's Ks, now low; and a villager still answers the holder's bomb in plain order.
+## not. A villager's 9s bomb is beaten by the holder's 8s (now high) but not by the holder's
+## Ks (now low), and a villager still answers the holder's bomb in plain order.
 func test_cultural_revolution_turns_only_the_holders_order() -> void:
 	var table: SeatRules = _table("cultural_revolution")
 	var trick: RoundState = _round(table, ["99993", "8888KKKK", "AAAA4"])

@@ -1,10 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0038: a plot swap lasts one round. Swaps happen after the kitty, a plot card comes
-## into the hand under its own plot ID and is back in the plot when the round is over,
-## played or not; the hand card it replaced sits the round out and is dealt again next
-## round. The plot is never changed by a swap, no card is created, lost or repeated, no
-## seat acts while the swap waits, and a plot an older rule filled still loads and swaps.
-## A fifth copy of a rank reads by the RuleSet's five_plus_is_bomb.
+## A plot swap lasts one round: after the kitty, a plot card enters the hand under its plot
+## ID and returns to the plot when the round ends; the hand card it replaced sits out and is
+## dealt again next round. No card is created, lost or repeated, no seat acts while the swap
+## waits, and older saves still load and swap. A fifth copy of a rank follows `five_plus_is_bomb`.
 
 const SEEDS: Array[int] = [4801, 4802, 4803]
 const PLOT_CARDS: int = 3
@@ -22,7 +20,7 @@ func _state(seed_value: int) -> RunState:
 	return state
 
 
-## The plot as text, every card with its marks, to compare before and after.
+## Returns the plot as text, every card with its marks, for before and after comparison.
 func _plot_text(state: RunState) -> String:
 	var lines: PackedStringArray = []
 	for card: CardInstance in state.inventory.plot:
@@ -30,9 +28,8 @@ func _plot_text(state: RunState) -> String:
 	return "\n".join(lines)
 
 
-## Every card in every hand and on the table this round, by ID: none twice, 54 in all.
-## Each plot ID among them names a card the plot still holds; each deck ID not among them
-## was set aside by this round's swap.
+## Checks that every card in every hand and on the table this round appears once (54 in all),
+## each plot ID is still in the plot, and each deck ID missing from play is in `set_aside`.
 func _check_round(loop: RunLoop, set_aside: Array[int]) -> void:
 	var seen: Dictionary[int, bool] = {}
 	var in_play: Array[int] = _played_this_round(loop)
@@ -68,15 +65,15 @@ func test_swaps_across_rounds_never_change_the_plot_or_lose_a_card() -> void:
 		loop.start_set()
 		for set_count: int in 2:
 			var set_aside: Array[int] = []
-			var round_at: int = -1
+			var current_round: int = -1
 			var seized: int = 0
 			while loop.awaiting() != RunLoop.Awaiting.SET_OVER:
-				# Plot Seized destroys a plot card by its own rule, never a swap.
+				# Plot Seized destroys a plot card by its own rule; a swap never does.
 				if _seized(loop) != seized:
 					seized = _seized(loop)
 					plot_before = _plot_text(state)
-				if loop.round_state() != null and state.round_index != round_at:
-					round_at = state.round_index
+				if loop.round_state() != null and state.round_index != current_round:
+					current_round = state.round_index
 					set_aside.clear()
 				var swapping: bool = loop.awaiting() == RunLoop.Awaiting.PLAYER_SWAP
 				if swapping:
@@ -110,20 +107,20 @@ func test_a_swap_brings_the_plot_card_in_and_leaves_the_plot_as_it_was() -> void
 	var given: CardInstance = loop.player_cards()[0]
 	var taken: int = state.inventory.plot[1].id()
 	var plot_before: String = _plot_text(state)
-	var was: int = state.next_plot_id
+	var next_id_before: int = state.next_plot_id
 	assert_int(loop.player_swap([given.id()], [taken])).is_equal(RunLoop.Reason.OK)
 	assert_str(_plot_text(state)).is_equal(plot_before)
-	assert_int(state.next_plot_id).is_equal(was)
+	assert_int(state.next_plot_id).is_equal(next_id_before)
 	var hand: Array[int] = _ids(loop.player_cards())
 	assert_array(hand).contains([taken])
 	assert_array(hand).not_contains([given.id()])
-	# The hand holds a copy: what the round does to its card never reaches the plot.
+	# The hand holds a copy, so what the round does to the card never reaches the plot.
 	for card: CardInstance in loop.round_state().view_for(RunLoop.PLAYER).own_cards:
 		assert_bool(state.inventory.plot.has(card)).is_false()
 
 
-## Played or not, the plot card is back in the plot after the round, and the card it
-## replaced is dealt again with the next round's fresh deck.
+## Played or not, the plot card returns to the plot after the round, and the card it replaced
+## is dealt again from the next round's fresh deck.
 func test_the_plot_card_comes_back_and_the_set_aside_card_is_dealt_again() -> void:
 	for seed_value: int in SEEDS:
 		var state: RunState = _state(seed_value)
@@ -169,20 +166,19 @@ func test_a_landlord_may_swap_a_kitty_card_which_then_sits_the_round_out() -> vo
 				kitty = event.round_event.card_ids
 		var plot_id: int = state.inventory.plot[0].id()
 		var rank: int = Deck.new().rank_of(kitty[0])
-		var shown: int = loop.round_state().view_for(1).public.kitty_counts[rank]
+		var kitty_count_before: int = loop.round_state().view_for(1).public.kitty_counts[rank]
 		assert_int(loop.player_swap([kitty[0]], [plot_id])).is_equal(RunLoop.Reason.OK)
 		assert_array(_ids(state.inventory.plot)).not_contains([kitty[0]])
 		assert_array(_ids(loop.player_cards())).not_contains([kitty[0]])
-		# The table no longer counts the set-aside card among the landlord's kitty.
-		var now: int = loop.round_state().view_for(1).public.kitty_counts[rank]
-		assert_int(now).is_equal(shown - 1)
+		# The table stops counting the set-aside card among the landlord's kitty.
+		var kitty_count_after: int = loop.round_state().view_for(1).public.kitty_counts[rank]
+		assert_int(kitty_count_after).is_equal(kitty_count_before - 1)
 		return
 	fail("No seed made the player landlord")
 
 
-## The risen villager's boss Quota (ADR 0018's even Years) starts with the villager as
-## landlord and no bidding. The villager opens the round, yet nothing is played until the
-## player's swap is answered, and then the villager plays first.
+## A risen villager's boss Quota (even Years) starts with the villager as landlord and no
+## bidding. Nothing is played until the player answers the swap, then the villager plays first.
 func test_no_seat_plays_while_the_swap_waits_on_a_villager_landlord() -> void:
 	var state: RunState = _state(SEEDS[2])
 	state.year = 2
@@ -198,7 +194,7 @@ func test_no_seat_plays_while_the_swap_waits_on_a_villager_landlord() -> void:
 		if event.round_event != null:
 			assert_int(event.round_event.type).is_not_equal(RoundEvent.Type.PLAYED)
 			assert_int(event.round_event.type).is_not_equal(RoundEvent.Type.PASSED)
-	# Nothing the loop is asked to do moves a seat while the swap waits.
+	# Advancing the loop does not move any seat while the swap waits.
 	loop.advance()
 	assert_int(loop.round_state().events().size()).is_equal(_round_events(loop))
 	var none: Array[int] = []
@@ -212,8 +208,8 @@ func test_no_seat_plays_while_the_swap_waits_on_a_villager_landlord() -> void:
 	assert_int(first.seat).is_equal(1)
 
 
-## A save made under ADR 0014 holds deck cards reissued into the plot: plot cards with
-## IDs from the counter. It loads, and those cards swap and come back like any other.
+## An older save holds deck cards reissued into the plot as plot cards with IDs from the
+## counter. It loads, and those cards swap and return like any other.
 func test_a_plot_the_old_rule_reissued_into_still_loads_and_swaps() -> void:
 	var state: RunState = RunState.new(SEEDS[1])
 	var reissued: CardInstance = CardInstance.new(

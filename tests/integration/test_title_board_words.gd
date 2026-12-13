@@ -1,20 +1,17 @@
 extends GdUnitTestSuite
-## The words on the title's boards (ADR 0045): the string's own type, a step larger than
-## the game's buttons, drawn by the board in the wood, cut into it. Reading comes first:
-## through a stroke they are nearly solid and stand off the wood by 7 to 1 or more at
-## every stage, lit and at rest, and still read while a board is held down. The page
-## worsens round them: the cut goes deeper, and the words stay as dark and as crisp.
-## Where they sit on their boards is test_title_board_true.gd's.
+## The words on the title's boards: drawn by the board in its wood, one size larger than the
+## game's buttons and cut into the wood. They keep a 7:1 contrast against the wood at every
+## stage, lit, at rest and held down; as corruption grows the cut deepens but the words do not
+## fade. Word placement is covered by test_title_board_true.gd.
 
 const PAGE: TitlePage = TitlePoster.PAGE
-## What the words must reach against the wood through the middle of a stroke, and what
-## they must still reach on a board held down.
+## Minimum contrast ratio of the words against the wood through the middle of a stroke.
 const READS_FAR: float = 7.0
-## The most of a board's clear wood that may be too dark to read a stroke on at all: a
-## knot, a split.
+## Largest share of a board's clear wood that may be too dark to read a stroke on, such as a
+## knot or a split.
 const TOO_DARK: float = 0.005
-## The most a cut's lip may stand out from a stroke, in pixels at Standard: past that the
-## letters' shapes would blur.
+## Largest depth of a cut's lip beyond a stroke, in pixels at Standard size; deeper would blur
+## the letters.
 const LIP_MOST: float = 2.5
 
 var _app: App
@@ -46,9 +43,8 @@ func _show(stage: int = 0) -> TitleScreen:
 	return title
 
 
-## A board draws its words itself: the button's own are never seen, and still name it.
-## They are a step larger than the game's buttons at every text size, and keep to the
-## board's clear wood in both windows.
+## A board draws its words itself while the button's own text stays invisible. The words are
+## one size larger than the game's buttons at every text size and stay inside the clear wood.
 func test_the_boards_words_are_the_strings_type_a_step_larger() -> void:
 	assert_int(PAGE.plank_text).is_greater(CommonsTheme.STYLE.button_size)
 	for level: int in TextSize.count():
@@ -57,7 +53,7 @@ func test_the_boards_words_are_the_strings_type_a_step_larger() -> void:
 			get_tree().root.size = screen_size
 			var title: TitleScreen = await _show()
 			for board: SignBoard in title.boards():
-				var where: String = "text size %d at %s: %s" % [level, screen_size, board.text]
+				var context: String = "text size %d at %s: %s" % [level, screen_size, board.text]
 				assert_str(board.text).is_not_empty()
 				assert_int(board.get_theme_font_size("font_size")).is_equal(
 					TextSize.px(PAGE.plank_text)
@@ -65,15 +61,15 @@ func test_the_boards_words_are_the_strings_type_a_step_larger() -> void:
 				for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 					assert_float(board.get_theme_color(state).a).is_equal(0.0)
 				var kept: bool = board.clear_wood().encloses(board.words_ink())
-				assert_bool(kept).override_failure_message(where).is_true()
+				assert_bool(kept).override_failure_message(context).is_true()
 				var tall: float = board.get_theme_font("font").get_height(
 					board.get_theme_font_size("font_size")
 				)
-				assert_float(tall).override_failure_message(where).is_less_equal(board.size.y)
+				assert_float(tall).override_failure_message(context).is_less_equal(board.size.y)
 
 
-## The words are cut into the wood: every board draws them with a shadowed wall, darker
-## than the words, and a lit one, lighter than the wood.
+## Every board draws its words cut into the wood: a shadowed wall darker than the words and
+## a lit edge lighter than the wood.
 func test_the_words_are_cut_into_the_wood() -> void:
 	var title: TitleScreen = await _show()
 	for board: SignBoard in title.boards():
@@ -85,9 +81,8 @@ func test_the_words_are_cut_into_the_wood() -> void:
 	assert_float(PAGE.carve_catch.get_luminance()).is_greater(0.7)
 
 
-## Reading comes first. Through a stroke the words are nearly solid, so on every board's
-## clear wood at every stage they stand off it by 7 to 1 or more, as they do lit; and on
-## a board held down, whose wood is darkened, they still read.
+## On every board's clear wood at every stage the words keep a contrast of at least 7:1, at
+## rest and lit; on a held board, whose wood is darkened, they still meet the reading minimum.
 func test_the_words_stand_off_the_wood_at_every_stage_and_in_every_state() -> void:
 	assert_float(PAGE.words_ink.a).is_greater_equal(0.95)
 	var lit: Color = Color(SignBoard.LIT, SignBoard.LIT, SignBoard.LIT)
@@ -106,17 +101,19 @@ func test_the_words_stand_off_the_wood_at_every_stage_and_in_every_state() -> vo
 					rest.append(_reads(ground, Color.WHITE))
 					lit_up.append(_reads(ground, lit))
 					held_down.append(_reads(ground * held, Color.WHITE))
-			# The wood's darker tenth: its plain grain at its darkest, past a knot or a split.
-			var said: String = (
+			# Use the darkest tenth of the wood, ignoring knots and splits.
+			var message: String = (
 				"stage %d %s: %.1f to 1 at rest, %.1f lit, %.1f held down, on its darker wood"
 				% [stage, plank, _tenth(rest), _tenth(lit_up), _tenth(held_down)]
 			)
-			assert_float(_tenth(rest)).override_failure_message(said).is_greater_equal(READS_FAR)
-			assert_float(_tenth(lit_up)).override_failure_message(said).is_greater_equal(READS_FAR)
-			assert_float(_tenth(held_down)).override_failure_message(said).is_greater_equal(
+			assert_float(_tenth(rest)).override_failure_message(message).is_greater_equal(READS_FAR)
+			assert_float(_tenth(lit_up)).override_failure_message(message).is_greater_equal(
+				READS_FAR
+			)
+			assert_float(_tenth(held_down)).override_failure_message(message).is_greater_equal(
 				Contrast.READS
 			)
-			# And hardly any of it is so dark, a split or a scorch, that a stroke would be lost.
+			# Almost none of the wood is so dark that a stroke would be lost.
 			var lost: int = (
 				rest.filter(func(ratio: float) -> bool: return ratio < Contrast.READS).size()
 			)
@@ -127,9 +124,8 @@ func test_the_words_stand_off_the_wood_at_every_stage_and_in_every_state() -> vo
 			assert_float(share).override_failure_message(split).is_less(TOO_DARK)
 
 
-## Corruption shows in the wood and in the cut going deeper, never in the words: at each
-## later stage the lip of the cut stands further out, never so far that the letters blur,
-## and the words' own colour does not change.
+## Corruption deepens the cut but never changes the words' colour: at each later stage the
+## cut's lip stands out further, though never enough to blur the letters.
 func test_the_cut_goes_deeper_and_the_words_stay_as_dark() -> void:
 	var deep: Array[float] = []
 	for stage: int in [0, 4, 9]:
@@ -137,22 +133,22 @@ func test_the_cut_goes_deeper_and_the_words_stay_as_dark() -> void:
 		var board: SignBoard = title.boards()[0]
 		assert_object(board.inks()[0]).is_equal(PAGE.words_ink)
 		deep.append(board.deep())
-	var said: String = "%s px deep at stages 0, 4 and 9" % [deep]
-	assert_float(deep[0]).override_failure_message(said).is_greater(0.5)
-	assert_float(deep[1]).override_failure_message(said).is_greater(deep[0] + 0.2)
-	assert_float(deep[2]).override_failure_message(said).is_greater(deep[1] + 0.2)
-	assert_float(deep[2]).override_failure_message(said).is_less_equal(LIP_MOST)
+	var message: String = "%s px deep at stages 0, 4 and 9" % [deep]
+	assert_float(deep[0]).override_failure_message(message).is_greater(0.5)
+	assert_float(deep[1]).override_failure_message(message).is_greater(deep[0] + 0.2)
+	assert_float(deep[2]).override_failure_message(message).is_greater(deep[1] + 0.2)
+	assert_float(deep[2]).override_failure_message(message).is_less_equal(LIP_MOST)
 
 
-## How far the words stand off a board's wood where the wood is drawn in a board's ink:
-## the words laid over it at their own strength, both seen in that ink.
+## Contrast ratio between the wood and the words laid over it at their own opacity, both
+## shown through the tint `seen`.
 func _reads(ground: Color, seen: Color) -> float:
 	var ink: Color = PAGE.words_ink
 	var laid: Color = ground.lerp(Color(ink, 1.0), ink.a)
 	return Contrast.ratio(Color(laid * seen, 1.0), Color(ground * seen, 1.0))
 
 
-## The value a tenth of a list lies under.
+## The value below which the lowest tenth of `values` lies.
 func _tenth(values: Array[float]) -> float:
 	var sorted: Array[float] = values.duplicate()
 	sorted.sort()

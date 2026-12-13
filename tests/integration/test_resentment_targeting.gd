@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## The same positions, decided by the same high-grudge bot with and
-## without Resentment. Once the player owns a trick, a resented player's tricks are
-## answered more often, by opponents and by their own teammate.
+## The same positions decided by the same high-grudge bot with and without Resentment. Once
+## the player owns a trick, a resented player's tricks are answered more often, by
+## opponents and by their own teammate.
 
 const DEALS: int = 200
 const HIGH: int = Personality.Level.HIGH

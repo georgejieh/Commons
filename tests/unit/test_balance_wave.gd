@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0032 in the balance harness: Relief Grain waits for 6 Famine and Self-Criticism for
-## 6 Resentment, Self-Criticism never denounces the player to death, and every other
-## Campaign is used as its rule allows.
+## BalanceWave's Campaign choices: Relief Grain waits for 6 Famine, Self-Criticism for 6
+## Resentment and never denounces the player to death, and other Campaigns follow their
+## rules.
 
 
 func _params() -> BalanceParams:

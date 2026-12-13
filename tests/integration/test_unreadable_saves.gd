@@ -1,11 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0037: a file the game cannot read is kept, as a newer one is. A main file that is
-## there and does not read as a save, cut off or failing its validator, is moved aside to
-## UNREADABLE_SUFFIX by the write that takes its place, and an unreadable backup by the
-## write that would remove it; a whole backup is still replaced. A move that cannot happen
-## refuses the write. delete() keeps an unreadable file the same way. A file whose seal
-## fails is a tampered save, not an unreadable one, and a newer one stays newer: each file
-## gets one fate. It holds for the run save and the profile.
+## Unreadable saves are kept aside, as newer ones are. A main file or backup that is cut off
+## or fails its validator is moved to UNREADABLE_SUFFIX by the write that replaces it, and
+## delete() keeps it too; a whole backup is replaced, and a failed move refuses the write. A
+## bad seal means tampered, not unreadable. Holds for the run save and the profile.
 
 const VERSION: int = 5
 
@@ -38,7 +35,7 @@ func after_test() -> void:
 	_clear()
 
 
-## Removes every file and folder the tests made, asides included, which delete() keeps.
+## Removes every file and folder the tests made, including asides that delete() keeps.
 func _clear() -> void:
 	DirAccess.make_dir_recursive_absolute(_dir)
 	for folder: String in DirAccess.get_directories_at(_dir):
@@ -65,9 +62,9 @@ func _aside(path: String) -> String:
 	return path + SaveService.UNREADABLE_SUFFIX
 
 
-func _said(part: String) -> bool:
+func _said(text: String) -> bool:
 	for line: String in _lines.said:
-		if line.contains(part):
+		if line.contains(text):
 			return true
 	return false
 
@@ -136,7 +133,7 @@ func test_a_write_whose_move_aside_fails_is_refused_and_the_file_stays() -> void
 	_service.save({"turn": 1})
 	SaveDamage.cut(_path)
 	var cut: String = _text(_path)
-	# A folder that holds a file where the aside would go: the rename cannot happen.
+	# A non-empty folder sits where the aside would go, so the rename fails.
 	DirAccess.make_dir_recursive_absolute(_aside(_path))
 	FileAccess.open(_aside(_path).path_join("held"), FileAccess.WRITE).store_string("x")
 	assert_int(_service.save({"turn": 2})).is_not_equal(OK)
@@ -170,7 +167,7 @@ func test_each_file_gets_one_fate() -> void:
 	assert_int(sealed.save({"turn": 2})).is_equal(OK)
 	assert_bool(FileAccess.file_exists(_aside(_path))).is_false()
 	assert_int(_turn(sealed.backup_path())).is_equal(9)
-	# A newer one is newer, not unreadable, even when its data would fail this validator.
+	# A newer save is newer, not unreadable, even if its data would fail this validator.
 	var newer: String = SaveDamage.newer(_path)
 	assert_int(sealed.save({"turn": 3})).is_equal(OK)
 	assert_str(_text(_path + SaveService.NEWER_SUFFIX)).is_equal(newer)

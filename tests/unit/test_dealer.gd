@@ -9,7 +9,7 @@ const DESTINATIONS: int = 4
 const CHI_SQUARE_CRITICAL: float = 203.4
 const BIAS_TOLERANCE: float = 0.02
 const PAIR_DEALS: int = 20000
-## (3 × 17 × 16 + 3 × 2) / (54 × 53): two cards share a destination this often.
+## Probability that two cards share a destination: (3 × 17 × 16 + 3 × 2) / (54 × 53).
 const PAIR_RATE: float = 822.0 / 2862.0
 const PAIR_TOLERANCE: float = 0.015
 const CERTAIN_MULTIPLIER: float = 4.0
@@ -137,7 +137,7 @@ func _chi_square(counts: PackedInt32Array) -> float:
 	return statistic
 
 
-## Seats 0 to 2, or 3 for the kitty.
+## Returns where the card at `index` is dealt: seat 0 to 2, or 3 for the kitty.
 func _destination(index: int) -> int:
 	@warning_ignore("integer_division")
 	return mini(index / Dealer.HAND_SIZE, 3)

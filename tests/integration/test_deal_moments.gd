@@ -1,11 +1,7 @@
 extends GdUnitTestSuite
-## What a deal shows before the bid, on screen (ADR 0043): in the Handicap's Set the cards
-## it sets aside lie face up on the pile under a note that names them and the boss, and are
-## swept off, unless motion is reduced, and the rules slip names them either way. The Set's
-## first deal, made before the table opens, plays the same as the table opens, over the
-## kitty the Tally Clerk shows, which comes back after; a table built again does not play
-## it twice, and a run continued from its save does not play the round it resumes in. The
-## kitty lies face up under its note, still on a replay, until the seat is chosen.
+## What a deal shows before the bid: the cards the Handicap sets aside lie face up under a note and
+## are swept off unless motion is reduced. The Set's first deal plays as the table opens, over the
+## kitty the Tally Clerk shows, and is not replayed by a rebuilt table or a resumed run.
 
 const SEED: int = 4242
 const KITTY: String = "51,52,53"
@@ -16,7 +12,7 @@ const HANDICAP: ModifierDef = preload("res://data/modifiers/bosses/the_handicap.
 const OFFICIALS: Array[String] = ["struggle_session", "requisition", "great_leap", "the_purge"]
 ## A Year in which the Handicap sets two cards aside.
 const YEAR: int = 4
-## The most commands a test gives before the next deal: far more than a round takes.
+## Upper bound on commands a test gives before the next deal; far more than a round needs.
 const MOST_COMMANDS: int = 400
 ## Seconds the table may take to play a round's end and the next deal.
 const DEAL_WAIT: float = 30.0
@@ -35,9 +31,8 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## The table at the Handicap's Set, its first deal made before the table was shown. kind
-## is the run's: a full run's save continues as the same Set. cadres are held from the
-## start.
+## The table at the Handicap's Set, with its first deal made before the table is shown. `kind` is
+## the run kind (a full run's save continues as the same Set); `cadres` are held from the start.
 func _handicap_table(
 	kind: RunIdentity.Kind = RunIdentity.Kind.DEMO, cadres: Array[String] = []
 ) -> TableScreen:
@@ -54,9 +49,9 @@ func _handicap_table(
 	return await _table()
 
 
-## Gives the player's commands, each one's events played at once before the next, until a
-## command deals again and sets cards aside. That command's events are left to play at the
-## table's pace. Fails the test when no deal comes.
+## Gives the player's commands, playing each one's events at once, until a command deals again and
+## sets cards aside. That command's events are left to play at the table's pace. Fails the test if
+## no deal comes.
 func _deal_again(table: TableScreen) -> void:
 	var dealt: Array[bool] = [false]
 	var watch: Callable = func(event: RunEvent) -> void:
@@ -178,7 +173,7 @@ func test_the_kitty_seen_lies_face_up_until_the_seat_is_chosen() -> void:
 		assert_bool(beats.kitty_shown()).is_false()
 		assert_int(pile.card_count()).is_zero()
 		assert_str(beats.note_text()).is_empty()
-		# Rejoined mid-bid, the replay lays the kitty there still.
+		# # Rejoined mid-bid, the replay still lays the kitty out.
 		beats.on_event(RunEvent.new(RunEvent.Type.KITTY_SEEN, 0, 0, 0.0, KITTY), true)
 		assert_bool(beats.kitty_shown()).is_true()
 		assert_int(pile.card_count()).is_equal(3)
@@ -186,9 +181,8 @@ func test_the_kitty_seen_lies_face_up_until_the_seat_is_chosen() -> void:
 		assert_bool(beats.kitty_shown()).is_false()
 
 
-## The kitty's note keeps one pad by its words' ink inside the paper's printed rule, at the
-## sides as over and under, at every text size (fix 12: 7 px at the sides, 12 to 15 over
-## and under).
+## The kitty's note keeps one pad between its ink and the paper's printed rule, at the sides and
+## above and below, at every text size (7 px at the sides, 12 to 15 above and below).
 func test_the_kitty_note_has_one_pad() -> void:
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
@@ -247,15 +241,15 @@ func test_a_table_built_again_does_not_lay_them_again() -> void:
 	assert_int(again.pile.card_count()).is_zero()
 
 
-## A bid hurried through the first deal's beat takes the set-aside cards off the pile with
-## the seat's choosing, so none is left under the round's plays.
+## A bid made quickly during the first deal's presentation takes the set-aside cards off the pile
+## when the seat is chosen, so none is left under the round's plays.
 func test_a_bid_hurried_through_the_beat_leaves_no_set_aside_card() -> void:
 	var table: TableScreen = await _handicap_table()
 	var beats: DealMoments = table.deal_beats
 	var noted: Callable = func() -> bool: return beats.note_text() == _aside_note()
 	await TestWait.at_table(self, table, noted, "the note over the set-aside cards", DEAL_WAIT)
 	var ids: Array[int] = _aside_ids()
-	# A claim each turn: someone takes the seat, and the deal is never made again.
+	# # One claim each turn: someone takes the seat, and the deal is not made again.
 	for _command: int in MOST_COMMANDS:
 		if _app.controller.awaiting() != RunController.AWAIT_BID:
 			break
@@ -270,8 +264,8 @@ func test_a_bid_hurried_through_the_beat_leaves_no_set_aside_card() -> void:
 		)
 
 
-## A run continued from its save, as on a later launch, which knows nothing of the round
-## the last one played.
+## A run continued from its save, as on a later launch, which has no knowledge of the round the
+## earlier launch played.
 func test_a_run_continued_from_its_save_does_not_lay_them_as_it_opens() -> void:
 	var table: TableScreen = await _handicap_table(RunIdentity.Kind.FULL)
 	await _assert_laid_and_swept(table)

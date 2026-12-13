@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## The door to the next Quota (ADR 0044) keeps one colour through rest, hover, focus, press
-## and its swing: the drawing it swings to is matched to its rest drawing's paint, and
-## nothing tints the door itself.
+## The door to the next Quota keeps one colour through rest, hover, focus, press and swing:
+## the drawing it swings to matches the rest drawing's paint, and nothing tints the door.
 
-## How near two average colours must be to read as one, per channel.
+## Largest per-channel difference at which two average colours read as the same.
 const SAME: float = 0.01
 
 
@@ -18,18 +17,18 @@ func test_the_door_keeps_one_colour_as_it_swings() -> void:
 		ArtStages.stage_override = stage
 		for shut: bool in [false, true]:
 			var door: RoomDoor = _door(shut)
-			var where: String = "stage %d, shut %s" % [stage, shut]
+			var context: String = "stage %d, shut %s" % [stage, shut]
 			var rest: Color = _drawn(door)
-			assert_object(door.leaf_ink()).override_failure_message(where).is_equal(Color.WHITE)
+			assert_object(door.leaf_ink()).override_failure_message(context).is_equal(Color.WHITE)
 			door.mouse_entered.emit()
 			assert_float(door.openness()).is_equal(1.0)
-			_check_same(_drawn(door), rest, where + " hovered")
+			_check_same(_drawn(door), rest, context + " hovered")
 			door.mouse_exited.emit()
 			door.grab_focus()
 			door.button_down.emit()
-			_check_same(_drawn(door), rest, where + " focused and pressed")
+			_check_same(_drawn(door), rest, context + " focused and pressed")
 			for node: CanvasItem in [door, door.leaf_layer] as Array[CanvasItem]:
-				assert_object(node.modulate).override_failure_message(where).is_equal(Color.WHITE)
+				assert_object(node.modulate).override_failure_message(context).is_equal(Color.WHITE)
 				assert_object(node.self_modulate).is_equal(Color.WHITE)
 
 
@@ -38,11 +37,11 @@ func _drawn(door: RoomDoor) -> Color:
 	return RoomDoor.paint(RoomKit.art(door.shown_art())) * door.leaf_ink()
 
 
-func _check_same(drawn: Color, rest: Color, where: String) -> void:
+func _check_same(drawn: Color, rest: Color, context: String) -> void:
 	for channel: int in 3:
 		(
 			assert_float(drawn[channel])
-			. override_failure_message("%s channel %d" % [where, channel])
+			. override_failure_message("%s channel %d" % [context, channel])
 			. is_equal_approx(rest[channel], SAME)
 		)
 

@@ -1,11 +1,10 @@
 extends GdUnitTestSuite
-## The arrival's authored data (ADR 0026): each round deals 54 different valid cards in
-## hands of 17 and a kitty of 3; the player holds exactly the hands the ADR lists; every
-## play step names cards the player holds; every villager's play uses its own cards; the
-## Quota cannot be met in two rounds, draws no debuff, and the counters hold what the
-## script puts there.
+## The tutorial's authored data: each round deals 54 distinct valid cards as hands of 17 and
+## a kitty of 3; the player holds the listed hands; every play step uses cards its player
+## holds; the Quota cannot be met in two rounds and draws no debuff; counters hold what the
+## script sets.
 
-## The player's ranks per round, as the ADR lists them: round 2 with the kitty.
+## The player's ranks per round; round 2 includes the kitty.
 const HANDS: Array[Array] = [
 	["9", "10", "J", "Q", "K", "A", "5", "5", "3", "3", "3", "3", "4", "4", "4", "6", "6"],
 	[
@@ -80,7 +79,7 @@ func test_the_player_holds_the_hands_the_adr_lists() -> void:
 	assert_array(_ranks(with_kitty)).is_equal(_sorted(HANDS[1]))
 
 
-## Each play step plays cards the player holds that round, and each card once.
+## Each play step uses cards the player holds that round, each card once.
 func test_play_steps_use_the_players_cards_once() -> void:
 	var held: Array = Array(SCRIPT.rounds[0].deal).slice(0, Dealer.HAND_SIZE)
 	var second: Array = Array(SCRIPT.rounds[1].deal)
@@ -97,7 +96,7 @@ func test_play_steps_use_the_players_cards_once() -> void:
 	assert_int(played.size()).is_equal(20)
 
 
-## A villager only ever plays its own dealt cards (the landlord's kitty included).
+## A villager plays only its own dealt cards, including the landlord's kitty.
 func test_villagers_play_their_own_cards() -> void:
 	var landlords: Array[int] = [2, 0]
 	for index: int in SCRIPT.rounds.size():
@@ -115,8 +114,8 @@ func test_villagers_play_their_own_cards() -> void:
 func test_the_quota_cannot_be_met_and_draws_no_debuff() -> void:
 	var sets: SetConfig = SetConfig.new(SCRIPT.sets)
 	assert_int(sets.max_rounds()).is_equal(2)
-	# A figure a player can read, more than twice what the authored plays score (about
-	# 2.8K); test_tutorial_run plays it through to the missed Quota.
+	# Readable figure, more than twice the authored plays' score (about 2.8K);
+	# test_tutorial_run plays through to the missed Quota.
 	assert_float(sets.target(1, RunState.SetType.SMALL)).is_equal(6000.0)
 	var stream: RandomStream = RandomStreams.new(SCRIPT.seed_value).stream(RandomStreams.DEBUFF)
 	var ladder: Array[String] = DebuffLadder.draw(

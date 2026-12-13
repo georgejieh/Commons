@@ -1,9 +1,7 @@
 extends GdUnitTestSuite
-## The lettering on the title's banner (ADR 0045). The game's name is brushed on it in
-## gold, paint alone laid over the banner where the painting has its cloth, at every stage
-## the painting has, cut between its letters so it can be pressed letter by letter, and it
-## stands off the red as a large shape must. It sits in the middle of the banner's cloth,
-## in the same place at every stage, and nothing is lettered under it.
+## The game's name on the title's banner: gold paint over the banner cloth at every painting
+## stage, cut between letters so it can print letter by letter, with large-shape contrast
+## against the red. It sits in the middle of the cloth, in the same place at every stage.
 
 const SEED: int = 5311
 const PAGE: TitlePage = TitlePoster.PAGE
@@ -11,21 +9,19 @@ const PAGE: TitlePage = TitlePoster.PAGE
 const EVEN: float = 1.5
 ## What a large shape must reach against its ground.
 const LARGE: float = 3.0
-## The yellowest the name's gold may be, as a hue from 0 to 1: toward the orange gold of
-## the banner's fringe beside it (0.10), as far as a large shape's 3 to 1 on the red lets
-## it go. The fringe's own gold is 2.6 to 1 there.
+## Largest hue (0 to 1) the name's gold may have. The banner's fringe is at 0.10; 0.125 is as
+## far toward yellow as the 3:1 contrast against the red allows.
 const GOLD_WARM: float = 0.125
-## How far the cloth over the name's letters may differ from the cloth under them, on
-## the average, in the painting's pixels: it sits in the middle.
+## Largest allowed difference, in painting pixels, between the average cloth above and below
+## the name's letters, so it sits in the middle.
 const MIDDLE: float = 8.0
-## The least cloth between the name's paint, runs and all, and the banner's top cord and
-## its gold band.
+## Minimum cloth, in painting pixels, between the name's paint (including runs) and the
+## banner's top cord and gold band.
 const OFF_BAND: float = 24.0
-## How far the box of the letters' bodies may differ from one stage to another, in pixels.
+## Largest allowed change in the letter bodies' box between stages, in pixels.
 const SAME: int = 2
-## The most paint a cut between two letters may cross, as a share of the picture's height,
-## and how far under the line the name's feet stand on its paint may run, in the
-## painting's pixels.
+## Largest share of the picture's height that paint may cross at a cut between letters (CUT),
+## and the longest paint run below the name's baseline, in painting pixels (RUNS).
 const CUT: float = 0.1
 const RUNS: float = 12.0
 
@@ -57,31 +53,29 @@ func _show() -> TitleScreen:
 	return title
 
 
-## The name lies where the painting has the banner's cloth, at every text size and both
-## windows.
+## The name lies on the painted banner cloth at every text size and both window sizes.
 func test_the_name_lies_on_the_banner() -> void:
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
 		for screen_size: Vector2i in ClipCheck.SIZES:
 			get_tree().root.size = screen_size
 			var title: TitleScreen = await _show()
-			var lies: Rect2 = title.word().get_global_rect()
-			var wanted: Rect2 = title.poster().box_on_screen(PAGE.name_box)
-			assert_float(lies.position.distance_to(wanted.position)).is_less(0.05)
-			assert_float(lies.end.distance_to(wanted.end)).is_less(0.05)
+			var name_rect: Rect2 = title.word().get_global_rect()
+			var expected_rect: Rect2 = title.poster().box_on_screen(PAGE.name_box)
+			assert_float(name_rect.position.distance_to(expected_rect.position)).is_less(0.05)
+			assert_float(name_rect.end.distance_to(expected_rect.end)).is_less(0.05)
 
 
-## The name sits in the middle of the banner's cloth, between its top cord and its gold
-## band: as much cloth over its letters as under them. It is in the same place at every
-## stage, the bodies of its letters where they are at the first, and the paint that runs
-## from them at later stages ends well clear of the band.
+## The name sits in the middle of the banner's cloth between the top cord and gold band, with
+## as much cloth above its letters as below. Letter bodies stay in the same place at every
+## stage, and paint running below them at later stages ends well clear of the band.
 func test_the_name_sits_in_the_middle_of_the_cloth_at_every_stage() -> void:
 	var bodies: Dictionary[int, Rect2i] = {}
 	for stage: int in [0, 4, 7]:
 		ArtStages.stage_override = stage
 		var paint: Image = RoomKit.art(RoomParts.NAME).get_image()
-		var over: Array[float] = []
-		var under: Array[float] = []
+		var cloth_above: Array[float] = []
+		var cloth_below: Array[float] = []
 		for x: int in paint.get_width():
 			var top: int = -1
 			var foot: int = -1
@@ -93,18 +87,20 @@ func test_the_name_sits_in_the_middle_of_the_cloth_at_every_stage() -> void:
 					inked += 1
 			if inked < 20:
 				continue
-			var at: Vector2 = PAGE.name_box.position + Vector2(x, 0.0)
-			over.append(at.y + top - Sag.y(PAGE.banner_top, at.x))
-			under.append(Sag.y(PAGE.banner_foot, at.x) - (at.y + foot))
-		var mean_over: float = _mean(over)
-		var mean_under: float = _mean(under)
-		var said: String = (
+			var pixel: Vector2 = PAGE.name_box.position + Vector2(x, 0.0)
+			cloth_above.append(pixel.y + top - Sag.y(PAGE.banner_top, pixel.x))
+			cloth_below.append(Sag.y(PAGE.banner_foot, pixel.x) - (pixel.y + foot))
+		var mean_above: float = _mean(cloth_above)
+		var mean_below: float = _mean(cloth_below)
+		var message: String = (
 			"stage %d: %.1f px of cloth over the name (least %.1f), %.1f under (least %.1f)"
-			% [stage, mean_over, over.min(), mean_under, under.min()]
+			% [stage, mean_above, cloth_above.min(), mean_below, cloth_below.min()]
 		)
-		assert_float(absf(mean_over - mean_under)).override_failure_message(said).is_less(MIDDLE)
-		assert_float(over.min()).override_failure_message(said).is_greater_equal(OFF_BAND)
-		assert_float(under.min()).override_failure_message(said).is_greater_equal(OFF_BAND)
+		assert_float(absf(mean_above - mean_below)).override_failure_message(message).is_less(
+			MIDDLE
+		)
+		assert_float(cloth_above.min()).override_failure_message(message).is_greater_equal(OFF_BAND)
+		assert_float(cloth_below.min()).override_failure_message(message).is_greater_equal(OFF_BAND)
 		bodies[stage] = LetterBodies.box(paint)
 	var placed: String = "the letters' bodies at each stage: %s" % [bodies]
 	for stage: int in [4, 7]:
@@ -114,10 +110,10 @@ func test_the_name_sits_in_the_middle_of_the_cloth_at_every_stage() -> void:
 		assert_int(maxi(grown.x, grown.y)).override_failure_message(placed).is_less_equal(SAME)
 
 
-## The name is a picture at every stage the painting has, the size of its box on the
-## painting, which the tool that cuts it shares. It is cut between its letters: one box a
-## letter, each cut where little paint crosses. Its feet stand on the page's line, and the
-## paint that runs from them at later stages hangs only a little under it.
+## At every painting stage the name is a picture the size of its box on the painting, shared
+## with the cutting tool. It is cut between letters, one box per letter, at points where
+## little paint crosses. Its feet sit on the page's line and later-stage paint runs hang only
+## slightly below it.
 func test_the_name_is_painted_for_every_stage_and_cut_between_its_letters() -> void:
 	var title: TitleScreen = await _show()
 	var word: TitleWord = title.word()
@@ -152,16 +148,18 @@ func test_the_name_is_painted_for_every_stage_and_cut_between_its_letters() -> v
 			var crossed: int = 0
 			for y: int in paint.get_height():
 				crossed += 1 if paint.get_pixel(int(cut * paint.get_width()), y).a > 0.5 else 0
-			var said: String = "stage %d: %d px of paint at the cut at %.3f" % [stage, crossed, cut]
-			assert_float(float(crossed)).override_failure_message(said).is_less_equal(
+			var message: String = (
+				"stage %d: %d px of paint at the cut at %.3f" % [stage, crossed, cut]
+			)
+			assert_float(float(crossed)).override_failure_message(message).is_less_equal(
 				CUT * paint.get_height()
 			)
 		var runs: float = -INF
 		for x: int in range(0, paint.get_width(), 6):
 			for y: int in range(paint.get_height() - 1, -1, -1):
 				if paint.get_pixel(x, y).a > 0.5:
-					var at: Vector2 = PAGE.name_box.position + Vector2(x, y)
-					runs = maxf(runs, at.y - Sag.y(PAGE.name_foot, at.x))
+					var pixel: Vector2 = PAGE.name_box.position + Vector2(x, y)
+					runs = maxf(runs, pixel.y - Sag.y(PAGE.name_foot, pixel.x))
 					break
 		var feet: String = "stage %d: paint %.1f px under the name's foot" % [stage, runs]
 		assert_float(runs).override_failure_message(feet).is_between(-6.0, RUNS)
@@ -173,9 +171,9 @@ func test_the_name_is_painted_for_every_stage_and_cut_between_its_letters() -> v
 	assert_str(files[9]).is_equal(files[7])
 
 
-## The name's gold stands off the banner under it as a large shape must, at every stage,
-## and is a warm gold, toward the fringe's, not a yellow. It is never clean and worsens:
-## at each later painting less of its gold is left.
+## At every stage the name's gold has large-shape contrast against the banner and is a warm
+## gold close to the fringe's, not yellow. It worsens with corruption: each later painting
+## has less gold left.
 func test_the_names_gold_stands_off_the_banner_and_wears_away() -> void:
 	var left: Dictionary[int, int] = {}
 	for stage: int in [0, 4, 7]:
@@ -190,7 +188,7 @@ func test_the_names_gold_stands_off_the_banner_and_wears_away() -> void:
 				var ground: Color = banner.get_pixelv(
 					Vector2i(PAGE.name_box.position) + Vector2i(x, y)
 				)
-				# The gold, and not the shadow beside it: paint lighter than its ground.
+				# Take the gold only, not the shadow beside it: paint lighter than its ground.
 				if laid.a < 0.8 or laid.get_luminance() < ground.get_luminance() + 0.15:
 					continue
 				held.append(Contrast.ratio(ground, ground.lerp(Color(laid, 1.0), laid.a)))
@@ -202,11 +200,11 @@ func test_the_names_gold_stands_off_the_banner_and_wears_away() -> void:
 		assert_float(hue).override_failure_message(warm).is_less_equal(GOLD_WARM)
 		left[stage] = held.size()
 		var middle: float = held[int(held.size() * 0.5)]
-		var said: String = "stage %d: gold %.2f to 1 on the banner" % [stage, middle]
-		assert_float(middle).override_failure_message(said).is_greater_equal(LARGE)
-	var worn: String = "gold left at each stage: %s" % [left]
-	assert_int(left[4]).override_failure_message(worn).is_less(left[0])
-	assert_int(left[7]).override_failure_message(worn).is_less(left[4])
+		var message: String = "stage %d: gold %.2f to 1 on the banner" % [stage, middle]
+		assert_float(middle).override_failure_message(message).is_greater_equal(LARGE)
+	var wear_message: String = "gold left at each stage: %s" % [left]
+	assert_int(left[4]).override_failure_message(wear_message).is_less(left[0])
+	assert_int(left[7]).override_failure_message(wear_message).is_less(left[4])
 
 
 func _mean(values: Array[float]) -> float:

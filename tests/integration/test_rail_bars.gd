@@ -1,19 +1,18 @@
 extends GdUnitTestSuite
-## The rack's gauges keep their bars off their plates' brass (fix 15): at every text size
-## on both windows, with the bars empty, part full and full, each bar keeps one pad from the
-## plate's painted inner rule on its left, its right and its foot, by paint, and the
-## gauge's name keeps that pad from the top by its ink. The pad is 12 px, so no letter of
-## the name and no pixel of the bar comes within 3 px of a rivet's paint (fix 16); the
+## The rack's gauges keep their bars off their plates' brass, at every text size in both
+## windows with the bars empty, part full and full. Each bar keeps one 12 px pad from the
+## plate's painted inner rule on the left, right and foot, and the gauge's name keeps it from
+## the top by its ink, so no letter or bar pixel comes within 3 px of a rivet's paint. The
 ## name's ink and the bar share a left edge, and the bar is at least bar_least tall.
 
-## How near two pads must be to count as one, in pixels.
+## Tolerance in pixels for two pads to count as equal.
 const SAME: float = 1.0
-## The bars' fills shown: empty, part full and full, as shares.
+## Bar fills tested: empty, part full and full, as shares.
 const FILLS: Array[float] = [0.0, 0.5, 1.0]
-## How far every letter and the bar keep from a rivet's paint, in pixels.
+## Minimum distance in pixels between a rivet's paint and every letter and the bar.
 const RIVET_CLEAR: float = 3.0
-## A plate's rivets, in from its sprite's sides at each corner on both axes in the sprite's
-## own pixels: where their paint starts and where it ends.
+## A plate's rivets in sprite pixels, measured in from the sprite's sides at each corner on
+## both axes: x is where their paint starts, y where it ends.
 const RIVET: Vector2 = Vector2(10.0, 21.0)
 
 var _app: App
@@ -46,10 +45,9 @@ func _table(level: int, screen: Vector2i) -> TableScreen:
 	return table
 
 
-## The plate's face starts right inside its rim's inner rule on every side: of the three
-## lines just outside the face, the one next to it is the darkest, along the middle half
-## of each side (fix 17: the foot's face was read three lines up, at the rule's bevel, so
-## the foot's pad by paint was 2 to 3 px more than the sides').
+## The plate's face starts just inside its rim's inner rule on every side: of the three
+## lines just outside the face, the one next to it is the darkest, along the middle half of
+## each side.
 func test_the_plates_face_starts_at_its_rules_darkest_line() -> void:
 	var image: Image = RoomKit.art(RoomParts.LABEL).get_image()
 	if image.is_compressed():
@@ -64,9 +62,9 @@ func test_the_plates_face_starts_at_its_rules_darkest_line() -> void:
 		for out: int in 3:
 			var line: int = depth - 1 - out
 			var sum: float = 0.0
-			for along: int in range(floori(length / 4.0), floori(length * 0.75)):
-				var at: Vector2i = _at_depth(extent, side, line, along)
-				sum += image.get_pixelv(at).get_luminance()
+			for offset: int in range(floori(length / 4.0), floori(length * 0.75)):
+				var pixel: Vector2i = _at_depth(extent, side, line, offset)
+				sum += image.get_pixelv(pixel).get_luminance()
 			shades.append(sum)
 		(
 			assert_float(shades[0])
@@ -75,18 +73,18 @@ func test_the_plates_face_starts_at_its_rules_darkest_line() -> void:
 		)
 
 
-func _at_depth(extent: Vector2i, side: int, line: int, along: int) -> Vector2i:
+func _at_depth(extent: Vector2i, side: int, line: int, offset: int) -> Vector2i:
 	match side:
 		SIDE_LEFT:
-			return Vector2i(line, along)
+			return Vector2i(line, offset)
 		SIDE_TOP:
-			return Vector2i(along, line)
+			return Vector2i(offset, line)
 		SIDE_RIGHT:
-			return Vector2i(extent.x - 1 - line, along)
-	return Vector2i(along, extent.y - 1 - line)
+			return Vector2i(extent.x - 1 - line, offset)
+	return Vector2i(offset, extent.y - 1 - line)
 
 
-## The plate's face the pads are read from is where its art paints the rim's inner rule:
+## The plate face the pads are measured from is where the art paints the rim's inner rule:
 ## darker just outside it than just inside, down the middle of each side.
 func test_the_plates_face_is_where_its_rule_is_painted() -> void:
 	var image: Image = RoomKit.art(RoomParts.LABEL).get_image()
@@ -165,36 +163,43 @@ func test_each_bar_keeps_one_pad_from_its_plates_rim() -> void:
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## The plate's rivets are where RIVET says its art paints them: each corner's box
-## holds the rivet's dark ring, and the paper just inside it, toward the plate's middle,
-## holds none of it.
+## The plate's rivets are where RIVET says: each corner's box holds the rivet's dark ring,
+## and the paper just inside it, toward the plate's middle, holds none of it.
 func test_the_plates_rivets_are_where_their_paint_is() -> void:
 	var image: Image = RoomKit.art(RoomParts.LABEL).get_image()
 	if image.is_compressed():
 		image.decompress()
 	var span: Vector2 = RIVET
-	var wide: int = image.get_width()
-	var tall: int = image.get_height()
+	var image_width: int = image.get_width()
+	var image_height: int = image.get_height()
 	for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
 		var darkest: float = 1.0
 		var beside: float = 1.0
-		for along: int in range(int(span.x), int(span.y)):
+		for offset: int in range(int(span.x), int(span.y)):
 			for across: int in range(int(span.x), int(span.y)):
-				darkest = minf(darkest, _lum(image, corner, along, across, wide, tall))
-			for over: int in [int(span.y) + 1, int(span.y) + 2]:
-				beside = minf(beside, _lum(image, corner, along, over, wide, tall))
-				beside = minf(beside, _lum(image, corner, over, along, wide, tall))
-		var seen: String = "%s: ring %.2f, beside %.2f" % [corner, darkest, beside]
-		assert_float(darkest).override_failure_message(seen).is_less(0.25)
-		assert_float(beside).override_failure_message(seen).is_greater(0.25)
+				darkest = minf(
+					darkest, _lum(image, corner, offset, across, image_width, image_height)
+				)
+			for beyond: int in [int(span.y) + 1, int(span.y) + 2]:
+				beside = minf(
+					beside, _lum(image, corner, offset, beyond, image_width, image_height)
+				)
+				beside = minf(
+					beside, _lum(image, corner, beyond, offset, image_width, image_height)
+				)
+		var message: String = "%s: ring %.2f, beside %.2f" % [corner, darkest, beside]
+		assert_float(darkest).override_failure_message(message).is_less(0.25)
+		assert_float(beside).override_failure_message(message).is_greater(0.25)
 
 
-## The luminance at x, y in from corner's sides of an image wide by tall.
-func _lum(image: Image, corner: Vector2i, x: int, y: int, wide: int, tall: int) -> float:
-	var at: Vector2i = Vector2i(
-		wide - 1 - x if corner.x == 1 else x, tall - 1 - y if corner.y == 1 else y
+## Luminance at x, y, measured in from the sides of corner, in an image_width by image_height image.
+func _lum(
+	image: Image, corner: Vector2i, x: int, y: int, image_width: int, image_height: int
+) -> float:
+	var pixel: Vector2i = Vector2i(
+		image_width - 1 - x if corner.x == 1 else x, image_height - 1 - y if corner.y == 1 else y
 	)
-	return image.get_pixelv(at).get_luminance()
+	return image.get_pixelv(pixel).get_luminance()
 
 
 func test_no_letter_or_bar_comes_near_a_rivet() -> void:
@@ -231,10 +236,10 @@ func _check_rivets(plate: PanelContainer, where: String, problems: PackedStringA
 	var bar: Rect2 = (lines.get_child(1) as Control).get_global_rect()
 	var named: String = "%s '%s' ink %s bar %s" % [where, label.text, ink, bar]
 	for rivet: Rect2 in _rivets(plate.get_global_rect()):
-		var near: Rect2 = rivet.grow(RIVET_CLEAR)
-		if near.intersects(ink) or near.intersects(bar):
+		var keep_out: Rect2 = rivet.grow(RIVET_CLEAR)
+		if keep_out.intersects(ink) or keep_out.intersects(bar):
 			problems.append("%s: within %.0f px of the rivet %s" % [named, RIVET_CLEAR, rivet])
-	# The ink's left edge by paint (RackGauge.ink_left): the glyph's box is padded.
+	# The ink's left edge by paint (RackGauge.ink_left), since the glyph's box is padded.
 	var left: float = label.global_position.x + RackGauge.ink_left(label)
 	if absf(left - bar.position.x) > SAME:
 		problems.append(named + ": the name and the bar do not share a left edge")
@@ -242,7 +247,7 @@ func _check_rivets(plate: PanelContainer, where: String, problems: PackedStringA
 		problems.append(named + ": the bar is under %.0f px" % TableDesk.DESK.bar_least)
 
 
-## The box a label's ink fills on screen.
+## The screen box a label's ink fills.
 func _ink(label: Label) -> Rect2:
 	var font: Font = label.get_theme_font("font")
 	var px: int = label.get_theme_font_size("font_size")
@@ -253,14 +258,14 @@ func _ink(label: Label) -> Rect2:
 	return box
 
 
-## The four rivets' paint on a plate drawn in box, on screen.
+## The screen boxes of the four rivets' paint on a plate drawn in box.
 func _rivets(box: Rect2) -> Array[Rect2]:
 	var part: RoomPart = RoomKit.part(RoomParts.LABEL)
 	var span: Vector2 = (RIVET - Vector2.ONE * part.bleed.x) * part.drawn
-	var made: Array[Rect2] = []
+	var boxes: Array[Rect2] = []
 	for right: bool in [false, true]:
 		for low: bool in [false, true]:
 			var x: float = box.end.x - span.y if right else box.position.x + span.x
 			var y: float = box.end.y - span.y if low else box.position.y + span.x
-			made.append(Rect2(x, y, span.y - span.x, span.y - span.x))
-	return made
+			boxes.append(Rect2(x, y, span.y - span.x, span.y - span.x))
+	return boxes

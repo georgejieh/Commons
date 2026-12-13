@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## A data field typed by an enum loads from its .tres as the member it always held: a
-## villager's tier, the demo's tiers, a Cadre's rarity, a flicker's kind and a
-## Directive's hand types.
+## Enum-typed data fields load from their .tres files as the expected member: villager
+## tier, demo tiers, Cadre rarity, flicker kind and Directive hand types.
 
 
 func test_each_enum_field_loads_the_member_its_file_holds() -> void:

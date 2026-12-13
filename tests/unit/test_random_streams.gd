@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 
 const SEED: int = 2026
 const DRAWS: int = 200
-## Above 2^53, so a JSON number could not hold it.
+## Larger than 2^53, which a JSON number cannot hold exactly.
 const UNSAFE_JSON_SEED: int = 9007199254740993
 
 

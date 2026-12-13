@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## ADR 0021's rank, rule and economy Cadres, one golden scenario each through the hooks
-## the engine runs: what each does, its boundary, and who it reaches.
+## Rank, rule and economy Cadres, one golden scenario each through the engine's hooks: what
+## each does, its boundary and who it reaches.
 
 const HOLDER: int = 0
 const OTHER: int = 1
@@ -35,7 +35,7 @@ func _picked(rank: int, years: int = 0) -> CadreMemo:
 
 func test_rehabilitation_moves_the_picked_rank_one_step_a_year() -> void:
 	var rank_map: PackedByteArray = _map(_stack("rehabilitation", _picked(Ranks.SEVEN)), HOLDER)
-	# One step: 7s sit just above 8s, which drop to where 7s were.
+	# One step: 7s rank just above 8s, and 8s take the place 7s had.
 	assert_bool(rank_map[Ranks.SEVEN] > rank_map[Ranks.EIGHT]).is_true()
 	assert_bool(rank_map[Ranks.SEVEN] < rank_map[Ranks.NINE]).is_true()
 	rank_map = _map(_stack("rehabilitation", _picked(Ranks.SEVEN, 2)), HOLDER)

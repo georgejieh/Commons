@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## The corruption stage the art shows (ADR 0025): read from the profile, latched at a
-## run's start and each round's start and never inside a round, ten points a stage, the
-## debug flags only in a debug build, and the horror-intensity cap. Nothing in ui/ or the
-## string table reads or shows the value.
+## The corruption stage the art shows: read from the profile, latched at a run's start and each
+## round's start and never inside a round, ten points a stage, debug flags honoured only in a debug
+## build, and the horror-intensity cap. Nothing in ui/ or the string table reads or shows the value.
 
 const SEED: int = 9311
 
@@ -86,8 +85,8 @@ func test_the_latch_holds_through_a_round() -> void:
 		assert_int(ArtStages.stage()).is_equal(5)
 
 
-## At intensity i no art above stage round(9 * i) shows; the default shows all ten. The
-## dread layers keep their own scaling and still read the whole stage.
+## At intensity i no art above stage round(9 * i) shows; the default shows all ten. The dread layers
+## scale separately and still read the whole stage.
 func test_the_horror_intensity_caps_the_art() -> void:
 	assert_float(float(SettingsStore.DEFAULTS.horror_intensity)).is_equal(1.0)
 	assert_int(ArtStages.cap_for(1.0)).is_equal(9)

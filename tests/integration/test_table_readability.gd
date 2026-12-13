@@ -1,14 +1,13 @@
 extends GdUnitTestSuite
-## What the table makes plain at a glance: the trick pile shows the play to beat on top,
-## upright with every rank in view; one villager talks at a time; court cards and
-## jokers read as picture cards; and a debuff that re-ranks cards is in view on the
-## table and on the cards it changes.
+## Table readability: the trick pile shows the play to beat on top with every rank visible,
+## one villager speaks at a time, court cards and jokers read as picture cards, and a
+## debuff that re-ranks cards shows on the table and on the cards it changes.
 
 ## A seed whose first Set reaches Criticism Meeting (2s rank as 3s) in round 3.
 const SEED: int = 3
 const RANK_DEBUFF: String = "criticism_meeting"
 const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
-## How much of each card in a play must show: enough for its rank and suit.
+## Minimum visible width of each card in a play, enough to show its rank and suit.
 const SHOWN_WIDTH: float = 40.0
 
 var _app: App
@@ -136,8 +135,8 @@ func test_a_villagers_line_goes_when_they_act_again() -> void:
 	assert_str(second.speech()).is_not_empty()
 
 
-## A villager who takes a seat someone has called says a grab's line, never "I'll call":
-## the arrival's own lesson on the grab had Wang say it under "Grabbed the seat".
+## A villager who takes a seat that another player already called says the grab line,
+## never "I'll call".
 func test_a_grab_is_spoken_as_a_grab_and_the_next_bidding_as_a_call() -> void:
 	var first: SeatPanel = auto_free(SeatPanel.new())
 	var second: SeatPanel = auto_free(SeatPanel.new())
@@ -149,24 +148,24 @@ func test_a_grab_is_spoken_as_a_grab_and_the_next_bidding_as_a_call() -> void:
 	speech.hurrying = true
 	var seats: Dictionary[int, SeatPanel] = {1: first, 2: second}
 	speech.setup(seats)
-	var said: Array[String] = []
+	var spoken_events: Array[String] = []
 	speech.spoke.connect(
-		func(_seat: int, event: String, _line: SpeechLine) -> void: said.append(event)
+		func(_seat: int, event: String, _line: SpeechLine) -> void: spoken_events.append(event)
 	)
-	# The player calls, a villager grabs it, the other passes: seat then bid.
+	# Each pair is (seat, bid): the player calls, a villager grabs it, the other passes.
 	for bid: Vector2i in [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 0)]:
 		speech.on_event(RunEvent.new(RunEvent.Type.BID, bid.x, bid.y))
-	assert_array(said).is_equal(["grab", "no_call"])
+	assert_array(spoken_events).is_equal(["grab", "no_call"])
 	assert_str(first.speech()).is_not_equal(tr("speech.call.1"))
-	# The round starts, so the next bidding opens on an empty seat.
+	# Starting a round resets the bidding to an empty seat.
 	speech.on_event(RunEvent.wrap(RoundEvent.new(RoundEvent.Type.ROUND_STARTED, 1)))
-	said.clear()
+	spoken_events.clear()
 	speech.on_event(RunEvent.new(RunEvent.Type.BID, 2, 1))
-	assert_array(said).is_equal(["call"])
+	assert_array(spoken_events).is_equal(["call"])
 
 
-## A Cadre works for the player's household (ADR 0039): a collective scoring one says it
-## counts for the teammate too, and a rank Cadre or a debuff says nothing of the kind.
+## A collective-scoring Cadre says it counts for the teammate too; a rank Cadre or a debuff
+## does not.
 func test_a_cadre_that_pays_the_teammate_says_so() -> void:
 	var line: String = tr("modifier.counts_for_teammate")
 	assert_bool(_app.controller.items.counts_for_teammate("canteen")).is_true()
@@ -183,7 +182,7 @@ func test_keywords_explain_themselves() -> void:
 	var zeal: String = Keywords.wrapped(tr("keyword.zeal.text"))
 	assert_str(Keywords.tip("Your plays lose 1 Zeal.")).is_equal(zeal)
 	assert_str(Keywords.tip("Pass.")).is_empty()
-	# A keyword reads as a link, in any case and in the plural, as it was written.
+	# Keywords are linked in any case and in the plural, keeping the original text.
 	var kickers: String = Keywords.mark("Your kickers score.")
 	assert_str(kickers).contains("[url=kicker]")
 	assert_str(kickers).contains("[u]kickers[/u]")
@@ -192,11 +191,11 @@ func test_keywords_explain_themselves() -> void:
 	)
 	for line: String in Keywords.wrapped(tr("keyword.audit.text")).split("\n"):
 		assert_int(line.length()).is_less_equal(Keywords.WRAP_COLUMNS)
-	# Every keyword has a name and a meaning in the string table.
+	# Every keyword has a name and a meaning string.
 	for id: String in Keywords.TERMS:
 		assert_str(tr("keyword.%s.name" % id)).is_not_equal("keyword.%s.name" % id)
 		assert_str(Keywords.meaning(id)).is_not_equal("keyword.%s.text" % id)
-	# Every keyword's markup parses: nothing of the tags is left in the shown text.
+	# Every keyword's markup parses, leaving no tags in the shown text.
 	var shown: RichTextLabel = auto_free(RichTextLabel.new())
 	shown.bbcode_enabled = true
 	add_child(shown)
@@ -235,7 +234,7 @@ func test_a_fold_names_the_rank_a_card_counts_as() -> void:
 
 
 func test_a_rank_debuff_shows_on_the_table_and_on_the_cards_it_changes() -> void:
-	# Put in force from round 2 by hand, in a Quota no one meets, so every round plays.
+	# Force the debuff from round 2 in a Quota no one meets, so every round is played.
 	_app.controller.start_run(SEED, RunScript.bots(), DebuffScript.hard_sets())
 	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.debuff_ladder.assign(["", RANK_DEBUFF, "", ""])
@@ -248,7 +247,7 @@ func test_a_rank_debuff_shows_on_the_table_and_on_the_cards_it_changes() -> void
 	for _turn: int in 800:
 		if _app.switcher.current_id() != ScreenId.TABLE or (saw_note and saw_strip):
 			break
-		# The table is built afresh for each round, so look it up every turn.
+		# The table is rebuilt for each round, so look it up every turn.
 		var table: TableScreen = _app.switcher.current()
 		table.skip_events()
 		await await_idle_frame()
@@ -266,7 +265,7 @@ func test_a_rank_debuff_shows_on_the_table_and_on_the_cards_it_changes() -> void
 	assert_bool(saw_note).is_true()
 
 
-## The cheat sheet test's moves, which reach round 3 on this seed: decline every bid.
+## Plays the next move for the awaited input; declines every bid.
 func _press(table: TableScreen, driver: ControllerScript) -> void:
 	match _app.controller.awaiting():
 		RunController.AWAIT_BID:
@@ -283,7 +282,7 @@ func _press(table: TableScreen, driver: ControllerScript) -> void:
 			table.actions.play.pressed.emit()
 
 
-## True when the fan holds a 2 and every 2 in it says it ranks as a 3.
+## True when the hand holds a 2 and every 2 in it is marked as ranking as a 3.
 func _twos_marked(hand_view: HandView) -> bool:
 	var note: String = tr("card.rank_as").format({"rank": tr(CardView.RANK_KEYS[Ranks.THREE])})
 	var ranks: Dictionary[int, int] = {}
@@ -297,7 +296,7 @@ func _twos_marked(hand_view: HandView) -> bool:
 		twos += 1
 		if view.rank_note() != note:
 			return false
-		# A 2 that ranks as a 3 is sorted with the 3s: only 3s and 2s sit to its left.
+		# A 2 ranking as a 3 is sorted with the 3s, so only 3s and 2s sit to its left.
 		for other: Node in hand_view.get_children():
 			var left: CardView = other as CardView
 			if left == null or not left.visible or left.get_index() >= view.get_index():

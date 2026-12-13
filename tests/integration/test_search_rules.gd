@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## What a search must respect: the trick as it stands, and the policy's gates.
+## What a search must respect: the current trick, and the policy's gates.
 
 const FAR: String = "JQKA2"
 

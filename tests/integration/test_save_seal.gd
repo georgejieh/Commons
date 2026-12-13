@@ -1,10 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0022's seal on the save: what a save service writes always verifies when it
-## is read back, the run save and the profile both, through the backup path too, over
-## real saves taken all through a run and over values JSON does not round-trip. A file
-## from before the seal is no offence; a hand edit, a missing seal or a changed extra
-## still loads and is noticed; a file only reformatted still verifies; a write that reads
-## back changed fails.
+## Save seal: what the save service writes verifies when read back, for the run save and the
+## profile, including through the backup path. A file without a seal loads; a hand edit, a missing
+## seal or a changed extra still loads but is noticed; a write that reads back changed fails.
 
 const SEED: int = 6113
 
@@ -13,7 +10,7 @@ static var _run_path: String = _dir + "run.json"
 static var _profile_path: String = _dir + "profile.json"
 
 
-## A disk that hands back other bytes than were written to it.
+## A disk that returns different bytes from the ones written.
 class ChangingDisk:
 	extends SaveService
 
@@ -99,8 +96,8 @@ func test_values_json_does_not_round_trip_still_verify() -> void:
 	generic.delete()
 
 
-## The bytes on disk are not the bytes written: the write fails, and the save it would
-## have replaced is still the one that loads, with its seal whole.
+## A write whose bytes read back differently fails, and the save it would have replaced
+## still loads with its seal intact.
 func test_a_file_that_reads_back_changed_is_a_failed_write() -> void:
 	var path: String = _dir + "changed.json"
 	var kept: SaveService = SaveService.new(path)
@@ -136,7 +133,7 @@ func test_a_save_from_before_the_seal_is_no_offence() -> void:
 	assert_int(loaded.status).is_equal(SaveLoad.Status.OK)
 	assert_bool(loaded.tampered).is_false()
 	assert_str(_saves.take_tampered()).is_empty()
-	# Its next write seals it.
+	# The next write adds the seal.
 	_saves.save(loaded.data)
 	var written: Dictionary = JSON.parse_string(_text(_run_path))
 	assert_bool(written.has(SaveService.SEAL_KEY)).is_true()
@@ -184,7 +181,7 @@ func test_a_reformatted_save_still_verifies() -> void:
 	var loop: RunLoop = RunLoop.new(RunState.new(SEED), RunScript.bots(), SetConfig.new())
 	loop.start_set()
 	_saves.save(loop.record.to_dict())
-	# Whitespace between tokens only, as an editor saving with its own line endings adds.
+	# Only whitespace between tokens changes, as an editor with other line endings would.
 	var text: String = _text(_run_path)
 	_write_text(_run_path, "\r\n{\r\n\t" + text.substr(1) + "\r\n")
 	_assert_sealed(_saves, "reformatted")

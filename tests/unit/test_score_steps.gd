@@ -1,10 +1,8 @@
 extends GdUnitTestSuite
-## What changed a play's score, recorded step by step for the table to act out.
-## Recording never changes a score: every golden hand scores the same with it on, under
-## every modifier there is. The steps, applied in order, give the play's Grain, Rate and
-## Zeal, and their product with the Total steps gives its total. Each step names what made
-## it; the cards come first, then the hand's Rate and Zeal, then the rest in hook order.
-## Every seat's real play carries its steps on PLAY_SCORED; a preview records none.
+## Score steps recorded for each play. Recording never changes a score. Applied in order, the
+## steps give the play's Grain, Rate and Zeal, and with the Total steps its total. Steps list
+## the cards first, then the hand's Rate and Zeal, then the rest in hook order. A real play
+## carries its steps on PLAY_SCORED; a preview records none.
 
 const MODIFIERS: String = "res://data/modifiers"
 const HANDS: Array[String] = [
@@ -31,7 +29,7 @@ func _def(id: String) -> ModifierDef:
 	return ResourceLoader.load("%s/%s.tres" % [MODIFIERS, id])
 
 
-## Every modifier that can sit in the stack while a play is scored.
+## Returns the id of every modifier that can sit in the stack while a play is scored.
 func _scoring_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for file: String in DirAccess.get_files_at(MODIFIERS):
@@ -66,7 +64,7 @@ func _score(
 	)
 
 
-## Applies a play's steps in order and returns its Grain, Rate, Zeal and total.
+## Applies `steps` in order and returns the Grain, Rate, Zeal and total.
 static func composed(steps: Array[ScoreStep]) -> PackedFloat64Array:
 	var figures: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
 	for step: ScoreStep in steps:
@@ -79,23 +77,23 @@ static func composed(steps: Array[ScoreStep]) -> PackedFloat64Array:
 	return figures
 
 
-func _check(breakdown: ScoreBreakdown, where: String) -> void:
+func _check(breakdown: ScoreBreakdown, label: String) -> void:
 	var figures: PackedFloat64Array = composed(breakdown.trail)
 	var wanted: Array[float] = [breakdown.grain, breakdown.rate, breakdown.zeal, breakdown.total]
 	for index: int in wanted.size():
 		var tolerance: float = maxf(CLOSE, absf(wanted[index]) * 1e-9)
 		(
 			assert_float(figures[index])
-			. override_failure_message("%s figure %d: %s" % [where, index, figures])
+			. override_failure_message("%s figure %d: %s" % [label, index, figures])
 			. is_equal_approx(wanted[index], tolerance)
 		)
-	# Each step starts where the step before it on its figure left off.
+	# Each step starts from the value the previous step on the same figure produced.
 	var last: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0])
 	for step: ScoreStep in breakdown.trail:
 		if step.figure == ScoreStep.Figure.TOTAL:
 			continue
 		var from: float = last[step.figure]
-		assert_float(step.before).override_failure_message(where).is_equal_approx(from, CLOSE)
+		assert_float(step.before).override_failure_message(label).is_equal_approx(from, CLOSE)
 		last[step.figure] = step.after
 
 
@@ -125,9 +123,9 @@ func test_every_modifier_scores_the_same_recorded_and_its_steps_add_up() -> void
 					var cards: Array[CardInstance] = _hand(text)
 					var plain: ScoreBreakdown = _score(stack, cards, level, false, seat)
 					var kept: ScoreBreakdown = _score(stack, cards, level, true, seat)
-					var where: String = "%s seat %d %s level %d" % [id, seat, text, level]
-					assert_float(kept.total).override_failure_message(where).is_equal(plain.total)
-					_check(kept, where)
+					var label: String = "%s seat %d %s level %d" % [id, seat, text, level]
+					assert_float(kept.total).override_failure_message(label).is_equal(plain.total)
+					_check(kept, label)
 
 
 func test_stacked_modifiers_still_add_up_in_hook_order() -> void:
@@ -174,8 +172,8 @@ func test_the_cards_come_first_then_rate_and_zeal_then_what_changed_them() -> vo
 	var named: Array[String] = []
 	for step: ScoreStep in kept.trail.slice(6):
 		named.append(step.source_id)
-	# Card by card, Red Banner on the heart and the Model card's mark, then Canteen's Zeal
-	# for the trio.
+	# Per-card steps come first (Red Banner on the heart, the Model card's mark), then
+	# Canteen's Zeal for the trio.
 	assert_array(named).is_equal(["red_banner", CardInstance.MODEL, "canteen"])
 	assert_int(kept.trail[6].card_id).is_equal(cards[1].id())
 	assert_int(kept.trail[7].card_id).is_equal(cards[2].id())

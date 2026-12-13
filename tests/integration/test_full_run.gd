@@ -1,12 +1,12 @@
 extends GdUnitTestSuite
-## ADR 0025: a full run starts through the same request the app sends, plays its eight
-## Years by script with a save and Continue part way, and leaves exactly one record in
-## the profile; the demo never moves it. A save and the profile can each be lost or
-## written alone, and the profile still takes everything exactly once.
+## A full run starts through the request the app sends, plays its eight Years by script with a
+## save and Continue part way, and leaves exactly one record in the profile. The demo never changes
+## the profile. A save and the profile can each be lost or written alone, and the profile still
+## takes everything exactly once.
 
 const SEED: int = 2514
 const START_TIME: int = 1_763_200_000
-## A full run is played to its end; it stops early only if it runs past this many Sets.
+## A full run is played to its end; it stops early only after this many Sets.
 const MAX_SETS: int = 30
 
 static var _dir: String = TestFolder.of("test_full_run")
@@ -33,8 +33,8 @@ func _request(kind: int, seed_value: int = SEED) -> RunRequest:
 	return RunRequest.new(kind, seed_value, START_TIME)
 
 
-## Plays by script until the run waits on its end, or until a new Year past stop_year
-## begins (0 never stops). Returns the Sets it finished.
+## Plays by script until the run waits on its end, or until a new Year after `stop_year` begins
+## (0 never stops). Returns the number of Sets finished.
 func _play(controller: RunController, stop_year: int = 0) -> int:
 	var script: ControllerScript = ControllerScript.new()
 	var sets: int = 0
@@ -60,8 +60,8 @@ func _play(controller: RunController, stop_year: int = 0) -> int:
 	return sets
 
 
-## The script's turn, but an honest claim on the Commons, so the run is not ended early by
-## the Denunciation the script's fixed claim draws.
+## The script's turn, but with a fair claim on the Commons, so the Denunciation from the script's
+## fixed claim does not end the run early.
 func _act(controller: RunController, script: ControllerScript) -> bool:
 	if controller.awaiting() == RunController.AWAIT_NEED:
 		return controller.declare_need(controller.figures.base_need()) == RunController.OK
@@ -85,7 +85,7 @@ func test_a_full_run_plays_through_continue_and_is_recorded_once() -> void:
 	assert_int(Profile.read(_profile).generation).is_equal(1)
 	var first: int = _play(controller, 2)
 	assert_int(first).is_greater_equal(1)
-	# Leave mid-run and Continue: the run comes back as the full run it was.
+	# Leave mid-run and Continue: the run returns as the same full run.
 	var resumed: RunController = auto_free(RunController.new())
 	assert_bool(resumed.continue_saved(_saves, _profile)).is_true()
 	assert_bool(resumed.state_copy().identity.is_full()).is_true()
@@ -106,7 +106,7 @@ func test_a_full_run_plays_through_continue_and_is_recorded_once() -> void:
 	assert_str(entry.outcome).is_equal(outcome)
 	assert_int(entry.year).is_equal(final.year)
 	assert_int(entry.dead.size()).is_equal(_dead(final))
-	# The same ending page opened twice takes nothing twice.
+	# Opening the same ending page twice takes nothing twice.
 	for again: int in 2:
 		var reopened: RunController = auto_free(RunController.new())
 		assert_bool(reopened.continue_saved(_saves, _profile)).is_true()
@@ -135,7 +135,7 @@ func test_the_demo_never_moves_the_profiles_runs() -> void:
 	assert_int(data.finished_runs).is_equal(0)
 	assert_int(data.wins).is_equal(0)
 	assert_array(data.history).is_empty()
-	# The demo still leaves the village's memory, as it always has.
+	# The demo still records the village's memory.
 	assert_str(data.committed_run).is_equal(RunIdentity.make_id(SEED, START_TIME))
 
 
@@ -148,8 +148,8 @@ func test_a_run_that_does_not_write_the_profile_leaves_it_alone() -> void:
 	assert_int(controller.state_copy().identity.generation).is_equal(0)
 
 
-## Continue rebuilds the kind of run that was saved: a demo save as the demo's one Year,
-## a full save as eight.
+## Continue rebuilds the kind of run that was saved: a demo save as the demo's one Year, a full
+## save as eight.
 func test_continue_rebuilds_each_kind() -> void:
 	for kind: int in [RunRequest.DEMO, RunRequest.FULL]:
 		_saves.delete()

@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## ADR 0024: the class from the Year's counters, the six endings and The Commons, both
-## deaths, ties, and each family's one epilogue line by its state and its memory.
+## Endings: the class from the Year's counters, the six endings and The Commons, both deaths,
+## ties, and each family's epilogue line chosen by its state and memory.
 
 const METERS: MeterTable = preload("res://data/run/meters.tres")
 const PARAMS: EndingParams = preload("res://data/run/endings.tres")
@@ -8,7 +8,7 @@ const MEMORY: MemoryParams = preload("res://data/villagers/memory.tres")
 const BOOK: VillageBook = preload("res://data/villagers/village.tres")
 
 
-## A finished run: class from the counters, the meters and Resentment as given.
+## Returns a finished run with the given counters, meters and Resentment.
 func _state(landlord_rounds: int, famine: int, denunciation: int, resentment: int = 40) -> RunState:
 	var state: RunState = RunState.new(1)
 	state.phase = RunFlow.State.RUN_END
@@ -71,7 +71,7 @@ func test_the_commons_is_just_missed_by_one_resentment_or_a_meter_at_mid() -> vo
 		assert_str(_outcome(_state(0, METERS.famine.mid - 1, METERS.denunciation.mid - 1, low)))
 		. is_equal(Endings.THE_COMMONS)
 	)
-	# A landlord never earns the collective variant.
+	# A landlord cannot earn the collective variant.
 	assert_str(_outcome(_state(2, 0, 0, 0))).is_equal(Endings.BENEVOLENT_LANDLORD)
 
 
@@ -97,8 +97,8 @@ func test_both_deaths_and_denunciation_first_when_both_are_at_death() -> void:
 	assert_str(Endings.text_key(Endings.DEATH_DENUNCIATION)).is_equal("death.denunciation.text")
 
 
-## Every family not dead is named in exactly one line, no two lines share a key, and the
-## lines run in the roster order of each one's first family.
+## Every living family is named in exactly one line, no two lines share a key, and lines
+## follow the roster order of each line's first family.
 func test_every_family_not_dead_is_named_in_exactly_one_line() -> void:
 	for ending_id: String in Endings.ENDINGS:
 		var state: RunState = _state(0, 0, 0)
@@ -133,7 +133,7 @@ func test_every_family_not_dead_is_named_in_exactly_one_line() -> void:
 		var ordered: Array[int] = firsts.duplicate()
 		ordered.sort()
 		assert_array(firsts).override_failure_message(ending_id).is_equal(ordered)
-		# Warm, wary, bitter, reeducation and deposed: five lines for twelve families.
+		# Warm, wary, bitter, reeducation and deposed make five lines for twelve families.
 		var roll_call: bool = Endings.ROLL_CALL.has(ending_id)
 		assert_int(lines.size()).is_equal(5 + (1 if roll_call else 0))
 		if roll_call:
@@ -142,7 +142,7 @@ func test_every_family_not_dead_is_named_in_exactly_one_line() -> void:
 			assert_array(lines[-1].name_keys).is_equal(dead)
 
 
-## Names on one line join with commas and "and", through the string table.
+## Names on one line are joined with commas and "and" through the string table.
 func test_names_join_with_commas_and_and() -> void:
 	assert_str(EndingView.joined(PackedStringArray())).is_empty()
 	assert_str(EndingView.joined(PackedStringArray(["Sun"]))).is_equal("Sun")
@@ -155,7 +155,7 @@ func test_names_join_with_commas_and_and() -> void:
 	assert_str(line).is_equal("Sun, Gao and Ma signed last.")
 
 
-## Families on one line keep roster order among themselves.
+## Families on one line keep roster order.
 func test_families_on_one_line_keep_roster_order() -> void:
 	var state: RunState = _state(0, 0, 0)
 	_roster(state, ["wang", "li", "sun", "chen"])
@@ -182,17 +182,17 @@ func test_the_state_lines_replace_the_ending_line() -> void:
 func test_dispositions_at_their_boundaries() -> void:
 	var memory: VillageMemory = VillageMemory.new()
 	assert_str(Endings.disposition(memory, "wang", MEMORY, PARAMS)).is_equal(Endings.WARY)
-	# Fed once and bombed once: a bomb weighs more, so a grudge remains, and that is wary.
+	# Fed once and bombed once: a bomb weighs more, so a grudge remains and the family is wary.
 	_add(memory, "li", SetSummary.Kind.FED, 1.0)
 	_add(memory, "li", SetSummary.Kind.BOMBED, 1.0)
 	assert_str(Endings.disposition(memory, "li", MEMORY, PARAMS)).is_equal(Endings.WARY)
-	# Fed twice and bombed once is exactly even, which is not warm; a little more is.
+	# Fed twice and bombed once is exactly even, which is not warm; slightly more feeding is.
 	_add(memory, "zhao", SetSummary.Kind.FED, 2.0)
 	_add(memory, "zhao", SetSummary.Kind.BOMBED, 1.0)
 	assert_str(Endings.disposition(memory, "zhao", MEMORY, PARAMS)).is_equal(Endings.WARY)
 	_add(memory, "zhao", SetSummary.Kind.FED, 0.5)
 	assert_str(Endings.disposition(memory, "zhao", MEMORY, PARAMS)).is_equal(Endings.WARM)
-	# A pull of exactly bitter_pull is bitter; just under it is wary.
+	# A pull of exactly bitter_pull is bitter; slightly under it is wary.
 	var full: float = MEMORY.full_grudge * PARAMS.bitter_pull
 	_add(memory, "sun", SetSummary.Kind.BETRAYED, full / MEMORY.betrayed_weight)
 	assert_str(Endings.disposition(memory, "sun", MEMORY, PARAMS)).is_equal(Endings.BITTER)
@@ -216,7 +216,7 @@ func test_the_dead_line_only_on_the_two_endings_and_only_with_someone_dead() -> 
 	_roster(state, ["wang", "li"])
 	for ending_id: String in Endings.ENDINGS:
 		var lines: Array[EpilogueLine] = Endings.epilogue(state, ending_id, BOOK, MEMORY, PARAMS)
-		# Both wary, so both on one line.
+		# Both are wary, so they share one line.
 		assert_int(lines.size()).override_failure_message(ending_id).is_equal(1)
 		assert_int(lines[0].name_keys.size()).is_equal(2)
 	state.roster[1].status = RosterEntry.Status.DEAD
@@ -258,12 +258,12 @@ func test_working_out_the_ending_never_changes_the_state() -> void:
 	state.roster[1].status = RosterEntry.Status.DEAD
 	state.roster[2].status = RosterEntry.Status.REEDUCATION
 	_add(state.memory, "wang", SetSummary.Kind.FED, 3.0)
-	var was: Dictionary = state.to_dict()
+	var state_before: Dictionary = state.to_dict()
 	var ending_id: String = Endings.outcome(state, METERS, PARAMS)
 	Endings.epilogue(state, ending_id, BOOK, MEMORY, PARAMS)
 	for family: String in ["wang", "li", "sun", "chen", "nobody"]:
 		Endings.disposition(state.memory, family, MEMORY, PARAMS)
-	assert_dict(state.to_dict()).is_equal(was)
+	assert_dict(state.to_dict()).is_equal(state_before)
 
 
 func test_every_key_the_endings_use_is_in_the_string_table() -> void:

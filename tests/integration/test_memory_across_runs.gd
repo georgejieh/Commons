@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## A villager bombed repeatedly in one run opens the next run
-## differently. The previous run's memory goes through the real profile save and the
-## controller's carry into a new run; the new runs replay the same seeds with and without
-## it, and Zhao's answers to the player's tricks in the opening Set are counted.
+## A villager bombed repeatedly in one run is more hostile in the next. Memory goes through
+## the real profile save into a new run; the same seeds replay with and without it, comparing
+## Zhao's answers to the player's tricks in the opening Set.
 
 const SEEDS: Array[int] = [4601, 4602, 4603, 4604, 4605, 4606, 4607, 4608, 4609, 4610]
 const ZHAO: String = "zhao"
@@ -26,7 +25,7 @@ func _configs() -> Array[BotConfig]:
 	]
 
 
-## Zhao's plays and passes when the player owns the trick, over each seed's first Set.
+## Returns how often Zhao plays on a trick the player holds, over each seed's first Set.
 func _zhao_answers(profile: SaveService) -> int:
 	var answered: int = 0
 	for seed_value: int in SEEDS:
@@ -78,7 +77,7 @@ func test_a_run_that_dies_mid_set_still_remembers_that_set() -> void:
 				break
 		if loop.awaiting() != RunLoop.Awaiting.PLAYER_NEED:
 			continue
-		# One point short of starving, then a claim the Commons can't cover.
+		# One point short of starvation, then a claim the Commons cannot cover.
 		state.famine = RunDefaults.METERS.famine.death - 1
 		loop.player_need(Banking.MAX_NEED)
 		if loop.awaiting() != RunLoop.Awaiting.RUN_OVER:
@@ -93,7 +92,7 @@ func test_a_run_that_dies_mid_set_still_remembers_that_set() -> void:
 	assert_int(remembered).is_greater(0)
 
 
-## Sets whose Quota can't be met, so a Set never ends early.
+## Returns a config whose Quota cannot be met, so a Set never ends early.
 func _unmeetable() -> SetConfig:
 	var params: SetParams = SetConfig.DEFAULT_PARAMS.duplicate()
 	params.targets = params.targets.duplicate()

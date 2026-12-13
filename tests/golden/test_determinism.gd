@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The same seed and inputs produce the same log, now and against the committed golden.
+## The same seed and inputs produce the same log, and it matches the committed golden.
 
 const GOLDEN_PATH: String = "res://tests/golden/determinism.golden"
 

@@ -1,10 +1,10 @@
 class_name RunScript
 extends RefCounted
-## Drives the player's seat for tests: bids and plays by a fixed bot, declares a fixed
-## need, and swaps the plot's first card for the hand's lowest when it can.
+## Drives the player's seat for tests with a fixed bot: bids and plays, declares a fixed need
+## and swaps the plot's first card for the hand's lowest.
 
 const NEED: int = 12
-## The most turns play_to takes before it fails: far more than a whole Set needs.
+## Most turns `play_to` takes before it fails; far more than a Set needs.
 const MOST_TURNS: int = 5000
 
 var config: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM)
@@ -20,16 +20,16 @@ static func bots() -> Array[BotConfig]:
 	]
 
 
-## Leaves a finished Set as the player does: through the shops, or reeducation when it
-## is due, then on; the run's last Set straight to its end. Elsewhere it is next_set().
+## Leaves a finished Set as the player does: through the shops (or reeducation when due),
+## then on. After the run's last Set it goes straight to the end.
 static func next_set(loop: RunLoop) -> RunLoop.Reason:
 	if loop.awaiting() == RunLoop.Awaiting.SET_OVER and not loop.is_last_set():
 		loop.open_shop()
 	return loop.next_set()
 
 
-## A new run's first Set played through and its shops opened. The coupons are handed over
-## at the Set's end, where the record's checkpoint is, so a replay has them too.
+## Plays a new run's first Set and opens its shops. The coupons are set at the Set's end,
+## where the record's checkpoint is, so a replay has them too.
 static func at_the_shops(
 	suite: GdUnitTestSuite, seed_value: int, coupons: int, reforms: Array[String] = []
 ) -> RunLoop:
@@ -44,9 +44,8 @@ static func at_the_shops(
 	return loop
 
 
-## Takes the player's turns until the loop awaits moment, and says whether it got there.
-## It fails suite, naming both moments, when the loop stops waiting on the player first or
-## after MOST_TURNS turns.
+## Takes the player's turns until the loop awaits `moment` and returns whether it did. Fails
+## `suite` if the loop stops waiting on the player first or after MOST_TURNS turns.
 func play_to(suite: GdUnitTestSuite, loop: RunLoop, moment: RunLoop.Awaiting) -> bool:
 	for _turn: int in MOST_TURNS:
 		if loop.awaiting() == moment or not act(loop):
@@ -58,7 +57,7 @@ func play_to(suite: GdUnitTestSuite, loop: RunLoop, moment: RunLoop.Awaiting) ->
 	return false
 
 
-## Acts until the loop waits on something other than the player.
+## Acts until the loop stops waiting on the player.
 func play_until_set_over(loop: RunLoop) -> void:
 	while act(loop):
 		pass
@@ -104,7 +103,7 @@ func _play(loop: RunLoop) -> bool:
 	if not play.is_pass():
 		ids = round_state.action_for(play.pattern).card_ids
 	elif round_state.pass_reason() == RoundState.Reason.MUST_PLAY:
-		# Night Shift refuses the pass: the lowest legal play goes instead (ADR 0023).
+		# Night Shift refuses a pass, so play the lowest legal move.
 		ids = round_state.action_for(round_state.legal_moves()[0]).card_ids
 	commands.append("play %s" % str(ids))
 	return loop.player_play(ids) == RunLoop.Reason.OK

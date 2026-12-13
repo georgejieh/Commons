@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0025's corruption: each event read from a scripted Quota with its near misses, the
-## order within a Quota, purchases in a famine, the events surviving a save, the growth
-## formula and clamping, once-only commits through the four crash orderings, a demo run
-## adding nothing, and The Commons resetting it.
+## Corruption: events read from a scripted Quota, their order, purchases in a famine, survival
+## through a save, growth and clamping, once-only commits through the four crash orderings, a demo
+## run adding nothing, and The Commons resetting it.
 
 const SEED: int = 9301
 const PLAYER: int = 0
@@ -79,8 +78,8 @@ func test_bombing_a_play_the_teammate_made() -> void:
 		_round(2), _play(1, Pattern.Type.PAIR), _play(PLAYER, Pattern.Type.ROCKET)
 	]
 	assert_array(_found(rocket)).is_equal([CorruptionEvents.BOMBED_TEAMMATE])
-	# Bombing the landlord, bombing as the landlord, a plain answer to the teammate, and a
-	# bomb that leads after the trick was won are not.
+	# # Not events: bombing the landlord, bombing as the landlord, a plain answer to the teammate,
+	# and a bomb that leads after the trick was won.
 	var misses: Array[RunEvent] = [
 		_round(1),
 		_play(1, Pattern.Type.SINGLE),
@@ -195,7 +194,7 @@ func test_every_market_purchase_in_high_famine_counts_and_a_reroll_does_not() ->
 	assert_int(calm.player_market_buy(0, Ranks.SEVEN)).is_equal(RunLoop.Reason.OK)
 	assert_int(calm.player_upgrade(PlotUpgrades.CAPACITY)).is_equal(RunLoop.Reason.OK)
 	assert_int(calm.state.famine_market_buys).is_equal(0)
-	# The count goes to the next Quota to end, first in its list, and starts again.
+	# # The count goes to the next Quota that ends, first in its list, then restarts.
 	loop.state.famine = 0
 	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.OK)
 	RunScript.new().play_until_set_over(loop)
@@ -247,7 +246,7 @@ func test_growth_at_0_50_and_99_and_the_clamp() -> void:
 	var starved: Array[String] = [CorruptionEvents.STARVED_WHILE_RICH]
 	assert_float(CorruptionEvents.added(99.0, starved)).is_equal(100.0)
 	assert_float(CorruptionEvents.added(100.0, starved)).is_equal(100.0)
-	# Each event uses the value as the one before it left it.
+	# # Each event uses the value as the previous event left it.
 	var two: Array[String] = [CorruptionEvents.STARVED_WHILE_RICH, CorruptionEvents.DECLARED_OVER]
 	assert_float(CorruptionEvents.added(0.0, two)).is_equal_approx(6.0 + 1.18, 0.0001)
 
@@ -320,8 +319,8 @@ func test_a_demo_run_adds_nothing() -> void:
 	assert_float(_corruption()).is_equal(0.0)
 
 
-## The Commons sets corruption to 0 after the run's last Quota, in the same write, and
-## no later Quota of that run can add to it again.
+## The Commons sets corruption to 0 after the run's last Quota, in the same write, and no later
+## Quota of that run can add to it.
 func test_the_commons_resets_and_nothing_of_the_run_comes_back() -> void:
 	var data: ProfileData = ProfileData.new()
 	data.corruption = 64.0

@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## A line across hung cloth (Sag): where it lies, how it leans, where it comes to lie when
-## its painting is drawn at a zoom from a corner, and the box that holds a band on it.
+## Sag, a sagging line: its height and lean at an x position, its position when the painting
+## is drawn at a zoom from a corner, and the box that holds a band on it.
 
 const LINE: Vector3 = Vector3(-0.0004, 0.5, 140.0)
 
@@ -26,9 +26,9 @@ func test_a_paintings_line_lies_where_the_painting_is_drawn() -> void:
 	var zoom: float = 1.2752
 	var shown: Vector3 = Sag.on_screen(LINE, corner, zoom)
 	for x: float in [0.0, 300.0, 668.0, 1036.0, 1672.0]:
-		var at: float = corner.x + x * zoom
-		assert_float(Sag.y(shown, at)).is_equal_approx(corner.y + Sag.y(LINE, x) * zoom, 0.01)
-		assert_float(Sag.lean(shown, at)).is_equal_approx(Sag.lean(LINE, x), 0.0001)
+		var screen_x: float = corner.x + x * zoom
+		assert_float(Sag.y(shown, screen_x)).is_equal_approx(corner.y + Sag.y(LINE, x) * zoom, 0.01)
+		assert_float(Sag.lean(shown, screen_x)).is_equal_approx(Sag.lean(LINE, x), 0.0001)
 
 
 func test_the_box_holds_the_band_from_end_to_end() -> void:
@@ -38,7 +38,7 @@ func test_the_box_holds_the_band_from_end_to_end() -> void:
 	for x: float in range(300, 1001, 25):
 		assert_float(Sag.y(LINE, x) - 20.0).is_greater_equal(box.position.y - 0.001)
 		assert_float(Sag.y(LINE, x) + 20.0).is_less_equal(box.end.y + 0.001)
-	# No deeper than the band needs: the line's turn, at x 625, lies inside these ends.
+	# The box is no taller than needed: the line's lowest point, at x 625, lies between the ends.
 	var turn: float = Sag.y(LINE, 625.0)
 	assert_float(box.end.y).is_equal_approx(turn + 20.0, 0.001)
 	assert_float(box.position.y).is_equal_approx(Sag.y(LINE, 1000.0) - 20.0, 0.001)

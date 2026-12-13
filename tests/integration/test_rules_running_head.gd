@@ -1,12 +1,11 @@
 extends GdUnitTestSuite
-## The Rules booklet names its parts in a running head printed on its left page (fix 16),
-## not on tabs: the line stands inside the left page's margins, a paragraph's gap over the
-## part's first lines, at every text size in both windows, its names unclipped and at
-## their size; the open part's name is the one marked on every spread; each name turns to
-## its part, and the keys reach the names in the order they read; nothing of the booklet
-## lies outside its cover. The booklet is cut round at its outer corners.
+## The Rules booklet's running head on its left page: it sits inside the page margins, a
+## paragraph's gap above the part's first lines, at every text size in both windows, with
+## names unclipped; the open part's name is marked on every spread; each name turns to its
+## part and the keys reach the names in reading order; nothing lies outside the cover, and
+## the booklet is cut round at its outer corners.
 
-## How far a measured edge may stray, in pixels.
+## Tolerance for a measured edge, in pixels.
 const SLACK: float = 0.5
 
 var _app: App
@@ -91,7 +90,7 @@ func _check(booklet: CheatSheet, where: String, problems: PackedStringArray) -> 
 			)
 
 
-## The part each spread belongs to: the last whose first spread is not after it.
+## The part each spread belongs to: the last part whose first spread is not after it.
 func _part_of(booklet: CheatSheet, spread: int) -> int:
 	var head: RunningHead = booklet.running_head()
 	var found: int = 0
@@ -122,9 +121,9 @@ func test_the_open_parts_name_is_marked_on_every_spread() -> void:
 	assert_int(head.open_part()).is_equal(head.names().size() - 1)
 
 
-## The open part is the most marked of the three, in grayscale too (fix 17): its rule runs
-## its word's whole width at 2 px in the page's full ink, where each link's underline is
-## 1 px in the faint ink, at every text size and on every spread.
+## The open part is the most marked of the three, in grayscale too: its rule runs its word's
+## whole width at 2 px in the page's full ink, where each link's underline is 1 px in the
+## faint ink, at every text size and on every spread.
 func test_the_open_parts_rule_runs_its_word_at_twice_a_links_weight() -> void:
 	var checked: int = 0
 	for level: int in TextSize.count():
@@ -149,23 +148,25 @@ func _check_rule(head: RunningHead, index: int, open: bool, where: String) -> vo
 	var px: int = name_button.get_theme_font_size("font_size")
 	var words: float = font.get_string_size(name_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var rule: Rect2 = head.rule_box(index)
-	var said: String = (
+	var message: String = (
 		"%s %s: rule %s under %.1f px of words" % [where, name_button.text, rule, words]
 	)
-	assert_float(rule.size.x).override_failure_message(said).is_equal_approx(words, SLACK)
+	assert_float(rule.size.x).override_failure_message(message).is_equal_approx(words, SLACK)
 	var left: float = name_button.position.x + (name_button.size.x - words) / 2.0
-	assert_float(rule.position.x).override_failure_message(said).is_equal_approx(left, SLACK)
-	assert_float(rule.size.y).override_failure_message(said).is_equal(2.0 if open else 1.0)
-	assert_float(rule.position.y).override_failure_message(said).is_greater(name_button.position.y)
-	assert_float(rule.end.y).override_failure_message(said).is_less_equal(
+	assert_float(rule.position.x).override_failure_message(message).is_equal_approx(left, SLACK)
+	assert_float(rule.size.y).override_failure_message(message).is_equal(2.0 if open else 1.0)
+	assert_float(rule.position.y).override_failure_message(message).is_greater(
+		name_button.position.y
+	)
+	assert_float(rule.end.y).override_failure_message(message).is_less_equal(
 		name_button.get_rect().end.y
 	)
 	var want: Color = ScreenKit.INK if open else ScreenKit.FAINT_INK
 	var ink: Color = head.rule_ink(index)
-	var worn: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
+	var wear_share: float = inverse_lerp(BowlGrime.BASE_WEAR, 1.0, BowlGrime.wear())
 	(
-		assert_bool(ink.is_equal_approx(BowlGrime.faded(want, worn)))
-		. override_failure_message("%s: ink %s" % [said, ink])
+		assert_bool(ink.is_equal_approx(BowlGrime.faded(want, wear_share)))
+		. override_failure_message("%s: ink %s" % [message, ink])
 		. is_true()
 	)
 	if open:
@@ -181,17 +182,17 @@ func test_each_name_turns_to_its_part_in_the_order_it_reads() -> void:
 		await await_idle_frame()
 		assert_int(head.open_part()).is_equal(part)
 		assert_int(booklet.shown()).is_equal(_first_spread(booklet, part))
-	# The keys and the pad reach the names one after another, as they read.
+	# The keys and the pad reach the names one after another, in reading order.
 	for index: int in names.size() - 1:
 		assert_int(names[index].focus_mode).is_equal(Control.FOCUS_ALL)
 		assert_object(names[index].find_next_valid_focus()).is_same(names[index + 1])
 
 
 func _first_spread(booklet: CheatSheet, part: int) -> int:
-	var was: int = booklet.shown()
+	var spread_before: int = booklet.shown()
 	booklet.show_part(part)
 	var first: int = booklet.shown()
-	booklet.turn_to(was)
+	booklet.turn_to(spread_before)
 	return first
 
 

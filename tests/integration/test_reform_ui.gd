@@ -1,10 +1,9 @@
 extends GdUnitTestSuite
-## Reforms on screen (ADR 0021): the state store's offer is a decree on the counter whose
-## rules the shared slip shows clear of it; buying stamps it "Enacted", holds every other
-## purchase while it flies, and pins it to the strip of Reforms in force, which both shops
-## show and whose slips explain themselves; reduced motion skips the show; nothing is left
-## behind; Enlarged Committee gives both boards six slots and Courier's Bag the tray three;
-## the Set intro names what is in force; and the decree paper is aged and wears.
+## Reforms on screen: the state store's offer is a decree on the counter with its rules on
+## the shared slip. Buying stamps it "Enacted", blocks other purchases while it flies and
+## pins it to the strip of Reforms in force; reduced motion skips the animation; Enlarged
+## Committee gives both boards six slots and Courier's Bag the tray three; the Set intro
+## names what is in force; and the decree paper is aged and worn.
 
 const SEED: int = 4242
 const WAIT_SECONDS: float = 4.0
@@ -72,7 +71,7 @@ func test_the_store_offers_a_decree_explained_by_the_slip() -> void:
 	assert_str(slip.shown_rule()).is_equal(_app.controller.texts.reform_text(offered))
 	assert_bool(slip.get_global_rect().intersects(panel.get_global_rect())).is_false()
 	assert_bool(Rect2(0, 0, 1920, 1080).encloses(slip.get_global_rect())).is_true()
-	# It only explains: clicks go through it to whatever lies under.
+	# The slip only explains: clicks pass through it to what lies under.
 	for node: Node in [slip] + slip.find_children("*", "Control", true, false):
 		assert_int((node as Control).mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 	panel.left.emit(panel)
@@ -97,7 +96,7 @@ func test_enacting_stamps_holds_purchases_and_pins_the_decree() -> void:
 	assert_bool(store.is_issuing()).is_true()
 	assert_bool(stall.seal().visible).is_true()
 	assert_str(stall.seal().word()).is_equal(tr("reform.enacted").to_upper())
-	# Nothing else is bought while the decree is in the air.
+	# Nothing else can be bought while the decree is in the air.
 	var cadres: int = _app.controller.state_copy().inventory.cadres.size()
 	var counter_stall: CadreCounter = store.cadres
 	var counter: HBoxContainer = counter_stall.row
@@ -115,11 +114,11 @@ func test_enacting_stamps_holds_purchases_and_pins_the_decree() -> void:
 	assert_int(stall.strip.held_count()).is_equal(1)
 	var tag: Control = stall.strip.tag(0)
 	assert_bool(tag.visible).is_true()
-	# The offer is spent; the counter shows the place enacted.
+	# The offer is spent; the counter shows the enacted place.
 	assert_object(stall.panel(0)).is_not_null()
 	assert_bool(stall.panel(0).buy.visible).is_false()
 	await await_idle_frame()
-	# The pinned decree brings its glow (RoomGlow), a node of its own; the stamping leaves none.
+	# The pinned decree has a glow (RoomGlow), a node of its own; the stamping creates none.
 	assert_int(store.find_children("*", "", true, false).size()).is_less_equal(children + 3)
 	tag.focus_entered.emit()
 	assert_str(store.slip.shown_rule()).is_equal(_app.controller.texts.reform_text(offered))
@@ -205,8 +204,8 @@ func test_the_set_intro_names_the_reforms_in_force() -> void:
 	assert_bool(found).is_true()
 
 
-## A Set intro with more on it than the page is tall is drawn smaller, so Begin is
-## never off the screen: every Reform in force makes the sheet too tall.
+## A Set intro with more on it than the page is tall is drawn smaller so Begin stays on
+## screen: every Reform in force makes the sheet too tall.
 func test_a_set_intro_too_tall_for_the_page_keeps_begin_on_screen() -> void:
 	var held: Array[String] = []
 	for reform: ReformDef in RunPools.REFORMS.reforms:
@@ -224,12 +223,12 @@ func test_a_set_intro_too_tall_for_the_page_keeps_begin_on_screen() -> void:
 	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(get_viewport().get_visible_rect().size))
 	var box: Rect2 = begin.get_global_rect()
 	assert_bool(screen.encloses(box)).override_failure_message(str(box)).is_true()
-	# The sheet was in fact too tall, and was drawn smaller to fit.
+	# The sheet was too tall and was drawn smaller to fit.
 	var panel: Control = ScreenKit.card_panel(begin.get_parent() as VBoxContainer)
 	assert_float(panel.scale.y).is_less(1.0)
 
 
-## Nothing drawn is clean: decree paper is aged at stage 0 and more so at the last.
+## Decree paper is aged at stage 0 and more so at the last.
 func test_decree_paper_is_aged_and_wears_with_the_stage() -> void:
 	ArtStages.stage_override = 0
 	var fresh: Color = RoomKit.paper()
@@ -239,8 +238,8 @@ func test_decree_paper_is_aged_and_wears_with_the_stage() -> void:
 	panel.queue_redraw()
 	await await_idle_frame()
 	ArtStages.stage_override = BoardState.CORRUPTION_STAGES - 1
-	var worn: Color = RoomKit.paper()
-	assert_float(worn.get_luminance()).is_less(fresh.get_luminance())
+	var paper_color: Color = RoomKit.paper()
+	assert_float(paper_color.get_luminance()).is_less(fresh.get_luminance())
 	panel.queue_redraw()
 	_stall(store).strip.queue_redraw()
 	await await_idle_frame()

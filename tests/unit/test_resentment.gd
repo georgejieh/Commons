@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Resentment rises from its three sources, reaches Denunciation through one data
-## curve, and becomes every bot's grudge against the player.
+## Resentment rises from its three sources, maps to Denunciation through one data curve,
+## and becomes every bot's grudge against the player.
 
 const PARAMS: ResentmentParams = preload("res://data/run/resentment.tres")
 

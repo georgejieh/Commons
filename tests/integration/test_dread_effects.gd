@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## The Plan's four slow horrors: the eyes on the card backs, the hand's tremble,
-## the names leaving the wall roster and speech turning to slogans. Each is nothing on a
-## clean profile at any board, grows with the corruption stage under its meter, is gone at
-## the lowest horror intensity, and moves nothing the player clicks or reads.
+## The four slow horrors: eyes on the card backs, the hand's tremble, names leaving the wall
+## roster, and speech turning to slogans. Each is absent on a clean profile at any board,
+## grows with the corruption stage under its meter, is gone at the lowest horror intensity,
+## and changes nothing the player clicks or reads.
 
 const SEED: int = 4301
 const LAST_STAGE: int = BoardState.CORRUPTION_STAGES - 1
@@ -16,9 +16,9 @@ const DRIVERS: Dictionary[String, Vector2i] = {
 const SETTINGS: Array[String] = [
 	"horror_intensity", "no_flash", "reduced_motion", "content_note_seen"
 ]
-## Seconds a frame lasts when a test steps the effects by hand.
+## Seconds one frame lasts when a test steps the effects by hand.
 const FRAME: float = 0.05
-## How long the card backs' eyes are let turn before they are read.
+## How long the card backs' eyes may turn before they are checked.
 const TURN_SECONDS: float = 2.0
 
 var _app: App
@@ -84,7 +84,7 @@ func test_each_effect_grows_with_the_stage_under_its_meter() -> void:
 			assert_bool(weight >= last).override_failure_message(at).is_true()
 			last = weight
 		assert_float(last).override_failure_message(effect).is_greater(0.9)
-		# Its meter makes the most of it: calm meters at the last stage show less.
+		# Its own meter makes the most of it: calm meters at the last stage show less.
 		var dread: DreadLayers = table.dread
 		dread.force(10, 10, false, LAST_STAGE)
 		assert_float(dread.effect_weight(effect)).override_failure_message(effect).is_less(last)
@@ -119,7 +119,7 @@ func test_the_eyes_print_faintly_then_follow_the_pointer() -> void:
 	_force(table, DreadEffects.EYES, 0)
 	await _step_eyes(eyes)
 	assert_float(eyes.drawn_ink()).is_equal(0.0)
-	# Early, a faint print that looks straight ahead.
+	# Early on, a faint print that looks straight ahead.
 	_force(table, DreadEffects.EYES, 3)
 	assert_float(BackEyes.shown).is_greater(0.0)
 	assert_float(BackEyes.shown).is_less(tuning.eyes_follow_at)
@@ -133,7 +133,7 @@ func test_the_eyes_print_faintly_then_follow_the_pointer() -> void:
 	assert_float(eyes.drawn_ink()).is_greater(faint)
 	assert_float(eyes.look().length()).is_greater(0.5)
 	assert_bool(seats[1].get_global_rect().is_equal_approx(seat_rect)).is_true()
-	# Under reduced motion the gaze settles back to straight ahead.
+	# With reduced motion the gaze returns to straight ahead.
 	Settings.set_value("reduced_motion", true)
 	await _step_eyes(eyes)
 	assert_vector(eyes.look()).is_equal(Vector2.ZERO)
@@ -150,12 +150,12 @@ func test_the_hand_trembles_without_moving_a_card() -> void:
 	var hand: HandView = table.hand_view
 	var dread: DreadLayers = table.dread
 	var tremble: HandTremble = dread.tremble
-	# The fan at rest, its deal over: every card shown and none moving.
+	# The fan at rest after the deal: every card shown and none moving.
 	var fan: Callable = func() -> Array:
-		var seen: Array = []
+		var snapshot: Array = []
 		for view: CardView in hand.views():
-			seen.append([view.get_global_rect(), view.modulate.a])
-		return seen
+			snapshot.append([view.get_global_rect(), view.modulate.a])
+		return snapshot
 	await TestWait.still(self, fan, "the dealt fan to come to rest")
 	var rects: Dictionary[int, Rect2] = {}
 	for view: CardView in hand.views():
@@ -205,7 +205,7 @@ func test_names_leave_the_roster_with_the_stage_under_famine() -> void:
 	assert_int(early).is_less(roster.name_count())
 	assert_int(late).is_less(early)
 	assert_int(late).is_greater(0)
-	# The seats' own names are never the roster's.
+	# The seats' own names are never part of the roster.
 	assert_str(_seat_name(seats[1])).is_equal(names[0])
 	assert_str(_seat_name(seats[2])).is_equal(names[1])
 
@@ -236,17 +236,17 @@ func test_speech_turns_to_slogans_by_degrees_then_unison() -> void:
 			6:
 				assert_int(slogans).is_greater(0)
 				assert_int(slogans).is_less(lines)
-				# No unison yet: one line for each turn to speak.
+				# No unison yet: one line per turn to speak.
 				assert_int(said.size()).is_equal(lines)
 			_:
-				# Every line a slogan, each said by both villagers at once.
+				# Every line is a slogan, said by both villagers at once.
 				assert_int(said.size()).is_equal(lines * 2)
 				assert_int(slogans).is_equal(lines * 2)
 				assert_str(seats[1].speech()).is_equal(seats[2].speech())
 
 
-## A condition that holds leaves the slogans as they were: the same lines turn to
-## slogans, at the same places, whether a villager has its own lines to say or not.
+## A condition that holds leaves the slogans unchanged: the same lines turn to slogans, at
+## the same places, whether or not a villager has its own lines to say.
 func test_a_condition_leaves_the_slogans_where_they_were() -> void:
 	var table: TableScreen = await _table()
 	_force(table, DreadEffects.SLOGANS, 6)
@@ -291,8 +291,8 @@ func _seat_name(seat: SeatPanel) -> String:
 	return printed.text
 
 
-## Lets the eye turn for two seconds of frames, then draw. Its turning is paced by the
-## frames' time, so the frames go by as the game's would.
+## Lets the eye turn for two seconds of frames, then draws. Turning follows frame time, so
+## the frames pass as they would in the game.
 func _step_eyes(eyes: BackEyes) -> void:
 	var turned: float = 0.0
 	while turned < TURN_SECONDS and is_instance_valid(eyes):

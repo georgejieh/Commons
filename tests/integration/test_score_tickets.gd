@@ -1,14 +1,11 @@
 extends GdUnitTestSuite
-## The scoring's four tickets keep their words off the paper's printed rule (fix 16): at
-## every text size each ticket's figure and caption stand at least CLEAR px inside the
-## rule on the left and the right, by ink against the rule as the paper's art paints it.
-## WORK POINTS, the widest caption, stood 2 px from it. The row of tickets stands on the
-## board's centre line, over the played cards it scores (fix 17: it was centred between the
-## pile's left edge and the controls' column, 67 px right of the line).
+## The scoring's four tickets keep their words off the paper's printed rule at every text size:
+## each ticket's figure and caption lie at least CLEAR px inside the rule on both sides. The row of
+## tickets is centred on the board's centre line over the played cards.
 
-## How far the words keep from the printed rule at the sides, in pixels.
+## Distance the words keep from the printed rule at the sides, in pixels.
 const CLEAR: float = 6.0
-## How far the total's flying figure stands clear above its ticket's top, by ink, in px.
+## Distance the total's flying figure keeps above its ticket's top, by ink, in pixels.
 const FLOAT_CLEAR: float = 4.0
 ## The tag a level's half Zeal floats.
 const ZEAL_TAG: String = "+0.5 Zeal"
@@ -27,7 +24,7 @@ func after_test() -> void:
 	get_tree().root.size = _was_size
 
 
-## At every text size in both windows, the tickets' row, all four filled, stands on the
+## At every text size in both windows, the row of four filled tickets is centred on the
 ## board's centre line within half a pixel, inside the room the sequence gives it.
 func test_the_ticket_row_stands_on_the_boards_centre_line() -> void:
 	AppKit.fresh_saves(self)
@@ -66,12 +63,9 @@ func test_the_ticket_row_stands_on_the_boards_centre_line() -> void:
 	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size())
 
 
-## The first column of paper inside the panel paper's printed rule, in its art's pixels:
-## past the last dark column of the double rule down the middle of its left side.
-## A step with no card or Cadre of its own, as a level's Zeal, floats its tag over its
-## ticket, centred on it by ink within 1 px at every text size in both windows, the tally
-## scaled to its room and the ticket caught mid-stamp (fix 18: "+0.5 Zeal" stood 4 px left
-## of its ticket at Standard and 8 px right at Larger).
+## A step with no card or Cadre of its own, such as a level's Zeal, floats its tag over its
+## ticket, centred on it by ink within 1 px at every text size in both windows, with the tally
+## scaled to its room and the ticket caught mid-stamp.
 func test_a_steps_float_centres_on_its_ticket() -> void:
 	AppKit.fresh_saves(self)
 	var app: App = AppKit.make(self)
@@ -113,11 +107,9 @@ func test_a_steps_float_centres_on_its_ticket() -> void:
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## The total's figure leaves its ticket from above it, never on it (fix 19: "+567" stood on
-## the WORK POINTS ticket's own 567 until it had risen): from its first frame to its last,
-## the flying figure's ink stands FLOAT_CLEAR px or more above the ticket's painted top,
-## and on its first it is centred on the ticket by ink within 1 px, at every text size in
-## both windows.
+## The total's figure leaves its ticket from above and never overlaps it: from its first frame
+## to its last, its ink is FLOAT_CLEAR px or more above the ticket's painted top, and on its first
+## frame it is centred on the ticket by ink within 1 px, at every text size in both windows.
 func test_the_totals_float_starts_clear_of_its_ticket() -> void:
 	AppKit.fresh_saves(self)
 	var app: App = AppKit.make(self)
@@ -173,7 +165,7 @@ func test_the_totals_float_starts_clear_of_its_ticket() -> void:
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## The figures in flight over the table: its shown labels that are not tags.
+## The figures in flight over the table: the shown labels that are not tags.
 func _fliers(fx: TableFx) -> Array[Label]:
 	var flying: Array[Label] = []
 	for child: Node in fx.get_children():
@@ -183,7 +175,7 @@ func _fliers(fx: TableFx) -> Array[Label]:
 	return flying
 
 
-## A played Bomb of fives scored by the engine with a level's half Zeal added after it.
+## A played Bomb of fives scored by the engine, with a level's half Zeal added after it.
 func _zeal_step_play() -> RunEvent:
 	var cards: Array[CardInstance] = RoundScript.stacked_deal(["5555"], "").hands[0].cards()
 	var rules: RuleSet = RuleSet.default_rules()
@@ -243,7 +235,7 @@ func test_each_tickets_words_keep_off_its_printed_rule() -> void:
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## The box a centred label's ink fills on screen, across.
+## The screen box that a centred label's ink fills, across.
 func _ink(label: Label) -> Rect2:
 	var font: Font = label.get_theme_font("font")
 	var px: int = label.get_theme_font_size("font_size")

@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Every path through call and grab, the caller's last word, plus seat persistence and
-## deposal.
+## Every bidding path through call and grab, including the caller's last word, plus seat
+## persistence and deposal.
 
 
 func _play(first_seat: int, actions: Array[bool]) -> Bidding:

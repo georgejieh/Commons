@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## Sound effects: every sound in the bank answers an event the game names, has
-## takes that load, and plays them round-robin; every button clicks.
+## Sound effects: every sound in the bank answers an event the game names, has takes that
+## load, and plays them round-robin; every button clicks.
 
 const BANK: SfxBank = preload("res://data/audio/sfx_bank.tres")
-## The sounds of a scored play's beats and of motion, which every sound there must answer.
+## The sounds of a scored play's beats and of motion, each of which must answer an event.
 const MOTION_NAMES: Array[String] = [
 	AudioEvents.SCORE_TICK,
 	AudioEvents.SCORE_RATE,
@@ -96,17 +96,17 @@ func test_every_motion_and_scoring_beat_has_a_sound() -> void:
 			assert_float(stream.get_length()).override_failure_message(id).is_between(0.01, 0.7)
 
 
-## A motion's sound fills only a silence: right after an event's own sound it keeps
-## quiet, and once the moment has passed it plays.
+## A motion's sound only fills a silence: right after an event's own sound it stays quiet,
+## and once that moment has passed it plays.
 func test_a_motion_sound_never_lands_on_an_events_own() -> void:
 	Audio.last_filled = ""
 	Audio.play("card_played")
 	Audio.fill(AudioEvents.MOTION_STAMP)
-	# Timed: the guard counts real time, so its quiet is seen inside that time.
+	# Timed: the guard counts real time, so its quiet is only visible within that time.
 	await await_millis(30)
 	assert_str(Audio.last_filled).is_empty()
-	# The guard counts real time, and a sound from elsewhere starts it again, so the fill is
-	# asked again each frame until the moment has passed.
+	# The guard counts real time, and a sound from elsewhere restarts it, so the fill is asked
+	# for again each frame until the moment has passed.
 	var played: Callable = func() -> bool:
 		Audio.fill(AudioEvents.MOTION_STAMP)
 		return Audio.last_filled == AudioEvents.MOTION_STAMP

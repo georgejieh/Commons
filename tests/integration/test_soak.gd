@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0037's soak: a run saved as it plays and resumed from its save at every Set's end
-## plays to its end with every count at zero, and is the same run; a run whose save is
-## damaged before it is loaded back counts as failed, with the load counted; the report
-## lists each count and the failed run's seed. The seed is one whose run ends early, so
-## the suite stays quick.
+## Soak run: a run saved as it plays and resumed from its save at every Set's end finishes
+## with every count at zero and is the same run; a run whose save is damaged before loading
+## counts as failed; the report lists each count and the failed run's seed. The seed ends
+## early to keep the suite quick.
 
 const SEED: int = 16
 const SOAK: String = "res://tools/soak.gd"
@@ -11,7 +10,7 @@ const SOAK: String = "res://tools/soak.gd"
 static var _folder: String = TestFolder.of("test_soak")
 
 
-## A run whose save and its backup are spoiled just before each is loaded back.
+## A run whose save and backup are both damaged just before each is loaded.
 class SpoiltSoak:
 	extends SoakDriver
 

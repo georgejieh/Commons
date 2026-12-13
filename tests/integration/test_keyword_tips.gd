@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## Keywords explain themselves on slips the pointer can move onto (KeywordTips): a slip
-## outlives the pointer leaving its word, a word inside a slip opens the next slip, and
-## no slip links to its own keyword or to one already open under it.
+## Keyword slips (KeywordTips): a slip outlives the pointer leaving its word, a word inside a
+## slip opens the next slip, and no slip links to its own keyword or to one already open under it.
 
 const FAR: Vector2 = Vector2(-500, -500)
 
@@ -17,7 +16,7 @@ func before_test() -> void:
 	_text.position = Vector2(200, 200)
 	_text.set_rule("Your plays gain 1 Zeal.")
 	_tips = KeywordTips.of(self)
-	# The test moves time and the pointer by hand.
+	# The test advances time and the pointer by hand.
 	_tips.process_mode = Node.PROCESS_MODE_DISABLED
 
 
@@ -27,7 +26,7 @@ func after_test() -> void:
 	Settings.set_value("reduced_motion", false)
 
 
-## Rests the pointer on a word of text for long enough to open its slip, and stands it.
+## Rests the pointer on a word of text long enough to open its slip, and returns the slip.
 func _hover(text: KeywordText, id: String, at: Vector2) -> KeywordSlip:
 	text.meta_hover_started.emit(id)
 	_tips.tick(KeywordTips.DELAY + 0.01, at)
@@ -58,16 +57,16 @@ func test_the_slip_stays_while_the_pointer_crosses_onto_it() -> void:
 	assert_bool(slip.placed).is_true()
 	assert_bool(get_tree().root.get_visible_rect().encloses(slip.get_global_rect())).is_true()
 	assert_bool(slip.get_global_rect().has_point(at)).is_false()
-	# The pointer leaves the word and is between word and slip for less than the grace.
+	# The pointer leaves the word and is between word and slip for less than the grace period.
 	_text.meta_hover_ended.emit("zeal")
 	_tips.tick(KeywordTips.GRACE * 0.6, at + Vector2(4, 8))
 	assert_int(_tips.slips().size()).is_equal(1)
-	# On the slip it stays for as long as the pointer does.
+	# While the pointer is on the slip, it stays open.
 	var on_slip: Vector2 = slip.get_global_rect().get_center()
 	for step: int in 20:
 		_tips.tick(0.2, on_slip)
 	assert_int(_tips.slips().size()).is_equal(1)
-	# Away from both, it closes after the grace and not before.
+	# Away from both, it closes after the grace period and not before.
 	_tips.tick(KeywordTips.GRACE * 0.5, FAR)
 	assert_int(_tips.slips().size()).is_equal(1)
 	_tips.tick(KeywordTips.GRACE, FAR)
@@ -117,10 +116,9 @@ func test_a_slip_closes_when_its_text_goes() -> void:
 	assert_array(_tips.slips()).is_empty()
 
 
-## The engine itself reports the pointer on a marked word: mouse motion over the text,
-## not a signal sent by hand, asks for the slip. The text finds the word under the
-## pointer from where the engine says the mouse is, so the motion goes in through Input,
-## in the window's own pixels.
+## The engine's own mouse motion over a marked word, not a hand-sent signal, asks for the slip.
+## The text finds the word under the pointer from the engine's mouse position, so the motion
+## goes in through Input, in window pixels.
 func test_real_pointer_motion_over_a_word_asks_for_its_slip() -> void:
 	_text.set_rule("Zeal Zeal Zeal Zeal Zeal Zeal Zeal Zeal Zeal Zeal Zeal Zeal Zeal Zeal Zeal")
 	await await_idle_frame()
@@ -139,9 +137,9 @@ func test_real_pointer_motion_over_a_word_asks_for_its_slip() -> void:
 	assert_array(asked).contains(["zeal"])
 
 
-## A slip opened from a word on a paper may lie over that paper's row, which it explains,
-## and keeps off text beside the row when a spot as close allows: an offer of another
-## stall, as a Directive's beside a Campaign's in the store.
+## A slip opened from a word on a paper may cover that paper's row, which it explains, and keeps
+## off text beside the row where a position as close allows: an offer from another stall, such as
+## a Directive's beside a Campaign's in the store.
 func test_a_slip_keeps_off_text_beyond_its_words_row() -> void:
 	var page: Control = auto_free(Control.new())
 	add_child(page)

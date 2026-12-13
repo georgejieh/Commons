@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Random small hands rarely hold chains, so these build them on purpose, up to 20 cards,
-## and also vary the rules and rank maps.
+## Random small hands rarely hold chains, so these build chains deliberately, up to 20
+## cards, and also vary the rules and rank maps.
 
 const SEED: int = 1505
 const SHAPED_HANDS: int = 300
@@ -31,7 +31,7 @@ var _rules: RuleSet = RuleSet.default_rules()
 var _map: PackedByteArray = Ranks.identity_map()
 
 
-## Builds a run of width-card groups, then fills with random cards.
+## Builds a run of groups of a random width, then fills the rest with random cards.
 func _shaped_counts(stream: RandomStream, max_copies: int = MAX_COPIES) -> PackedByteArray:
 	var counts: PackedByteArray = PackedByteArray()
 	counts.resize(Ranks.COUNT)
@@ -51,7 +51,7 @@ func _shaped_counts(stream: RandomStream, max_copies: int = MAX_COPIES) -> Packe
 	return counts
 
 
-## Returns a play of the type from a shaped hand, lowest ranks first so replies exist.
+## Returns a play of the given type from a shaped hand, lowest ranks first so replies exist.
 func _current_of_type(stream: RandomStream, type: Pattern.Type) -> Pattern:
 	for _try: int in TYPE_TRIES:
 		var moves: Array[Pattern] = MoveReference.generated(

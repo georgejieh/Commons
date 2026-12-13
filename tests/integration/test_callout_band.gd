@@ -1,24 +1,19 @@
 extends GdUnitTestSuite
-## The banner's cloth spans the screen, so what is shouted on it stands on the screen's
-## middle: the word and the line under it are one block, centred by their ink on the band's
-## centre line, and a villager's face, tilted with the band, stands with the words as one
-## group on the band's middle, wholly inside the trims with cloth over and under it. Every
-## banner kind the table shouts holds it at every text size, with its line and without
-## (fix 17). A face is a photograph with a paper edge, and the paper is its painted edge
-## (fix 19). A group is measured as the eye takes it, by paint: the words' ink with the
-## outline the font's rasteriser strokes round it, read from the outlined glyphs themselves
-## (fix 19: a share of the outline size taken for it stood CALL! with its face 2 px off
-## along the band, 5 px on the screen).
+## Banner layout: the word and the line under it form one block centred by ink on the
+## band's centre line, and a villager's face, tilted with the band, groups with the words
+## on that line, wholly inside the trims with cloth above and below. Holds for every banner
+## kind at every text size, with and without its line. A group is measured by paint: the
+## words' ink plus the outline the font rasteriser strokes round it.
 
 const SEED: int = 5101
-## How far the ink and the group may stand from the band's middle, in pixels, measured
-## along and across the band: a plain box on the screen round a tilted word is not.
+## Largest allowed distance of the ink and the group from the band's middle, in pixels,
+## measured along and across the band (not by a screen box round a tilted word).
 const NEAR: float = 1.0
-## The band's cloth kept clear over and under a picture on it, in pixels.
+## Cloth that must stay clear above and below a picture on the band, in pixels.
 const TRIM_CLOTH: float = 10.0
 ## Shouts as short and as long as the table makes them.
 const WORDS: Array[String] = ["Bomb!", "Plan overfulfilled"]
-## Every banner the table shouts: its word's key, its line's key ("" for none) and its tier.
+## Every banner the table shouts: its word key, its line key ("" for none) and its tier.
 const KINDS: Array[Array] = [
 	["callout.call", "callout.call.sub", Callout.Tier.CUT_IN],
 	["callout.grab", "callout.grab.you", Callout.Tier.CUT_IN],
@@ -36,11 +31,11 @@ const KINDS: Array[Array] = [
 	["callout.stake.won", "callout.stake.won.sub", Callout.Tier.TAKEOVER],
 	["callout.stake.lost", "callout.stake.lost.sub", Callout.Tier.TAKEOVER],
 ]
-## The lines a round's result may stand with, under its word and over its hint.
+## The lines a round's result may carry, between its word and its hint.
 const RESULT_LINES: Array[String] = [
 	"banner.rent", "banner.rent.you", "banner.seized", "banner.seized.you"
 ]
-## What a line's places are filled with: as long as the table fills them.
+## What a line's placeholders are filled with: values as long as the table fills them with.
 const FILLS: Dictionary = {
 	"name": "Comrade Ouyang",
 	"progress": "99.9K",
@@ -118,11 +113,10 @@ func test_every_banner_kind_stands_on_the_bands_middle() -> void:
 	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size() * KINDS.size() * 4)
 
 
-## The round's result stands with a third line, how to go on, under who paid whom (ADR
-## 0047): the word, the line and the hint stand as one block on the band's middle, wholly
-## between its trims with cloth over and under, at every text size in both windows, with
-## each line the result is given at the largest amount and the hint for the keys and for
-## a pad.
+## A round's result has a third line, how to go on, under who paid whom: the word, the line
+## and the hint form one block on the band's middle, wholly between the trims with cloth
+## above and below, at every text size in both windows, with each result line at the largest
+## amount and the hint for keys and for a pad.
 func test_the_results_three_lines_stand_on_the_band() -> void:
 	var problems: PackedStringArray = []
 	var hints: Array[String] = [
@@ -149,10 +143,9 @@ func test_the_results_three_lines_stand_on_the_band() -> void:
 	assert_int(checked).is_equal(TextSize.count() * ClipCheck.SIZES.size() * lines)
 
 
-## Reduced motion drops the banner's motion, never the time to read it (render 23: a still
-## banner stood a third of its hold, 0.28 s for a cut-in, and Plot Seized's line is the only
-## place the card lost is named): it stands as long as the show takes with motion, and is
-## still up once the hold alone has passed.
+## Reduced motion drops the banner's motion but not the time to read it: a still banner
+## lasts as long as the show takes with motion, and is still up once the hold alone has
+## passed.
 func test_a_still_banner_stands_as_long_as_a_moving_one() -> void:
 	var callout: Callout = auto_free(Callout.new())
 	_app.add_child(callout)
@@ -164,19 +157,18 @@ func test_a_still_banner_stands_as_long_as_a_moving_one() -> void:
 		var moving: float = Callout.seconds_for(tier)
 		Settings.set_value("reduced_motion", true)
 		assert_float(still).is_equal(moving)
-		# Timed: that the still banner outlasts the hold is seen only once the hold has passed.
+		# Timed: the still banner outlasting the hold shows only once the hold has passed.
 		await get_tree().create_timer(Callout.HOLD[tier]).timeout
 		assert_bool(callout.is_showing()).is_true()
 		var down: Callable = func() -> bool: return not callout.is_showing()
 		await TestWait.until(self, down, "the still banner to come down")
 
 
-## Plot Seized holds up the torn card on the band as a face is held (fix 18: it stood
-## upright about 120 px out of the band's top and the group centred 169 px left of the
-## middle): played through the table's own beat, once the card has torn, both halves are
-## tilted with the band, wholly between the trims with TRIM_CLOTH of cloth over and under
-## every corner, the card whole across them with its tear between, and the halves and the
-## words stand as one group on the band's middle, at every text size in both windows.
+## Plot Seized holds up the torn card on the band as a face is held: played through the
+## table's own beat, once the card has torn, both halves are tilted with the band and wholly
+## between the trims with TRIM_CLOTH of cloth above and below every corner, the card is
+## whole across them with its tear between, and halves and words form one group on the
+## band's middle, at every text size in both windows.
 func test_the_torn_card_stands_on_the_band() -> void:
 	Settings.set_value("reduced_motion", false)
 	var problems: PackedStringArray = []
@@ -274,7 +266,7 @@ func _check(
 	var reach: Vector2 = _span(painted_words, middle, across)
 	if not hint.is_empty() and (reach.x < -band - 0.5 or reach.y > band + 0.5):
 		problems.append("%s: the lines span %s across, room %.1f" % [where, reach, band])
-	# A face's group is judged by paint, the words' outline with them, as the eye takes it.
+	# A face's group is judged by paint, including the words' outline.
 	var group: Vector2 = _span(painted_words, middle, along) if face != null else block_along
 	if face != null:
 		var picture: BannerPhoto = parts[2] as BannerPhoto
@@ -295,10 +287,8 @@ func _check(
 	callout.queue_free()
 
 
-## A face is a printed photograph (fix 19: a bare square of the portrait let its red sun
-## run into the red band): the picture stands inside a paper edge on every side, 5 px on a
-## cut-in's and as much of the side on a takeover's (fix 20: 4 px, which the wear could not
-## wander in), and the paper is painted round it.
+## A face is a printed photograph inside a paper edge on every side: 5 px on a cut-in, a
+## proportional edge on a takeover, and the paper is painted round the picture.
 func _check_edge(
 	photo: BannerPhoto, tier: Callout.Tier, where: String, problems: PackedStringArray
 ) -> void:
@@ -327,17 +317,17 @@ func _check_edge(
 		)
 
 
-## Points in a control's own pixels, on screen as the control is turned.
-func _on_screen(thing: Control, points: PackedVector2Array) -> Array[Vector2]:
-	var turn: Transform2D = thing.get_global_transform()
-	var placed: Array[Vector2] = []
+## Points in a control's own pixels, converted to screen positions.
+func _on_screen(control: Control, points: PackedVector2Array) -> Array[Vector2]:
+	var to_screen: Transform2D = control.get_global_transform()
+	var screen_points: Array[Vector2] = []
 	for point: Vector2 in points:
-		placed.append(turn * point)
-	return placed
+		screen_points.append(to_screen * point)
+	return screen_points
 
 
-## The box a label's paint fills in its own pixels, before its tilt: its glyphs as the
-## font strokes them at the label's outline size, outline and all, merged.
+## The box a label's paint fills in its own pixels, before tilt: its glyphs with the
+## label's outline size, outline included, merged.
 func _paint(label: Label) -> Rect2:
 	var font: Font = label.get_theme_font("font")
 	var px: int = label.get_theme_font_size("font_size")
@@ -348,18 +338,18 @@ func _paint(label: Label) -> Rect2:
 	return Rect2(paint.position + offset + Vector2(0.0, font.get_ascent(px)), paint.size)
 
 
-## The corners of a box in a control's own pixels, on screen as the control is turned.
-func _corners(thing: Control, box: Rect2) -> Array[Vector2]:
-	var turn: Transform2D = thing.get_global_transform()
+## The corners of a box in a control's own pixels, converted to screen positions.
+func _corners(control: Control, box: Rect2) -> Array[Vector2]:
+	var to_screen: Transform2D = control.get_global_transform()
 	return [
-		turn * box.position,
-		turn * Vector2(box.end.x, box.position.y),
-		turn * box.end,
-		turn * Vector2(box.position.x, box.end.y),
+		to_screen * box.position,
+		to_screen * Vector2(box.end.x, box.position.y),
+		to_screen * box.end,
+		to_screen * Vector2(box.position.x, box.end.y),
 	]
 
 
-## How far the points reach either way along a direction from a middle: (least, most).
+## The least and greatest reach of the points along a direction from a middle, as (least, most).
 func _span(points: Array[Vector2], middle: Vector2, direction: Vector2) -> Vector2:
 	var least: float = INF
 	var most: float = -INF

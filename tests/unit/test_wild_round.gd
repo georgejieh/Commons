@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## A round under wild ranks (ADR 0029): a play names its reading or takes the strongest,
-## the table's history and unseen counts follow the cards really spent, and Night Shift
-## asks whether any legal reading beats the table.
+## A round under wild ranks: a play names its reading or takes the strongest, history and
+## unseen counts follow the cards actually spent, and Night Shift checks whether any legal
+## reading beats the table.
 
 var _map: PackedByteArray = Ranks.identity_map()
 var _sevens: RuleSet = WildReference.rules([Ranks.SEVEN] as Array[int], false)
@@ -62,7 +62,7 @@ func test_history_and_unseen_cards_count_the_cards_really_spent() -> void:
 	assert_int(entry.pattern.counts()[Ranks.NINE]).is_equal(4)
 	var unseen: PackedByteArray = UnseenCards.from_view(round_state.view_for(1))
 	assert_int(unseen[Ranks.SEVEN]).is_equal(3)
-	# The fourth nine is still unseen: the wild seven played as a nine is a seven.
+	# The fourth nine is still unseen: a wild seven played as a nine counts as a seven.
 	assert_int(unseen[Ranks.NINE]).is_equal(1)
 	var played: Array[RoundEvent] = round_state.events().filter(
 		func(event: RoundEvent) -> bool: return event.type == RoundEvent.Type.PLAYED

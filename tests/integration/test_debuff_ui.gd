@@ -1,9 +1,7 @@
 extends GdUnitTestSuite
-## The debuffs of ADR 0023 on screen: every debuff's name and full rules on the Set intro
-## ladder and in the table's debuff strip, dark type at 16 px or more inside the screen
-## at 1920x1080 and 1280x800, the Slogan naming its hand type; and the table's beats for
-## Levy, Redistribution, Confiscation, Glass Walls, Plot Seized and Night Shift, each
-## leaving only its end state under reduced motion.
+## Debuffs on screen: every debuff's name and full rules on the Set intro ladder and the table's
+## debuff strip, dark type at 16 px or more inside the screen at both sizes, and the table's beats
+## for each hand debuff, which leave only their end state under reduced motion.
 
 const SEED: int = 4242
 const READABLE: int = 16
@@ -32,7 +30,7 @@ func _loop() -> RunLoop:
 	return _app.controller.run_loop()
 
 
-## Puts one debuff in the ladder's second round, a Slogan naming Pairs.
+## Puts one debuff in the ladder's second round, with a Slogan naming Pairs.
 func _ladder(debuff_id: String) -> void:
 	var state: RunState = _loop().state
 	state.debuff_ladder.assign(["", debuff_id, "", ""])
@@ -92,9 +90,9 @@ func test_every_debuff_reads_in_full_on_the_set_intro() -> void:
 	)
 
 
-## Every boss's name and full rule on the Set intro, inside the screen at every text size
-## on both screens without clipping; the Handicap in Year 1, its one-card form, and in
-## Year 7, the most cards it sets aside (ADR 0043).
+## Every boss's name and full rule on the Set intro, inside the screen at every text size on both
+## screens without clipping; the Handicap in Year 1 (its one-card form) and in Year 7 (the most
+## cards it sets aside).
 func test_every_boss_reads_in_full_on_the_set_intro() -> void:
 	var state: RunState = _loop().state
 	for level: int in TextSize.count():
@@ -126,8 +124,8 @@ func test_every_boss_reads_in_full_on_the_set_intro() -> void:
 	state.boss_id = RunState.NO_BOSS
 
 
-## Each debuff alone on the rules slip, no intel on the seat: in full at Standard on both
-## screens, and at every size in full or by name, never cut (ADR 0034, rule 7).
+## Each debuff alone on the rules slip, with no intel on the seat: in full at Standard on both
+## screens, and at every size in full or by name, never cut.
 func test_every_debuff_reads_in_full_in_the_table_strip() -> void:
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
@@ -173,7 +171,7 @@ func _play_until(check: Callable, turns: int = 600) -> bool:
 		var table: TableScreen = _app.switcher.current()
 		table.skip_events()
 		await await_idle_frame()
-		# A new round builds the table afresh.
+		# # A new round builds a new table.
 		if _app.switcher.current() != table:
 			continue
 		if bool(check.call(table)):
@@ -183,10 +181,9 @@ func _play_until(check: Callable, turns: int = 600) -> bool:
 	return false
 
 
-## A Levy's and a Redistribution's moves: the note names the debuff, the cards and the
-## seat, with motion or without (fix 20: reduced motion said nothing of what moved); with
-## motion the cards slide, a villager's face down as the backs in the seats' fans are, and
-## a move between villagers puts up no note of its own.
+## Levy's and Redistribution's moves: the note names the debuff, the cards and the seat, with or
+## without motion. With motion the cards slide, a villager's face down like the backs in the seats'
+## fans, and a move between villagers shows no note of its own.
 func test_levy_and_redistribution_slide_cards_left_or_leave_the_end_state() -> void:
 	for reduced: bool in [false, true]:
 		Settings.set_value("reduced_motion", reduced)
@@ -195,7 +192,7 @@ func test_levy_and_redistribution_slide_cards_left_or_leave_the_end_state() -> v
 		var table: TableScreen = _app.switcher.current()
 		var beats: DebuffMoments = table.debuff_beats
 		var mine: CardInstance = _app.controller.table.player_cards()[0]
-		# A Levy in force: the note names it, the card and where it goes.
+		# # With Levy in force the note names it, the card and where it goes.
 		_ladder("levy")
 		_loop().state.round_index = 1
 		var given: RunEvent = RunEvent.new(RunEvent.Type.CARDS_PASSED, 0, 2, 0.0, str(mine.id()))
@@ -207,8 +204,8 @@ func test_levy_and_redistribution_slide_cards_left_or_leave_the_end_state() -> v
 		)
 		assert_str(beats.note_text()).is_equal(said)
 		_check_note(beats)
-		# Between two villagers the cards fly face down, as the seats' backs, under the note
-		# already up; under reduced motion nothing shows.
+		# # Between two villagers the cards fly face down, like the seats' backs, under the note
+		# already shown; under reduced motion nothing shows.
 		_ladder("redistribution")
 		var between: RunEvent = RunEvent.new(RunEvent.Type.CARDS_PASSED, 2, 1, 0.0, "40,41")
 		between.debuff = "redistribution"
@@ -236,7 +233,7 @@ func test_levy_and_redistribution_slide_cards_left_or_leave_the_end_state() -> v
 		_loop().state.round_index = 0
 
 
-## The note by moving cards: dark type at 16 px or more, whole on screen.
+## The note shown when cards move: dark type at 16 px or more, whole on screen.
 func _check_note(beats: DebuffMoments) -> void:
 	assert_bool(beats.note.visible).is_true()
 	var label: Label = beats.note.get_child(0)
@@ -283,7 +280,7 @@ func test_glass_walls_lay_glass_over_the_hand_while_in_force() -> void:
 	assert_int(glass.words().get_theme_font_size("font_size")).is_greater_equal(READABLE)
 
 
-## The line over the hand names the player's role once the round has started.
+## The line above the hand names the player's role once the round has started.
 func test_the_role_line_names_the_players_role_in_the_round() -> void:
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()
@@ -296,8 +293,7 @@ func test_the_role_line_names_the_players_role_in_the_round() -> void:
 	assert_str(table.you.text).is_equal(tr(role))
 
 
-## The seized card shows on the band with or without motion (fix 18: reduced motion showed
-## nothing, which left the band's room for it bare), already torn when motion is reduced.
+## The seized card shows on the band with or without motion, already torn when motion is reduced.
 func test_a_seized_plot_card_is_held_up_torn_on_the_band() -> void:
 	for reduced: bool in [false, true]:
 		Settings.set_value("reduced_motion", reduced)
@@ -344,7 +340,7 @@ func test_night_shift_refuses_the_pass_and_says_why() -> void:
 	assert_array(said).is_equal([tr("table.must_play")])
 
 
-## Nothing under root clips, as ClipCheck says (ADR 0034).
+## Nothing under `root` is clipped, as ClipCheck reports.
 func _clips(root: Node, where: String) -> void:
 	var problems: PackedStringArray = []
 	ClipCheck.check(root, "%s at text size %d" % [where, TextSize.level()], problems)

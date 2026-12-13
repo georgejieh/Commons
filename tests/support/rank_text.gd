@@ -1,6 +1,6 @@
 class_name RankText
 extends RefCounted
-## Writes count vectors as text for tests: "3334" or "TJQKA", with s and b for jokers.
+## Converts rank count vectors to and from text such as "3334" or "TJQKA"; s and b are the jokers.
 
 const SYMBOLS: String = "3456789TJQKA2sb"
 

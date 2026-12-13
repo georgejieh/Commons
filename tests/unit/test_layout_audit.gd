@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## The playtest's layout audit (tools/layout_audit.gd) finds each kind of fault it is
-## there for, and passes a clean page: text over text, text partly under another paper,
-## text cut by its own box, text that leaves the screen or its paper, and type under the
-## game's least. What is by design is left out: a piece in flight, a slip over the paper
-## of the word it was opened from.
+## The layout audit (tools/layout_audit.gd) finds each fault it targets and passes a clean
+## page: overlapping text, text partly under another paper, text clipped by its own box, text
+## outside the screen or its paper, and type below the minimum size. By-design cases are
+## ignored: a piece in flight, and a slip over the paper of the word it was opened from.
 
 const AUDIT: GDScript = preload("res://tools/layout_audit.gd")
 
@@ -17,21 +16,21 @@ func before_test() -> void:
 	get_tree().root.add_child(_page)
 
 
-func _label(text: String, at: Vector2, parent: Control = null) -> Label:
+func _label(text: String, label_position: Vector2, parent: Control = null) -> Label:
 	var label: Label = Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 24)
 	(parent if parent != null else _page).add_child(label)
-	label.position = at
+	label.position = label_position
 	return label
 
 
-func _paper(at: Rect2) -> Panel:
+func _paper(paper_rect: Rect2) -> Panel:
 	var paper: Panel = Panel.new()
 	paper.add_theme_stylebox_override("panel", StyleBoxFlat.new())
 	_page.add_child(paper)
-	paper.position = at.position
-	paper.size = at.size
+	paper.position = paper_rect.position
+	paper.size = paper_rect.size
 	return paper
 
 
@@ -102,7 +101,7 @@ func test_a_slip_over_the_row_it_explains_is_by_design_but_over_another_is_found
 	assert_str(await _found()).contains('COVERED "audit-another page')
 
 
-## A stall's one offer stands in a holder of its own: the slip says which row it is in.
+## A stall's single offer sits in its own holder, and the slip names which row it is in.
 func test_a_slip_in_a_low_row_may_lie_over_that_row() -> void:
 	var offers: HBoxContainer = HBoxContainer.new()
 	offers.add_to_group(SlipPlacer.LOW_ROW)
@@ -141,12 +140,12 @@ func test_cards_of_one_fan_are_by_design_but_another_paper_over_a_card_is_found(
 	assert_str(await _found()).contains('COVERED "audit-the card under')
 
 
-## A card: its words, and over them a paper of its own, as a card's face is.
-func _card(fan: Control, kind: GDScript, words: String, at: Vector2) -> Control:
+## Creates a card in `fan`: its words, with a paper of its own over them, like a card face.
+func _card(fan: Control, kind: GDScript, words: String, card_position: Vector2) -> Control:
 	var card: Control = Control.new()
 	card.set_script(kind)
 	fan.add_child(card)
-	card.position = at
+	card.position = card_position
 	_label(words, Vector2.ZERO, card)
 	var face: Panel = Panel.new()
 	face.add_theme_stylebox_override("panel", StyleBoxFlat.new())
@@ -207,7 +206,7 @@ func test_a_shout_over_the_table_is_by_design() -> void:
 	assert_str(await _found()).is_empty()
 
 
-## A paper script that names the text it was opened from, as a keyword's slip does.
+## Returns a paper script that names the text it was opened from, as a keyword slip does.
 func _with_source() -> GDScript:
 	var script: GDScript = GDScript.new()
 	script.source_code = "extends Panel\n\nvar source: Control = null\n"

@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## ADR 0021's Cadres across a run: the rank picked when buying, each Cadre's own state
-## saved, loaded and replayed, cleared when the Cadre is lost, and counted by the turn
-## hook from real plays and passes only.
+## Cadres across a run: the rank picked when buying, each Cadre's own state saved, loaded,
+## replayed and cleared when the Cadre is lost, and counted by the turn hook from real plays
+## and passes only.
 
-## Enough for every reroll _offer() may need.
+## Most rerolls that _offer() may need.
 const RICH: int = 20000
 const REROLLS: int = 100
 
@@ -18,7 +18,7 @@ func _offer(loop: RunLoop, cadre_id: String) -> int:
 	return loop.visit.market.stock().find(cadre_id)
 
 
-## The record from a shop visit, its checkpoint given the coupons the test handed out.
+## The record from a shop visit, with its checkpoint given the coupons the test handed out.
 func _rich_record(loop: RunLoop) -> Dictionary:
 	var record: Dictionary = loop.record.to_dict()
 	var checkpoint: Dictionary = record["checkpoint"]
@@ -129,8 +129,8 @@ func test_counts_come_from_real_turns_and_replay_from_the_record() -> void:
 	for event: RunEvent in loop.events():
 		if event.type == RunEvent.Type.ROUND and event.round_event.type == RoundEvent.Type.PASSED:
 			passes += 1 if event.round_event.seat == RunLoop.PLAYER else 0
-	# Counted from the Set's log: one coupon per four passes, at most three. The Quota's
-	# end then starts the count again.
+	# Counted from the Set's log: one coupon per four passes, at most three; the Quota's end
+	# then restarts the count.
 	assert_int(paid).is_equal(mini(floori(passes / 4.0), 3))
 	assert_int(fired).is_equal(paid)
 	var ration: CadreMemo = loop.state.cadre_memos.peek("ration_coupon")

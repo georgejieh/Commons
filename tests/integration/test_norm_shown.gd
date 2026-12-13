@@ -1,11 +1,10 @@
 extends GdUnitTestSuite
-## The norm: each full quarter over a Quota's target is a step, up to four, and each step
-## raises every later Quota's target by 3% of its base, added, never compounded. The
-## Quota's report says how far the target was beaten and what that did to the norm,
-## and the next Quota's introduction says how far the norm raised its target and why.
+## The norm: each full quarter over a Quota's target is a step (up to four) and each step
+## raises later Quota targets by 3% of base, added, not compounded. The Quota report and the
+## next Quota's introduction both show the effect.
 
 const SEED: int = 5303
-## Every Quota's target after the first, so the raise reads as a plain figure.
+## Target of every Quota after the first, a round figure so the raise is easy to read.
 const LATER_TARGET: float = 1000.0
 
 var _app: App
@@ -26,8 +25,8 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## A first Quota every run beats four steps over, and plain later ones.
-## A target past reach for every Quota when the first is: targets never fall.
+## Returns a config whose first Quota has target `first` and whose later Quotas are at least
+## `LATER_TARGET` (targets never fall).
 func _sets(first: float) -> SetConfig:
 	var params: SetParams = SetConfig.DEFAULT_PARAMS.duplicate()
 	params.targets = params.targets.duplicate()
@@ -55,12 +54,12 @@ func test_beating_a_quota_raises_the_next_target_three_percent_a_step() -> void:
 	_app.controller.leave_store()
 	var raised: float = LATER_TARGET * (100 + steps * per_step) / 100.0
 	assert_float(_app.controller.figures.target()).is_equal_approx(raised, 0.001)
-	# The Quota's start, which the table's bar shows, carries the raised target.
-	var started: float = -1.0
+	# The Quota's start event, which the table's bar shows, carries the raised target.
+	var started_target: float = -1.0
 	for event: RunEvent in _app.controller.set_events():
 		if event.type == RunEvent.Type.SET_STARTED:
-			started = event.amount
-	assert_float(started).is_equal_approx(raised, 0.001)
+			started_target = event.amount
+	assert_float(started_target).is_equal_approx(raised, 0.001)
 
 
 func test_the_report_says_how_far_the_quota_was_beaten_and_what_the_norm_did() -> void:
@@ -69,12 +68,12 @@ func test_the_report_says_how_far_the_quota_was_beaten_and_what_the_norm_did() -
 	await await_idle_frame()
 	var state: RunState = _app.controller.state_copy()
 	var target: float = _app.controller.figures.target()
-	var over: int = floori((state.set_progress - target) * 100.0 / target)
+	var percent_over: int = floori((state.set_progress - target) * 100.0 / target)
 	var expected: String = (
 		tr("summary.norm_raised")
 		. format(
 			{
-				"over": over,
+				"over": percent_over,
 				"added": _app.controller.figures.norm_added_percent(),
 				"total": _app.controller.figures.norm_percent(),
 			}
@@ -83,7 +82,7 @@ func test_the_report_says_how_far_the_quota_was_beaten_and_what_the_norm_did() -
 	assert_str(report.norm_text()).is_equal(expected)
 
 
-## Beaten by less than a quarter, the report says the norm stayed where it was.
+## Beaten by less than a quarter, the report says the norm stayed.
 func test_a_quota_beaten_by_less_than_a_quarter_says_the_norm_stayed() -> void:
 	_play_first_quota(0.01)
 	var loop: RunLoop = FileWatchKit.loop_of(_app.controller)

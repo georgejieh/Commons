@@ -1,18 +1,16 @@
 extends GdUnitTestSuite
-## The board's grid (ADR 0046, the 2026-12-06 amendment), at every text size on both
-## windows: the seats, the papers under the left seat and the right seat's rules slip and
-## the prompt's slip on the board's left and right lines, the seats and the right's papers
-## by their paint; the play, the kitty, the claim
-## sheet, the audit slip and the tutor's slip on its centre line; every corner
-## bracket whole on screen with nothing within 8 px of it; the seat cards' rows level in
-## every state; and the landlord's placard in the role row's band and nothing else.
+## The board's grid at every text size on both windows: the seats, the left seat's papers, the
+## right seat's rules slip and the prompt slip on the left and right lines; the play, kitty,
+## claim sheet, audit slip and tutor slip on the centre line; every corner bracket whole on
+## screen with nothing within 8 px of it; the seat cards' rows level in every state; and the
+## landlord placard inside the role row's band.
 
-## The least gap between any piece on the table and a corner bracket.
+## Minimum gap between any piece on the table and a corner bracket.
 const BRACKET_CLEAR: float = 8.0
-## How many cards each staged play holds: a single, a pair, a straight, a long chain and
-## the longest play there is.
+## Card counts of the staged plays: a single, a pair, a straight, a long chain and the
+## longest play.
 const PLAYS: Array[int] = [1, 2, 5, 12, 20]
-## The worst case's run (test_table_worst_case).
+## Seed of the worst-case run.
 const WORST_SEED: int = 4301
 
 var _app: App
@@ -34,7 +32,7 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## The table with a Campaign held and the strip saying the most it does.
+## The table with a Campaign held and the strip showing its longest text.
 func _table(level: int, screen: Vector2i) -> TableScreen:
 	Settings.set_value(TextSize.SETTING, level)
 	get_tree().root.size = screen
@@ -51,9 +49,9 @@ func _table(level: int, screen: Vector2i) -> TableScreen:
 	return table
 
 
-func _on_line(where: String, piece: String, got: float, line: float) -> void:
-	var seen: String = "%s: %s at %.1f, the line at %.1f" % [where, piece, got, line]
-	assert_float(got).override_failure_message(seen).is_equal_approx(line, ClipCheck.SLACK)
+func _on_line(context: String, piece: String, actual: float, line: float) -> void:
+	var seen: String = "%s: %s at %.1f, the line at %.1f" % [context, piece, actual, line]
+	assert_float(actual).override_failure_message(seen).is_equal_approx(line, ClipCheck.SLACK)
 
 
 func test_the_outer_lines_hold_the_seats_and_the_papers_beside_them() -> void:
@@ -65,50 +63,49 @@ func test_the_outer_lines_hold_the_seats_and_the_papers_beside_them() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			var table: TableScreen = await _table(level, screen)
-			var where: String = "size %d %s" % [level, screen]
-			# The seats and the right's papers meet the lines by their paint (fix 10: the
-			# right card's art ended 2 px short of the line its box ended on).
+			var context: String = "size %d %s" % [level, screen]
+			# Seats and the right-hand papers are measured by their paint, not their box.
 			var west: Rect2 = ArtSilhouette.on_screen(table.seats[Seats.LEFT].card)
 			var east: Rect2 = ArtSilhouette.on_screen(table.seats[Seats.RIGHT].card)
-			_on_line(where, "left seat's paint", west.position.x, left)
+			_on_line(context, "left seat's paint", west.position.x, left)
 			_on_line(
-				where,
+				context,
 				"Campaign leaflet",
 				table.campaigns.tray.leaflet(0).get_global_rect().position.x,
 				left
 			)
-			# The notice is taken down where the left column needs its room.
+			# The notice is taken down when the left column needs the room.
 			var notice: Rect2 = table.dressing.notice_rect()
 			if notice.has_area():
-				_on_line(where, "brigade notice", notice.position.x, left)
-			_on_line(where, "role strip", table.desk.you_strip.get_global_rect().position.x, left)
-			_on_line(where, "right seat's paint", east.end.x, right)
+				_on_line(context, "brigade notice", notice.position.x, left)
+			_on_line(context, "role strip", table.desk.you_strip.get_global_rect().position.x, left)
+			_on_line(context, "right seat's paint", east.end.x, right)
 			var rules: Rect2 = ArtSilhouette.on_screen(table.debuffs)
-			_on_line(where, "rules slip's paint", rules.end.x, right)
-			# Its paper is painted to its edges: as wide as the card's paint over it.
-			_on_line(where, "rules slip's painted left", rules.position.x, east.position.x)
+			_on_line(context, "rules slip's paint", rules.end.x, right)
+			# The paper is painted to its edges, as wide as the card's paint above it.
+			_on_line(context, "rules slip's painted left", rules.position.x, east.position.x)
 			_on_line(
-				where,
+				context,
 				"rules slip's width",
 				table.debuffs.get_global_rect().size.x,
 				table.seats[Seats.RIGHT].card.size.x
 			)
 			var prompt: Control = table.actions.reading.get_parent() as Control
-			_on_line(where, "prompt slip's paint", ArtSilhouette.on_screen(prompt).end.x, right)
-			# The seats mirror, paint to paint: equal margins, and the gap between them on
+			_on_line(context, "prompt slip's paint", ArtSilhouette.on_screen(prompt).end.x, right)
+			# The seats mirror each other by paint: equal margins, and the gap between them centred on
 			# the centre line.
 			_on_line(
-				where, "left margin", west.position.x - glass.position.x, glass.end.x - east.end.x
+				context, "left margin", west.position.x - glass.position.x, glass.end.x - east.end.x
 			)
 			_on_line(
-				where,
+				context,
 				"gap between the seats",
 				(west.end.x + east.position.x) / 2.0,
 				TableDesk.centre_x()
 			)
 
 
-## The middle across of the rects as drawn, merged.
+## Middle x position of the rects as drawn, merged.
 func _middle(rects: Array[Rect2]) -> float:
 	var whole: Rect2 = rects[0]
 	for rect: Rect2 in rects:
@@ -122,10 +119,9 @@ func test_the_centre_line_holds_the_play_the_kitty_and_the_sheets() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			var table: TableScreen = await _table(level, screen)
-			var where: String = "size %d %s" % [level, screen]
+			var context: String = "size %d %s" % [level, screen]
 			var pile: TrickPile = table.pile
-			# Every play, whatever its length and whoever made it, centred: its turn and
-			# height vary, never its middle.
+			# Every play is centred whatever its length and player: its height varies, never its middle.
 			for count: int in PLAYS:
 				for first: int in [100, 137, 171]:
 					pile.clear()
@@ -133,7 +129,7 @@ func test_the_centre_line_holds_the_play_the_kitty_and_the_sheets() -> void:
 					pile.show_play(cards, Vector2(TableDesk.left_line(), 200.0))
 					await await_idle_frame()
 					_on_line(
-						"%s, a play of %d" % [where, count],
+						"%s, a play of %d" % [context, count],
 						"its cards",
 						_middle(pile.drawn_rects()),
 						centre
@@ -142,33 +138,33 @@ func test_the_centre_line_holds_the_play_the_kitty_and_the_sheets() -> void:
 			table.moments.add_child(kitty)
 			kitty.show_cards(pile, TableWorstCase.cards(100).slice(0, 3), true, Vector2.ZERO)
 			await await_idle_frame()
-			_on_line(where, "the kitty's cards", _middle(pile.drawn_rects()), centre)
-			_on_line(where, "the kitty's name", kitty.get_global_rect().get_center().x, centre)
+			_on_line(context, "the kitty's cards", _middle(pile.drawn_rects()), centre)
+			_on_line(context, "the kitty's name", kitty.get_global_rect().get_center().x, centre)
 			pile.clear()
 			var need: NeedPanel = table.need_panel
 			need.ask(1900, "Wang", 0.15)
 			await TestWait.still(self, need.get_global_rect, "the claim sheet to settle")
-			_on_line(where, "Split the Commons", need.get_global_rect().get_center().x, centre)
+			_on_line(context, "Split the Commons", need.get_global_rect().get_center().x, centre)
 			need.visible = false
 			var audit: AuditSlip = table.moments.slip
 			audit.claim(Seats.PLAYER, 10)
 			audit.claim(Seats.RIGHT, 10)
-			# Its longest title: every claim caught, the pool taken (ADR 0047).
+			# The longest title: every claim caught, the pool taken.
 			audit.forfeit()
 			await TestWait.still(self, audit.get_global_rect, "the audit slip to settle")
-			_on_line(where, "the audit slip", audit.get_global_rect().get_center().x, centre)
+			_on_line(context, "the audit slip", audit.get_global_rect().get_center().x, centre)
 			audit.clear()
-			# The callout's cloth spans the screen, so its words stand on the screen's
-			# middle, not the board's: test_callout_band holds them there.
+			# The callout's cloth spans the screen, so its words are centred on the screen, not the
+			# board (test_callout_band checks that).
 			var slip: TutorialSlip = auto_free(TutorialSlip.new())
 			table.add_child(slip)
 			assert_bool(table.tutorial.tutorial_place(slip)).is_true()
 			await await_idle_frame()
-			_on_line(where, "the tutor's slip", slip.get_global_rect().get_center().x, centre)
+			_on_line(context, "the tutor's slip", slip.get_global_rect().get_center().x, centre)
 
 
 func test_every_corner_bracket_shows_whole_and_nothing_comes_near_one() -> void:
-	# A run whose deal the worst case can take the landlord's seat in.
+	# A run in which the worst case can take the landlord's seat.
 	_app.new_run(WORST_SEED)
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -180,18 +176,18 @@ func test_every_corner_bracket_shows_whole_and_nothing_comes_near_one() -> void:
 				await await_idle_frame()
 			var seen: Rect2 = get_tree().root.get_visible_rect()
 			var pieces: Dictionary[String, Rect2] = TableWorstCase.pieces(table)
-			# The rack is the wood the glass's top edge meets, not a piece on the board; the
-			# hand's cards lean, so each is seen as drawn (_hand_near).
+			# The rack is the wood the glass's top edge meets, not a piece on the board. The hand's
+			# cards lean, so each is measured as drawn (_hand_near).
 			pieces.erase("hud")
 			pieces.erase("hand")
 			pieces["prompt slip"] = table.actions.slip_rect()
 			var brackets: Array[Rect2] = table.desk.glass.clip_rects()
 			assert_int(brackets.size()).is_equal(8)
 			for bracket: Rect2 in brackets:
-				var where: String = "size %d %s: bracket %s" % [level, screen, bracket]
+				var context: String = "size %d %s: bracket %s" % [level, screen, bracket]
 				(
 					assert_bool(seen.encloses(bracket))
-					. override_failure_message(where + " cut")
+					. override_failure_message(context + " cut")
 					. is_true()
 				)
 				var near: Rect2 = bracket.grow(BRACKET_CLEAR - ClipCheck.SLACK)
@@ -200,17 +196,17 @@ func test_every_corner_bracket_shows_whole_and_nothing_comes_near_one() -> void:
 					var on: bool = rect.has_area() and rect.intersects(near)
 					(
 						assert_bool(on)
-						. override_failure_message("%s near %s %s" % [where, piece, rect])
+						. override_failure_message("%s near %s %s" % [context, piece, rect])
 						. is_false()
 					)
 				(
 					assert_bool(_hand_near(table, near))
-					. override_failure_message(where + " near the hand")
+					. override_failure_message(context + " near the hand")
 					. is_false()
 				)
 
 
-## True if any card of the hand, as drawn, turned in its fan, lies on area.
+## True if any card of the hand, as drawn in its fan, overlaps `area`.
 func _hand_near(table: TableScreen, area: Rect2) -> bool:
 	var box: PackedVector2Array = [
 		area.position,
@@ -251,8 +247,8 @@ func _rows(panel: SeatPanel) -> Vector4:
 	)
 
 
-## The seats' rows stand level in every state, the landlord's or not, its count high or at
-## its last card, and the role row's band is SeatPlacard.band_height(), 40 px at Standard.
+## The seats' rows are level in every state (landlord or not, count high or at its last card),
+## and the role row's band is SeatPlacard.band_height(), 40 px at the standard text size.
 func test_the_seat_cards_rows_stand_level_in_every_state() -> void:
 	var rows: PackedStringArray = ["name's cap top", "count's baseline", "band's top", "band"]
 	for level: int in TextSize.count():
@@ -273,30 +269,29 @@ func test_the_seat_cards_rows_stand_level_in_every_state() -> void:
 							panel.set_role(panel.seat == landlord, panel.seat != landlord)
 					for _frame: int in 3:
 						await await_idle_frame()
-					var where: String = (
+					var context: String = (
 						"size %d %s landlord %d, %d cards" % [level, screen, landlord, cards]
 					)
 					var left: Vector4 = _rows(west)
 					var right: Vector4 = _rows(east)
 					for row: int in rows.size():
 						var seen: String = (
-							"%s: %s %.1f against %.1f" % [where, rows[row], left[row], right[row]]
+							"%s: %s %.1f against %.1f" % [context, rows[row], left[row], right[row]]
 						)
 						assert_float(left[row]).override_failure_message(seen).is_equal_approx(
 							right[row], ClipCheck.SLACK
 						)
-					assert_float(left.w).override_failure_message(where).is_equal_approx(
+					assert_float(left.w).override_failure_message(context).is_equal_approx(
 						band, ClipCheck.SLACK
 					)
 
 
-## The landlord's placard takes the role row's band and nothing else, at every text size
-## on both windows, on either seat, with the longest role line on the other card: its top
-## role_gap or more under the fan's foot as drawn, its left edge on the ink of the name's
-## first letter, inside the band, its word centred on it and its capitals' middle the other
-## card's role line's, that line centred in the same band, and its shadow
-## placard_rule_clear inside the card's red rule, none of it left of the board; its word
-## never smaller than the other role line at the same text size.
+## The landlord placard fills the role row's band and nothing else, at every text size on both
+## windows and on either seat, with the longest role line on the other card. It sits
+## role_gap or more below the fan's foot as drawn, its left edge on the first letter of the
+## name, inside the band, its word centred on it and level with the other card's role line,
+## its shadow placard_rule_clear inside the card's red rule, none of it left of the board.
+## Its word is never smaller than the other role line at the same text size.
 func test_the_placard_takes_the_role_row_and_nothing_else() -> void:
 	var desk: DeskTop = TableDesk.DESK
 	for level: int in TextSize.count():
@@ -314,14 +309,14 @@ func test_the_placard_takes_the_role_row_and_nothing_else() -> void:
 						)
 				for _frame: int in 3:
 					await await_idle_frame()
-				var where: String = "size %d %s landlord %d" % [level, screen, landlord]
+				var context: String = "size %d %s landlord %d" % [level, screen, landlord]
 				var worn: SeatPanel = table.seats[landlord]
 				var other: SeatPanel = table.seats[
 					Seats.RIGHT if landlord == Seats.LEFT else Seats.LEFT
 				]
 				var board: Rect2 = worn.placard.get_global_rect()
 				var band: Rect2 = worn.role.get_global_rect()
-				var seen: String = "%s: placard %s, band %s" % [where, board, band]
+				var seen: String = "%s: placard %s, band %s" % [context, board, band]
 				var fan_foot: float = worn.fan.get_global_rect().end.y + worn.fan.overhang()
 				(
 					assert_float(board.position.y - fan_foot)
@@ -358,7 +353,7 @@ func test_the_placard_takes_the_role_row_and_nothing_else() -> void:
 				_on_line(seen, "the other role line's capitals' middle", caps, role_caps)
 				# The word is never smaller than the other card's role line.
 				assert_int(px).override_failure_message(seen).is_greater_equal(role_px)
-				# The other card's role line stands in the same band, centred in it.
+				# The other card's role line is centred in the same band.
 				var line: Rect2 = other.role.get_global_rect()
 				_on_line(seen, "the other role line's band", line.position.y, band.position.y)
 				_on_line(seen, "the other role line's height", line.size.y, band.size.y)
@@ -376,12 +371,12 @@ func test_the_placard_takes_the_role_row_and_nothing_else() -> void:
 				var shadow: Rect2 = worn.placard.shadow_rect()
 				(
 					assert_float(shadow.position.x)
-					. override_failure_message("%s: shadow %s" % [where, shadow])
+					. override_failure_message("%s: shadow %s" % [context, shadow])
 					. is_greater_equal(board.position.x - 0.01)
 				)
 				(
 					assert_bool(inside.encloses(shadow))
-					. override_failure_message("%s: shadow %s in %s" % [where, shadow, inside])
+					. override_failure_message("%s: shadow %s in %s" % [context, shadow, inside])
 					. is_true()
 				)
 				(

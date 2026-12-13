@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## The art itself changes with corruption (ADR 0018): each key asset resolves to
-## its variant for the current stage, falling back to the nearest earlier stage, on
-## every screen and on the table as the stage changes.
+## Corruption art: each key asset resolves to the variant for the current stage, falling
+## back to the nearest earlier stage, on every screen and on the table as the stage changes.
 
 const SEED: int = 4301
 
@@ -67,7 +66,7 @@ func test_the_shipped_variants_open_innocent_and_end_on_the_late_art() -> void:
 			if not path.is_empty():
 				assert_bool(ResourceLoader.exists(path)).override_failure_message(path).is_true()
 		if variant.base == null:
-			# A picture loaded on demand resolves by its file, never loading its base first.
+			# A picture loaded on demand resolves by its file, without loading its base first.
 			var early: Texture2D = ArtStages.picture(variant.base_path, 0)
 			assert_str(early.resource_path).is_not_equal(variant.base_path)
 			assert_str(ArtStages.picture(variant.base_path, last).resource_path).is_equal(
@@ -106,8 +105,8 @@ func test_screens_built_later_use_the_new_stage() -> void:
 	assert_str(rect.texture.resource_path).is_equal(LATE)
 
 
-## Cadre and ending pictures load when shown, through a cache that holds at most its
-## limit and drops the least recently shown; a dropped picture comes back when asked for.
+## Cadre and ending pictures load when shown, through a cache with a size limit that drops
+## the least recently shown picture; a dropped picture reloads when asked for.
 func test_pictures_load_on_demand_and_the_cache_keeps_its_limit() -> void:
 	ArtStages.variants_override = []
 	ArtStages.stage_override = 0
@@ -129,8 +128,8 @@ func test_pictures_load_on_demand_and_the_cache_keeps_its_limit() -> void:
 	assert_int(cache.held_count()).is_equal(cache.limit)
 
 
-## The stage picks a Cadre's picture by its file: the first-run print early, the main
-## file from its late stage, and nothing loaded for a stage not shown.
+## The stage selects a Cadre's picture file: the first-run print early, the main file late,
+## and nothing loads for a stage not shown.
 func test_a_cadre_picture_resolves_by_stage_from_its_path() -> void:
 	ArtStages.variants_override = []
 	ArtStages.pictures().clear()
@@ -145,8 +144,8 @@ func test_a_cadre_picture_resolves_by_stage_from_its_path() -> void:
 	assert_object(ScreenKit.cadre_art("no_such_cadre")).is_null()
 
 
-## Every Cadre in data/modifiers has its picture, the late one, and a stage-0 file it opens
-## on, both registered and on disk, so a Cadre added without them fails here.
+## Every Cadre in data/modifiers has a main picture, a late picture and a stage-0 file, all
+## registered and on disk, so a Cadre added without them fails here.
 func test_every_cadre_has_its_picture_and_its_stage_zero() -> void:
 	var folder: String = "res://data/modifiers/"
 	var cadres: int = 0
@@ -169,9 +168,9 @@ func test_every_cadre_has_its_picture_and_its_stage_zero() -> void:
 	assert_int(cadres).is_equal(ScreenKit.ART.cadres.size())
 
 
-## A part drawn straight to a canvas item stays loaded while the page has not drawn again:
-## a picture asked for at another stage, as a dread board behind the shown stage asks,
-## keeps the parts, and a change of the stage shown keeps the stage before's.
+## A part drawn straight to a canvas item stays loaded until the page redraws: resolving a
+## picture for another stage (as a dread board does) keeps the part, and a change of the
+## shown stage keeps the previous stage's part.
 func test_a_drawn_part_outlives_a_stage_change() -> void:
 	ArtStages.variants_override = []
 	ArtStages.stage_override = 9
@@ -183,8 +182,8 @@ func test_a_drawn_part_outlives_a_stage_change() -> void:
 	assert_object(clip.get_ref()).is_not_null()
 
 
-## The table draws its pieces again when the stage changes between rounds, so a part drawn
-## straight to a canvas, such as a seat's portrait clip, shows the new stage's.
+## The table redraws its pieces when the stage changes between rounds, so a part drawn
+## straight to a canvas, such as a seat's portrait clip, shows the new stage.
 func test_the_table_draws_again_on_a_stage_change() -> void:
 	var table: TableScreen = _app.show_screen(ScreenId.TABLE, true)
 	await await_idle_frame()

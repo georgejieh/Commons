@@ -1,10 +1,7 @@
 extends GdUnitTestSuite
-## Generations (ADR 0028): the village's drift is the same for the same profile,
-## accumulates over the generations a step at a time within LOW..HIGH, shifts a voice's
-## pitch no more than the limit, never changes the shared definitions, and is applied
-## only to a full run, through the profile's once-only write at a run's start; the demo
-## and the arrival drift nothing, youth never drift, and a schema 2 profile migrates
-## with none.
+## Village drift across generations: the same for the same profile, one step per generation
+## within LOW..HIGH, pitch shift within the limit, shared definitions untouched. Only a full run
+## drifts, through the profile's write at run start; the demo, arrival and youth never do.
 
 const START_TIME: int = 1_763_200_000
 const VILLAGE: VillageBook = preload("res://data/villagers/village.tres")
@@ -50,39 +47,39 @@ func test_drift_accumulates_a_step_at_a_time_and_stays_in_range() -> void:
 		for family: FamilyDef in VILLAGE.families:
 			var drifted: Personality = next.personality(family)
 			for trait_name: String in VillageDrift.TRAITS:
-				var now: int = next.offset(family.id, trait_name)
-				var step: int = now - drift.offset(family.id, trait_name)
+				var new_offset: int = next.offset(family.id, trait_name)
+				var step: int = new_offset - drift.offset(family.id, trait_name)
 				assert_int(absi(step)).is_less_equal(1)
 				moved += absi(step)
-				var level: int = int(family.personality.get(trait_name)) + now
+				var level: int = int(family.personality.get(trait_name)) + new_offset
 				assert_int(level).is_between(Personality.Level.LOW, Personality.Level.HIGH)
 				assert_int(int(drifted.get(trait_name))).is_equal(level)
 			var shift: float = absf(next.pitch_factor(family.id) - 1.0)
 			assert_float(shift).is_less_equal(VILLAGE.pitch_limit + 1e-9)
 		drift = next
-	# About 15% of 5 levels of 14 families over 59 generations moves, less those off an end.
+	# About 15% of 5 levels of 14 families over 59 generations move, fewer at the ends.
 	assert_int(moved).is_greater(100)
 
 
 func test_the_pitch_shift_is_clamped() -> void:
-	var wild: VillageBook = VILLAGE.duplicate() as VillageBook
-	wild.pitch_step = 0.5
-	var drift: VillageDrift = _through(30, wild)
+	var big_step_book: VillageBook = VILLAGE.duplicate() as VillageBook
+	big_step_book.pitch_step = 0.5
+	var drift: VillageDrift = _through(30, big_step_book)
 	var at_limit: int = 0
-	for family: FamilyDef in wild.families:
+	for family: FamilyDef in big_step_book.families:
 		var shift: float = absf(drift.pitch_factor(family.id) - 1.0)
-		assert_float(shift).is_less_equal(wild.pitch_limit + 1e-9)
-		at_limit += 1 if is_equal_approx(shift, wild.pitch_limit) else 0
+		assert_float(shift).is_less_equal(big_step_book.pitch_limit + 1e-9)
+		at_limit += 1 if is_equal_approx(shift, big_step_book.pitch_limit) else 0
 	assert_int(at_limit).is_greater(0)
 
 
 func test_drift_never_changes_the_shared_definitions() -> void:
-	var was: Array = []
+	var original: Array = []
 	for family: FamilyDef in VILLAGE.families:
 		var levels: Array[int] = []
 		for trait_name: String in VillageDrift.TRAITS:
 			levels.append(int(family.personality.get(trait_name)))
-		was.append([levels, family.voice.pitch if family.voice != null else 0.0])
+		original.append([levels, family.voice.pitch if family.voice != null else 0.0])
 	var drift: VillageDrift = _through(40)
 	var state: RunState = RunState.new(3)
 	state.drift = drift
@@ -99,7 +96,7 @@ func test_drift_never_changes_the_shared_definitions() -> void:
 		for trait_name: String in VillageDrift.TRAITS:
 			levels.append(int(family.personality.get(trait_name)))
 		var pitch: float = family.voice.pitch if family.voice != null else 0.0
-		assert_array([levels, pitch]).is_equal(was[index])
+		assert_array([levels, pitch]).is_equal(original[index])
 
 
 func test_a_seated_family_plays_and_speaks_as_it_drifted() -> void:
@@ -107,7 +104,7 @@ func test_a_seated_family_plays_and_speaks_as_it_drifted() -> void:
 	var state: RunState = RunState.new(3)
 	state.drift = drift
 	Roster.start(state, VILLAGE, [])
-	var found: bool = false
+	var any_differs: bool = false
 	for entry: RosterEntry in state.roster:
 		var family: FamilyDef = VILLAGE.family(entry.family_id)
 		var drifted: BotConfig = Roster.config_for(VILLAGE, entry, 1, drift)
@@ -115,7 +112,11 @@ func test_a_seated_family_plays_and_speaks_as_it_drifted() -> void:
 		var expected: BotConfig = BotConfig.from_personality(drift.personality(family), 1)
 		assert_float(drifted.cooperation).is_equal(expected.cooperation)
 		assert_float(drifted.honesty).is_equal(expected.honesty)
-		found = found or drifted.cooperation != plain.cooperation or drifted.grudge != plain.grudge
+		any_differs = (
+			any_differs
+			or drifted.cooperation != plain.cooperation
+			or drifted.grudge != plain.grudge
+		)
 		state.table = ["player", entry.family_id, entry.family_id]
 		var voice: VoiceProfile = RunPeople.seat_voice(state, 1)
 		if voice != null:
@@ -125,7 +126,7 @@ func test_a_seated_family_plays_and_speaks_as_it_drifted() -> void:
 			var plan: VoicePlan = VoiceScript.plan("Go on.", "", voice)
 			var flat: VoicePlan = VoiceScript.plan("Go on.", "", family.voice)
 			assert_float(plan.pitches[0]).is_equal_approx(flat.pitches[0] * factor, 1e-5)
-	assert_bool(found).is_true()
+	assert_bool(any_differs).is_true()
 
 
 func test_youth_never_drift() -> void:

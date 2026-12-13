@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## A Cadre that seldom reaches a counter is stamped Scarce, so a rare one cannot
-## be taken for a routine one: the stamp is on the rare card and no other, it is pressed
-## a beat after the cards arrive, and with motion off it is simply there. Its ink stays
-## inside the picture, clear of the gilt frame. The tooltip says what the word means.
+## Scarce stamp on rare Cadres: it appears only on the rare card, lands shortly after the cards
+## arrive (immediately with motion off), stays inside the picture clear of the frame, and has a
+## tooltip explaining the word.
 
 const SEED: int = 4242
 const POOL: CadrePool = preload("res://data/run/cadre_pool.tres")
@@ -30,12 +29,12 @@ func after_test() -> void:
 
 
 ## Opens the state store with a rare Cadre and a common one on its counter, behind the
-## controller, as only tests do.
+## controller.
 func _store() -> StoreScreen:
 	var loop: RunLoop = _app.controller.run_loop()
 	var pool: Array[ModifierDef] = POOL.cadres.duplicate()
 	var stock: Array[String] = [RARE, COMMON]
-	# A store of the whole pool, built as the run builds one, so both Cadres are open.
+	# A store of the whole pool, built as a run builds one, so both Cadres are open.
 	loop.visit.shop = RunShop.new(loop.state, loop.pools.store, pool)
 	loop.visit.shop.stock_with(stock, [])
 	var store: StoreScreen = _app.show_screen(ScreenId.STORE, true)
@@ -67,7 +66,7 @@ func test_only_the_top_rarity_is_rare() -> void:
 	assert_bool(shop.is_rare(1)).is_false()
 	assert_bool(shop.is_rare(2)).is_false()
 	assert_bool(shop.is_rare(9)).is_false()
-	# The rare tier is the last weight on both counters, and no Cadre is rarer.
+	# The rare tier is the last weight on both counters, so no Cadre is rarer.
 	assert_int(PARAMS.rarity_weights.size()).is_equal(ModifierDef.Rarity.size())
 	assert_int(MARKET_PARAMS.rarity_weights.size()).is_equal(ModifierDef.Rarity.size())
 	for definition: ModifierDef in POOL.cadres + MARKET_POOL.cadres:
@@ -82,7 +81,7 @@ func test_a_scarce_cadre_is_stamped_and_a_routine_one_is_not() -> void:
 	assert_int(_stamps(cards[1]).size()).is_equal(0)
 	var stamp: ScarceStamp = marked[0]
 	assert_str(stamp.word()).is_equal(tr("store.scarce").to_upper())
-	# The cards are still arriving: the stamp has not landed.
+	# The cards are still arriving, so the stamp has not landed.
 	assert_float(stamp.modulate.a).is_equal(0.0)
 	var landed: Callable = func() -> bool:
 		return stamp.modulate.a == 1.0 and stamp.scale == Vector2.ONE and stamp.rotation == 0.0
@@ -90,20 +89,20 @@ func test_a_scarce_cadre_is_stamped_and_a_routine_one_is_not() -> void:
 	assert_float(stamp.modulate.a).is_equal(1.0)
 	assert_vector(stamp.scale).is_equal(Vector2.ONE)
 	assert_float(stamp.rotation).is_equal(0.0)
-	# At rest it lies on the card, over the picture and clear of the name under it.
+	# At rest the stamp lies on the card, over the picture and clear of the name below it.
 	var card: Rect2 = (cards[0] as Control).get_global_rect()
 	var picture: Rect2 = (stamp.get_parent() as Control).get_global_rect()
 	var shown: Rect2 = stamp.get_global_rect()
 	assert_bool(card.encloses(shown)).is_true()
 	assert_float(shown.end.y).is_less_equal(picture.end.y)
-	# The word is explained where the rules are, and only on the scarce card.
+	# The tooltip explains the word, and only on the scarce card.
 	var note: String = tr("store.scarce.note")
 	_buy_button(cards[0]).grab_focus()
 	assert_str(store.slip.shown_rule()).contains(note)
 	_buy_button(cards[1]).grab_focus()
 	assert_str(store.slip.shown_rule()).not_contains(note)
 	_buy_button(cards[1]).release_focus()
-	# A page refreshed, as after a purchase, shows it at rest: it is pressed once.
+	# A page refreshed after a purchase shows the stamp at rest; it is pressed once.
 	store.refresh()
 	await await_idle_frame()
 	var now: Array[ScarceStamp] = _stamps(store.blocks()["counter"].get_child(0))
@@ -120,8 +119,8 @@ func test_with_motion_off_the_stamp_is_simply_there() -> void:
 	assert_vector(marked[0].scale).is_equal(Vector2.ONE)
 
 
-## The stamp's ink stays inside the picture, CLEAR inside its top and right edges and so
-## clear of the gilt frame round it, at every text size on both windows.
+## The stamp's ink stays inside the picture, at least CLEAR from its top and right edges and
+## so clear of the frame, at every text size in both windows.
 func test_the_stamp_stays_inside_the_picture() -> void:
 	Settings.set_value("reduced_motion", true)
 	var was: Vector2i = get_tree().root.size

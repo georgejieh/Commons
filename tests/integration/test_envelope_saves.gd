@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## Envelopes' plot cards and saves (ADR 0021): a kept plot card enters the plot under a
-## new plot ID with its mark, a full plot refuses it, a save taken mid-opening loads back
-## into the same envelope and replays exactly, and a marked plot card stays marked through
-## a save, a load and a swap into the hand, and scores as marked there.
+## Envelopes' plot cards and saves: a kept plot card enters the plot under a new plot ID with
+## its mark, a full plot refuses it, a save taken mid-opening loads back into the same
+## envelope and replays exactly, and a marked plot card stays marked through a save, a load
+## and a swap into the hand, where it scores as marked.
 
 const RICH: int = 1000
 
@@ -24,8 +24,8 @@ func _same_state(first: RunLoop, second: RunLoop) -> void:
 	)
 
 
-## The first seed whose Parcel shows an item of the kind, below 2s if low is set, opened,
-## and its index.
+## The first seed whose Parcel shows an item of `kind` (below 2s if `low` is set), opened,
+## and the item's index.
 func _parcel_with(kind: EnvelopeDef.Content, low: bool = false) -> Array:
 	for seed_value: int in 40:
 		var loop: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
@@ -66,12 +66,12 @@ func test_a_kept_plot_card_enters_the_plot_marked_and_a_full_plot_refuses() -> v
 		else:
 			assert_str(card.enhancement_id()).is_equal(CardInstance.MODEL)
 			assert_int(card.owner_stamp()).is_equal(CardInstance.NO_OWNER)
-		# No deck card's saved marks change: the mark is the plot card's own.
+		# No deck card's saved marks change: the mark belongs to the plot card.
 		assert_bool(loop.state.card_marks.stamps.is_empty()).is_true()
 
 
-## A save taken with the envelope open loads back into it, showing the same items; the
-## pick then replays, and the whole record replays to the same state.
+## A save taken with the envelope open loads back into it with the same items; the pick then
+## replays, and the whole record replays to the same state.
 func test_a_save_mid_opening_loads_into_the_same_envelope() -> void:
 	for market: bool in [false, true]:
 		var loop: RunLoop = RunScript.at_the_shops(self, 11, RICH)
@@ -91,7 +91,7 @@ func test_a_save_mid_opening_loads_into_the_same_envelope() -> void:
 		_same_state(loop, resumed)
 		assert_int(resumed.player_reroll()).is_equal(RunLoop.Reason.NOT_AWAITED)
 		var pick: int = 0 if loop.visit.open_envelope().check_pick(0) == RunShop.Reason.OK else -1
-		# A card for the deck is kept in place of a deck card (ADR 0042).
+		# A card for the deck is kept in place of a deck card.
 		var out: int = Deck.NO_SLOT
 		if pick == 0 and loop.visit.open_envelope().items()[0].is_deck_card():
 			out = 1
@@ -105,13 +105,13 @@ func test_a_save_mid_opening_loads_into_the_same_envelope() -> void:
 		assert_array(replayed.visit.shop.stock()).is_equal(loop.visit.shop.stock())
 
 
-## A stamped and a Model plot card from Parcels stay marked through a save and a load, in
-## the plot and in the hand they are swapped into, and score as marked there.
+## A stamped and a Model plot card from Parcels stay marked through a save and a load, in the
+## plot and in the hand they are swapped into, and score as marked there.
 func test_marked_plot_cards_survive_save_load_and_a_swap() -> void:
 	var stamped: Array = _parcel_with(EnvelopeDef.Content.STAMPED_CARD, true)
 	var loop: RunLoop = stamped[0]
 	assert_int(loop.player_envelope_pick(stamped[1])).is_equal(RunLoop.Reason.OK)
-	# The second mark through the same path a Parcel's Model card takes.
+	# The second mark goes through the same path as a Parcel's Model card.
 	var item: EnvelopeItem = EnvelopeItem.new(EnvelopeDef.Content.MODEL_CARD, "", Ranks.FIVE, 2)
 	EnvelopeContents.take(item, loop.state, RunDefaults.PARAMS, RunLoop.PLAYER, [])
 	assert_int(RunScript.next_set(loop)).is_equal(RunLoop.Reason.OK)
@@ -173,7 +173,7 @@ func _check_scoring(stamped: CardInstance, model: CardInstance) -> void:
 
 
 ## Class Label reads the plot card's stamp in the landlord's hand: its rank rises above 2s
-## once every card of it there is stamped, and stays put when the plot card is plain.
+## once every card of it is stamped, and stays put when the plot card is plain.
 func _check_class_label(stamped: CardInstance) -> void:
 	for marked: bool in [true, false]:
 		var label: ModifierStack = ModifierStack.new()

@@ -1,22 +1,21 @@
 extends GdUnitTestSuite
-## A villager's state shows in how it plays (ADR 0049): its hunger moves its levels first,
-## then its watch, by whole levels or to an end, clamped once at the scale's ends; the
-## moves are data; TraitShifts sets them every round for a family with and without a shift
-## of its own, the shift setting the base the state moves; a boss's seat, a mirrored
-## config's ambition and a run with no roster are left as they were.
+## How a villager's state changes its play. Hunger moves its trait levels first, then watch,
+## by whole levels or to an end, clamped once at the scale's ends. TraitShifts applies the
+## moves each round, from the family's shifted base if it has one. Boss seats, mirrored
+## configs' ambition and runs with no roster are not moved.
 
 const VILLAGE: VillageBook = preload("res://data/villagers/village.tres")
 const METERS: MeterTable = preload("res://data/run/meters.tres")
 const LOW: Personality.Level = Personality.Level.LOW
 const MID: Personality.Level = Personality.Level.MID
 const HIGH: Personality.Level = Personality.Level.HIGH
-## Wang: ambition and bombs Low, cooperation High, honesty High; no shift.
+## Wang: ambition and bombs Low, cooperation High, honesty High; no trait shift.
 const PLAIN: String = "wang"
-## Qin: every trait Mid but grudge; an honesty shift at Famine's high band.
+## Qin: every trait Mid except grudge; has an honesty shift at Famine's high band.
 const SHIFTED: String = "qin"
 
-## Each state as [hunger, watch, ambition and bombs, cooperation], the last two the level
-## reached from an own level of Low, Mid and High.
+## Each case is [hunger, watch, ambition and bomb levels, cooperation levels]; the last two
+## are the levels reached from an own level of Low, Mid and High.
 var _cases: Array[Array] = [
 	[0, 0, [LOW, MID, HIGH], [LOW, MID, HIGH]],
 	[METERS.villager_hungry, 0, [MID, HIGH, HIGH], [LOW, MID, HIGH]],
@@ -30,7 +29,7 @@ var _cases: Array[Array] = [
 ]
 
 
-## A roster run with the player in seat 0, Qin in seat 1 and Wang in seat 2.
+## Returns a roster run with the player in seat 0, Qin in seat 1 and Wang in seat 2.
 func _state() -> RunState:
 	var state: RunState = RunState.new(7)
 	Roster.start(state, VILLAGE, [])
@@ -63,34 +62,34 @@ func test_the_moves_are_data() -> void:
 			assert_bool(VillageDrift.TRAITS.has(trait_name)).is_true()
 
 
-## Every state alone and with the other, from every own level: ambition and bombs up a
-## level while hungry and to the highest while starving, down a level while watched and
-## to the lowest while marked; cooperation down a level while starving, up while watched
-## and to the highest while marked; grudge never; clamped at both ends.
+## Each state alone and combined, from every own level. Ambition and bombs rise a level when
+## hungry and to the highest when starving; fall a level when watched and to the lowest when
+## marked. Cooperation falls a level when starving, rises when watched and goes to the
+## highest when marked. Grudge never moves. Levels clamp at both ends.
 func test_the_level_each_state_and_both_reach() -> void:
 	for case: Array in _cases:
 		var state: RunState = _state()
 		state.villager_hunger[PLAIN] = case[0]
 		state.villager_denunciation[PLAIN] = case[1]
 		for own: Personality.Level in [LOW, MID, HIGH]:
-			var where: String = "%s from %d" % [str(case), own]
+			var label: String = "%s from %d" % [str(case), own]
 			for trait_name: String in ["ambition", "bomb_aggression"]:
 				var level: Personality.Level = VillagerStates.level(
 					trait_name, own, state, PLAIN, METERS
 				)
-				assert_int(level).override_failure_message(where).is_equal(case[2][own])
+				assert_int(level).override_failure_message(label).is_equal(case[2][own])
 			var together: Personality.Level = VillagerStates.level(
 				"cooperation", own, state, PLAIN, METERS
 			)
-			assert_int(together).override_failure_message(where).is_equal(case[3][own])
+			assert_int(together).override_failure_message(label).is_equal(case[3][own])
 			var grudge: Personality.Level = VillagerStates.level(
 				"grudge", own, state, PLAIN, METERS
 			)
 			assert_int(grudge).is_equal(own)
 
 
-## Honesty is worked out by the same order, as ADR 0048 built it: a Low family hungry and
-## watched is clamped only once both have moved it, so it stays Low.
+## Honesty applies the moves in the same order: a Low family that is hungry and watched is
+## clamped only after both moves, so it stays Low.
 func test_honesty_takes_the_same_order() -> void:
 	var state: RunState = _state()
 	state.villager_hunger[PLAIN] = METERS.villager_hungry
@@ -101,8 +100,8 @@ func test_honesty_takes_the_same_order() -> void:
 	assert_int(VillagerStates.honesty(HIGH, state, PLAIN, METERS)).is_equal(MID)
 
 
-## A family with no shift, starving: its config bids and bombs at the highest and backs
-## its teammate a level less; fed and unwatched again, it is back at its own.
+## A starving family with no shift bids and bombs at the highest level and backs its
+## teammate a level less; once fed and unwatched it returns to its own levels.
 func test_trait_shifts_move_a_family_without_a_shift() -> void:
 	var state: RunState = _state()
 	var configs: Array[BotConfig] = _configs()
@@ -125,9 +124,9 @@ func test_trait_shifts_move_a_family_without_a_shift() -> void:
 	_assert_same(configs[2], own)
 
 
-## A shift sets a trait's base and the state moves it from there: Qin given an ambition
-## shift to Low at Famine's high band is Mid while hungry there and High while hungry below
-## it; Qin's honesty shift still takes the lower honesty.
+## A shift sets a trait's base and the state moves it from there. Qin with an ambition shift
+## to Low at Famine's high band is Mid when hungry there and High when hungry below it; its
+## honesty shift still gives the lower honesty.
 func test_a_familys_shift_sets_the_base_its_state_moves() -> void:
 	var book: VillageBook = VILLAGE.duplicate() as VillageBook
 	var families: Array[FamilyDef] = []
@@ -158,8 +157,8 @@ func test_a_familys_shift_sets_the_base_its_state_moves() -> void:
 	assert_float(configs[1].ambition).is_equal(table.ambition[HIGH])
 
 
-## A boss's seat keeps its own play, its honesty moved as before (ADR 0048); a mirrored
-## config keeps the player's ambition and type bias and its tier, its bombs moved.
+## A boss's seat keeps its own play except honesty, which still moves. A mirrored config
+## keeps the player's ambition, type bias and tier, but its bombs move.
 func test_a_boss_and_a_mirror_keep_what_is_theirs() -> void:
 	var state: RunState = _state()
 	var configs: Array[BotConfig] = _configs()
@@ -186,8 +185,8 @@ func test_a_boss_and_a_mirror_keep_what_is_theirs() -> void:
 	assert_bool(configs[1].copy().mirrored).is_true()
 
 
-## A run with no roster, as the arrival's with its scripted villager and the demo's, has
-## nobody moved, whatever its counts say.
+## A run with no roster (the tutorial's with its scripted villager, and the demo's) moves
+## nobody, whatever the meter counts.
 func test_a_run_with_no_roster_is_not_moved() -> void:
 	var state: RunState = RunState.new(7)
 	var configs: Array[BotConfig] = _configs()

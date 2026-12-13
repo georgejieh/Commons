@@ -1,10 +1,7 @@
 extends GdUnitTestSuite
-## The deck exchange (ADR 0042): the state store's stall sells cards for the communal deck,
-## each taking the place of a deck card the player names for the rest of the run, one in
-## and one out. No joker is offered or taken out, a rank at the most copies is never
-## offered nor raised past it, a rank may be emptied, and the offers are drawn the same on
-## a replay. The deck saves only its changed slots: a save from before the exchange loads
-## as a plain deck, and a run with exchanges resumes to the same deck.
+## The deck exchange: the state store's stall sells cards that replace a deck card the player names.
+## No joker is offered or taken out, a rank never goes past the most copies, offers replay
+## identically, and the deck saves only its changed slots.
 
 const RICH: int = 1000
 const STALL: CardStallParams = preload("res://data/run/deck_stall.tres")
@@ -186,7 +183,7 @@ func test_a_run_with_exchanges_resumes_to_the_same_deck_at_every_checkpoint() ->
 	_same_deck(loop)
 
 
-## Resumes the loop's record and finds the same deck and the same marks.
+## Resumes the loop's record and checks for the same deck and marks.
 func _same_deck(loop: RunLoop) -> void:
 	var record: Dictionary = JSON.parse_string(JSON.stringify(loop.record.to_dict()))
 	assert_bool(RunRecordCheck.is_valid(record)).is_true()

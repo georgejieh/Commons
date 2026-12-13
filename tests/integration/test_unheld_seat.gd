@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0031: the run counts Quotas in a row the player ended without holding the
-## landlord's seat in any round, and holding it once resets the count. Past the grace each
-## further Quota adds Famine, a step more each time up to the most, through the meter
-## change hook. It can kill the run, and the count is saved, schema 14 on.
+## The unheld seat: the run counts consecutive Quotas ended without the landlord's seat in any
+## round, and holding it once resets the count. Past the grace each Quota adds Famine, one
+## step more each time up to a maximum, through the meter change hook. The count is saved.
 
 const SEEDS: Array[int] = [3101, 3102, 3103, 3104, 3105, 3106, 3107, 3108]
 
@@ -17,7 +16,7 @@ class Double:
 		context.delta *= 2
 
 
-## The log and the modifiers the Sets counted here are told to, the suite's own.
+## Log and modifier stack that the Set close reports to, owned by the suite.
 var _log: SetLog = SetLog.new()
 var _stack: ModifierStack = ModifierStack.new()
 
@@ -32,7 +31,7 @@ func after_test() -> void:
 	SaveService.for_run(_dir + "run.json").delete()
 
 
-## Every Quota is met in its first round, so missing one moves no Famine.
+## Returns a config where every Quota is met in its first round, so missing one adds no Famine.
 func _easy_sets() -> SetConfig:
 	var params: SetParams = SetConfig.DEFAULT_PARAMS.duplicate()
 	params.targets = params.targets.duplicate()
@@ -40,7 +39,7 @@ func _easy_sets() -> SetConfig:
 	return SetConfig.new(params)
 
 
-## Plays one Quota from state, the player always making the given bid.
+## Plays one Quota from `state`, the player always bidding `claim`.
 func _play_set(state: RunState, claim: bool) -> RunLoop:
 	var loop: RunLoop = RunLoop.new(state, RunScript.bots(), _easy_sets())
 	var script: RunScript = RunScript.new()
@@ -54,7 +53,7 @@ func _play_set(state: RunState, claim: bool) -> RunLoop:
 	return loop
 
 
-## A Quota the player ended without the seat, with the count back at none.
+## Plays a Quota the player ends without the seat, then resets the count and Famine to 0.
 func _seatless_set(seed_value: int) -> RunLoop:
 	var loop: RunLoop = _play_set(RunState.new(seed_value), false)
 	assert_int(loop.awaiting()).is_equal(RunLoop.Awaiting.SET_OVER)
@@ -64,7 +63,7 @@ func _seatless_set(seed_value: int) -> RunLoop:
 	return loop
 
 
-## The Sets stood by that the loop logged, and those the suite's own close did.
+## Returns the stood_by events logged by the loop and by the suite's own close.
 func _stood_by(loop: RunLoop) -> Array[RunEvent]:
 	var events: Array[RunEvent] = loop.events().duplicate()
 	events.append_array(_log.events())
@@ -83,8 +82,8 @@ func test_held_seat_reads_every_round_of_the_set() -> void:
 	assert_bool(YearClass.held_seat([] as Array[RunEvent], 0)).is_false()
 
 
-## Over several seeds, a player who bids is in the seat for some round of some Quotas,
-## and those end with the count at none; the rest lengthen it and pay.
+## Over several seeds, a bidding player holds the seat in some Quotas, which reset the count
+## to none; the rest lengthen it and pay.
 func test_holding_the_seat_in_any_round_resets_the_count() -> void:
 	var held: int = 0
 	var not_held: int = 0
@@ -106,8 +105,8 @@ func test_holding_the_seat_in_any_round_resets_the_count() -> void:
 	assert_int(not_held).is_greater(0)
 
 
-## Inside the grace nothing is paid; the last free Quota is logged with no steps; then
-## each Quota pays a step more, up to the most, and each step is the stood_by row.
+## Nothing is paid within the grace and the last free Quota is logged with 0 steps; after
+## that each Quota pays one step more up to the maximum, each step costing the stood_by row.
 func test_steps_grow_by_one_a_quota_up_to_the_most() -> void:
 	var loop: RunLoop = _seatless_set(SEEDS[0])
 	var params: RunParams = RunDefaults.PARAMS
@@ -117,12 +116,12 @@ func test_steps_grow_by_one_a_quota_up_to_the_most() -> void:
 	assert_int(row).is_equal(1)
 	var expected: Array[int] = [0, 0, 0, 1, 2, 3, 4, 4, 4]
 	for index: int in expected.size():
-		var was: int = loop.state.famine
+		var famine_before: int = loop.state.famine
 		var logged: int = _stood_by(loop).size()
 		_count_standing_by(loop)
 		var steps: int = expected[index]
 		assert_int(loop.state.seatless_sets).is_equal(index + 1)
-		assert_int(loop.state.famine - was).is_equal(steps * row)
+		assert_int(loop.state.famine - famine_before).is_equal(steps * row)
 		var found: Array[RunEvent] = _stood_by(loop)
 		var count: int = index + 1
 		if count < params.seat_grace_sets:
@@ -133,7 +132,7 @@ func test_steps_grow_by_one_a_quota_up_to_the_most() -> void:
 		assert_float(found[-1].amount).is_equal(float(steps * row))
 
 
-## The cost is the row times the steps, so a bigger row costs more.
+## The cost is the steps times the row, so a bigger row costs more.
 func test_the_amount_is_the_steps_times_the_row() -> void:
 	var state: RunState = RunState.new(SEEDS[0])
 	var meters: MeterTable = RunDefaults.METERS.duplicate()
@@ -226,7 +225,7 @@ func test_a_bad_count_is_a_damaged_save() -> void:
 	assert_bool(RunRecordCheck.is_valid(missing)).is_false()
 
 
-## A schema 13 save has no count: it loads with none, and the run counts from there.
+## A schema 13 save has no count: it loads with a count of none, and the run counts from there.
 func test_a_schema_13_save_migrates() -> void:
 	var loop: RunLoop = _play_set(RunState.new(SEEDS[1]), false)
 	loop.record.mark(loop.state)
@@ -247,8 +246,8 @@ func test_a_schema_13_save_migrates() -> void:
 	assert_int(resumed.state.seatless_sets).is_equal(0)
 
 
-## Counts the Quota just played as one the player stood by in, or not, as the loop's close
-## does, with its modifiers and log the suite's own.
+## Counts the Quota just played, as the loop's close does, with the suite's own modifiers
+## and log.
 func _count_standing_by(loop: RunLoop, meters: MeterTable = RunDefaults.METERS) -> void:
 	var close: QuotaClose = QuotaClose.new(loop.state, _log, _stack, meters, RunDefaults.PARAMS)
 	close.count_standing_by()

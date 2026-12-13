@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The plain deck's slots, rank counts and suits, and a deck changed slot by slot.
+## The plain deck's slots, rank counts and suits, and a deck edited slot by slot.
 
 
 func test_a_plain_deck_has_four_of_each_rank_and_one_of_each_joker() -> void:
@@ -65,7 +65,7 @@ func test_a_saved_deck_of_the_wrong_shape_is_refused() -> void:
 	assert_bool(Deck.is_valid({})).is_true()
 	assert_bool(Deck.is_valid([])).is_false()
 	assert_bool(Deck.is_valid({"x": [1, 1]})).is_false()
-	# The jokers' slots never change.
+	# The jokers' slots cannot be changed.
 	assert_bool(Deck.is_valid({"52": [1, 1]})).is_false()
 	assert_bool(Deck.is_valid({"3": [Ranks.SMALL_JOKER, 0]})).is_false()
 	assert_bool(Deck.is_valid({"3": [1, Deck.SUITS]})).is_false()

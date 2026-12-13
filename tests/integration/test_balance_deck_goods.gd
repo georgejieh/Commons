@@ -1,14 +1,13 @@
 extends GdUnitTestSuite
-## ADR 0027's strategies at a real shop visit, through the controller's commands: each
-## buys from the deck stall and the desks what its policy says and nothing else, every
-## purchase is accepted, a deck card bought takes the place of the deck's weakest card and
-## leaves the deck at 54, a desk's mark goes on the card the policy names, and the same
-## seed spends the same way twice.
+## Balance strategies at a real shop visit, through the controller's commands: each buys from
+## the deck stall and the desks what its policy says and nothing else, every purchase is
+## accepted, a bought deck card replaces the deck's weakest card and keeps the deck at 54, a
+## desk's mark goes on the card the policy names, and the same seed spends the same way twice.
 
 const SEED: int = 31
-## Enough for every strategy to reach the deck's goods after all it buys first.
+## Coupons enough for every strategy to reach the deck's goods after its other purchases.
 const COUPONS: int = 200
-## Purchases one visit may make before the test calls it a loop.
+## Most purchases one visit may make before the test treats it as a loop.
 const MOST_STEPS: int = 40
 
 var _resentment_rises: Array[int] = []
@@ -22,8 +21,8 @@ func _at_the_shops(seed_value: int) -> RunController:
 	return controller
 
 
-## Plays the visit's purchases as the driver does, the Directive aside, checking each deck
-## good against the deck before and after it; returns what was bought, in order.
+## Plays the visit's purchases as the driver does, except the Directive, checking each deck
+## good against the deck before and after; returns what was bought, in order.
 func _spend(controller: RunController, strategy_name: String) -> Array[BalanceOffer]:
 	var strategy: BalanceStrategy = BalanceDriver.strategy_named(strategy_name)
 	var bought: Array[BalanceOffer] = []
@@ -41,7 +40,7 @@ func _spend(controller: RunController, strategy_name: String) -> Array[BalanceOf
 		var offer: BalanceOffer = strategy.purchase(visit)
 		if offer == null:
 			return bought
-		var was: Array[CardInstance] = controller.store.deck_cards()
+		var deck_before: Array[CardInstance] = controller.store.deck_cards()
 		var incoming: CardInstance = null
 		if offer.kind == BalanceOffer.Kind.DECK_CARD:
 			incoming = controller.store.deck_stall().card(offer.slot)
@@ -50,9 +49,9 @@ func _spend(controller: RunController, strategy_name: String) -> Array[BalanceOf
 			RunController.OK
 		)
 		if offer.kind == BalanceOffer.Kind.DECK_CARD:
-			_check_exchange(was, controller.store.deck_cards(), offer.card, incoming)
+			_check_exchange(deck_before, controller.store.deck_cards(), offer.card, incoming)
 		elif offer.kind == BalanceOffer.Kind.MARK:
-			_check_mark(was, controller.store.deck_cards(), offer)
+			_check_mark(deck_before, controller.store.deck_cards(), offer)
 			_resentment_rises.append(controller.state_copy().resentment - state.resentment)
 		if offer.market:
 			market_bought += 1
@@ -61,26 +60,31 @@ func _spend(controller: RunController, strategy_name: String) -> Array[BalanceOf
 	return bought
 
 
-## The card that went out was the first of the lowest rank the deck held, the one that
-## came in ranks above it, and the deck still holds 54.
+## The card that went out was the first of the lowest rank in the deck, the incoming card
+## ranks above it, and the deck still holds 54.
 func _check_exchange(
-	was: Array[CardInstance], now: Array[CardInstance], out: int, incoming: CardInstance
+	deck_before: Array[CardInstance],
+	deck_after: Array[CardInstance],
+	out: int,
+	incoming: CardInstance
 ) -> void:
-	assert_int(now.size()).is_equal(Deck.SIZE)
-	for card: CardInstance in was:
-		assert_int(was[out].base_rank()).is_less_equal(card.base_rank())
-		if card.base_rank() == was[out].base_rank():
+	assert_int(deck_after.size()).is_equal(Deck.SIZE)
+	for card: CardInstance in deck_before:
+		assert_int(deck_before[out].base_rank()).is_less_equal(card.base_rank())
+		if card.base_rank() == deck_before[out].base_rank():
 			assert_int(out).is_less_equal(card.id())
-	assert_int(incoming.base_rank()).is_greater(was[out].base_rank())
-	assert_int(now[out].base_rank()).is_equal(incoming.base_rank())
-	assert_int(now[out].suit()).is_equal(incoming.suit())
+	assert_int(incoming.base_rank()).is_greater(deck_before[out].base_rank())
+	assert_int(deck_after[out].base_rank()).is_equal(incoming.base_rank())
+	assert_int(deck_after[out].suit()).is_equal(incoming.suit())
 
 
-## The mark went on the highest card that had no mark of the desk's kind, the lowest slot
-## on a tie, and nothing else changed.
-func _check_mark(was: Array[CardInstance], now: Array[CardInstance], offer: BalanceOffer) -> void:
+## The mark went on the highest card with no mark of the desk's kind (the lowest slot on a
+## tie), and nothing else changed.
+func _check_mark(
+	deck_before: Array[CardInstance], deck_after: Array[CardInstance], offer: BalanceOffer
+) -> void:
 	var stamps: bool = offer.market
-	for card: CardInstance in was:
+	for card: CardInstance in deck_before:
 		var marked: bool = (
 			card.owner_stamp() != CardInstance.NO_OWNER
 			if stamps
@@ -88,13 +92,13 @@ func _check_mark(was: Array[CardInstance], now: Array[CardInstance], offer: Bala
 		)
 		if marked or card.id() == offer.card:
 			continue
-		assert_int(card.base_rank()).is_less_equal(was[offer.card].base_rank())
-		if card.base_rank() == was[offer.card].base_rank():
+		assert_int(card.base_rank()).is_less_equal(deck_before[offer.card].base_rank())
+		if card.base_rank() == deck_before[offer.card].base_rank():
 			assert_int(card.id()).is_greater(offer.card)
 	if stamps:
-		assert_int(now[offer.card].owner_stamp()).is_equal(RunLoop.PLAYER)
+		assert_int(deck_after[offer.card].owner_stamp()).is_equal(RunLoop.PLAYER)
 	else:
-		assert_str(now[offer.card].enhancement_id()).is_equal(offer.item_id)
+		assert_str(deck_after[offer.card].enhancement_id()).is_equal(offer.item_id)
 
 
 func _kinds(bought: Array[BalanceOffer], market: bool) -> Array[int]:

@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## The debuffs of ADR 0023 through saves and bots: each random draw replays from a record
-## to the same state, a save taken mid-round under a debuff that moved cards, left a
-## Cadre out or shows a hand loads back identically, bots stay legal under every hand
-## debuff, and a bot that reads hidden hands plays differently once it sees the player's.
+## Debuffs through saves and bots: random draws replay to the same state, mid-round saves load back
+## identically, bots stay legal under every hand debuff, and a bot that reads hidden hands plays
+## differently once it sees the player's.
 
 const HAND_DEBUFFS: Array[String] = [
 	"levy", "night_shift", "shared_kitchen", "glass_walls", "redistribution", "plot_seized"

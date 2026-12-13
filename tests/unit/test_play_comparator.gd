@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Compares every pair of a generated set of every shape against a plain statement of
-## the rules, written here without using keys.
+## Compares every pair of a generated set of plays of every shape against a direct
+## statement of the rules, written without keys.
 
 var _rules: RuleSet = RuleSet.default_rules()
 

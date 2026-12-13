@@ -62,7 +62,7 @@ func test_malformed_params_are_rejected() -> void:
 	assert_int(SetConfig.validate(params)).is_equal(SetConfig.Reason.NO_REWARDS)
 
 
-## Distinct values everywhere, so a misread index shows.
+## Returns a config with a distinct value in every field, so a misread index shows.
 func _params() -> SetParams:
 	var params: SetParams = SetParams.new()
 	params.years = 3

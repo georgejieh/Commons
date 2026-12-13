@@ -1,9 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0037: a save a newer build wrote is never deleted or
-## written over by this one. Before this build first writes over or deletes its path, it
-## is moved aside beside it, one aside a path, the latest, and the move is logged; a write
-## whose move fails is refused and the newer file stays. A load reports it as from a newer
-## version, never as damaged. It holds for the run save and the profile.
+## Saves written by a newer build are never deleted or overwritten. Before this build writes
+## or deletes the path, the file is moved aside (one aside per path, the latest) and the move
+## is logged; if the move fails the write is refused. Loading reports a newer version, not
+## damage. Applies to the run save and the profile.
 
 const OLDER: int = 5
 const NEWER: int = 6
@@ -29,7 +28,7 @@ var _lines: Lines
 
 func before_test() -> void:
 	_older = SaveService.new(_path, {}, OLDER)
-	# The newer build reads this build's saves, as a real one migrates them.
+	# The newer build can read this build's saves, as a real one would after migration.
 	var steps: Dictionary[int, Callable] = {
 		OLDER: func(data: Dictionary) -> Dictionary: return data
 	}
@@ -44,7 +43,7 @@ func after_test() -> void:
 	_clear()
 
 
-## Removes every file and folder the tests made, asides included, which delete() keeps.
+## Removes every file and folder the tests created, including asides, which `delete()` keeps.
 func _clear() -> void:
 	DirAccess.make_dir_recursive_absolute(_dir)
 	for folder: String in DirAccess.get_directories_at(_dir):
@@ -131,7 +130,7 @@ func test_a_path_keeps_one_aside_the_latest() -> void:
 func test_a_write_whose_move_aside_fails_is_refused_and_the_newer_save_stays() -> void:
 	_newer.save({"turn": 1})
 	var newer_text: String = _text(_path)
-	# A folder that holds a file where the aside would go: the rename cannot happen.
+	# A non-empty folder where the aside would go makes the rename fail.
 	var blocked: String = _path + SaveService.NEWER_SUFFIX
 	DirAccess.make_dir_recursive_absolute(blocked)
 	FileAccess.open(blocked.path_join("held"), FileAccess.WRITE).store_string("x")
@@ -140,8 +139,8 @@ func test_a_write_whose_move_aside_fails_is_refused_and_the_newer_save_stays() -
 	assert_bool(_said("save of save.json failed")).is_true()
 
 
-## A newer build that stopped before its rename left its temporary file whole: this
-## build's write moves it aside before writing its own there, or is refused when it cannot.
+## If a newer build stopped before its rename and left a complete temporary file, this build
+## moves it aside before writing, or refuses the write if it cannot.
 func test_a_newer_temporary_file_is_moved_aside_before_a_write() -> void:
 	var temp: String = _path + SaveService.TEMP_SUFFIX
 	var newer_temp: String = _write_newer(temp, NEWER)
@@ -186,7 +185,7 @@ func test_the_run_save_and_the_profile_keep_a_newer_file() -> void:
 	assert_bool(ProfileSeen.has(profile, ProfileSeen.TUTORIAL)).is_true()
 
 
-## A file as a newer build writes one, with data this build has never seen.
+## Writes a file as a newer build would, with data this build does not know. Returns its text.
 func _write_newer(path: String, version: int) -> String:
 	var text: String = JSON.stringify({"schema_version": version, "data": {"unknown": 1}})
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)

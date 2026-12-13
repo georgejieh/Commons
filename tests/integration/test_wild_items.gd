@@ -1,11 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0029's three items played through the run loop. Model Worker makes one rank wild for
-## the player's seat alone (ADR 0039) for the round it is used in, a second beside one
-## already wild, never a third, and only before the first play. Mass Line draws a rank
-## with every deal, after it, so the deal is the same with or without it, and the rank is
-## named before the bid, for the player's seat alone. Each
-## draw replays from a save. Industrialization is test_wild_bombs.gd.
-## The golden numbers are this seed's draws and scores; they change only with the rules.
+## The wild-rank items (Model Worker, Mass Line) through the run loop. Model Worker makes a rank
+## wild for the player's seat alone for one round, up to two ranks, and only before the first
+## play. Mass Line draws a rank after each deal and names it before the bid. Draws replay from
+## a save. Golden numbers are this seed's draws; Industrialization is in test_wild_bombs.gd.
 
 const SEED: int = 7301
 const SEEDS: int = 60
@@ -36,7 +33,7 @@ func _loop(seed_value: int, held: Array[String], reforms: Array[String] = []) ->
 	return loop
 
 
-## Plays the player's seat until moment says the loop stands where a test wants it.
+## Plays until `moment` is true for the loop; returns false if play stops first.
 func _drive(loop: RunLoop, moment: Callable, script: RunScript = RunScript.new()) -> bool:
 	for _step: int in 400:
 		if moment.call(loop):
@@ -46,7 +43,7 @@ func _drive(loop: RunLoop, moment: Callable, script: RunScript = RunScript.new()
 	return false
 
 
-## Before the first play, where Model Worker may be used: a peasant's opening or the
+## True before the first play, where Model Worker may be used: a peasant's opening or the
 ## landlord player's first turn.
 func _before_first_play(loop: RunLoop) -> bool:
 	var awaiting: RunLoop.Awaiting = loop.awaiting()
@@ -83,7 +80,7 @@ func _through_json(loop: RunLoop) -> Dictionary:
 	return loaded.data
 
 
-## The player's seat holds the ranks wild; a villager's cards of them are plain cards.
+## Checks the player's seat holds `ranks` wild and villagers' cards of them are plain cards.
 func _only_the_player_has_wild(loop: RunLoop, ranks: Array[int]) -> void:
 	for seat: int in Seats.COUNT:
 		var rules: RuleSet = loop.seat_table(seat).rules
@@ -120,17 +117,17 @@ func test_model_worker_makes_one_rank_wild_then_a_second_then_refuses() -> void:
 	# Golden: this seed's opening draws these two ranks.
 	assert_array(loop.state.wild_ranks).is_equal(GOLDEN_WORKER)
 	# A third is refused and spends nothing.
-	var was: Dictionary = loop.state.to_dict()
+	var state_before: Dictionary = loop.state.to_dict()
 	var commands: int = loop.record.commands.size()
 	assert_int(loop.campaign_reason(0, none)).is_equal(CampaignEffect.Reason.WILD_FULL)
 	assert_int(loop.player_campaign(0, none)).is_equal(RunLoop.Reason.ILLEGAL)
-	assert_dict(loop.state.to_dict()).is_equal(was)
+	assert_dict(loop.state.to_dict()).is_equal(state_before)
 	assert_int(loop.record.commands.size()).is_equal(commands)
 	assert_array(loop.state.inventory.consumables).is_equal(["model_worker"])
 
 
 func test_model_worker_is_refused_once_the_first_play_is_made() -> void:
-	var found: bool = false
+	var refused: bool = false
 	for seed_value: int in range(SEED, SEED + SEEDS):
 		var loop: RunLoop = _loop(seed_value, ["model_worker"])
 		var script: RunScript = RunScript.new()
@@ -141,9 +138,9 @@ func test_model_worker_is_refused_once_the_first_play_is_made() -> void:
 		assert_int(loop.campaign_reason(0, none)).is_equal(CampaignEffect.Reason.PLAY_STARTED)
 		assert_int(loop.player_campaign(0, none)).is_equal(RunLoop.Reason.ILLEGAL)
 		assert_array(loop.state.wild_ranks).is_empty()
-		found = true
+		refused = true
 		break
-	assert_bool(found).is_true()
+	assert_bool(refused).is_true()
 
 
 func test_model_worker_lasts_one_round() -> void:
@@ -156,7 +153,9 @@ func test_model_worker_lasts_one_round() -> void:
 	(
 		assert_bool(
 			_drive(
-				loop, func(at: RunLoop) -> bool: return at.state.round_index > round_index, script
+				loop,
+				func(run_loop: RunLoop) -> bool: return run_loop.state.round_index > round_index,
+				script
 			)
 		)
 		. is_true()
@@ -189,13 +188,13 @@ func test_mass_line_leaves_the_deal_as_it_was() -> void:
 		var plain_deal: DealResult = plain.deal()
 		var massed_deal: DealResult = massed.deal()
 		for seat: int in Seats.COUNT:
-			var ids: Array[int] = []
-			var other: Array[int] = []
+			var plain_ids: Array[int] = []
+			var massed_ids: Array[int] = []
 			for card: CardInstance in plain_deal.hands[seat].cards():
-				ids.append(card.id())
+				plain_ids.append(card.id())
 			for card: CardInstance in massed_deal.hands[seat].cards():
-				other.append(card.id())
-			assert_array(other).is_equal(ids)
+				massed_ids.append(card.id())
+			assert_array(massed_ids).is_equal(plain_ids)
 		assert_array(plain.state.wild_ranks).is_empty()
 		assert_int(massed.state.wild_ranks.size()).is_equal(1)
 
@@ -210,7 +209,7 @@ func test_mass_line_names_the_rank_before_anyone_bids() -> void:
 	assert_int(named).is_equal(dealt + 1)
 	var bid: int = kinds.find(RunEvent.Type.BID)
 	assert_bool(bid == -1 or bid > named).is_true()
-	# Only the player's rules hold it during the bidding: a villager bids its cards of the
+	# Only the player's rules hold it during the bidding: villagers bid their cards of the
 	# rank as plain cards.
 	_only_the_player_has_wild(loop, loop.state.wild_ranks)
 

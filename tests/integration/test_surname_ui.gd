@@ -1,17 +1,13 @@
 extends GdUnitTestSuite
-## The surname step (ADR 0028): on a first launch, after the content note and
-## before the Arrival page, never with a profile. It opens with the field focused and a
-## default from the 24 in it, so one press finishes it in well under 30 seconds; the
-## field keeps only Latin letters, at most 12, capitalised; a village family's surname is
-## refused in words; the tickets, Random and Confirm finish it from a gamepad alone; the
-## profile's first write holds it. Settings shows it and changes it between runs, and
-## says why not while a run is saved. The full names fit their pages at 1920x1080 and
-## 1280x800 with the longest name the game can make.
+## The surname step: shown on a first launch before the Arrival page, never with a profile.
+## It opens focused with a default name, accepts only Latin letters (at most 12, capitalised),
+## refuses a village family's surname and can be finished from a gamepad alone. Settings
+## changes the name between runs, and full names fit their pages at both window sizes.
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion"]
 const LEAST_TYPE: int = 20
 const BOOK: NameBook = preload("res://data/villagers/names.tres")
-## The widest surname the field takes: twelve of its widest letters.
+## Widest surname the field takes: twelve of its widest letters.
 const WIDEST_SURNAME: String = "Wmwmwmwmwmwm"
 const STEP_SECONDS: float = 30.0
 
@@ -107,12 +103,12 @@ func test_one_press_finishes_the_step_well_inside_thirty_seconds() -> void:
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.ARRIVAL)
 	assert_str(_app.arrival.surname).is_equal(default)
 	assert_float((Time.get_ticks_msec() - began) / 1000.0).is_less(STEP_SECONDS)
-	# Held, not written: the profile's first save comes with the arrival's end or skip.
+	# Held, not written: the profile's first save comes when the arrival ends or is skipped.
 	assert_bool(ProfileSeen.exists(Saves.profile_service())).is_false()
 
 
-## The page takes Enter from its first frame whatever was held as it opened: a text field
-## focused while an arrow or the stick is down would otherwise take Enter to begin editing.
+## The page takes Enter from its first frame even if a direction was held as it opened;
+## otherwise the focused text field would take Enter to begin editing.
 func test_enter_confirms_with_a_direction_held_as_the_page_opens() -> void:
 	Input.action_press("ui_left")
 	await _launch()
@@ -204,13 +200,13 @@ func test_settings_changes_the_surname_between_runs() -> void:
 	await _launch()
 	var settings: SettingsScreen = _app.show_screen(ScreenId.SETTINGS)
 	assert_str(settings.name_line()).is_equal("Huang")
-	# The name stands on one line with Change beside it, no taller than a button.
+	# The name is on one line with Change beside it, no taller than a button.
 	await await_idle_frame()
 	var line: Label = settings.family_line
 	assert_int(line.get_line_count()).is_equal(1)
 	assert_float(line.size.x).is_greater(60.0)
 	assert_float(settings.change_button().size.y).is_less(100.0)
-	# Controls stands whole at the screen's foot, outside the sheets' scroll.
+	# Controls is fully visible at the screen's foot, outside the sheets' scroll.
 	var controls: Button = SettingsPanel.controls_button(settings)
 	var screen: Rect2 = get_tree().root.get_visible_rect()
 	assert_bool(screen.encloses(controls.get_global_rect())).is_true()
@@ -248,8 +244,8 @@ func test_settings_will_not_change_it_while_a_run_is_saved() -> void:
 	assert_array(shown).contains([tr("settings.name_locked"), "Pan"])
 
 
-## The field is ink on the village's paper, no clean white box: its boxes draw nothing,
-## the page draws the paper under it, and its ink is the tickets' ink, faded by the stage.
+## The field is ink on the village's paper, not a clean white box: its boxes draw nothing, the
+## page draws the paper under it, and its ink is the tickets' ink, faded by the stage.
 func test_the_field_is_written_on_paper() -> void:
 	await _launch()
 	var page: SurnameScreen = _page()
@@ -291,8 +287,8 @@ func test_the_page_fits_both_screens() -> void:
 			)
 
 
-## Run setup's header with the longest name a run can give the player, and the ending's
-## line, hold it on one line inside the screen, in type 20 px or more.
+## Run setup's header with the longest name a run can give the player, and the ending's line,
+## fit on one line inside the screen, in type 20 px or more.
 func test_the_longest_full_name_fits_run_setup_and_the_ending() -> void:
 	var longest: String = Surnames.full_name(_longest_given(), WIDEST_SURNAME)
 	var data: ProfileData = ProfileData.new()
@@ -312,7 +308,7 @@ func test_the_longest_full_name_fits_run_setup_and_the_ending() -> void:
 		assert_str(ending.name_label().text).is_equal(longest)
 
 
-## The dossier names both seated villagers in full, the longest given name included, and
+## The dossier names both seated villagers in full, including the longest given name, and
 ## each name stays inside its sheet and the screen.
 func test_the_dossier_holds_the_longest_full_names() -> void:
 	Profile.write(Saves.profile_service(), ProfileData.new())
@@ -358,21 +354,27 @@ func _label_with(root: Node, text: String) -> Label:
 	return null
 
 
-## Holds text on one line, wholly on screen, inside what holds it, in readable type.
+## Checks `text` is on one line, wholly on screen, inside its container, in readable type.
 func _check_fits(label: Label, text: String, size: Vector2i) -> void:
-	var where: String = "%s at %s" % [text, size]
-	assert_object(label).override_failure_message(where).is_not_null()
+	var context: String = "%s at %s" % [text, size]
+	assert_object(label).override_failure_message(context).is_not_null()
 	if label == null:
 		return
 	label.text = text
 	await await_idle_frame()
 	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
-	assert_bool(screen.encloses(label.get_global_rect())).override_failure_message(where).is_true()
+	(
+		assert_bool(screen.encloses(label.get_global_rect()))
+		. override_failure_message(context)
+		. is_true()
+	)
 	var font: Font = label.get_theme_font("font")
 	var font_size: int = label.get_theme_font_size("font_size")
-	assert_int(font_size).override_failure_message(where).is_greater_equal(LEAST_TYPE)
+	assert_int(font_size).override_failure_message(context).is_greater_equal(LEAST_TYPE)
 	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	assert_float(wide).override_failure_message(where).is_less_equal(label.size.x + ClipCheck.SLACK)
+	assert_float(wide).override_failure_message(context).is_less_equal(
+		label.size.x + ClipCheck.SLACK
+	)
 
 
 func _type(text: String) -> void:

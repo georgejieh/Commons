@@ -1,10 +1,10 @@
 extends GdUnitTestSuite
-## ADR 0027's balance harness: each strategy plays full runs to their end with every
-## command accepted, a seed plays the same twice, and each strategy's own choices happen
-## in a real run. The seeds are ones whose runs end early at the base stake, so the
-## suite stays quick: a run seated with an Expert family takes minutes.
+## Balance harness: each strategy plays full runs to the end with every command accepted,
+## a seed plays the same twice, and each strategy's own choices happen in a real run. The
+## seeds end early at the base stake to keep the suite quick; a run with an Expert family
+## takes minutes.
 
-## Seeds whose runs are short for every strategy, the shortest first.
+## Seeds whose runs are short for every strategy, shortest first.
 const SEEDS: Array[int] = [16, 2]
 const STAKE: int = 0
 
@@ -76,8 +76,8 @@ func test_every_strategy_issues_directives() -> void:
 		assert_int(issued).override_failure_message(strategy).is_greater(0)
 
 
-## A row per Quota played to its end, each against the target the run started it with,
-## met as the run itself said.
+## A row per Quota played to its end, each against the target the run started it with and
+## met as the run reported.
 func test_each_quota_played_has_its_row() -> void:
 	for strategy: String in BalanceDriver.STRATEGIES:
 		for run: BalanceResult in _each(strategy):
@@ -136,7 +136,7 @@ func test_private_enters_the_market_and_over_claims() -> void:
 func test_mixed_keeps_coupons_back_and_stops_at_the_limit() -> void:
 	var store_buys: int = 0
 	for run: BalanceResult in _each("mixed"):
-		# A Directive is issued from everything held; the floor is for what follows it.
+		# A Directive is issued from everything held; the floor applies to purchases after it.
 		store_buys += run.store_buys + run.directive_buys
 		assert_int(run.grabs).is_equal(0)
 		if run.store_buys > 0:

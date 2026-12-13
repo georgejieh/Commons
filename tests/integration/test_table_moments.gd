@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## The table acted out: a call takes the screen, a pass is tagged on its seat, a score
-## is counted in chits, every claim on the Commons shows its audit, and the need panel
-## states a claim as a share and stays on screen.
+## Table moments: a call takes the screen, a pass is tagged on its seat, a score is counted
+## in chits, every claim on the Commons shows its audit, and the need panel states a claim as
+## a share and stays on screen.
 
 
 func after_test() -> void:
@@ -98,8 +98,8 @@ func test_the_tally_shows_a_whole_sum_and_says_it_landed() -> void:
 	Settings.set_value("reduced_motion", false)
 
 
-## Each chit's number and caption stand inside the paper's printed border, "Work points"
-## included, and the table waits for the total to be read.
+## Each chit's number and caption, "Work points" included, are inside the paper's printed
+## border, and the table waits for the total to be read.
 func test_the_tally_keeps_its_words_inside_its_paper() -> void:
 	Settings.set_value("reduced_motion", true)
 	for level: int in TextSize.count():
@@ -123,10 +123,10 @@ func test_the_tally_keeps_its_words_inside_its_paper() -> void:
 					)
 					. x
 				)
-				var where: String = "%s at size %d" % [label.text, level]
-				assert_float(wide).override_failure_message(where).is_less_equal(inside.size.x)
+				var context: String = "%s at size %d" % [label.text, level]
+				assert_float(wide).override_failure_message(context).is_less_equal(inside.size.x)
 				var held: bool = inside.grow(1.0).encloses(label.get_global_rect())
-				assert_bool(held).override_failure_message(where).is_true()
+				assert_bool(held).override_failure_message(context).is_true()
 	Settings.set_value(TextSize.SETTING, 0)
 	Settings.set_value("reduced_motion", false)
 	assert_float(ScoreTally.read_time(1.0)).is_greater_equal(0.4)
@@ -162,7 +162,7 @@ func test_the_audit_slip_shows_each_claim_its_verdict_and_its_pay() -> void:
 	assert_bool(slip.visible).is_false()
 
 
-## The table's moments layer with everything it drives, standing alone.
+## Builds the moments layer with everything it drives, on its own.
 func _moments(seats: Dictionary[int, SeatPanel]) -> TableMoments:
 	var moments: TableMoments = auto_free(TableMoments.new())
 	var ledger: Ledger = auto_free(Ledger.new())
@@ -270,7 +270,7 @@ func test_a_cut_total_still_adds_up_on_the_tally() -> void:
 	Settings.set_value("reduced_motion", false)
 
 
-## Both claims declared, then both dice rolled: faces[i] for the claim of seats[i].
+## Declares both claims, then rolls both dice: faces[i] for the claim of seats[i].
 func _split(
 	moments: TableMoments, seats: Array[int], faces: Array[int], quiet: bool = false
 ) -> void:

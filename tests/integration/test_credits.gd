@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## The credits, from the title: they say what LICENSE, the fonts' licences, the art and
-## sound records and the engine say, stand whole at both screens and every text size with
-## the cut faded, scroll by keys, and go back by Back or Escape.
+## The credits screen, opened from the title: it reproduces LICENSE, the font licences, the art and
+## sound records and the engine's notice, fits whole at both screens and every text size with the
+## cut faded, scrolls by keys, and goes back with Back or Escape.
 
 static var _save_path: String = TestFolder.of("test_credits") + "run.json"
 

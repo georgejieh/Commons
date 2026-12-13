@@ -1,10 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0025 in the app: New Run starts the full run unless the app runs as --demo; the
-## title offers Continue only for a run that loads; Abandon asks first, with the focus on
-## Keep playing, clears the save and records nothing; the ending's way home clears the
-## save; and a Quota's end that took a family says so in one plain line. ADR 0031: the
-## summary warns on the last free Quota without the landlord's seat and names the Famine
-## each later one cost.
+## Full run in the app: New Run starts the full run unless the app runs as --demo; the title
+## offers Continue only for a run that loads; Abandon asks first, clears the save and records
+## nothing; the ending's way home clears the save. The Set summary names a family that starved,
+## households whose hunger changed band, and the Famine cost of Quotas without the landlord's seat.
 
 const SEED: int = 7720
 
@@ -57,7 +55,7 @@ func test_continue_shows_only_for_a_run_that_loads() -> void:
 	await _continue()
 	assert_bool(_app.controller.seats.has_village()).is_true()
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.TABLE)
-	# A save and backup that are both damaged offer nothing to continue.
+	# A damaged save and a damaged backup leave nothing to continue.
 	for path: String in [_save_path, _save_path + SaveService.BACKUP_SUFFIX]:
 		FileAccess.open(path, FileAccess.WRITE).store_string("{broken")
 	assert_bool(_title_has_continue()).is_false()
@@ -82,7 +80,7 @@ func test_abandon_asks_first_then_clears_the_run_and_records_nothing() -> void:
 	assert_bool(menu.is_confirming()).is_true()
 	assert_str(tr("menu.abandon.confirm")).is_equal("Abandon this run? It will not be recorded.")
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(menu.keep_button())
-	# Cancel goes back to the menu; Keep playing closes it with the run kept.
+	# Cancel returns to the menu; Keep playing closes it and keeps the run.
 	var cancel: InputEventAction = InputEventAction.new()
 	cancel.action = "ui_cancel"
 	cancel.pressed = true
@@ -146,15 +144,14 @@ func test_the_endings_way_home_clears_the_run_save() -> void:
 	assert_int(Profile.read(Saves.profile_service()).history.size()).is_equal(1)
 
 
-## A full run's Quota ended in high Famine: the summary names the family that starved in
-## one line, and the dossier shows its seat no more. The summary also names each household
-## whose hunger the close moved into another band, by the band and the way it moved, and
-## none whose hunger stayed in its band (ADR 0048).
+## A full run's Quota ended in high Famine: the summary names the family that starved in one
+## line, and the dossier no longer shows its seat. It also names each household whose hunger
+## moved into another band, by band and direction, and none whose hunger stayed in its band.
 func test_the_summary_names_the_family_that_starved() -> void:
 	_app.new_run(SEED, true)
 	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.famine = RunDefaults.METERS.famine.high
-	# The Quota met already, so it closes at its first round and no miss moves Famine.
+	# The Quota is already met, so it closes in its first round and no miss moves Famine.
 	loop.state.set_progress = loop.target()
 	_app.controller.reseal_book()
 	var script: ControllerScript = ControllerScript.new()
@@ -191,8 +188,8 @@ func test_the_summary_names_the_family_that_starved() -> void:
 	assert_int(dossier.entries(3 - seat).size()).is_greater(0)
 
 
-## Logs a close's hunger moves for families off the table, one into each line and one
-## that stays in its band; returns each family's summary key, "" for none.
+## Logs a close's hunger moves for families off the table: one into each line and one that stays
+## in its band. Returns each family's summary key, "" for none.
 func _hunger_moves(loop: RunLoop) -> Dictionary[String, String]:
 	var cases: Array[Array] = [
 		[0, 40, "summary.hungry"],
@@ -217,14 +214,14 @@ func _hunger_moves(loop: RunLoop) -> Dictionary[String, String]:
 	return keys
 
 
-## Plays the first Quota met in its first round, the player passing every bid, from
-## seatless Quotas already in a row. Returns the summary, or null when the player held the
+## Plays the first Quota, met in its first round, with the player passing every bid, after
+## `seatless` Quotas in a row without the seat. Returns the summary, or null if the player held the
 ## seat after all.
 func _seatless_summary(seatless: int) -> SetSummaryScreen:
 	_app.new_run(SEED, true)
 	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.seatless_sets = seatless
-	# The Quota met already, so it closes at its first round.
+	# The Quota is already met, so it closes in its first round.
 	loop.state.set_progress = loop.target()
 	_app.controller.reseal_book()
 	var script: ControllerScript = ControllerScript.new()
@@ -240,7 +237,7 @@ func _seatless_summary(seatless: int) -> SetSummaryScreen:
 	return _app.show_screen(ScreenId.SET_SUMMARY, true)
 
 
-## ADR 0031: the last free Quota warns that the next one without the seat costs.
+## The last free Quota warns that the next one without the seat costs Famine.
 func test_the_summary_warns_on_the_last_free_quota() -> void:
 	var grace: int = RunDefaults.PARAMS.seat_grace_sets
 	var summary: SetSummaryScreen = _seatless_summary(grace - 1)
@@ -254,7 +251,7 @@ func test_the_summary_warns_on_the_last_free_quota() -> void:
 	assert_array(summary.seat_lines()).contains_exactly([line])
 
 
-## ADR 0031: a Quota past the grace says how many in a row, and the Famine they added.
+## A Quota past the grace shows how many in a row and the Famine they added.
 func test_the_summary_names_the_famine_the_unheld_seat_cost() -> void:
 	var grace: int = RunDefaults.PARAMS.seat_grace_sets
 	var summary: SetSummaryScreen = _seatless_summary(grace + 1)
@@ -268,7 +265,7 @@ func test_the_summary_names_the_famine_the_unheld_seat_cost() -> void:
 	assert_array(summary.seat_lines()).contains_exactly([line])
 
 
-## Inside the grace the summary says nothing of the seat.
+## Inside the grace the summary does not mention the seat.
 func test_the_summary_is_silent_inside_the_grace() -> void:
 	var summary: SetSummaryScreen = _seatless_summary(0)
 	assert_object(summary).is_not_null()
@@ -277,7 +274,7 @@ func test_the_summary_is_silent_inside_the_grace() -> void:
 	assert_array(summary.seat_lines()).is_empty()
 
 
-## Presses Continue and waits for the title to be left down its road (ADR 0045).
+## Presses Continue and waits for the title to be left.
 func _continue() -> void:
 	var title: Node = _app.switcher.current()
 	_press(tr("title.continue"))

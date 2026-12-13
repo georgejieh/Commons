@@ -1,29 +1,29 @@
 class_name LetterBodies
 extends RefCounted
-## Where the bodies of lettered art stand, apart from the paint that runs from them
-## (ADR 0045), for tests that hold lettering to one place from stage to stage.
+## Finds the bounding box of lettered art's letter bodies, excluding runs of paint, so tests
+## can check lettering stays in place from stage to stage.
 
-## A row holds a body where it has this share of the paint the fullest row has.
+## A row belongs to the bodies if it has this share of the fullest row's paint.
 const FULL: float = 0.35
-## A column is part of the bodies where it has this many pixels of paint in those rows.
+## A column belongs to the bodies if it has this many paint pixels in those rows.
 const STROKE: int = 3
 
 
-## The box of a lettering's bodies: the rows that hold a good share of the paint its
-## fullest row holds, and the columns those rows' paint spans.
+## Returns the box of the lettering's bodies: the rows holding at least FULL of the fullest
+## row's paint, and the columns those rows' paint spans.
 static func box(paint: Image) -> Rect2i:
 	var rows: PackedInt32Array = []
-	var most: int = 0
+	var fullest: int = 0
 	for y: int in paint.get_height():
 		var inked: int = 0
 		for x: int in paint.get_width():
 			inked += 1 if paint.get_pixel(x, y).a > 0.5 else 0
 		rows.append(inked)
-		most = maxi(most, inked)
+		fullest = maxi(fullest, inked)
 	var top: int = -1
 	var foot: int = -1
 	for y: int in rows.size():
-		if rows[y] >= FULL * most:
+		if rows[y] >= FULL * fullest:
 			top = y if top < 0 else top
 			foot = y
 	var left: int = -1

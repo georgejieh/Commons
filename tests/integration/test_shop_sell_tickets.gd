@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## The Sell tickets follow what is held (ADR 0040): a Campaign bought into an empty tray
-## place gets its ticket at once, a Campaign used in the shop moves the ones after it
-## into its place with their own prices, and a "Sell for N?" waiting on a place whose item
-## changed is taken back, so the second press never sells something else.
+## Sell tickets follow what is held: a Campaign bought into an empty tray place gets its ticket
+## at once, a Campaign used in the shop moves the later ones into its place with their own
+## prices, and a "Sell for N?" waiting on a place whose item changed is cancelled, so the
+## second press never sells a different item.
 
 const SEED: int = 4242
 const LOAN: String = "grain_loan"
@@ -82,7 +82,7 @@ func test_a_campaign_used_in_the_shop_moves_the_next_with_its_own_price() -> voi
 	_app.controller.reseal_book()
 	var store: StoreScreen = await _open()
 	var stall: CampaignStall = store.campaign_stall
-	# A sale asked for on the second place, then the loan in the first is used.
+	# A sale is asked for on the second place, then the loan in the first is used.
 	var second: SellTag = _ticket(store, 1)
 	second.press()
 	assert_bool(second.is_asking()).is_true()

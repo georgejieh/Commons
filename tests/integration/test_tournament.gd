@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The tournament harness: its rows, its CSV and its game log.
+## Tournament harness: tally rows, CSV output and the game log.
 
 const GAMES: int = 6
 
@@ -49,7 +49,7 @@ func test_the_log_replays_the_cards_each_seat_held() -> void:
 	for play: Array in record["plays"]:
 		for card: String in String(play[1]):
 			var seat: int = int(play[0])
-			var at: int = hands[seat].find(card)
-			assert_int(at).is_greater_equal(0)
-			hands[seat] = hands[seat].erase(at, 1)
+			var card_index: int = hands[seat].find(card)
+			assert_int(card_index).is_greater_equal(0)
+			hands[seat] = hands[seat].erase(card_index, 1)
 	assert_str(hands[int(record["winner"])]).is_empty()

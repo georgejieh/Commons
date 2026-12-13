@@ -1,19 +1,17 @@
 extends GdUnitTestSuite
-## ADR 0037's notices: "already open"; on the title after a session that did not close,
-## where its files were copied, after a finished run the profile could not record, that
-## its save was kept, and after the run save or the family's history was restored or could
-## not be loaded, which; and the question after a new window mode. Each
-## stands whole inside the window at both sizes
-## and every text size, with its buttons on the sheet; the title's is said once, with OK
-## focused, taken by keyboard, and a button that opens the folder.
+## Session notices: "already open"; on the title, after a session that did not close, after a
+## finished run the profile could not record, after the run save or family history was restored
+## or could not be loaded; and the question after a new window mode. Each fits inside the window
+## at both sizes and every text size with its buttons on the sheet; the title's shows once, with
+## OK focused, keyboard-operable, and a button that opens the folder.
 
 ## A folder named as the game names one, under the deepest user folder a player may have.
 const KEPT: String = "user://crashes/2000-01-01T00.00.00"
-## The notices a load of a save gives, which the title's notices of the saves are made from.
+## The notices a load of a save gives, from which the title's notices are made.
 const RESTORED: String = SaveService.RESTORED_KEY
 ## The notice of a save from a newer version.
 const NEWER: String = SaveService.NEWER_KEY
-## The notice of a save neither of whose files reads.
+## The notice of a save neither of whose files can be read.
 const UNREADABLE: String = SaveService.UNREADABLE_KEY
 
 static var _save_path: String = TestFolder.of("test_session_notice") + "run.json"
@@ -37,7 +35,7 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 
 
-## What a load of a save found, as the title's notices are given it.
+## What a load of a save found, as the title's notices receive it.
 func _read(status: SaveLoad.Status, key: String) -> SaveLoad:
 	return SaveLoad.new(status, {}, key)
 
@@ -109,7 +107,7 @@ func test_the_title_says_once_where_the_last_session_was_kept() -> void:
 		if (node as Button).text == tr("title.new_run"):
 			new_run = node
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(new_run)
-	# Said once: the title again shows none.
+	# Shown once: the title again shows none.
 	title = _app.show_screen(ScreenId.TITLE, true)
 	await await_idle_frame()
 	for child: Node in title.get_children():

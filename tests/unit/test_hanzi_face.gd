@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## The decorative Chinese face holds every character the data asks a seal to draw: each
-## ending's seal and each family's hanzi (ADR 0024). The face is a subset cut from the
-## data by tools/subset_hanzi_font.py, so a new family or seal fails here until it is cut
-## again.
+## The decorative Chinese font contains every character the data asks a seal to draw: each
+## ending's seal and each family's hanzi. The font is a subset built by
+## tools/subset_hanzi_font.py, so a new family or seal fails here until it is rebuilt.
 
 const ENDINGS: EndingParams = preload("res://data/run/endings.tres")
 const FAMILIES: String = "res://data/villagers/families/"

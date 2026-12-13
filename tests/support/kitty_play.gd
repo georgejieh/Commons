@@ -1,34 +1,33 @@
 class_name KittyPlay
 extends RefCounted
-## One play read back from a Set's log for the tests of Landlord's Ledger: who played what
-## in which round, the kitty the round's landlord took as the KITTY_TAKEN event named it,
-## the play's PLAY_SCORED event, and what the Ledger's CADRE_FIRED after it said.
+## One play read back from a Set's log, for Landlord's Ledger tests: who played what, the
+## round's kitty, the PLAY_SCORED event and the Ledger's CADRE_FIRED value after it.
 
-## The Ledger's ID, which its trail steps and its CADRE_FIRED carry.
+## The Ledger's ID, as carried by its trail steps and CADRE_FIRED events.
 const LEDGER: String = "landlords_ledger"
 
-## The round's place in the log, counting from 0.
+## The round's index in the log, from 0.
 var round_number: int = 0
 ## The round's landlord.
 var landlord: int = Seats.NONE
-## The kitty's card IDs as the round's KITTY_TAKEN event named them.
+## The kitty's card IDs, from the round's KITTY_TAKEN event.
 var kitty: Array[int] = []
 ## The seat that played.
 var seat: int = Seats.NONE
 ## The cards played, in play order.
 var cards: Array[CardInstance] = []
-## The play's reading.
+## The play's classified pattern.
 var pattern: Pattern = null
-## The play's scored event.
+## The play's PLAY_SCORED event.
 var scored: RunEvent = null
-## The value of the Ledger's CADRE_FIRED logged after the play, or -1 when none was.
+## Value of the Ledger's CADRE_FIRED logged after the play, or -1 if none.
 var fired: int = -1
 
 
-## Every play in events, in order.
+## Returns every play in `events`, in order.
 static func read(events: Array[RunEvent]) -> Array[KittyPlay]:
 	var plays: Array[KittyPlay] = []
-	var rounds: int = -1
+	var round_index: int = -1
 	var landlord_now: int = Seats.NONE
 	var kitty_now: Array[int] = []
 	var last: KittyPlay = null
@@ -37,14 +36,14 @@ static func read(events: Array[RunEvent]) -> Array[KittyPlay]:
 		if played != null:
 			match played.type:
 				RoundEvent.Type.ROUND_STARTED:
-					rounds += 1
+					round_index += 1
 					landlord_now = played.seat
 					kitty_now = []
 				RoundEvent.Type.KITTY_TAKEN:
 					kitty_now = played.card_ids.duplicate()
 				RoundEvent.Type.PLAYED:
 					last = KittyPlay.new()
-					last.round_number = rounds
+					last.round_number = round_index
 					last.landlord = landlord_now
 					last.kitty = kitty_now.duplicate()
 					last.seat = played.seat
@@ -61,7 +60,7 @@ static func read(events: Array[RunEvent]) -> Array[KittyPlay]:
 	return plays
 
 
-## The IDs of the cards the play's trail says the Ledger doubled.
+## Returns the IDs of the cards the play's trail shows the Ledger doubled.
 func doubled() -> Array[int]:
 	var found: Array[int] = []
 	for step: ScoreStep in scored.steps:
@@ -70,7 +69,7 @@ func doubled() -> Array[int]:
 	return found
 
 
-## What the Ledger's steps added to the play's Grain.
+## Returns the Grain the Ledger's steps added to the play.
 func doubled_grain() -> float:
 	var added: float = 0.0
 	for step: ScoreStep in scored.steps:
@@ -79,8 +78,8 @@ func doubled_grain() -> float:
 	return added
 
 
-## The IDs of the play's body cards that came from the kitty: what the Ledger doubles when
-## its holder is the landlord who played them.
+## Returns the IDs of the play's body cards that came from the kitty, which the Ledger
+## doubles when its holder is the landlord who played them.
 func kitty_body() -> Array[int]:
 	var found: Array[int] = []
 	var body: Array[bool] = Scorer.body_flags(cards, pattern)
@@ -90,7 +89,7 @@ func kitty_body() -> Array[int]:
 	return found
 
 
-## The Grain those cards score once more: each one's own Grain, its mark's raise in.
+## Returns the extra Grain those cards score: each card's own Grain with its mark's raise.
 func kitty_grain(params: ScoreParams = Scorer.DEFAULT_PARAMS) -> float:
 	var added: float = 0.0
 	for card: CardInstance in cards:

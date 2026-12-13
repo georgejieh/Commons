@@ -1,11 +1,7 @@
 extends GdUnitTestSuite
-## The deck exchange on screen (ADR 0042). The state store's stall shows its cards at a
-## card's proportions with Buy tickets that give their reasons; a ticket opens the deck
-## sheet on the card coming in, a joker is refused, a picked card names both cards before
-## the confirm, and Back changes nothing. A Requisition's deck card asks for the card it
-## replaces the same way, and backing out leaves the envelope open. The read-only sheet
-## tells an exchanged deck from a plain one, keeps a rank with no cards, and its slip
-## never covers a rank's name. At the table the Deck key opens the sheet.
+## The deck exchange on screen: the stall's cards and Buy tickets with their reasons, the deck sheet
+## opening on the incoming card, jokers refused, both cards named before the confirm, and Back
+## changing nothing. Also the read-only sheet for an exchanged deck and the Deck key at the table.
 
 const SEED: int = 4242
 const WAIT_SECONDS: float = 6.0
@@ -82,7 +78,7 @@ func test_a_ticket_says_why_it_cannot_be_bought() -> void:
 	var buy: Button = _goods(poor).card_button(0)
 	assert_bool(buy.disabled).is_true()
 	assert_str(buy.text).is_equal(tr("store.buy.poor").format({"price": stall.price(0)}))
-	# The rank of the first offer at the most the deck may hold.
+	# # The first offer's rank, at the most copies the deck may hold.
 	var rank: int = stall.card(0).base_rank()
 	var state: RunState = _loop().state
 	for slot: int in Deck.SMALL_JOKER_ID:

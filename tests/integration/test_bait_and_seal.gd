@@ -1,10 +1,9 @@
 extends GdUnitTestSuite
-## ADR 0022's bait and seal, through the controller as the game runs them, with
-## acting turned on for a controller built here and a profile in this suite's folder.
-## The ledger is written with every save and removed with it; a changed ledger is taken,
-## in play and on continue, and filed once; a missing, unreadable or older ledger is
-## nothing. A hand-edited run save or profile still loads and is filed once; a
-## development build only logs a broken seal.
+## Bait and seal through the controller, with acting enabled for a controller built here and
+## a profile in this suite's folder. The ledger is written and removed with each save; a
+## changed ledger is applied on play and on continue and filed once; a missing, unreadable or
+## older ledger is ignored. A hand-edited run save or profile still loads and is filed once;
+## a development build only logs a broken seal.
 
 static var _dir: String = TestFolder.of("test_bait_and_seal")
 
@@ -49,12 +48,12 @@ func test_the_ledger_is_written_with_every_save_and_removed_with_it() -> void:
 	assert_bool(FileAccess.file_exists(_kit.ledger_path())).is_false()
 
 
-## A ledger that cannot be written says so, and keeps the number it held; written again
-## once it can be, it holds the new one.
+## A ledger that cannot be written reports failure and keeps its previous number; written
+## again once it can be, it holds the new one.
 func test_a_ledger_that_cannot_be_written_says_so() -> void:
 	var ledger: BaitLedger = BaitLedger.new(_dir + "blocked.json")
 	var path: String = BaitLedger.path_for(_dir + "blocked.json")
-	# A folder where the temporary file would go: no write can open it.
+	# A folder at the temporary file's path, so no write can open it.
 	DirAccess.make_dir_recursive_absolute(path + SaveService.TEMP_SUFFIX)
 	assert_int(ledger.write(5, BaitLedger.NONE)).is_not_equal(OK)
 	assert_bool(FileAccess.file_exists(path)).is_false()
@@ -73,12 +72,12 @@ func test_a_changed_ledger_is_taken() -> void:
 	assert_int(_kit.entries().size()).is_equal(1)
 	assert_str(_kit.entries()[0].detector).is_equal(FileEntry.BAIT)
 	assert_str(_ledger()).is_equal("77")
-	# Changed again while the game was closed, it is taken on continue.
+	# Changed again while the game was closed, the change is applied on continue.
 	FileWatchKit.write_text(_kit.ledger_path(), "88")
 	var again: RunController = _continued(true)
 	assert_int(again.state_copy().coupons).is_equal(88)
 	assert_int(_kit.entries().size()).is_equal(2)
-	# And a second load of that save files nothing more.
+	# A second load of that save files nothing more.
 	_continued(true)
 	assert_int(_kit.entries().size()).is_equal(2)
 	assert_array(Array(_kit.lines)).is_empty()
@@ -110,8 +109,8 @@ func test_a_missing_or_unreadable_ledger_is_nothing() -> void:
 	assert_array(Array(_kit.lines)).is_empty()
 
 
-## A save read from its backup may be older than the ledger, so the ledger is held to
-## nothing until the next write.
+## A save read from its backup may be older than the ledger, so the ledger is not checked
+## until the next write.
 func test_a_save_restored_from_its_backup_holds_the_ledger_to_nothing() -> void:
 	var controller: RunController = _started(true)
 	for step: int in 3:
@@ -124,7 +123,7 @@ func test_a_save_restored_from_its_backup_holds_the_ledger_to_nothing() -> void:
 
 
 ## A crash between the save and the ledger leaves the ledger one write behind: the save
-## keeps the number the ledger held before, so that is no offence.
+## holds the previous number, which is not an offence.
 func test_a_ledger_one_write_behind_is_no_offence() -> void:
 	var controller: RunController = _started(true)
 	assert_bool(_kit.one_command(controller)).is_true()
@@ -153,7 +152,7 @@ func test_a_hand_edited_run_save_loads_and_is_filed_once() -> void:
 	assert_str(entries[0].detector).is_equal(FileEntry.SEAL)
 	assert_array(entries[0].figures.keys()).is_empty()
 	assert_int(FileWatchKit.corrections(again)).is_equal(1)
-	# Its next write seals it again, so the next load is quiet.
+	# The next write seals it again, so the next load is quiet.
 	assert_bool(_kit.one_command(again)).is_true()
 	_continued(true)
 	assert_int(_kit.entries().size()).is_equal(1)

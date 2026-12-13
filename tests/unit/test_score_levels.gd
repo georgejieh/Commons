@@ -90,19 +90,19 @@ func test_card_grain_is_the_rank_value() -> void:
 func test_a_level_change_shows_in_the_next_play() -> void:
 	var levels: HandLevels = HandLevels.new(Scorer.DEFAULT_PARAMS.max_level)
 	var pair: Pattern.Type = Pattern.Type.PAIR
-	var was: ScoreBreakdown = Scorer.score_play(
+	var before_raise: ScoreBreakdown = Scorer.score_play(
 		_cards("99"), _pattern("99"), levels.level_of(pair), 0, false, _stack
 	)
-	assert_float(was.total).is_equal(18.0 * 3.0)
+	assert_float(before_raise.total).is_equal(18.0 * 3.0)
 	levels.raise(pair)
-	var now: ScoreBreakdown = Scorer.score_play(
+	var after_raise: ScoreBreakdown = Scorer.score_play(
 		_cards("99"), _pattern("99"), levels.level_of(pair), 0, false, _stack
 	)
-	# A level raises Rate only: Grain stays the cards' values.
-	assert_float(now.grain).is_equal(18.0)
-	assert_float(now.rate).is_equal(8.0)
-	assert_float(now.zeal).is_equal(1.0)
-	assert_float(now.total).is_equal(144.0)
+	# A level raises Rate only; Grain stays the cards' values.
+	assert_float(after_raise.grain).is_equal(18.0)
+	assert_float(after_raise.rate).is_equal(8.0)
+	assert_float(after_raise.zeal).is_equal(1.0)
+	assert_float(after_raise.total).is_equal(144.0)
 	assert_int(levels.level_of(Pattern.Type.TRIO)).is_equal(1)
 
 

@@ -1,11 +1,6 @@
 extends GdUnitTestSuite
-## A villager family's own hunger and Denunciation (ADR 0048): a household's own Quota is
-## a share of the curve's target with no norm, file or boss on it, for the rounds the
-## Quota ran; what reached it is what it banked as landlord and was paid at the splits;
-## at the close its hunger falls when it met that Quota and rises when it missed, the
-## player, a boss and a run with no roster left alone; both counts stay between none and
-## the most, each has two bands, and the bands move the honesty the family claims at, with
-## Qin's own shift taking the lower.
+## A villager family's hunger and Denunciation: a household's Quota share, its take, how
+## hunger moves at the close, who is untouched, and the bands that set claimed honesty.
 
 const VILLAGE: VillageBook = preload("res://data/villagers/village.tres")
 const METERS: MeterTable = preload("res://data/run/meters.tres")
@@ -14,13 +9,13 @@ const POOL: int = 1000
 const VILLAGER: String = "wang"
 ## The landlord in seat 1.
 const LANDLORD: String = "zhao"
-## The first small Quota's own target on the curve, and its rounds.
+## Target of the first small Quota on the curve, and its number of rounds.
 const TARGET: float = 1500.0
 const ROUNDS: int = 4
 
 
-## A roster run with the player in seat 0, the landlord in seat 1 and Wang in seat 2, in
-## the first small Quota after all its rounds.
+## Returns a roster run with the player in seat 0, the landlord in seat 1 and Wang in seat
+## 2, at the end of all rounds of the first small Quota.
 func _state() -> RunState:
 	var state: RunState = RunState.new(7)
 	Roster.start(state, VILLAGE, [])
@@ -37,7 +32,8 @@ func _row(id: String) -> int:
 	return METERS.source(id).amount
 
 
-## The events of a Quota in which the landlord banked banked and Wang was paid paid.
+## Returns the events of a Quota in which the landlord banked `banked` and Wang was paid
+## `paid`.
 func _quota(banked: float, paid: int) -> Array[RunEvent]:
 	var events: Array[RunEvent] = []
 	events.append(RunEvent.new(RunEvent.Type.BANKED, 1, 0, banked))
@@ -60,11 +56,12 @@ func test_the_rows_and_bands_are_data() -> void:
 	assert_int(METERS.villager_marked).is_equal(METERS.denunciation.mid)
 	assert_int(METERS.villager_hungry).is_equal(40)
 	assert_int(METERS.villager_starving).is_equal(70)
-	# The player's own caught-lie row is the player's alone.
+	# The player's caught-lie row is separate from the villagers' row.
 	assert_int(_row(RunMeters.CAUGHT_LIE)).is_equal(3)
 
 
-## Half the curve's target, for the rounds the Quota ran of the most it may.
+## A household's Quota is a percent of the curve's target, scaled by rounds run out of the
+## maximum.
 func test_a_households_quota_is_half_the_curves_target_for_the_rounds_run() -> void:
 	var sets: SetConfig = SetConfig.new()
 	assert_float(sets.target(1, RunState.SetType.SMALL)).is_equal(TARGET)
@@ -78,8 +75,8 @@ func test_a_households_quota_is_half_the_curves_target_for_the_rounds_run() -> v
 	assert_float(asked).is_equal_approx(boss * 0.4 * 3.0 / 4.0, 1e-6)
 
 
-## What the landlord banked and the shares a villager was paid are its take; the player's
-## seat is left out, and a caught claim's nothing adds nothing.
+## A villager's take is what the landlord banked plus the shares paid to it. The player's
+## seat is excluded, and a share caught as a lie adds nothing.
 func test_the_take_counts_the_landlords_bank_and_the_peasants_shares() -> void:
 	var events: Array[RunEvent] = _quota(400.5, 120)
 	events.append(RunEvent.new(RunEvent.Type.BANKED, 2, 0, 80.0))
@@ -93,8 +90,8 @@ func test_the_take_counts_the_landlords_bank_and_the_peasants_shares() -> void:
 	assert_bool(took.has(RunState.DEFAULT_TABLE[0])).is_false()
 
 
-## At or over its own Quota a household's hunger falls by the met row; under it, it rises
-## by the missed row; each family once, logged with the change and the hunger reached.
+## A household at or over its Quota loses hunger by the met row; under it, it gains hunger
+## by the missed row. Each family is moved once, logged with the change and the new hunger.
 func test_a_met_quota_lowers_hunger_and_a_missed_one_raises_it() -> void:
 	var state: RunState = _state()
 	state.villager_hunger[LANDLORD] = 60
@@ -113,8 +110,8 @@ func test_a_met_quota_lowers_hunger_and_a_missed_one_raises_it() -> void:
 	assert_float(moves[1].amount).is_equal(50.0)
 
 
-## A caught claim is paid nothing, so a household caught at every split takes nothing
-## from the Commons and misses its Quota.
+## A caught claim is paid nothing, so a household caught at every split takes nothing from
+## the Commons and misses its Quota.
 func test_a_household_caught_every_split_misses_its_quota() -> void:
 	var state: RunState = _state()
 	var configs: Array[BotConfig] = RunScript.bots()
@@ -130,8 +127,8 @@ func test_a_household_caught_every_split_misses_its_quota() -> void:
 	assert_int(state.villager_hunger[VILLAGER]).is_equal(_row(VillagerStates.MISSED))
 
 
-## The household's Quota is the curve's: a norm raised by overfulfilment, the family's
-## file and a False Report move the player's target and not the household's.
+## The household's Quota comes straight from the curve: a raised norm, the family's file and
+## a False Report change the player's target but not the household's.
 func test_the_households_quota_has_no_norm_or_file_on_it() -> void:
 	var state: RunState = _state()
 	state.norm_steps = 3
@@ -144,7 +141,7 @@ func test_the_households_quota_has_no_norm_or_file_on_it() -> void:
 	assert_int(state.villager_hunger[VILLAGER]).is_equal(0)
 
 
-## A Quota closed in two rounds of four asks half as much of a household.
+## A Quota closed in two of four rounds asks half as much of a household.
 func test_a_quick_quota_asks_less() -> void:
 	var quick: RunState = _state()
 	quick.round_index = 2
@@ -153,8 +150,8 @@ func test_a_quick_quota_asks_less() -> void:
 	assert_int(quick.villager_hunger[VILLAGER]).is_equal(_row(VillagerStates.MISSED))
 
 
-## The player's seat, a boss's seat and every family not seated keep what they had; a run
-## with no roster moves nobody.
+## The player's seat, a boss's seat and unseated families keep their hunger; a run with no
+## roster moves nobody.
 func test_only_seated_villagers_that_are_not_a_boss_are_moved() -> void:
 	var state: RunState = _state()
 	state.villager_hunger["li"] = 45
@@ -187,9 +184,9 @@ func test_hunger_stays_between_none_and_the_most() -> void:
 	assert_int(starved.villager_hunger[VILLAGER]).is_equal(most)
 
 
-## One missed Quota marks a household hungry and a second running starving (0, 40, 80);
-## met Quotas bring it down by 20 each, so from 80 the first leaves it hungry at 60, the
-## second still hungry at 40, and the third at 20 no longer hungry.
+## One missed Quota makes a household hungry and a second in a row starving (0, 40, 80).
+## Each met Quota lowers hunger by 20: from 80 it is hungry at 60, still hungry at 40, and
+## no longer hungry at 20.
 func test_the_bands_over_consecutive_quotas() -> void:
 	var state: RunState = _state()
 	var bands: Array[VillagerStates.Hunger] = []
@@ -231,7 +228,7 @@ func test_the_two_bands_of_each_count() -> void:
 		assert_int(VillagerStates.watch(state, VILLAGER, METERS)).is_equal(case[1])
 
 
-## One caught lie watches a family; a second marks it.
+## One caught lie puts a family on watch; a second marks it.
 func test_the_villagers_own_caught_lie_row_watches_then_marks() -> void:
 	var state: RunState = _state()
 	var events: Array[RunEvent] = []
@@ -249,7 +246,8 @@ func test_the_villagers_own_caught_lie_row_watches_then_marks() -> void:
 	assert_int(state.villager_denunciation[VILLAGER]).is_equal(most)
 
 
-## Hungry lowers a level, starving is the lowest, watched raises a level after hunger.
+## Hungry lowers the level by one, starving sets the lowest, and watched raises it by one
+## after hunger.
 func test_the_honesty_each_state_claims_at() -> void:
 	var low: Personality.Level = Personality.Level.LOW
 	var mid: Personality.Level = Personality.Level.MID
@@ -274,9 +272,8 @@ func test_the_honesty_each_state_claims_at() -> void:
 		assert_int(level).override_failure_message(str(case)).is_equal(case[3])
 
 
-## The claim reads the counts through TraitShifts, as Qin's shift is read: Wang, with no
-## shift, claims at the level its hunger and watch give; Qin takes the lower of that and
-## its Famine shift.
+## TraitShifts sets the honesty a family claims at. Wang, with no shift, claims at the level
+## its hunger and watch give; Qin takes the lower of that and its Famine shift.
 func test_trait_shifts_set_the_honesty_alone_and_with_qins_shift() -> void:
 	var state: RunState = _state()
 	state.table.assign([RunState.DEFAULT_TABLE[0], "qin", VILLAGER])
@@ -288,11 +285,11 @@ func test_trait_shifts_set_the_honesty_alone_and_with_qins_shift() -> void:
 	TraitShifts.apply(state, configs, VILLAGE, METERS)
 	assert_float(configs[2].honesty).is_equal_approx(table.honesty[Personality.Level.LOW], 1e-6)
 	assert_float(configs[2].lie_share).is_equal_approx(table.lie_share[Personality.Level.LOW], 1e-6)
-	# Fed again, Wang is back at its own.
+	# Once fed, Wang returns to its own level.
 	state.villager_hunger[VILLAGER] = 0
 	TraitShifts.apply(state, configs, VILLAGE, METERS)
 	assert_float(configs[2].honesty).is_equal_approx(table.honesty[Personality.Level.HIGH], 1e-6)
-	# Qin, Mid of its own, watched: High below the Famine band, Low at it (the lower).
+	# Qin (Mid of its own) when watched: High below the Famine band, Low at it (the lower).
 	state.villager_denunciation["qin"] = METERS.villager_watched
 	TraitShifts.apply(state, configs, VILLAGE, METERS)
 	assert_float(configs[1].honesty).is_equal_approx(table.honesty[Personality.Level.HIGH], 1e-6)
@@ -307,7 +304,8 @@ func test_trait_shifts_set_the_honesty_alone_and_with_qins_shift() -> void:
 	assert_float(configs[1].honesty).is_equal_approx(table.honesty[Personality.Level.LOW], 1e-6)
 
 
-## Starvation takes the hungriest seated family; on a tie the one fed least, then the later.
+## Starvation takes the hungriest seated family; on a tie, the one fed least, then the later
+## seat.
 func test_starvation_takes_the_hungriest() -> void:
 	var state: RunState = _state()
 	state.table.assign([RunState.DEFAULT_TABLE[0], "li", "chen"])

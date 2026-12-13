@@ -1,13 +1,9 @@
 extends GdUnitTestSuite
-## Campaigns at the table and in the shops (ADR 0021): the tray shows the held leaflets
-## clear of the hand, the buttons, the notice and the prompt line; arming and cancelling
-## leave nothing behind; a leaflet that cannot be used says so at full strength; a use
-## plays out and leaves no node behind; a quiet replay shows only the end state; the
-## keyboard reaches the tray; every Campaign paper is aged at stage 0 and more at the
-## last stage; and the shops offer a Campaign and its tray without passing 1080.
+## Campaigns at the table and in the shops: the tray, arming and cancelling, using a leaflet,
+## quiet replay, keyboard reach, paper wear by stage, and the shops' Campaign offers.
 
 const SEED: int = 4242
-## How many seeds the opening test may try before it fails.
+## Most seeds the opening test may try before it fails.
 const OPENING_SEEDS: int = 8
 const WAIT_SECONDS: float = 6.0
 const SCREEN: Vector2i = Vector2i(1920, 1080)
@@ -31,7 +27,7 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## Tests hand the player Campaigns directly; a run only gets them from a shop.
+## Tests give the player Campaigns directly; a run only gets them from a shop.
 func _hold(held: Array[String]) -> void:
 	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.inventory.consumables.assign(held)
@@ -42,7 +38,7 @@ func _record_size() -> int:
 	return loop.record.commands.size()
 
 
-## Plays the player's seat until the run waits on moment.
+## Plays the player's seat until the run waits on `moment`.
 func _drive_to(moment: int) -> bool:
 	var driver: ControllerScript = ControllerScript.new()
 	for _step: int in 900:
@@ -134,8 +130,8 @@ func test_arming_then_cancelling_leaves_no_state_behind() -> void:
 	assert_int(_record_size()).is_equal(commands)
 
 
-## A leaflet that cannot be used now stays at full strength, so it never reads as gone,
-## and says so in its own red line, with the reason in its slip.
+## A leaflet that cannot be used stays at full strength, so it never reads as gone, and
+## says so in its own red line, with the reason in its slip.
 func test_a_leaflet_that_cannot_be_used_says_so_at_full_strength() -> void:
 	_hold(["mutual_aid", "grain_loan"])
 	assert_bool(_drive_to(RunController.AWAIT_BID)).is_true()
@@ -245,8 +241,8 @@ func test_the_keyboard_reaches_the_tray_and_backs_out() -> void:
 	assert_int(tray.cursor_slot()).is_equal(-1)
 
 
-## Nothing drawn is clean: the paper is aged at stage 0 and more so at the last stage,
-## and every piece draws at both.
+## Nothing drawn is clean: the paper is aged at stage 0 and more at the last stage, and
+## every piece draws at both.
 func test_campaign_paper_is_aged_and_wears_with_the_stage() -> void:
 	ArtStages.stage_override = 0
 	var fresh: float = BowlGrime.wear()
@@ -317,7 +313,7 @@ func _check_inside(root: Node, where: String) -> void:
 		if not control.is_visible_in_tree() or control is TextureRect or control is ColorRect:
 			continue
 		# The page's margin box may run past the bottom by its own margin, as every page
-		# does; it must still fit the width, and what it holds must fit.
+		# does; it must still fit the width, and its contents must fit.
 		if control is MarginContainer and control.get_parent() == root:
 			assert_float(control.size.x).is_less_equal(float(SCREEN.x))
 			continue
@@ -332,8 +328,8 @@ func _check_inside(root: Node, where: String) -> void:
 
 
 func test_the_opening_offers_play_on_and_plays_on() -> void:
-	# Mutual Aid opens only for a peasant, and which seed makes the player one before
-	# the run's end moves with the Quota targets: take the first seed that does.
+	# Mutual Aid opens only for a peasant, and which seed makes the player one before the
+	# run's end changes with the Quota targets, so take the first seed that does.
 	var reached: bool = false
 	for step: int in OPENING_SEEDS:
 		if step > 0:

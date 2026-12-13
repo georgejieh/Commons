@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The run moves only along its transition table, and the documented diagram matches it.
+## The run moves only along its transition table, and the architecture diagram matches it.
 
 const ARCHITECTURE: String = "res://docs/ARCHITECTURE.md"
 const DIAGRAM_START: String = "stateDiagram-v2"
@@ -44,7 +44,7 @@ func test_sample_of_illegal_moves_is_refused() -> void:
 		assert_int(flow.move(sample[1])).is_equal(RunFlow.Reason.ILLEGAL_TRANSITION)
 
 
-## EVENT keeps its place for the saved phase numbers after it, and nothing moves to it.
+## Every state has an entry; all but EVENT are reachable, and no transition leads to EVENT.
 func test_every_state_has_an_entry_and_every_state_but_event_is_reachable() -> void:
 	var reached: Dictionary[int, bool] = {RunFlow.State.RUN_START: true}
 	for from: int in RunFlow.State.size():

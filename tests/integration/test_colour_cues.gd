@@ -1,12 +1,12 @@
 extends GdUnitTestSuite
-## Nothing the player needs is told by hue alone (ADR 0035): a seat low on cards says so
-## in words, a hinted card carries a pencilled tick in every state it can be in, and the
-## tutorial's slip refusing a click under reduced motion shows a cross with its border.
+## Nothing the player needs is shown by hue alone: a seat low on cards says so in words, a hinted
+## card shows a pencilled tick in every state it can be in, and the tutorial's slip shows a cross
+## with its border when it refuses a click under reduced motion.
 
 const SEED: int = 4301
 const SCREENS_AT: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
 const CARD: PackedScene = preload("res://ui/cards/card_view.tscn")
-## The narrowest strip of a card the fan leaves showing that the tick must sit in.
+## Narrowest visible strip of a card in the fan, which the tick must fit in.
 const STRIP: float = 40.0
 
 var _was_size: Vector2i
@@ -88,8 +88,8 @@ func test_a_hinted_card_shows_its_tick_in_every_state() -> void:
 		assert_bool(view.shows_hint_tick()).override_failure_message(str(state)).is_false()
 
 
-## The tick sits above the card's left edge, in the strip the fan leaves showing, and
-## takes no part in the card's size or its clicks.
+## The tick sits above the card's left edge, in the visible strip of the fan, and does not affect
+## the card's size or clicks.
 func test_the_tick_leaves_the_card_layout_and_hit_box_alone() -> void:
 	var view: CardView = _card()
 	var size: Vector2 = view.size
@@ -106,7 +106,7 @@ func test_the_tick_leaves_the_card_layout_and_hit_box_alone() -> void:
 	assert_int(mark.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 
 
-## Rough at stage 0 and rougher at the last stage: the wear it draws at grows.
+## The tick is drawn rough at stage 0 and rougher at the last stage: its wear grows.
 func test_the_tick_is_drawn_rough_and_rougher_with_the_stage() -> void:
 	var view: CardView = _card()
 	var wears: Array[float] = []
@@ -128,9 +128,8 @@ func _slip() -> TutorialSlip:
 	return slip
 
 
-## Under reduced motion a refusal shows the cross and darkens the slip's own paper toward
-## the refusal's red for its moment, in place of a hard square border round the torn paper
-## (fix 9); both go together.
+## Under reduced motion a refusal shows the cross and tints the slip's paper toward the refusal red
+## for its duration, instead of a hard square border round the torn paper; both appear together.
 func test_a_refusal_under_reduced_motion_shows_a_cross_for_its_moment() -> void:
 	Settings.set_value("reduced_motion", true)
 	var slip: TutorialSlip = _slip()

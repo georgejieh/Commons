@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## The teammate's effort falls from full at a fair share to its own cooperation at
-## a full share, and a slacking bot still plays only legal moves.
+## A teammate's effort falls from full at a fair share to its own cooperation at a full
+## share, and a slacking bot still plays only legal moves.
 
 const PARAMS: FreeRideParams = preload("res://data/run/free_ride.tres")
 

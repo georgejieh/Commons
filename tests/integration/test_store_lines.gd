@@ -1,17 +1,11 @@
 extends GdUnitTestSuite
-## The store's lines (fix 6 of the table desk), at every text size on both windows: the
-## coupon booklet's label in the middle of its cover's face with its words centred, at
-## one, two and three digits; the head row's sign, booklet and rail's first line on one
-## centre line, the sign's middle, in both shops; a Campaign's leaflet on the cork
-## LEAF_CLEAR inside its frame, its kind's words evenly clear of its edges; the shelf's
-## things one after another, none over the next, with the room staged as the walk does;
-## price tags in two sizes with their words in the middle of their face; on the shelf each
-## thing and label evenly clear of its cubbyhole's boards, the labels and tags on one line.
+## Alignment in the stores at every text size and window: centring of the coupon booklet,
+## head row, leaflets, price tags and shelf items, and that shelf items never overlap.
 
 const SEED: int = 4242
-## Coupons with one, two and three digits.
+## Coupon counts with one, two and three digits.
 const COUNTS: Array[int] = [4, 22, 333]
-## The Campaigns the walk's fullest store frame holds (tools/playtest_room.gd).
+## The Campaigns the walk's fullest store frame holds.
 const WALK_CAMPAIGNS: Array[String] = ["grain_loan", "seizure_notice", "mutual_aid"]
 
 var _app: App
@@ -36,7 +30,7 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## The store at a text size on a window, with coupons held, once its head row is at rest.
+## Opens the store at a text size on a window, with coupons held, once its head row is at rest.
 func _open(
 	level: int, screen: Vector2i, coupons: int, screen_id: String = ScreenId.STORE
 ) -> StoreScreen:
@@ -59,15 +53,15 @@ func test_the_booklets_label_is_centred_on_its_face() -> void:
 		for screen: Vector2i in ClipCheck.SIZES:
 			for coupons: int in COUNTS:
 				var store: StoreScreen = await _open(level, screen, coupons)
-				var where: String = "text %d %s %d coupons" % [level, screen, coupons]
-				BookletCheck.check(self, store.blocks()["coupons"], where)
+				var context: String = "text %d %s %d coupons" % [level, screen, coupons]
+				BookletCheck.check(self, store.blocks()["coupons"], context)
 
 
 ## The sign hangs by its chains from the top and is the tallest, so the booklet's cover, by
-## its paint, comes to the middle of the sign's painted board (fix 10: 2 px apart), and the
-## rail's first line (the Reforms plate; in the black market its notes' first slip) to the
-## sign's middle, unless what hangs under them would end below the sign's foot: the
-## booklet's figures, or a rail of two lines, whether or not it holds two.
+## paint, is centred on the sign's painted board and the rail's first line (the Reforms plate;
+## in the black market its notes' first slip) on the sign's middle, unless what hangs under
+## them would end below the sign's foot: the booklet's figures, or a rail of two lines,
+## whether or not it holds two.
 func test_the_head_row_is_on_one_centre_line() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -80,7 +74,7 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 				var first: Control = rail.plate()
 				if store.market:
 					first = rail.get_parent().get_child(0).get_child(0)
-				var where: String = "%s text %d %s" % [screen_id, level, screen]
+				var context: String = "%s text %d %s" % [screen_id, level, screen]
 				var line: float = maxf(
 					first.size.y, ReformStrip.TAG_HEIGHT + RoomKit.ROOM.slip_drop
 				)
@@ -115,16 +109,14 @@ func test_the_head_row_is_on_one_centre_line() -> void:
 					(
 						assert_float(box.position.y)
 						. override_failure_message(
-							"%s: %s at %s, sign %s" % [where, piece, box, sign_box]
+							"%s: %s at %s, sign %s" % [context, piece, box, sign_box]
 						)
 						. is_equal_approx(top, 1.0)
 					)
 
 
-## The counter's papers paint one width within a pixel, a leaflet, a decree and an
-## envelope alike (fix 10: the envelope painted 197 px beside two of 193 in equal boxes),
-## and their paint and their stands' and easels' ends at or left of the doorway's jamb
-## (fix 12: at Largest the envelope's easel reached 1812, the jamb at about 1755).
+## The counter's papers (leaflet, decree, envelope) paint one width within a pixel, and their
+## paint and their stands' and easels' ends are at or left of the doorway's jamb.
 func test_the_counters_papers_paint_one_width() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -145,22 +137,22 @@ func test_the_counters_papers_paint_one_width() -> void:
 						. override_failure_message(past % [level, screen, reach, jamb])
 						. is_less_equal(jamb)
 					)
-			var where: String = (
+			var context: String = (
 				"text %d %s: widths %s for looks %s" % [level, screen, widths, looks]
 			)
-			assert_int(widths.size()).override_failure_message(where).is_greater(1)
-			assert_float(widths.min()).override_failure_message(where).is_greater(0.0)
+			assert_int(widths.size()).override_failure_message(context).is_greater(1)
+			assert_float(widths.min()).override_failure_message(context).is_greater(0.0)
 			var spread: float = widths.max() - widths.min()
-			assert_float(spread).override_failure_message(where).is_less_equal(1.0)
+			assert_float(spread).override_failure_message(context).is_less_equal(1.0)
 
 
-## At every text size a Campaign's leaflet on the cork stands inside the cork's frame, and
-## its kind's words keep the same room either side and KIND_CLEAR at least, with the
-## longest names held, and with what the walk's fullest frame holds: a private leaflet that
-## says "Not now" was 4 px from the painted frame at Largest.
+## At every text size a Campaign's leaflet on the cork is inside the cork's frame and its
+## kind's words keep equal room on both sides and at least KIND_CLEAR, with the longest names
+## and with what the walk's fullest frame holds, including a private leaflet that says
+## "Not now".
 func test_a_campaigns_leaflet_keeps_clear_of_the_corks_frame() -> void:
-	for held: Array[String] in [TableWorstCase.longest_campaigns(_app), WALK_CAMPAIGNS]:
-		_app.controller.run_loop().state.inventory.consumables.assign(held)
+	for held_campaigns: Array[String] in [TableWorstCase.longest_campaigns(_app), WALK_CAMPAIGNS]:
+		_app.controller.run_loop().state.inventory.consumables.assign(held_campaigns)
 		await _leaflets_clear_of_the_frame()
 
 
@@ -169,14 +161,14 @@ func _leaflets_clear_of_the_frame() -> void:
 		for screen: Vector2i in ClipCheck.SIZES:
 			var store: StoreScreen = await _open(level, screen, COUNTS[1])
 			var cork: Rect2 = store.blocks()["board"].get_global_rect()
-			# The frame as painted: its groove at the foot reads as its edge (fix 8).
+			# The frame as painted: its groove at the foot counts as its edge.
 			var frame: Vector4 = RoomKit.ROOM.board_frame
 			cork = cork.grow_individual(-frame.x, -frame.y, -frame.z, -frame.w)
-			var where: String = "text %d %s" % [level, screen]
+			var context: String = "text %d %s" % [level, screen]
 			var leaflets: Array[Node] = store.campaign_stall.tray.find_children(
 				"*", "CampaignLeaflet", true, false
 			)
-			assert_int(leaflets.size()).override_failure_message(where).is_greater(0)
+			assert_int(leaflets.size()).override_failure_message(context).is_greater(0)
 			for found: Node in leaflets:
 				var leaflet: CampaignLeaflet = found
 				if not leaflet.is_visible_in_tree():
@@ -184,27 +176,28 @@ func _leaflets_clear_of_the_frame() -> void:
 				var box: Rect2 = leaflet.get_global_rect()
 				(
 					assert_bool(cork.grow(0.5 - StoreCounter.LEAF_CLEAR).encloses(box))
-					. override_failure_message("%s: %s out of %s" % [where, box, cork])
+					. override_failure_message("%s: %s out of %s" % [context, box, cork])
 					. is_true()
 				)
 				var kind: Rect2 = BookletCheck.printed(leaflet.kind_label())
 				var left: float = kind.position.x - box.position.x
 				var right: float = box.end.x - kind.end.x
-				var named: String = "%s: kind %s in %s" % [where, kind, box]
-				assert_float(minf(left, right)).override_failure_message(named).is_greater_equal(
+				var message: String = "%s: kind %s in %s" % [context, kind, box]
+				assert_float(minf(left, right)).override_failure_message(message).is_greater_equal(
 					CampaignLeaflet.KIND_CLEAR - 1.0
 				)
-				assert_float(absf(left - right)).override_failure_message(named).is_less_equal(4.0)
+				assert_float(absf(left - right)).override_failure_message(message).is_less_equal(
+					4.0
+				)
 
 
-## What stands on the counter is one width, and its names are set at one size, the least
-## any of them needs (fix 8: "Surplus Sale" stood at 25 px capitals beside two at 19, and
-## the cards were 195 and 215 px wide at Largest), at every text size on both windows.
+## Everything on the counter is one width and its names are set at one size, the least any
+## of them needs, at every text size on both windows.
 func test_the_counters_cards_share_one_width_and_one_name_size() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			await _open(level, screen, COUNTS[2])
-			var where: String = "text %d %s" % [level, screen]
+			var context: String = "text %d %s" % [level, screen]
 			var sizes: Array[int] = []
 			var widths: Array[float] = []
 			for node: Node in get_tree().get_nodes_in_group(CounterPanel.ROW):
@@ -214,7 +207,7 @@ func test_the_counters_cards_share_one_width_and_one_name_size() -> void:
 				widths.append(panel.size.x)
 				if panel.name_label().visible:
 					sizes.append(panel.name_label().get_theme_font_size("font_size"))
-			var seen: String = "%s: widths %s, name sizes %s" % [where, widths, sizes]
+			var seen: String = "%s: widths %s, name sizes %s" % [context, widths, sizes]
 			assert_int(widths.size()).override_failure_message(seen).is_greater(1)
 			for width: float in widths:
 				assert_float(width).override_failure_message(seen).is_equal_approx(widths[0], 0.5)
@@ -222,16 +215,16 @@ func test_the_counters_cards_share_one_width_and_one_name_size() -> void:
 				assert_int(font_size).override_failure_message(seen).is_equal(sizes[0])
 
 
-## On the shelf every cubbyhole's group stands centred between its posts by paint
-## (ShelfCheck), and the labels and the deck cards' price tags share one centre line, in
-## both shops at every text size on both windows.
+## On the shelf every cubbyhole's group is centred between its posts by paint (ShelfCheck),
+## and the labels and the deck cards' price tags share one centre line, in both shops at
+## every text size on both windows.
 func test_the_shelf_keeps_one_line_and_even_boards() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
 				var store: StoreScreen = await _open(level, screen, COUNTS[1], screen_id)
-				var where: String = "%s text %d %s" % [screen_id, level, screen]
-				ShelfCheck.check(self, store, where)
+				var context: String = "%s text %d %s" % [screen_id, level, screen]
+				ShelfCheck.check(self, store, context)
 				var line: float = -1.0
 				for found: Node in store.shelf.row.find_children("*", "PropButton", true, false):
 					var prop: PropButton = found
@@ -242,7 +235,7 @@ func test_the_shelf_keeps_one_line_and_even_boards() -> void:
 						line = middle
 					(
 						assert_float(middle)
-						. override_failure_message(where + " " + prop.text)
+						. override_failure_message(context + " " + prop.text)
 						. is_equal_approx(line, 1.0)
 					)
 				if store.market:
@@ -251,22 +244,21 @@ func test_the_shelf_keeps_one_line_and_even_boards() -> void:
 					var middle: float = (tag as Control).get_global_rect().get_center().y
 					(
 						assert_float(middle)
-						. override_failure_message("%s tag '%s'" % [where, (tag as Button).text])
+						. override_failure_message("%s tag '%s'" % [context, (tag as Button).text])
 						. is_equal_approx(line, 1.0)
 					)
 
 
-## Two sizes of price tag, not four: the large (a stall's card, a Directive) one height and
-## one type size, the small (the counter, the shelf's deck cards) the same; and on each the
-## words stand in the middle of its green face, in both shops at every text size on both
-## windows.
+## Price tags come in two sizes: the large (a stall's card, a Directive) with one height and
+## type size, and the small (the counter, the shelf's deck cards) likewise. On each the words
+## are centred on the green face, in both shops at every text size on both windows.
 func test_tags_come_in_two_sizes_with_their_words_on_the_face() -> void:
 	var face: Vector2 = RoomKit.ROOM.tag_face
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
 				var store: StoreScreen = await _open(level, screen, COUNTS[1], screen_id)
-				var where: String = "%s text %d %s" % [screen_id, level, screen]
+				var context: String = "%s text %d %s" % [screen_id, level, screen]
 				var kinds: Dictionary[bool, Array] = {true: [], false: []}
 				for found: Node in store.find_children("*", "Button", true, false):
 					var tag: Button = found
@@ -288,7 +280,7 @@ func test_tags_come_in_two_sizes_with_their_words_on_the_face() -> void:
 					(
 						assert_float(words.get_center().x)
 						. override_failure_message(
-							"%s '%s' %s: words %s" % [where, tag.text, rect, words]
+							"%s '%s' %s: words %s" % [context, tag.text, rect, words]
 						)
 						. is_equal_approx(middle, 1.5)
 					)
@@ -296,25 +288,25 @@ func test_tags_come_in_two_sizes_with_their_words_on_the_face() -> void:
 					var tags: Array = kinds[large]
 					for tag: Button in tags:
 						var first: Button = tags[0]
-						var named: String = (
-							"%s large %s '%s' against '%s'" % [where, large, tag.text, first.text]
+						var message: String = (
+							"%s large %s '%s' against '%s'" % [context, large, tag.text, first.text]
 						)
-						assert_float(tag.size.y).override_failure_message(named).is_equal_approx(
+						assert_float(tag.size.y).override_failure_message(message).is_equal_approx(
 							first.size.y, 0.5
 						)
 						(
 							assert_int(tag.get_theme_font_size("font_size"))
-							. override_failure_message(named)
+							. override_failure_message(message)
 							. is_equal(first.get_theme_font_size("font_size"))
 						)
 
 
-## Where a button's words are printed on the screen, as its alignment sets them in the room
-## its stylebox leaves.
+## Where a button's words are printed on the screen, given its alignment and the room its
+## stylebox leaves.
 func _printed(button: Button) -> Rect2:
 	var font: Font = button.get_theme_font("font")
 	var px: int = button.get_theme_font_size("font_size")
-	var wide: float = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var text_width: float = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var box: StyleBox = button.get_theme_stylebox("normal")
 	var room: Rect2 = button.get_global_rect().grow_individual(
 		-box.content_margin_left, 0.0, -box.content_margin_right, 0.0
@@ -324,13 +316,12 @@ func _printed(button: Button) -> Rect2:
 		HORIZONTAL_ALIGNMENT_CENTER: 0.5,
 		HORIZONTAL_ALIGNMENT_RIGHT: 1.0,
 	}
-	var left: float = room.position.x + (room.size.x - wide) * shares[button.alignment]
-	return Rect2(left, room.position.y, wide, room.size.y)
+	var left: float = room.position.x + (room.size.x - text_width) * shares[button.alignment]
+	return Rect2(left, room.position.y, text_width, room.size.y)
 
 
-## The shelf's things stand one after another, none reaching over the next, at every text
-## size on both windows, with the store staged as the walk's fullest frame stages it: the
-## walk's "Reroll" lay 6 px over "Black market" at Largest.
+## Shelf items follow one another with none overlapping, at every text size on both windows,
+## with the store staged as the walk's fullest frame stages it.
 func test_the_shelfs_things_do_not_overlap() -> void:
 	var loop: RunLoop = _app.controller.run_loop()
 	loop.state.inventory.consumables.assign(TableWorstCase.longest_campaigns(_app))
@@ -342,13 +333,13 @@ func test_the_shelfs_things_do_not_overlap() -> void:
 			var store: StoreScreen = await _open(level, screen, COUNTS[2])
 			var end: float = -INF
 			for child: Node in store.shelf.row.get_children():
-				var thing: Control = child as Control
-				if not thing.visible:
+				var control: Control = child as Control
+				if not control.visible:
 					continue
-				var box: Rect2 = thing.get_global_rect()
+				var box: Rect2 = control.get_global_rect()
 				var seen: String = (
 					"text %d %s: %s at %s, the last ended at %.1f"
-					% [level, screen, thing.name, box, end]
+					% [level, screen, control.name, box, end]
 				)
 				assert_float(box.position.x).override_failure_message(seen).is_greater_equal(
 					end - 0.5

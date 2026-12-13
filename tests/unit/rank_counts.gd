@@ -1,6 +1,6 @@
 class_name RankCounts
 extends RefCounted
-## Helpers for tests that work on count vectors.
+## Helpers for tests that work with rank count vectors.
 
 
 static func describe(counts: PackedByteArray) -> String:

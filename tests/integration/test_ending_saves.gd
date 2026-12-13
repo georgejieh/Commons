@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0024 in a run: the loop counts each finished round and the player's rounds as
-## landlord, a new Year starts them again, they survive a save, a schema 9 save migrates,
-## and a save taken at the run's end, survived or dead by either meter, reloads to the
-## same ending.
+## Run counters and endings: the loop counts each finished round and the player's rounds as
+## landlord, a new Year restarts them, they survive a save, a schema 9 save migrates, and a
+## save taken at the run's end (survived or dead by either meter) reloads to the same ending.
 
 const SEED: int = 3505
 const METERS: MeterTable = preload("res://data/run/meters.tres")
@@ -141,8 +140,8 @@ func test_a_save_at_the_runs_end_reloads_to_the_same_ending() -> void:
 		assert_bool(controller.seats.has_village()).is_true()
 
 
-## A run that really dies, by a missed Quota whose Famine reaches death, saves at the
-## run's end, and that save shows the same death.
+## A run that really dies, by a missed Quota whose Famine reaches death, is saved at the run's
+## end, and that save shows the same death.
 func test_a_run_that_dies_in_play_reloads_to_its_death() -> void:
 	var table: MeterTable = METERS.duplicate()
 	var sources: Array[MeterSource] = []

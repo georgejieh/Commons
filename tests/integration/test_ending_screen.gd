@@ -1,13 +1,9 @@
 extends GdUnitTestSuite
-## The ending screen (ADR 0024) for every ending and both deaths, at 1920x1080 and at the
-## Steam Deck's 1280x800, with all 14 families: everything is on the screen, or in the
-## epilogue's list, which scrolls and takes focus when it overflows; the type is large
-## dark ink; the lines arrive one after another and an accept press shows the rest; reduced
-## motion shows them at once; the note is only where it belongs; a death has no
-## epilogue; and a run's real end reaches it, while the demo keeps its own closing.
+## The ending screen for every ending and both deaths at 1920x1080 and 1280x800: layout,
+## the scrolling epilogue, line-by-line reveal, reduced motion, and how a run reaches it.
 
 const READABLE: int = 16
-## Each outcome's Famine, Denunciation and rounds as landlord of four.
+## Each outcome's Famine, Denunciation and rounds as landlord out of four.
 const CASES: Dictionary[String, Array] = {
 	"secret_contract": [30, 20, 0],
 	"the_commons": [10, 10, 0],
@@ -39,9 +35,8 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## A run finished with the given outcome's numbers and a full village: warm, wary and
-## bitter families, one in reeducation, one deposed and two dead. Saved, then picked up
-## the way Continue does.
+## A run finished with the given outcome's numbers and a full village: warm, wary and bitter
+## families, one in reeducation, one deposed and two dead. Saved, then loaded as Continue does.
 func _finish(outcome: String) -> EndingScreen:
 	var values: Array = CASES[outcome]
 	var state: RunState = RunState.new(77)
@@ -78,7 +73,7 @@ func _labels(root: Node) -> Array[Label]:
 	return found
 
 
-func _check_inside(screen: EndingScreen, where: String) -> void:
+func _check_inside(screen: EndingScreen, context: String) -> void:
 	var visible_rect: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 	var list: EpilogueList = screen.epilogue()
 	for node: Node in screen.find_children("*", "Control", true, false):
@@ -90,29 +85,29 @@ func _check_inside(screen: EndingScreen, where: String) -> void:
 		var rect: Rect2 = control.get_global_rect()
 		(
 			assert_bool(visible_rect.encloses(rect))
-			. override_failure_message("%s: %s at %s" % [where, control.get_path(), rect])
+			. override_failure_message("%s: %s at %s" % [context, control.get_path(), rect])
 			. is_true()
 		)
 
 
-## The meters and class are figures, not prose: they stand outside the story's scroll,
-## whole on the screen beside the way home, so no fold can cut a tile (ADR 0034).
-func _check_figures(screen: EndingScreen, where: String) -> void:
+## The meters and class are figures, not prose: they sit outside the story's scroll, fully on
+## screen beside the way home, so no fold can cut a tile.
+func _check_figures(screen: EndingScreen, context: String) -> void:
 	var figures: HBoxContainer = screen.figures()
 	var scrolled: bool = screen.story_scroll().is_ancestor_of(figures)
-	assert_bool(scrolled).override_failure_message(where).is_false()
+	assert_bool(scrolled).override_failure_message(context).is_false()
 	assert_int(figures.get_child_count()).is_equal(3)
 	var visible_rect: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 	var home: Rect2 = screen.home_button().get_global_rect()
 	for tile: Node in figures.get_children():
 		var rect: Rect2 = (tile as Control).get_global_rect()
-		var at: String = "%s: %s" % [where, rect]
+		var at: String = "%s: %s" % [context, rect]
 		assert_bool(visible_rect.encloses(rect)).override_failure_message(at).is_true()
 		assert_bool(rect.intersects(home)).override_failure_message(at).is_false()
 		assert_bool(rect.intersects(screen.story_scroll().get_global_rect())).is_false()
 
 
-func _check_type(screen: EndingScreen, view: EndingView, where: String) -> void:
+func _check_type(screen: EndingScreen, view: EndingView, context: String) -> void:
 	var title_size: int = 0
 	var largest: int = 0
 	for label: Label in _labels(screen):
@@ -121,14 +116,14 @@ func _check_type(screen: EndingScreen, view: EndingView, where: String) -> void:
 		if label.text == view.title:
 			title_size = font_size
 		elif label.text == view.text or view.lines.has(label.text):
-			assert_int(font_size).override_failure_message(where).is_greater_equal(20)
+			assert_int(font_size).override_failure_message(context).is_greater_equal(20)
 			assert_object(label.get_theme_color("font_color")).is_equal(ScreenKit.INK)
 		elif label.text == view.note:
 			assert_int(font_size).is_equal(TextSize.px(EndingScreen.NOTE_SIZE))
 			assert_object(label.get_theme_color("font_color")).is_equal(ScreenKit.INK)
 		elif label.is_visible_in_tree() and not label.text.is_empty():
 			assert_int(font_size).override_failure_message(label.text).is_greater_equal(READABLE)
-	assert_int(title_size).override_failure_message(where).is_equal(largest)
+	assert_int(title_size).override_failure_message(context).is_equal(largest)
 	assert_int(title_size).is_greater_equal(EndingScreen.TITLE_MIN)
 
 
@@ -142,30 +137,30 @@ func test_every_ending_and_death_fits_both_screens_with_a_full_village() -> void
 				var screen: EndingScreen = _finish(outcome)
 				await await_idle_frame()
 				await await_idle_frame()
-				var where: String = "%s %s" % [outcome, screen_size]
+				var context: String = "%s %s" % [outcome, screen_size]
 				var view: EndingView = _app.controller.seats.ending()
-				assert_str(view.id).override_failure_message(where).is_equal(outcome)
-				_check_inside(screen, where)
-				_check_figures(screen, where)
-				# The title card gives up height first, so the story stands whole.
+				assert_str(view.id).override_failure_message(context).is_equal(outcome)
+				_check_inside(screen, context)
+				_check_figures(screen, context)
+				# The title card gives up height first, so the story stays whole.
 				var story: VScrollBar = screen.story_scroll().get_v_scroll_bar()
-				var at: String = "%s at text size %d" % [where, level]
+				var at: String = "%s at text size %d" % [context, level]
 				assert_float(story.max_value).override_failure_message(at).is_less_equal(
 					story.page + ClipCheck.SLACK
 				)
-				_check_type(screen, view, where)
-				_clips(screen, where)
+				_check_type(screen, view, context)
+				_clips(screen, context)
 				var list: EpilogueList = screen.epilogue()
 				if view.death:
-					assert_object(list).override_failure_message(where).is_null()
+					assert_object(list).override_failure_message(context).is_null()
 					continue
-				# Twelve living families on five shared lines (warm, wary, bitter and the two
-				# states), and the dead named on the two roll-call endings.
+				# Twelve living families on five shared lines (warm, wary, bitter and the two states), and
+				# the dead named on the two roll-call endings.
 				var roll_call: bool = outcome == "lean_years" or outcome == "full_granary"
 				assert_int(list.line_labels().size()).is_equal(5 + (1 if roll_call else 0))
 				var bar: VScrollBar = list.get_v_scroll_bar()
 				if bar.max_value > bar.page + 1.0:
-					assert_bool(list.can_scroll()).override_failure_message(where).is_true()
+					assert_bool(list.can_scroll()).override_failure_message(context).is_true()
 				else:
 					for label: Label in list.line_labels():
 						var rect: Rect2 = label.get_global_rect()
@@ -237,8 +232,8 @@ func test_a_death_has_its_record_and_the_way_home_only() -> void:
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(screen.home_button())
 
 
-## A death's page has no epilogue beside it, so its column sits in the middle of the
-## sheet both ways: as much room above its title card as below its last line.
+## A death's page has no epilogue beside it, so its column is centred on the sheet both ways:
+## as much room above its title card as below its last line.
 func test_a_deaths_column_is_centred_on_the_sheet() -> void:
 	Settings.set_value("reduced_motion", true)
 	get_tree().root.size = ClipCheck.SIZES[0]
@@ -246,7 +241,7 @@ func test_a_deaths_column_is_centred_on_the_sheet() -> void:
 	for frame: int in 4:
 		await await_idle_frame()
 	var heading: Control = screen.heading_row
-	# The story is centred in its scroll, which fills the columns (ADR 0034).
+	# The story is centred in its scroll, which fills the columns.
 	var story: Control = heading
 	while story != null and not (story.get_parent() is CenterContainer):
 		story = story.get_parent() as Control
@@ -297,8 +292,8 @@ func test_the_runs_end_reaches_the_ending_and_the_demo_keeps_its_closing() -> vo
 	assert_str(_app.screen_for(RunController.AWAIT_RUN_OVER)).is_equal(ScreenId.ENDING)
 
 
-## Every ending and death shows its picture whole, at its own shape, inside the printed
-## frame, with the title under the frame, at both screen sizes.
+## Every ending and death shows its picture whole, at its own shape, inside the printed frame,
+## with the title under the frame, at both screen sizes.
 func test_every_ending_hangs_its_picture_in_the_frame_with_the_title_below() -> void:
 	Settings.set_value("reduced_motion", true)
 	for screen_size: Vector2i in ClipCheck.SIZES:
@@ -307,34 +302,34 @@ func test_every_ending_hangs_its_picture_in_the_frame_with_the_title_below() -> 
 			var screen: EndingScreen = _finish(outcome)
 			await await_idle_frame()
 			await await_idle_frame()
-			var where: String = "%s %s" % [outcome, screen_size]
+			var context: String = "%s %s" % [outcome, screen_size]
 			var file: String = ScreenKit.ART.ending_path(outcome)
-			assert_str(file).override_failure_message(where).is_not_empty()
+			assert_str(file).override_failure_message(context).is_not_empty()
 			var pictures: Array[Node] = screen.find_children(
 				"EndingPicture", "TextureRect", true, false
 			)
-			assert_int(pictures.size()).override_failure_message(where).is_equal(1)
+			assert_int(pictures.size()).override_failure_message(context).is_equal(1)
 			var art: TextureRect = pictures[0]
-			assert_object(art.texture).override_failure_message(where).is_not_null()
+			assert_object(art.texture).override_failure_message(context).is_not_null()
 			var frames: Array[Node] = screen.find_children("*", "ArtFrame", true, false)
-			assert_int(frames.size()).override_failure_message(where).is_equal(1)
+			assert_int(frames.size()).override_failure_message(context).is_equal(1)
 			var frame: Rect2 = (frames[0] as Control).get_global_rect()
 			var shown: Rect2 = art.get_global_rect()
 			(
 				assert_bool(frame.grow(ClipCheck.SLACK).encloses(shown))
-				. override_failure_message(where)
+				. override_failure_message(context)
 				. is_true()
 			)
 			var picture: Vector2 = Vector2(art.texture.get_size())
 			var box: float = shown.size.x / shown.size.y
 			# The frame fits the picture, so the picture fills it at its own shape.
-			assert_float(box).override_failure_message(where).is_equal_approx(
+			assert_float(box).override_failure_message(context).is_equal_approx(
 				picture.x / picture.y, 0.06
 			)
 			var title: Label = _title_label(screen, _app.controller.seats.ending().title)
 			(
 				assert_float(title.get_global_rect().position.y)
-				. override_failure_message(where)
+				. override_failure_message(context)
 				. is_greater_equal(frame.end.y - ClipCheck.SLACK)
 			)
 
@@ -360,15 +355,15 @@ func test_an_ending_without_art_sets_its_title_in_the_frame() -> void:
 	assert_int(screen.find_children("*", "ArtFrame", true, false).size()).is_equal(1)
 
 
-## Nothing under root clips, as ClipCheck says (ADR 0034).
-func _clips(root: Node, where: String) -> void:
+## Checks that nothing under `root` clips, using ClipCheck.
+func _clips(root: Node, context: String) -> void:
 	var problems: PackedStringArray = []
-	ClipCheck.check(root, "%s at text size %d" % [where, TextSize.level()], problems)
+	ClipCheck.check(root, "%s at text size %d" % [context, TextSize.level()], problems)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## The Struggled ending's title carries its seal, drawn from the Chinese face (ADR 0024);
-## an ending with no seal carries none.
+## The Struggled ending's title carries its seal, drawn from the Chinese face; an ending with
+## no seal carries none.
 func test_struggled_carries_its_seal_and_no_other_ending_does() -> void:
 	var struggled: EndingScreen = _finish("struggled")
 	await await_idle_frame()

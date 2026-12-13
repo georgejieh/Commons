@@ -1,10 +1,10 @@
 extends GdUnitTestSuite
-## The rank picker stands beside the Cadre it asks about, never over it, and the card
-## stays above the dim, at both window sizes and every text size; inside its paper the
-## tickets keep one padding from the border and a clear gap under the prompt.
+## The rank picker sits beside the Cadre it asks about, never over it, and the card stays
+## above the dim, at both window sizes and every text size; inside its paper the tickets keep
+## one padding from the border and a clear gap under the prompt.
 
 const SEED: int = 4242
-## Inside the paper's printed border, which ends 17 px in.
+## Distance from the paper's edge to the end of its printed border, in pixels.
 const BORDER: float = 17.0
 
 var _app: App
@@ -29,7 +29,7 @@ func after_test() -> void:
 
 
 func test_the_picker_stands_beside_its_card_with_even_padding() -> void:
-	# Measured at rest: the strip's entrance scales it in.
+	# Measured at rest: the strip's entrance animation scales it.
 	Settings.set_value("reduced_motion", true)
 	var loop: RunLoop = _app.controller.run_loop()
 	for level: int in TextSize.count():
@@ -62,8 +62,8 @@ func _check(picker: RankPicker, card: Control, where: String) -> void:
 	var box: Rect2 = picker.get_global_rect()
 	var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 	assert_bool(screen.encloses(box)).override_failure_message("%s %s" % [where, box]).is_true()
-	var over: bool = box.grow(-ClipCheck.SLACK).intersects(card.get_global_rect())
-	assert_bool(over).override_failure_message("%s: over its card" % where).is_false()
+	var overlaps: bool = box.grow(-ClipCheck.SLACK).intersects(card.get_global_rect())
+	assert_bool(overlaps).override_failure_message("%s: over its card" % where).is_false()
 	assert_int(card.z_index).override_failure_message(where).is_greater(picker.scrim().z_index)
 	var chips: Array[RankChip] = picker.chips()
 	var first: Rect2 = chips[0].get_global_rect()

@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## The music follows the board: the cue comes from the Famine weight and the
-## landlord seat, the dread layers thin stems by volume only, and a new cue waits for a
-## bar line. Real music arrives from Suno; these tests use generated tones.
+## Music selection: the cue follows Famine and the landlord seat, dread layers fade stems by
+## volume only, and a new cue waits for a bar line. Tests use generated tones.
 
 const SCORE: MusicScore = preload("res://data/audio/music_score.tres")
 const CONFIG: HorrorConfig = preload("res://data/horror/horror_config.tres")
@@ -43,7 +42,7 @@ func test_a_waiting_cue_starts_when_playback_crosses_a_bar_even_between_frames()
 	_music.request("tone_famine")
 	assert_str(_music.pending_id()).is_equal("tone_famine")
 	var bar: float = village.bar_seconds()
-	# Frames either side of a bar line, neither within any tolerance of it.
+	# Frames on either side of a bar line, neither close enough to count as on it.
 	_music.check_bar(bar * 0.98)
 	assert_str(_music.current_id()).is_equal("tone_village")
 	_music.check_bar(bar * 1.02)
@@ -115,16 +114,16 @@ func test_stems_share_one_synchronized_stream_and_fade_by_volume() -> void:
 	board.settle()
 	_music.follow(board, CONFIG.layers, 1.0)
 	_finish_fades()
-	# Faded, not removed: the stem keeps its place in the stream at silent volume.
+	# Faded, not removed: the stem stays in the stream at silent volume.
 	assert_int(mix.stream_count).is_equal(2)
 	assert_float(mix.get_sync_stream_volume(1)).is_equal(AudioMixer.SILENT_DB)
 	assert_float(mix.get_sync_stream_volume(0)).is_equal_approx(0.0, 0.001)
 	_remove(cue)
 
 
-## Runs the stems' fades to their end.
+## Runs the stem fades to completion.
 func _finish_fades() -> void:
-	# Stepped: one step as long as a whole fade, so the test waits on no frame of play.
+	# Stepped: one step as long as a whole fade, so the test waits on no frames.
 	_music._process(SCORE.fade_seconds + 0.1)
 
 
@@ -143,12 +142,12 @@ func _tone(hertz: float) -> AudioStreamWAV:
 	return wav
 
 
-## A cue of generated tones, one per stem, added to the shipped score for one test.
-func _tone_cue(cue_id: String, names: Array[String]) -> MusicCue:
+## Adds a cue of generated tones, one per stem, to the shipped score for one test.
+func _tone_cue(cue_id: String, stem_labels: Array[String]) -> MusicCue:
 	var cue: MusicCue = MusicCue.new()
 	cue.id = cue_id
-	cue.stem_names = names
-	for index: int in names.size():
+	cue.stem_names = stem_labels
+	for index: int in stem_labels.size():
 		cue.stems.append(_tone(220.0 * (index + 1)))
 	var cues: Array[MusicCue] = SCORE.cues
 	cues.append(cue)

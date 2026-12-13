@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## Card-count announcements fire exactly once per threshold crossing: a play
-## that leaves a seat at 2 or 1 cards announces it once, the same count never announces
-## twice in a round, and no other play announces anything.
+## Card-count announcements fire exactly once per threshold crossing: a play leaving a seat
+## at 2 or 1 cards announces it once, never twice for the same count, and no other play
+## announces.
 
 const SEED: int = 3808
 const GAMES: int = 1000
@@ -36,20 +36,20 @@ func _play_and_check(
 	while not round_state.is_over() and actions < MAX_ACTIONS:
 		actions += 1
 		var seat: int = round_state.seat_to_act()
-		var was: int = round_state.remaining()[seat]
+		var previous_count: int = round_state.remaining()[seat]
 		var event_count: int = round_state.events().size()
 		round_state.apply(_random_action(round_state, stream))
-		var now: int = round_state.remaining()[seat]
-		var expected: bool = now != was and _rules.announces_at(now)
+		var current_count: int = round_state.remaining()[seat]
+		var expected: bool = current_count != previous_count and _rules.announces_at(current_count)
 		var calls: Array[int] = _announcements(round_state, event_count)
 		if expected:
 			crossings += 1
-			var key: String = "%d:%d" % [seat, now]
-			if calls != [now] or announced.has(key):
-				problems.append("seat %d at %d announced %s" % [seat, now, calls])
+			var key: String = "%d:%d" % [seat, current_count]
+			if calls != [current_count] or announced.has(key):
+				problems.append("seat %d at %d announced %s" % [seat, current_count, calls])
 			announced[key] = true
 		elif not calls.is_empty():
-			problems.append("seat %d at %d announced %s unasked" % [seat, now, calls])
+			problems.append("seat %d at %d announced %s unasked" % [seat, current_count, calls])
 	return crossings
 
 
@@ -63,9 +63,9 @@ func _random_action(round_state: RoundState, stream: RandomStream) -> RoundActio
 	return RoundAction.new(round_state.seat_to_act())
 
 
-func _announcements(round_state: RoundState, from: int) -> Array[int]:
+func _announcements(round_state: RoundState, first_event: int) -> Array[int]:
 	var values: Array[int] = []
-	for event: RoundEvent in round_state.events().slice(from):
+	for event: RoundEvent in round_state.events().slice(first_event):
 		if event.type == RoundEvent.Type.ANNOUNCED:
 			values.append(event.value)
 	return values

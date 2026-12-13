@@ -1,9 +1,7 @@
 extends GdUnitTestSuite
-## Envelopes (ADR 0021): the state store offers a Directive or a Campaign envelope a visit
-## and the black market a Parcel, drawn last on the shop stream; buying one opens it with
-## contents that are the same for the same seed and shift no later draw; keeping an item
-## issues it, holds it or plants it, refusals change nothing, and while one is open every
-## other shop command waits. All of it saves mid-opening and replays exactly.
+## Envelopes: the state store offers a Directive or Campaign envelope and the black market a
+## Parcel. Contents are seeded and shift no later draw, keeping issues, holds or plants the item,
+## other shop commands wait while one is open, and saving mid-opening replays exactly.
 
 const STORE: ShopParams = preload("res://data/run/default_shop.tres")
 const MARKET: ShopParams = preload("res://data/run/black_market.tres")
@@ -13,7 +11,7 @@ const RICH: int = 1000
 const KINDS: Array[String] = ["directive_envelope", "campaign_envelope", "deck_envelope"]
 
 
-## Puts one kind on the state store's counter, as only tests do.
+## Sets the state store's offer to the envelope `envelope_id`.
 func _offer(loop: RunLoop, envelope_id: String) -> void:
 	var stock: Array[String] = [envelope_id]
 	loop.visit.shop.envelopes.stock_with(stock)
@@ -50,8 +48,8 @@ func test_each_shop_offers_its_envelopes_the_same_for_the_same_seed() -> void:
 	assert_int(seen.size()).is_equal(KINDS.size())
 
 
-## The offer comes last on the shop stream and the contents on a stream of their own, so
-## every other draw a seed makes in the visit is as it was, rerolls included.
+## The offer is drawn last on the shop stream and the contents on their own stream, so other
+## draws in the visit, rerolls included, are unchanged.
 func test_envelopes_leave_every_other_draw_alone() -> void:
 	for seed_value: int in 6:
 		var loop: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
@@ -67,14 +65,14 @@ func test_envelopes_leave_every_other_draw_alone() -> void:
 		bare.state.coupons = RICH
 		bare.open_shop()
 		_same_stock(bare, loop)
-		# Opening an envelope before a reroll leaves the reroll's stock as it would be.
+		# Opening an envelope before a reroll does not change the reroll's stock.
 		assert_int(loop.player_envelope_buy(0)).is_equal(RunLoop.Reason.OK)
 		assert_int(loop.player_envelope_pick(EnvelopeCounter.NOTHING)).is_equal(RunLoop.Reason.OK)
 		var twin: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
 		assert_int(loop.player_reroll()).is_equal(RunLoop.Reason.OK)
 		assert_int(twin.player_reroll()).is_equal(RunLoop.Reason.OK)
 		_same_stock(twin, loop)
-		# Once bought, the place stays sold through a reroll.
+		# A bought place stays sold through a reroll.
 		assert_array(loop.visit.shop.envelopes.stock()).is_equal([EnvelopeCounter.SOLD])
 
 
@@ -109,7 +107,7 @@ func test_buying_opens_the_envelope_with_the_same_contents_for_a_seed() -> void:
 		var items: Array[EnvelopeItem] = loop.visit.shop.envelopes.items()
 		assert_int(items.size()).is_equal(3)
 		assert_array(_ids(items)).is_equal(_ids(twin.visit.shop.envelopes.items()))
-		# No item twice.
+		# No item appears twice.
 		var ids: Array[String] = _ids(items)
 		for index: int in ids.size():
 			assert_int(ids.count(ids[index])).is_equal(1)
@@ -136,7 +134,7 @@ func test_too_few_coupons_or_nothing_to_show_refuses_the_envelope() -> void:
 				maxed.state.hand_levels.raise(type as Pattern.Type)
 		maxed.visit.shop.envelopes.clear()
 		maxed.visit.shop.envelopes.draw()
-		# The Campaign envelope and the Requisition are left to draw from (ADR 0042).
+		# The Campaign envelope and the Requisition still have items to draw.
 		assert_array(maxed.visit.shop.envelopes.stock()).not_contains(["directive_envelope"])
 		assert_bool(maxed.visit.shop.envelopes.reroll_changes()).is_true()
 		_offer(maxed, "directive_envelope")
@@ -148,7 +146,7 @@ func test_while_open_every_other_shop_command_waits() -> void:
 	loop.state.inventory.consumables.assign(["grain_loan"])
 	loop.state.inventory.cadres.assign(["rehabilitation"])
 	assert_int(loop.player_envelope_buy(0)).is_equal(RunLoop.Reason.OK)
-	# A black-market Cadre that needs a rank is refused as every other command is, rank or not.
+	# A black-market Cadre that needs a rank is refused like any other command, with or without one.
 	var ranked: Array[String] = ["planned_allocation"]
 	loop.visit.market.stock_with(ranked, loop.visit.market.directive_stock())
 	var was: String = JSON.stringify(loop.state.to_dict())
@@ -182,7 +180,7 @@ func test_while_open_every_other_shop_command_waits() -> void:
 		assert_int(command.call()).is_equal(RunLoop.Reason.NOT_AWAITED)
 	assert_str(JSON.stringify(loop.state.to_dict())).is_equal(was)
 	assert_int(loop.record.commands.size()).is_equal(commands)
-	# A pick out of range is refused and leaves it open.
+	# An out-of-range pick is refused and the envelope stays open.
 	assert_int(loop.player_envelope_pick(9)).is_equal(RunLoop.Reason.ILLEGAL)
 	assert_object(loop.visit.open_envelope()).is_not_null()
 	assert_int(loop.player_envelope_pick(EnvelopeCounter.NOTHING)).is_equal(RunLoop.Reason.OK)
@@ -218,8 +216,8 @@ func test_keeping_a_directive_issues_it_as_the_counter_does() -> void:
 	assert_object(loop.visit.open_envelope()).is_null()
 
 
-## A Directive whose family is all at the top level is never put in an envelope; with
-## only one family below it, the envelope shows that one alone.
+## A Directive whose family is all at the top level is never put in an envelope; with one family
+## below the top, the envelope shows only that one.
 func test_a_maxed_directive_never_appears() -> void:
 	for seed_value: int in 10:
 		var loop: RunLoop = RunScript.at_the_shops(self, seed_value, RICH)
@@ -260,8 +258,8 @@ func test_supply_cooperative_adds_a_choice_to_every_envelope() -> void:
 		assert_int(loop.visit.market.envelopes.items().size()).is_equal(4)
 
 
-## The Parcel holds private Campaigns and marked plot cards, adds Resentment when it is
-## bought and none when an item is kept.
+## The Parcel holds private Campaigns and marked plot cards. Buying it adds Resentment; keeping an
+## item does not.
 func test_the_parcel_mixes_its_contents_and_is_resented_when_bought() -> void:
 	var kinds: Dictionary[int, bool] = {}
 	var pool: Array[String] = []

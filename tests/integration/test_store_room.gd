@@ -1,13 +1,12 @@
 extends GdUnitTestSuite
-## The store is a room (ADR 0044). What stands in the painting lines up with it at both
-## window shapes: the board and what is for sale stand on the counter's top, the frames on
-## the shelf, the door in the doorway. Each thing shows its open state while the hand or
-## the focus is on it and its rest state after, and a spent label while it is off. The page
-## is left by the door once, however it is pressed, and "No flashes" and reduced motion cut
-## straight across. A place with no Cadre is bare wall.
+## The store as a room: what is painted lines up with the layout at both window shapes (the
+## board and goods on the counter's top, frames on the shelf, the door in the doorway). Each
+## item shows its open state while hovered or focused and its rest state after, and a spent
+## label while off. The page is left by the door once however it is pressed, and "No flashes"
+## and reduced motion cut straight across. A place with no Cadre is bare wall.
 
 const SEED: int = 4242
-## The least room between the door's notice and the screen's right edge, in pixels.
+## Least gap between the door's notice and the screen's right edge, in pixels.
 const NOTICE_EDGE: float = 12.0
 
 const REFORMS: Array[String] = [
@@ -65,46 +64,46 @@ func test_what_stands_in_the_room_lines_up_with_the_painting() -> void:
 				_check_lines(store, "%s %s text %d" % [screen_id, screen_size, level])
 
 
-func _check_lines(store: StoreScreen, where: String) -> void:
+func _check_lines(store: StoreScreen, context: String) -> void:
 	var screen: Vector2 = store.size
 	var counter: Vector2 = RoomBackdrop.counter(screen)
 	var blocks: Dictionary[String, Control] = store.blocks()
 	for standing: String in ["board", "shelf"]:
 		var foot: float = blocks[standing].get_global_rect().end.y
-		assert_float(foot).override_failure_message(where + " " + standing).is_between(
+		assert_float(foot).override_failure_message(context + " " + standing).is_between(
 			counter.x, counter.y
 		)
 	var end: float = blocks["shelf"].get_global_rect().end.x
-	assert_float(end).override_failure_message(where + " counter end").is_less_equal(
+	assert_float(end).override_failure_message(context + " counter end").is_less_equal(
 		RoomBackdrop.doorway(screen).position.x
 	)
 	var frames: float = blocks["counter"].get_global_rect().end.y
 	var plank: float = blocks["buttons"].get_global_rect().position.y
-	assert_float(frames).override_failure_message(where + " frames").is_equal_approx(plank, 1.0)
+	assert_float(frames).override_failure_message(context + " frames").is_equal_approx(plank, 1.0)
 	var door: RoomDoor = store.shelf.door
 	var doorway: Rect2 = RoomBackdrop.doorway(screen)
 	(
 		assert_vector(door.doorway_on_screen().position)
-		. override_failure_message(where)
+		. override_failure_message(context)
 		. is_equal_approx(doorway.position, Vector2.ONE)
 	)
-	assert_vector(door.doorway_on_screen().size).override_failure_message(where).is_equal_approx(
+	assert_vector(door.doorway_on_screen().size).override_failure_message(context).is_equal_approx(
 		doorway.size, Vector2.ONE
 	)
 	var notice: Rect2 = door.notice_on_screen()
 	(
 		assert_bool(door.get_global_rect().grow(1.0).encloses(notice))
-		. override_failure_message(where)
+		. override_failure_message(context)
 		. is_true()
 	)
 	(
 		assert_bool(doorway.grow(8.0).encloses(notice))
-		. override_failure_message(where + " notice")
+		. override_failure_message(context + " notice")
 		. is_true()
 	)
 	(
 		assert_float(screen.x - notice.end.x)
-		. override_failure_message(where + " notice at the edge")
+		. override_failure_message(context + " notice at the edge")
 		. is_greater_equal(NOTICE_EDGE)
 	)
 
@@ -120,25 +119,27 @@ func test_the_notice_is_over_the_leafs_edge() -> void:
 		assert_int(layer.z_index).is_equal(0)
 
 
-## The rail's first line is at one height whatever hangs from it, right of the booklet, and
-## a second hangs under it.
+## The rail's first line is at one height whatever hangs from it, right of the booklet, and a
+## second line hangs under it.
 func test_the_rail_stays_where_it_is_whatever_hangs_from_it() -> void:
 	for level: int in TextSize.count():
 		Settings.set_value(TextSize.SETTING, level)
 		for screen_id: String in [ScreenId.STORE, ScreenId.BLACK_MARKET]:
-			var where: String = "%s text %d" % [screen_id, level]
+			var context: String = "%s text %d" % [screen_id, level]
 			_hold([])
 			var bare: StoreScreen = await _open(screen_id)
 			var first: Rect2 = bare.reform_stall.strip.get_global_rect()
 			_hold(REFORMS)
 			var full: StoreScreen = await _open(screen_id)
 			var second: Rect2 = full.reform_stall.strip.get_global_rect()
-			assert_float(second.position.y).override_failure_message(where).is_equal_approx(
+			assert_float(second.position.y).override_failure_message(context).is_equal_approx(
 				first.position.y, 0.5
 			)
 			var booklet: Rect2 = full.blocks()["coupons"].get_global_rect()
 			var end: float = second.position.x - ReformStrip.RAIL_END
-			assert_float(end).override_failure_message(where + " booklet").is_greater(booklet.end.x)
+			assert_float(end).override_failure_message(context + " booklet").is_greater(
+				booklet.end.x
+			)
 
 
 func _hold(reforms: Array[String]) -> void:
@@ -147,8 +148,8 @@ func _hold(reforms: Array[String]) -> void:
 	_app.controller.reseal_book()
 
 
-## The Directives stay in their column whatever the counter holds, and a place with no Cadre
-## is bare wall that nothing lands on: sold, it says so on a slip.
+## The Directives keep their column whatever the counter holds, and a place with no Cadre is
+## bare wall that nothing lands on: when sold, it says so on a slip.
 func test_the_side_keeps_its_column_and_empty_places_are_bare_wall() -> void:
 	var loop: RunLoop = _app.controller.run_loop()
 	var stock: Array[String] = loop.visit.shop.stock().duplicate()
@@ -166,8 +167,8 @@ func test_the_side_keeps_its_column_and_empty_places_are_bare_wall() -> void:
 	assert_str(place.word.text).is_equal(tr("store.sold"))
 	assert_object((store.cadres.row.get_child(2) as EmptyPlace).word).is_null()
 	assert_object(store.tutorial_target("buy")).is_same(store.cadres.row.get_child(1))
-	var none: Array[String] = []
-	loop.visit.market.stock_with(none, loop.visit.market.directive_stock())
+	var no_cadres: Array[String] = []
+	loop.visit.market.stock_with(no_cadres, loop.visit.market.directive_stock())
 	var market: StoreScreen = await _open(ScreenId.BLACK_MARKET)
 	assert_int(market.cadres.row.get_child_count()).is_equal(CadreCounter.PLACES)
 	assert_object(market.cadres.first_card()).is_null()
@@ -192,27 +193,27 @@ func _shows(root: Node, words: String) -> bool:
 	return false
 
 
-## The painting is as wide as the screen, its foot at the screen's foot and its head at the
-## screen's head, and only the bare wall gives: the counter is as tall at both shapes.
+## The painting is as wide as the screen, with its foot and head at the screen's foot and
+## head, and only the bare wall gives: the counter is as tall at both shapes.
 func test_a_taller_screen_has_more_wall_and_no_more_counter() -> void:
-	var wide: Vector2 = Vector2(1920, 1080)
+	var wide_screen: Vector2 = Vector2(1920, 1080)
 	var tall: Vector2 = Vector2(1920, 1200)
 	var painting: Vector2 = ScreenKit.ART.store.get_size()
 	var foot: Vector2 = Vector2(painting.x, painting.y)
-	for screen: Vector2 in [wide, tall]:
+	for screen: Vector2 in [wide_screen, tall]:
 		assert_vector(RoomBackdrop.on_screen(Vector2.ZERO, screen, painting)).is_equal(Vector2.ZERO)
 		assert_vector(RoomBackdrop.on_screen(foot, screen, painting)).is_equal_approx(
 			screen, Vector2.ONE
 		)
-	var counter: Vector2 = RoomBackdrop.counter(wide)
+	var counter: Vector2 = RoomBackdrop.counter(wide_screen)
 	var lower: Vector2 = RoomBackdrop.counter(tall)
-	assert_float(wide.y - counter.x).is_equal_approx(tall.y - lower.x, 0.1)
-	assert_float(wide.y - counter.y).is_equal_approx(tall.y - lower.y, 0.1)
-	assert_float(RoomBackdrop.doorway(wide).position.y).is_equal_approx(
+	assert_float(wide_screen.y - counter.x).is_equal_approx(tall.y - lower.x, 0.1)
+	assert_float(wide_screen.y - counter.y).is_equal_approx(tall.y - lower.y, 0.1)
+	assert_float(RoomBackdrop.doorway(wide_screen).position.y).is_equal_approx(
 		RoomBackdrop.doorway(tall).position.y, 0.1
 	)
 	assert_float(RoomBackdrop.doorway(tall).size.y).is_equal_approx(
-		RoomBackdrop.doorway(wide).size.y + 120.0, 0.1
+		RoomBackdrop.doorway(wide_screen).size.y + 120.0, 0.1
 	)
 
 
@@ -300,8 +301,8 @@ func test_a_thing_that_is_off_shows_a_spent_label_and_stays_shut() -> void:
 	assert_bool((buy.get_theme_stylebox("normal") as RoomBox).shows(RoomParts.TAG)).is_true()
 
 
-## A thing that goes off with the page open shows its spent label at once, and shuts though
-## it has the focus; back on, it shows its own label and opens again.
+## An item that goes off while the page is open shows its spent label at once and shuts even
+## with focus; when back on, it shows its own label and opens again.
 func test_a_thing_that_goes_off_on_the_open_page_shows_it_at_once() -> void:
 	Settings.set_value("reduced_motion", true)
 	var store: StoreScreen = await _open()

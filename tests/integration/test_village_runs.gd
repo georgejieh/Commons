@@ -1,13 +1,13 @@
 extends GdUnitTestSuite
-## ADR 0025 through the run loop: a Quota ended in high Famine takes a seated family, a
-## met boss Quota against a risen villager deposes it until the next Year, and a warm
-## family covers for the player only as the player's teammate.
+## Village fates through the run loop: a Quota ended in high Famine takes a seated family, a
+## met boss Quota against a risen villager deposes it until the next Year, and a warm family
+## covers for the player only as the player's teammate.
 
 const SEED: int = 6610
 const MEMORY: MemoryParams = preload("res://data/villagers/memory.tres")
 
 
-## A curve every Set meets with its first scored play.
+## Returns a config every Set meets with its first scored play.
 func _easy_sets() -> SetConfig:
 	var params: SetParams = SetConfig.DEFAULT_PARAMS.duplicate()
 	params.targets = params.targets.duplicate()
@@ -89,8 +89,8 @@ func test_a_met_boss_quota_deposes_the_risen_villager_until_the_next_year() -> v
 	assert_int(Roster.entry(state, "zhao").status).is_equal(RosterEntry.Status.ACTIVE)
 
 
-## Every family fed often: as the player's teammate a family's loyalty is warmth times
-## loyal_cooperation; as an opponent it is nothing, and its cooperation is untouched.
+## With every family fed often, a teammate's loyalty is warmth times loyal_cooperation; an
+## opponent's is 0 and its cooperation is untouched.
 func test_loyalty_is_for_the_players_teammate_only() -> void:
 	var state: RunState = _roster_state()
 	var summary: SetSummary = SetSummary.new(0)
@@ -108,11 +108,11 @@ func test_loyalty_is_for_the_players_teammate_only() -> void:
 		guard += 1
 		if loop.awaiting() == RunLoop.Awaiting.PLAYER_PLAY:
 			for seat: int in range(1, Seats.COUNT):
-				var teammate: bool = state.landlord_seat != 0 and state.landlord_seat != seat
-				var expected: float = MEMORY.loyal_cooperation if teammate else 0.0
+				var is_teammate: bool = state.landlord_seat != 0 and state.landlord_seat != seat
+				var expected: float = MEMORY.loyal_cooperation if is_teammate else 0.0
 				assert_float(configs[seat].loyalty).is_equal_approx(expected, 0.0001)
-				seen_teammate = seen_teammate or teammate
-				seen_opponent = seen_opponent or not teammate
+				seen_teammate = seen_teammate or is_teammate
+				seen_opponent = seen_opponent or not is_teammate
 		if not script.act(loop):
 			break
 	assert_bool(seen_teammate).is_true()

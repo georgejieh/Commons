@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The state store's stock is deterministic per seed, respects ownership and rarity, and
+## The state store's stock is deterministic per seed and respects ownership and rarity;
 ## buying and rerolling spend coupons by the rules.
 
 const POOL: CadrePool = preload("res://data/run/cadre_pool.tres")

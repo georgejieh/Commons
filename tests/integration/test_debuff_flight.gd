@@ -1,21 +1,18 @@
 extends GdUnitTestSuite
-## Levy and Redistribution played from a real round through the table's own event queue,
-## frame by frame until it drains, with motion and without (fix 20): the note never stands
-## before the kitty's event has played, a card is drawn in one place (never in the fan and
-## in flight at once, never in the fan before it comes or after it leaves), a landlord
-## player's kitty is in the hand before the first move, each note stands its hold, and the
-## hand ends as the run holds it. Redistribution passes the most cards the pool's has it pass.
+## Levy and Redistribution played through the table's event queue frame by frame, with and without
+## motion: notes never show before the kitty event, a card is drawn in one place at a time, each
+## note stays for its hold, and the hand ends as the run holds it.
 
 const SEED: int = 4242
 ## The most frames a round's moves are watched for.
 const MOST_FRAMES: int = 3000
-## How far short of its hold a note's counted time may fall, in seconds: rounding only.
+## Allowed shortfall of a note's counted time against its hold, in seconds (rounding).
 const CLOCK_SLACK: float = 0.001
 ## The words a debuff's note starts with, by its ID.
 const NAMES: Dictionary[String, String] = {"levy": "Levy", "redistribution": "Redistribution"}
 
 var _app: App
-## The moves the command _play_into_moves stopped on made, in order.
+## The moves made by the command that `_play_into_moves` stopped on, in order.
 var _round_moves: Array[RunEvent] = []
 
 
@@ -45,9 +42,8 @@ func test_a_redistribution_draws_each_card_in_one_place() -> void:
 	await _check_debuff("redistribution")
 
 
-## Levy in force from the second round and Redistribution from the third, so the third has
-## both: every note that goes up starts with the name of the debuff whose move it shows,
-## and both are heard.
+## Levy is in force from the second round and Redistribution from the third, so the third has both:
+## every note shown starts with the name of the debuff whose move it shows, and both appear.
 func test_a_note_names_the_debuff_that_moved_the_cards_with_both_in_force() -> void:
 	var ladder: Array[String] = [RunState.NO_DEBUFF, "levy", "redistribution"]
 	while ladder.size() < _loop().sets().max_rounds():
@@ -77,8 +73,8 @@ func test_a_note_names_the_debuff_that_moved_the_cards_with_both_in_force() -> v
 	assert_bool(expected.size() > 0 and said.size() > 0).is_true()
 
 
-## The debuff in force from the Set's second round: that round watched with motion, the
-## third without.
+## The debuff in force from the Set's second round: that round is watched with motion, the third
+## without.
 func _check_debuff(debuff_id: String) -> void:
 	var ladder: Array[String] = [RunState.NO_DEBUFF, debuff_id, RunState.NO_DEBUFF]
 	while ladder.size() < _loop().sets().max_rounds():
@@ -96,7 +92,7 @@ func _check_debuff(debuff_id: String) -> void:
 		assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
-## Plays the player's seat, the table skipped, until a command makes the round's moves, and
+## Plays the player's seat, with the table skipped, until a command makes the round's moves, and
 ## returns the table they are queued on, unplayed; null if no command does.
 func _play_into_moves(round_index: int) -> TableScreen:
 	var driver: ControllerScript = ControllerScript.new()
@@ -117,8 +113,8 @@ func _play_into_moves(round_index: int) -> TableScreen:
 	return null
 
 
-## The round before the moves ends on its result, which stands until it is let go: the
-## confirm key lets it go once it may, as the player does (ADR 0046).
+## The round before the moves ends on its result, which stays until dismissed: presses the confirm
+## key once allowed, as the player does.
 func _let_result_go(table: TableScreen) -> void:
 	if table.moments.result.can_let_go():
 		await TestInput.tap_key(self, KEY_ENTER)
@@ -133,7 +129,7 @@ func _moves() -> Array[RunEvent]:
 	return found
 
 
-## Lets the table play its queue in real time and reads every frame until it drains.
+## Plays the table's queue in real time and checks every frame until it drains.
 func _watch(table: TableScreen, where: String) -> PackedStringArray:
 	var problems: PackedStringArray = []
 	var beats: DebuffMoments = table.debuff_beats
@@ -187,9 +183,9 @@ func _watch(table: TableScreen, where: String) -> PackedStringArray:
 		counts["prev"] = [_shown(table, Seats.RIGHT), _shown(table, Seats.LEFT)]
 		if not text.is_empty() and not seen["kitty"]:
 			problems.append("%s: the note %s stands before the kitty" % [at, text])
-		# A note is timed on the game's clock, the frames' own lengths added up from the
-		# frame that put it up to the last it stood through, as its hold is counted: a slow
-		# frame, which the wall clock reads as a note cut short, cannot fail it.
+		# # A note is timed on the game's clock: the frame lengths added up from the frame that
+		# showed it to its last frame, as its hold is counted. A slow frame, which the wall clock
+		# reads as a note cut short, cannot fail it.
 		if text != up and not text.is_empty():
 			stood[text] = last_frame
 		up = text
@@ -212,9 +208,9 @@ func _watch(table: TableScreen, where: String) -> PackedStringArray:
 	return problems
 
 
-## As each event plays: the cards the table has made leave the deck's count, the kitty's
-## when it is taken and the plays', and a move that touches the player has its seats'
-## counts as they stood before it landed noted.
+## As each event plays: the cards the table has made leave the deck's count (the kitty's when taken,
+## and the plays'), and a move that touches the player records its seats' counts from before it
+## landed.
 func _tally(
 	event: RunEvent,
 	table: TableScreen,
@@ -244,8 +240,8 @@ func _shown(table: TableScreen, seat: int) -> int:
 	return table.seats[seat].shown_cards if table.seats.has(seat) else -1
 
 
-## With nothing in flight the fan and the two seats' counts hold every card the table has
-## dealt and not seen played: the deck, less the kitty until it is taken and the plays so far.
+## With nothing in flight, the fan and the two seats' counts hold every card the table has dealt and
+## not seen played: the deck, less the kitty until it is taken and the plays so far.
 func _check_counts(
 	table: TableScreen, counts: Dictionary, at: String, problems: PackedStringArray
 ) -> void:
@@ -263,9 +259,9 @@ func _check_counts(
 		problems.append("%s: the table shows %d cards, not %d" % [at, held, wanted])
 
 
-## By the time a move's note stands with nothing in flight, each villager's count is what
-## has reached it and not yet left it: the move's own cards, and those of a move between the
-## villagers that flew under the note. A Levy's receiving seat reads more than it did.
+## Once a move's note shows with nothing in flight, each villager's count is what has reached it and
+## not yet left it: the move's own cards, and those of a move between villagers that flew under the
+## note. A Levy's receiving seat shows more than before.
 func _check_risen(
 	table: TableScreen, event: RunEvent, was: Array, at: String, problems: PackedStringArray
 ) -> void:
@@ -290,10 +286,10 @@ func _check_risen(
 			problems.append("%s: the seat Levy's cards go to has not risen" % at)
 
 
-## As each event plays: a move's cards leave the lists of those not yet shown arriving, a
-## given card joins those that must not show again, and the kitty is in a landlord
-## player's hand before the first move.
-## lists holds the cards still to come, those gone and the kitty's, in that order.
+## As each event plays: a move's cards leave the lists of cards not yet shown arriving, a given card
+## joins those that must not show again, and the kitty is in a landlord player's hand before the
+## first move.
+## `lists` holds the cards still to come, those gone and the kitty's, in that order.
 func _heard(
 	event: RunEvent,
 	fan: Array[int],
@@ -323,7 +319,7 @@ func _heard(
 			lists[1].append(card_id)
 
 
-## Every note of the player's moves stood its hold, and there was one for each.
+## Every note of the player's moves stayed for its hold, and there was one for each.
 func _check_stood(
 	stood: Dictionary[String, float],
 	beats: DebuffMoments,

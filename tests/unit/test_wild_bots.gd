@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Every bot tier plays wild rounds (ADR 0029) with no illegal action, and the planning
-## tiers use a wild card to finish a straight or a bomb.
+## Every bot tier plays wild rounds with no illegal action, and the planning tiers use a
+## wild card to finish a straight or a bomb.
 
 const SEED: int = 2931
 const DEALS: int = 6
@@ -45,8 +45,8 @@ func test_every_tier_plays_wild_rounds_legally() -> void:
 	assert_int(played).is_equal(2 * (3 * DEALS + EXPERT_DEALS))
 
 
-## One decomposer scores many hands in a search and remembers them. With two wild ranks,
-## hands that differ only in which wild rank they hold must not share a memory.
+## A decomposer caches the scores of hands. With two wild ranks, hands that differ only in
+## which wild rank they hold must not share a cache entry.
 func test_the_memo_tells_two_wild_ranks_apart() -> void:
 	var wild: Array[int] = [Ranks.SEVEN, Ranks.KING]
 	var rules: RuleSet = WildReference.rules(wild, false)

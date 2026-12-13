@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## Schema 6: a run's saved card marks and hand levels. A schema 5 save gains
-## them at their starting values, both survive a save and a load, and a damaged shape
-## counts as damage, as in test_saves.gd.
+## Schema 6: saved card marks and hand levels. A schema 5 save loads with starting values,
+## both survive a save and load, and a damaged shape counts as damage.
 
 const SEED: int = 3601
 
@@ -20,7 +19,7 @@ func after_test() -> void:
 	_service.delete()
 
 
-## A valid run record whose coupons stand for a turn number.
+## A valid run record whose coupons hold a turn number.
 func _record(turn: int) -> Dictionary:
 	var state: RunState = RunState.new(SEED)
 	state.coupons = turn
@@ -33,8 +32,8 @@ func _turn(data: Dictionary) -> int:
 	return int(data["checkpoint"]["coupons"])
 
 
-## A schema 5 run save, from before saved marks and hand levels, loads with no
-## card marked and every hand type at its first level, and both survive a save and a load.
+## A schema 5 run save loads with no card marked and every hand type at its first level,
+## and both survive a save and load.
 func test_a_schema_5_run_save_gains_marks_and_levels_and_both_are_saved() -> void:
 	var data: Dictionary = _record(7)
 	var checkpoint: Dictionary = data["checkpoint"]
@@ -69,7 +68,7 @@ func test_a_schema_5_run_save_gains_marks_and_levels_and_both_are_saved() -> voi
 	assert_dict(saved.card_marks.enhancements).is_equal({40: CardInstance.MODEL})
 
 
-## Marks and levels of the wrong shape are damage, as any other field of the wrong kind.
+## Marks and levels of the wrong shape count as damage.
 func test_damaged_marks_or_levels_fail_validation() -> void:
 	var wrong: Array[Dictionary] = [
 		{"hand_levels": {}},

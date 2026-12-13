@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0021's eight Campaigns played through the run loop: each one's effect, its
-## refusals, which change nothing, and the Resentment or meter it moves. Round-scoped
-## effects end with their round.
+## The eight Campaigns played through the run loop: each one's effect, its refusals
+## (which change nothing), and the Resentment or meter it moves. Round-scoped effects end
+## with their round.
 
 const SEEDS: int = 80
 
@@ -14,7 +14,7 @@ func _loop(seed_value: int, held: Array[String]) -> RunLoop:
 	return loop
 
 
-## Plays the player's seat until moment says the loop stands where a test wants it.
+## Plays the player's seat until `moment` says the loop is where a test wants it.
 func _drive(loop: RunLoop, moment: Callable, limit: int = 300) -> bool:
 	var script: RunScript = RunScript.new()
 	for _step: int in limit:
@@ -25,7 +25,7 @@ func _drive(loop: RunLoop, moment: Callable, limit: int = 300) -> bool:
 	return false
 
 
-## The first seed, from start, whose run reaches the moment with these Campaigns held.
+## The first seed, from `start`, whose run reaches `moment` with these Campaigns held.
 func _find(held: Array[String], moment: Callable, start: int = 1) -> RunLoop:
 	for seed_value: int in range(start, start + SEEDS):
 		var loop: RunLoop = _loop(seed_value, held)
@@ -169,8 +169,8 @@ func test_mutual_aid_is_refused_to_the_landlord_and_once_play_starts() -> void:
 	_refused(later, 0, _ids(later.player_cards(), 2), CampaignEffect.Reason.PLAY_STARTED)
 
 
-## Overfulfillment's bank against the same round played without it: multiplied on a
-## win, nothing on a loss, and the next round banks as usual.
+## Overfulfillment's bank against the same round played without it: multiplied on a win,
+## nothing on a loss, and the next round banks as usual.
 func test_overfulfillment_multiplies_a_won_bank_and_voids_a_lost_one() -> void:
 	var outcomes: Dictionary[int, bool] = {}
 	for seed_value: int in range(1, SEEDS):
@@ -198,7 +198,7 @@ func test_overfulfillment_multiplies_a_won_bank_and_voids_a_lost_one() -> void:
 	assert_int(outcomes.size()).is_equal(2)
 
 
-## The bank of the round that ended last.
+## The bank of the round that ended most recently.
 func _last_bank(loop: RunLoop) -> float:
 	var banks: Array[RunEvent] = _events_of(loop, RunEvent.Type.BANKED)
 	return banks[-1].amount
@@ -299,7 +299,7 @@ func test_a_grain_loan_that_starves_the_village_ends_the_run() -> void:
 	assert_int(loop.player_campaign(0, none)).is_equal(RunLoop.Reason.OK)
 	assert_int(loop.awaiting()).is_equal(RunLoop.Awaiting.RUN_OVER)
 	assert_int(_events_of(loop, RunEvent.Type.RUN_DIED).size()).is_equal(1)
-	# At the table the run dies at the round's end, the next state that may end it.
+	# At the table the run dies at the round's end, the next state that can end it.
 	var table: RunLoop = _find(["grain_loan"], _my_turn)
 	table.state.famine = RunDefaults.METERS.famine.death - 1
 	assert_int(table.player_campaign(0, none)).is_equal(RunLoop.Reason.OK)

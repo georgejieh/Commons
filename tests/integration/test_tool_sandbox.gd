@@ -1,9 +1,7 @@
 extends GdUnitTestSuite
-## Under the test runner, as under every tool, an app made with no path of its own reads
-## and writes only in the sandbox: starting a run, playing a Set and finishing it leaves
-## the player's run save, backup, ledger, profile and settings exactly as they were.
-## Every folder a tool names for its own saves (WalkProfile) is in the sandbox too, whatever
-## name --profile gives it.
+## Under the test runner, as under every tool, an app with no save path of its own reads and
+## writes only in the sandbox, leaving the player's saves and settings unchanged. Every folder
+## a tool names for its own saves (WalkProfile) is in the sandbox too, whatever --profile says.
 
 const SEED: int = 5113
 const PLAYERS: Array[String] = [
@@ -29,7 +27,7 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 
 
-## Each file's hash, or empty where there is none.
+## Returns each player file's SHA-256, or an empty string for a file that does not exist.
 func _hashes() -> Array[String]:
 	var found: Array[String] = []
 	for path: String in PLAYERS:
@@ -38,7 +36,7 @@ func _hashes() -> Array[String]:
 
 
 func test_an_app_with_no_paths_of_its_own_stays_in_the_sandbox() -> void:
-	var was: Array[String] = _hashes()
+	var hashes_before: Array[String] = _hashes()
 	assert_str(Saves.run_service().path()).is_equal(SavePaths.SANDBOX.path_join("run.json"))
 	assert_str(Saves.profile_service().path()).is_equal(SavePaths.SANDBOX.path_join("profile.json"))
 	_app = AppKit.make(self)
@@ -51,7 +49,7 @@ func test_an_app_with_no_paths_of_its_own_stays_in_the_sandbox() -> void:
 	Settings.save()
 	assert_bool(FileAccess.file_exists(Saves.run_service().path())).is_true()
 	_app.leave_run()
-	assert_array(_hashes()).is_equal(was)
+	assert_array(_hashes()).is_equal(hashes_before)
 
 
 func test_a_tools_own_folders_are_in_the_sandbox() -> void:

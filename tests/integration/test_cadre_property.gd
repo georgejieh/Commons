@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## A property over many seeds (ADR 0021): the player holds a random set of the 24 Cadres,
-## the collective ones reaching every seat, with random picked ranks, Years held, counts
-## and stamped cards, while villagers of every tier play whole Sets. No villager makes an
-## illegal action (the loop asserts on one, which fails the test), every round finishes,
-## and every score is finite and never negative.
+## Property test over many seeds: the player holds a random set of the 24 Cadres (collective
+## ones reach every seat) with random picked ranks, Years held, counts and stamped cards,
+## while villagers of every tier play whole Sets. No villager acts illegally (the loop
+## asserts, which fails the test), every round finishes, and every score is finite and
+## never negative.
 
 const SEEDS: int = 24
 const HELD: int = 5

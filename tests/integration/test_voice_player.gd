@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## The voice player: every family has a 26-letter bank, a line plays one sound
-## per letter and then ends, stopping plays nothing more, the seat's text types out in
-## step and skipping it stops the voice, and playback stays inside the frame budget.
+## The voice player: every family has a 26-letter bank; a line plays one sound per letter and
+## ends; stopping plays nothing more; the seat's text types out in step and skipping it stops
+## the voice; playback stays inside the frame budget.
 
 const VILLAGE: VillageBook = preload("res://data/villagers/village.tres")
 const ZHAO: VoiceProfile = preload("res://data/ui/voices/zhao.tres")
@@ -39,11 +39,11 @@ func test_a_line_plays_one_sound_per_letter_and_ends() -> void:
 func test_stopping_plays_nothing_more() -> void:
 	var plan: VoicePlan = _voice.speak(2, LINE, "", ZHAO, "zhao")
 	_voice.advance(plan.length / 3.0)
-	var said: int = _voice.letters_played(2)
-	assert_int(said).is_between(1, plan.letters.size() - 1)
+	var letters_before: int = _voice.letters_played(2)
+	assert_int(letters_before).is_between(1, plan.letters.size() - 1)
 	_voice.stop(2)
 	_voice.advance(plan.length)
-	assert_int(_voice.letters_played(2)).is_equal(said)
+	assert_int(_voice.letters_played(2)).is_equal(letters_before)
 
 
 func test_the_text_types_out_in_step_and_skipping_stops_the_voice() -> void:
@@ -74,14 +74,14 @@ func test_a_line_with_no_voice_shows_at_once() -> void:
 
 func test_playback_stays_inside_the_frame_budget() -> void:
 	var frames: int = 0
-	var spent: int = 0
+	var spent_usec: int = 0
 	for repeat: int in 20:
 		_voice.speak(1, LINE, "", ZHAO, "zhao")
 		_voice.speak(2, LINE, "eager", ZHAO, "zhao")
 		while _voice.is_speaking(1) or _voice.is_speaking(2):
-			var start: int = Time.get_ticks_usec()
+			var start_usec: int = Time.get_ticks_usec()
 			_voice.advance(FRAME)
-			spent += Time.get_ticks_usec() - start
+			spent_usec += Time.get_ticks_usec() - start_usec
 			frames += 1
-	var mean: float = float(spent) / frames
+	var mean: float = float(spent_usec) / frames
 	assert_float(mean).is_less(BUDGET_USEC)

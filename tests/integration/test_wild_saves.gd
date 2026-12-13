@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## Saves under wild ranks (ADR 0029): a play whose cards read more than one way is saved
-## with its reading and replays as it was played, and a save from before wild ranks
-## migrates and replays exactly.
+## Saves under wild ranks: a play whose cards read more than one way is saved with its
+## reading and replays as played, and a save from before wild ranks migrates and replays
+## exactly.
 
 const SEED: int = 2941
 
@@ -42,9 +42,9 @@ func _play_ambiguous(loop: RunLoop) -> bool:
 			var round_state: RoundState = loop.round_state()
 			for move: Pattern in round_state.legal_moves():
 				var ids: Array[int] = round_state.action_for(move).card_ids
-				var read: PlayReading = round_state.read_play(RunLoop.PLAYER, ids)
-				if read.readings.size() > 1:
-					var weakest: Pattern = read.readings[-1]
+				var play_reading: PlayReading = round_state.read_play(RunLoop.PLAYER, ids)
+				if play_reading.readings.size() > 1:
+					var weakest: Pattern = play_reading.readings[-1]
 					assert_int(loop.player_play(ids, weakest)).is_equal(RunLoop.Reason.OK)
 					return true
 		if not script.act(loop):
@@ -53,7 +53,7 @@ func _play_ambiguous(loop: RunLoop) -> bool:
 
 
 func test_an_ambiguous_play_saves_its_reading_and_replays_it() -> void:
-	var found: bool = false
+	var has_ambiguous: bool = false
 	for rank: int in Ranks.TWO + 1:
 		var state: RunState = RunState.new(SEED)
 		state.wild_ranks.append(rank)
@@ -61,29 +61,33 @@ func test_an_ambiguous_play_saves_its_reading_and_replays_it() -> void:
 		loop.start_set()
 		if not _play_ambiguous(loop):
 			continue
-		found = true
-		var last: Dictionary = loop.record.commands[-1]
-		assert_bool(last.has(ReadingCodec.KEY)).is_true()
-		var played: Pattern = ReadingCodec.decode(last[ReadingCodec.KEY])
+		has_ambiguous = true
+		var last_command: Dictionary = loop.record.commands[-1]
+		assert_bool(last_command.has(ReadingCodec.KEY)).is_true()
+		var played: Pattern = ReadingCodec.decode(last_command[ReadingCodec.KEY])
 		var resumed: RunLoop = RunRecord.resume(_through_json(loop), RunScript.bots())
 		assert_object(resumed).is_not_null()
 		assert_array(Array(_log_lines(resumed))).is_equal(Array(_log_lines(loop)))
 		var last_play: RoundEvent = null
 		for event: RunEvent in resumed.events():
-			var inner: RoundEvent = event.round_event
-			if inner != null and inner.type == RoundEvent.Type.PLAYED and inner.seat == 0:
-				var ids: Array = inner.card_ids.duplicate()
-				var command_ids: Array = last["cards"]
+			var inner_event: RoundEvent = event.round_event
+			if (
+				inner_event != null
+				and inner_event.type == RoundEvent.Type.PLAYED
+				and inner_event.seat == 0
+			):
+				var ids: Array = inner_event.card_ids.duplicate()
+				var command_ids: Array = last_command["cards"]
 				var saved_ids: Array = command_ids.duplicate()
 				ids.sort()
 				saved_ids.sort()
 				if ids == saved_ids:
-					last_play = inner
+					last_play = inner_event
 		assert_object(last_play).is_not_null()
 		assert_int(last_play.pattern.type).is_equal(played.type)
 		assert_int(last_play.pattern.main_rank).is_equal(played.main_rank)
 		break
-	assert_bool(found).is_true()
+	assert_bool(has_ambiguous).is_true()
 
 
 func test_a_play_that_reads_one_way_saves_no_reading() -> void:
@@ -128,11 +132,11 @@ func test_saved_wild_ranks_and_readings_are_checked() -> void:
 	assert_bool(ReadingCodec.is_valid(saved)).is_true()
 	assert_bool(ReadingCodec.decode(saved).same_reading(trio)).is_true()
 	assert_bool(ReadingCodec.is_valid({"type": 99})).is_false()
-	var kept: Dictionary = saved
-	var long: Dictionary = kept.duplicate()
-	long["chain"] = 14.0
-	assert_bool(ReadingCodec.is_valid(long)).is_false()
-	var crowded: Dictionary = kept.duplicate()
+	var reading_dict: Dictionary = saved
+	var long_chain: Dictionary = reading_dict.duplicate()
+	long_chain["chain"] = 14.0
+	assert_bool(ReadingCodec.is_valid(long_chain)).is_false()
+	var crowded: Dictionary = reading_dict.duplicate()
 	crowded["kickers"] = [3.0, 4.0, 5.0, 6.0]
 	assert_bool(ReadingCodec.is_valid(crowded)).is_false()
 	var decision: Dictionary = {"seat": 1, "cards": [3, 4, 5, 6], ReadingCodec.KEY: saved}

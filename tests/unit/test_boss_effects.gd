@@ -82,26 +82,26 @@ func test_landlords_ledger_doubles_the_kitty_as_a_later_deal_hook_left_it() -> v
 	var ledger: LandlordsLedgerEffect = LandlordsLedgerEffect.new()
 	ledger.holder_seat = 0
 	ledger.on_deal(DealContext.new(Seats.NONE, deal, RandomStream.new(7)))
-	# Struggle Session runs after the Cadre and trades a card into the kitty.
-	var was: Array[int] = []
+	# Struggle Session runs after the Cadre and swaps a card into the kitty.
+	var kitty_ids_before: Array[int] = []
 	for card: CardInstance in deal.kitty:
-		was.append(card.id())
+		kitty_ids_before.append(card.id())
 	_stack(STRUGGLE).run_on_deal(DealContext.new(Seats.NONE, deal, RandomStream.new(7)))
 	var entered: CardInstance = null
 	for card: CardInstance in deal.kitty:
-		if not was.has(card.id()):
+		if not kitty_ids_before.has(card.id()):
 			entered = card
 	assert_object(entered).is_not_null()
 	var left: CardInstance = null
 	for card: CardInstance in deal.hands[0].cards():
-		if was.has(card.id()):
+		if kitty_ids_before.has(card.id()):
 			left = card
 	assert_object(left).is_not_null()
 	var in_kitty: CardContext = CardContext.new(0, true, entered, 10.0)
 	ledger.card_scored(in_kitty)
 	assert_float(in_kitty.grain).is_equal(20.0)
-	# A Ledger left out of the deal by a Confiscation and handed back by Appeal reads
-	# the same kitty: the deal reaches it when its Cadre is returned.
+	# A Ledger confiscated during the deal and handed back by Appeal reads the same kitty,
+	# because the deal is passed to it on return.
 	var returned: LandlordsLedgerEffect = LandlordsLedgerEffect.new()
 	returned.holder_seat = 0
 	var missed: CardContext = CardContext.new(0, true, entered, 10.0)

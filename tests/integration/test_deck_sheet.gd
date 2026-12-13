@@ -1,10 +1,7 @@
 extends GdUnitTestSuite
-## The deck sheet (ADR 0041): from either shop's Deck button and the table's, it lays out
-## all 54 deck cards as real faces in rank order, a rank to a group, and the plot's cards
-## after them, each with its marks, and a legend of the marks the run holds. It fits the
-## screen at 1920x1080 and 1280x800 at every text size without scrolling at Standard,
-## keeps the focus while open, names a card's marks in the slip beside it, and closes on
-## Cancel. At the table it opens from the menu, and nothing plays while it is open.
+## The deck sheet, opened from either shop and the table: all 54 deck cards in rank order plus the
+## plot's cards, with marks and a legend. It fits both screens at every text size, keeps focus while
+## open, names a card's marks in its slip, and closes on Cancel.
 
 const SEED: int = 4242
 const MODEL_CARD: int = 0
@@ -135,7 +132,7 @@ func test_the_sheet_keeps_the_focus_and_cancel_closes_it() -> void:
 	assert_bool(sheet.is_open()).is_false()
 
 
-## Presses and lets go of an action, so no later test finds it held.
+## Presses and releases an action, so no later test finds it held.
 func _tap(action: String) -> void:
 	for pressed: bool in [true, false]:
 		var event: InputEventAction = InputEventAction.new()
@@ -163,8 +160,7 @@ func test_the_table_opens_it_from_its_menu_and_waits() -> void:
 	assert_bool(player.is_processing()).is_true()
 
 
-## At Largest, at both screen shapes, the slip for any card keeps off the sheet's heading's
-## words.
+## At Largest, at both screen shapes, the slip for any card keeps off the sheet's heading words.
 func test_a_cards_slip_keeps_off_the_heading_at_largest() -> void:
 	var store: StoreScreen = _to_the_store()
 	await await_idle_frame()
@@ -197,7 +193,7 @@ func test_a_cards_slip_keeps_off_the_heading_at_largest() -> void:
 		sheet.close()
 
 
-## The keys' cursor on the sheet is the table's own: its card rises a little and glows, and
+## The keyboard cursor on the sheet matches the table's: its card rises slightly and glows, and
 ## draws no bar; with the mouse in use nothing marks a card.
 func test_the_cursor_shows_on_the_sheet_for_keys_only() -> void:
 	var store: StoreScreen = _to_the_store()

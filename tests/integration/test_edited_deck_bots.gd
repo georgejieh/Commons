@@ -1,10 +1,9 @@
 extends GdUnitTestSuite
-## Bots of every tier on exchanged decks (ADR 0042): a rank at the most copies, a rank
-## emptied, both, and both with a plot swap in the same round. No bot plays an illegal
-## action, every round ends, and a seat counts unseen cards against the deck the table was
-## dealt: the Expert's sampled worlds never hold more of a rank than that deck less what
-## the seat has seen, and the player, who knows their own swap, never counts the card it
-## set aside.
+## Bots of every tier on exchanged decks: a rank at the most copies, a rank emptied, both, and
+## both with a plot swap in the same round. No bot plays an illegal action, every round ends,
+## and a seat counts unseen cards against the deck the table was dealt: Expert's sampled
+## worlds never hold more of a rank than that deck less what the seat has seen, and the player,
+## who knows their own swap, never counts the card it set aside.
 
 const TIERS: Array[BotConfig.Tier] = [
 	BotConfig.Tier.EASY, BotConfig.Tier.MEDIUM, BotConfig.Tier.HARD, BotConfig.Tier.EXPERT
@@ -26,8 +25,8 @@ func _config(tier: BotConfig.Tier, seed_value: int) -> BotConfig:
 	return BotConfig.new(weights, tier, seed_value)
 
 
-## A deck whose ranks in most hold eight copies and whose ranks in empty hold none, the
-## room taken from and given to the 7s.
+## A deck whose ranks in `most` hold eight copies and whose ranks in `empty` hold none, with
+## the copies taken from and given to the 7s.
 func _shaped(most: Array[int], empty: Array[int]) -> Deck:
 	var deck: Deck = Deck.new()
 	var spare: Array[int] = []
@@ -102,8 +101,14 @@ func test_whole_sets_on_an_exchanged_deck_with_a_plot_swap_refuse_no_villager() 
 				swaps += 1
 			if not script.act(loop):
 				break
-		var over: Array[RunLoop.Awaiting] = [RunLoop.Awaiting.SET_OVER, RunLoop.Awaiting.RUN_OVER]
-		assert_bool(over.has(loop.awaiting())).override_failure_message(str(tier)).is_true()
+		var ending_states: Array[RunLoop.Awaiting] = [
+			RunLoop.Awaiting.SET_OVER, RunLoop.Awaiting.RUN_OVER
+		]
+		(
+			assert_bool(ending_states.has(loop.awaiting()))
+			. override_failure_message(str(tier))
+			. is_true()
+		)
 		assert_int(loop.refused_bot_actions).is_zero()
 		assert_int(swaps).is_greater(0)
 

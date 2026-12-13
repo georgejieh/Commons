@@ -1,15 +1,14 @@
 extends GdUnitTestSuite
-## The loop stands still for a searching villager when its searches are answered
-## from outside, hands the search what it needs, takes the play back as a bot's, and
-## resumes a save written while one was thinking standing still for it again. With that
-## off it plays exactly as it did before.
+## The loop pauses for a searching villager when searches are answered from outside, hands the
+## search what it needs, takes the play back as a bot's, and pauses again when it resumes a save
+## written while one was thinking. With that off it plays as before.
 
 const GOLDEN_PATH: String = "res://tests/golden/searched_turns.golden"
 const SEED: int = 5011
 ## Player turns played for the golden log.
 const TURNS: int = 14
-## Steps, player commands and searched plays both, played for the resume test, and how
-## often a save is taken among them.
+## Steps (player commands and searched plays) played for the resume test, and how often a
+## save is taken among them.
 const STEPS: int = 70
 const SAVE_EVERY: int = 4
 const ILLEGAL_ACTION: String = "Assertion failed: A bot chose an illegal action"
@@ -47,7 +46,7 @@ static func log_of(loop: RunLoop) -> String:
 	return "\n".join(lines) + "\n"
 
 
-## The play a searching seat makes with no limit, as the loop makes it with nothing
+## The play a searching seat makes with no limit, as the loop makes it when nothing is
 ## handed in.
 static func unlimited(request: SearchRequest) -> BotPlay:
 	return Bot.decide_play(
@@ -55,8 +54,8 @@ static func unlimited(request: SearchRequest) -> BotPlay:
 	)
 
 
-## The first legal move the policy would not play, so a resume that searched again would
-## not land where the run did.
+## The first legal move the policy would not play, so a resume that searched again would not
+## land where the run did.
 static func overturn(request: SearchRequest) -> BotPlay:
 	var job: BotSearchJob = Bot.search_job(
 		request.view, request.legal, request.table, request.config
@@ -74,7 +73,7 @@ func _outside() -> RunLoop:
 	return loop
 
 
-## One step: the searched play of a villager the loop stands still for, by answer, or
+## One step: the searched play of a villager the loop is paused for, if there is an answer,
 ## else one player command. False when the loop waits on neither.
 func _step(loop: RunLoop, script: RunScript, answer: Callable) -> bool:
 	if loop.awaiting() == RunLoop.Awaiting.VILLAGER_SEARCH:
@@ -83,7 +82,7 @@ func _step(loop: RunLoop, script: RunScript, answer: Callable) -> bool:
 	return script.act(loop)
 
 
-## Runs until the loop stands still for a villager, by the player's commands alone.
+## Runs by the player's commands alone until the loop pauses for a villager.
 func _to_a_villager(loop: RunLoop) -> void:
 	var script: RunScript = RunScript.new()
 	script.play_to(self, loop, RunLoop.Awaiting.VILLAGER_SEARCH)
@@ -116,9 +115,8 @@ func _text(data: Dictionary) -> String:
 	return JSON.stringify(data, "", true)
 
 
-## With nothing answered from outside, a searching seat searches with no limit inside
-## the loop, as every tool does, and the events are the ones a loop gives
-## that no one answers from outside.
+## With nothing answered from outside, a searching seat searches with no limit inside the
+## loop, and the events are those of a loop nobody answers from outside.
 func test_the_flag_off_plays_as_before() -> void:
 	var loop: RunLoop = RunLoop.new(RunState.new(SEED), configs(), SetConfig.new())
 	loop.start_set()
@@ -130,8 +128,8 @@ func test_the_flag_off_plays_as_before() -> void:
 	assert_str(GoldenFile.text(GOLDEN_PATH, text)).is_equal(text)
 
 
-## Answered at once with the search the loop would make itself, standing still changes
-## nothing: the same events and the same written decisions.
+## Answered at once with the search the loop would make itself, pausing changes nothing: the
+## same events and the same written decisions.
 func test_answered_at_once_it_plays_as_the_flag_off_does() -> void:
 	var loop: RunLoop = _outside()
 	var script: RunScript = RunScript.new()
@@ -160,7 +158,7 @@ func test_the_loop_stands_still_for_a_searching_villager() -> void:
 	assert_int(request.view.seat).is_equal(seat)
 	assert_array(request.legal).is_not_empty()
 	assert_bool(SearchedDecisions.searches(request.config)).is_true()
-	# What the search was handed is what the seat may play now.
+	# What the search was handed is what the seat may play next.
 	var legal: Array[Pattern] = loop.round_state().legal_moves()
 	assert_int(request.legal.size()).is_equal(legal.size())
 	for index: int in legal.size():
@@ -201,8 +199,8 @@ func test_the_loop_stands_still_for_a_searching_villager() -> void:
 	assert_int(loop.villager_play(play)).is_equal(RunLoop.Reason.NOT_AWAITED)
 
 
-## A play the villager was not offered is a bot's illegal action, counted as one; the
-## debug build's assert stops that play, so the loop stands still for the seat again.
+## A play the villager was not offered counts as a bot's illegal action; the debug build's
+## assert stops that play, so the loop pauses for the seat again.
 func test_a_play_it_was_not_offered_is_refused_as_a_bots() -> void:
 	var loop: RunLoop = _outside()
 	_to_a_villager(loop)
@@ -224,7 +222,7 @@ func test_a_play_it_was_not_offered_is_refused_as_a_bots() -> void:
 
 
 ## Saves taken all through a run whose searches were answered from outside, some while a
-## villager was awaited, each resume where the run was and play on to where it went.
+## villager was awaited; each resumes where the run was and plays on to the same end.
 func test_saves_taken_anywhere_resume_where_the_run_was() -> void:
 	var loop: RunLoop = _outside()
 	var script: RunScript = RunScript.new()
@@ -255,8 +253,8 @@ func test_saves_taken_anywhere_resume_where_the_run_was() -> void:
 		assert_str(_text(resumed.record.to_dict())).is_equal(_text(loop.record.to_dict()))
 
 
-## A save written while a villager thinks ends before its play, and resumes standing
-## still for the same seat with the same view.
+## A save written while a villager thinks ends before its play, and resumes paused for the
+## same seat with the same view.
 func test_a_save_while_a_villager_thinks_resumes_standing_still_for_it() -> void:
 	var loop: RunLoop = _outside()
 	_to_a_villager(loop)
@@ -268,8 +266,7 @@ func test_a_save_while_a_villager_thinks_resumes_standing_still_for_it() -> void
 	assert_int(request.seat).is_equal(loop.search_request().seat)
 	assert_str(str(request.view.own_counts)).is_equal(str(loop.search_request().view.own_counts))
 	assert_str(_text(resumed.state.to_dict())).is_equal(_text(loop.state.to_dict()))
-	# Resumed with nothing answered from outside, the villager is decided
-	# during the load.
+	# Resumed with nothing answered from outside, the villager is decided during the load.
 	var inside: RunLoop = RunRecord.resume(saved, configs(), SetConfig.new())
 	assert_object(inside).is_not_null()
 	assert_int(inside.awaiting()).is_not_equal(RunLoop.Awaiting.VILLAGER_SEARCH)

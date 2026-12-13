@@ -1,7 +1,6 @@
 extends GdUnitTestSuite
-## The village history's lines for the run in progress read the same after a save is
-## loaded as they did live (ADR 0025): each Quota's families in roster order, though the
-## save writes a Quota's families in name order.
+## The village history's lines for the run in progress read the same after a save loads as live:
+## each Quota's families in roster order, though the save writes them in name order.
 
 const SEEDS: Array[int] = [6610, 6611, 6612, 6613]
 const QUOTAS: int = 3
@@ -38,5 +37,5 @@ func test_a_loaded_run_lists_each_quotas_families_as_the_live_run_did() -> void:
 		assert_array(Array(loaded)).is_equal(Array(live))
 		for summary: SetSummary in loop.state.summaries:
 			several += 1 if summary.counts.size() > 1 else 0
-	# The order is only tested where a Quota touched more than one family.
+	# Order only matters where a Quota touched more than one family.
 	assert_int(several).is_greater(0)

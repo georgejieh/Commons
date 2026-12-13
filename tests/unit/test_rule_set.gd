@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The default RuleSet matches the Plan's rules table, one test per field.
+## The default RuleSet values, one test per field.
 
 var _rules: RuleSet = RuleSet.default_rules()
 

@@ -1,11 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0025's unlocks. A full run is offered only items whose tier is at or below the
-## finished runs it started from, by every way an item can be offered or handed over:
-## both counters' Cadres through rerolls, Directives, Campaigns, Reforms, the envelope
-## kinds and what they hold, and reeducation's exchange. Held items of a locked tier still
-## work, a demo opens every tier but the wild ranks', and a save keeps the pools it started
-## with. Tier 0 fills every counter. Families join the village by finished runs and a
-## landlord ending.
+## Unlocks by tier: a full run is offered only items at or below the finished runs it started
+## from, on every offer path (Cadres, rerolls, Directives, Campaigns, Reforms, envelopes,
+## reeducation's exchange). Also covers held items, demo runs, saved pools and village families.
 
 const SEEDS: int = 60
 const REROLLS: int = 4
@@ -42,7 +38,7 @@ func _loop(state: RunState) -> RunLoop:
 	return RunLoop.new(state, RunScript.bots(), SetConfig.new())
 
 
-## Every ID of a kind with its tier.
+## Returns the unlock tier of every offerable item ID.
 func _tiers() -> Dictionary[String, int]:
 	var items: Array[Resource] = []
 	items.append_array(RunLoop.all_cadres())
@@ -67,13 +63,13 @@ func _assert_open(ids: Array[String], tiers: Dictionary[String, int], finished: 
 		)
 
 
-## Everything both counters show in one visit, rerolls included.
+## Checks everything both counters show in one visit, rerolls included.
 func _visit(loop: RunLoop, tiers: Dictionary[String, int], finished: int) -> void:
 	loop.state.coupons = RICH
 	for counter: RunShop in [loop.visit.shop, loop.visit.market]:
 		counter.open()
 	loop.visit.shop.stock_directives()
-	for draws: int in REROLLS + 1:
+	for draw_index: int in REROLLS + 1:
 		for counter: RunShop in [loop.visit.shop, loop.visit.market]:
 			counter.campaigns.draw()
 			counter.reforms.draw()
@@ -83,12 +79,12 @@ func _visit(loop: RunLoop, tiers: Dictionary[String, int], finished: int) -> voi
 			_assert_open(counter.campaigns.stock(), tiers, finished)
 			_assert_open(counter.reforms.stock(), tiers, finished)
 			_assert_open(counter.envelopes.stock(), tiers, finished)
-		if draws < REROLLS:
+		if draw_index < REROLLS:
 			loop.visit.shop.reroll()
 			loop.visit.market.reroll()
 
 
-## Each envelope a counter sells, bought and opened: every item it shows is open.
+## Buys and opens each envelope a counter sells, and checks every item it holds is open.
 func _envelopes(loop: RunLoop, tiers: Dictionary[String, int], finished: int) -> void:
 	for counter: RunShop in [loop.visit.shop, loop.visit.market]:
 		if counter.envelopes.stock().is_empty():
@@ -108,20 +104,22 @@ func test_every_offer_path_draws_only_open_items() -> void:
 			var loop: RunLoop = _loop(_full_state(seed_value, finished))
 			_visit(loop, tiers, finished)
 			_envelopes(loop, tiers, finished)
-			# Campaigns and Reforms count too, for the tiers whose Cadres are few.
-			var shown: Array[String] = loop.visit.shop.stock() + loop.visit.market.stock()
-			shown.append_array(loop.visit.shop.campaigns.stock() + loop.visit.shop.reforms.stock())
-			for item_id: String in shown:
+			# Campaigns and Reforms count too, since few Cadres exist at some tiers.
+			var offered_ids: Array[String] = loop.visit.shop.stock() + loop.visit.market.stock()
+			offered_ids.append_array(
+				loop.visit.shop.campaigns.stock() + loop.visit.shop.reforms.stock()
+			)
+			for item_id: String in offered_ids:
 				if not item_id.is_empty():
 					reached[tiers[item_id]] = true
-			# Reeducation's exchange, from every Cadre held in turn.
+			# Reeducation's exchange from a held Cadre.
 			var inventory: RunInventory = RunInventory.new()
 			inventory.cadres.assign(["landlords_ledger"])
 			var stream: RandomStream = RandomStream.new(seed_value)
-			var change: PackedStringArray = Reeducation.change_cadre(
+			var exchanged: PackedStringArray = Reeducation.change_cadre(
 				inventory, loop.pools.exchange(), stream
 			)
-			_assert_open([change[1]], tiers, finished)
+			_assert_open([exchanged[1]], tiers, finished)
 		# Over many seeds the newest open tier is offered too, so the filter is not too tight.
 		assert_bool(reached.has(finished)).override_failure_message(str(finished)).is_true()
 
@@ -159,13 +157,12 @@ func test_a_held_item_of_a_locked_tier_still_works_after_a_load() -> void:
 	assert_bool(resumed.pools.store_cadres.any(_is("seed_grain"))).is_false()
 
 
-## A demo run opens every tier below the wild ranks' (ADR 0029), so it is offered what it
-## always was and never a wild item.
+## A demo run opens every tier below the wild ranks' tier, so it is never offered a wild item.
 func test_a_demo_run_opens_every_tier_but_the_wild_ranks() -> void:
 	var loop: RunLoop = _loop(RunState.new(6300))
 	var below: Callable = func(item: Resource) -> bool:
 		return int(item.get("unlock_tier")) < RunUnlocks.WILD_TIER
-	# ADR 0032's tier 4 and 5 Cadres stay out of it as the wild ranks' items do.
+	# Tier 4 and 5 Cadres are excluded, as the wild ranks' items are.
 	var store: int = RunPools.STORE_CADRES.cadres.filter(below).size()
 	var market: int = RunPools.MARKET_CADRES.cadres.filter(below).size()
 	assert_int(loop.pools.store_cadres.size()).is_equal(store)
@@ -180,8 +177,8 @@ func test_a_demo_run_opens_every_tier_but_the_wild_ranks() -> void:
 		assert_str(campaign.id).is_not_equal("model_worker")
 
 
-## The wild ranks' items are the fifth tier: shut at three finished runs, open at four,
-## and the collection says how many runs are left until then.
+## The wild ranks' items are the fifth tier: shut at three finished runs, open at four; the
+## collection shows how many runs remain.
 func test_the_wild_ranks_tier_opens_after_four_finished_runs() -> void:
 	var wild: Array[String] = ["model_worker", "mass_line", "industrialization"]
 	for finished: int in [3, 4]:
@@ -215,7 +212,7 @@ func test_a_save_keeps_the_pools_it_started_with() -> void:
 	var request: RunRequest = RunRequest.new(RunRequest.FULL, 6400, 1)
 	assert_bool(controller.start(request, _saves, _profile)).is_true()
 	assert_int(controller.state_copy().identity.finished_runs).is_equal(1)
-	# The profile moves on to three finished runs while the run is saved.
+	# The profile advances to three finished runs while the run is saved.
 	data = Profile.read(_profile)
 	data.finished_runs = 3
 	Profile.write(_profile, data)
@@ -223,14 +220,14 @@ func test_a_save_keeps_the_pools_it_started_with() -> void:
 	assert_bool(resumed.continue_saved(_saves, _profile)).is_true()
 	var loop: RunLoop = resumed.run_loop()
 	assert_int(loop.state.identity.finished_runs).is_equal(1)
-	var open: int = (
+	var open_count: int = (
 		RunPools
 		. STORE_CADRES
 		. cadres
 		. filter(func(item: ModifierDef) -> bool: return item.unlock_tier <= 1)
 		. size()
 	)
-	assert_int(loop.pools.store_cadres.size()).is_equal(open)
+	assert_int(loop.pools.store_cadres.size()).is_equal(open_count)
 	assert_bool(loop.pools.store_cadres.any(_is("seed_grain"))).is_false()
 	assert_bool(loop.pools.store_cadres.any(_is("model_commune"))).is_true()
 
@@ -312,8 +309,8 @@ func test_a_landlord_ending_is_counted_and_outlives_the_history() -> void:
 	assert_array(RunStarter.unlocked_families(capped)).contains(["deng"])
 
 
-## A schema 2 profile written before the count existed reads it from its history, and the
-## rest of its validation stays strict.
+## A schema 2 profile written before the count existed gets it from its history; the rest of
+## its validation stays strict.
 func test_a_profile_from_before_the_count_reads_it_from_its_history() -> void:
 	var data: ProfileData = ProfileData.new()
 	data.history.append(_entry(HistoryEntry.LANDLORD, Endings.DEATH_FAMINE))
@@ -331,7 +328,7 @@ func test_a_profile_from_before_the_count_reads_it_from_its_history() -> void:
 	assert_bool(ProfileData.is_valid(old)).is_false()
 
 
-## ADR 0027: the balance harness's request opens every tier, family and stake with no
+## The balance harness's all-open request opens every tier, family and stake without a
 ## profile, is off unless asked for, and is refused with a profile.
 func test_an_all_open_request_opens_everything_without_a_profile() -> void:
 	var request: RunRequest = RunRequest.new(RunRequest.FULL, 6800, 1)

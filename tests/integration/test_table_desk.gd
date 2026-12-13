@@ -1,11 +1,8 @@
 extends GdUnitTestSuite
-## The table as the brigade office's desk under glass (ADR 0046). What the office tells
-## the player lies under the glass and draws below it; what is in play lies on it. The
-## poster covers the glass with its sun and the peasant's face inside it at both shapes,
-## and the dressing keeps its place on the poster. Each control is a thing that shows its
-## other picture on hover and on focus and rests after; Play, Pass and Sort answer on the
-## press. The landlord's card alone wears the placard, the fan shows the count, and the
-## Rules booklet turns by mouse, keys and pad.
+## The table as the brigade office's desk under glass: what the office tells the player lies
+## under the glass, what is in play lies on it. Covers the poster and its dressing at both
+## shapes, each control's hover, focus and press pictures, the landlord's placard, the card
+## fan's count, and the Rules booklet turned by mouse, keys and pad.
 
 const SEED: int = 3
 const SEEDS: Array[int] = [3, 5, 7, 11, 13, 17, 19, 23]
@@ -39,8 +36,8 @@ func _table() -> TableScreen:
 	return table
 
 
-## Plays the run on until the player is to play, following a play they may pass on
-## (follow true) or leading (false). False when no seed reaches it.
+## Plays the run on until the player is to play, following a play they may pass on (`follow`
+## true) or leading (false). Returns false when no seed reaches it.
 func _to_turn(follow: bool) -> bool:
 	var driver: ControllerScript = ControllerScript.new()
 	for seed_value: int in SEEDS:
@@ -56,7 +53,7 @@ func _to_turn(follow: bool) -> bool:
 	return false
 
 
-## The player's own round events of type kind, as the run sends them.
+## The player's own round events of type `kind`, as the run sends them.
 func _watch(kind: RoundEvent.Type) -> Array[RoundEvent]:
 	var seen: Array[RoundEvent] = []
 	var watch: Callable = func(event: RunEvent) -> void:
@@ -67,7 +64,7 @@ func _watch(kind: RoundEvent.Type) -> Array[RoundEvent]:
 	return seen
 
 
-## Presses the mouse's button down on control and does not let go.
+## Presses the mouse button down on `control` and does not release it.
 func _press_down(control: Control) -> void:
 	await TestInput.point_at(self, control)
 	var down: InputEventMouseButton = InputEventMouseButton.new()
@@ -78,7 +75,7 @@ func _press_down(control: Control) -> void:
 	TestInput.push(self, down)
 
 
-## The middle of control in the viewport's own pixels.
+## The middle of `control` in the viewport's pixels.
 func _on_screen(control: Control) -> Vector2:
 	return control.get_viewport().get_canvas_transform() * control.get_global_rect().get_center()
 
@@ -114,7 +111,7 @@ func test_what_the_office_tells_you_lies_under_the_glass_and_the_play_on_it() ->
 		while held.get_parent() != table:
 			held = held.get_parent()
 		assert_int(held.get_index()).override_failure_message(on.name).is_greater(glass)
-	# The line that says what the player is lies on its strip, under the glass.
+	# The line naming the player's role is on its strip, under the glass.
 	assert_bool(table.desk.you_strip.is_ancestor_of(table.you)).is_true()
 
 
@@ -263,8 +260,8 @@ func test_the_landlord_alone_wears_the_placard_and_it_comes_down_when_the_seat_i
 		var placard: SeatPlacard = table.seats[seat].placard
 		var wears: bool = placard.modulate.a > 0.5 and placard.is_visible_in_tree()
 		assert_bool(wears).override_failure_message("seat %d" % seat).is_equal(seat == landlord)
-	# It lies in the role row's band (test_desk_grid holds where), lettered in the game's
-	# type, clear of the portrait, and the role line steps aside while it is on.
+	# It sits in the role row's band (test_desk_grid holds where), in the game's type, clear of
+	# the portrait, and the role line moves aside while it shows.
 	await await_idle_frame()
 	var worn: SeatPanel = table.seats[landlord]
 	var board: Rect2 = worn.placard.get_global_rect()
@@ -286,7 +283,7 @@ func test_the_fan_shows_the_count_up_to_what_fits() -> void:
 		var shown: int = seat.fan.shown()
 		var most: int = mini(cards, TableDesk.DESK.fan_most)
 		assert_int(shown).override_failure_message("%d cards" % cards).is_between(1, most)
-		# Each back fan_step from the next, so each shows its edge.
+		# Each card is `fan_step` back from the next, so each shows its edge.
 		var step: float = TableDesk.DESK.fan_step * (shown - 1)
 		assert_float(seat.fan.front.position.x).is_equal_approx(step, 0.01)
 		assert_str(seat.count.text).is_equal(SeatPanel.count_text(cards))
@@ -328,7 +325,7 @@ func test_the_rules_booklet_turns_by_keys_pad_and_mouse() -> void:
 	TestInput.press(self, booklet, tr("rules.round.title").to_upper())
 	await await_idle_frame()
 	assert_int(booklet.shown()).is_greater(0)
-	# The arrows turn the pages, never the hand's cursor, while it is open.
+	# The arrows turn the pages and never move the hand's cursor while it is open.
 	assert_bool(booklet.visible).is_true()
 
 

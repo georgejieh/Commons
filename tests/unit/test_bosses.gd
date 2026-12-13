@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Boss Sets alternate between officials and risen villagers, fall back to
-## officials, end with the New Landlord, and the New Landlord copies the player's style.
+## Boss Sets alternate between officials and risen villagers, fall back to officials and end
+## with the New Landlord, who copies the player's style.
 
 const POOL: BossPool = preload("res://data/run/boss_pool.tres")
 const YEARS: int = 8
@@ -35,7 +35,7 @@ func test_with_no_risen_villager_an_official_runs_the_set() -> void:
 	assert_bool(POOL.officials.has(_boss_for(state, 2))).is_true()
 	state.risen.assign(["zhao"])
 	assert_object(_boss_for(state, 4)).is_same(POOL.risen)
-	# Zhao has had their turn, so the next even Year falls back.
+	# Zhao already had a turn, so the next even Year falls back to an official.
 	assert_bool(POOL.officials.has(_boss_for(state, 6))).is_true()
 
 

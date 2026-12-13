@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Scoring under wild ranks (ADR 0029, rule 7): Grain from the printed cards, body and
-## kicker by the reading's placement, Rate from the reading, and the effects' rulings.
+## Scoring under wild ranks: Grain from the printed cards, body and kicker by the reading's
+## placement, Rate from the reading, and how Cadre effects treat wild readings.
 
 const HIDDEN_RESERVES: ModifierDef = preload("res://data/modifiers/hidden_reserves.tres")
 const REQUISITION: ModifierDef = preload("res://data/modifiers/bosses/requisition.tres")
@@ -10,7 +10,7 @@ var _sevens: RuleSet = WildReference.rules([Ranks.SEVEN] as Array[int], false)
 var _params: ScoreParams = Scorer.DEFAULT_PARAMS
 
 
-## The lowest unused deck cards for the text.
+## Returns the lowest unused deck cards that match the rank text.
 func _cards(text: String) -> Array[CardInstance]:
 	return RoundScript.stacked_deal([text] as Array[String], "").hands[0].cards()
 
@@ -59,7 +59,7 @@ func test_wild_cards_fill_the_body_before_the_kickers() -> void:
 	assert_array(Array(stands)).is_equal(
 		[Ranks.THREE, Ranks.FOUR, Ranks.FIVE, Ranks.SEVEN, Ranks.SIX]
 	)
-	# Three 9s with a single read as a queen: the wild seven is the kicker, as a seven.
+	# 99977 read as a trio of 9s with a pair of queens: both wild sevens stand in as queens.
 	var trio_cards: Array[CardInstance] = _cards("99977")
 	var queen_pair: Pattern = Pattern.new(
 		Pattern.Type.TRIO_PAIR, Ranks.NINE, 1, 5, PackedByteArray([9, 9]), Ranks.NINE

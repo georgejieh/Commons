@@ -1,15 +1,14 @@
 class_name BossWorstCase
 extends RefCounted
-## The boss the table's worst case puts on the rules slip (ADR 0043): the one whose line
-## stands tallest on a strip of the table's width, the Handicap's with its most cards set
-## aside, each with one of the longest card names; or, with named, the boss with the
-## longest name.
+## Picks the boss for the table's worst-case layout: the one whose debuff strip is tallest
+## at the table's width, or with `named`, the one with the longest name.
 
 const HANDICAP: String = "the_handicap"
-## The most cards the Handicap sets aside, in its last Year before the New Landlord's.
+## The most cards the Handicap sets aside.
 const MOST_ASIDE: int = 3
 
 
+## Sets the run's boss to the chosen one and returns its ID.
 static func worst(app: App, suite: GdUnitTestSuite, named: bool) -> String:
 	var loop: RunLoop = app.controller.run_loop()
 	var state: RunState = loop.state
@@ -49,19 +48,20 @@ static func _tallest(app: App, suite: GdUnitTestSuite, ids: Array[String]) -> St
 	return tallest
 
 
-## Sets the round's deal's cards aside: the most the Handicap does, of the longest names,
-## or none.
-static func _set_aside(app: App, handicap: bool) -> void:
+## Sets aside the Handicap's most cards, those with the longest names, or none.
+static func _set_aside(app: App, is_handicap: bool) -> void:
 	var deal: DealResult = _loop(app).deal()
 	deal.set_aside.clear()
-	if not handicap:
+	if not is_handicap:
 		return
 	var deck: Deck = Deck.new()
 	var slots: Array[int] = []
 	for slot: int in Deck.SIZE:
 		slots.append(slot)
-	var named: Callable = func(slot: int) -> int: return CardName.of(deck.card(slot)).length()
-	slots.sort_custom(func(a: int, b: int) -> bool: return named.call(a) > named.call(b))
+	var name_length: Callable = func(slot: int) -> int: return CardName.of(deck.card(slot)).length()
+	slots.sort_custom(
+		func(a: int, b: int) -> bool: return name_length.call(a) > name_length.call(b)
+	)
 	for index: int in MOST_ASIDE:
 		deal.set_aside.append(deck.card(slots[index]))
 

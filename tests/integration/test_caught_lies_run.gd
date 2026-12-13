@@ -1,9 +1,7 @@
 extends GdUnitTestSuite
-## Played splits pay a caught liar nothing (ADR 0047), through the run loop: villagers who
-## always lie and a player who claims above the fair half. A caught claim is paid nothing
-## and the other claim takes the whole pool; a caught player still takes the caught_lie
-## row; a caught villager its own Denunciation; and a split with every claim caught pays
-## nobody, logs the pool lost and raises the Commons shortfall.
+## Played splits pay a caught liar nothing, through the run loop, with villagers who always lie and
+## a player who claims above the fair half. The other claim takes the whole pool; a split with every
+## claim caught pays nobody, logs the pool lost and raises the Commons shortfall.
 
 const SEEDS: int = 60
 

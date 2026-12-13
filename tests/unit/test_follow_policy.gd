@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## Scripted positions for following a play.
+## Scripted positions for the follow policy.
 
 const FAR: String = "456789TJQKA"
 

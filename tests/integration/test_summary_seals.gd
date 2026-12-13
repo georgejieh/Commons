@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## The Quota report's seals stand whole: the bar stands in a band as tall as its widest
-## seal, so the met, overfulfilled and short seals stand clear of the Coupons
-## and Famine figures at every text size and both screen sizes.
+## The Quota report's seals are whole: the bar is in a band as tall as its widest seal, so
+## the met, overfulfilled and short seals are clear of the Coupons and Famine figures at
+## every text size and both screen sizes.
 
 const SEED: int = 5303
 
@@ -35,8 +35,8 @@ func _play_first_quota(target: float) -> void:
 	assert_int(_app.controller.awaiting()).is_equal(RunController.AWAIT_SET_OVER)
 
 
-## The met seal, the overfulfilled seal and a short Quota's seal stand clear of the
-## Coupons and Famine figures, at every text size and both screen sizes.
+## The met, overfulfilled and short seals are clear of the Coupons and Famine figures, at
+## every text size and both screen sizes.
 func test_the_reports_seals_stand_clear_of_the_figures() -> void:
 	for first: float in [0.01, 1e12]:
 		_play_first_quota(first)
@@ -47,16 +47,16 @@ func test_the_reports_seals_stand_clear_of_the_figures() -> void:
 				var report: SetSummaryScreen = _app.show_screen(ScreenId.SET_SUMMARY, true)
 				await await_idle_frame()
 				await await_idle_frame()
-				var where: String = "target %s, size %d at %s" % [first, level, screen_size]
-				_check_seals(report, where)
+				var context: String = "target %s, size %d at %s" % [first, level, screen_size]
+				_check_seals(report, context)
 				if first > 1.0:
 					var short: String = tr("summary.short").to_upper()
-					assert_str(report.bar().seal_word()).override_failure_message(where).is_equal(
+					assert_str(report.bar().seal_word()).override_failure_message(context).is_equal(
 						short
 					)
 
 
-func _check_seals(report: SetSummaryScreen, where: String) -> void:
+func _check_seals(report: SetSummaryScreen, context: String) -> void:
 	var seals: Array[InkSeal] = [report.bar().seal, report.over_seal()]
 	var shown: int = 0
 	var now: Array[Control] = report.after
@@ -67,10 +67,10 @@ func _check_seals(report: SetSummaryScreen, where: String) -> void:
 		shown += 1
 		var rect: Rect2 = seal.get_global_rect()
 		for tile: Control in row.get_children():
-			var at: String = "%s: seal %s on tile %s" % [where, rect, tile.get_global_rect()]
+			var at: String = "%s: seal %s on tile %s" % [context, rect, tile.get_global_rect()]
 			(
 				assert_bool(rect.intersects(tile.get_global_rect()))
 				. override_failure_message(at)
 				. is_false()
 			)
-	assert_int(shown).override_failure_message(where).is_greater(0)
+	assert_int(shown).override_failure_message(context).is_greater(0)

@@ -1,10 +1,8 @@
 extends GdUnitTestSuite
 ## The state store with the fullest board the game allows, staged as the walk's
-## store_room_full frame is (FullStore), at every text size on both windows (fix 14). What
-## stands on the counter ends at the doorway's jamb: the fourteenth render's envelope
-## reached 1802 and its easel 1812 at Largest, the jamb at about 1755, because the row's
-## least width ran past the room the column gave it. Every cubbyhole's group stands
-## centred between its posts by paint, and the stall's cards share a top.
+## store_room_full frame is (FullStore), at every text size on both windows. The counter's
+## contents end at the doorway's jamb, every cubbyhole's group is centred between its posts
+## by paint, and the stall's cards share a top.
 
 const SEED: int = 4242
 ## A Cadre whose name takes one line beside one whose name wraps, at Largest at least.
@@ -32,8 +30,8 @@ func after_test() -> void:
 	Saves.run_service().delete()
 
 
-## The store at a text size on a window, staged full first unless staged, once it is at
-## rest.
+## Opens the store at a text size on a window, staged full first unless `stage` is false,
+## once it is at rest.
 func _open(level: int, screen: Vector2i, stage: bool = true) -> StoreScreen:
 	Settings.set_value(TextSize.SETTING, level)
 	get_tree().root.size = screen
@@ -50,14 +48,14 @@ func _open(level: int, screen: Vector2i, stage: bool = true) -> StoreScreen:
 	return store
 
 
-## Every paper on the counter and its stand or easel end at or left of the doorway's
-## jamb, the cork ends clear of the first stand, and the cork's things keep
-## NoticeBoard.LEAST_GAP between them, none over the next.
+## Every paper on the counter and its stand or easel ends at or left of the doorway's jamb,
+## the cork ends clear of the first stand, and the cork's items keep NoticeBoard.LEAST_GAP
+## between them without overlapping.
 func test_the_counter_ends_at_the_jamb_with_a_full_board() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			var store: StoreScreen = await _open(level, screen)
-			var where: String = "text %d %s" % [level, screen]
+			var context: String = "text %d %s" % [level, screen]
 			var jamb: float = RoomBackdrop.doorway(store.size).position.x
 			var first: float = INF
 			for node: Node in get_tree().get_nodes_in_group(CounterPanel.ROW):
@@ -69,7 +67,7 @@ func test_the_counter_ends_at_the_jamb_with_a_full_board() -> void:
 				(
 					assert_float(paint.end.x)
 					. override_failure_message(
-						"%s: paint to %.1f, the jamb at %.1f" % [where, paint.end.x, jamb]
+						"%s: paint to %.1f, the jamb at %.1f" % [context, paint.end.x, jamb]
 					)
 					. is_less_equal(jamb)
 				)
@@ -77,7 +75,7 @@ func test_the_counter_ends_at_the_jamb_with_a_full_board() -> void:
 			(
 				assert_float(cork.end.x)
 				. override_failure_message(
-					"%s: cork to %.1f, a stand at %.1f" % [where, cork.end.x, first]
+					"%s: cork to %.1f, a stand at %.1f" % [context, cork.end.x, first]
 				)
 				. is_less_equal(first)
 			)
@@ -94,15 +92,15 @@ func test_the_counter_ends_at_the_jamb_with_a_full_board() -> void:
 					. override_failure_message(
 						(
 							"%s: %.1f between %s and %s"
-							% [where, gap, things[index - 1], things[index]]
+							% [context, gap, things[index - 1], things[index]]
 						)
 					)
 					. is_greater_equal(NoticeBoard.LEAST_GAP - 0.5)
 				)
 
 
-## Every cubbyhole's group stands centred between its posts by paint (ShelfCheck), the
-## cards for the deck and their tags as one group.
+## Every cubbyhole's group is centred between its posts by paint (ShelfCheck), the deck
+## cards and their tags counted as one group.
 func test_the_shelf_stands_centred_between_its_posts() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
@@ -111,16 +109,15 @@ func test_the_shelf_stands_centred_between_its_posts() -> void:
 
 
 ## Cards in the stall's row are one height, the tallest's: with a one-line title beside a
-## two-line one, their frames share a top and a foot within a pixel and their pictures a
-## top (fix 14: at Largest "Iron and Coal" stood 28 px under "Poor Peasants'
-## Association", their feet level).
+## two-line one, their frames share a top and bottom within a pixel and their pictures share
+## a top.
 func test_the_stalls_cards_share_a_top() -> void:
 	var wrapped: bool = false
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			FullStore.stage(_app, MIXED_TITLES)
 			var store: StoreScreen = await _open(level, screen, false)
-			var where: String = "text %d %s" % [level, screen]
+			var context: String = "text %d %s" % [level, screen]
 			var frames: Array[Rect2] = []
 			var pictures: Array[float] = []
 			var lines: Array[int] = []
@@ -132,10 +129,12 @@ func test_the_stalls_cards_share_a_top() -> void:
 				pictures.append((card.get_child(0) as Control).get_global_rect().position.y)
 				var title: Label = card.get_child(1).get_child(0)
 				lines.append(title.get_line_count())
-			assert_int(frames.size()).override_failure_message(where).is_equal(MIXED_TITLES.size())
+			assert_int(frames.size()).override_failure_message(context).is_equal(
+				MIXED_TITLES.size()
+			)
 			wrapped = wrapped or lines.min() != lines.max()
 			var seen: String = (
-				"%s: frames %s, pictures %s, lines %s" % [where, frames, pictures, lines]
+				"%s: frames %s, pictures %s, lines %s" % [context, frames, pictures, lines]
 			)
 			for index: int in frames.size():
 				(

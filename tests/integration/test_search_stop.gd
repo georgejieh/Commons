@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## A sample still running when its stop expires is abandoned and counts as not
-## finished, so an Expert decision has a ceiling whatever the machine (ADR 0030).
+## A sample still running when its stop expires is abandoned and counts as not finished, so an
+## Expert decision has a time ceiling on any machine.
 
 var _rules: RuleSet = RuleSet.default_rules()
 var _map: PackedByteArray = Ranks.identity_map()
@@ -34,8 +34,8 @@ func test_a_rollout_ends_at_once_when_its_stop_has_expired() -> void:
 	var config: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM)
 	var deck: PackedByteArray = Deck.new().rank_counts()
 	var rollout: Rollout = Rollout.new(hands, 0, 0, null, Seats.NONE, 0, table, config, deck)
-	# A clock that moves on a microsecond each time it is read: the budget is spent by the
-	# time the rollout first looks at it.
+	# A clock that advances one microsecond per read: the budget is spent by the time the
+	# rollout first checks it.
 	var now: Array[int] = [0]
 	var clock: Callable = func() -> int:
 		now[0] += 1
@@ -46,8 +46,8 @@ func test_a_rollout_ends_at_once_when_its_stop_has_expired() -> void:
 	assert_int(rollout.play_out(steps)).is_not_equal(Seats.NONE)
 
 
-## The deadline and the grace together stay under the Expert's 400 ms
-## with room for one step.
+## The deadline and the grace together stay under the Expert's 400 ms, with room for one
+## step.
 func test_the_deadline_and_its_grace_leave_room_under_the_budget() -> void:
 	var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS
 	assert_int(weights.expert_grace_usec).is_greater(0)

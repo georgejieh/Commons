@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## The hand model's Play state and reason for valid, invalid and unbeatable selections,
-## and a preview score that equals what the play then scores.
+## The hand model's Play state and reason for valid, invalid and unbeatable selections, and a
+## preview score equal to the score of the play.
 
 const SEED: int = 3801
 
@@ -75,8 +75,8 @@ func test_selection_drops_cards_no_longer_held() -> void:
 	assert_array(_hand.selected_ids()).is_empty()
 
 
-## Plays the player's turns by script until the player must play, following a play when
-## following is true.
+## Plays the player's turns by script until the player must play, following a play if
+## `following` is true.
 func _to_player_play(following: bool) -> void:
 	var script: ControllerScript = ControllerScript.new()
 	for _turn: int in 400:
@@ -89,7 +89,7 @@ func _to_player_play(following: bool) -> void:
 	fail("never reached the player's turn")
 
 
-## Follows a single with a lower single the player holds. Returns its card ID.
+## Follows a single with a lower single the player holds. Returns the card ID.
 func _to_unbeatable_single() -> int:
 	var script: ControllerScript = ControllerScript.new()
 	for _turn: int in 2000:
@@ -113,8 +113,7 @@ func _two_ranks_apart() -> Array[int]:
 	return []
 
 
-## A selection that no longer reads, such as cards just played, waits instead of naming
-## a key the table lacks.
+## A stale selection, such as cards just played, waits instead of naming a key the table lacks.
 func test_a_stale_selection_waits() -> void:
 	_to_player_play(false)
 	_hand.refresh()
@@ -127,7 +126,7 @@ func test_a_stale_selection_waits() -> void:
 	assert_str(_hand.label_key()).is_equal(HandModel.KEY_WAIT)
 
 
-## The hint picks a legal play the player can make right now.
+## The hint picks a legal play the player can make now.
 func test_the_hint_suggests_a_legal_play_on_lead() -> void:
 	_to_player_play(false)
 	_hand.refresh()

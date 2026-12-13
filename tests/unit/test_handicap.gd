@@ -1,17 +1,17 @@
 extends GdUnitTestSuite
-## The Handicap (ADR 0043): each deal sets the year's count of the holder's cards aside face
-## up, drawn at random on the deal stream, so the hand is short, the kitty stays three and
-## every seat's count of the round drops them. The bots of every tier play such rounds with
-## no illegal action and never count a set-aside card as unseen.
+## The Handicap: each deal sets aside the year's number of the holder's cards face up, drawn
+## at random on the deal stream, so the hand is short, the kitty stays three and every seat's
+## count drops them. Bots of every tier play such rounds legally and never count a
+## set-aside card as unseen.
 
 const HANDICAP: ModifierDef = preload("res://data/modifiers/bosses/the_handicap.tres")
 const TIERS: Array[BotConfig.Tier] = [
 	BotConfig.Tier.EASY, BotConfig.Tier.MEDIUM, BotConfig.Tier.HARD, BotConfig.Tier.EXPERT
 ]
 const EXPERT_SAMPLES: int = 4
-## The cards set aside in each Year from 1 to 7, from the data's numbers.
+## The number of cards set aside in each Year from 1 to 7, from the data.
 const COUNTS: Array[int] = [1, 1, 1, 2, 2, 2, 3]
-## What deal stream 7 sets aside in Year 4, by card ID: the golden draw.
+## The card IDs that deal stream 7 sets aside in Year 4 (golden values).
 const GOLDEN_ASIDE: Array[int] = [5, 44]
 
 
@@ -57,7 +57,7 @@ func test_the_hand_is_short_the_kitty_whole_and_no_card_lost() -> void:
 
 func test_the_draw_is_the_golden_one_and_never_reads_the_hand_order() -> void:
 	assert_array(_ids(_deal(7, 4).set_aside)).is_equal(GOLDEN_ASIDE)
-	# The same deal with its first hand held in reverse sets the same cards aside.
+	# The same deal with its first hand reversed sets the same cards aside.
 	var stream: RandomStream = RandomStream.new(7)
 	var deal: DealResult = Dealer.deal(Deck.new().cards(), stream)
 	var reversed: Hand = Hand.new()
@@ -89,7 +89,7 @@ func test_every_seat_counts_the_round_without_the_cards_set_aside() -> void:
 		for other: int in Seats.COUNT:
 			if other != seat:
 				others += view.public.remaining[other]
-		# Every unseen card is in another hand: none of them is a card set aside.
+		# Every unseen card is in another hand, so none is a set-aside card.
 		assert_int(total).override_failure_message("seat %d" % seat).is_equal(others)
 
 

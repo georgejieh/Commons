@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## ADR 0027's three strategies, choice by choice, from plain values; the 90% Wilson
-## interval; and the ordering verdict on hand-made tallies.
+## The three balance strategies choice by choice, the 90% Wilson interval, and the ordering
+## verdict on hand-made tallies.
 
 const TRUE_NEED: int = 10
 const CAP: int = 40
@@ -78,7 +78,7 @@ func test_every_strategy_issues_the_cheapest_directive_first_once_a_visit() -> v
 		assert_int(_kind(strategy.purchase(issued))).override_failure_message(chosen).is_not_equal(
 			BalanceOffer.Kind.DIRECTIVE
 		)
-	# Private buys nothing else at the state store: with a Directive issued, the market.
+	# With a Directive issued, Private buys nothing else at the state store, only at the market.
 	var private_visit: BalanceVisit = _with_directives(50)
 	private_visit.directive_bought = true
 	assert_bool(_strategy("private").purchase(private_visit).market).is_true()
@@ -88,7 +88,7 @@ func test_every_strategy_issues_the_cheapest_directive_first_once_a_visit() -> v
 	)
 
 
-## The coupons mixed keeps back are for the black market, never held from a Directive.
+## Mixed keeps coupons back only for the black market, never from a Directive.
 func test_mixed_keeps_nothing_back_from_its_directive() -> void:
 	var kept: int = _params().kept_back
 	var mixed: BalanceStrategy = _strategy("mixed")
@@ -126,12 +126,12 @@ func test_the_percentile_reads_between_values() -> void:
 
 
 func test_the_sampled_weights_are_a_copy() -> void:
-	var was: int = BotConfig.DEFAULT_WEIGHTS.expert_samples
+	var original_samples: int = BotConfig.DEFAULT_WEIGHTS.expert_samples
 	var copy: BotWeights = BalanceDriver.sampling(12)
 	assert_int(copy.expert_samples).is_equal(12)
 	assert_int(copy.expert_min_samples).is_less_equal(12)
 	assert_object(copy).is_not_same(BotConfig.DEFAULT_WEIGHTS)
-	assert_int(BotConfig.DEFAULT_WEIGHTS.expert_samples).is_equal(was)
+	assert_int(BotConfig.DEFAULT_WEIGHTS.expert_samples).is_equal(original_samples)
 
 
 func test_the_seat_by_strategy() -> void:
@@ -146,9 +146,9 @@ func test_the_seat_by_strategy() -> void:
 func test_the_need_by_strategy() -> void:
 	assert_int(_strategy("collective").need(TRUE_NEED, CAP, 1)).is_equal(TRUE_NEED)
 	assert_int(_strategy("private").need(TRUE_NEED, CAP, 3)).is_equal(CAP)
-	var over: int = TRUE_NEED + roundi(TRUE_NEED * _params().over_claim_percent / 100.0)
-	assert_int(_strategy("mixed").need(TRUE_NEED, CAP, 1)).is_equal(over)
-	assert_int(_strategy("mixed").need(TRUE_NEED, CAP, 0)).is_equal(over)
+	var over_claim: int = TRUE_NEED + roundi(TRUE_NEED * _params().over_claim_percent / 100.0)
+	assert_int(_strategy("mixed").need(TRUE_NEED, CAP, 1)).is_equal(over_claim)
+	assert_int(_strategy("mixed").need(TRUE_NEED, CAP, 0)).is_equal(over_claim)
 	assert_int(_strategy("mixed").need(TRUE_NEED, CAP, 2)).is_equal(TRUE_NEED)
 
 
@@ -201,7 +201,7 @@ func test_private_rerolls_once_a_visit_when_nothing_was_affordable() -> void:
 		assert_bool(_strategy(strategy).rerolls(visit)).is_false()
 
 
-## The rule with coupons kept back, whatever the data keeps today (none, ADR 0027).
+## The rule with coupons kept back, independent of the amount the data keeps.
 func test_mixed_keeps_coupons_back_then_buys_one_thing_under_the_limit() -> void:
 	var numbers: BalanceParams = _params().duplicate()
 	numbers.kept_back = 4

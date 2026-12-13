@@ -1,9 +1,7 @@
 extends GdUnitTestSuite
-## The Campaigns that give the new marks (ADR 0041): Autumn Gleaning, Emulation Contest and
-## Surplus Sale each mark one or two cards in hand for the run with their enhancement, in
-## place of any other, through the same effect as Model Harvest. Each is in the state
-## store's pool and open from the first run, and a card already carrying its mark is
-## refused.
+## Autumn Gleaning, Emulation Contest and Surplus Sale: each marks one or two hand cards
+## for the run, replacing any other mark. Each is in the state store's pool from the first
+## run, and a card already carrying its mark is refused.
 
 const SEEDS: int = 80
 const GIVES: Dictionary[String, String] = {
@@ -45,7 +43,7 @@ func test_each_marks_the_chosen_cards_for_the_run_in_place_of_another_mark() -> 
 		assert_object(loop).override_failure_message(campaign_id).is_not_null()
 		var hand: Array[CardInstance] = loop.player_cards()
 		var chosen: Array[int] = [hand[0].id(), hand[1].id()]
-		# The first card is a Model card already: the new mark takes its place.
+		# The first card is already a Model card; the new mark replaces it.
 		var to_model: Callable = func(card: CardInstance) -> void:
 			CardMarks.enhance(loop.state, card, CardInstance.MODEL)
 		loop.round_state().mark(RunLoop.PLAYER, chosen[0], to_model)

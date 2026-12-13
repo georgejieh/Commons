@@ -1,8 +1,7 @@
 class_name WildReference
 extends RefCounted
-## Brute force for wild ranks (ADR 0029): every way to give a set's wild cards a rank from
-## 3 to 2, read through the classifier, keeping rule 2's own rank for a play of wild cards
-## alone. Slow on purpose, so it checks MoveGenerator and Readings, which never use it.
+## Brute-force reference for wild ranks: tries every way to assign a set's wild cards a rank
+## from 3 to 2 and classifies each. Slow, so it only checks MoveGenerator and Readings.
 
 
 static func rules(wild: Array[int], big_bombs: bool, rocket_on_top: bool = true) -> RuleSet:
@@ -13,7 +12,7 @@ static func rules(wild: Array[int], big_bombs: bool, rocket_on_top: bool = true)
 	return RuleSet.new(params)
 
 
-## Every legal reading of exactly these printed cards, by identity, each spending them.
+## Returns every legal reading of exactly these printed cards, by identity.
 static func readings(
 	printed: PackedByteArray, rule_set: RuleSet, map: PackedByteArray
 ) -> Dictionary[int, Pattern]:
@@ -27,7 +26,7 @@ static func readings(
 	return found
 
 
-## Every sub-multiset of a hand.
+## Returns every sub-multiset of a hand.
 static func subsets(counts: PackedByteArray) -> Array[PackedByteArray]:
 	var result: Array[PackedByteArray] = []
 	var picked: PackedByteArray = PackedByteArray()
@@ -44,7 +43,7 @@ static func subsets(counts: PackedByteArray) -> Array[PackedByteArray]:
 	return result
 
 
-## What a comparison sees: type, main rank, length, cards and, for a bomb, its kind.
+## Returns the features a comparison uses: type, main rank, length, card count and bomb kind.
 static func shape_of(pattern: Pattern) -> String:
 	var kind: int = 0
 	if pattern.type == Pattern.Type.BOMB:
@@ -55,8 +54,8 @@ static func shape_of(pattern: Pattern) -> String:
 	)
 
 
-## True when a generated move matches a reading as the comparator sees it, or beats it as
-## a bomb of the same rank and size.
+## Returns true if a generated move has the reading's shape, or is a bomb of the same rank
+## and size that beats it.
 static func covered(reading: Pattern, moves: Array[Pattern], rule_set: RuleSet) -> bool:
 	for move: Pattern in moves:
 		if shape_of(move) == shape_of(reading):
@@ -81,7 +80,7 @@ static func wild_cards(counts: PackedByteArray, rule_set: RuleSet) -> int:
 
 static func _spread(
 	rank: int,
-	left: int,
+	wilds_left: int,
 	reading: PackedByteArray,
 	printed: PackedByteArray,
 	rule_set: RuleSet,
@@ -89,12 +88,12 @@ static func _spread(
 	found: Dictionary[int, Pattern]
 ) -> void:
 	if rank > Ranks.TWO:
-		if left == 0:
+		if wilds_left == 0:
 			_read(reading, printed, rule_set, map, found)
 		return
-	for extra: int in left + 1:
+	for extra: int in wilds_left + 1:
 		reading[rank] += extra
-		_spread(rank + 1, left - extra, reading, printed, rule_set, map, found)
+		_spread(rank + 1, wilds_left - extra, reading, printed, rule_set, map, found)
 		reading[rank] -= extra
 
 

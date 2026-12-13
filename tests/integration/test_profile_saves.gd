@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0025: the profile's schema 2, its migration from 1, strict validation, the history
-## cap, and the once-only commits through every crash ordering between the run save and
-## the profile. Also the run save's schema 11 and its migration from 10.
+## Profile saves: schema 2 and its migration from 1, strict validation, the history cap, and
+## once-only commits across every crash ordering between the run save and the profile. Also
+## run save schema 11 and its migration from 10.
 
 const SEED: int = 9101
 
@@ -114,10 +114,10 @@ func test_history_keeps_the_newest_fifty() -> void:
 	assert_str(data.history[0].run_id).is_equal("run-5")
 	Profile.write(_profile, data)
 	assert_int(Profile.read(_profile).history.size()).is_equal(ProfileData.HISTORY_CAP)
-	var over: Dictionary = data.to_dict()
-	var entries: Array = over["history"]
+	var invalid_data: Dictionary = data.to_dict()
+	var entries: Array = invalid_data["history"]
 	entries.append(HistoryEntry.new().to_dict())
-	assert_bool(ProfileData.is_valid(over)).is_false()
+	assert_bool(ProfileData.is_valid(invalid_data)).is_false()
 
 
 ## A full run's state at a boundary: a Set's end, or the run's end.
@@ -141,11 +141,11 @@ func _save_run(state: RunState) -> void:
 	_saves.save(record.to_dict())
 
 
-## Commits the state, and says whether that changed the profile's file.
+## Commits the state and returns whether the profile's file changed.
 func _wrote(state: RunState, finished: bool) -> bool:
-	var was: String = _profile_text()
+	var text_before: String = _profile_text()
 	assert_int(ProfileCommits.commit(_profile, state, finished)).is_equal(OK)
-	return _profile_text() != was
+	return _profile_text() != text_before
 
 
 func _profile_text() -> String:
@@ -169,19 +169,19 @@ func test_a_quota_is_taken_once_per_run() -> void:
 
 
 ## The profile was written at the Quota's end but the run save was not: the run replays
-## to that end again, and the profile takes nothing twice.
+## to that end and the profile records nothing twice.
 func test_profile_written_but_run_save_not() -> void:
 	var state: RunState = _full_state(RunFlow.State.SET_END)
 	ProfileCommits.commit(_profile, state, false)
-	var was: String = FileAccess.get_file_as_string(_profile_path)
+	var text_before: String = FileAccess.get_file_as_string(_profile_path)
 	var controller: RunController = auto_free(RunController.new())
 	_save_run(state)
 	assert_bool(controller.continue_saved(_saves, _profile)).is_true()
-	assert_str(FileAccess.get_file_as_string(_profile_path)).is_equal(was)
+	assert_str(FileAccess.get_file_as_string(_profile_path)).is_equal(text_before)
 
 
-## The run save reached the Quota's end but the profile never took it: Continue offers
-## it again, and the profile takes it once.
+## The run save reached the Quota's end but the profile did not record it: Continue offers
+## it again and the profile records it once.
 func test_run_save_written_but_profile_not() -> void:
 	var state: RunState = _full_state(RunFlow.State.SET_END, 1)
 	_save_run(state)
@@ -194,8 +194,8 @@ func test_run_save_written_but_profile_not() -> void:
 	assert_array(data.history).is_empty()
 
 
-## A finished run saved before the profile took its record: Continue records it, once,
-## however often the ending page is opened.
+## A finished run saved before the profile recorded it: Continue records it once, however
+## often the ending page is opened.
 func test_a_finished_run_is_recorded_once() -> void:
 	var state: RunState = _full_state(RunFlow.State.RUN_END)
 	state.year = 8
@@ -216,13 +216,13 @@ func test_a_finished_run_is_recorded_once() -> void:
 	assert_array(entry.dead).is_equal([RunDefaults.VILLAGE.families[2].name_key])
 
 
-## The profile's file is damaged and its backup is older. A backup that already holds the
-## record takes it no second time; one from before the record takes it once.
+## The profile file is damaged and its backup is older. A backup that already holds the
+## record does not record it again; one from before the record records it once.
 func test_a_backup_restore_of_the_profile() -> void:
 	var state: RunState = _full_state(RunFlow.State.RUN_END)
 	state.year = 8
 	ProfileCommits.commit(_profile, state, true)
-	# A later write moves the recorded profile to the backup; then the main file breaks.
+	# A later write copies the recorded profile to the backup; then the main file breaks.
 	Profile.write(_profile, Profile.read(_profile))
 	FileAccess.open(_profile_path, FileAccess.WRITE).store_string("{broken")
 	assert_int(_profile.load_save().status).is_equal(SaveLoad.Status.RESTORED_FROM_BACKUP)
@@ -253,15 +253,15 @@ func test_deleting_the_run_save_leaves_the_profile_untouched() -> void:
 	var state: RunState = _full_state(RunFlow.State.RUN_END)
 	ProfileCommits.commit(_profile, state, true)
 	_save_run(state)
-	var was: String = FileAccess.get_file_as_string(_profile_path)
+	var text_before: String = FileAccess.get_file_as_string(_profile_path)
 	_saves.delete()
 	assert_bool(FileAccess.file_exists(_run_path)).is_false()
-	assert_str(FileAccess.get_file_as_string(_profile_path)).is_equal(was)
+	assert_str(FileAccess.get_file_as_string(_profile_path)).is_equal(text_before)
 	assert_int(Profile.read(_profile).history.size()).is_equal(1)
 
 
-## A schema 10 save is a demo run with an ID made from its seed, and Continue picks it
-## up as the demo.
+## A schema 10 save is a demo run with an ID derived from its seed; Continue resumes it as
+## the demo.
 func test_a_schema_10_save_resumes_as_a_demo_run() -> void:
 	var state: RunState = RunState.new(SEED)
 	state.phase = RunFlow.State.SET_END

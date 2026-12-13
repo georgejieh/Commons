@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## The Campaign tray at the table (ADR 0021): it is not shown while nothing is held, shows
-## only held leaflets, holds three with Courier's Bag, and its head, leaflets and buttons,
-## armed or not, keep clear of the brigade notice, the seats, the trick, the hand, the
-## prompt and role lines, the action bar, the ledger, the debuff strip, the Cadre board
-## and where the dice bowl lands.
+## The Campaign tray at the table: it is hidden while nothing is held, shows only held
+## leaflets, holds three with Courier's Bag, and its head, leaflets and buttons, armed or
+## not, keep clear of the brigade notice, the seats, the trick, the hand, the prompt and
+## role lines, the action bar, the ledger, the debuff strip, the Cadre board and the dice
+## bowl's landing spot.
 
 const SEED: int = 4242
 const SCREEN: Vector2i = Vector2i(1920, 1080)

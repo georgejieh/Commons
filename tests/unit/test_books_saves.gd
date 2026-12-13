@@ -1,8 +1,7 @@
 extends GdUnitTestSuite
-## ADR 0022's books across saves: a run with corrections replays to the same
-## state, the dark flags survive a save and a reload, the family's file raises every
-## target, a run with neither computes as before, the saved shapes validate strictly,
-## and a schema 16 record migrates with empty books.
+## Books across saves: a run with corrections replays to the same state, the dark flags
+## survive save and reload, the family's file raises every target, saved shapes validate
+## strictly, and a schema 16 record migrates with empty books.
 
 const SEED: int = 4719
 const BOOKS: BooksParams = preload("res://data/run/books.tres")

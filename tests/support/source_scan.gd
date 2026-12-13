@@ -1,21 +1,8 @@
 class_name SourceScan
 extends RefCounted
-## Reads the project's own scripts, scenes and resources for the text scans.
-## Each check takes one file's path and text, so a test can feed it a made-up line, and
-## returns its offences as "path:line: what". Comments are cut before a script is read
-## (ScriptText.code_of), so line numbers stay as they were.
-##
-## A literal reaches the player when it is assigned to text, tooltip_text,
-## placeholder_text or title; when it is an argument of draw_string,
-## draw_multiline_string, append_text, add_text or ScreenKit's label, button, header,
-## styled or eyebrow; when a scene or resource sets text, tooltip_text, placeholder_text
-## or title to it; and wherever it reads as prose, two words or more. Such a literal must
-## be a key of the table, or a key with %s or %d in it, or carry no words at all once
-## its BBCode tags and placeholders are taken out. Developer text is never read: the
-## arguments of assert, push_error, push_warning, the print family, Color, load, preload,
-## RegEx and the export annotations, a dictionary's keys, the names format() fills, and
-## the keys handed to tr, TranslationServer.translate and Strings, which key_offences
-## checks instead.
+## Text scans over the project's scripts, scenes and resources. Each check takes a file's
+## path and text and returns offences as "path:line: what". Comments are blanked first, so
+## line numbers are unchanged. Player-reaching literals must be string table keys.
 
 const ROOTS: Array[String] = ["res://core", "res://game", "res://ui", "res://data"]
 const TABLE_PATH: String = "res://data/strings/strings.csv"
@@ -48,7 +35,7 @@ const CJK: String = (
 static var _patterns: Dictionary[String, RegEx] = {}
 
 
-## Every file under roots with one of the extensions, depth first.
+## Returns every file under `roots` with one of `extensions`, depth first.
 static func files(roots: Array[String], extensions: Array[String]) -> PackedStringArray:
 	var found: PackedStringArray = []
 	for root: String in roots:
@@ -64,7 +51,7 @@ static func read(path: String) -> String:
 	return FileAccess.get_file_as_string(path)
 
 
-## The table's rows, its header first.
+## Returns the string table's rows, header first.
 static func table_rows() -> Array[PackedStringArray]:
 	var rows: Array[PackedStringArray] = []
 	var file: FileAccess = FileAccess.open(TABLE_PATH, FileAccess.READ)
@@ -88,17 +75,17 @@ static func pattern(source: String) -> RegEx:
 	return _patterns[source]
 
 
-## Where the parenthesis opened at open_at closes, skipping strings; the end of the text
-## when it never does.
+## Returns the index of the parenthesis that closes the one at `open_at`, skipping strings,
+## or the text length if it never closes.
 static func closing(text: String, open_at: int) -> int:
 	var depth: int = 0
 	var quote: String = ""
-	var at: int = open_at
-	while at < text.length():
-		var mark: String = text[at]
+	var index: int = open_at
+	while index < text.length():
+		var mark: String = text[index]
 		if not quote.is_empty():
 			if mark == "\\":
-				at += 1
+				index += 1
 			elif mark == quote:
 				quote = ""
 		elif mark == '"' or mark == "'":
@@ -108,13 +95,13 @@ static func closing(text: String, open_at: int) -> int:
 		elif mark == ")":
 			depth -= 1
 			if depth == 0:
-				return at
-		at += 1
+				return index
+		index += 1
 	return text.length()
 
 
-## Each call matched by call_pattern, which ends at its opening parenthesis, as
-## [start, argument start, argument end].
+## Returns each call matched by `call_pattern` (which ends at the opening parenthesis) as
+## Vector3i(start, argument start, argument end).
 static func calls(text: String, call_pattern: String) -> Array[Vector3i]:
 	var found: Array[Vector3i] = []
 	for hit: RegExMatch in pattern(call_pattern).search_all(text):
@@ -123,7 +110,7 @@ static func calls(text: String, call_pattern: String) -> Array[Vector3i]:
 	return found
 
 
-## The text with the arguments of every call matched by call_pattern blanked.
+## Returns `text` with the arguments of every call matched by `call_pattern` blanked.
 static func blank_calls(text: String, call_pattern: String) -> String:
 	var kept: String = text
 	var past: int = -1
@@ -135,17 +122,17 @@ static func blank_calls(text: String, call_pattern: String) -> String:
 	return kept
 
 
-## The text with from..to turned to spaces, its line breaks kept.
-static func blank(text: String, from: int, to: int) -> String:
-	var inner: String = pattern("[^\\n]").sub(text.substr(from, to - from), " ", true)
-	return text.substr(0, from) + inner + text.substr(to)
+## Returns `text` with the range start..end turned to spaces, line breaks kept.
+static func blank(text: String, start: int, end: int) -> String:
+	var inner: String = pattern("[^\\n]").sub(text.substr(start, end - start), " ", true)
+	return text.substr(0, start) + inner + text.substr(end)
 
 
 static func line_of(text: String, offset: int) -> int:
 	return text.substr(0, offset).count("\n") + 1
 
 
-## True when the literal value has words once BBCode tags and placeholders are out.
+## Returns true if `value` has words once BBCode tags and placeholders are removed.
 static func has_words(value: String) -> bool:
 	return pattern("[A-Za-z]").search(pattern(NOT_WORDS).sub(value, " ", true)) != null
 
@@ -154,8 +141,8 @@ static func reads_as_prose(value: String) -> bool:
 	return pattern(PROSE).search(pattern(NOT_WORDS).sub(value, " ", true)) != null
 
 
-## True when value is a key of the table, a key with placeholders that names one, or a
-## prefix ending in a dot that at least one key starts with.
+## Returns true if `value` is a table key, a key with placeholders matching one, or a
+## dotted prefix that some key starts with.
 static func is_key(value: String, keys: Dictionary[String, bool]) -> bool:
 	if keys.has(value):
 		return true
@@ -178,63 +165,67 @@ static func _any_key(keys: Dictionary[String, bool], test: Callable) -> bool:
 	return false
 
 
-## The literals in text from..to that are not a dictionary's keys, as [offset, value].
-static func literals(text: String, from: int = 0, to: int = -1) -> Array[Array]:
+## Returns the literals in `text` between `start` and `end` that are not dictionary keys,
+## as [offset, value].
+static func literals(text: String, start: int = 0, end: int = -1) -> Array[Array]:
 	var found: Array[Array] = []
-	var span: String = text.substr(from, (text.length() if to < 0 else to) - from)
+	var span: String = text.substr(start, (text.length() if end < 0 else end) - start)
 	for hit: RegExMatch in pattern(LITERAL).search_all(span):
 		var after: String = span.substr(hit.get_end(), 8)
 		if pattern(r"^\s*:(?!=)").search(after) != null:
 			continue
 		var value: String = hit.get_string(1) if hit.get_start(1) >= 0 else hit.get_string(2)
-		found.append([from + hit.get_start(), value])
+		found.append([start + hit.get_start(), value])
 	return found
 
 
-## A script's code with its developer text, its keys and format()'s names blanked.
+## Returns a script's code with developer text, translation keys and format() names blanked.
 static func player_code(text: String) -> String:
 	var code: String = blank_calls(ScriptText.code_of(text), DEVELOPER_CALLS)
 	code = blank_calls(code, KEY_CALLS)
 	return blank_calls(code, FORMAT_CALLS)
 
 
-## Hard-coded player-facing text in one file: every literal that reaches the player and
-## is not a key.
+## Returns every literal in one file that reaches the player and is not a key.
 static func text_offences(
 	path: String, text: String, keys: Dictionary[String, bool]
 ) -> PackedStringArray:
 	if path.get_extension() != "gd":
 		return _property_offences(path, text, keys)
 	var code: String = player_code(text)
-	var heard: Dictionary[int, String] = {}
+	var player_literals: Dictionary[int, String] = {}
 	for hit: RegExMatch in pattern(TEXT_ASSIGNED).search_all(code):
 		var right: String = _top_level(hit.get_string(1))
 		for found: Array in literals(right):
-			heard[hit.get_start(1) + int(found[0])] = found[1]
+			player_literals[hit.get_start(1) + int(found[0])] = found[1]
 	for span: Vector3i in calls(code, TEXT_CALLS):
 		var arguments: String = _top_level(code.substr(span.y, span.z - span.y))
 		for found: Array in literals(arguments):
-			heard[span.y + int(found[0])] = found[1]
+			player_literals[span.y + int(found[0])] = found[1]
 	var offences: PackedStringArray = []
-	for at: int in heard:
-		if has_words(heard[at]) and not is_key(heard[at], keys):
-			offences.append('%s:%d: "%s"' % [path, line_of(code, at), heard[at]])
+	for offset: int in player_literals:
+		if has_words(player_literals[offset]) and not is_key(player_literals[offset], keys):
+			offences.append('%s:%d: "%s"' % [path, line_of(code, offset), player_literals[offset]])
 	for found: Array in literals(code):
 		var value: String = found[1]
-		if not heard.has(int(found[0])) and reads_as_prose(value) and not is_key(value, keys):
+		if (
+			not player_literals.has(int(found[0]))
+			and reads_as_prose(value)
+			and not is_key(value, keys)
+		):
 			offences.append('%s:%d: "%s"' % [path, line_of(code, int(found[0])), value])
 	return offences
 
 
-## The text with every parenthesized group blanked, so only its own literals are left:
-## an argument naming a field, such as "name", is not what is printed.
+## Returns `text` with every parenthesized group blanked, leaving only its own literals; an
+## argument naming a field, such as "name", is not printed text.
 static func _top_level(text: String) -> String:
 	var kept: String = text
-	var at: int = kept.find("(")
-	while at >= 0:
-		var end: int = closing(kept, at)
-		kept = blank(kept, at + 1, end)
-		at = kept.find("(", end)
+	var open_index: int = kept.find("(")
+	while open_index >= 0:
+		var end: int = closing(kept, open_index)
+		kept = blank(kept, open_index + 1, end)
+		open_index = kept.find("(", end)
 	return kept
 
 
@@ -256,9 +247,9 @@ static func _property_offences(
 	return offences
 
 
-## Every literal key handed to tr, TranslationServer.translate or Strings that is not in
-## the table. A key built at run time is checked by its literal start, which at least one
-## key must begin with, or by its shape with %s or %d, which at least one key must have.
+## Returns every literal key passed to tr, TranslationServer.translate or Strings that is
+## not in the table. A key built at run time is checked by its literal start or by its
+## shape with %s or %d; at least one table key must match.
 static func key_offences(
 	path: String, text: String, keys: Dictionary[String, bool]
 ) -> PackedStringArray:
@@ -282,16 +273,16 @@ static func key_offences(
 	return offences
 
 
-## A call's first argument, up to its first comma outside brackets and strings.
+## Returns a call's first argument, up to the first comma outside brackets and strings.
 static func _first_argument(arguments: String) -> String:
 	var depth: int = 0
 	var quote: String = ""
-	var at: int = 0
-	while at < arguments.length():
-		var mark: String = arguments[at]
+	var index: int = 0
+	while index < arguments.length():
+		var mark: String = arguments[index]
 		if not quote.is_empty():
 			if mark == "\\":
-				at += 1
+				index += 1
 			elif mark == quote:
 				quote = ""
 		elif mark == '"' or mark == "'":
@@ -302,11 +293,11 @@ static func _first_argument(arguments: String) -> String:
 			depth -= 1
 		elif mark == "," and depth == 0:
 			break
-		at += 1
-	return arguments.substr(0, at).strip_edges()
+		index += 1
+	return arguments.substr(0, index).strip_edges()
 
 
-## Each line of text holding a Chinese, Japanese or Korean character.
+## Returns the location of each line holding a Chinese, Japanese or Korean character.
 static func cjk_lines(path: String, text: String) -> PackedStringArray:
 	var found: PackedStringArray = []
 	var lines: PackedStringArray = text.split("\n")

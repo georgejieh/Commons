@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## What the dossier records about villagers, on events built by hand.
+## What the dossier records about villagers, from hand-built events.
 
 const FAMILIES: Array[String] = ["player", "wang", "zhao"]
 const PLAYER: int = 0
@@ -33,7 +33,7 @@ func test_bombs_and_passes_count() -> void:
 
 
 func test_a_peasant_beating_their_teammate_counts() -> void:
-	# Seat 2 is landlord, so the player and Wang are teammates.
+	# Seat 2 is the landlord, so the player and Wang are teammates.
 	var seen: Observations = _fold(2, [_play(PLAYER, "55"), _play(1, "99")])
 	assert_int(seen.count("wang", Observations.Kind.BEAT_TEAMMATE)).is_equal(1)
 

@@ -1,14 +1,14 @@
 extends GdUnitTestSuite
-## Villager voices: one letter sound per letter as the line types out, the
-## same line always gives the same sounds, and a sentence's ending shapes only its
-## last word, so questions, statements, exclamations and trailing lines differ.
+## Villager voices: one sound per typed letter, the same line always giving the same sounds,
+## and a sentence's ending shaping only its last word, so questions, statements,
+## exclamations and trailing lines differ.
 
 const WANG: VoiceProfile = preload("res://data/ui/voices/wang.tres")
 const ZHAO: VoiceProfile = preload("res://data/ui/voices/zhao.tres")
 
 
-## The last word's pitch at its end over its start, its last letter's volume, and the
-## pitch its first letter starts at.
+## Returns Vector3(pitch rise across the last word, volume in dB of its last letter, pitch
+## of its first letter) for `text`.
 func _ending(text: String, last_word: int) -> Vector3:
 	var plan: VoicePlan = VoiceScript.plan(text, "", ZHAO)
 	var count: int = plan.pitches.size()

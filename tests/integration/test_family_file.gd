@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## ADR 0022's file in the profile: an entry is written once with its corruption,
-## outlives the collective ending's reset and every new or abandoned run, raises each
-## later full run's targets ten percent an entry up to double, and is strictly checked.
-## A profile from before the file migrates with an empty one.
+## The family file in the profile: an entry is written once with its corruption, survives the
+## collective ending's reset and every new or abandoned run, raises later full runs' targets by
+## ten percent per entry up to double, and is strictly validated. Older profiles migrate with an
+## empty file.
 
 const BOOKS: BooksParams = preload("res://data/run/books.tres")
 
@@ -59,7 +59,7 @@ func test_the_file_outlives_the_collective_ending_and_every_new_run() -> void:
 	assert_float(_corruption()).is_equal(0.0)
 	assert_int(_kit.entries().size()).is_equal(1)
 	var controller: RunController = _started(FileWatchKit.full())
-	# Abandoned: the run save goes, the file stays.
+	# On abandon the run save is removed and the file stays.
 	_kit.saves.delete()
 	assert_int(_kit.entries().size()).is_equal(1)
 	assert_int(controller.state_copy().identity.file_entries).is_equal(1)
@@ -83,7 +83,7 @@ func test_each_entry_raises_the_next_runs_targets_up_to_double() -> void:
 			. override_failure_message(str(count))
 			. is_equal_approx(plain * raise, 0.001)
 		)
-	# The demo is outside the file.
+	# The demo does not use the file.
 	_kit.saves.delete()
 	var request: RunRequest = RunRequest.new(
 		RunRequest.DEMO, FileWatchKit.SEED, FileWatchKit.START_TIME

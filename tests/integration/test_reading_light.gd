@@ -1,15 +1,8 @@
 extends GdUnitTestSuite
-## The words the player must read keep their contrast floor at every stage (ADR 0035): the
-## full-screen pass is told where their papers lie, lets its dark down there no lower than
-## ReadingLight.FLOOR, and changes nothing at a clean stage 0. The contrast is computed
-## from the colours: the label's paper as it renders at stage 0 (PLATE), scaled by the
-## label art's mean colour at the stage and by the pass's light at the plate's darkest
-## corner, against the label's ink laid on it. Grain is left out, as it averages out and
-## is held to a clean board's on the papers; so is the pass's warmth and greying, which
-## keep a colour's luminance near enough.
+## Text the player must read keeps its contrast floor at every corruption stage. The
+## full-screen pass darkens no lower than ReadingLight.FLOOR and does nothing at stage 0.
 
-## The label's paper as it renders under the lamp at stage 0 (cloud frame
-## 48_table_focus_play, playtest/table-2), as in test_desk_controls.
+## The label's paper as rendered under the lamp at stage 0, as in test_desk_controls.
 const PLATE: Color = Color8(232, 192, 127)
 ## The stages computed: clean, the middle and the last.
 const STAGES: Array[int] = [0, 4, 9]
@@ -58,7 +51,7 @@ func test_the_pass_holds_the_reading_papers_and_lets_them_go() -> void:
 	var post: ShaderMaterial = _app.post.material()
 	var count: int = int(post.get_shader_parameter("reading_count"))
 	assert_int(count).is_equal(reading.rects().size())
-	# Every control, Menu, the calendar, the Quota, the coupons and the ledger.
+	# Every control: Menu, the calendar, the Quota, the coupons and the ledger.
 	assert_int(reading.papers.size()).is_equal(14)
 	assert_int(count).is_greater(0)
 	_app.show_screen(ScreenId.TITLE, true)
@@ -66,8 +59,8 @@ func test_the_pass_holds_the_reading_papers_and_lets_them_go() -> void:
 	assert_int(int(post.get_shader_parameter("reading_count"))).is_equal(0)
 
 
-## At a clean stage 0 no reading paper stands darker, grainier or more misregistered than
-## the pass lets it, so the pass draws them as it did before.
+## At a clean stage 0 no reading paper is darker, grainier or more misregistered than the
+## pass allows, so the pass leaves them as they are.
 func test_nothing_changes_at_a_clean_stage_0() -> void:
 	ArtStages.stage_override = 0
 	var table: TableScreen = await _table()
@@ -107,32 +100,32 @@ func test_the_controls_words_keep_their_floor_at_every_stage() -> void:
 		table.dread.force(100, 100, false, stage)
 		await await_idle_frame()
 		var dark: Dictionary[String, float] = _lights(table, post)
-		for thing: PropButton in _things(table):
-			var ink: Color = thing.get_theme_color("font_color")
-			var refused: Color = thing.get_theme_color("font_disabled_color")
-			var where: String = "stage %d %s" % [stage, thing.text]
-			_floor(problems, where + " calm", _ratio(paper, ink, lit[thing.text]), CALM_FLOOR)
-			_floor(problems, where + " horror", _ratio(paper, ink, dark[thing.text]), HORROR_FLOOR)
-			var spent: float = _ratio(paper, refused, lit[thing.text])
+		for prop: PropButton in _things(table):
+			var ink: Color = prop.get_theme_color("font_color")
+			var refused: Color = prop.get_theme_color("font_disabled_color")
+			var where: String = "stage %d %s" % [stage, prop.text]
+			_floor(problems, where + " calm", _ratio(paper, ink, lit[prop.text]), CALM_FLOOR)
+			_floor(problems, where + " horror", _ratio(paper, ink, dark[prop.text]), HORROR_FLOOR)
+			var spent: float = _ratio(paper, refused, lit[prop.text])
 			_floor(problems, where + " refused", spent, REFUSED_FLOOR)
 	assert_array(problems).override_failure_message("\n".join(problems)).is_empty()
 
 
 func _things(table: TableScreen) -> Array[PropButton]:
-	var made: Array[PropButton] = []
+	var props: Array[PropButton] = []
 	for paper: Control in _reading(table).papers:
-		var thing: PropButton = paper as PropButton
-		if thing != null and thing.is_visible_in_tree() and not thing.text.is_empty():
-			made.append(thing)
-	return made
+		var prop: PropButton = paper as PropButton
+		if prop != null and prop.is_visible_in_tree() and not prop.text.is_empty():
+			props.append(prop)
+	return props
 
 
 ## Each thing's light against its light at a clean stage 0, by its words.
 func _lights(table: TableScreen, post: ShaderMaterial) -> Dictionary[String, float]:
-	var made: Dictionary[String, float] = {}
+	var light_by_name: Dictionary[String, float] = {}
 	var screen: Vector2 = table.get_viewport().get_visible_rect().size
-	for thing: PropButton in _things(table):
-		var box: Rect2 = ReadingLight.paper_rect(thing)
+	for prop: PropButton in _things(table):
+		var box: Rect2 = ReadingLight.paper_rect(prop)
 		var paper: Vector4 = Vector4(
 			box.position.x / screen.x,
 			box.position.y / screen.y,
@@ -140,12 +133,12 @@ func _lights(table: TableScreen, post: ShaderMaterial) -> Dictionary[String, flo
 			box.end.y / screen.y
 		)
 		var clean: float = _darkest(paper, null)
-		made[thing.text] = maxf(_darkest(paper, post), ReadingLight.FLOOR) / clean
-	return made
+		light_by_name[prop.text] = maxf(_darkest(paper, post), ReadingLight.FLOOR) / clean
+	return light_by_name
 
 
-## The pass's light at a paper's darkest corner, with post's vignette and dread, or a
-## clean stage 0's with none.
+## The pass's light at a paper's darkest corner with post's vignette and dread, or at a
+## clean stage 0 with neither.
 func _darkest(paper: Vector4, post: ShaderMaterial) -> float:
 	var vignette: float = 0.55 if post == null else float(post.get_shader_parameter("vignette"))
 	var dread: float = 0.0 if post == null else float(post.get_shader_parameter("dread"))
@@ -162,8 +155,8 @@ func _darkest(paper: Vector4, post: ShaderMaterial) -> float:
 	return least
 
 
-## The contrast of ink laid on paper (linear), both under light (a share of the clean
-## stage's, applied to the encoded colour as the pass does).
+## The contrast of ink on paper (linear), both under light (a share of the clean stage's,
+## applied to the encoded colour as the pass does).
 func _ratio(paper: Color, ink: Color, light: float) -> float:
 	var shown: Color = paper.linear_to_srgb()
 	var inked: Color = shown.blend(ink)

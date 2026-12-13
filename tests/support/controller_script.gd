@@ -1,17 +1,17 @@
 class_name ControllerScript
 extends RefCounted
-## Drives the player's seat through RunController alone, as a UI would: bids and plays
-## by a fixed bot and declares a fixed need.
+## Drives the player's seat through RunController alone, as a UI would, bidding and playing
+## with a fixed bot and declaring a fixed need.
 
 const NEED: int = 12
-## The most commands play_to gives before it fails: far more than a whole Set needs.
+## Most commands `play_to` gives before it fails; far more than a Set needs.
 const MOST_TURNS: int = 5000
 
 var config: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM)
 
 
 ## Takes one player turn. Returns false when the run is not waiting on the player. A
-## villager whose play is searched is waited for, as a UI would, then it goes on.
+## villager's search is settled first, as a UI would.
 func act(controller: RunController) -> bool:
 	match controller.awaiting():
 		RunController.AWAIT_VILLAGER:
@@ -36,9 +36,8 @@ func act(controller: RunController) -> bool:
 	return false
 
 
-## Takes the player's turns until the run awaits moment, and says whether it got there. It
-## fails suite, naming both moments, when the run stops waiting on the player first or
-## after MOST_TURNS commands.
+## Takes the player's turns until the run awaits `moment` and returns whether it did. Fails
+## `suite` if the run stops waiting on the player first or after MOST_TURNS commands.
 func play_to(suite: GdUnitTestSuite, controller: RunController, moment: int) -> bool:
 	for _turn: int in MOST_TURNS:
 		if controller.awaiting() == moment or not act(controller):
@@ -49,10 +48,8 @@ func play_to(suite: GdUnitTestSuite, controller: RunController, moment: int) -> 
 	return false
 
 
-## Takes the player's turns to the bid, then claims the landlord's seat each time it is
-## offered and declines the plot swap, so the player leads the round holding the kitty.
-## Says whether the player leads as landlord; when not, it fails suite, naming where the
-## run stands and who holds the seat.
+## Takes the player's turns to the bid, claims landlord each time and declines the plot swap.
+## Returns whether the player leads as landlord; otherwise fails `suite`.
 func take_landlord(suite: GdUnitTestSuite, controller: RunController) -> bool:
 	if not play_to(suite, controller, RunController.AWAIT_BID):
 		return false
@@ -72,8 +69,8 @@ func take_landlord(suite: GdUnitTestSuite, controller: RunController) -> bool:
 	return false
 
 
-## Plays Sets until the run is over, buying the first Cadre it can afford at each store,
-## and going back from reeducation when it is owed.
+## Plays Sets until the run is over, buying the first affordable Cadre at each store and
+## leaving reeducation when owed.
 func play_run(controller: RunController) -> void:
 	while true:
 		while act(controller):
@@ -93,7 +90,7 @@ func play_run(controller: RunController) -> void:
 				return
 
 
-## The card IDs the script would play now; empty is a pass.
+## Returns the card IDs the script would play now; empty is a pass.
 func choose_play(controller: RunController) -> Array[int]:
 	var view: SeatView = controller.table.seat_view()
 	var play: BotPlay = Bot.decide_play(
@@ -104,7 +101,7 @@ func choose_play(controller: RunController) -> Array[int]:
 		BotBudget.unlimited()
 	)
 	if play.is_pass() and not controller.table.pass_refusal().is_empty():
-		# Night Shift refuses the pass: the first legal play goes instead (ADR 0023).
+		# Night Shift refuses a pass, so play the first legal move.
 		return controller.table.card_ids_for(controller.table.legal_moves()[0])
 	if play.is_pass():
 		return []

@@ -1,11 +1,9 @@
 extends GdUnitTestSuite
-## ADR 0022's second book, through the controller as the game runs it, with acting
-## turned on for a controller built here and a profile in this suite's folder. A figure
-## changed while nobody acted is put back and taken as official through the books
-## command, and filed once; a development build and a run outside the profile only log;
-## a tool that says so may change the figures; and the book stays quiet over old saves
-## migrated and played on, a full Year continued at every stopping point, and whole
-## seeded runs.
+## The second book, through the controller as the game runs it, with acting on for a controller
+## built here and a profile in this suite's folder. A figure changed while nobody acted is put
+## back, accepted through the books command and filed once. A development build and a run
+## outside the profile only log; a tool that says so may change the figures. The book stays quiet
+## over migrated old saves, a full Year continued at every stopping point, and whole seeded runs.
 
 static var _dir: String = TestFolder.of("test_second_book")
 
@@ -122,8 +120,8 @@ func test_a_change_a_tool_declares_or_makes_through_the_loop_is_no_offence() -> 
 	FileWatchKit.loop_of(controller).state.coupons += 30
 	controller.reseal_book()
 	assert_bool(_kit.one_command(controller)).is_true()
-	# A loop driven past the controller moved its record, so the book is sealed again,
-	# not compared.
+	# A loop driven past the controller changed its record, so the book is sealed again, not
+	# compared.
 	var loop: RunLoop = FileWatchKit.loop_of(controller)
 	assert_int(loop.player_books({"coupons": 99})).is_equal(RunLoop.Reason.OK)
 	assert_bool(_kit.one_command(controller)).is_true()
@@ -132,8 +130,8 @@ func test_a_change_a_tool_declares_or_makes_through_the_loop_is_no_offence() -> 
 	assert_array(Array(_kit.lines)).is_empty()
 
 
-## A run save and a profile from before the file, loaded, played on and saved: every
-## detector stays quiet, and the next write seals both.
+## A run save and a profile from before the file, loaded, played on and saved: every detector
+## stays quiet, and the next write seals both.
 func test_old_saves_load_play_on_and_save_quietly() -> void:
 	var controller: RunController = _started(true)
 	for step: int in 8:
@@ -171,9 +169,9 @@ func test_old_saves_load_play_on_and_save_quietly() -> void:
 		assert_bool(written.has(SaveService.SEAL_KEY)).override_failure_message(path).is_true()
 
 
-## A full run through its first Year with acting on, continued from the save the first
-## time each kind of stopping point is met and every few commands besides: nothing is
-## ever filed or logged.
+## A full run through its first Year with acting on, continued from the save the first time
+## each kind of stopping point is met and every few commands besides: nothing is filed or
+## logged.
 func test_a_full_year_continued_at_every_stopping_point_is_quiet() -> void:
 	var controller: RunController = _started(true)
 	var seen: Dictionary[int, bool] = {}
@@ -192,8 +190,8 @@ func test_a_full_year_continued_at_every_stopping_point_is_quiet() -> void:
 	assert_array(Array(_kit.lines)).is_empty()
 
 
-## Whole demo runs to their end through the controller, shops and reeducation as they
-## come, with saves, each continued the first time each kind of stopping point is met.
+## Whole demo runs to their end through the controller, shops and reeducation included, with
+## saves, each continued the first time each kind of stopping point is met.
 func test_whole_seeded_runs_through_the_controller_are_quiet() -> void:
 	for seed_value: int in [11, 2027, 90031]:
 		_kit.saves.delete()
