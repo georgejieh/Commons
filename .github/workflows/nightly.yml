@@ -47,7 +47,7 @@ jobs:
       - uses: ./.github/actions/build-native
       - run: godot --headless --path . --import
       - name: Balance
-        run: godot --headless --path . --script res://tools/balance.gd -- --minutes 300 --jobs "$(nproc)" --expert-samples 12 --check
+        run: godot --headless --path . --script res://tools/balance.gd -- --minutes 300 --jobs "$(nproc)" --check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -74,7 +74,7 @@ jobs:
       - uses: ./.github/actions/build-native
       - run: godot --headless --path . --import
       - name: Soak
-        run: godot --headless --path . --script res://tools/soak.gd -- --runs 100 --jobs "$(nproc)" --expert-samples 12
+        run: godot --headless --path . --script res://tools/soak.gd -- --runs 100 --jobs "$(nproc)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

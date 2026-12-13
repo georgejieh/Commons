@@ -50,6 +50,11 @@ mkdir -p native/bin
 cargo build --release -p search_gd --manifest-path native/Cargo.toml
 cp "native/target/release/$host_library" native/bin/
 echo "Built native/bin/$host_library"
+if [ "$host_library" = "libsearch_gd.so" ] && command -v objdump > /dev/null; then
+	# The newest glibc symbol the library binds is the oldest glibc a player can have.
+	newest="$(objdump -T "native/bin/$host_library" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)"
+	echo "native/bin/$host_library needs ${newest:-no versioned glibc symbol}"
+fi
 
 if [ "$cross_windows" = true ] && [ "$host_library" != "search_gd.dll" ]; then
 	if ! command -v "$mingw_linker" > /dev/null; then
