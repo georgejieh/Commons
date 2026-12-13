@@ -3,8 +3,8 @@
     python tools/make_sfx.py            # writes every file in SOUNDS to audio/sfx/
     python tools/make_sfx.py --check    # renders to memory and fails if a file differs
 
-Each patch in audio/patches/ is rendered by the commons-sfx skill's vendored sfx.py with a
-fixed seed per take, so the output never changes unless a patch does. A sound with takes
+Each patch in audio/patches/ is rendered by the vendored renderer in tools/third_party/game_sfx
+with a fixed seed per take, so the output never changes unless a patch does. A sound with takes
 is rendered as name_01, name_02 and so on, each a varied take of the same patch. Every
 file is logged in audio/sources/manifest.csv as Original synthesis.
 """
@@ -17,7 +17,7 @@ from pathlib import Path
 from types import ModuleType
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / ".claude" / "skills" / "commons-sfx" / "scripts"
+RENDERER = ROOT / "tools" / "third_party" / "game_sfx"
 PATCHES = ROOT / "audio" / "patches"
 OUT = ROOT / "audio" / "sfx"
 
@@ -39,10 +39,10 @@ SEED = 5200
 
 
 def load_sfx() -> ModuleType:
-    """The commons-sfx skill's vendored renderer."""
-    if str(SKILL) not in sys.path:
-        sys.path.insert(0, str(SKILL))
-    import sfx  # vendored, unmodified; see the skill's NOTICE.md
+    """The vendored patch renderer."""
+    if str(RENDERER) not in sys.path:
+        sys.path.insert(0, str(RENDERER))
+    import sfx  # vendored, unmodified
 
     return sfx
 

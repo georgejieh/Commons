@@ -2,6 +2,8 @@
 line-length = 100
 target-version = "py311"
 src = ["tools"]
+# Vendored code keeps its upstream form.
+extend-exclude = ["tools/third_party"]
 
 [lint]
 select = [

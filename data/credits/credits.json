@@ -1,5 +1,5 @@
 {
-	"licence": "Copyright (c) 2026 George Jieh. All rights reserved.\n\nThis repository and the game Commons are proprietary. You may download and play\nreleased builds free of charge. No other right is granted: you may not copy,\nmodify, redistribute, sell or create derivative works from the code, art, audio,\ntext or data in this repository without written permission.\n\nThird-party components keep their own licenses. See docs/DEPENDENCIES.md and the\nlicense files in addons/ and .claude/skills/.",
+	"licence": "Copyright (c) 2026 George Jieh. All rights reserved.\n\nThis repository and the game Commons are proprietary. You may download and play\nreleased builds free of charge. No other right is granted: you may not copy,\nmodify, redistribute, sell or create derivative works from the code, art, audio,\ntext or data in this repository without written permission.\n\nThird-party components keep their own licenses. See docs/DEPENDENCIES.md and the\nlicense files in addons/.",
 	"fonts": [
 		{
 			"name": "Oswald",
@@ -26,7 +26,7 @@
 		{
 			"name": "AppImage type2-runtime",
 			"version": "20251108",
-			"licence": "MIT"
+			"licence": "MIT, with statically linked components under their own licences (listed in its LICENSE)"
 		}
 	],
 	"sounds": {
