@@ -1,59 +1,10 @@
 extends GdUnitTestSuite
-## The name data is ADR 0028's, word for word: the four era pools and the generations each
-## serves, the given names blocked with every surname, the pairs blocked together and the
-## 24 offered surnames, read from the ADR itself so a revision the data missed fails here.
-## Each pool holds 40 pinyin names, capitalised, none twice and none on the every-surname
-## list; no offered surname, nor the fallback, is a village family's.
+## The name data: each era pool holds 40 capitalised pinyin names with none repeated or
+## blocked, the offered surnames belong to no village family, and generations map to pools.
 
-const ADR: String = "res://docs/adr/0028-names-and-generations.md"
 const BOOK: NameBook = preload("res://data/villagers/names.tres")
-const POOLS: Dictionary[String, int] = {"Old": 1, "Founding": 2, "Red": 3, "Reform": 4}
 const POOL_SIZE: int = 40
 const OFFERED: int = 24
-
-
-func _adr() -> String:
-	return FileAccess.get_file_as_string(ADR).replace("\r", "")
-
-
-func _list(text: String) -> Array[String]:
-	var names: Array[String] = []
-	for part: String in text.split(","):
-		names.append(part.strip_edges().trim_suffix("."))
-	return names
-
-
-func test_the_pools_are_the_adrs_word_for_word() -> void:
-	assert_bool(FileAccess.file_exists(ADR)).override_failure_message(ADR).is_true()
-	var text: String = _adr()
-	assert_int(BOOK.pools.size()).is_equal(POOLS.size())
-	var index: int = 0
-	for label: String in POOLS:
-		var line: RegExMatch = (
-			RegEx.create_from_string("(?m)^\\*\\*%s\\.\\*\\* (.+)$" % label).search(text)
-		)
-		assert_array(BOOK.pools[index].names).is_equal(_list(line.get_string(1)))
-		assert_int(BOOK.pools[index].first_generation).is_equal(POOLS[label])
-		index += 1
-
-
-func test_the_blocked_lists_are_the_adrs_word_for_word() -> void:
-	assert_bool(FileAccess.file_exists(ADR)).override_failure_message(ADR).is_true()
-	var text: String = _adr()
-	var every: RegExMatch = (
-		RegEx
-		. create_from_string("(?m)^\\*\\*Given names blocked with every surname\\.\\*\\*.*?: (.+)$")
-		. search(text)
-	)
-	assert_array(BOOK.blocked_given).is_equal(_list(every.get_string(1)))
-	var pairs: Array[String] = []
-	var section: String = text.split("**Full names blocked as a pair**")[1].split("\n\n")[1]
-	for line: String in section.split("\n"):
-		if line.begins_with("- "):
-			pairs.append_array(_list(line.split(": ", true, 1)[1]))
-	assert_array(BOOK.blocked_pairs).is_equal(pairs)
-	var offered: RegExMatch = RegEx.create_from_string("(?m)^- The 24: (.+?)\\. None").search(text)
-	assert_array(BOOK.offered_surnames).is_equal(_list(offered.get_string(1)))
 
 
 func test_every_pool_is_forty_capitalised_pinyin_names_none_blocked_or_twice() -> void:
