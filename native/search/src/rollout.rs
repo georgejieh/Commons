@@ -64,6 +64,22 @@ impl<'a> Rollout<'a> {
         self.bombed = decision.table.bombed;
     }
 
+    /// Starts from the first lead of the round, by `first`, on the hands the seats held when
+    /// play began, keeping the buffers and emptying the memos as `restart` does.
+    pub fn restart_at_lead(&mut self, hands: &[Counts; SEATS], first: usize) {
+        self.restart(hands);
+        self.turn = first;
+        self.current = None;
+        self.owner = NO_SEAT;
+        self.passes = 0;
+        self.bombed = false;
+    }
+
+    /// Returns the seat to act.
+    pub fn turn(&self) -> usize {
+        self.turn
+    }
+
     /// Applies `play` for the seat to act; a pass passes.
     pub fn step(&mut self, play: &Pattern) {
         if play.kind == Kind::Pass {
@@ -117,7 +133,8 @@ impl<'a> Rollout<'a> {
             .map_or(NO_SEAT, |seat| seat as i32)
     }
 
-    fn decide(&mut self) -> Pattern {
+    /// Returns the play the rollout policy makes for the seat to act, without applying it.
+    pub fn decide(&mut self) -> Pattern {
         let counts = self.hands[self.turn];
         let index = table::index(self.turn, self.bombed);
         let seat_table = self.seat_table(self.turn);

@@ -3,12 +3,13 @@ name: Search strength
 # Builds the native search on Linux, checks it against the recorded GDScript rollouts, then
 # plays seeded duplicate deals for each search size below and gathers A's win rates, and
 # plays each prototype villager that chooses from a ranking of every play against Hard, and
-# the villager that takes the best play at other budgets and against Expert. Each setup's
+# the villager that takes the best play at other budgets, against Expert and Medium, and with
+# the unseen cards dealt by how well they explain the plays so far. Each setup's
 # time limit is about three times what it takes on the development PC.
 on:
   workflow_dispatch:
   push:
-    tags: ["strength/*", "styles/*"]
+    tags: ["strength/*", "styles/*", "infer/*"]
 
 permissions:
   contents: read
@@ -57,7 +58,7 @@ jobs:
 
   strength:
     needs: build
-    if: ${{ !startsWith(github.ref_name, 'styles/') }}
+    if: ${{ !startsWith(github.ref_name, 'styles/') && !startsWith(github.ref_name, 'infer/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     container:
@@ -109,7 +110,7 @@ jobs:
 
   summary:
     needs: strength
-    if: ${{ always() && !startsWith(github.ref_name, 'styles/') }}
+    if: ${{ always() && !startsWith(github.ref_name, 'styles/') && !startsWith(github.ref_name, 'infer/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -147,13 +148,16 @@ jobs:
     if: ${{ !startsWith(github.ref_name, 'strength/') }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.minutes }}
+    env:
+      # An infer/ tag plays only the setups that compare dealing with and without inference.
+      PLAYS: ${{ matrix.group == 'infer' || !startsWith(github.ref_name, 'infer/') }}
     container:
       image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: best, minutes: 90, args: "--villager best" }
+          - { group: infer, name: best, minutes: 90, args: "--villager best" }
           - { name: trios, minutes: 90, args: "--villager trios" }
           - { name: pairs, minutes: 90, args: "--villager pairs" }
           - { name: chains, minutes: 90, args: "--villager chains" }
@@ -167,17 +171,29 @@ jobs:
           - { name: best-budget-4000, minutes: 210, args: "--villager best --budget 4000" }
           - { name: best-expert-1000, minutes: 90, args: "--villager best --against expert" }
           - { name: best-expert-4000, minutes: 220, args: "--villager best --budget 4000 --against expert" }
+          - { group: infer, name: best-medium, minutes: 90, args: "--villager best --against medium" }
+          - { group: infer, name: best-infer-o4-d0.3, minutes: 180, args: "--villager best --oversample 4 --doubt 0.3" }
+          - { group: infer, name: best-infer-o4-d0.1, minutes: 180, args: "--villager best --oversample 4 --doubt 0.1" }
+          - { group: infer, name: best-infer-o8-d0.03, minutes: 300, args: "--villager best --oversample 8 --doubt 0.03" }
+          - { group: infer, name: best-medium-infer-o4-d0.3, minutes: 180, args: "--villager best --against medium --oversample 4 --doubt 0.3" }
+          - { group: infer, name: best-medium-infer-o4-d0.1, minutes: 180, args: "--villager best --against medium --oversample 4 --doubt 0.1" }
+          - { group: infer, name: best-medium-infer-o8-d0.03, minutes: 300, args: "--villager best --against medium --oversample 8 --doubt 0.03" }
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.PLAYS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: env.PLAYS == 'true'
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - if: env.PLAYS == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: search-gd-linux
           path: native/target/release
-      - run: godot --headless --path . --import
+      - if: env.PLAYS == 'true'
+        run: godot --headless --path . --import
       - name: Play
+        if: env.PLAYS == 'true'
         shell: bash
         run: |
           mkdir -p reports
@@ -186,11 +202,12 @@ jobs:
             --out "reports/search_styles_${{ matrix.name }}.csv" 2>&1 \
             | head -c 1000000 | tee "reports/search_styles_${{ matrix.name }}.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && env.PLAYS == 'true'
         with:
           name: search-styles-${{ matrix.name }}
           path: |
             reports/search_styles_${{ matrix.name }}.csv
+            reports/search_styles_${{ matrix.name }}_hands.csv
             reports/search_styles_${{ matrix.name }}.log
 
   styles-summary:
@@ -208,15 +225,24 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          files=(results/*.csv)
+          files=()
+          for file in results/*.csv; do
+            [[ "$file" == *_hands.csv ]] || files+=("$file")
+          done
           if [ ${#files[@]} -eq 0 ]; then
             echo "No villager wrote a CSV." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           echo "setup,$(head -n 1 "${files[0]}")" > search_styles.csv
+          hands=(results/*_hands.csv)
+          [ ${#hands[@]} -gt 0 ] && echo "setup,$(head -n 1 "${hands[0]}")" > search_styles_hands.csv
           for file in "${files[@]}"; do
             setup=$(basename "$file" .csv)
-            echo "${setup#search_styles_},$(sed -n 2p "$file")" >> search_styles.csv
+            setup=${setup#search_styles_}
+            echo "${setup},$(sed -n 2p "$file")" >> search_styles.csv
+            if [ -f "${file%.csv}_hands.csv" ]; then
+              tail -n +2 "${file%.csv}_hands.csv" | sed "s/^/${setup},/" >> search_styles_hands.csv
+            fi
           done
           {
             echo "| $(head -n 1 search_styles.csv | sed 's/,/ | /g') |"
@@ -245,4 +271,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: search-styles
-          path: search_styles.csv
+          path: |
+            search_styles.csv
+            search_styles_hands.csv

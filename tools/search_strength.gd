@@ -7,7 +7,7 @@ extends SceneTree
 
 const USAGE: String = (
 	"search_strength.gd -- [--deals N] [--seed S] [--samples N] [--candidates N]"
-	+ " [--margin F] [--against hard|expert] [--wild N] [--big-bombs] [--check N]"
+	+ " [--margin F] [--against medium|hard|expert] [--wild N] [--big-bombs] [--check N]"
 	+ " [--extension PATH] [--out PATH]"
 )
 const DEFAULT_EXTENSION: String = "native/search_gd/search_gd.gdextension"
@@ -36,7 +36,7 @@ func _initialize() -> void:
 	weights.expert_margin = options.number("margin", stock.expert_margin, 0.0, 1.0)
 	var against: String = options.text("against", "hard")
 	if not SearchStrengthMatch.OPPONENTS.has(against):
-		options.refuse("--against takes hard or expert, not '%s'." % against)
+		options.refuse("--against takes medium, hard or expert, not '%s'." % against)
 	var check: int = options.integer("check", 0, 0)
 	var extension: String = options.path("extension", DEFAULT_EXTENSION)
 	var out: String = options.path("out", DEFAULT_OUT)
