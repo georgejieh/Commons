@@ -6,14 +6,14 @@ extends RefCounted
 ## for its side.
 
 const CSV_HEAD: String = (
-	"villager,slot,wobble,band,liked,liking,cooperation,deals,seed,budget,first,keep,margin,"
+	"villager,tier,liked,liking,room,deals,seed,budget,first,keep,margin,"
 	+ "oversample,doubt,partial,pool,against,partner_villager,wild,"
 	+ "games,wins,win_rate,std_error,landlord_win_rate,peasant_win_rate,ranked,rollouts_mean,"
 	+ "played_rollouts_mean,replays_mean,replayed_decisions_mean,"
 	+ "prep_ms_mean,prep_ms_p95,prep_ms_max,native_ms_mean,native_ms_p95,native_ms_max,"
 	+ "lead_legal_median,lead_legal_p95,lead_legal_max,follow_legal_median,follow_legal_p95,"
 	+ "follow_legal_max,lead_plays_median,lead_plays_p95,lead_plays_max,follow_plays_median,"
-	+ "follow_plays_p95,follow_plays_max,top_taken,top_dropped,policy_taken,expert_same,"
+	+ "follow_plays_p95,follow_plays_max,top_taken,top_dropped,policy_taken,"
 	+ "liked_leads,liked_lead_share"
 )
 const CSV_TAIL: String = (
@@ -46,12 +46,12 @@ static func row(
 ) -> String:
 	var style: SearchStyle = player.style
 	var liked: PackedStringArray = PackedStringArray()
-	for type: int in style.liking.size():
-		if style.liking[type] != 0.0:
-			var type_name: String = Pattern.Type.keys()[type]
-			liked.append(type_name.to_lower())
-	var values: Array = [style.name, style.slot, style.wobble, style.band, "+".join(liked)]
-	values.append_array([Array(style.liking).max(), style.cooperation])
+	for type: Pattern.Type in style.liked_types():
+		var type_name: String = Pattern.Type.keys()[type]
+		liked.append(type_name.to_lower())
+	var tier_name: String = BotConfig.Tier.keys()[style.config.tier]
+	var values: Array = [style.name, tier_name.to_lower(), "+".join(liked)]
+	values.append_array(["%.3f" % style.liking(), "%.3f" % style.config.room])
 	values.append_array(settings)
 	values.append_array(_results(player, played))
 	for share: float in player.type_shares():
@@ -137,7 +137,6 @@ static func _results(player: SearchStylePlayer, played: SearchStrengthMatch) -> 
 		)
 	for count: int in [player.top_taken, player.top_dropped, player.policy_taken]:
 		values.append("%.4f" % rate(count, player.ranked))
-	values.append("%.4f" % rate(player.expert_same, player.ranked))
 	values.append(player.liked_offered)
 	values.append("%.4f" % rate(player.liked_taken, player.liked_offered))
 	return values

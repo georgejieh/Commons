@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
 ## tools/perf_budget.gd run headless with tiny samples in its own process: the report has
 ## every headless row, every windowed row is NOT MEASURED (there is no window), and save and
-## load times are NOT MEASURED because two repetitions are too few. It exits 1 exactly when a
-## measured row misses.
+## load times are NOT MEASURED because two repetitions are too few. The villager rows are
+## measured when the native library is loaded. It exits 1 exactly when a measured row misses.
 
 const HEADLESS_ROWS: Array[String] = [
 	"Hand classification",
@@ -10,11 +10,15 @@ const HEADLESS_ROWS: Array[String] = [
 	"Bot decision, Easy",
 	"Bot decision, Medium",
 	"Bot decision, Hard",
-	"Bot decision, Expert",
 	"Save file size",
 	"Resume time",
 	"Static memory, run loaded (headless)",
 	"Resident memory, run loaded (headless)",
+]
+## Rows of a villager's decision through the native ranking.
+const VILLAGER_ROWS: Array[String] = [
+	"Villager decision, Expert",
+	"Villager decision, Hard with a liking",
 ]
 ## Rows the tiny run times fewer than PerfLimits.MIN_SAVE_REPS times, so they are NOT MEASURED.
 const TIME_ROWS: Array[String] = ["Save time", "Load time"]
@@ -31,7 +35,7 @@ const TINY: PackedStringArray = [
 	"20",
 	"--bot-deals",
 	"1",
-	"--expert-deals",
+	"--villager-deals",
 	"1",
 	"--save-sets",
 	"1",
@@ -78,6 +82,13 @@ func test_the_headless_report_has_every_row_and_the_exit_code_follows_the_misses
 		var line: String = _row(text, row_name)
 		assert_str(line).override_failure_message("no row %s" % row_name).is_not_empty()
 		assert_str(line).override_failure_message(line).not_contains("NOT MEASURED")
+	for row_name: String in VILLAGER_ROWS:
+		var line: String = _row(text, row_name)
+		assert_str(line).override_failure_message("no row %s" % row_name).is_not_empty()
+		if PlayRanker.new().has_library():
+			assert_str(line).override_failure_message(line).not_contains("NOT MEASURED")
+		else:
+			assert_str(line).contains("no native library")
 	for row_name: String in TIME_ROWS:
 		assert_str(_row(text, row_name)).contains("| NOT MEASURED |")
 		assert_str(_row(text, row_name)).contains("fewer than the %d" % PerfLimits.MIN_SAVE_REPS)

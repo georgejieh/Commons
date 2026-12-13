@@ -158,7 +158,7 @@ func test_a_familys_shift_sets_the_base_its_state_moves() -> void:
 
 
 ## A boss's seat keeps its own play except honesty, which still moves. A mirrored config
-## keeps the player's ambition, type bias and tier, but its bombs move.
+## keeps the player's ambition, liking and tier, but its bombs move.
 func test_a_boss_and_a_mirror_keep_what_is_theirs() -> void:
 	var state: RunState = _state()
 	var configs: Array[BotConfig] = _configs()
@@ -168,7 +168,7 @@ func test_a_boss_and_a_mirror_keep_what_is_theirs() -> void:
 	state.villager_hunger[SHIFTED] = METERS.villager_starving
 	var styles: Array[PlayerStyle] = []
 	PlayerStyle.mirror(configs[1], styles, RunPools.BOSSES)
-	var bias: PackedFloat32Array = configs[1].type_bias.duplicate()
+	var liking: PackedFloat32Array = configs[1].liking.duplicate()
 	var ambition: float = configs[1].ambition
 	var tier: BotConfig.Tier = configs[1].tier
 	TraitShifts.apply(state, configs, VILLAGE, METERS)
@@ -179,7 +179,7 @@ func test_a_boss_and_a_mirror_keep_what_is_theirs() -> void:
 	assert_float(configs[2].honesty).is_equal_approx(table.honesty[LOW], 1e-6)
 	assert_bool(configs[1].mirrored).is_true()
 	assert_float(configs[1].ambition).is_equal(ambition)
-	assert_array(Array(configs[1].type_bias)).is_equal(Array(bias))
+	assert_array(Array(configs[1].liking)).is_equal(Array(liking))
 	assert_int(configs[1].tier).is_equal(tier)
 	assert_float(configs[1].bomb_shift).is_equal(table.bomb_aggression[HIGH])
 	assert_bool(configs[1].copy().mirrored).is_true()

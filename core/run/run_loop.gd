@@ -22,8 +22,8 @@ enum Awaiting {
 	## Before the first play, a peasant player holding a Campaign for that moment may use it,
 	## then continues with player_begin().
 	PLAYER_OPENING,
-	## A searching villager's play is being decided outside the loop: read search_request()
-	## and pass the play to villager_play().
+	## A villager's play is being decided outside the loop: read search_request() and pass
+	## the play to villager_play().
 	VILLAGER_SEARCH,
 }
 ## Why a command is refused: NOT_AWAITED when the loop waits on something else, ILLEGAL
@@ -50,7 +50,7 @@ var state: RunState
 var flow: RunFlow
 ## The checkpoint and the commands since it, which a resume replays.
 var record: RunRecord = RunRecord.new()
-## How searching villagers decide; their plays are written to the record.
+## How villagers decide; their plays are written to the record.
 var decisions: SearchedDecisions = SearchedDecisions.new(record)
 ## Called with the loop after every state move, for autosaves.
 var on_boundary: Callable = Callable()
@@ -88,8 +88,8 @@ var _deal: DealResult
 var _bidding: Bidding
 var _round: RoundState
 var _round_seen: int = 0
-## While waiting for a villager's search: the request, and the legal moves the answer
-## must be among.
+## While waiting for a villager's play: the request, and the legal moves the answer must be
+## among.
 var _request: SearchRequest = null
 var _request_legal: Array[Pattern] = []
 
@@ -825,7 +825,7 @@ func _bot_play() -> void:
 		return
 	var legal: Array[Pattern] = _round.legal_moves()
 	if decisions.stands_for(config, legal):
-		_request = decisions.request(seat, _round.view_for(seat), legal, seat_table(seat), config)
+		_request = SearchRequest.new(seat, _round.view_for(seat), legal, seat_table(seat), config)
 		_request_legal = legal
 		_awaiting = Awaiting.VILLAGER_SEARCH
 		return
@@ -833,13 +833,13 @@ func _bot_play() -> void:
 	_play_bot(seat, config, legal, play)
 
 
-## The pending villager search request, or null while the loop waits on anything else.
-## The search may read it on any thread.
+## The pending villager's request, or null while the loop waits on anything else. It shares
+## nothing with the round, so it may be read while the loop waits.
 func search_request() -> SearchRequest:
 	return _request
 
 
-## Takes the searched play for the waiting villager and continues. A play that is neither
+## Takes the play for the waiting villager and continues. A play that is neither
 ## legal nor a pass is refused like any bot's: counted in refused_bot_actions, and the
 ## first legal move is played instead. Not a player command: the record stores it with the
 ## villagers' decisions.
@@ -857,7 +857,7 @@ func villager_play(play: BotPlay) -> Reason:
 
 
 ## Plays a bot's choice, or the first legal move if it may not make it, and records a
-## searching seat's play.
+## villager's play.
 func _play_bot(seat: int, config: BotConfig, legal: Array[Pattern], play: BotPlay) -> void:
 	var action: RoundAction = RoundAction.new(seat)
 	if not play.is_pass():
@@ -865,12 +865,12 @@ func _play_bot(seat: int, config: BotConfig, legal: Array[Pattern], play: BotPla
 	var offered: bool = (
 		play.is_pass() or legal.any(func(move: Pattern) -> bool: return move.equals(play.pattern))
 	)
-	var saved: Pattern = _reading_to_save(action) if SearchedDecisions.searches(config) else null
+	var saved: Pattern = _reading_to_save(action) if SearchedDecisions.writes(config) else null
 	if not offered or _round.apply(action) != RoundState.Reason.OK:
 		refused_bot_actions += 1
 		assert(false, "A bot chose an illegal action")
 		action = _round.action_for(legal[0])
-		saved = _reading_to_save(action) if SearchedDecisions.searches(config) else null
+		saved = _reading_to_save(action) if SearchedDecisions.writes(config) else null
 		_round.apply(action)
 	decisions.write(seat, config, action.card_ids, saved)
 	_after_action()

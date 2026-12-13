@@ -10,5 +10,3 @@ var stake: int = 0
 var minutes: float = 0.0
 var jobs: int = 1
 var wall_seconds: float = 0.0
-## Deals an Expert villager sampled; 0 for the game's default.
-var expert_samples: int = 0

@@ -4,15 +4,18 @@ extends GdUnitTestSuite
 const SCANNED_FOLDERS: PackedStringArray = ["res://core/", "res://game/", "res://ui/"]
 const EXPORT_PRESETS: String = "res://export_presets.cfg"
 const BOT_FOLDER: String = "res://core/bots/"
-## Files in core/bots/ that outside callers may use: the interface and types passed or read.
+## Files in core/bots/ that outside callers may use: the interface and types passed or read,
+## and the ranking a caller fills from the native search and chooses from.
 const PUBLIC_FILES: PackedStringArray = [
 	"bot.gd",
 	"bot_budget.gd",
 	"bot_config.gd",
 	"bot_play.gd",
+	"bot_position.gd",
 	"bot_rationale.gd",
-	"bot_search_job.gd",
-	"bot_table.gd"
+	"bot_table.gd",
+	"play_choice.gd",
+	"play_ranking.gd",
 ]
 
 var _now: int = 0

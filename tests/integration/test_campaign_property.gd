@@ -11,9 +11,6 @@ const TIERS: Array[BotConfig.Tier] = [
 ## Decisions a Set may take before it counts as stuck.
 const STEP_LIMIT: int = 900
 const TRY_PERCENT: int = 40
-## Expert searches only a few samples here to keep the test quick; the code path is the
-## one the game runs.
-const EXPERT_SAMPLES: int = 4
 
 
 func _configs(seed_value: int) -> Array[BotConfig]:
@@ -22,12 +19,7 @@ func _configs(seed_value: int) -> Array[BotConfig]:
 	]
 	for seat: int in [1, 2]:
 		var tier: BotConfig.Tier = TIERS[(seed_value + seat * 3) % TIERS.size()]
-		var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS
-		if tier == BotConfig.Tier.EXPERT:
-			weights = BotConfig.DEFAULT_WEIGHTS.duplicate()
-			weights.expert_samples = EXPERT_SAMPLES
-			weights.expert_min_samples = 2
-		configs.append(BotConfig.new(weights, tier))
+		configs.append(BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier))
 	return configs
 
 

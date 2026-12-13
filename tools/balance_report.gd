@@ -62,17 +62,7 @@ static func _setup(tally: BalanceTally, setup: BalanceSetup) -> PackedStringArra
 		)
 	)
 	lines.append("Strategies: %s." % ", ".join(tally.strategies))
-	var default_samples: int = BotConfig.DEFAULT_WEIGHTS.expert_samples
-	var samples: int = setup.expert_samples
-	if samples > 0:
-		lines.append(
-			(
-				"Expert villagers sample %d deals (--expert-samples), not the game's %d."
-				% [samples, default_samples]
-			)
-		)
-	else:
-		lines.append("Expert villagers sample the game's own %d deals." % default_samples)
+	lines.append("Villagers rank their plays as in the game.")
 	lines.append("")
 	return lines
 

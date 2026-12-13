@@ -103,8 +103,8 @@ static func migrate_from_11(data: Dictionary) -> Dictionary:
 	return data
 
 
-## Version 12 saves lack written decisions. They are marked as holding none, so they replay
-## with the unlimited search they were made with.
+## Version 12 saves lack written decisions. They are marked as holding none, so their
+## villagers replay by their tiers' policies.
 static func migrate_from_12(data: Dictionary) -> Dictionary:
 	data["decisions"] = []
 	data[RunRecord.WRITTEN_KEY] = false

@@ -11,7 +11,6 @@ const TIERS: Array[BotConfig.Tier] = [
 	BotConfig.Tier.EASY, BotConfig.Tier.MEDIUM, BotConfig.Tier.HARD, BotConfig.Tier.EXPERT
 ]
 const STEP_LIMIT: int = 900
-const EXPERT_SAMPLES: int = 4
 const STAMPS: int = 12
 
 
@@ -21,12 +20,7 @@ func _configs(seed_value: int) -> Array[BotConfig]:
 	]
 	for seat: int in [1, 2]:
 		var tier: BotConfig.Tier = TIERS[(seed_value + seat * 3) % TIERS.size()]
-		var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS
-		if tier == BotConfig.Tier.EXPERT:
-			weights = BotConfig.DEFAULT_WEIGHTS.duplicate()
-			weights.expert_samples = EXPERT_SAMPLES
-			weights.expert_min_samples = 2
-		configs.append(BotConfig.new(weights, tier))
+		configs.append(BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier))
 	return configs
 
 

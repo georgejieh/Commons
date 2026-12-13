@@ -4,7 +4,7 @@ extends SceneTree
 ## dealt from and the GDScript rollout's winner and moves in order: one file per variant,
 ## plus the engine's random floats for the seeds the rollout policy rolls with.
 ## native/search's tests replay them. Checks each decision's first sample against
-## ExpertSearch.roll and exits 1 on a mismatch.
+## SearchReference.roll and exits 1 on a mismatch.
 
 const USAGE: String = "search_fixtures.gd -- [--deals N] [--seed N] [--variants a,b] [--out DIR]"
 const DEFAULT_OUT: String = "native/search/tests/fixtures"
@@ -53,7 +53,7 @@ func _initialize() -> void:
 	var faults: int = _mismatches + _positions.illegal
 	print(
 		(
-			"%d mismatches against ExpertSearch.roll, %d illegal actions"
+			"%d mismatches against SearchReference.roll, %d illegal actions"
 			% [_mismatches, _positions.illegal]
 		)
 	)
@@ -96,7 +96,7 @@ func _record(decision: SearchDecision, deal_seed: int) -> PackedByteArray:
 	_store("weights " + " ".join(_float_bits(weights)))
 	var encoded: PackedInt64Array = SearchEncoding.position(position, decision.candidates)
 	_store("position " + _ints(encoded))
-	_store("deal " + _ints(SearchEncoding.deal(position)))
+	_store("deal " + _ints(SearchEncoding.deal(position, position.unseen)))
 	_store("hands " + SearchEncoding.hands(decision.samples).hex_encode())
 	var results: PackedByteArray = PackedByteArray()
 	for sample: int in decision.samples.size():
@@ -111,7 +111,7 @@ func _record(decision: SearchDecision, deal_seed: int) -> PackedByteArray:
 				_mismatches += 1
 				printerr(
 					(
-						"decision %d candidate %d differs from ExpertSearch.roll"
+						"decision %d candidate %d differs from SearchReference.roll"
 						% [_decisions - 1, candidate]
 					)
 				)

@@ -69,17 +69,23 @@ static func bid_rate(styles: Array[PlayerStyle]) -> float:
 	return 0.5 if turns == 0 else float(called) / turns
 
 
-## Makes `config` play like the player: a bias toward each hand type by its share, and
-## ambition matching the bid rate. Trait levels do not change them afterwards.
+## Makes `config` play like the player: a liking for each hand type by its share, the most
+## played type liked by the pool's style liking and the others in proportion, and ambition
+## matching the bid rate. Trait levels do not change them afterwards.
 static func mirror(config: BotConfig, styles: Array[PlayerStyle], pool: BossPool) -> void:
 	var shares: PackedFloat32Array = type_shares(styles)
-	var bias: PackedFloat32Array = PackedFloat32Array()
-	bias.resize(shares.size())
-	for type: int in shares.size():
-		bias[type] = shares[type] * pool.style_bias
-	config.type_bias = bias
+	shares[Pattern.Type.PASS] = 0.0
+	var most: float = 0.0
+	for share: float in shares:
+		most = maxf(most, share)
+	var liking: PackedFloat32Array = PackedFloat32Array()
+	liking.resize(shares.size())
+	if most > 0.0:
+		for type: int in shares.size():
+			liking[type] = pool.style_liking * shares[type] / most
+	config.liking = liking
 	config.ambition = (bid_rate(styles) - 0.5) * pool.ambition_span
 	config.mirrored = true
-	# Easy bots ignore type bias, so a mirror plays at Medium or above.
+	# A copy of the player never plays below Medium.
 	if config.tier < BotConfig.Tier.MEDIUM:
 		config.tier = BotConfig.Tier.MEDIUM

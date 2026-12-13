@@ -74,12 +74,12 @@ static func matches(saved: Dictionary) -> bool:
 
 
 ## Returns `data` reduced to its checkpoint: no commands since and no recorded decisions, so
-## the villagers decide again.
+## the villagers decide again, live.
 static func at_checkpoint(data: Dictionary) -> Dictionary:
 	var kept: Dictionary = data.duplicate()
 	kept["commands"] = []
 	kept["decisions"] = []
-	kept.erase(RunRecord.WRITTEN_KEY)
+	kept[RunRecord.WRITTEN_KEY] = true
 	return kept
 
 

@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## Searched decisions: a searching villager's plays are written to the run record and a resume
-## replays them without asking the searcher. A written play that no longer fits fails the resume,
-## an older save replays with the unlimited search, and only the live game searches.
+## Written decisions: every unscripted villager's plays are written to the run record and a
+## resume replays them without asking the ranker. A written play that no longer fits fails the
+## resume, and a record from before every villager was ranked falls back to its checkpoint.
 
 const SEED: int = 3007
 ## Player turns played before a save is taken, and after it.
@@ -26,24 +26,22 @@ func after_test() -> void:
 	SaveService.for_run(_dir + "run.json").delete()
 
 
-## Seat 1 is Expert, sampling the fewest deals a search may decide on.
+## Seat 1 is Expert and seat 2 Hard.
 func _configs() -> Array[BotConfig]:
-	var fast: BotWeights = BotConfig.DEFAULT_WEIGHTS.duplicate()
-	fast.expert_samples = fast.expert_min_samples
 	return [
 		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM),
-		BotConfig.new(fast, BotConfig.Tier.EXPERT, SEED),
+		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT, SEED),
 		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.HARD),
 	]
 
 
-## A searcher that plays the first legal move the policy would not, so a replay that searched
+## A ranker that plays the first legal move the policy would not, so a replay that decided
 ## again would not land where the run did.
 func _overturn(
 	view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig
 ) -> BotPlay:
 	_calls += 1
-	var policy: Pattern = Bot.search_job(view, legal, table, config).fallback.pattern
+	var policy: Pattern = Bot.decide_play(view, legal, table, config, BotBudget.unlimited()).pattern
 	for move: Pattern in legal:
 		if not move.equals(policy):
 			_overturned += 1
@@ -92,7 +90,7 @@ func _text(data: Dictionary) -> String:
 	return JSON.stringify(data, "", true)
 
 
-func test_a_searched_run_writes_its_decisions_and_a_resume_replays_them() -> void:
+func test_a_run_writes_its_decisions_and_a_resume_replays_them() -> void:
 	var loop: RunLoop = _loop(_overturn, TURNS)
 	var made: int = _calls
 	assert_int(made).is_greater(0)
@@ -119,7 +117,8 @@ func test_a_written_decision_that_no_longer_fits_fails_the_resume() -> void:
 	var saved: Dictionary = _through_disk(_loop(_overturn, TURNS).record.to_dict())
 	assert_object(_resume(saved)).is_not_null()
 	var other_seat: Dictionary = saved.duplicate(true)
-	other_seat["decisions"][0]["seat"] = 2
+	var first: Dictionary = other_seat["decisions"][0]
+	first["seat"] = 3 - int(first["seat"])
 	var illegal: Dictionary = saved.duplicate(true)
 	illegal["decisions"][0]["cards"] = [9999]
 	# Emptied, the list ends long before the last command is replayed.
@@ -148,7 +147,7 @@ func test_a_written_decision_that_no_longer_fits_fails_the_resume() -> void:
 
 ## The game saves at every state move, and a save inside a command comes before the
 ## villagers that command sets playing. Such a save holds none of their plays, so the resume
-## decides them with the searcher and lands where the run did.
+## decides them with the ranker and lands where the run did.
 func test_a_save_written_inside_its_last_command_goes_on_live() -> void:
 	var loop: RunLoop = _loop(_overturn, TURNS)
 	var saved: Dictionary = _saved_inside_a_command(loop)
@@ -162,34 +161,7 @@ func test_a_save_written_inside_its_last_command_goes_on_live() -> void:
 	assert_str(_text(resumed.record.to_dict())).is_equal(_text(loop.record.to_dict()))
 
 
-## The villagers such a resume decides use the weights a tool hands in, as the saved run
-## gave them.
-func test_a_resume_decides_with_the_weights_handed_in() -> void:
-	var saved: Dictionary = _saved_inside_a_command(_loop(_overturn, TURNS))
-	var seen: Array[int] = []
-	var watching: Callable = func(
-		view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig
-	) -> BotPlay:
-		seen.append(config.weights.expert_samples)
-		return _overturn(view, legal, table, config)
-	var resumed: RunLoop = RunRecord.resume(
-		saved,
-		_configs(),
-		SetConfig.new(),
-		RunDefaults.PARAMS,
-		RunPools.DEBUFFS.debuffs,
-		RunDefaults.METERS,
-		watching,
-		false,
-		BalanceDriver.sampling(12)
-	)
-	assert_object(resumed).is_not_null()
-	assert_int(seen.size()).is_greater(0)
-	for samples: int in seen:
-		assert_int(samples).is_equal(12)
-
-
-## Plays on until a command sets a searching villager playing, and returns the record as a
+## Plays on until a command sets a villager playing, and returns the record as a
 ## save made inside that command reads back, without the plays the command led to.
 func _saved_inside_a_command(loop: RunLoop) -> Dictionary:
 	var script: RunScript = RunScript.new()
@@ -242,9 +214,9 @@ func test_written_decisions_of_the_wrong_shape_are_a_damaged_save() -> void:
 	assert_bool(RunRecordCheck.is_valid(none_written)).is_true()
 
 
-## A schema 12 save with an Expert seat replays with the unlimited search, as it was made,
-## and the resumed record writes every decision from there.
-func test_a_schema_12_save_replays_with_the_unlimited_search() -> void:
+## A schema 12 save replays its villagers by their tiers' policy plays without asking the
+## ranker, and the resumed record writes every decision from there.
+func test_a_schema_12_save_replays_by_the_policy_plays() -> void:
 	var loop: RunLoop = _loop(Callable(), TURNS)
 	assert_int(loop.record.decisions.size()).is_greater(0)
 	var old: Dictionary = loop.record.to_dict()
@@ -260,62 +232,53 @@ func test_a_schema_12_save_replays_with_the_unlimited_search() -> void:
 	assert_str(_text(resumed.record.to_dict())).is_equal(_text(loop.record.to_dict()))
 
 
-func test_a_run_without_a_searching_seat_writes_no_decisions() -> void:
-	var loop: RunLoop = RunLoop.new(RunState.new(SEED), RunScript.bots(), SetConfig.new())
-	loop.start_set()
-	RunScript.new().play_until_set_over(loop)
-	assert_int(loop.awaiting()).is_equal(RunLoop.Awaiting.SET_OVER)
-	assert_array(loop.record.decisions).is_empty()
+func test_every_villager_writes_its_decisions() -> void:
+	var loop: RunLoop = _loop(_overturn, TURNS)
+	var seats: Dictionary[int, bool] = {}
+	for decision: Dictionary in loop.record.decisions:
+		seats[int(decision["seat"])] = true
+	assert_array(seats.keys()).contains_exactly_in_any_order([1, 2])
 
 
-func test_a_scripted_or_unsearching_seat_is_never_searched() -> void:
-	var expert: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT)
-	assert_bool(SearchedDecisions.searches(expert)).is_true()
-	for tier: int in [BotConfig.Tier.EASY, BotConfig.Tier.MEDIUM, BotConfig.Tier.HARD]:
+func test_only_a_scripted_seat_is_never_written() -> void:
+	for tier: int in BotConfig.Tier.values():
 		var config: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier as BotConfig.Tier)
-		assert_bool(SearchedDecisions.searches(config)).is_false()
+		assert_bool(SearchedDecisions.writes(config)).is_true()
 	# The arrival scripts every villager seat, an Expert one too.
 	var configs: Array[BotConfig] = _configs()
 	RunTutorial.new(RunTutorial.SCRIPT, configs)
-	assert_bool(configs[1].searches()).is_true()
-	assert_bool(SearchedDecisions.searches(configs[1])).is_false()
+	assert_bool(SearchedDecisions.writes(configs[1])).is_false()
 
 
-## A searching seat decides with the weights a tool hands in, and gets its own back afterwards.
-func test_a_searching_seat_decides_with_the_weights_handed_in() -> void:
-	var rules: RuleSet = RuleSet.default_rules()
-	var deal: DealResult = SelfPlay.deal_from_seed(SEED)
-	var round_state: RoundState = RoundState.new(
-		deal, 0, SeatRules.uniform(rules, Ranks.identity_map())
-	)
-	var decisions: SearchedDecisions = SearchedDecisions.new(RunRecord.new())
-	decisions.weights = BalanceDriver.sampling(12)
-	var seen: Array[int] = []
-	decisions.searcher = func(
-		_view: SeatView, legal: Array[Pattern], _table: BotTable, config: BotConfig
-	) -> BotPlay:
-		seen.append(config.weights.expert_samples)
-		return BotPlay.new(legal[0], BotRationale.Code.SEARCHED)
-	var expert: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT)
-	var seat: int = round_state.seat_to_act()
-	decisions.decide(
-		round_state.view_for(seat),
-		round_state.legal_moves(),
-		BotTable.new(rules, Ranks.identity_map()),
-		expert
-	)
-	assert_array(seen).contains_exactly([12])
-	assert_object(expert.weights).is_same(BotConfig.DEFAULT_WEIGHTS)
-	assert_int(BotConfig.DEFAULT_WEIGHTS.expert_samples).is_equal(48)
+## A record written when only the Expert seat's plays were written runs out of plays at the
+## first Hard decision, so its replay fails; reduced to its checkpoint, as the controller
+## reduces it, it resumes and its villagers decide again.
+func test_a_record_of_expert_decisions_alone_falls_back_to_its_checkpoint() -> void:
+	var saved: Dictionary = _through_disk(_loop(_overturn, TURNS).record.to_dict())
+	var expert_only: Dictionary = saved.duplicate(true)
+	var kept: Array = []
+	for decision: Dictionary in expert_only["decisions"]:
+		if int(decision["seat"]) == 1:
+			kept.append(decision)
+	expert_only["decisions"] = kept
+	assert_bool(RunRecordCheck.is_valid(expert_only)).is_true()
+	assert_object(_resume(expert_only, _overturn)).is_null()
+	_calls = 0
+	var fallback: RunLoop = _resume(ContentStamp.at_checkpoint(expert_only), _overturn)
+	assert_object(fallback).is_not_null()
+	var commands: Array = saved["commands"]
+	assert_int(fallback.record.commands.size()).is_less(commands.size())
 
 
-func test_the_live_game_searches_and_the_harness_does_not() -> void:
+func test_the_live_game_and_the_harness_both_rank_and_only_the_game_waits() -> void:
 	var live: RunController = auto_free(RunController.new())
 	live.start_run(SEED, RunScript.bots(), SetConfig.new())
 	var live_loop: RunLoop = live.run_loop()
 	assert_bool(live_loop.decisions.searcher.is_valid()).is_true()
+	assert_bool(live_loop.decisions.answered_outside).is_true()
 	var driver: BalanceDriver = BalanceDriver.new(BalanceDriver.strategy_named("collective"))
 	var harness: RunController = auto_free(driver.new_controller())
 	harness.start_run(SEED, RunScript.bots(), SetConfig.new())
 	var harness_loop: RunLoop = harness.run_loop()
-	assert_bool(harness_loop.decisions.searcher.is_valid()).is_false()
+	assert_bool(harness_loop.decisions.searcher.is_valid()).is_true()
+	assert_bool(harness_loop.decisions.answered_outside).is_false()

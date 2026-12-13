@@ -1,7 +1,7 @@
 class_name RunRecord
 extends RefCounted
 ## A save: the run state at the last Set boundary, the player's commands since, and the plays
-## searching villagers made since. Replaying them rebuilds any moment exactly.
+## villagers made since. Replaying them rebuilds any moment exactly.
 ## RunRecordMigrations upgrades old saves; RunRecordCheck validates them.
 
 ## Fields each command type's replay reads. Values are Arrays because a constant of
@@ -33,22 +33,21 @@ const COMMAND_FIELDS: Dictionary[String, Array] = {
 	"mark_card": ["card", "market"],
 	"deck_card": ["slot", "out"],
 }
-## Key marking a record whose searching-villager plays were written.
+## Key marking a record whose villager plays were written.
 const WRITTEN_KEY: String = "decisions_written"
 
 ## The saved run state at the last Set start or end.
 var checkpoint: Dictionary = {}
 ## The player's commands since the checkpoint, in order, each a map of its fields.
 var commands: Array[Dictionary] = []
-## Every play a searching villager made since the checkpoint, in order.
+## Every play a villager that is not scripted made since the checkpoint, in order.
 var decisions: Array[Dictionary] = []
 
 
 ## Rebuilds the loop from save `data` by replaying its commands. Returns null when a saved
-## command or decision no longer applies. `searcher` decides searching villagers after the
-## replay ends. With `outside`, searches are answered from outside the loop, so a villager the
-## record ends before is left undecided. `weights`, if given, replace the searching villagers'
-## own from the replay on.
+## command or decision no longer applies. `searcher` decides villagers after the replay ends.
+## With `outside`, villagers' plays are answered from outside the loop, so a villager the
+## record ends before is left undecided.
 static func resume(
 	data: Dictionary,
 	configs: Array[BotConfig],
@@ -57,8 +56,7 @@ static func resume(
 	pool: Array[ModifierDef] = RunPools.DEBUFFS.debuffs,
 	meters: MeterTable = RunDefaults.METERS,
 	searcher: Callable = Callable(),
-	outside: bool = false,
-	weights: BotWeights = null
+	outside: bool = false
 ) -> RunLoop:
 	var loop: RunLoop = RunLoop.new(
 		RunState.from_dict(data["checkpoint"]), configs, sets, params, pool, meters
@@ -68,7 +66,6 @@ static func resume(
 	loop.record.mark(loop.state)
 	loop.decisions.searcher = searcher
 	loop.decisions.answered_outside = outside
-	loop.decisions.weights = weights
 	# Before the checkpoint resumes, since villagers can act before the first command.
 	var written: Array[Dictionary] = []
 	written.assign(data.get("decisions", []))
@@ -165,7 +162,7 @@ func add(command: Dictionary) -> void:
 	commands.append(command)
 
 
-## Records a searching villager's play: `seat`, `card_ids` (empty for a pass) and the
+## Records a villager's play: `seat`, `card_ids` (empty for a pass) and the
 ## `reading` when the cards can be read more than one way.
 func decide(seat: int, card_ids: Array[int], reading: Pattern = null) -> void:
 	var entry: Dictionary = {"seat": seat, "cards": card_ids.duplicate()}

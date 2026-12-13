@@ -1,5 +1,6 @@
 extends GdUnitTestSuite
-## What a search must respect: the current trick, and the policy's gates.
+## What a ranking holds and respects: the policy's play first, a pass when following, one
+## play per kicker group and the current trick; and what the rollouts respect.
 
 const FAR: String = "JQKA2"
 
@@ -22,44 +23,43 @@ func _position(round_state: RoundState, config: BotConfig) -> BotPosition:
 	return BotPosition.new(view, _table, config, scorer)
 
 
-func test_a_pass_is_always_a_candidate() -> void:
+func _ranking(round_state: RoundState, config: BotConfig) -> PlayRanking:
+	var view: SeatView = round_state.view_for(round_state.seat_to_act())
+	return PlayRanking.new(view, round_state.legal_moves(), _table, config)
+
+
+func test_a_pass_is_always_ranked_when_following() -> void:
 	var round_state: RoundState = BotScript.round_after(["3" + FAR, "6" + FAR, "789TQ"], ["3", "6"])
-	var config: BotConfig = _config(BotConfig.Tier.HARD)
-	config.cooperation = 0.0
-	var position: BotPosition = _position(round_state, config)
-	var legal: Array[Pattern] = round_state.legal_moves()
-	var policy: BotPlay = BotPlay.new(legal[0])
+	var ranking: PlayRanking = _ranking(round_state, _config(BotConfig.Tier.EXPERT))
 	var has_pass: bool = false
-	for move: Pattern in ExpertSearch.top_candidates(position, legal, policy):
+	for move: Pattern in ranking.plays:
 		has_pass = has_pass or move.type == Pattern.Type.PASS
 	assert_bool(has_pass).is_true()
 
 
-func test_the_policy_play_is_always_a_candidate() -> void:
+func test_the_policy_play_is_ranked_first() -> void:
 	var round_state: RoundState = BotScript.round_after(["3" + FAR, "789TQ", "4567"], ["3"])
-	var position: BotPosition = _position(round_state, _config(BotConfig.Tier.HARD))
-	var legal: Array[Pattern] = round_state.legal_moves()
-	var policy: BotPlay = BotPlay.new(legal[legal.size() - 1])
-	var top: Array[Pattern] = ExpertSearch.top_candidates(position, legal, policy)
-	assert_bool(top[0].equals(policy.pattern)).is_true()
+	var ranking: PlayRanking = _ranking(round_state, _config(BotConfig.Tier.EXPERT))
+	assert_bool(ranking.plays[PlayRanking.POLICY].equals(ranking.policy.pattern)).is_true()
 
 
-func test_a_search_keeps_off_a_teammates_winning_card() -> void:
-	var seats: Array[String] = ["3" + FAR, "A" + FAR, "2KK"]
-	var play: BotPlay = BotScript.decide(seats, ["3", "A"], 0, _config(BotConfig.Tier.EXPERT))
+func test_plays_that_differ_only_in_kickers_are_ranked_once() -> void:
+	var round_state: RoundState = BotScript.round_after(["555" + "3468" + FAR, "9TJ", "KK"])
+	var ranking: PlayRanking = _ranking(round_state, _config(BotConfig.Tier.EXPERT))
+	var trio_singles: int = 0
+	for move: Pattern in ranking.plays:
+		if move.type == Pattern.Type.TRIO_SINGLE and move.main_rank == Ranks.FIVE:
+			trio_singles += 1
+	assert_int(trio_singles).is_equal(1)
+
+
+func test_a_ranked_decision_keeps_off_a_teammates_winning_card() -> void:
+	var round_state: RoundState = BotScript.round_after(["3" + FAR, "A" + FAR, "2KK"], ["3", "A"])
+	var view: SeatView = round_state.view_for(round_state.seat_to_act())
+	var play: BotPlay = PlayRanker.new().decide(
+		view, round_state.legal_moves(), _table, _config(BotConfig.Tier.EXPERT)
+	)
 	assert_bool(play.is_pass()).is_true()
-
-
-func test_a_search_never_bombs_a_teammate() -> void:
-	var config: BotConfig = _config(BotConfig.Tier.EXPERT)
-	config.cooperation = 0.0
-	var round_state: RoundState = BotScript.round_after(["5" + FAR, "9TJ", "33334"], ["5", "9"])
-	var legal: Array[Pattern] = round_state.legal_moves()
-	var position: BotPosition = _position(round_state, config)
-	var policy: BotPlay = FollowPolicy.choose(position, legal)
-	assert_str(BotScript.text_of(policy)).is_not_equal("3333")
-	for move: Pattern in ExpertSearch.top_candidates(position, legal, policy):
-		assert_bool(move.is_bomb()).is_false()
 
 
 func test_a_rollout_remembers_a_pass_already_made() -> void:

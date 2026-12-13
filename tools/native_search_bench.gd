@@ -1,18 +1,16 @@
 extends SceneTree
-## Times the Expert search's rollouts in GDScript (ExpertSearch.roll) and through the native
-## extension (NativeSearch.roll_many, one call per decision) on the same decisions, from the
-## deals SearchPositions plays, and checks both give the same results. Loads the extension
-## from its file under native/, so the game never loads it. Exits 1 on a difference or when
-## the extension does not load.
+## Times the reference search's rollouts in GDScript (SearchReference.roll) and through the
+## native extension (NativeSearch.roll_many, one call per decision) on the same decisions,
+## from the deals SearchPositions plays, and checks both give the same results. Exits 1 on a
+## difference or when the extension does not load.
 
 const USAGE: String = (
 	"native_search_bench.gd -- [--deals N] [--seed N] [--variants a,b]" + " [--extension PATH]"
 )
 const DEFAULT_EXTENSION: String = "native_search.gdextension"
-const NATIVE_CLASS: String = "NativeSearch"
 const NATIVE_METHOD: String = "roll_many"
-## Samples by candidates in a full Expert decision.
-const FULL_DECISION: float = 48.0 * 3.0
+## Samples by candidates in a full reference decision.
+const FULL_DECISION: float = SearchDecision.SAMPLES * SearchDecision.CANDIDATES
 const USEC_PER_MSEC: float = 1000.0
 
 var _positions: SearchPositions = SearchPositions.new()
@@ -38,12 +36,10 @@ func _initialize() -> void:
 	if options.failed():
 		quit(2)
 		return
-	var status: GDExtensionManager.LoadStatus = GDExtensionManager.load_extension(extension)
-	if status != GDExtensionManager.LOAD_STATUS_OK or not ClassDB.class_exists(NATIVE_CLASS):
-		printerr("Can't load %s (status %d)" % [extension, status])
+	_native = SearchStrengthMatch.load_native(extension)
+	if _native == null:
 		quit(1)
 		return
-	_native = ClassDB.instantiate(NATIVE_CLASS)
 	for variant: String in variants:
 		for deal_seed: int in range(
 			first_seed, first_seed + SearchPositions.deal_count(variant, deals)

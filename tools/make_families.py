@@ -46,6 +46,28 @@ FAMILIES = [
 SHIFTS = {
     "qin": [("famine", 3, "honesty", "L", "dossier.shift.famine")],
 }
+# The hand types each villager likes (Pattern.Type values) and its liking level; a villager
+# not listed likes none.
+BOMBS = [13, 14]
+PAIRS = [2]
+TRIOS = [3, 4, 5]
+CHAINS = [6, 7, 8, 9, 10]
+STYLES = {
+    "wang": (PAIRS, "L"),
+    "li": (TRIOS, "H"),
+    "zhao": (BOMBS, "M"),
+    "sun": (CHAINS, "H"),
+    "chen": (BOMBS, "H"),
+    "liu": (PAIRS, "H"),
+    "qin": (CHAINS, "M"),
+    "gao": (PAIRS, "M"),
+    "xu": (TRIOS, "L"),
+    "zhou": (TRIOS, "M"),
+    "feng": (CHAINS, "L"),
+    "tang": (CHAINS, "M"),
+    "youth_a": (PAIRS, "L"),
+    "youth_b": (TRIOS, "L"),
+}
 YOUTH = [
     ("youth_a", "", "E", "LHHLL", "start", 0, True, False, (224.0, 1.14, 5.9, 0.04)),
     ("youth_b", "", "E", "MLMML", "start", 0, True, False, (142.0, 1.03, 5.7, 0.07)),
@@ -218,7 +240,7 @@ def family_tres(row: tuple, faces: dict[str, list[float]]) -> str:
     for index, (kind, path) in enumerate(exts):
         out.append(f'[ext_resource type="{kind}" path="{path}" id="{index + 1}"]')
     out.append("")
-    out += _personality(tier, levels)
+    out += _personality(fid, tier, levels)
     if not isinstance(voice, str):
         out += _voice(voice)
     line_ids = _speech_lines(fid, out)
@@ -285,9 +307,9 @@ def _externals(fid: str, voice: str | tuple) -> list[tuple[str, str]]:
     return exts
 
 
-def _personality(tier: str, levels: str) -> list[str]:
+def _personality(fid: str, tier: str, levels: str) -> list[str]:
     bombs, coop, honesty, ambition, grudge = (LEVEL[c] for c in levels)
-    return [
+    out = [
         '[sub_resource type="Resource" id="personality"]',
         'script = ExtResource("2")',
         f"tier = {TIER[tier]}",
@@ -296,8 +318,12 @@ def _personality(tier: str, levels: str) -> list[str]:
         f"honesty = {honesty}",
         f"ambition = {ambition}",
         f"grudge = {grudge}",
-        "",
     ]
+    if fid in STYLES:
+        types, level = STYLES[fid]
+        out.append(f"liked = Array[int]([{', '.join(str(t) for t in types)}])")
+        out.append(f"liking = {LEVEL[level]}")
+    return out + [""]
 
 
 def _voice(voice: tuple) -> list[str]:

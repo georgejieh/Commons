@@ -93,9 +93,9 @@ func test_bots_stay_legal_under_every_hand_debuff() -> void:
 			assert_int(loop.refused_bot_actions).override_failure_message(debuff_id).is_equal(0)
 
 
-## Expert reasons over sampled deals of the unseen cards: with the player's hand shown, every
-## sample deals the player exactly that hand.
-func test_expert_samples_keep_a_shown_hand_as_it_is() -> void:
+## The reference search deals the unseen cards: with the player's hand shown, every deal
+## gives the player exactly that hand.
+func test_dealt_hands_keep_a_shown_hand_as_it_is() -> void:
 	var round_state: RoundState = _glass_round(4, 1)
 	var view: SeatView = round_state.view_for(1)
 	var shown: PackedByteArray = round_state.view_for(0).own_counts
@@ -105,7 +105,7 @@ func test_expert_samples_keep_a_shown_hand_as_it_is() -> void:
 	var scorer: CandidateScorer = CandidateScorer.new(view.own_counts, table, config.weights)
 	var position: BotPosition = BotPosition.new(view, table, config, scorer)
 	for sample: int in 5:
-		var hands: Array[PackedByteArray] = ExpertSearch.deal_unseen(position, sample)
+		var hands: Array[PackedByteArray] = SearchReference.deal_unseen(position, sample)
 		assert_that(hands[0]).is_equal(shown)
 
 

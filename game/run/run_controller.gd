@@ -33,7 +33,7 @@ const AWAIT_RUN_OVER: int = RunLoop.Awaiting.RUN_OVER
 const AWAIT_REEDUCATION: int = RunLoop.Awaiting.REEDUCATION
 ## A peasant player may use a Campaign before the first play, then play on.
 const AWAIT_OPENING: int = RunLoop.Awaiting.PLAYER_OPENING
-## A villager's play is being searched; the player can only wait.
+## A villager's play is being decided; the player can only wait.
 const AWAIT_VILLAGER: int = RunLoop.Awaiting.VILLAGER_SEARCH
 ## Reason value meaning a Campaign can be used now (CampaignEffect.Reason.OK).
 const CAMPAIGN_OK: int = CampaignEffect.Reason.OK
@@ -44,15 +44,12 @@ const NO_CARD: int = Deck.NO_SLOT
 ## The reason a command carries when the loop accepted it.
 const OK: int = RunLoop.Reason.OK
 
-## True while searching villagers decide under the ExpertRunner's deadline, as in the live
-## game. In the tree the loop waits while the search runs on the worker pool; outside the
-## tree each search runs at once on the calling thread. Tools and tests that need
-## repeatable results set it false before starting or resuming a run; searches then have
-## no time limit.
+## True while villagers' plays are answered from outside the loop, as in the live game: in
+## the tree the loop waits while a villager's ranking runs on the library's thread, and
+## outside the tree each play is decided at once on the calling thread. False, the loop
+## decides each villager's play itself, blocking. Both give the same plays. Set it before
+## starting or resuming a run.
 var live_search: bool = true
-## Weights a searching villager uses instead of its own, so a tool can sample fewer deals;
-## null to use its own.
-var search_weights: BotWeights = null
 ## The file detectors. A test may make them act, or capture the line a mismatch logs.
 var file_watch: FileWatch = FileWatch.new()
 
@@ -73,10 +70,10 @@ var seats: RunSeatsView
 
 var _loop: RunLoop
 # Decides for the loop's searcher, and for a villager answered at once outside the tree.
-# Every decision blocks until its samples finish.
-var _runner: ExpertRunner = ExpertRunner.new()
-# Searches running on the pool for the villager the loop is waiting on.
-var _searches: VillagerSearches = VillagerSearches.new()
+# Every decision blocks until its ranking finishes.
+var _ranker: PlayRanker = PlayRanker.new()
+# The ranking running on the library's thread for the villager the loop is waiting on.
+var _rankings: VillagerRankings = VillagerRankings.new()
 var _saves: SaveService = null
 # The profile save, which outlives runs.
 var _profile: SaveService = null
@@ -195,16 +192,13 @@ func resume_saved(
 	return true
 
 
-# Replays the save's run. When this controller searches live, searches are answered from
-# outside, so a villager the record ends before is searched again, not here.
+# Replays the save's run. When plays are answered from outside, a villager the record ends
+# before is decided again after the replay, not here.
 func _resumed(data: Dictionary, configs: Array[BotConfig], sets: SetConfig) -> RunLoop:
 	var params: RunParams = RunDefaults.PARAMS
 	var pool: Array[ModifierDef] = RunPools.DEBUFFS.debuffs
 	var meters: MeterTable = RunDefaults.METERS
-	var searcher: Callable = Callable()
-	return RunRecord.resume(
-		data, configs, sets, params, pool, meters, searcher, live_search, search_weights
-	)
+	return RunRecord.resume(data, configs, sets, params, pool, meters, _ranker.decide, live_search)
 
 
 ## True while the controller holds a run.
@@ -381,7 +375,7 @@ func set_events() -> Array[RunEvent]:
 
 ## Discards the run without touching any save or profile.
 func drop() -> void:
-	_searches.let_go()
+	_rankings.let_go()
 	_loop = null
 	run = null
 	texts = null
@@ -420,12 +414,11 @@ func run_loop() -> RunLoop:
 
 
 func _attach(loop: RunLoop, saves: SaveService) -> void:
-	# A search still running for the loop being replaced is discarded when it ends.
-	_searches.let_go()
+	# A ranking still running for the loop being replaced is dropped.
+	_rankings.let_go()
 	_loop = loop
-	_loop.decisions.searcher = _runner.search if live_search else Callable()
+	_loop.decisions.searcher = _ranker.decide
 	_loop.decisions.answered_outside = live_search
-	_loop.decisions.weights = search_weights
 	# A replayed loop may hold events nobody has seen; views read those from set_events(),
 	# so the listener starts after them.
 	_loop.set_log.flush()
@@ -457,7 +450,8 @@ func _latch_stage() -> void:
 # Runs one command. The file detectors check first, and anything they correct is saved
 # before the command goes on.
 func _act(command: String, act: Callable) -> int:
-	# A search pending from when the controller left the tree is finished before the command.
+	# A villager's play pending from when the controller left the tree is made before the
+	# command.
 	if not is_inside_tree():
 		settle_search()
 	if file_watch.check(_loop):
@@ -478,21 +472,21 @@ func _finish(command: String, reason: RunLoop.Reason) -> int:
 	return reason
 
 
-# Hands in a villager's play when its search has finished, and starts the search for the
+# Hands in a villager's play when its ranking has finished, and starts the ranking for the
 # villager the loop is waiting on if none is running.
 func _process(_delta: float) -> void:
-	var decided: BotPlay = _searches.poll(_loop)
+	var decided: BotPlay = _rankings.poll(_loop)
 	if decided != null:
 		_hand_in(decided)
 	elif _awaits_villager():
-		_searches.serve(_loop)
+		_rankings.serve(_loop)
 
 
-# Nothing polls searches once the controller leaves the tree, so each is stopped, awaited
-# and discarded. The loop still waits for the villager: back in the tree its search
-# restarts, and outside the tree it is made at the next command.
+# Nothing polls once the controller leaves the tree, so a running ranking is waited for and
+# its play kept. The loop still waits for the villager: the play is handed in back in the
+# tree, or at the next command outside it.
 func _exit_tree() -> void:
-	_searches.wait_all()
+	_rankings.finish()
 
 
 ## For tools and tests that drive a run without frames: blocks until the villager the loop
@@ -500,43 +494,48 @@ func _exit_tree() -> void:
 func settle_search() -> void:
 	if not _awaits_villager():
 		return
-	var decided: BotPlay = _searches.wait(_loop)
+	var decided: BotPlay = _rankings.wait(_loop)
 	if decided == null:
 		decided = _search_now()
 	_hand_in(decided)
 
 
-## Returns the number of searches still running on the pool: the one for the awaited
-## villager plus abandoned ones not yet finished. For tests.
+## Returns 1 while a villager's ranking runs on the library's thread, else 0. For tests.
 func searches_running() -> int:
-	return _searches.running()
+	return _rankings.running()
 
 
 func _awaits_villager() -> bool:
 	return _loop != null and _loop.awaiting() == RunLoop.Awaiting.VILLAGER_SEARCH
 
 
-# Answers a villager the loop is waiting on. In the tree its search starts on the pool and
-# _process hands the play in. Outside the tree each such villager is searched at once on
-# this thread. Returns true when plays were handed in here.
+# Answers the villagers the loop is waiting on. In the tree a play known at once is handed in
+# here, and a ranking starts on the library's thread for the first that needs one, which
+# _process hands in. Outside the tree each villager is decided at once on this thread.
+# Returns true when plays were handed in here.
 func _serve() -> bool:
-	if not _awaits_villager():
-		return false
-	if is_inside_tree():
-		_searches.serve(_loop)
-		return false
+	var handed: bool = false
 	while _awaits_villager():
-		var reason: RunLoop.Reason = _loop.villager_play(_search_now())
+		var decided: BotPlay = null
+		if is_inside_tree():
+			_rankings.serve(_loop)
+			decided = _rankings.poll(_loop)
+			if decided == null:
+				return handed
+		else:
+			decided = _search_now()
+		var reason: RunLoop.Reason = _loop.villager_play(decided)
 		assert(reason == RunLoop.Reason.OK, "The loop refused the play it stood still for")
-	return true
+		handed = true
+	return handed
 
 
 func _search_now() -> BotPlay:
 	var request: SearchRequest = _loop.search_request()
-	return _runner.search(request.view, request.legal, request.table, request.config)
+	return _ranker.decide(request.view, request.legal, request.table, request.config)
 
 
-# Hands in a searched play like a command's result: flushes events, saves, and reseals the
+# Hands in a villager's play like a command's result: flushes events, saves, and reseals the
 # second book over figures the play changed (a play can end a round and bank Grain), before
 # announcing what the run waits on.
 func _hand_in(decided: BotPlay) -> void:

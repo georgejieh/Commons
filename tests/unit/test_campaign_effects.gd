@@ -83,7 +83,7 @@ func test_a_kitty_card_that_leaves_the_landlord_leaves_the_public_kitty() -> voi
 	var scorer: CandidateScorer = CandidateScorer.new(view.own_counts, table, config.weights)
 	var position: BotPosition = BotPosition.new(view, table, config, scorer)
 	for sample: int in 8:
-		var hands: Array[PackedByteArray] = ExpertSearch.deal_unseen(position, sample)
+		var hands: Array[PackedByteArray] = SearchReference.deal_unseen(position, sample)
 		assert_bool(hands.is_empty()).is_false()
 		var size: int = 0
 		for rank: int in Ranks.COUNT:

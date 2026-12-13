@@ -3,12 +3,12 @@ extends SceneTree
 ## reports/balance_runs.csv, reports/balance_quotas.csv and reports/balance.md. Usage:
 ##   godot --headless --path . --script res://tools/balance.gd -- --runs 20
 ## Options: --runs N, --seed S, --strategies a,b,c, --minutes M, --out DIR, --stake K, --jobs J,
-## --expert-samples N, --check (exit 1 unless the strategy ordering holds). Exits 1 on any
-## failed run, 2 on bad options.
+## --check (exit 1 unless the strategy ordering holds). Exits 1 on any failed run, 2 on bad
+## options.
 
 const USAGE: String = (
 	"balance.gd -- [--runs N] [--seed S] [--strategies a,b] [--minutes M] [--out DIR]"
-	+ " [--stake K] [--jobs J] [--expert-samples N] [--check]"
+	+ " [--stake K] [--jobs J] [--check]"
 )
 const DEFAULT_OUT: String = "reports"
 ## Seeds a strategy when neither --runs nor --minutes limits them.
@@ -19,8 +19,6 @@ var _seeds: int = 0
 var _deadline_msec: int = 0
 var _strategies: Array[String] = []
 var _stake: int = 0
-## Deals an Expert villager samples; 0 keeps the game's default.
-var _expert_samples: int = 0
 var _errors: BalanceErrors = BalanceErrors.new()
 var _mutex: Mutex = Mutex.new()
 var _next: int = 0
@@ -54,7 +52,6 @@ func _initialize() -> void:
 	setup.minutes = minutes
 	setup.jobs = jobs
 	setup.wall_seconds = (Time.get_ticks_msec() - began) / 1000.0
-	setup.expert_samples = _expert_samples
 	print(_wild_line())
 	print(_wave_line())
 	var saved: bool = ToolFiles.write(out_dir.path_join("balance_runs.csv"), _tally.csv()) == OK
@@ -130,9 +127,6 @@ func _read(options: ToolOptions) -> void:
 		_strategies.append(strategy)
 	if _strategies.is_empty():
 		options.refuse("Needs at least one strategy.")
-	# A search needs a minimum number of samples; 0 keeps the game's default.
-	var fewest: int = BotConfig.DEFAULT_WEIGHTS.expert_min_samples
-	_expert_samples = options.integer("expert-samples", 0, fewest)
 
 
 ## Plays the next queued run; returns false once the seeds or the time budget run out.
@@ -147,10 +141,6 @@ func _play_next() -> bool:
 	var driver: BalanceDriver = BalanceDriver.new(
 		BalanceDriver.strategy_named(_strategies[task.y]), _stake, _errors
 	)
-	# Each run gets its own copy, made under the lock: duplicating a Resource on several
-	# threads at once may not be safe.
-	if _expert_samples > 0:
-		driver.search_weights = BalanceDriver.sampling(_expert_samples)
 	_mutex.unlock()
 	var result: BalanceResult = driver.play(task.x)
 	_mutex.lock()

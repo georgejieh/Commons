@@ -9,7 +9,6 @@ const TIERS: Array[BotConfig.Tier] = [
 	BotConfig.Tier.EASY, BotConfig.Tier.MEDIUM, BotConfig.Tier.HARD, BotConfig.Tier.EXPERT
 ]
 const DEALS: int = 3
-const EXPERT_SAMPLES: int = 4
 const SAMPLES: int = 6
 const MOST: Array[int] = [Ranks.KING]
 const EMPTY: Array[int] = [Ranks.THREE]
@@ -17,12 +16,7 @@ const NONE: Array[int] = []
 
 
 func _config(tier: BotConfig.Tier, seed_value: int) -> BotConfig:
-	var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS
-	if tier == BotConfig.Tier.EXPERT:
-		weights = BotConfig.DEFAULT_WEIGHTS.duplicate()
-		weights.expert_samples = EXPERT_SAMPLES
-		weights.expert_min_samples = 2
-	return BotConfig.new(weights, tier, seed_value)
+	return BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier, seed_value)
 
 
 ## A deck whose ranks in `most` hold eight copies and whose ranks in `empty` hold none, with
@@ -152,7 +146,7 @@ func test_the_experts_sampled_worlds_fit_the_dealt_deck() -> void:
 			)
 			var position: BotPosition = BotPosition.new(view, bot_table, config, scorer)
 			for sample: int in SAMPLES:
-				var hands: Array[PackedByteArray] = ExpertSearch.deal_unseen(position, sample)
+				var hands: Array[PackedByteArray] = SearchReference.deal_unseen(position, sample)
 				assert_int(hands.size()).is_equal(Seats.COUNT)
 				for rank: int in Ranks.COUNT:
 					var total: int = 0

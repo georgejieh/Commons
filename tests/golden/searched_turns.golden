@@ -13,18 +13,13 @@ PLAY_SCORED seat=1 value=0 amount=168.000
   PLAYED seat=2 cards=[16, 32, 33, 34] pattern=TRIO_SINGLE main=8 chain=1 kickers=[4]
 PLAY_SCORED seat=2 value=0 amount=231.000
   PASSED seat=0
-  PLAYED seat=1 cards=[35, 44, 45, 46] pattern=TRIO_SINGLE main=11 chain=1 kickers=[8]
+  PLAYED seat=1 cards=[17, 44, 45, 46] pattern=TRIO_SINGLE main=11 chain=1 kickers=[4]
 PLAY_SCORED seat=1 value=0 amount=294.000
   PASSED seat=2
   PASSED seat=0
   TRICK_WON seat=1
-  PLAYED seat=1 cards=[0, 7, 9, 14, 17, 23, 26] pattern=STRAIGHT main=0 chain=7 kickers=[]
-PLAY_SCORED seat=1 value=0 amount=294.000
-  PASSED seat=2
-  PASSED seat=0
-  TRICK_WON seat=1
-  PLAYED seat=1 cards=[18] pattern=SINGLE main=4 chain=1 kickers=[]
-PLAY_SCORED seat=1 value=0 amount=7.000
+  PLAYED seat=1 cards=[35] pattern=SINGLE main=8 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=11.000
   PLAYED seat=2 cards=[38] pattern=SINGLE main=9 chain=1 kickers=[]
 PLAY_SCORED seat=2 value=0 amount=12.000
   PASSED seat=0
@@ -55,37 +50,55 @@ PLAY_SCORED seat=0 value=0 amount=36.000
 PLAY_SCORED seat=0 value=0 amount=4.000
   PLAYED seat=1 cards=[37] pattern=SINGLE main=9 chain=1 kickers=[]
 PLAY_SCORED seat=1 value=0 amount=12.000
-  ANNOUNCED seat=1 value=2
-  PLAYED seat=2 cards=[48] pattern=SINGLE main=12 chain=1 kickers=[]
-PLAY_SCORED seat=2 value=0 amount=15.000
-  PASSED seat=0
+  PASSED seat=2
+  PLAYED seat=0 cards=[40] pattern=SINGLE main=10 chain=1 kickers=[]
+PLAY_SCORED seat=0 value=0 amount=13.000
   PASSED seat=1
-  TRICK_WON seat=2
-  PLAYED seat=2 cards=[25, 27] pattern=PAIR main=6 chain=1 kickers=[]
-PLAY_SCORED seat=2 value=0 amount=54.000
+  PASSED seat=2
+  TRICK_WON seat=0
+  PLAYED seat=0 cards=[24] pattern=SINGLE main=6 chain=1 kickers=[]
+PLAY_SCORED seat=0 value=0 amount=9.000
+  PLAYED seat=1 cards=[42] pattern=SINGLE main=10 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=13.000
+  PASSED seat=2
   PASSED seat=0
-  PASSED seat=1
-  TRICK_WON seat=2
-  PLAYED seat=2 cards=[47] pattern=SINGLE main=11 chain=1 kickers=[]
-PLAY_SCORED seat=2 value=0 amount=14.000
+  TRICK_WON seat=1
+  PLAYED seat=1 cards=[0, 7, 9, 14, 18, 23, 26] pattern=STRAIGHT main=0 chain=7 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=294.000
+  ANNOUNCED seat=1 value=1
+  PASSED seat=2
   PASSED seat=0
-  PASSED seat=1
-  TRICK_WON seat=2
-  PLAYED seat=2 cards=[50] pattern=SINGLE main=12 chain=1 kickers=[]
-PLAY_SCORED seat=2 value=0 amount=15.000
-  PASSED seat=0
-  PASSED seat=1
-  TRICK_WON seat=2
-  PLAYED seat=2 cards=[2, 6, 10, 12, 19] pattern=STRAIGHT main=0 chain=5 kickers=[]
-PLAY_SCORED seat=2 value=0 amount=175.000
-  ANNOUNCED seat=2 value=2
+  TRICK_WON seat=1
+  PLAYED seat=1 cards=[49] pattern=SINGLE main=12 chain=1 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=15.000
+  TRICK_WON seat=1
+  ROUND_ENDED seat=1 value=0
+STAKES_PAID seat=1 value=1 amount=121.000
+ROUND_SCORED seat=0 value=0 amount=84.000
+ROUND_SCORED seat=1 value=0 amount=1351.000
+ROUND_SCORED seat=2 value=0 amount=163.000
+BANKED seat=1 value=0 amount=1351.000
+NEED_DECLARED seat=0 value=12
+NEED_DECLARED seat=2 value=10
+AUDIT_ROLLED seat=0 value=1 amount=1.000
+AUDIT_ROLLED seat=2 value=5 amount=1.000
+AUDITED seat=0 value=1
+SHARE_PAID seat=0 value=0
+SHARE_PAID seat=2 value=247
+METER_CHANGED seat=0 value=3 denunciation
+SEAT_KEPT seat=1 value=0
+DEBUFF_ADDED seat=0 value=1 grain_tax
+DEALT seat=-1 value=1
+  ROUND_STARTED seat=1
+  KITTY_TAKEN seat=1 cards=[43, 46, 50]
+  PLAYED seat=1 cards=[2, 6, 9, 12, 19, 20, 24, 28, 34] pattern=STRAIGHT main=0 chain=9 kickers=[]
+PLAY_SCORED seat=1 value=0 amount=441.000
+  PASSED seat=2
 {"cards":[5,20,21,22],"seat":1}
 {"cards":[16,32,33,34],"seat":2}
-{"cards":[35,44,45,46],"seat":1}
+{"cards":[17,44,45,46],"seat":1}
 {"cards":[],"seat":2}
-{"cards":[0,7,9,14,17,23,26],"seat":1}
-{"cards":[],"seat":2}
-{"cards":[18],"seat":1}
+{"cards":[35],"seat":1}
 {"cards":[38],"seat":2}
 {"cards":[41],"seat":1}
 {"cards":[],"seat":2}
@@ -98,13 +111,14 @@ PLAY_SCORED seat=2 value=0 amount=175.000
 {"cards":[],"seat":1}
 {"cards":[],"seat":2}
 {"cards":[37],"seat":1}
-{"cards":[48],"seat":2}
+{"cards":[],"seat":2}
 {"cards":[],"seat":1}
-{"cards":[25,27],"seat":2}
-{"cards":[],"seat":1}
-{"cards":[47],"seat":2}
-{"cards":[],"seat":1}
-{"cards":[50],"seat":2}
-{"cards":[],"seat":1}
-{"cards":[2,6,10,12,19],"seat":2}
+{"cards":[],"seat":2}
+{"cards":[42],"seat":1}
+{"cards":[],"seat":2}
+{"cards":[0,7,9,14,18,23,26],"seat":1}
+{"cards":[],"seat":2}
+{"cards":[49],"seat":1}
+{"cards":[2,6,9,12,19,20,24,28,34],"seat":1}
+{"cards":[],"seat":2}
 awaiting 3

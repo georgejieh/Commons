@@ -1,22 +1,16 @@
 extends GdUnitTestSuite
-## Every bot tier plays wild rounds with no illegal action, and the planning tiers use a
-## wild card to finish a straight or a bomb.
+## Every bot tier, deciding through PlayRanker as the villagers do, plays wild rounds with no
+## illegal action, and the planning tiers use a wild card to finish a straight or a bomb.
 
 const SEED: int = 2931
 const DEALS: int = 6
 const EXPERT_DEALS: int = 1
-const EXPERT_SAMPLES: int = 12
 
 var _map: PackedByteArray = Ranks.identity_map()
 
 
 func _config(tier: BotConfig.Tier) -> BotConfig:
-	var config: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier)
-	if tier == BotConfig.Tier.EXPERT:
-		var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS.duplicate()
-		weights.expert_samples = EXPERT_SAMPLES
-		config = BotConfig.new(weights, tier)
-	return config
+	return BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier)
 
 
 func test_every_tier_plays_wild_rounds_legally() -> void:
@@ -37,7 +31,12 @@ func test_every_tier_plays_wild_rounds_legally() -> void:
 				var config: BotConfig = _config(tier)
 				var configs: Array[BotConfig] = [config, config, config]
 				var result: SelfPlayResult = SelfPlay.play_round(
-					SelfPlay.deal_from_seed(game_seed), deal % Seats.COUNT, configs, table
+					SelfPlay.deal_from_seed(game_seed),
+					deal % Seats.COUNT,
+					configs,
+					table,
+					Callable(),
+					PlayRanker.new().decide
 				)
 				illegal += result.illegal_actions
 				played += 1 if result.winner != Seats.NONE else 0

@@ -1,7 +1,8 @@
 class_name PerfCore
 extends RefCounted
 ## Builds the performance budget rows that need no window or run: hand classification, legal
-## move generation and bot decisions. Every sample is seeded through RandomStream.
+## move generation, bot decisions and villager decisions through the native ranking. Every
+## sample is seeded through RandomStream.
 
 const FULL_HAND: int = 20
 const MAX_RANDOM_CARDS: int = 20
@@ -9,6 +10,10 @@ const MAX_RANDOM_CARDS: int = 20
 const PLAY_GAMES: int = 40
 const BOT_TIERS: Array[String] = ["easy", "medium", "hard"]
 const USEC_PER_MSEC: float = 1000.0
+## The hand types the liking villager row likes.
+const LIKED: Array[Pattern.Type] = [
+	Pattern.Type.TRIO, Pattern.Type.TRIO_SINGLE, Pattern.Type.TRIO_PAIR
+]
 
 var _seed: int
 var _rules: RuleSet = RuleSet.default_rules()
@@ -84,36 +89,66 @@ func bots(deals: int) -> Array[PerfRow]:
 	return rows
 
 
-## Returns the row for Expert through ExpertRunner at its real deadline over `deals` deals.
-func expert(deals: int) -> PerfRow:
-	var play: ExpertPlay = ExpertPlay.new()
-	var limit: int = BotConfig.DEFAULT_WEIGHTS.expert_deadline_usec
-	for index: int in deals:
-		play.expert_wins(SelfPlay.deal_from_seed(_seed + index), limit)
-	if play.times.is_empty():
-		return PerfRow.unmeasured(
-			"Bot decision, Expert", PerfLimits.expert_budget(), "no deals asked for"
-		)
-	var p99_ms: float = play.p99_usec() / USEC_PER_MSEC
-	@warning_ignore("integer_division")
-	var note: String = "at the %d ms deadline on %d worker threads" % [limit / 1000, _threads()]
-	if play.illegal > 0:
-		note += ", %d illegal actions" % play.illegal
-	return PerfRow.judged(
-		"Bot decision, Expert",
-		PerfLimits.expert_budget(),
-		"p99 %.1f ms" % p99_ms,
-		p99_ms < PerfLimits.EXPERT_P99_MAX_MS and play.illegal == 0,
-		(
-			"%d decisions over %d deals (%d games); %s"
-			% [play.times.size(), deals, deals * 2, play.samples_line()]
+## Returns the rows for a villager's decision through PlayRanker, blocking, as the game makes
+## it: an Expert, whose ranking infers the deals, and a Hard villager with a liking. Each plays
+## `deals` seeded deals in all three seats with every decision timed. Not measured when the
+## native library is not loaded.
+func villagers(deals: int) -> Array[PerfRow]:
+	var hard: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.HARD)
+	hard.liking.resize(Pattern.Type.size())
+	for type: Pattern.Type in LIKED:
+		hard.liking[type] = BotConfig.TABLE.liking[Personality.Level.HIGH]
+	return [
+		_villager_row(
+			"Villager decision, Expert",
+			BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT),
+			deals
 		),
-		note
+		_villager_row("Villager decision, Hard with a liking", hard, deals),
+	]
+
+
+func _villager_row(row_name: String, config: BotConfig, deals: int) -> PerfRow:
+	var ranker: PlayRanker = PlayRanker.new()
+	if not ranker.has_library():
+		return PerfRow.unmeasured(row_name, PerfLimits.villager_budget(), "no native library")
+	var table: SeatRules = SeatRules.uniform(_rules, _map)
+	var usec: PackedFloat64Array = PackedFloat64Array()
+	var illegal: int = 0
+	for index: int in deals:
+		var seeded: BotConfig = config.copy()
+		seeded.search_seed = _seed + index
+		var seats: Array[BotConfig] = [seeded, seeded, seeded]
+		var result: SelfPlayResult = SelfPlay.play_round(
+			SelfPlay.deal_from_seed(_seed + index),
+			0,
+			seats,
+			table,
+			Time.get_ticks_usec,
+			ranker.decide
+		)
+		illegal += result.illegal_actions
+		for decision_time: int in result.decision_usec:
+			usec.append(decision_time)
+	if usec.is_empty():
+		return PerfRow.unmeasured(row_name, PerfLimits.villager_budget(), "no deals asked for")
+	var sorted_usec: PackedFloat64Array = ToolStats.sorted_of(usec)
+	var p99_ms: float = ToolStats.nearest_rank(sorted_usec, 99) / USEC_PER_MSEC
+	return PerfRow.judged(
+		row_name,
+		PerfLimits.villager_budget(),
+		(
+			"median %.1f ms, p99 %.1f ms, worst %.1f ms"
+			% [
+				ToolStats.nearest_rank(sorted_usec, 50) / USEC_PER_MSEC,
+				p99_ms,
+				sorted_usec[-1] / USEC_PER_MSEC
+			]
+		),
+		p99_ms < PerfLimits.VILLAGER_P99_MAX_MS and illegal == 0,
+		"%d decisions over %d deals" % [sorted_usec.size(), deals],
+		"" if illegal == 0 else "%d illegal actions" % illegal
 	)
-
-
-func _threads() -> int:
-	return maxi(1, OS.get_processor_count() - 1)
 
 
 func _bot_row(tier_name: String, deals: int) -> PerfRow:

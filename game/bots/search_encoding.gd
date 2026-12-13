@@ -1,8 +1,9 @@
 class_name SearchEncoding
 extends RefCounted
-## Writes one searched decision as the packed arrays the native search reads: the rule sets,
-## the weights, the position with its candidates and seat tables, and the sampled deals.
-## `native/search/src/decision.rs` reads the same layout.
+## Writes one decision as the packed arrays the native search reads: the rule sets, the
+## weights, the position with its candidates and seat tables, what the unseen cards are dealt
+## from, the plays so far and the sampled deals. `native/search/src/decision.rs` reads the
+## same layout.
 
 ## Value written for a play with no wild card standing in.
 const NO_SPENT: int = -1
@@ -96,11 +97,11 @@ static func position(bot_position: BotPosition, candidates: Array[Pattern]) -> P
 	return values
 
 
-## Returns what the native search deals the unseen cards from, as ExpertSearch.deal_unseen
+## Returns what the native search deals the unseen cards from, as SearchReference.deal_unseen
 ## reads it: the search seed, the length of the play history, each seat's hand size, a flag
-## per seat for an exposed hand, then per-rank counts of the seat's own hand, the unseen
+## per seat for an exposed hand, then per-rank counts of the seat's own hand, the `unseen`
 ## cards, the kitty, every card the landlord has played, and each seat's exposed hand.
-static func deal(bot_position: BotPosition) -> PackedInt64Array:
+static func deal(bot_position: BotPosition, unseen: PackedByteArray) -> PackedInt64Array:
 	var view: SeatView = bot_position.view
 	var public: PublicView = view.public
 	var values: PackedInt64Array = PackedInt64Array(
@@ -116,9 +117,7 @@ static func deal(bot_position: BotPosition) -> PackedInt64Array:
 		if play.seat == public.landlord and play.pattern.type != Pattern.Type.PASS:
 			for rank: int in Ranks.COUNT:
 				landlord_played[rank] += play.counts[rank]
-	for counts: PackedByteArray in [
-		view.own_counts, bot_position.unseen, public.kitty_counts, landlord_played
-	]:
+	for counts: PackedByteArray in [view.own_counts, unseen, public.kitty_counts, landlord_played]:
 		values.append_array(PackedInt64Array(Array(counts)))
 	var none: PackedInt64Array = PackedInt64Array()
 	none.resize(Ranks.COUNT)

@@ -15,5 +15,5 @@ officials = Array[Resource]([ExtResource("2"), ExtResource("3"), ExtResource("4"
 risen = ExtResource("6")
 new_landlord = ExtResource("7")
 style_sets = 3
-style_bias = 2.0
+style_liking = 0.3
 ambition_span = 4.0
