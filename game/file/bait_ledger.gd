@@ -1,27 +1,22 @@
 class_name BaitLedger
 extends RefCounted
-## The bait (ADR 0022): a plain text file in the save folder, private_ledger.txt, with
-## one line, the household's coupons. It is rewritten whenever the run save is written
-## and removed with it. The save keeps, under its seal, the number written there and the
-## number the ledger held just before, since a crash can fall between writing the save
-## and the ledger. When the game next reads the folder, on continue and before each
-## write, a ledger that parses to a whole number the save on disk does not hold is taken.
-## A missing or unreadable ledger is nothing. So is any ledger before this run's first
-## save is written, and any ledger beside a save that keeps no number, such as one read
-## from its backup, which may be older than the ledger.
+## Text file beside the run save holding the household's coupons, rewritten with each run
+## save. The save records the number written and the previous one, so a ledger holding any
+## other whole number can be detected as altered. A missing or unreadable ledger is ignored,
+## as is any ledger before the run's first save or beside a save that records no number.
 
-## The ledger's file name beside the game's own run save.
+## File name of the ledger beside the game's own run save.
 const FILE_NAME: String = "private_ledger.txt"
-## The save's extras key for the number the ledger was written with.
+## Save extras key for the number the ledger was written with.
 const NUMBER_KEY: String = "ledger"
-## The save's extras key for the number the ledger held just before that write.
+## Save extras key for the number the ledger held before that write.
 const BEFORE_KEY: String = "ledger_before"
 ## No number: nothing written yet, or nothing found.
 const NONE: int = -1
 
 var _path: String
-## The numbers the ledger may hold without an offence, as the save last said; and true
-## until there is a save to hold the ledger to.
+# Numbers the ledger may hold, per the last save; _fresh is true until a save exists to
+# check the ledger against.
 var _accepted: Array[int] = []
 var _fresh: bool = true
 var _pending: int = NONE
@@ -31,22 +26,22 @@ func _init(save_path: String) -> void:
 	_path = path_for(save_path)
 
 
-## The ledger beside a run save: private_ledger.txt beside the game's own run.json, and
-## one named after any other save, so two saves in one folder never share a ledger.
+## Returns the ledger path for `save_path`: private_ledger.txt for the game's own run.json,
+## else a name prefixed with the save's, so two saves in one folder never share a ledger.
 static func path_for(save_path: String) -> String:
 	var base: String = save_path.get_file().get_basename()
 	var name: String = FILE_NAME if base == "run" else "%s_%s" % [base, FILE_NAME]
 	return save_path.get_base_dir().path_join(name)
 
 
-## What the save about to be written keeps beside its data: the coupons the ledger will
-## hold, and what it holds now.
+## Returns the extras to store in the save about to be written: `coupons` and the number
+## the ledger holds now.
 func extras(coupons: int) -> Dictionary:
 	return {NUMBER_KEY: coupons, BEFORE_KEY: _read()}
 
 
-## Takes the numbers a loaded save kept. A save read from its backup, or one that kept
-## none, holds the ledger to nothing until the next write.
+## Records the numbers a loaded save kept. A save read from its backup, or one with no
+## numbers, accepts any ledger until the next write.
 func remember(loaded: SaveLoad) -> void:
 	forget()
 	if loaded == null or loaded.status != SaveLoad.Status.OK:
@@ -55,16 +50,16 @@ func remember(loaded: SaveLoad) -> void:
 	_fresh = _accepted.is_empty()
 
 
-## Starts again, as for a new run: nothing to hold the ledger to until the first write.
+## Resets for a new run: accepts any ledger until the first write.
 func forget() -> void:
 	_accepted.clear()
 	_fresh = true
 	_pending = NONE
 
 
-## Reads the ledger. A number the last save named passes at once; any other is held to
-## the save on disk, since another controller may have written both since, and a number
-## that save does not hold either is kept until taken.
+## Reads the ledger. A number the last save recorded passes. Any other is checked against
+## the save on disk, which another controller may have written since; if that save does not
+## hold it either, it is kept until take() returns it.
 func peek(saves: SaveService) -> void:
 	if _fresh:
 		return
@@ -79,34 +74,33 @@ func peek(saves: SaveService) -> void:
 		_pending = number
 
 
-## Holds the ledger to a number from now on, as once an offence was answered.
+## Accepts `number` as a valid ledger value from now on.
 func accept(number: int) -> void:
 	if not _accepted.has(number):
 		_accepted.append(number)
 
 
-## The number found that the save does not hold, or NONE, and forgets it.
+## Returns the unrecorded number found by peek(), or NONE, and clears it.
 func take() -> int:
 	var found: int = _pending
 	_pending = NONE
 	return found
 
 
-## The numbers the ledger is held to now, for naming an offence.
+## Returns the numbers the ledger may currently hold.
 func accepted() -> Array[int]:
 	return _accepted.duplicate()
 
 
-## Writes the coupons into the ledger through a temporary file, so a crash never leaves
-## half a number there, once the save that names them is written. before is what the
-## save kept as the ledger's number before. Returns the write's error, logged once; the
-## ledger then keeps the number before, which the save accepts, so nothing is taken.
-func write(coupons: int, before: int) -> Error:
+## Writes `coupons` into the ledger through a temporary file, after the save that records
+## them. `previous` is the number the save recorded as the ledger's earlier one. Returns
+## the write's error, which is logged; the ledger then keeps `previous`, which is accepted.
+func write(coupons: int, previous: int) -> Error:
 	_fresh = false
 	_accepted.clear()
 	_accepted.append(coupons)
-	if before != NONE and before != coupons:
-		_accepted.append(before)
+	if previous != NONE and previous != coupons:
+		_accepted.append(previous)
 	var written: Error = _replace(coupons)
 	if written != OK:
 		GameLog.save_failed(_path, written)
@@ -114,7 +108,7 @@ func write(coupons: int, before: int) -> Error:
 
 
 func _replace(coupons: int) -> Error:
-	# Written whole and renamed into place, as every saved file is.
+	# Written to a temporary file and renamed into place, like every saved file.
 	var temp: String = _path + SaveService.TEMP_SUFFIX
 	DirAccess.make_dir_recursive_absolute(_path.get_base_dir())
 	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
@@ -129,7 +123,7 @@ func _replace(coupons: int) -> Error:
 	return DirAccess.rename_absolute(temp, _path)
 
 
-## The whole numbers a save kept for the ledger.
+# The whole numbers a save recorded for the ledger.
 static func _numbers(saved: Dictionary) -> Array[int]:
 	var found: Array[int] = []
 	for key: String in [NUMBER_KEY, BEFORE_KEY]:
@@ -139,7 +133,7 @@ static func _numbers(saved: Dictionary) -> Array[int]:
 	return found
 
 
-## The ledger's whole number, or NONE when it is missing or holds anything else.
+# The ledger's number, or NONE when it is missing or not a whole number.
 func _read() -> int:
 	if not FileAccess.file_exists(_path):
 		return NONE

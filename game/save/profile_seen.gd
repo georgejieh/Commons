@@ -1,27 +1,26 @@
 class_name ProfileSeen
 extends RefCounted
-## What the profile's seen list remembers (ADR 0026): the arrival, finished or skipped,
-## and each one-time tooltip, written through the profile's own read and write. Marking
-## the arrival on a first launch is what writes the profile's first save.
+## Reads and writes the profile's seen list: the tutorial, finished or skipped, and each
+## one-time tooltip. Marking the tutorial on a first launch writes the profile's first save.
 
-## The seen-list entry for the arrival, written when it is finished or skipped.
+## Seen-list entry for the tutorial, written when it is finished or skipped.
 const TUTORIAL: String = "tutorial"
-## The one-time tooltips, by seen-list entry.
+## Seen-list entries of the one-time tooltips.
 const TIPS: Array[String] = ["tip.plot", "tip.debuffs", "tip.memory"]
 
 
-## True when a profile save, or its backup, is on disk, whole or not.
+## True when a profile save or its backup file exists, readable or not.
 static func exists(profile: SaveService) -> bool:
 	return FileAccess.file_exists(profile.path()) or FileAccess.file_exists(profile.backup_path())
 
 
-## True when the profile's seen list holds id.
+## True when the profile's seen list contains `id`.
 static func has(profile: SaveService, id: String) -> bool:
 	return Profile.read(profile).seen.has(id)
 
 
-## Adds id to the seen list, keeping everything else the profile holds. Writes nothing
-## when it is already there.
+## Adds `id` to the seen list, leaving the rest of the profile unchanged. Writes nothing if
+## it is already there.
 static func mark(profile: SaveService, id: String) -> Error:
 	var data: ProfileData = Profile.read(profile)
 	if data.seen.has(id):
@@ -30,8 +29,8 @@ static func mark(profile: SaveService, id: String) -> Error:
 	return Profile.write(profile, data)
 
 
-## The arrival's end or skip on a first launch: one write of the profile with the arrival
-## seen and the surname chosen before it (ADR 0028), which stays as it was when "".
+## Ends or skips the tutorial on a first launch: one profile write marking it seen and
+## saving `surname`. An empty surname leaves the stored one unchanged.
 static func arrive(profile: SaveService, surname: String) -> Error:
 	var data: ProfileData = Profile.read(profile)
 	if not data.seen.has(TUTORIAL):

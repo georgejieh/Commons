@@ -1,21 +1,20 @@
 class_name ArtCache
 extends RefCounted
-## Pictures loaded on demand by file, holding at most limit of them; the least recently
-## asked for is dropped first. A dropped picture still on screen stays loaded through the
-## node showing it, and comes back as the same texture when asked for again.
+## Loads pictures on demand by file and holds at most `limit` of them, dropping the least
+## recently requested first. A dropped picture still shown by a node stays loaded.
 
-## The most pictures it holds at once, at least 1.
+## Maximum number of pictures held at once, at least 1.
 var limit: int
 var _held: Dictionary[String, Texture2D] = {}
-## Paths in the order they were last asked for, oldest first.
+# Paths in the order they were last requested, oldest first.
 var _order: Array[String] = []
 
 
-func _init(most: int) -> void:
-	limit = maxi(most, 1)
+func _init(max_count: int) -> void:
+	limit = maxi(max_count, 1)
 
 
-## The picture at path, loaded when it is not held. Null for an empty path.
+## Returns the picture at `path`, loading it if it is not held; null for an empty path.
 func picture(path: String) -> Texture2D:
 	if path.is_empty():
 		return null
@@ -31,12 +30,12 @@ func picture(path: String) -> Texture2D:
 	return texture
 
 
-## How many pictures it holds now.
+## Returns the number of pictures held.
 func held_count() -> int:
 	return _held.size()
 
 
-## True when the picture at path is held now.
+## True when the picture at `path` is held.
 func holds(path: String) -> bool:
 	return _held.has(path)
 

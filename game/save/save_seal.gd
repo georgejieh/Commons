@@ -1,20 +1,16 @@
 class_name SaveSeal
 extends RefCounted
-## The keyed checksum on every save (ADR 0022): HMAC-SHA256 over one canonical form of
-## what the file holds, read back as JSON. The key is in the source, so the seal stops
-## hand edits and nothing more. The form is built from the parsed values, never from the
-## text, so the writer and the reader seal exactly the same thing: keys in sorted order,
-## every number as the bits of the double JSON reads it as, every string escaped. A file
-## whose text changes but whose values do not, such as one reformatted by an editor,
-## still verifies.
+## The keyed checksum on every save: HMAC-SHA256 over a canonical form of the parsed values
+## (sorted keys, numbers as double bits, escaped strings), so reformatting the file does not
+## break it. The key is in the source, so it only stops casual hand edits.
 
-## The key the checksum is made with.
+## Key the checksum is made with.
 const KEY: String = "commons-the-brigade-books-v1"
-## The length of a seal, in hex digits.
+## Length of a seal in hex digits.
 const HEX_LENGTH: int = 64
 
 
-## The seal over a save's schema version, data and extras, as hex.
+## The hex seal over a save's schema version, data and extras.
 static func of(version: int, data: Variant, extras: Variant) -> String:
 	var form: String = _canonical({"schema_version": version, "data": data, "extra": extras})
 	var crypto: Crypto = Crypto.new()
@@ -24,7 +20,7 @@ static func of(version: int, data: Variant, extras: Variant) -> String:
 	return digest.hex_encode()
 
 
-## True when seal is a seal's shape: 64 hex digits.
+## True when `seal` has the shape of a seal: a string of 64 hex digits.
 static func is_shaped(seal: Variant) -> bool:
 	if not seal is String:
 		return false
@@ -32,8 +28,8 @@ static func is_shaped(seal: Variant) -> bool:
 	return text.length() == HEX_LENGTH and text.is_valid_hex_number()
 
 
-## One text for a value, the same however the value was built: a dictionary by its sorted
-## keys, a number by its bits as a double, a string escaped as JSON escapes it.
+## Canonical text of a value: dictionary keys sorted, numbers as double bits, strings
+## escaped as JSON does.
 static func _canonical(value: Variant) -> String:
 	if value is Dictionary:
 		var dictionary: Dictionary = value

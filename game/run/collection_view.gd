@@ -1,10 +1,10 @@
 class_name CollectionView
 extends RefCounted
-## What the collection page shows (ADR 0025): every Cadre, Campaign, Directive, Reform and
-## envelope either shop can sell, under one heading per kind, each open or locked by the
-## profile's finished runs. A locked item's sheet says only when it opens.
+## Content of the collection page: every Cadre, Campaign, Directive, Reform and envelope
+## either shop can sell, grouped by kind, each open or locked by the profile's finished
+## runs. A locked item shows only when it opens.
 
-## The string keys of the headings, in the order of the section indexes below.
+## String keys of the section headings, indexed by the section constants below.
 const SECTION_KEYS: Array[String] = [
 	"coll.collective",
 	"coll.private",
@@ -13,30 +13,30 @@ const SECTION_KEYS: Array[String] = [
 	"coll.reforms",
 	"coll.envelopes",
 ]
-## The section of the Cadres the state store sells.
+## Section index of the Cadres the state store sells.
 const COLLECTIVE: int = 0
-## The section of the Cadres the black market sells.
+## Section index of the Cadres the black market sells.
 const PRIVATE: int = 1
-## The section of the Campaigns either shop sells.
+## Section index of the Campaigns either shop sells.
 const CAMPAIGNS: int = 2
-## The section of the Directives.
+## Section index of the Directives.
 const DIRECTIVES: int = 3
-## The section of the Reforms.
+## Section index of the Reforms.
 const REFORMS: int = 4
-## The section of the envelopes either shop sells.
+## Section index of the envelopes either shop sells.
 const ENVELOPES: int = 5
 
-## The finished runs the page opens items by.
+## Finished runs that decide which items are open.
 var finished_runs: int = 0
 var _sections: Array[Array] = []
 
 
-## The collection as the profile has opened it.
+## Returns the collection as opened by `profile`'s finished runs.
 static func of(profile: SaveService) -> CollectionView:
 	return for_runs(Profile.read(profile).finished_runs)
 
 
-## The collection as it stands after this many finished runs.
+## Returns the collection after `runs` finished runs.
 static func for_runs(runs: int) -> CollectionView:
 	var view: CollectionView = CollectionView.new()
 	view.finished_runs = runs
@@ -88,19 +88,19 @@ static func for_runs(runs: int) -> CollectionView:
 	return view
 
 
-## The headings in order, as string keys.
+## Returns the section heading keys in order.
 func section_keys() -> Array[String]:
 	return SECTION_KEYS.duplicate()
 
 
-## One section's sheets, in shop order.
+## Returns the sheets of `section`, in shop order.
 func sheets(section: int) -> Array[UnlockSheet]:
 	var found: Array[UnlockSheet] = []
 	found.assign(_sections[section])
 	return found
 
 
-## How many items the page holds, open or locked.
+## Returns the number of items, open or locked.
 func total() -> int:
 	var count: int = 0
 	for section: Array in _sections:
@@ -108,7 +108,7 @@ func total() -> int:
 	return count
 
 
-## How many items the finished runs have opened.
+## Returns the number of open items.
 func open_count() -> int:
 	var count: int = 0
 	for section: Array in _sections:
@@ -118,17 +118,17 @@ func open_count() -> int:
 	return count
 
 
-## The line at the top: how many are open.
+## Returns the top line giving how many items are open.
 func open_line() -> String:
 	var values: Dictionary = {"open": open_count(), "total": total()}
 	return TranslationServer.translate("coll.open").format(values)
 
 
-## Adds an item's sheet, open once its tier is.
+# Adds an item's sheet, open once its tier is unlocked.
 func _add(section: int, tier: int, item_id: String, name_key: String, rules: String) -> void:
-	var left: int = RunUnlocks.runs_left(tier, finished_runs)
-	var sheet: UnlockSheet = UnlockSheet.locked(UnlockSheet.runs_line(left))
-	if left == 0:
+	var runs_remaining: int = RunUnlocks.runs_left(tier, finished_runs)
+	var sheet: UnlockSheet = UnlockSheet.locked(UnlockSheet.runs_line(runs_remaining))
+	if runs_remaining == 0:
 		var name: String = TranslationServer.translate(name_key)
 		sheet = UnlockSheet.opened(item_id, name, rules)
 		if section == COLLECTIVE or section == PRIVATE:

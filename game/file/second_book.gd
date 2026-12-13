@@ -1,14 +1,11 @@
 class_name SecondBook
 extends RefCounted
-## The second book (ADR 0022): a masked copy of the figures that matter, taken after every
-## command the controller handles and after every start, load, resume and replay, and
-## compared before the next. Masked means the value is never held in the clear: each
-## figure is kept XORed with its own random key, drawn fresh for every book, so scanning
-## memory for the figure never finds the copy. The book holds one loop as it stood: when
-## the loop is another one, or its record moved on without the controller (a tool driving
-## the loop directly), there is nothing to compare and the book is only sealed again.
+## A masked copy of the run's key figures, taken after each command and compared before the
+## next. Each figure is XORed with its own random key, so a memory scan never finds it.
+## The book holds one loop; for another loop, or one that advanced without the controller,
+## there is nothing to compare and the book is only resealed.
 
-## The run figures the book masks and compares, by name, as RunCorrections names them.
+## Names of the run figures the book masks and compares, as in RunCorrections.
 const FIGURES: Array[String] = RunCorrections.FIGURES
 
 var _keys: PackedInt64Array = PackedInt64Array()
@@ -28,7 +25,7 @@ func _init() -> void:
 	_masked.resize(FIGURES.size())
 
 
-## Copies the loop's figures, masked, as they stand now.
+## Stores a masked copy of the loop's current figures.
 func seal(loop: RunLoop) -> void:
 	var values: PackedInt64Array = _values(loop.state)
 	for index: int in FIGURES.size():
@@ -40,14 +37,14 @@ func seal(loop: RunLoop) -> void:
 	_checkpoint = loop.record.checkpoint
 
 
-## Forgets the loop, as when the run is let go.
+## Forgets the loop.
 func clear() -> void:
 	_sealed = false
 	_checkpoint = {}
 
 
-## True when the book holds this loop as the controller last left it: the same loop and
-## run, with no command or checkpoint since.
+## True when the book holds `loop` as last sealed: same loop and run, no new command or
+## checkpoint.
 func holds(loop: RunLoop) -> bool:
 	return (
 		_sealed
@@ -58,8 +55,8 @@ func holds(loop: RunLoop) -> bool:
 	)
 
 
-## Each figure that differs from the book, by name, as the state holds it now: whole
-## figures as ints, progress as a float.
+## Returns each figure of `state` that differs from the book, by name, with its current
+## value: whole figures as ints, progress as a float.
 func differences(state: RunState) -> Dictionary:
 	var found: Dictionary = {}
 	var values: PackedInt64Array = _values(state)
@@ -71,7 +68,7 @@ func differences(state: RunState) -> Dictionary:
 	return found
 
 
-## Puts the book's figures back into the state.
+## Writes the book's figures back into `state`.
 func restore(state: RunState) -> void:
 	for index: int in FIGURES.size():
 		var value: int = _masked[index] ^ _keys[index]
@@ -115,7 +112,7 @@ static func _figure(state: RunState, figure: String) -> Variant:
 	return state.norm_steps
 
 
-## A float's bits as a whole number, so it is masked like the other figures.
+# A float's bits as an integer, so it can be masked like the other figures.
 static func _bits_of(value: float) -> int:
 	var bytes: PackedByteArray = PackedByteArray()
 	bytes.resize(8)

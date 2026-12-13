@@ -1,34 +1,33 @@
 class_name HistoryEntry
 extends RefCounted
-## One finished full run in the profile's history (ADR 0025): its ID, its generation, how
-## it ended, the class it ended in, the Year it ended in, the household and stake it was
-## played with, and the surname keys of the families that died in it. Names are keys, so
-## a sent-down youth is still named after their run is gone.
+## One finished full run in the profile's history: ID, generation, outcome, class, final
+## Year, household, stake and the surname keys of the families that died. Names are stored
+## as keys so they can still be shown after the run is gone.
 
-## The class of a run that ended as a landlord.
+## Class value for a run that ended as a landlord.
 const LANDLORD: String = "landlord"
-## The class of a run that ended as a peasant.
+## Class value for a run that ended as a peasant.
 const PEASANT: String = "peasant"
 
-## The ID of the finished run.
+## ID of the finished run.
 var run_id: String = ""
-## The generation the finished run was.
+## Generation of the finished run.
 var generation: int = 0
-## An ending's ID, or a death's.
+## ID of the ending or death the run finished with.
 var outcome: String = ""
 ## LANDLORD or PEASANT.
 var class_id: String = PEASANT
 ## The Year the run ended in, from 1.
 var year: int = 1
-## The ID of the household the run was played with, or empty.
+## ID of the household the run was played with, or empty.
 var household: String = ""
 ## The stake the run was played at, from 0.
 var stake: int = 0
-## The surname keys of the families that died in the run.
+## Surname keys of the families that died in the run.
 var dead: Array[String] = []
 
 
-## The entry a saved dictionary holds.
+## Creates the entry from its saved dictionary.
 static func from_dict(data: Dictionary) -> HistoryEntry:
 	var entry: HistoryEntry = HistoryEntry.new()
 	entry.run_id = str(data["run_id"])
@@ -42,7 +41,7 @@ static func from_dict(data: Dictionary) -> HistoryEntry:
 	return entry
 
 
-## The entry as it is saved in the profile.
+## The entry as a dictionary for saving in the profile.
 func to_dict() -> Dictionary:
 	return {
 		"run_id": run_id,
@@ -56,7 +55,7 @@ func to_dict() -> Dictionary:
 	}
 
 
-## True when value holds every field with the right kind of value.
+## True when `value` is a dictionary with every field present and of the right type.
 static func is_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false

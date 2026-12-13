@@ -1,16 +1,15 @@
 class_name CadreStanding
 extends RefCounted
-## Where a held Cadre stands in the run, as a view shows it (ADR 0021): one line for its
-## rules text, and a short count for its card on the notice board. Both are empty for a
-## Cadre that keeps no state or is not held.
+## A held Cadre's state in the run as views show it: a sentence for its rules text and a
+## short count for its card. Both are empty for a Cadre that keeps no state.
 
-## The Cadre's state in a sentence for its rules text, or empty when it keeps no state.
+## The Cadre's state as a sentence for its rules text, or empty when it keeps no state.
 var line: String = ""
-## The short count on the Cadre's card, or empty when it keeps no state.
+## Short count shown on the Cadre's card, or empty when it keeps no state.
 var count: String = ""
 
 
-## The standing of a held Cadre, read from the state its effect keeps in the memo.
+## Returns the standing of a held Cadre, from the state its effect keeps in `memo`.
 static func of(definition: ModifierDef, memo: CadreMemo) -> CadreStanding:
 	var standing: CadreStanding = CadreStanding.new()
 	var effect: ModifierEffect = EffectRegistry.create(definition, RunLoop.PLAYER, memo)
@@ -25,8 +24,7 @@ static func of(definition: ModifierDef, memo: CadreMemo) -> CadreStanding:
 	return standing
 
 
-## A count as it reads on the card: text as it is, a number signed, a picked rank as
-## its plural.
+# Count as shown on the card: text unchanged, a number with a plus sign, a rank as its badge.
 static func _count(raw: Dictionary[String, Variant], words: Dictionary[String, Variant]) -> String:
 	if raw.has("count"):
 		var given: Variant = raw["count"]

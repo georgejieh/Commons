@@ -1,19 +1,8 @@
 class_name ArtStages
 extends RefCounted
-## Picks every key asset's art for the hidden corruption stage (ADR 0018, ADR 0025).
-## Screens ask for an asset by its base texture, or a Cadre or ending picture or a room's part by
-## its file, and get that stage's variant, so the art itself changes across a profile,
-## under the meter layers' effects. Variant files load only when shown.
-##
-## The stage comes from the profile's corruption, latched when a run starts, at each
-## round's start and on the title, and served unchanged in between, so it never moves
-## inside a round. The horror-intensity setting caps the stage the art shows. Nothing
-## outside this horror layer reads the value: screens ask for art, never for a number.
-##
-## Past the last stage is one more (ADR 0022): while the family's file holds an entry and
-## corruption is at its last stage, the stage is FILED_STAGE. Corruption alone never
-## reaches it. Art there is the last stage's and wear stays at its most; what changes is
-## how the screens show the run's figures (ShownFigures).
+## Chooses the art variant of each key asset for the hidden corruption stage. Screens ask by
+## base texture or file and never read the stage number. The stage is latched at run start,
+## round start and the title, so it never changes inside a round.
 
 ## The horror config: the layers and the art variants for each stage.
 const CONFIG: HorrorConfig = preload("res://data/horror/horror_config.tres")
@@ -25,11 +14,10 @@ const LAST_STAGE: int = BoardState.CORRUPTION_STAGES - 1
 const FILED_STAGE: int = LAST_STAGE + 1
 ## Corruption points per stage: stage = floor(corruption / STAGE_SPAN), at most the last.
 const STAGE_SPAN: float = 10.0
-## Development builds only: a stage, or a corruption value 0 to 100, for the session. The
-## stage flag takes 0 to FILED_STAGE (10), so a tool can show the stage past the last; the
-## value flag never reaches it, as corruption alone never does.
+## Development-build flag that forces a stage, 0 to FILED_STAGE, for the session.
 const STAGE_FLAG: String = "--corruption-stage"
-## The development flag that sets a corruption value from 0 to 100 for the session.
+## Development-build flag that sets a corruption value from 0 to 100 for the session; it
+## never reaches FILED_STAGE.
 const VALUE_FLAG: String = "--corruption"
 ## The setting that caps the stage the art shows.
 const INTENSITY_KEY: String = "horror_intensity"
@@ -41,94 +29,92 @@ static var variants_override: Array[ArtVariant] = []
 ## The horror intensity tests and tools force, 0 to 1; -1 means the setting's.
 static var intensity_override: float = -1.0
 
-## The stage latched from the profile the last time the app read it.
+# Stage latched from the profile.
 static var _latched: int = 0
-## The stage files loaded for one stage, held so a picture that leaves the screen and
-## comes back mid-play is not read from disk again. Dropped when the stage changes.
+# Variant files loaded for the current stage, so a picture that leaves the screen and
+# returns is not read again. Cleared when the stage changes.
 static var _loaded: Dictionary[String, Texture2D] = {}
 static var _loaded_stage: int = -1
-## A page's painted parts by the file asked for, at the stage the art shows: parts are
-## small and many are drawn every frame, so they keep out of the picture cache. They have
-## their own stage, so a picture asked for at another stage (a dread board's) never drops
-## them, and the parts of the stage before are held once more: a page that drew one
-## straight to its canvas item draws a picture still loaded until it draws again.
+# Painted page parts by file at the shown stage. Parts are small and drawn every frame, so
+# they bypass the picture cache and have their own stage. The previous stage's parts stay
+# loaded until the next stage change, because a page that drew one directly to its canvas
+# item keeps showing it until it redraws.
 static var _parts: Dictionary[String, Texture2D] = {}
 static var _parts_before: Dictionary[String, Texture2D] = {}
 static var _parts_stage: int = -1
-## Cadre and ending pictures, loaded by file when shown.
+# Cadre and ending pictures, loaded by file when shown.
 static var _pictures: ArtCache = ArtCache.new(ART.picture_cache)
 
 
-## The hidden corruption stage, 0 to FILED_STAGE: the override, then a development
-## build's flags, then the stage latched from the profile.
+## Returns the hidden corruption stage, 0 to FILED_STAGE: the override, else a development
+## build's flags, else the stage latched from the profile.
 static func stage() -> int:
 	if stage_override >= 0:
 		return mini(stage_override, FILED_STAGE)
 	return stage_from(OS.is_debug_build(), OS.get_cmdline_user_args(), _latched)
 
 
-## True at the stage past the last (ADR 0022).
+## True at FILED_STAGE.
 static func past_last() -> bool:
 	return stage() == FILED_STAGE
 
 
-## The stage from what a build was given: only a debug build reads the flags, the stage
-## flag before the value flag. A release build always gets the latched stage.
+## Returns the stage for the given build and command-line `args`. Only a debug build reads
+## the flags, the stage flag before the value flag; a release build uses `latched`.
 static func stage_from(debug: bool, args: PackedStringArray, latched: int) -> int:
 	if debug:
-		var at: int = args.find(STAGE_FLAG)
-		if at >= 0 and at + 1 < args.size():
-			return clampi(args[at + 1].to_int(), 0, FILED_STAGE)
-		at = args.find(VALUE_FLAG)
-		if at >= 0 and at + 1 < args.size():
-			return stage_of(args[at + 1].to_float())
+		var flag_index: int = args.find(STAGE_FLAG)
+		if flag_index >= 0 and flag_index + 1 < args.size():
+			return clampi(args[flag_index + 1].to_int(), 0, FILED_STAGE)
+		flag_index = args.find(VALUE_FLAG)
+		if flag_index >= 0 and flag_index + 1 < args.size():
+			return stage_of(args[flag_index + 1].to_float())
 	return clampi(latched, 0, FILED_STAGE)
 
 
-## The stage a corruption value from 0 to 100 shows.
+## Returns the stage for a corruption value from 0 to 100.
 static func stage_of(corruption: float) -> int:
 	return clampi(floori(corruption / STAGE_SPAN), 0, LAST_STAGE)
 
 
-## The stage a profile shows: its corruption's, or the stage past the last when the file
-## holds an entry and corruption is at the last stage.
+## Returns the stage for `corruption`: FILED_STAGE when `filed` and corruption is at the
+## last stage, else the corruption's stage.
 static func stage_with_file(corruption: float, filed: bool) -> int:
 	var reached: int = stage_of(corruption)
 	return FILED_STAGE if filed and reached == LAST_STAGE else reached
 
 
-## Reads the profile's corruption and file and holds their stage until the next latch.
-## The app calls this as a run starts, at each round's start and on the title, never
-## inside a round.
+## Reads the profile's corruption and file entry and latches their stage until the next
+## call. Call it only at run start, round start and on the title, never inside a round.
 static func latch(profile: SaveService) -> void:
 	var data: ProfileData = Profile.read(profile)
 	latch_value(data.corruption, not data.file.is_empty())
 
 
-## Latches the stage of a corruption value, 0 to 100, as latch does from a profile.
+## Latches the stage of a corruption value from 0 to 100, as latch() does from a profile.
 static func latch_value(corruption: float, filed: bool = false) -> void:
 	_latched = stage_with_file(corruption, filed)
 
 
-## The highest stage the art may show at a horror intensity from 0 to 1.
+## Returns the highest stage the art may show at a horror intensity from 0 to 1.
 static func cap_for(level: float) -> int:
 	return clampi(roundi(LAST_STAGE * clampf(level, 0.0, 1.0)), 0, LAST_STAGE)
 
 
-## The stage the art shows: the stage, capped by the horror-intensity setting.
+## Returns the stage the art shows: the stage capped by the horror-intensity setting.
 static func art_stage() -> int:
 	return mini(stage(), cap_for(intensity()))
 
 
-## The horror-intensity setting, 1 when no settings are loaded.
+## Returns the horror-intensity setting, or 1 when no settings are loaded.
 static func intensity() -> float:
 	if intensity_override >= 0.0:
 		return intensity_override
 	return float(SettingsStore.value_or(INTENSITY_KEY, 1.0))
 
 
-## The art to show for texture at a stage (the current one when -1), never above the
-## intensity's cap. Textures with no variants come back unchanged.
+## Returns the art for `texture` at `at_stage` (the current stage when -1), capped by the
+## intensity setting. A texture with no variants is returned unchanged.
 static func resolve(texture: Texture2D, at_stage: int = -1) -> Texture2D:
 	if texture == null:
 		return null
@@ -145,8 +131,8 @@ static func resolve(texture: Texture2D, at_stage: int = -1) -> Texture2D:
 	return _loaded[path]
 
 
-## A Cadre's or an ending's picture by its file, at a stage (the current one when -1),
-## loaded on demand through the picture cache. Null for an empty path.
+## Returns a Cadre or ending picture by file at `at_stage` (the current stage when -1),
+## loaded through the picture cache. Null for an empty path.
 static func picture(path: String, at_stage: int = -1) -> Texture2D:
 	if path.is_empty():
 		return null
@@ -157,8 +143,8 @@ static func picture(path: String, at_stage: int = -1) -> Texture2D:
 	return _pictures.picture(variant.base_file() if shown.is_empty() else shown)
 
 
-## A painted part of a page by its file (ADR 0044), at the stage the art shows: found once
-## for the stage and held until the stage changes.
+## Returns a painted page part by file at the shown stage, loaded once and held until the
+## stage changes.
 static func part(path: String) -> Texture2D:
 	var shown_stage: int = _shown(-1)
 	if _parts_stage != shown_stage:
@@ -172,7 +158,7 @@ static func part(path: String) -> Texture2D:
 	return _parts[path]
 
 
-## Lets go of every picture and stage file held, as the app closes, so none outlives it.
+## Drops every held picture and stage file, so none outlives the app.
 static func release() -> void:
 	_pictures.clear()
 	_loaded.clear()
@@ -182,12 +168,12 @@ static func release() -> void:
 	_parts_stage = -1
 
 
-## The pictures loaded on demand, for tests and tools.
+## Returns the cache of Cadre and ending pictures. For tests and tools.
 static func pictures() -> ArtCache:
 	return _pictures
 
 
-## The base asset a shown texture came from, or the texture itself.
+## Returns the base texture a shown variant came from, or `texture` itself.
 static func base_of(texture: Texture2D) -> Texture2D:
 	var variant: ArtVariant = _variant_for(texture)
 	if variant == null or variant.base == null:
@@ -195,7 +181,7 @@ static func base_of(texture: Texture2D) -> Texture2D:
 	return variant.base
 
 
-## Drops the files held for another stage than shown_stage.
+# Drops the files held for any stage other than `shown_stage`.
 static func _hold_stage(shown_stage: int) -> void:
 	if _loaded_stage != shown_stage:
 		_loaded.clear()

@@ -1,23 +1,21 @@
 class_name ContentStamp
 extends RefCounted
-## What a run save was written against (ADR 0033): the game's version and a fingerprint
-## of everything a run draws by slot. A save is a checkpoint and the commands since, and
-## a command names a shelf's slot, so it replays truly only against the pools it was
-## made with. The stamp is kept beside the save under its seal. A save whose stamp is
-## not this build's, or that has none, resumes at its checkpoint, the start of its Quota,
-## with the commands since left out.
+## Fingerprint of the game version and every definition a run draws from, stored in a
+## save's extras. Commands name shelf slots, so they replay correctly only against the pools
+## the save was made with. A save with a different or missing stamp resumes at its checkpoint
+## (the start of its Quota) and drops the commands since.
 
-## The stamp's key in a save's extras.
+## Key of the stamp in a save's extras.
 const KEY: String = "content"
 ## The project setting that holds the game's version.
 const VERSION_SETTING: String = "application/config/version"
-## Kinds of value a definition's fingerprint reads: plain ones, the same on every launch.
+## Value types included in a definition's fingerprint: those that are the same on every launch.
 const PLAIN: Array[int] = [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_STRING_NAME]
 
 static var _current: String = ""
 
 
-## This build's stamp.
+## Returns this build's stamp.
 static func current() -> String:
 	if _current.is_empty():
 		var version: String = str(ProjectSettings.get_setting(VERSION_SETTING, ""))
@@ -25,9 +23,8 @@ static func current() -> String:
 	return _current
 
 
-## Everything a run draws from, in a fixed order: the pools' definitions, the bosses
-## and their pool's numbers (ADR 0043), the village and every family it seats with its
-## personality and trait shifts, then the numbers that size each shelf and the ladder.
+## Returns every resource a run draws from, in a fixed order: the pool definitions, the
+## bosses, the village and its families, then the numbers that size the shelves and ladder.
 static func drawn() -> Array[Resource]:
 	var found: Array[Resource] = []
 	found.append_array(RunPools.STORE_CADRES.cadres)
@@ -46,8 +43,7 @@ static func drawn() -> Array[Resource]:
 	return found
 
 
-## The village book and each family and sent-down youth it seats, each with its
-## personality and trait shifts, which choose and play the villagers a Quota seats.
+# The village book and each family and youth template, with their personalities and shifts.
 static func _village(village: VillageBook) -> Array[Resource]:
 	var found: Array[Resource] = [village]
 	for family: FamilyDef in village.families + village.youth_templates:
@@ -58,8 +54,8 @@ static func _village(village: VillageBook) -> Array[Resource]:
 	return found
 
 
-## The stamp of these definitions under a version: the version, then a hash of each
-## definition's plain values, its dictionaries and its arrays of plain values.
+## Returns the stamp of `definitions` under `version`: the version, then a hash of each
+## definition's plain values and its dictionaries and arrays of plain values.
 static func of(definitions: Array[Resource], version: String) -> String:
 	var lines: PackedStringArray = []
 	for definition: Resource in definitions:
@@ -67,18 +63,18 @@ static func of(definitions: Array[Resource], version: String) -> String:
 	return "%s:%s" % [version, "\n".join(lines).sha256_text()]
 
 
-## This build's stamp as a save's extras, for a tool that writes a save itself.
+## Returns this build's stamp as save extras, for a tool that writes a save itself.
 static func extras() -> Dictionary:
 	return {KEY: current()}
 
 
-## True when a save's extras carry this build's stamp.
+## True when `saved` extras carry this build's stamp.
 static func matches(saved: Dictionary) -> bool:
 	return str(saved.get(KEY, "")) == current()
 
 
-## A save's data as it stood at its checkpoint: no commands since, and no decisions written
-## for them, so the villagers decide again.
+## Returns `data` reduced to its checkpoint: no commands since and no recorded decisions, so
+## the villagers decide again.
 static func at_checkpoint(data: Dictionary) -> Dictionary:
 	var kept: Dictionary = data.duplicate()
 	kept["commands"] = []
@@ -98,8 +94,8 @@ static func _line(definition: Resource) -> String:
 	return ";".join(parts)
 
 
-## True for a plain value, a dictionary of them, or an array of them: never a Resource,
-## whose text would name it by where it sits in memory.
+# True for a plain value or a dictionary or array of them. A Resource is excluded because
+# its text includes its memory address.
 static func _is_plain(value: Variant) -> bool:
 	if value is Dictionary:
 		var entries: Dictionary = value

@@ -1,26 +1,25 @@
 class_name UnlockSheet
 extends RefCounted
-## One item as a page between runs shows it (ADR 0025): an open item's name and rules, or
-## for a locked one only the line saying when it opens. A locked sheet carries nothing
-## else, so no view of it can name the item.
+## One item on a between-runs page: the name and rules of an open item, or only the line
+## saying when a locked item opens. A locked sheet holds nothing that names the item.
 
 ## The item's ID; empty for a locked sheet.
 var id: String = ""
-## The item's place in its list, such as a stake's number.
+## Position in the item's list, such as a stake's number.
 var index: int = 0
-## True for an item the profile has opened.
+## True when the profile has unlocked the item.
 var open: bool = false
 ## The open item's name; empty for a locked sheet.
 var name: String = ""
 ## The open item's rules; empty for a locked sheet.
 var text: String = ""
-## A Cadre's ID for its art, or empty for an item with none.
+## ID of the Cadre whose art the item shows, or empty if it has none.
 var art_id: String = ""
-## When a locked item opens, or empty.
+## Text saying when a locked item opens; empty for an open item.
 var locked_line: String = ""
 
 
-## An open item's sheet.
+## Creates the sheet of an unlocked item.
 static func opened(item_id: String, item_name: String, rules: String) -> UnlockSheet:
 	var sheet: UnlockSheet = UnlockSheet.new()
 	sheet.id = item_id
@@ -30,14 +29,14 @@ static func opened(item_id: String, item_name: String, rules: String) -> UnlockS
 	return sheet
 
 
-## A locked item's sheet: the line alone. Its ID stays empty too.
+## Creates the sheet of a locked item, holding only `line`; its ID stays empty.
 static func locked(line: String) -> UnlockSheet:
 	var sheet: UnlockSheet = UnlockSheet.new()
 	sheet.locked_line = line
 	return sheet
 
 
-## "Opens after 1 more run", or after count more runs.
+## Text such as "Opens after 1 more run", for `count` runs remaining.
 static func runs_line(count: int) -> String:
 	if count == 1:
 		return TranslationServer.translate("unlock.runs_one")

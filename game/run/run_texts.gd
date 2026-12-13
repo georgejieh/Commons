@@ -1,18 +1,17 @@
 class_name RunTexts
 extends RefCounted
-## What the run's items and rules say in the player's words: the names, rules and
-## prompts of the Directives, Campaigns, Reforms and modifiers, with the run's numbers
-## filled in. RunController builds it over each run it attaches, as controller.texts.
+## Player-facing names, rules and prompts of Directives, Campaigns, Reforms and modifiers,
+## with the run's numbers filled in. RunController builds it for each run as controller.texts.
 
 var _loop: RunLoop
 
 
-## The string key that says why a Campaign is refused, one per reason.
+## String-table key for the reason a Campaign is refused.
 static func campaign_reason_key(reason: int) -> String:
 	return "campaign.reason." + String(CampaignEffect.Reason.keys()[reason]).to_lower()
 
 
-## The key of every reason a Campaign can be refused.
+## String-table keys for every reason a Campaign can be refused.
 static func campaign_reason_keys() -> Array[String]:
 	var keys: Array[String] = []
 	for reason: int in CampaignEffect.Reason.values():
@@ -52,8 +51,7 @@ func campaign_prompt(campaign_id: String) -> String:
 	return tr(definition.prompt_key).format(definition.text_values())
 
 
-## Every Campaign's prompt, held or not, for the table's pieces that must have room for
-## the longest (ADR 0034).
+## Every Campaign's prompt, so layouts can size for the longest.
 func every_campaign_prompt() -> Array[String]:
 	var prompts: Array[String] = []
 	for pool: CampaignPool in [RunPools.STORE_CAMPAIGNS, RunPools.MARKET_CAMPAIGNS]:
@@ -62,7 +60,7 @@ func every_campaign_prompt() -> Array[String]:
 	return prompts
 
 
-## Every surname a seat can show, for the same pieces.
+## Every surname a seat can show, so layouts can size for the longest.
 func every_surname() -> Array[String]:
 	return RunPeople.every_surname()
 
@@ -72,16 +70,16 @@ func reform_name(reform_id: String) -> String:
 	return tr(RunDefinitions.reforms[reform_id].name_key)
 
 
-## A Reform's rules with its numbers filled in, the limits it raises included.
+## A Reform's rules, with its numbers and the limits it raises filled in.
 func reform_text(reform_id: String) -> String:
 	return ItemText.reform(RunDefinitions.reforms[reform_id])
 
 
-## A modifier's name; a Slogan's names the hand type it was drawn with (ADR 0023).
+## A modifier's name; a Slogan's name includes its hand type.
 func modifier_name(modifier_id: String) -> String:
-	var type: int = _loop.state.slogan_type
-	if modifier_id == RunDebuffs.SLOGAN_ID and type != RunState.NO_SLOGAN:
-		return tr("modifier.slogan_of_the_week.named").format({"type": _type_plural(type)})
+	var hand_type: int = _loop.state.slogan_type
+	if modifier_id == RunDebuffs.SLOGAN_ID and hand_type != RunState.NO_SLOGAN:
+		return tr("modifier.slogan_of_the_week.named").format({"type": _type_plural(hand_type)})
 	return tr(RunDefinitions.modifiers[modifier_id].name_key)
 
 
@@ -90,8 +88,8 @@ func modifier_text(modifier_id: String) -> String:
 	return CadreText.rules(RunDefinitions.modifiers[modifier_id], _run_values(modifier_id))
 
 
-## What a card from an envelope is: its name, text or caption by key, with its mark's
-## numbers from data. kind is one of EnvelopeShelf's card kinds.
+## Text for a card from an envelope (name, text or caption by `key`), with the numbers of
+## its mark. `kind` is one of EnvelopeShelf's card kinds.
 func envelope_card_text(kind: int, key: String, card: CardInstance) -> String:
 	var marks: Dictionary[int, String] = {
 		EnvelopeShelf.KIND_STAMPED: "stamped",
@@ -99,10 +97,10 @@ func envelope_card_text(kind: int, key: String, card: CardInstance) -> String:
 		EnvelopeShelf.KIND_DECK: "deck",
 		EnvelopeShelf.KIND_MARKED_DECK: "marked_deck",
 	}
-	var model: float = Scorer.DEFAULT_PARAMS.model_grain_percent / 100.0
+	var model_grain: float = Scorer.DEFAULT_PARAMS.model_grain_percent / 100.0
 	var values: Dictionary[String, Variant] = {
 		"resentment": RunDefaults.RESENTMENT.stamped_card,
-		"model_times": ModifierDef.multiple(model),
+		"model_times": ModifierDef.multiple(model_grain),
 		"card": CardName.of(card),
 		"mark":
 		"" if card.enhancement_id().is_empty() else tr("keyword.%s.name" % card.enhancement_id()),
@@ -110,16 +108,16 @@ func envelope_card_text(kind: int, key: String, card: CardInstance) -> String:
 	return tr("envelope.card.%s.%s" % [marks[kind], key]).format(values)
 
 
-## Values a modifier's text takes from the run: the Slogan's hand type, and the meter rise
-## a lost round costs.
+## Values a modifier's text takes from the run: the Slogan's hand type and the meter rise
+## from a lost round.
 func _run_values(modifier_id: String) -> Dictionary[String, Variant]:
 	var values: Dictionary[String, Variant] = {}
 	if modifier_id == RunDebuffs.SLOGAN_ID:
-		var type: int = _loop.state.slogan_type
+		var hand_type: int = _loop.state.slogan_type
 		values["type"] = (
 			tr("modifier.slogan_of_the_week.no_type")
-			if type == RunState.NO_SLOGAN
-			else _type_plural(type)
+			if hand_type == RunState.NO_SLOGAN
+			else _type_plural(hand_type)
 		)
 	var effect: ModifierEffect = EffectRegistry.create(
 		RunDefinitions.modifiers[modifier_id], RunLoop.PLAYER

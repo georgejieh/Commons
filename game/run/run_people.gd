@@ -1,12 +1,12 @@
 class_name RunPeople
 extends RefCounted
-## The people of a run as pages show them (ADR 0028): a seated villager's full name, the
-## player's, and a seated family's voice with the village's drift applied to a copy, so
-## the shared definitions never change. Read from the run state alone.
+## Names and voices of the people in a run, read from the run state alone: a seated
+## villager's full name, the player's, and a seated family's voice with the village's drift
+## applied to a copy.
 
 
-## "Jianguo Wang" for the family in a villager's seat, its surname alone for a run that
-## names nobody, and the demo's villager's surname when the run seats no roster.
+## Returns the full name of the family in `seat`, such as "Jianguo Wang", its surname alone
+## for a run that names nobody, or the demo villager's surname when there is no roster.
 static func seat_full_name(state: RunState, seat: int) -> String:
 	var entry: RosterEntry = _seated(state, seat)
 	if entry == null:
@@ -18,18 +18,18 @@ static func seat_full_name(state: RunState, seat: int) -> String:
 	return Surnames.full_name(state.names.given_name(entry.family_id), surname)
 
 
-## The player's surname in this run: the profile's when it started, or the fallback.
+## Returns the player's surname: the profile's when the run started, or the fallback.
 static func player_surname(state: RunState) -> String:
 	return Surnames.or_fallback(state.names.player_surname)
 
 
-## The player's full name in this run, or their surname alone in one that names nobody.
+## Returns the player's full name, or their surname alone in a run that names nobody.
 static func player_full_name(state: RunState) -> String:
 	return Surnames.full_name(state.names.player_given_name(), player_surname(state))
 
 
-## A copy of the seated family's voice, played back at the pitch the village's drift
-## moved it to, or null when the run seats no roster. Sent-down youth never drift.
+## Returns a copy of the voice of the family in `seat` at the pitch the village's drift gave
+## it, or null when the run has no roster. Youth templates never drift.
 static func seat_voice(state: RunState, seat: int) -> VoiceProfile:
 	var entry: RosterEntry = _seated(state, seat)
 	if entry == null:
@@ -43,7 +43,7 @@ static func seat_voice(state: RunState, seat: int) -> VoiceProfile:
 	return voice
 
 
-## Every surname a villager's seat can show: each family's and each sent-down youth's.
+## Returns every surname a villager's seat can show: each family's and each youth's.
 static func every_surname() -> Array[String]:
 	var names: Array[String] = []
 	for family: FamilyDef in RunDefaults.VILLAGE.families:

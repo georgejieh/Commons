@@ -1,31 +1,28 @@
 class_name VoiceScript
 extends RefCounted
-## Works out how a villager says a line, in the way of Animalese-style babble:
-## each letter plays its own sound as it types out. Spaces and punctuation pause. Each
-## word steps its own pitch, the sentence drifts down, and only the last word carries
-## the ending: questions rise, statements fall, exclamations come louder and faster,
-## and "..." trails off. Digits are spelled out. Pure and deterministic: the same line
-## in the same voice always gives the same plan, with no random stream.
+## Builds a VoicePlan for a line: each letter gets its own sound, with pitch following the
+## word and the sentence ending (questions rise, statements fall, "..." trails off).
+## Deterministic: the same line and voice always give the same plan.
 
-## The timing the plan uses unless a caller passes another.
+## Timing used unless a caller passes another.
 const DEFAULT: VoiceTiming = preload("res://data/ui/voice_timing.tres")
-## The words a digit is spelled out as, indexed by the digit.
+## The word each digit is spelled as, indexed by the digit.
 const DIGITS: Array[String] = [
 	"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"
 ]
-## The mood of a slogan, which is spoken flat, without the rise and fall of speech.
+## Mood of a slogan, spoken flat.
 const SLOGAN: String = "slogan"
-## The ending that trails off; it is left out of its sentence.
+## The trailing-off ending; it is not part of its sentence.
 const TRAIL: String = "..."
-## Sentence endings, by the index _sentences gives them.
+## Sentence endings, indexed as _sentences numbers them.
 const ENDINGS: Array[String] = [".", "?", "!", TRAIL]
 ## Endings that stay inside their sentence.
 const STOPS: Array[String] = [".", "?", "!"]
-## The span of a hash used as a fraction from 0 to 1.
+## Mask applied to a hash to turn it into a 0 to 1 fraction.
 const HASH_SPAN: int = 0xFFFF
 
 
-## The plan for text in this voice. Dread runs 0 to 1, from the dread layers' weights.
+## Returns the plan for `text` in `voice` and `mood`. `dread` is 0 to 1, from the dread layers.
 static func plan(
 	text: String,
 	mood: String,
@@ -40,7 +37,7 @@ static func plan(
 	var sources: PackedInt32Array = PackedInt32Array()
 	_spoken(text, chars, sources)
 	var shape: Vector4 = timing.moods[mood] if timing.moods.has(mood) else timing.moods[""]
-	# A drifted voice speaks its whole range higher or lower (ADR 0028).
+	# A drifted voice shifts its whole range up or down.
 	shape.w *= voice.playback_pitch
 	var flat: bool = mood == SLOGAN
 	var clock: float = 0.0
@@ -59,8 +56,8 @@ static func plan(
 	return result
 
 
-## The line as spoken characters, lower case, with digits spelled out, and the index
-## in text that each came from.
+# Fills `chars` with the spoken characters (lower case, digits spelled out) and `sources`
+# with the index in `text` each came from.
 static func _spoken(text: String, chars: PackedStringArray, sources: PackedInt32Array) -> void:
 	for index: int in text.length():
 		var glyph: String = text[index].to_lower()
@@ -70,8 +67,8 @@ static func _spoken(text: String, chars: PackedStringArray, sources: PackedInt32
 			sources.append(index)
 
 
-## Each sentence as (first char, end char, ending index into . ? ! ...). The ending
-## "..." is left out of the sentence; the others stay in, to pause.
+# Each sentence as (first char, end char, index into ENDINGS). The "..." ending is excluded
+# from its sentence; the others stay in, to pause.
 static func _sentences(chars: PackedStringArray) -> Array[Vector3i]:
 	var result: Array[Vector3i] = []
 	var start: int = 0
@@ -93,9 +90,9 @@ static func _sentences(chars: PackedStringArray) -> Array[Vector3i]:
 	return result
 
 
-## Times one sentence's letters and pauses into result, starting at line.x, with
-## line.y seconds per letter and line.z loudness. Returns the clock after it. Pitch
-## here is the bend before the mood's range; _shape_pitches finishes it.
+# Times one sentence's letters and pauses into `result`. `line` is (start time, seconds per
+# letter, loudness). Returns the clock after the sentence. Pitches are bends that
+# _shape_pitches later scales.
 static func _speak_sentence(
 	text: String,
 	chars: PackedStringArray,
@@ -108,7 +105,7 @@ static func _speak_sentence(
 	result: VoicePlan,
 ) -> float:
 	var words: Array[PackedInt32Array] = _words(chars, sentence, timing)
-	var last: Vector2 = timing.endings[ending]
+	var ending_bend: Vector2 = timing.endings[ending]
 	var clock: float = line.x
 	for word_index: int in words.size():
 		var word: PackedInt32Array = words[word_index]
@@ -125,7 +122,7 @@ static func _speak_sentence(
 			var bend: float = drift * (1.0 + accent)
 			if word_index == words.size() - 1:
 				var along: float = letter_count / maxf(1.0, spelling.length() - 1)
-				bend = drift * lerpf(last.x, last.y, along)
+				bend = drift * lerpf(ending_bend.x, ending_bend.y, along)
 			if flat:
 				bend = 1.0
 			if result.reveal[sources[entry]] < 0.0:
@@ -139,7 +136,7 @@ static func _speak_sentence(
 	return clock
 
 
-## A sentence's words: each word's letter entries followed by the pauses after it.
+# A sentence's words: each word's letter entries followed by the pauses after it.
 static func _words(
 	chars: PackedStringArray, sentence: Vector3i, timing: VoiceTiming
 ) -> Array[PackedInt32Array]:
@@ -168,7 +165,7 @@ static func _spelling(chars: PackedStringArray, word: PackedInt32Array) -> Strin
 	return spelling
 
 
-## A fixed pitch step for a word, so the same word always sounds the same.
+# Pitch step derived from the word's hash, so the same word always sounds the same.
 static func _accent(word: String, timing: VoiceTiming) -> float:
 	var long: bool = word.length() >= timing.long_word
 	var span: Vector2 = timing.long_accent if long else timing.short_accent
@@ -180,8 +177,8 @@ static func _wobble(text: String, index: int, timing: VoiceTiming) -> float:
 	return timing.wobble * (unit * 2.0 - 1.0)
 
 
-## Turns each bend into a pitch scale through the mood's range and overall pitch, with
-## dread narrowing the range and quieting the voice.
+# Turns each bend into a pitch scale using the mood's range and pitch; dread narrows the
+# range and lowers the volume.
 static func _shape_pitches(
 	result: VoicePlan, shape: Vector4, flat: bool, dread: float, timing: VoiceTiming
 ) -> void:
@@ -193,7 +190,7 @@ static func _shape_pitches(
 		result.volumes_db[index] += quiet
 
 
-## Characters with no time of their own show with the one before them.
+# Characters with no time of their own appear with the one before them.
 static func _fill_reveal(reveal: PackedFloat32Array) -> void:
 	var last: float = 0.0
 	for index: int in reveal.size():

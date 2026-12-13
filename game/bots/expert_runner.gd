@@ -1,49 +1,43 @@
 class_name ExpertRunner
 extends RefCounted
-## Runs one Expert decision on the worker pool and enforces its deadline. Core stays free
-## of threads and clocks (ADR 0009). At the deadline it decides on the samples finished:
-## no sample starts after it, and one already running has the grace in the weights to
-## finish before it is abandoned. decide() waits for the decision on the calling
-## thread; start() returns at once, and is_finished() moves the decision on each time
-## it is asked, so the game can poll it once a frame (ADR 0030). The first sample of the
-## process runs alone, before any is spread (ADR 0037).
+## Runs one Expert decision on the worker pool and enforces its deadline. At the deadline
+## it decides on the samples finished: none starts after it, and a running one gets the
+## grace from the weights to finish. decide() blocks; start() returns at once and the
+## caller polls is_finished(). The process's first sample runs alone before any are spread.
 
-## Where a started decision stands: no decision, the policy's play being worked out,
-## the samples running, or made.
+## Where a started decision stands: no decision, the policy's play being computed, the
+## samples running, or made.
 enum Stage { IDLE, BUILDING, SEARCHING, DONE }
 
-## Milliseconds finish() sleeps between asking whether the decision is made.
+## Milliseconds finish() sleeps between checks that the decision is made.
 const WAIT_STEP_MSEC: int = 1
 
-## Held while a sample runs alone, so two decisions never each run one at once. Godot
-## keeps what an operator on untyped operands resolved to inside the script's bytecode,
-## written the first time that line runs, and a thread that reads it half written
-## crashes the engine (OPCODE_OPERATOR in gdscript_vm.cpp, 4.7.2). The samples are where
-## the game sends several threads down the same lines at the same moment, so the lines
-## a sample runs are run once on one thread first.
+# Held while a sample runs alone. Godot caches the resolved operator for untyped operands in
+# the script's bytecode the first time a line runs, and a thread reading it half written
+# crashes the engine (OPCODE_OPERATOR in gdscript_vm.cpp, 4.7.2). Running the first sample
+# on one thread first fills that cache before several threads run the same lines.
 static var _alone: Mutex = Mutex.new()
-## True once a sample has run alone to its end in this process. Guarded by _alone.
+# True once a sample has run alone to its end in this process. Guarded by _alone.
 static var _ran_alone: bool = false
 
 var _job: BotSearchJob
-## Read by every worker, written only on the thread that runs the runner. Samples not yet
-## started are skipped, and one already running finishes first.
+# Read by every worker, written only on the runner's thread. Unstarted samples are skipped.
 var _expired: bool = false
-## When no sample may start any more, in Time.get_ticks_usec(). Workers read it.
+# Time after which no sample may start, in Time.get_ticks_usec(). Workers read it.
 var _deadline: int = 0
-## Expires a grace after the deadline. Workers read it between a rollout's steps.
+# Expires a grace period after the deadline. Workers read it between a rollout's steps.
 var _stop: BotBudget = BotBudget.unlimited()
 var _stage: Stage = Stage.IDLE
 var _task: int = -1
 var _group: int = -1
 var _play: BotPlay = null
-## Samples of this decision that ran before the rest were spread: its first, when it ran
-## alone, or none. Written before the group starts; the workers read it.
+# Samples run before the rest were spread: 1 if the first ran alone, else 0. Written before
+# the group starts; workers read it.
 var _ahead: int = 0
 
 
-## Decides one play, waiting on this thread, and returns it. limit_usec is the deadline in
-## microseconds; a decision with no choice to search, or no time left, gets the fallback.
+## Decides one play, blocking this thread, and returns it. `limit_usec` is the deadline in
+## microseconds; with nothing to search or no time left it returns the fallback.
 func decide(
 	view: SeatView,
 	legal: Array[Pattern],
@@ -64,14 +58,13 @@ func decide(
 	return _job.best()
 
 
-## The live game's searcher (ADR 0030): decides under the deadline in the config's weights.
+## Decides one play under the deadline in the config's weights, as the live game does.
 func search(view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig) -> BotPlay:
 	return decide(view, legal, table, config, config.weights.expert_deadline_usec)
 
 
-## Starts a decision as decide() makes it, and returns at once. Even the policy's play,
-## which the search starts from, is worked out on the pool. The inputs must not change
-## until the decision is finished.
+## Starts a decision like decide() but returns at once; even the policy's play is computed
+## on the pool. The inputs must not change until the decision is finished.
 func start(
 	view: SeatView,
 	legal: Array[Pattern],
@@ -90,8 +83,8 @@ func start(
 	_stage = Stage.BUILDING
 
 
-## True once the decision start() began is made. Never waits: each call takes it as far
-## as the pool has, and starts the samples once the policy's play is worked out.
+## True once the decision begun by start() is made. Never blocks: each call advances the
+## decision as far as the pool allows, starting the samples once the policy's play is known.
 func is_finished() -> bool:
 	if _stage == Stage.BUILDING:
 		if not WorkerThreadPool.is_task_completed(_task):
@@ -110,28 +103,28 @@ func is_finished() -> bool:
 	return _stage == Stage.DONE
 
 
-## The play start() decided, once is_finished() is true; null before.
+## The play decided after start(); null until is_finished() is true.
 func play() -> BotPlay:
 	return _play
 
 
-## Lets no further sample start, for a decision nobody will take. One running finishes.
+## Stops further samples from starting, for a decision nobody will use. Running ones finish.
 func stop() -> void:
 	_expired = true
 
 
-## Waits on this thread until the decision start() began is made.
+## Blocks this thread until the decision begun by start() is made.
 func finish() -> void:
 	while _stage != Stage.IDLE and not is_finished():
 		OS.delay_msec(WAIT_STEP_MSEC)
 
 
-## The samples the last decision had to run, none when it had no choice to search.
+## Number of samples the last decision had to run; 0 when it had nothing to search.
 func sample_count() -> int:
 	return _job.sample_count()
 
 
-## How many samples of the last decision ran to the end; for tests.
+## Number of samples of the last decision that ran to the end. For tests.
 func finished_samples() -> int:
 	return _job.finished_samples()
 
@@ -142,8 +135,8 @@ func _build(view: SeatView, legal: Array[Pattern], table: BotTable, config: BotC
 		_run_first_alone()
 
 
-## Runs the job's first sample here, alone, unless a sample has already run alone to its
-## end in this process. Called once the job is built, before its samples are spread.
+# Runs the job's first sample on this thread, unless one has already run alone in this
+# process. Called once the job is built, before its samples are spread.
 func _run_first_alone() -> void:
 	_alone.lock()
 	if not _ran_alone:
@@ -153,7 +146,7 @@ func _run_first_alone() -> void:
 	_alone.unlock()
 
 
-## Spreads the samples not yet run over the pool, and returns their group.
+# Spreads the samples not yet run over the pool and returns their group id.
 func _spread() -> int:
 	return WorkerThreadPool.add_group_task(_run_later, _job.sample_count() - _ahead, _threads())
 
@@ -163,14 +156,13 @@ func _done(decided: BotPlay) -> void:
 	_stage = Stage.DONE
 
 
-## The pool threads the samples are spread over: all but one, which is left to the thread
-## that draws the table while a villager thinks. decide() keeps to the same count, so a
-## tool that measures it measures what the game plays with.
+# Pool threads used for the samples: all but one, which stays free for the thread that
+# draws the table.
 static func _threads() -> int:
 	return maxi(1, OS.get_processor_count() - 1)
 
 
-## The budget that ends a running sample: the deadline and the weights' grace.
+# Budget that ends a running sample: the deadline plus the weights' grace.
 static func _stop_after(limit_usec: int, config: BotConfig) -> BotBudget:
 	return BotBudget.new(limit_usec + config.weights.expert_grace_usec, Time.get_ticks_usec)
 
@@ -179,7 +171,7 @@ func _past_deadline() -> bool:
 	return _expired or Time.get_ticks_usec() >= _deadline
 
 
-## The group's worker: its index counts from the first sample not yet run.
+# Group worker; `index` counts from the first sample not yet run.
 func _run_later(index: int) -> void:
 	_run_sample(index + _ahead)
 

@@ -1,12 +1,8 @@
 class_name RunView
 extends RefCounted
-## A read-only view of a run's state for screens: where the run stands, its meters and
-## coupons by getter, and anything that could be changed handed out as a copy, so a
-## screen reads the run as it is now without copying the whole state. GDScript has no
-## read-only references, so this class's own code is the guard: it never hands out the
-## state itself, its inventory, its books, or any array or dictionary of it.
-## RunController builds one over each run it attaches, as controller.run; a test may
-## build one over any state.
+## Read-only view of a run's state for screens: progress, meters and coupons by getter,
+## with mutable data returned as copies. It never hands out the state, inventory or books
+## themselves. RunController builds one for each run as controller.run.
 
 var _state: RunState
 
@@ -20,7 +16,7 @@ func year() -> int:
 	return _state.year
 
 
-## The Set's place in its Year, from 0.
+## Index of the Set within its Year, from 0.
 func set_index() -> int:
 	return _state.set_index
 
@@ -30,7 +26,7 @@ func set_type() -> RunState.SetType:
 	return _state.set_type
 
 
-## The round in play's place in its Set, from 0; between rounds, the next one's.
+## Index of the current round within its Set, from 0; between rounds, the next round's.
 func round_index() -> int:
 	return _state.round_index
 
@@ -60,12 +56,12 @@ func denunciation() -> int:
 	return _state.denunciation
 
 
-## The seat that holds the landlord's seat, or Seats.NONE before it is bid for.
+## The landlord's seat, or Seats.NONE before bidding settles it.
 func landlord_seat() -> int:
 	return _state.landlord_seat
 
 
-## What the Commons holds for the round's split.
+## The Commons pool held for the round's split.
 func commons_pool() -> int:
 	return _state.commons_pool
 
@@ -75,12 +71,12 @@ func run_seed() -> int:
 	return _state.run_seed
 
 
-## The Quotas in a row the player ended without holding the landlord's seat (ADR 0031).
+## Consecutive Quotas the player ended without holding the landlord's seat.
 func seatless_sets() -> int:
 	return _state.seatless_sets
 
 
-## How many entries the family's file holds (ADR 0022).
+## Number of entries in the family's file.
 func file_entries() -> int:
 	return _state.identity.file_entries
 
@@ -103,16 +99,16 @@ func plot() -> Array[CardInstance]:
 	return cards
 
 
-## What the player has seen each villager family do this run, a copy.
+## Copy of what the player has seen each villager family do this run.
 func observations() -> Observations:
 	return Observations.from_dict(_state.observations.to_dict())
 
 
-## True when a figure went dark in this run (ADR 0022).
+## True when the figure has gone dark in this run.
 func is_dark(figure: String) -> bool:
 	return _state.books.is_dark(figure)
 
 
-## The figures gone dark, in the order they went, a copy.
+## Copy of the figures that have gone dark, in order.
 func dark_figures() -> Array[String]:
 	return _state.books.dark.duplicate()

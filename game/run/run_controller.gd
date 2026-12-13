@@ -1,24 +1,21 @@
 # gdlint: disable=max-public-methods,max-file-lines
-# Over 20 public methods and 400 lines: the UI's one command surface, each command sent
-# through _act, and the lifecycle and searches of the run it serves.
+# Over 20 public methods and 400 lines: the UI's single command surface plus run lifecycle.
 class_name RunController
 extends Node
-## The one way the UI touches a run. It owns the run loop and its state, takes the UI's
-## commands, and re-emits the loop's domain events as signals. What a screen reads of the
-## run it reads through the views built over each run: run, texts, figures, table, items,
-## store and seats, which hand out copies, so a screen can read the run but never change
-## it. With a save service it saves after every state boundary and every command, so
-## quitting at any moment loses nothing.
+## The UI's only way to touch a run. It owns the run loop and state, takes the UI's commands
+## and re-emits the loop's events as signals. Screens read the run through the view objects
+## (run, texts, figures, table, items, store, seats), which return copies. With a save
+## service it saves after every state boundary and command.
 
 ## Emitted for each domain event the loop makes, in order; views render it.
 signal event_emitted(event: RunEvent)
-## The loop now waits on this value, one of the AWAIT constants.
+## Emitted when the value the loop waits on changes, one of the AWAIT constants.
 signal awaiting_changed(awaiting: int)
-## A command the loop refused, with its reason.
+## Emitted when the loop refuses a command, with the reason.
 signal command_refused(command: String, reason: int)
 
-## The run waits on the player's bid. This and the AWAIT_ constants below are what the run
-## waits on, for views that may not name the loop.
+## The run waits on the player's bid. This and the other AWAIT_ constants mirror what the
+## loop waits on, for views that may not name the loop.
 const AWAIT_BID: int = RunLoop.Awaiting.PLAYER_BID
 ## The run waits on the player to swap plot cards or go on.
 const AWAIT_SWAP: int = RunLoop.Awaiting.PLAYER_SWAP
@@ -26,7 +23,7 @@ const AWAIT_SWAP: int = RunLoop.Awaiting.PLAYER_SWAP
 const AWAIT_PLAY: int = RunLoop.Awaiting.PLAYER_PLAY
 ## The run waits on the player to declare their need from the Commons.
 const AWAIT_NEED: int = RunLoop.Awaiting.PLAYER_NEED
-## The Set is over; the run waits on the player to leave it for the store or the next Set.
+## The Set is over; the run waits on the player to leave for the store or the next Set.
 const AWAIT_SET_OVER: int = RunLoop.Awaiting.SET_OVER
 ## The run waits on the player in the shops after a Set.
 const AWAIT_STORE: int = RunLoop.Awaiting.SHOP
@@ -36,9 +33,9 @@ const AWAIT_RUN_OVER: int = RunLoop.Awaiting.RUN_OVER
 const AWAIT_REEDUCATION: int = RunLoop.Awaiting.REEDUCATION
 ## A peasant player may use a Campaign before the first play, then play on.
 const AWAIT_OPENING: int = RunLoop.Awaiting.PLAYER_OPENING
-## A villager's play is being searched (ADR 0030): nothing to do but wait for it.
+## A villager's play is being searched; the player can only wait.
 const AWAIT_VILLAGER: int = RunLoop.Awaiting.VILLAGER_SEARCH
-## A Campaign that can be used now (CampaignEffect.Reason.OK).
+## Reason value meaning a Campaign can be used now (CampaignEffect.Reason.OK).
 const CAMPAIGN_OK: int = CampaignEffect.Reason.OK
 ## The envelope pick that keeps nothing.
 const TAKE_NOTHING: int = EnvelopeCounter.NOTHING
@@ -47,23 +44,21 @@ const NO_CARD: int = Deck.NO_SLOT
 ## The reason a command carries when the loop accepted it.
 const OK: int = RunLoop.Reason.OK
 
-## True while the run's searching villagers decide under the ExpertRunner's deadline, as
-## the live game plays (ADR 0030). In the tree the loop then stands still while one
-## thinks, and the search runs on the worker pool while frames go on (ADR 0030); outside it
-## each is searched at once on the calling thread. A tool or test that must stay
-## repeatable sets it false before it starts or resumes a run, and they search with no
-## limit inside the loop.
+## True while searching villagers decide under the ExpertRunner's deadline, as in the live
+## game. In the tree the loop waits while the search runs on the worker pool; outside the
+## tree each search runs at once on the calling thread. Tools and tests that need
+## repeatable results set it false before starting or resuming a run; searches then have
+## no time limit.
 var live_search: bool = true
-## Weights a searching villager decides with in place of its own, so a tool can sample
-## fewer deals (ADR 0027); null for its own.
+## Weights a searching villager uses instead of its own, so a tool can sample fewer deals;
+## null to use its own.
 var search_weights: BotWeights = null
-## The file's three detectors (ADR 0022). A test may turn acting on, or take the line a
-## mismatch logs, through it.
+## The file detectors. A test may make them act, or capture the line a mismatch logs.
 var file_watch: FileWatch = FileWatch.new()
 
-## The run's state as a screen reads it (null with no run, as every view is).
+## The run's state for screens to read; null with no run, as is every view.
 var run: RunView
-## What the run's items and rules say.
+## Item and rules text for the run.
 var texts: RunTexts
 ## The run's numbers as its rules set them.
 var figures: RunFigures
@@ -77,20 +72,20 @@ var store: RunStoreView
 var seats: RunSeatsView
 
 var _loop: RunLoop
-## Decides for the loop's searcher, and for a villager answered at once outside the tree.
-## Every decision blocks until its samples finish.
+# Decides for the loop's searcher, and for a villager answered at once outside the tree.
+# Every decision blocks until its samples finish.
 var _runner: ExpertRunner = ExpertRunner.new()
-## The searches run on the pool for villagers the loop stands still for (ADR 0030).
+# Searches running on the pool for the villager the loop is waiting on.
 var _searches: VillagerSearches = VillagerSearches.new()
 var _saves: SaveService = null
-## The profile save, which the village's memory outlives runs in.
+# The profile save, which outlives runs.
 var _profile: SaveService = null
-## True while the profile lacks something the run has reached, since its write failed.
+# True while the profile lacks something the run has reached because a write failed.
 var _profile_owed: bool = false
 
 
-## Starts a new run from seed, with one bot config per seat. It begins as a demo run
-## through RunStarter, as every run does; tests use it to choose their own seats and Sets.
+## Starts a new demo run from `seed_value` with one bot config per seat. Tests use it to
+## choose their own seats and Sets.
 func start_run(
 	seed_value: int,
 	configs: Array[BotConfig],
@@ -106,9 +101,9 @@ func start_run(
 	_begin(state, configs, sets, saves, profile)
 
 
-## Starts the run a request asks for, with the Sets and seats of its kind (ADR 0025).
-## The profile is written only when the request allows it. False, with nothing started,
-## for a household or stake the profile has not unlocked.
+## Starts the run `request` asks for, with the Sets and seats of its kind. The profile is
+## written only when the request allows it. Returns false and starts nothing for a household
+## or stake the profile has not unlocked.
 func start(request: RunRequest, saves: SaveService = null, profile: SaveService = null) -> bool:
 	var used: SaveService = profile if request.writes_profile else null
 	var state: RunState = RunStarter.state(request, used)
@@ -137,16 +132,16 @@ func _begin(
 	awaiting_changed.emit(_loop.awaiting())
 
 
-## For tests: takes over a loop built outside the controller, as resume_saved() takes
-## over one replayed from a save, so a test can set up a run state no save would reach.
+## For tests: takes over a loop built outside the controller, so a test can set up a state
+## no save would reach.
 func resume(loop: RunLoop, saves: SaveService = null, profile: SaveService = null) -> void:
 	_take_over(loop, saves, profile, null)
 
 
-## Takes over a loop resumed from a save, with what the load found, which the file's
-## detectors act on: a seal that failed, or a ledger the save does not hold (ADR 0022). A
-## save written just before a crash may stand past a boundary the profile never took, so
-## the profile is offered it again; it takes nothing twice.
+# Takes over a loop resumed from a save. `loaded` is what the load found (a failed seal or
+# an unrecorded ledger number), which the file detectors act on. A save written just before a
+# crash may be past a boundary the profile never recorded, so the profile is offered it
+# again; it takes nothing twice.
 func _take_over(loop: RunLoop, saves: SaveService, profile: SaveService, loaded: SaveLoad) -> void:
 	_profile = profile
 	_profile_owed = false
@@ -154,7 +149,7 @@ func _take_over(loop: RunLoop, saves: SaveService, profile: SaveService, loaded:
 	_attach(loop, saves)
 	if file_watch.resumed(_loop, loaded):
 		_save()
-	# A save written while a villager thought resumes standing still for it (ADR 0030).
+	# A save written while a villager was thinking resumes waiting for that villager.
 	if _serve():
 		_save()
 	_remember(_loop.flow.state())
@@ -164,7 +159,7 @@ func _take_over(loop: RunLoop, saves: SaveService, profile: SaveService, loaded:
 
 
 ## Continues the saved run as the kind it was saved as, with that kind's Sets and seats.
-## False when neither the save nor its backup loads.
+## Returns false when neither the save nor its backup loads.
 func continue_saved(saves: SaveService, profile: SaveService = null) -> bool:
 	var loaded: SaveLoad = saves.load_save()
 	if (
@@ -176,9 +171,9 @@ func continue_saved(saves: SaveService, profile: SaveService = null) -> bool:
 	return resume_saved(saves, RunStarter.configs(), RunStarter.sets(kind), profile)
 
 
-## Resumes the run in the save, falling back to its backup. False when neither loads.
-## A save written against other content, or whose commands no longer apply, resumes at
-## its checkpoint, the start of its Quota (ADR 0033).
+## Resumes the run in `saves`, falling back to its backup. Returns false when neither
+## loads. A save written against other content, or whose commands no longer apply, resumes
+## at its checkpoint, the start of its Quota.
 func resume_saved(
 	saves: SaveService, configs: Array[BotConfig], sets: SetConfig, profile: SaveService = null
 ) -> bool:
@@ -200,8 +195,8 @@ func resume_saved(
 	return true
 
 
-## The save's run replayed, with searches answered from outside when this controller
-## searches live, so a villager the record ends before is searched again, not here.
+# Replays the save's run. When this controller searches live, searches are answered from
+# outside, so a villager the record ends before is searched again, not here.
 func _resumed(data: Dictionary, configs: Array[BotConfig], sets: SetConfig) -> RunLoop:
 	var params: RunParams = RunDefaults.PARAMS
 	var pool: Array[ModifierDef] = RunPools.DEBUFFS.debuffs
@@ -217,28 +212,28 @@ func has_run() -> bool:
 	return _loop != null
 
 
-## True when the profile holds everything the run has reached. After a write of it that
-## failed, the write is tried again first while the run stands at a Set's end or its own,
-## where what the profile takes is whole; elsewhere the next Set's end carries it.
+## True when the profile holds everything the run has reached. After a failed write, the
+## write is retried first if the run is at a Set's or the run's end; otherwise the next
+## Set's end carries it.
 func is_profile_whole() -> bool:
 	if _profile_owed and _loop != null:
 		_remember(_loop.flow.state())
 	return not _profile_owed
 
 
-## Calls or grabs the landlord seat with claim true, or passes on it.
+## Bids for the landlord seat when `claim` is true, else passes on it.
 func bid(claim: bool) -> int:
 	return _act("bid", _loop.player_bid.bind(claim))
 
 
-## Brings plot cards into the hand in place of hand cards, one for one (ADR 0038).
+## Swaps the plot cards `plot_ids` into the hand in place of the hand cards `hand_ids`, one
+## for one.
 func swap(hand_ids: Array[int], plot_ids: Array[int]) -> int:
 	return _act("swap", _loop.player_swap.bind(hand_ids.duplicate(), plot_ids.duplicate()))
 
 
-## reading names how the cards are read, one of readings_for(); with none, the strongest
-## reading stands, so a play that could read more than one way is played as the
-## strongest until the reading picker passes one (ADR 0029).
+## Plays the cards `card_ids`. `reading` is how they are read, one of readings_for(); with
+## none, the strongest reading is used.
 func play(card_ids: Array[int], reading: Pattern = null) -> int:
 	var chosen: Pattern = null if reading == null else reading.copy()
 	return _act("play", _loop.player_play.bind(card_ids.duplicate(), chosen))
@@ -250,7 +245,7 @@ func pass_turn() -> int:
 	return _act("pass", _loop.player_play.bind(none))
 
 
-## Declares the player's need from the Commons at the split.
+## Declares the player's `need` from the Commons at the split.
 func declare_need(need: int) -> int:
 	return _act("declare_need", _loop.player_need.bind(need))
 
@@ -262,7 +257,7 @@ func finish_set() -> int:
 	return _act("finish_set", _loop.open_shop)
 
 
-## Buys the state store's Cadre in slot.
+## Buys the state store's Cadre in `slot`.
 func buy(slot: int) -> int:
 	return _act("buy", _loop.player_buy.bind(slot))
 
@@ -272,8 +267,8 @@ func reroll() -> int:
 	return _act("reroll", _loop.player_reroll)
 
 
-## Buys from the black market, which adds Resentment. A Cadre that needs a rank is
-## refused without one (Ranks.THREE to Ranks.TWO).
+## Buys the black market's Cadre in `slot`, which adds Resentment. A Cadre that needs a
+## `rank` (Ranks.THREE to Ranks.TWO) is refused without one.
 func market_buy(slot: int, rank: int = Ranks.INVALID) -> int:
 	return _act("market_buy", _loop.player_market_buy.bind(slot, rank))
 
@@ -283,77 +278,78 @@ func market_reroll() -> int:
 	return _act("market_reroll", _loop.player_market_reroll)
 
 
-## Buys one step of a private-plot upgrade at the black market.
+## Buys one step of the private-plot upgrade `kind` at the black market.
 func upgrade(kind: String) -> int:
 	return _act("upgrade", _loop.player_upgrade.bind(kind))
 
 
-## Buys a card for the private plot at the black market.
+## Buys the card in `slot` for the private plot at the black market.
 func plot_card(slot: int) -> int:
 	return _act("plot_card", _loop.player_plot_card.bind(slot))
 
 
-## Issues a Directive from the state store: its hand types rise a level at once.
+## Issues the state store's Directive in `slot`; its hand types rise a level at once.
 func directive(slot: int) -> int:
 	return _act("directive", _loop.player_directive.bind(slot))
 
 
-## Uses the held Campaign in slot, on the chosen hand cards when it asks for any.
+## Uses the held Campaign in `slot`, on the hand cards `card_ids` when it needs any.
 func campaign(slot: int, card_ids: Array[int] = []) -> int:
 	return _act("campaign", _loop.player_campaign.bind(slot, card_ids.duplicate()))
 
 
-## Leaves the opening, where a Campaign could be used, for the round's first play.
+## Ends the opening, where a Campaign could be used, and goes on to the round's first play.
 func begin_round() -> int:
 	return _act("begin_round", _loop.player_begin)
 
 
-## Buys the Campaign on the state store's counter, or the black market's.
+## Buys the Campaign in `slot` on the state store's counter, or the black market's when
+## `market` is true.
 func campaign_buy(slot: int, market: bool = false) -> int:
 	if market:
 		return _act("campaign_buy", _loop.player_market_campaign.bind(slot))
 	return _act("campaign_buy", _loop.player_campaign_buy.bind(slot))
 
 
-## Sells the held Cadre at index back to the state store, or the black market, for part
-## of its price there (ADR 0040).
+## Sells the held Cadre at `index` back to the state store, or the black market when
+## `market` is true, for part of its price there.
 func sell_cadre(index: int, market: bool = false) -> int:
 	return _act("sell_cadre", _loop.player_sell_cadre.bind(index, market))
 
 
-## Sells the held Campaign at index back to the state store, or the black market.
+## Sells the held Campaign at `index` back to the state store, or the black market when
+## `market` is true.
 func sell_campaign(index: int, market: bool = false) -> int:
 	return _act("sell_campaign", _loop.player_sell_campaign.bind(index, market))
 
 
-## Marks a deck card at the state store's desk, or the black market's, for the rest of
-## the run (ADR 0041).
+## Marks deck card `card_id` at the state store's desk, or the black market's when `market`
+## is true, for the rest of the run.
 func mark_card(card_id: int, market: bool = false) -> int:
 	return _act("mark_card", _loop.player_mark_card.bind(card_id, market))
 
 
-## Enacts the state store's Reform for the rest of the run (ADR 0021).
+## Enacts the state store's Reform in `slot` for the rest of the run.
 func reform(slot: int) -> int:
 	return _act("reform", _loop.player_reform.bind(slot))
 
 
-## Buys the envelope on the state store's counter, or the black market's Parcel, and
-## opens it at once (ADR 0021).
+## Buys the envelope in `slot` on the state store's counter, or the black market's Parcel
+## when `market` is true, and opens it at once.
 func envelope_buy(slot: int, market: bool = false) -> int:
 	if market:
 		return _act("envelope_buy", _loop.player_market_envelope.bind(slot))
 	return _act("envelope_buy", _loop.player_envelope_buy.bind(slot))
 
 
-## Keeps the open envelope's item at index, or nothing with TAKE_NOTHING. A card for the
-## deck goes in place of the deck card in out (ADR 0042).
+## Keeps the open envelope's item at `index`, or nothing with TAKE_NOTHING. A card for the
+## deck replaces the deck card `out`.
 func envelope_pick(index: int, out: int = NO_CARD) -> int:
 	return _act("envelope_pick", _loop.player_envelope_pick.bind(index, out))
 
 
-## Buys the state store's card in slot for the communal deck, in place of the deck card
-## in out, for the rest of the run (ADR 0042). It is the loop's player_deck_card(), so a
-## refusal names the command as the record does: deck_card.
+## Buys the state store's card in `slot` for the communal deck, replacing the deck card
+## `out`, for the rest of the run. A refusal names the command "deck_card", as the loop does.
 func exchange_card(slot: int, out: int) -> int:
 	return _act("deck_card", _loop.player_deck_card.bind(slot, out))
 
@@ -368,7 +364,7 @@ func leave_reeducation() -> int:
 	return _act("leave_reeducation", _loop.leave_reeducation)
 
 
-## What the run waits on now, one of the AWAIT constants.
+## Returns what the run waits on, one of the AWAIT constants.
 func awaiting() -> int:
 	return _loop.awaiting()
 
@@ -378,12 +374,12 @@ func is_last_set() -> bool:
 	return _loop.is_last_set()
 
 
-## The current Set's events so far, for a view that joins mid-Set.
+## Returns the current Set's events so far, for a view that opens mid-Set.
 func set_events() -> Array[RunEvent]:
 	return _loop.events().duplicate()
 
 
-## Lets the run go, as when the arrival ends: no save or profile is touched.
+## Discards the run without touching any save or profile.
 func drop() -> void:
 	_searches.let_go()
 	_loop = null
@@ -398,42 +394,40 @@ func drop() -> void:
 	file_watch.dropped()
 
 
-## Takes figures reported from outside the game as official (ADR 0022), by
-## RunCorrections' names. The file's detectors send it; it is a command like any other.
+## Accepts figures found altered outside the game as the official ones, keyed by
+## RunCorrections names. The file detectors send it.
 func books(reported: Dictionary) -> int:
 	return _act("books", _loop.player_books.bind(reported.duplicate()))
 
 
-## For development tools and tests only: after changing the run's figures directly, tells
-## the second book the change was meant, so the next command compares against it.
+## For development tools and tests only: after changing the run's figures directly, reseals
+## the second book so the next command compares against the new figures.
 func reseal_book() -> void:
 	if _loop != null:
 		file_watch.sealed(_loop)
 
 
-## A whole copy of the run state, for tests and development tools that change or keep
-## one. The UI may not call it: a screen reads the run through run and the other views,
-## and the UI boundary check holds it to that.
+## Returns a full copy of the run state, for tests and development tools. The UI must not
+## call it; screens read the run through `run` and the other views.
 func state_copy() -> RunState:
 	return RunState.from_dict(_loop.state.to_dict())
 
 
-## The run's loop itself, for tests and development tools that set up or read what no
-## command reaches. The UI may not call it: it reaches a run only through commands and
-## queries, and the UI boundary check holds it to that.
+## Returns the run loop itself, for tests and development tools that set up or read what no
+## command reaches. The UI must not call it; it uses commands and views.
 func run_loop() -> RunLoop:
 	return _loop
 
 
 func _attach(loop: RunLoop, saves: SaveService) -> void:
-	# A search still running for the loop this one replaces is thrown away when it ends.
+	# A search still running for the loop being replaced is discarded when it ends.
 	_searches.let_go()
 	_loop = loop
 	_loop.decisions.searcher = _runner.search if live_search else Callable()
 	_loop.decisions.answered_outside = live_search
 	_loop.decisions.weights = search_weights
-	# A replayed loop may hold events banking appended unseen; the view reads those from
-	# set_events(), so the listener starts after them.
+	# A replayed loop may hold events nobody has seen; views read those from set_events(),
+	# so the listener starts after them.
 	_loop.set_log.flush()
 	_saves = saves
 	run = RunView.new(loop.state)
@@ -445,8 +439,8 @@ func _attach(loop: RunLoop, saves: SaveService) -> void:
 	seats = RunSeatsView.new(loop)
 	_latch_stage()
 	_loop.set_log.on_add = func(event: RunEvent) -> void:
-		# The art's stage is read from the profile at each round's start, before the table
-		# hears of it, and never inside a round (ADR 0025).
+		# The art stage is latched from the profile at each round's start, before the table
+		# sees the event, and never inside a round.
 		if event.type == RunEvent.Type.SET_STARTED or event.type == RunEvent.Type.DEALT:
 			_latch_stage()
 		event_emitted.emit(event)
@@ -460,10 +454,10 @@ func _latch_stage() -> void:
 		ArtStages.latch(_profile)
 
 
-## Handles one command: the file's detectors look first, and what they correct is saved
-## before the command goes on (ADR 0022).
+# Runs one command. The file detectors check first, and anything they correct is saved
+# before the command goes on.
 func _act(command: String, act: Callable) -> int:
-	# A search let go of when the controller left the tree is made now, before the command.
+	# A search pending from when the controller left the tree is finished before the command.
 	if not is_inside_tree():
 		settle_search()
 	if file_watch.check(_loop):
@@ -484,8 +478,8 @@ func _finish(command: String, reason: RunLoop.Reason) -> int:
 	return reason
 
 
-## Hands in a searched villager's play when its search on the pool has finished, and
-## starts the search for a villager the loop stands still for if none runs (ADR 0030).
+# Hands in a villager's play when its search has finished, and starts the search for the
+# villager the loop is waiting on if none is running.
 func _process(_delta: float) -> void:
 	var decided: BotPlay = _searches.poll(_loop)
 	if decided != null:
@@ -494,15 +488,15 @@ func _process(_delta: float) -> void:
 		_searches.serve(_loop)
 
 
-## Nothing polls a search once the controller leaves the tree, so every one is stopped
-## and waited for, and its play thrown away. The loop still stands still for the villager:
-## back in the tree its search starts again, and outside it is made at the next command.
+# Nothing polls searches once the controller leaves the tree, so each is stopped, awaited
+# and discarded. The loop still waits for the villager: back in the tree its search
+# restarts, and outside the tree it is made at the next command.
 func _exit_tree() -> void:
 	_searches.wait_all()
 
 
-## For tools and tests that drive a run without frames: waits for the play of the villager
-## the loop stands still for, on this thread, and hands it in, as frames would.
+## For tools and tests that drive a run without frames: blocks until the villager the loop
+## is waiting on has played, and hands the play in.
 func settle_search() -> void:
 	if not _awaits_villager():
 		return
@@ -512,8 +506,8 @@ func settle_search() -> void:
 	_hand_in(decided)
 
 
-## Searches still running on the pool, for tests: one for the villager awaited now, and
-## any let go of that have yet to finish.
+## Returns the number of searches still running on the pool: the one for the awaited
+## villager plus abandoned ones not yet finished. For tests.
 func searches_running() -> int:
 	return _searches.running()
 
@@ -522,10 +516,9 @@ func _awaits_villager() -> bool:
 	return _loop != null and _loop.awaiting() == RunLoop.Awaiting.VILLAGER_SEARCH
 
 
-## Answers a villager the loop stands still for (ADR 0030). In the tree its search starts on
-## the pool and _process hands the play in. Outside it, as for a caller that never runs
-## frames, each such villager is searched at once on this thread. True when plays went
-## in here.
+# Answers a villager the loop is waiting on. In the tree its search starts on the pool and
+# _process hands the play in. Outside the tree each such villager is searched at once on
+# this thread. Returns true when plays were handed in here.
 func _serve() -> bool:
 	if not _awaits_villager():
 		return false
@@ -543,9 +536,9 @@ func _search_now() -> BotPlay:
 	return _runner.search(request.view, request.legal, request.table, request.config)
 
 
-## A searched play goes in as a command's result does: its events out, the run saved,
-## and the second book sealed again over the figures the play changed, since a play can
-## end a round and bank Grain, before anyone is told what the run waits on now.
+# Hands in a searched play like a command's result: flushes events, saves, and reseals the
+# second book over figures the play changed (a play can end a round and bank Grain), before
+# announcing what the run waits on.
 func _hand_in(decided: BotPlay) -> void:
 	var reason: RunLoop.Reason = _loop.villager_play(decided)
 	assert(reason == RunLoop.Reason.OK, "The loop refused the play it stood still for")
@@ -556,8 +549,8 @@ func _hand_in(decided: BotPlay) -> void:
 	awaiting_changed.emit(_loop.awaiting())
 
 
-## Writes the run save, with the ledger's numbers and the content's stamp (ADR 0033)
-## beside it under the seal, then the ledger itself once the save is whole (ADR 0022).
+# Writes the run save with the ledger's numbers and the content stamp as extras, then the
+# ledger once the save is written.
 func _save() -> void:
 	if _saves == null:
 		return
@@ -567,10 +560,9 @@ func _save() -> void:
 		file_watch.written(extras)
 
 
-## Writes the village's memory to the profile once a Set's summary is folded in, so it
-## survives the run whether it ends or is abandoned, and at the run's end its record.
-## ProfileCommits takes each only once. A write that fails leaves the profile owed what
-## the run has reached, until a later one takes it.
+# Writes the village's memory to the profile at a Set's end, and the run's record at the run's
+# end. ProfileCommits applies each only once. A failed write leaves the profile owed
+# until a later write succeeds.
 func _remember(at: RunFlow.State) -> void:
 	if _profile == null:
 		return

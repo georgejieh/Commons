@@ -1,18 +1,18 @@
 class_name Surnames
 extends RefCounted
-## The player's family name (ADR 0028): what the surname field accepts, the village
-## surnames it refuses, the surnames it offers, and the name a run and its pages use.
-## Village and youth surnames are string keys, so they are compared as they read.
+## The player's surname: input cleaning, refusal of village surnames, the offered surnames
+## and full-name formatting. Village surnames are string keys, so they are compared by
+## their translated text.
 
-## The most letters a surname may have.
+## Maximum number of letters in a surname.
 const LONGEST: int = 12
-## The string key of the refusal for a surname a village family already bears.
+## String key for refusing a surname a village family already has.
 const REFUSED_KEY: String = "surname.refused"
-## The string key of the refusal for a surname that is empty, too long or not plain letters.
+## String key for refusing a surname that is empty, too long or not plain letters.
 const LENGTH_KEY: String = "surname.length"
 
 
-## Every village and youth surname key's text, for naming a run.
+## Translated text of every village and youth surname key, for naming a run.
 static func texts(village: VillageBook = RunDefaults.VILLAGE) -> Dictionary[String, String]:
 	var found: Dictionary[String, String] = {}
 	for family: FamilyDef in village.families + village.youth_templates:
@@ -22,23 +22,23 @@ static func texts(village: VillageBook = RunDefaults.VILLAGE) -> Dictionary[Stri
 	return found
 
 
-## What the field keeps of typed text: Latin letters only, at most LONGEST, the first
-## capitalised and the rest lowered.
+## Cleans typed text: keeps Latin letters only, at most LONGEST, capitalising the first
+## and lowercasing the rest.
 static func clean(typed: String) -> String:
 	var letters: String = ""
 	for character: String in typed:
 		var code: int = character.unicode_at(0)
-		var upper: bool = code >= 65 and code <= 90
-		var lower: bool = code >= 97 and code <= 122
-		if (upper or lower) and letters.length() < LONGEST:
+		var is_upper: bool = code >= 65 and code <= 90
+		var is_lower: bool = code >= 97 and code <= 122
+		if (is_upper or is_lower) and letters.length() < LONGEST:
 			letters += character
 	if letters.is_empty():
 		return ""
 	return letters.left(1).to_upper() + letters.substr(1).to_lower()
 
 
-## Why a surname cannot be taken, in words, or "" when it can: too short, or a village
-## family's already.
+## Player-facing reason a surname is refused (invalid, or a village family's), or "" if
+## it is accepted.
 static func refusal(surname: String) -> String:
 	var cleaned: String = clean(surname)
 	if cleaned.is_empty() or cleaned != surname:
@@ -48,7 +48,7 @@ static func refusal(surname: String) -> String:
 	return ""
 
 
-## True when a family of the village is called this.
+## True when a village family has this surname, ignoring case.
 static func village_holds(surname: String) -> bool:
 	for family: FamilyDef in RunDefaults.VILLAGE.families:
 		if TranslationServer.translate(family.name_key).to_lower() == surname.to_lower():
@@ -56,12 +56,12 @@ static func village_holds(surname: String) -> bool:
 	return false
 
 
-## The common surnames the first launch offers as tickets.
+## The surnames offered to choose from on first launch.
 static func offered() -> Array[String]:
 	return RunNames.BOOK.offered_surnames.duplicate()
 
 
-## One of the offered surnames, drawn from seed.
+## One of the offered surnames, drawn from `seed_value`.
 static func pick(seed_value: int) -> String:
 	var stream: RandomStream = RandomStream.new(seed_value)
 	return RunNames.BOOK.offered_surnames[stream.next_int(
@@ -69,18 +69,18 @@ static func pick(seed_value: int) -> String:
 	)]
 
 
-## The surname the profile holds, or the fallback for one that holds none.
+## The profile's surname, or the fallback if it has none.
 static func of_profile(profile: SaveService) -> String:
 	return or_fallback(Profile.read(profile).surname)
 
 
-## The surname, or the book's fallback when it is empty.
+## The surname, or the name book's fallback if it is empty.
 static func or_fallback(surname: String) -> String:
 	return RunNames.BOOK.fallback_surname if surname.is_empty() else surname
 
 
-## Writes a new surname to the profile, keeping all else. False, with nothing written,
-## for one the field would refuse.
+## Saves a new surname to the profile, leaving the rest unchanged. Returns false and writes
+## nothing if the surname is refused or the write fails.
 static func change(profile: SaveService, surname: String) -> bool:
 	if not refusal(surname).is_empty():
 		return false
@@ -89,8 +89,7 @@ static func change(profile: SaveService, surname: String) -> bool:
 	return Profile.write(profile, data) == OK
 
 
-## "Jianguo Wang": a person's name as the pages that introduce them print it, or the
-## surname alone for one with no given name.
+## A full name such as "Jianguo Wang", or the surname alone if there is no given name.
 static func full_name(given: String, surname: String) -> String:
 	if given.is_empty():
 		return surname

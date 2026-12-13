@@ -1,14 +1,13 @@
 class_name ProfileData
 extends RefCounted
-## What the profile save holds (ADR 0025), as typed values. Profile reads and writes it;
-## ProfileCommits decides what a run may change in it. A new profile is every field at
-## its empty value.
+## The typed contents of the profile save. Profile reads and writes it; ProfileCommits
+## decides what a run may change in it. A new profile has every field empty.
 
-## The most finished runs the history keeps; the oldest drop off.
+## Maximum finished runs kept in history; the oldest are dropped.
 const HISTORY_CAP: int = 50
-## The top of the hidden corruption, which is kept clamped to 0 and this.
+## Upper bound of the hidden corruption, which is clamped between 0 and this.
 const CORRUPTION_MAX: float = 100.0
-## A key written since schema 2 began: a profile from before it reads it from its history.
+## Key of the landlord ending count. Older profiles lack it and derive it from history.
 const LANDLORD_ENDINGS_KEY: String = "landlord_endings"
 ## Keys every schema 4 profile holds.
 const KEYS: Array[String] = [
@@ -35,39 +34,38 @@ var generation: int = 0
 var finished_runs: int = 0
 ## Full runs that survived the last Year.
 var wins: int = 0
-## Full runs that ended in a landlord's ending, not a death. Kept as a count, so an unlock
-## that depends on one outlives the history's cap.
+## Full runs that ended in a landlord's ending, not a death. Stored as a count so it
+## survives the history cap.
 var landlord_endings: int = 0
 ## One entry per finished full run, newest last, at most HISTORY_CAP.
 var history: Array[HistoryEntry] = []
-## What the last finished run left the next one: a kind and its values, empty for none.
+## Kind of lineage the last finished run left for the next one; empty for none.
 var lineage_kind: String = ""
-## The values of that lineage, as its kind defines them.
+## Values of that lineage, as its kind defines them.
 var lineage_values: Dictionary = {}
-## The highest stake unlocked.
+## The highest unlocked stake.
 var stake: int = 0
-## From 0 to CORRUPTION_MAX, kept clamped (ADR 0018).
+## Hidden corruption, clamped between 0 and CORRUPTION_MAX.
 var corruption: float = 0.0:
 	set(value):
 		corruption = clampf(value, 0.0, CORRUPTION_MAX)
-## One-time tooltips already shown, and the arrival once it is done or skipped (ADR 0026).
+## One-time tooltips already shown, and the tutorial once it is done or skipped.
 var seen: Array[String] = []
-## The family's surname (ADR 0028), or empty before the player has set one.
+## The family's surname, or empty before the player has set one.
 var surname: String = ""
-## The run whose Quotas the profile last took; with committed_quota, it means a Quota is
-## never taken twice (ADR 0025).
+## ID of the run whose Quotas the profile last took. With committed_quota it prevents
+## taking a Quota twice.
 var committed_run: String = ""
-## The last Quota the profile took from committed_run, or -1 for none.
+## The last Quota taken from committed_run, or -1 for none.
 var committed_quota: int = -1
-## How far each family has drifted over the generations (ADR 0028), written with the
-## generation each full run starts.
+## How far each family has drifted over the generations; updated when a full run starts.
 var drift: VillageDrift = VillageDrift.new()
-## The family's file (ADR 0022): every offence the game acted on, oldest first. Nothing
-## clears it but deleting the profile.
+## The family's file: every offence the game acted on, oldest first. Only deleting the
+## profile clears it.
 var file: Array[FileEntry] = []
 
 
-## The profile a saved dictionary holds.
+## Creates the profile from its saved dictionary.
 static func from_dict(data: Dictionary) -> ProfileData:
 	var profile: ProfileData = ProfileData.new()
 	profile.memory = VillageMemory.from_dict(data["memory"])
@@ -96,7 +94,7 @@ static func from_dict(data: Dictionary) -> ProfileData:
 	return profile
 
 
-## The profile as it is saved.
+## The profile as a dictionary for saving.
 func to_dict() -> Dictionary:
 	var entries: Array[Dictionary] = []
 	for entry: HistoryEntry in history:
@@ -122,25 +120,24 @@ func to_dict() -> Dictionary:
 	}
 
 
-## True when history holds a record of the run.
+## True when history has a record of the run.
 func has_run(run_id: String) -> bool:
 	return history.any(func(entry: HistoryEntry) -> bool: return entry.run_id == run_id)
 
 
-## True when the file holds an entry under the key.
+## True when the family's file has an entry with this key.
 func has_entry(key: String) -> bool:
 	return file.any(func(entry: FileEntry) -> bool: return entry.key == key)
 
 
-## Adds a finished run's record, dropping the oldest past the cap.
+## Adds a finished run's record, dropping the oldest beyond HISTORY_CAP.
 func add_history(entry: HistoryEntry) -> void:
 	history.append(entry)
 	while history.size() > HISTORY_CAP:
 		history.pop_front()
 
 
-## The landlord endings the history holds, which a profile from before the count began
-## starts from.
+## Number of landlord endings in history, used to start the count for older profiles.
 func history_landlord_endings() -> int:
 	var count: int = 0
 	for entry: HistoryEntry in history:
@@ -149,12 +146,12 @@ func history_landlord_endings() -> int:
 	return count
 
 
-## A whole number from 0, as JSON reads one.
+## True when `value` is a non-negative whole number (JSON reads integers as floats).
 static func is_count(value: Variant) -> bool:
 	return (value is int or value is float) and value >= 0 and value == floorf(value)
 
 
-## True when data is a whole schema 4 profile: every field, each of its kind.
+## True when `data` is a complete schema 4 profile with every field of the right type.
 static func is_valid(data: Dictionary) -> bool:
 	for key: String in KEYS:
 		if not data.has(key):
@@ -199,7 +196,7 @@ static func _history_valid(value: Variant) -> bool:
 	return true
 
 
-## An array of strings.
+## True when `value` is an array of strings.
 static func _strings_valid(value: Variant) -> bool:
 	if not value is Array:
 		return false
@@ -210,7 +207,7 @@ static func _strings_valid(value: Variant) -> bool:
 	return true
 
 
-## A map of families to four counts each, every count a saved float.
+## True when `value` maps families to one saved float per SetSummary kind.
 static func _memory_valid(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
@@ -239,12 +236,12 @@ static func _committed_valid(value: Variant) -> bool:
 		return false
 	var committed: Dictionary = value
 	var quota: Variant = committed.get("quota")
-	# From -1, for no Quota taken yet.
-	var number: bool = quota is int or quota is float
-	return committed.get("run_id") is String and number and is_count(quota + 1)
+	# The quota starts at -1 (none taken yet), so it is checked after adding 1.
+	var is_number: bool = quota is int or quota is float
+	return committed.get("run_id") is String and is_number and is_count(quota + 1)
 
 
-## A float saved as its 16 hex digits of bits (RunState.float_text).
+## True when `value` is a float saved as 16 hex digits of bits (RunState.float_text).
 static func _float_text_valid(value: Variant) -> bool:
 	if not value is String:
 		return false

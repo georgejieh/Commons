@@ -1,34 +1,33 @@
 class_name EndingView
 extends RefCounted
-## A run's end as the ending screen shows it (ADR 0024), as plain values with every
-## string already filled in. It is worked out from the run state alone, so a save loaded
-## at the run's end shows the same page.
+## The ending screen's content for a finished run, as plain values with all text filled in.
+## Built from the run state alone, so a save loaded at the run's end shows the same page.
 
-## The ending's ID, or the death's.
+## Id of the ending or death.
 var id: String = ""
 ## True when the run ended in a death rather than an ending.
 var death: bool = false
-## The heading of the ending's page.
+## Heading of the ending's page.
 var title: String = ""
-## The paragraph under the heading, with the family name and the Year filled in.
+## Paragraph under the heading, with the family name and the Year filled in.
 var text: String = ""
-## Famine as the run ended.
+## Famine at the end of the run.
 var famine: int = 0
-## Denunciation as the run ended.
+## Denunciation at the end of the run.
 var denunciation: int = 0
 ## True when the family ended the run as a landlord.
 var landlord: bool = false
 ## The epilogue's lines, filled in, in order.
 var lines: Array[String] = []
-## The historical note under the epilogue, or empty for an ending without one.
+## Historical note under the epilogue, or empty for an ending without one.
 var note: String = ""
-## Decorative Chinese for the title card, or empty.
+## Decorative Chinese text for the title card, or empty.
 var seal: String = ""
-## The player's full name in this run, for the line under the eyebrow (ADR 0028).
+## The player's full name in this run, shown under the eyebrow.
 var player_name: String = ""
 
 
-## surname is the player's family name, as the endings call them.
+## Builds the view for `state`. `surname` is the player's family name.
 static func of(state: RunState, surname: String) -> EndingView:
 	var params: EndingParams = Endings.DEFAULT_PARAMS
 	var view: EndingView = EndingView.new()
@@ -47,7 +46,7 @@ static func of(state: RunState, surname: String) -> EndingView:
 		var names: PackedStringArray = []
 		for name_key: String in line.name_keys:
 			names.append(TranslationServer.translate(name_key))
-		# The dead line's key lists its names with commas; the others join them in words.
+		# The dead line's key lists its names with commas; the others join them with "and".
 		var values: Dictionary[String, Variant] = {
 			"name": joined(names), "surname": surname, "names": ", ".join(names)
 		}
@@ -61,7 +60,7 @@ static func of(state: RunState, surname: String) -> EndingView:
 	return view
 
 
-## Surnames joined for one line, in roster order: "Sun", "Sun and Gao", "Sun, Gao and Ma".
+## Joins surnames for one line, in roster order: "Sun", "Sun and Gao", "Sun, Gao and Ma".
 static func joined(names: PackedStringArray) -> String:
 	if names.size() <= 1:
 		return "" if names.is_empty() else names[0]

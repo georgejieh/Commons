@@ -1,20 +1,15 @@
 class_name CrashKeep
 extends RefCounted
-## What the launch after an exit that was not clean keeps (ADR 0037): the run save, its
-## backup, the profile, the private ledger and the last session's log, copied into a
-## folder of their own under user://crashes/, before anything is loaded or written. Only
-## the newest folders are kept. Nothing is saved from the crashing copy itself: the saves
-## are already written so that a stop between any two steps leaves one that loads.
-##
-## The engine copies the last session's log to a file named after its base name with the
-## time when the game starts, so by the time this runs that copy is the newest of them
-## that holds the game's start line.
+## After an unclean exit, copies the run save, its backup, the profile, the private ledger
+## and the previous session's log into a new folder under user://crashes/, before anything
+## is loaded or written. Only the newest folders are kept.
 
-## The folder the crash folders are made in.
+## Folder in which the crash folders are made.
 const ROOT: String = "user://crashes"
-## The project setting that holds the engine's live log path.
+## Project setting holding the engine's live log path.
 const LOG_PATH_SETTING: String = "debug/file_logging/log_path"
-## How far into a log its start line is looked for: past the engine's own first lines.
+## Number of lines of a log searched for the start line, which is past the engine's own
+## first lines.
 const START_LINES: int = 40
 
 var _files: Array[String]
@@ -22,8 +17,8 @@ var _root: String
 var _log_path: String
 
 
-## files are the saves to copy, by path; the log path is the engine's live log, whose
-## dated copies sit beside it.
+## `files` are the paths to copy; `log_path` is the engine's live log, beside which its
+## dated copies are found.
 func _init(
 	files: Array[String],
 	root: String = ROOT,
@@ -34,15 +29,15 @@ func _init(
 	_log_path = log_path
 
 
-## The files of the game's own saves, as the Saves autoload names them.
+## Paths of the game's save files: run save, backup, profile and the run's companions.
 static func saves(run: SaveService, profile: SaveService) -> Array[String]:
 	var found: Array[String] = [run.path(), run.backup_path(), profile.path()]
 	found.append_array(run.companions)
 	return found
 
 
-## Copies what there is into a new folder named by stamp, drops the oldest folders past
-## kept, and returns the new folder's path.
+## Copies the existing files into a new folder named `stamp`, deletes the oldest folders
+## beyond `kept`, and returns the new folder's path.
 func preserve(stamp: String, kept: int) -> String:
 	var folder: String = _root.path_join(stamp)
 	DirAccess.make_dir_recursive_absolute(folder)
@@ -57,45 +52,43 @@ func preserve(stamp: String, kept: int) -> String:
 	return folder
 
 
-## The folders kept now, oldest first.
+## Paths of the crash folders, oldest first.
 func folders() -> Array[String]:
 	var found: Array[String] = []
-	for name: String in DirAccess.get_directories_at(_root):
-		found.append(_root.path_join(name))
+	for folder_name: String in DirAccess.get_directories_at(_root):
+		found.append(_root.path_join(folder_name))
 	found.sort()
 	return found
 
 
-## A folder name for now, in the order the folders sort.
+## A folder name for the current time, which sorts chronologically.
 static func stamp_now() -> String:
 	return Time.get_datetime_string_from_system().replace(":", ".")
 
 
-## The newest dated copy of the engine's log that the game itself wrote: a file beside it
-## whose name is its base name followed by a time, with its extension, and whose first
-## lines hold the game's start line. A tool or test run without its own --log-file logs
-## to the same file, so its copies sit among the game's; they are passed over. Times sort
-## as text.
+## Path of the newest dated copy of the engine's log that the game itself wrote, or "".
+## Dated copies are named after the live log plus a time and share its extension. Copies
+## written by tools or tests share the same log file, so those without the game's start line
+## are skipped. Times sort as text.
 func _last_log() -> String:
 	var folder: String = _log_path.get_base_dir()
 	var base: String = _log_path.get_file().get_basename()
 	var extension: String = _log_path.get_extension()
 	var dated: Array[String] = []
-	for name: String in DirAccess.get_files_at(folder):
-		if name == _log_path.get_file() or not name.begins_with(base):
+	for file_name: String in DirAccess.get_files_at(folder):
+		if file_name == _log_path.get_file() or not file_name.begins_with(base):
 			continue
-		if name.get_extension() == extension:
-			dated.append(name)
+		if file_name.get_extension() == extension:
+			dated.append(file_name)
 	dated.sort()
 	dated.reverse()
-	for name: String in dated:
-		if _is_the_games(folder.path_join(name)):
-			return folder.path_join(name)
+	for file_name: String in dated:
+		if _is_the_games(folder.path_join(file_name)):
+			return folder.path_join(file_name)
 	return ""
 
 
-## True when the log's first lines hold the game's start line, which a launch prints
-## before anything else of the game's.
+## True when the log's first lines contain the game's start line.
 static func _is_the_games(log_path: String) -> bool:
 	var file: FileAccess = FileAccess.open(log_path, FileAccess.READ)
 	if file == null:
@@ -110,7 +103,7 @@ static func _is_the_games(log_path: String) -> bool:
 
 func _prune(kept: int) -> void:
 	var found: Array[String] = folders()
-	for at: int in maxi(found.size() - kept, 0):
-		for name: String in DirAccess.get_files_at(found[at]):
-			DirAccess.remove_absolute(found[at].path_join(name))
-		DirAccess.remove_absolute(found[at])
+	for index: int in maxi(found.size() - kept, 0):
+		for file_name: String in DirAccess.get_files_at(found[index]):
+			DirAccess.remove_absolute(found[index].path_join(file_name))
+		DirAccess.remove_absolute(found[index])

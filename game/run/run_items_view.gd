@@ -1,8 +1,8 @@
 class_name RunItemsView
 extends RefCounted
-## The run's Cadres, Campaigns, Reforms, Directives and debuffs: which are held and in
-## force, what each asks for, and whether a held Campaign can be used now. Every list
-## is a copy. RunController builds it over each run it attaches, as controller.items.
+## View of the run's Cadres, Campaigns, Reforms, Directives and debuffs: which are held or in
+## force, what each needs, and whether a held Campaign can be used. Every list is a copy.
+## Built by RunController as controller.items.
 
 var _loop: RunLoop
 
@@ -11,24 +11,24 @@ func _init(loop: RunLoop) -> void:
 	_loop = loop
 
 
-## The Campaigns the player holds, in slot order.
+## Returns the Campaigns the player holds, in slot order.
 func held_campaigns() -> Array[String]:
 	return _loop.state.inventory.consumables.duplicate()
 
 
-## The Reforms in force, in the order they were enacted.
+## Returns the Reforms in force, in the order enacted.
 func held_reforms() -> Array[String]:
 	return _loop.state.reforms.duplicate()
 
 
-## The modifiers in play now: Cadres in slot order, then this Set's debuffs so far.
+## Returns the modifiers in play: Cadres in slot order, then this Set's debuffs so far.
 func active_modifier_ids() -> Array[String]:
 	var ids: Array[String] = _loop.state.inventory.cadres.duplicate()
 	ids.append_array(active_debuff_ids())
 	return ids
 
 
-## This Set's debuffs so far, in the order they arrived.
+## Returns this Set's debuffs so far, in the order they arrived.
 func active_debuff_ids() -> Array[String]:
 	var state: RunState = _loop.state
 	var ids: Array[String] = []
@@ -38,46 +38,45 @@ func active_debuff_ids() -> Array[String]:
 	return ids
 
 
-## The Set's ladder: one debuff ID per round, round 1 always empty.
+## Returns the Set's debuff ladder: one debuff id per round, round 1 always empty.
 func ladder() -> Array[String]:
 	return _loop.state.debuff_ladder.duplicate()
 
 
-## The current Set's boss twist ID, or an empty string outside boss Sets.
+## Returns the current Set's boss twist id, or empty outside boss Sets.
 func boss() -> String:
 	return _loop.state.boss_id
 
 
-## The held Reforms that give the player's seat a rule that changes play, such as
-## Industrialization, for the rules strip and the Rules sheet.
+## Returns the held Reforms that change the player's play rules, such as Industrialization.
 func table_rule_reforms() -> Array[String]:
 	return RunReforms.table_rule_ids(_loop.state)
 
 
-## The held Cadres a Confiscation left out of this round.
+## Returns the held Cadres a Confiscation left out of this round.
 func confiscated_cadres() -> Array[String]:
 	return _loop.debuffs.confiscated_ids()
 
 
-## The debuff Appeal lifted this round, or an empty ID.
+## Returns the id of the debuff Appeal lifted this round, or empty.
 func lifted_debuff() -> String:
 	return _loop.campaigns.flags.lifted
 
 
-## True when a Cadre's scoring also pays on the player's teammate's plays while the player
-## is a peasant (ADR 0039). No Cadre changes another seat's rules or ranks.
+## True when the Cadre's scoring also applies to the teammate's plays while the player is a
+## peasant.
 func counts_for_teammate(modifier_id: String) -> bool:
 	var definition: ModifierDef = RunDefinitions.modifiers[modifier_id]
 	return definition.counts_for_teammate
 
 
-## True when buying the Cadre asks for a rank first (ADR 0021).
+## True when buying the Cadre requires choosing a rank first.
 func needs_rank(cadre_id: String) -> bool:
 	return RunDefinitions.modifiers.has(cadre_id) and RunDefinitions.modifiers[cadre_id].needs_rank
 
 
-## Where a held Cadre stands in the run: its state line and badge count, both empty when
-## it keeps no state or is not held.
+## Returns a held Cadre's state line and badge count, both empty when it keeps no state or
+## is not held.
 func cadre_standing(cadre_id: String) -> CadreStanding:
 	var state: RunState = _loop.state
 	if not RunDefinitions.modifiers.has(cadre_id) or not state.inventory.cadres.has(cadre_id):
@@ -85,28 +84,28 @@ func cadre_standing(cadre_id: String) -> CadreStanding:
 	return CadreStanding.of(RunDefinitions.modifiers[cadre_id], state.cadre_memos.peek(cadre_id))
 
 
-## The hand types a Directive raises, as Pattern.Type values.
+## Returns the hand types a Directive raises, as Pattern.Type values.
 func directive_types(directive_id: String) -> Array[int]:
 	return RunDefinitions.directives[directive_id].hand_types.duplicate()
 
 
-## Why the held Campaign in slot cannot be used now, as a CampaignEffect.Reason, or
-## CAMPAIGN_OK. With check_cards false the chosen cards are left aside.
+## Returns why the held Campaign in `slot` cannot be used, as a CampaignEffect.Reason, or
+## CAMPAIGN_OK. The chosen `card_ids` are checked only when `check_cards` is true.
 func campaign_reason(slot: int, card_ids: Array[int] = [], check_cards: bool = false) -> int:
 	return _loop.campaign_reason(slot, card_ids.duplicate(), check_cards)
 
 
-## The fewest and most hand cards a Campaign asks for, as x and y.
+## Returns the fewest and most hand cards a Campaign needs, as x and y.
 func campaign_cards(campaign_id: String) -> Vector2i:
 	var definition: CampaignDef = RunDefinitions.campaigns[campaign_id]
 	return Vector2i(definition.min_cards, definition.max_cards)
 
 
-## One of a Campaign's numbers from its data, or 0.
+## Returns the Campaign's data number `key`, or 0 when it has none.
 func campaign_parameter(campaign_id: String, key: String) -> int:
 	return RunDefinitions.campaigns[campaign_id].parameters.get(key, 0)
 
 
-## True for a Campaign tagged private.
+## True when the Campaign is tagged private.
 func is_private_campaign(campaign_id: String) -> bool:
 	return RunDefinitions.campaigns[campaign_id].tag == ModifierDef.Tag.PRIVATE

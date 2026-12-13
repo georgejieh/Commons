@@ -1,16 +1,15 @@
 class_name QuotaClosing
 extends RefCounted
-## What a Set paid and cost as its Quota closed, for the Quota report, read from the Set's
-## events (RunController.set_events) after its last round was scored: the coupons The
-## Bookkeeper paid (ADR 0021), and how far Famine rose, which the log holds even when the
-## rise was cut off at the top.
+## What a Set paid and cost as its Quota closed, for the Quota report: the coupons The
+## Bookkeeper paid and how far Famine rose. Read from the Set's events after its last round
+## was scored.
 
-## The Cadre that pays coupons as a Quota closes, before the Quota pays.
+## Id of the Cadre that pays coupons as a Quota closes, before the Quota pays.
 const BOOKKEEPER: String = "the_bookkeeper"
 
-## The coupons The Bookkeeper paid as the Quota closed.
+## Coupons The Bookkeeper paid as the Quota closed.
 var bookkeeper_paid: int = 0
-## How far Famine rose as the Quota closed, counting a rise cut off at the top.
+## How far Famine rose as the Quota closed, including any rise cut off at the maximum.
 var famine_rise: int = 0
 
 

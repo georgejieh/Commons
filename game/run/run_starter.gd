@@ -1,12 +1,8 @@
 class_name RunStarter
 extends RefCounted
-## The one place a run begins (ADR 0025). From a RunRequest it builds the run's opening
-## state: its identity, starting coupons, the village's memory carried in, and for a full
-## run the village roster, the family's next generation and the village's drift, and
-## everyone's given names (ADR 0028); then the lineage it inherits, its household and its
-## stake's starting meters. It also names the Sets and seat configs
-## each kind plays with, so Continue rebuilds exactly the kind that was saved. The
-## arrival (ADR 0026) plays its script's one Quota and is never saved.
+## Builds a run's opening state from a RunRequest: identity, coupons, carried memory,
+## village roster and names, lineage, household and the stake's starting meters. It also
+## provides the Sets and seat configs of each run kind, so Continue rebuilds the saved kind.
 
 ## The full run's numbers: starting coupons, Sets and seats.
 const FULL_RUN: FullRunParams = preload("res://data/run/full_run.tres")
@@ -16,10 +12,9 @@ const DEMO_RUN: DemoParams = preload("res://data/run/demo.tres")
 const HOUSEHOLDS: HouseholdPool = preload("res://data/run/households/households.tres")
 
 
-## The run's opening state, or null for a request the profile does not allow: a
-## household past the open tier, or a stake past the highest unlocked. A profile of null
-## is left untouched, and the run carries no memory in and takes the request's lineage.
-## A request with all_open plays as if the profile limited nothing, and needs no profile.
+## Returns the run's opening state, or null if the profile does not allow the request (a
+## locked household or stake). With a null profile the run carries no memory and uses the
+## request's lineage. A request with all_open ignores unlocks and needs no profile.
 static func state(request: RunRequest, profile: SaveService = null) -> RunState:
 	if request.all_open and profile != null:
 		return null
@@ -52,8 +47,7 @@ static func state(request: RunRequest, profile: SaveService = null) -> RunState:
 	return opening
 
 
-## A full run names the player and every family; the demo and the arrival name nobody
-## new, and keep only the player's surname.
+## A full run names the player and every family; other kinds set only the player's surname.
 static func _name(
 	opening: RunState, kind: RunIdentity.Kind, surname: String, generation: int
 ) -> void:
@@ -63,8 +57,8 @@ static func _name(
 	RunNames.start(opening, RunDefaults.VILLAGE, surname, generation, Surnames.texts())
 
 
-## True when the profile allows what the request asks: no household or one whose tier is
-## open, and a stake no higher than the highest unlocked.
+## True when the request has no household or an unlocked one, and a stake the profile has
+## reached.
 static func allows(request: RunRequest, data: ProfileData) -> bool:
 	if request.stake < 0 or request.stake > data.stake:
 		return false
@@ -74,8 +68,7 @@ static func allows(request: RunRequest, data: ProfileData) -> bool:
 	return chosen != null and chosen.unlock_tier <= data.finished_runs
 
 
-## A profile that limits nothing, for a request with all_open (ADR 0027): past every
-## unlock tier, a landlord ending behind it, and the highest stake. It is never saved.
+## Returns a profile with every unlock open, for requests with all_open. It is never saved.
 static func everything_open() -> ProfileData:
 	var data: ProfileData = ProfileData.new()
 	data.finished_runs = RunUnlocks.ALL_OPEN
@@ -84,8 +77,7 @@ static func everything_open() -> ProfileData:
 	return data
 
 
-## The lineage first, so the heirloom goes into the plot before the household's cards,
-## then the household, then the stake's starting meters (ADR 0025).
+# The lineage goes first so the heirloom is placed before the household's cards.
 static func _open(opening: RunState, request: RunRequest, lineage: Lineage) -> void:
 	var run: RunParams = RunDefaults.PARAMS
 	RunLineage.apply(opening, lineage.kind, lineage.values, run)
@@ -96,10 +88,8 @@ static func _open(opening: RunState, request: RunRequest, lineage: Lineage) -> v
 	RunOpening.stake(opening, RunStakes.total(request.stake), run)
 
 
-## The families the profile has unlocked beyond those every village starts with (ADR
-## 0025): those that join after enough finished runs, by their own threshold, and those
-## that join after any landlord ending that was not a death, by the profile's count of
-## them, which outlives the history's cap.
+## IDs of the optional families the profile has unlocked: by finished runs, or by any
+## landlord ending (counted in the profile, so history trimming does not lose it).
 static func unlocked_families(data: ProfileData) -> Array[String]:
 	var unlocked: Array[String] = []
 	var landlord: bool = data.landlord_endings > 0
@@ -124,8 +114,7 @@ static func starting_coupons(kind: RunIdentity.Kind) -> int:
 	return DEMO_RUN.starting_coupons
 
 
-## The Sets a kind of run plays: the full run's eight Years, the demo's one, or the
-## arrival's one Quota.
+## The Sets a run of this kind plays.
 static func sets(kind: RunIdentity.Kind) -> SetConfig:
 	match kind:
 		RunRequest.FULL:
@@ -135,15 +124,14 @@ static func sets(kind: RunIdentity.Kind) -> SetConfig:
 	return SetConfig.new(DEMO_RUN.sets)
 
 
-## The arrival's request: its own seed, and never the profile.
+## The tutorial's request: it uses the script's seed and never writes the profile.
 static func tutorial() -> RunRequest:
 	var request: RunRequest = RunRequest.new(RunRequest.TUTORIAL, RunTutorial.SCRIPT.seed_value)
 	request.writes_profile = false
 	return request
 
 
-## One config per seat. A full run seats its roster each Set, which replaces the
-## villagers' configs; the demo plays its two fixed villagers by its tiers.
+## One bot config per demo seat. A full run replaces these with its roster each Set.
 static func configs() -> Array[BotConfig]:
 	var configs_out: Array[BotConfig] = []
 	for tier: int in DEMO_RUN.tiers:
@@ -151,8 +139,7 @@ static func configs() -> Array[BotConfig]:
 	return configs_out
 
 
-## The kind of run a save holds, read from its checkpoint, or the demo's for a save that
-## names none.
+## The kind of run a save holds, or the demo's if its checkpoint names none.
 static func saved_kind(data: Dictionary) -> RunIdentity.Kind:
 	var checkpoint: Variant = data.get("checkpoint")
 	if not checkpoint is Dictionary:

@@ -1,26 +1,25 @@
 class_name SaveLoad
 extends RefCounted
-## What reading a save found. notice_key names a string to show the player, or is empty.
-## extras is what was kept beside the data under the same seal. tampered is true when the
-## file read is at a schema that seals and its seal was missing or wrong (ADR 0022): it
-## still loaded, since its shape was valid. NEWER_VERSION is a save a newer build wrote,
-## which this one cannot read and keeps (ADR 0037): not damaged, and never written over.
+## Result of reading a save: its status, data, extras and notice. A tampered file (sealed
+## schema with a missing or wrong seal) still loads because its shape is valid.
+## NEWER_VERSION marks a save from a newer build, which is kept and never overwritten.
 
-## How a read went: the save, the save restored from its backup, neither readable, no
-## file, or a save a newer build wrote.
+## Outcome of a read: the save, the save restored from its backup, neither readable, no
+## file, or a save from a newer build.
 enum Status { OK, RESTORED_FROM_BACKUP, UNREADABLE, MISSING, NEWER_VERSION }
 
-## How the read went.
+## Outcome of the read.
 var status: Status
-## The save's data, or empty when it could not be read.
+## The save's data, or empty if it could not be read.
 var data: Dictionary
-## The string key of the notice to show the player, or empty for none.
+## String key of the notice to show the player, or empty for none.
 var notice_key: String
-## What was kept beside the data under the same seal.
+## Extra values stored beside the data under the same seal.
 var extras: Dictionary = {}
 ## True when the file's seal was missing or wrong at a schema that seals.
 var tampered: bool = false
-## The seal the file's values make, which names a tampered file; empty otherwise.
+## The seal computed from the file's values, which identifies a tampered file; empty
+## otherwise.
 var seal: String = ""
 
 

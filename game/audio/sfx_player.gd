@@ -1,22 +1,20 @@
 class_name SfxPlayer
 extends Node
-## Sound effects, owned by the Audio autoload as Audio.effects: one player per
-## take on the Effects bus, because changing a player's stream cuts the copies still
-## ringing. Takes play round-robin, pitch nudged from the cosmetic random stream. Events
-## with no sound in the bank stay silent.
+## Plays sound effects on the Effects bus, owned by the Audio autoload as Audio.effects.
+## Takes of a sound play round-robin, each on its own player, with the pitch varied by the
+## cosmetic random stream.
 
 ## The bank of sound effects, each with its takes, volume, pitch spread and voices.
 const BANK: SfxBank = preload("res://data/audio/sfx_bank.tres")
 
-## The cosmetic stream is outside any run, so sound never moves a run's random state.
+# The cosmetic stream is separate from any run's, so sound never changes a run's random state.
 var _random: RandomStream = RandomStream.new(RandomStreams.derive_seed(0, RandomStreams.COSMETIC))
 var _players: Dictionary[String, AudioStreamPlayer] = {}
 var _next_take: Dictionary[String, int] = {}
 
 
-## Plays the sound for an event name, semitones above its own pitch, so a scored
-## play's ticks and chimes can step up or down as they go. Returns false when the event has
-## no sound.
+## Plays the sound `id`, shifted by `semitones` from its own pitch. Returns false when the
+## bank has no sound for it.
 func play(id: String, semitones: float = 0.0) -> bool:
 	var sound: SfxSound = BANK.sound(id)
 	if sound == null or sound.streams.is_empty():
@@ -30,7 +28,7 @@ func play(id: String, semitones: float = 0.0) -> bool:
 	return true
 
 
-## The take the next play of a sound will use, for tests.
+## Index of the take the next play of `id` uses. For tests.
 func next_take(id: String) -> int:
 	return _next_take.get(id, 0)
 

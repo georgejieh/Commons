@@ -1,31 +1,30 @@
 class_name SetupView
 extends RefCounted
-## What run setup offers a full run (ADR 0025), read from the profile: the households,
-## open or locked by finished runs; the stakes, unlocked up to the profile's highest; the
-## one line saying what the last generation left; the generation this run will be, and
-## the player's own name in it, drawn from the seed the run will start with (ADR 0028).
-## Only the first locked stake says how it opens, since its line names the stake below.
+## What run setup offers a full run, read from the profile: households and stakes with their
+## unlock state, what the last generation left, the next generation number and the player's
+## name drawn from the run's seed.
 
 ## One sheet for each household, open or locked by finished runs.
 var households: Array[UnlockSheet] = []
-## One sheet for each stake, open up to the profile's highest.
+## One sheet for each stake, open up to the profile's highest. Only the first locked stake
+## says how it opens.
 var stakes: Array[UnlockSheet] = []
-## What was inherited, in one line, or empty for nothing.
+## One line describing what was inherited, or empty.
 var inherited: String = ""
-## The generation the next run is, from 1.
+## Generation number of the next run, from 1.
 var generation: int = 1
-## The highest stake unlocked, which the page opens on.
+## The highest unlocked stake, which setup selects first.
 var top_stake: int = 0
-## "Jianguo Zhang": the name the player will have in a run started from the seed.
+## The player's full name in a run started from the seed, such as "Jianguo Zhang".
 var player_name: String = ""
 
 
-## Setup as the profile leaves it, with the player's name drawn from seed_value.
+## Setup for the profile, with the player's name drawn from `seed_value`.
 static func of(profile: SaveService, seed_value: int = 0) -> SetupView:
 	return from_data(Profile.read(profile), seed_value)
 
 
-## Setup from profile data already read, as of does.
+## Same as `of`, from profile data already read.
 static func from_data(data: ProfileData, seed_value: int = 0) -> SetupView:
 	var view: SetupView = SetupView.new()
 	view.generation = data.generation + 1
@@ -64,13 +63,13 @@ static func from_data(data: ProfileData, seed_value: int = 0) -> SetupView:
 	return view
 
 
-## The household run setup opens on.
+## ID of the household setup selects first.
 func default_household() -> String:
 	return RunStarter.HOUSEHOLDS.default_id
 
 
-## The rules a stake plays under, one line each: its own and every lower stake's, which it
-## keeps, or the base's line alone for the base.
+## Rule lines for a stake: its own and those of every lower stake, or just the base line
+## for stake 0.
 func stake_rules(stake: int) -> Array[String]:
 	var lines: Array[String] = []
 	for index: int in range(1, stake + 1):
@@ -80,7 +79,7 @@ func stake_rules(stake: int) -> Array[String]:
 	return lines
 
 
-## The one line naming what a lineage leaves, or empty for none.
+## One line naming what a lineage leaves, or empty if it leaves nothing.
 static func inherited_line(kind: String, values: Dictionary) -> String:
 	match kind:
 		RunLineage.HEIRLOOM:

@@ -1,9 +1,8 @@
 class_name DeskView
 extends RefCounted
-## A shop's desk as a screen reads it (ADR 0041): whether it marks a card now, whether it
-## has marked one this visit, the enhancement it gives or whether it stamps instead, its
-## price, and why it would refuse a card. It only reads; a use goes through
-## RunController.mark_card.
+## Read-only view of a shop's desk: whether it is open, whether it has marked a card this
+## visit, its enhancement or stamp, its price, and why it would refuse a card. A use goes
+## through RunController.mark_card.
 
 var _desk: MarkDesk
 var _state: RunState
@@ -24,22 +23,22 @@ func used() -> bool:
 	return _desk.used()
 
 
-## The enhancement on offer, or CardInstance.NO_ID at a desk that stamps.
+## Returns the enhancement on offer, or CardInstance.NO_ID at a desk that stamps.
 func offer() -> String:
 	return _desk.offer
 
 
-## True at the desk that stamps cards rather than enhancing them.
+## True when the desk stamps cards instead of enhancing them.
 func stamps() -> bool:
 	return _desk.stamps()
 
 
-## What the desk charges now in coupons, under any raise the books made.
+## Returns the desk's current price in coupons, including any raise from the books.
 func price() -> int:
 	return _desk.price()
 
 
-## The household's coupons now, to set against the price.
+## Returns the household's current coupons.
 func coupons() -> int:
 	return _state.coupons
 
@@ -49,8 +48,8 @@ func affordable() -> bool:
 	return is_open() and not used() and _state.coupons >= price()
 
 
-## Why the desk would refuse the deck card, as the key of the words that say so, or ""
-## when it would mark it.
+## Returns the string key giving why the desk would refuse deck card `card_id`, or "" when
+## it would mark it.
 func refusal(card_id: int) -> String:
 	match _desk.check(card_id, RunLoop.PLAYER):
 		MarkDesk.Reason.OK:

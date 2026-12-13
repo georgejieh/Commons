@@ -1,43 +1,40 @@
 class_name HandModel
 extends RefCounted
-## The player's hand as both table views see it: which cards are selected, how the
-## selection reads, what it would score, and the play a hint offers. Selection is local;
-## playing it goes through RunController.
+## The player's hand as the table views see it: the selection, how it reads and scores,
+## and the hint's play. Selection is local; playing it goes through RunController.
 
-## Emitted after the hand, the selection or the hint's reading changes, so the table
-## views redraw.
+## Emitted after the hand, the selection or the hint's reading changes.
 signal changed
 
-## The label key shown while no card is selected.
+## Label key while no card is selected.
 const KEY_SELECT: String = "hand.reason.select"
-## The label key shown while the selection has no reading yet, or it is not the player's turn.
+## Label key while the selection has no reading yet, or it is not the player's turn.
 const KEY_WAIT: String = "hand.reason.wait"
-## The label key for a selection that forms a play but does not beat the one on the table.
+## Label key for a selection that forms a play but does not beat the play on the table.
 const KEY_DOES_NOT_BEAT: String = "hand.reason.does_not_beat"
-## The label key for a selection that does not beat the play on the table once a debuff folds
-## two ranks into one.
+## Label key for a selection that does not beat the play on the table because a debuff
+## folds two ranks into one.
 const KEY_DOES_NOT_BEAT_FOLDED: String = "hand.reason.does_not_beat_folded"
-## The start of the label key for a selection that is no play; the refusal's name follows.
+## Prefix of the label key for a selection that is not a play; the reason name follows.
 const KEY_INVALID_PREFIX: String = "hand.reason."
-## The start of the label key for a selection that forms a play; the pattern's name follows.
+## Prefix of the label key for a selection that forms a play; the pattern name follows.
 const KEY_PATTERN_PREFIX: String = "pattern."
 
 var _controller: RunController
 var _cards: Array[CardInstance] = []
 var _selected: Dictionary[int, bool] = {}
 var _preview: PlayPreview = null
-## The play the last hint offered, its reading and its cards, so Play plays the reading the
-## hint meant while the selection is still the hint's (ADR 0029).
+# The last hint's play and cards, so Play uses the hint's reading while the selection is
+# still the hint's.
 var _hint: Pattern = null
 var _hint_ids: Array[int] = []
 var _hint_turn: int = -1
-## The bot whose play the hint offers and whose grouping orders the hand.
+# The bot whose play the hint offers and whose grouping orders the hand.
 var _hinter: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM)
 
 
-## The rank a rank folds into when a debuff ranks it as another, such as a 2 that ranks as
-## a 3, or -1 when it ranks as itself. A reordering alone, with no two ranks equal, folds
-## nothing.
+## Returns the rank that `rank` folds into under `mapping` when a debuff ranks it as another
+## (a 2 ranking as a 3), or -1 when it ranks as itself. A pure reordering folds nothing.
 static func fold(rank: int, mapping: PackedByteArray) -> int:
 	if rank >= mapping.size() or mapping[rank] == rank:
 		return -1
@@ -51,7 +48,7 @@ func _init(controller: RunController) -> void:
 	_controller = controller
 
 
-## Reads the player's cards again, keeping the selection of cards still held.
+## Reloads the player's cards, keeping the selection of cards still held.
 func refresh() -> void:
 	_cards = _controller.table.player_cards()
 	var held: Dictionary[int, bool] = {}
@@ -62,9 +59,9 @@ func refresh() -> void:
 	_update()
 
 
-## Shows the hand as a moment at the table still has it, behind the run: without the
-## cards of away, which have yet to come in, and with those of kept, which have yet to
-## leave, unless away names them too. The next refresh() reads the run's hand again.
+## Shows the hand as the table's animation still sees it, behind the run: without the card
+## ids in `away` (not yet arrived) and with the cards in `kept` (not yet gone). The next
+## refresh() reloads the run's hand.
 func stage(kept: Array[CardInstance], away: Array[int]) -> void:
 	var shown: Array[CardInstance] = []
 	for card: CardInstance in _cards + kept:
@@ -77,26 +74,26 @@ func stage(kept: Array[CardInstance], away: Array[int]) -> void:
 	_update()
 
 
-## The player's cards in hand order, as of the last refresh.
+## Returns the player's cards in hand order, as of the last refresh.
 func cards() -> Array[CardInstance]:
 	return _cards
 
 
-## True when the card with this id is selected.
+## True when the card `card_id` is selected.
 func is_selected(card_id: int) -> bool:
 	return _selected.has(card_id)
 
 
-## Selects the card if it is not selected, else unselects it.
+## Flips the selection of card `card_id`.
 func toggle(card_id: int) -> void:
 	set_selected(card_id, not _selected.has(card_id))
 
 
-## Selects or unselects one card; a card not in the hand is ignored.
-func set_selected(card_id: int, on: bool) -> void:
-	if not _holds(card_id) or _selected.has(card_id) == on:
+## Selects or unselects card `card_id`; a card not in the hand is ignored.
+func set_selected(card_id: int, should_select: bool) -> void:
+	if not _holds(card_id) or _selected.has(card_id) == should_select:
 		return
-	if on:
+	if should_select:
 		_selected[card_id] = true
 	else:
 		_selected.erase(card_id)
@@ -111,7 +108,7 @@ func clear() -> void:
 	_update()
 
 
-## Selected card IDs in hand order.
+## Returns the selected card ids in hand order.
 func selected_ids() -> Array[int]:
 	var ids: Array[int] = []
 	for card: CardInstance in _cards:
@@ -120,12 +117,12 @@ func selected_ids() -> Array[int]:
 	return ids
 
 
-## True when the selection reads as a play the player may make now.
+## True when the selection is a play the player may make now.
 func can_play() -> bool:
 	return _preview != null and _preview.can_play()
 
 
-## True when it is the player's turn and a play is on the table to pass on.
+## True when it is the player's turn and there is a play on the table to pass.
 func can_pass() -> bool:
 	var view: SeatView = _controller.table.seat_view()
 	return (
@@ -135,7 +132,8 @@ func can_pass() -> bool:
 	)
 
 
-## The pattern name when the selection forms one, else the reason Play is off.
+## Returns the label key: the pattern's when the selection forms one, else the reason Play
+## is disabled.
 func label_key() -> String:
 	if _selected.is_empty():
 		return KEY_SELECT
@@ -148,19 +146,19 @@ func label_key() -> String:
 	return KEY_PATTERN_PREFIX + type_name.to_lower()
 
 
-## How the selection reads and scores now, or null with nothing chosen.
+## Returns how the selection reads and scores, or null when nothing is selected.
 func preview() -> PlayPreview:
 	return _preview
 
 
-## Where each rank counts now, after any Cadre or debuff has re-ranked it, indexed by rank.
-## Read it once for a sort, not once per card.
+## Returns the rank each rank counts as after any Cadre or debuff, indexed by rank. Call it
+## once per sort, not once per card.
 func rank_map() -> PackedByteArray:
 	return _controller.table.player_table().rank_map
 
 
-## Selects the hint's play and keeps the reading it meant. Returns its cards, or none
-## when the hint is to pass.
+## Selects the hint's play and remembers its reading. Returns its card ids, empty when the
+## hint is to pass.
 func take_hint() -> Array[int]:
 	var play: Pattern = _suggested_play()
 	_hint = play
@@ -173,8 +171,8 @@ func take_hint() -> Array[int]:
 	return _hint_ids.duplicate()
 
 
-## The reading the last hint meant while the selection is still its cards on the same
-## turn, else null.
+## Returns the last hint's reading while the selection is still its cards on the same turn,
+## else null.
 func hint_reading() -> Pattern:
 	if _hint == null or _hint_turn != _plays_so_far():
 		return null
@@ -183,7 +181,7 @@ func hint_reading() -> Pattern:
 	return _hint if ids == _hint_ids else null
 
 
-## Selects exactly these cards.
+## Selects exactly the cards in `ids`.
 func select_only(ids: Array[int]) -> void:
 	_selected.clear()
 	for card_id: int in ids:
@@ -192,8 +190,8 @@ func select_only(ids: Array[int]) -> void:
 	_update()
 
 
-## The cards in suggested play order: the hand split into its fewest plays, each
-## group's cards together, lowest rank first within the leftovers.
+## Returns the cards in suggested play order: the hand split into its fewest plays with
+## each group's cards together, then the leftovers lowest rank first.
 func grouped_cards() -> Array[CardInstance]:
 	var counts: PackedByteArray = PackedByteArray()
 	counts.resize(Ranks.COUNT)
@@ -215,8 +213,7 @@ func grouped_cards() -> Array[CardInstance]:
 	return ordered
 
 
-## The play a Medium bot would make now, or null for a pass or when it isn't the player's
-## turn.
+# The play a Medium bot would make now, or null for a pass or when it is not the player's turn.
 func _suggested_play() -> Pattern:
 	var view: SeatView = _controller.table.seat_view()
 	var legal: Array[Pattern] = _controller.table.legal_moves()
@@ -228,14 +225,14 @@ func _suggested_play() -> Pattern:
 	return null if play.is_pass() else play.pattern
 
 
-## Plays and passes made so far this round, which tells one turn from the next.
+# Number of plays and passes so far this round; changes on every turn.
 func _plays_so_far() -> int:
 	var view: SeatView = _controller.table.seat_view()
 	return -1 if view == null else view.public.history.size()
 
 
-## Why a selection can't be played now. Cards that no longer read, such as cards
-## just played, wait rather than name a key the table lacks.
+# Label key for why a selection cannot be played. Cards that no longer read, such as cards
+# just played, give KEY_WAIT.
 func _refusal_key(reading: PlayReading) -> String:
 	if reading.pattern != null:
 		if reading.reason != RoundState.Reason.DOES_NOT_BEAT:
@@ -246,7 +243,7 @@ func _refusal_key(reading: PlayReading) -> String:
 	return HandModel._invalid_key(reading.invalid_reason)
 
 
-## Every label key that says why the selection can't be played, as _refusal_key picks them.
+## Returns every label key that gives a reason the selection cannot be played.
 static func reason_keys() -> Array[String]:
 	var keys: Array[String] = [KEY_SELECT, KEY_WAIT, KEY_DOES_NOT_BEAT, KEY_DOES_NOT_BEAT_FOLDED]
 	for reason: int in Classification.Reason.values():
@@ -255,7 +252,7 @@ static func reason_keys() -> Array[String]:
 	return keys
 
 
-## The label key for cards that are no play, for reason.
+# Label key for a selection that is not a play, for `reason`.
 static func _invalid_key(reason: int) -> String:
 	return KEY_INVALID_PREFIX + String(Classification.Reason.keys()[reason]).to_lower()
 

@@ -10,29 +10,29 @@ var _stack: Array[String] = []
 var _current: Node = null
 
 
-## host receives each screen as its only child; screens maps IDs to scenes.
+## Sets `host`, which holds the shown screen as its only child, and the `screens` scenes by ID.
 func setup(host: Node, screens: Dictionary[String, PackedScene]) -> void:
 	_host = host
 	_screens = screens
 
 
-## The ID of the screen on top of the stack, or empty with none.
+## ID of the screen on top of the stack, or "" if the stack is empty.
 func current_id() -> String:
 	return "" if _stack.is_empty() else _stack[-1]
 
 
-## The screen node shown now, or null with none.
+## The screen node being shown, or null if none.
 func current() -> Node:
 	return _current
 
 
-## Shows a screen on top of the stack.
+## Pushes a screen onto the stack and shows it.
 func push(screen_id: String) -> Node:
 	_stack.append(screen_id)
 	return _show(screen_id)
 
 
-## Replaces the stack with one screen, for moves with no way back.
+## Clears the stack and shows one screen, for transitions with no way back.
 func replace(screen_id: String) -> Node:
 	_stack.clear()
 	return push(screen_id)
@@ -47,7 +47,7 @@ func back() -> bool:
 	return true
 
 
-## Builds the screen on top of the stack again, keeping the stack. Returns the new one.
+## Rebuilds the screen on top of the stack, keeping the stack. Returns the new screen.
 func reload() -> Node:
 	assert(not _stack.is_empty(), "No screen to reload")
 	return _show(_stack[-1])

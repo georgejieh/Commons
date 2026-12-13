@@ -1,32 +1,30 @@
 class_name VoicePlayer
 extends Node
-## Villager voices, owned by the Audio autoload as Audio.voice. Each seat
-## plays its family's pre-rendered letter sounds on the Voice bus, one per letter as the
-## line types out, pitch-shifted for the line's contour. Nothing is synthesized live.
-## Letters share one polyphonic stream per seat, so a new letter never cuts the last.
-## Stopping a line plays no more letters; the one sounding is a few hundredths of a
-## second with its own fade, so it ends cleanly on its own.
+## Villager voices on the Voice bus, owned by the Audio autoload as Audio.voice. Each seat
+## plays pre-rendered letter sounds from its family's bank, one per letter as the line
+## types out, pitch-shifted by the line's plan. Letters share one polyphonic stream per seat.
 
-## The path of a letter's sound, filled with the letter bank's name and the letter.
+## Path format of a letter sound, filled with the bank name and the letter.
 const BANK_PATH: String = "res://audio/voices/%s/%s.wav"
-## The letters that have a sound in a bank; any other character is only a pause.
+## Letters that have a sound in a bank; any other character is a pause.
 const LETTERS: String = "abcdefghijklmnopqrstuvwxyz"
-## Letters may overlap for a moment when a fast voice outruns a clip.
+## Number of letter sounds that can overlap on one seat.
 const POLYPHONY: int = 3
 
-## 0 to 1, from the dread layers' weights: slows, narrows and quiets new lines.
+## Dread level, 0 to 1, from the dread layers' weights. Higher values slow, narrow and
+## quiet new lines.
 var dread: float = 0.0
 
 var _players: Array[AudioStreamPlayer] = []
 var _playbacks: Array[AudioStreamPlaybackPolyphonic] = []
 var _plans: Array[VoicePlan] = []
-## Each seat's letter sounds by letter. A typed dictionary cannot be nested, so the values
-## are Dictionary[String, AudioStream] kept as Dictionary.
+# Each seat's letter sounds by letter. Typed dictionaries cannot be nested, so the values
+# are Dictionary[String, AudioStream] stored as Dictionary.
 var _banks: Array[Dictionary] = []
 var _elapsed: PackedFloat32Array = PackedFloat32Array()
 var _next: PackedInt32Array = PackedInt32Array()
 var _played: PackedInt32Array = PackedInt32Array()
-## Every bank loaded so far, by name, each a Dictionary[String, AudioStream].
+# Loaded banks by name, each a Dictionary[String, AudioStream].
 var _loaded: Dictionary[String, Dictionary] = {}
 
 
@@ -51,8 +49,8 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
-## Starts seat saying text in voice, from the letter bank named bank, and returns the
-## plan so the text can type out in step. A line already playing at that seat stops.
+## Starts `seat` speaking `text` with letter sounds from `bank`, and returns the plan so the
+## text can type out in step. Replaces a line already playing at that seat.
 func speak(seat: int, text: String, mood: String, voice: VoiceProfile, bank: String) -> VoicePlan:
 	var plan: VoicePlan = VoiceScript.plan(text, mood, voice, dread)
 	_plans[seat] = plan
@@ -62,7 +60,7 @@ func speak(seat: int, text: String, mood: String, voice: VoiceProfile, bank: Str
 	return plan
 
 
-## Sets dread from the dread layers' shown weights: the strongest one. No allocation.
+## Sets `dread` to the strongest shown weight among the dread layers.
 func follow(board: BoardState, layers: Array[HorrorLayer], intensity: float) -> void:
 	var strongest: float = 0.0
 	for index: int in layers.size():
@@ -70,34 +68,34 @@ func follow(board: BoardState, layers: Array[HorrorLayer], intensity: float) -> 
 	dread = strongest
 
 
-## Plays no more of seat's line.
+## Stops the line at `seat`; letters already sounding finish on their own.
 func stop(seat: int) -> void:
 	_plans[seat] = null
 
 
-## Plays no more of any seat's line.
+## Stops every seat's line.
 func stop_all() -> void:
 	for seat: int in Seats.COUNT:
 		stop(seat)
 
 
-## Stops every voice and clears dread, as when leaving the table.
+## Stops every voice and resets `dread` to 0.
 func reset() -> void:
 	stop_all()
 	dread = 0.0
 
 
-## True from a line's first syllable until its last has played, so a new line waits.
+## True while a line is playing at `seat`.
 func is_speaking(seat: int) -> bool:
 	return _plans[seat] != null
 
 
-## Letter sounds started at seat since the game began, for tests.
+## Number of letter sounds started at `seat`. For tests.
 func letters_played(seat: int) -> int:
 	return _played[seat]
 
 
-## Moves every line on by seconds, starting the letters now due. No allocation.
+## Advances every line by `seconds` and starts the letters now due.
 func advance(seconds: float) -> void:
 	for seat: int in Seats.COUNT:
 		var plan: VoicePlan = _plans[seat]
@@ -121,7 +119,7 @@ func _play(seat: int, plan: VoicePlan, index: int) -> void:
 		playback.play_stream(stream, 0.0, plan.volumes_db[index], plan.pitches[index])
 
 
-## The seat's polyphonic playback, started on first use, once the player is in a tree.
+# Started on first use, once the player is in the tree.
 func _playback(seat: int) -> AudioStreamPlaybackPolyphonic:
 	if _playbacks[seat] == null and _players[seat].is_inside_tree():
 		_players[seat].play()
@@ -129,7 +127,7 @@ func _playback(seat: int) -> AudioStreamPlaybackPolyphonic:
 	return _playbacks[seat]
 
 
-## A bank's letter sounds, loaded once. A missing bank stays silent.
+# Loads a bank once; a missing bank gives no sounds.
 func _bank(bank: String) -> Dictionary[String, AudioStream]:
 	if _loaded.has(bank):
 		return _loaded[bank]

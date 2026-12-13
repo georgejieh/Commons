@@ -1,8 +1,7 @@
 class_name RunStoreView
 extends RefCounted
-## The shops this visit, for a screen to read: each counter's shelf and desk, the
-## stock, and the communal deck the state store exchanges cards in (ADR 0042).
-## RunController builds it over each run it attaches, as controller.store.
+## Read-only view of this visit's shops: shelves, desks, stock and the deck the state store
+## exchanges cards in. RunController builds it for each run as controller.store.
 
 var _loop: RunLoop
 
@@ -11,7 +10,7 @@ func _init(loop: RunLoop) -> void:
 	_loop = loop
 
 
-## The state store's counter, or the black market's, for a screen to read.
+## The desk of the black market if market is true, else of the state store.
 func desk(market: bool) -> ShopDesk:
 	if market:
 		var upgrades: PlotUpgradeParams = RunDefaults.PLOT_UPGRADES
@@ -40,23 +39,23 @@ func short_supply() -> int:
 	return _loop.visit.shop.short_cut
 
 
-## The Campaigns on the state store's counter, or the black market's.
+## The Campaigns for sale at the black market if market is true, else at the state store.
 func campaign_shelf(market: bool) -> CampaignShelf:
 	return CampaignShelf.new(_loop.visit.market.campaigns if market else _loop.visit.shop.campaigns)
 
 
-## The Reform on the state store's counter, for a screen to read.
+## The Reforms for sale at the state store.
 func reform_shelf() -> ReformShelf:
 	return ReformShelf.new(_loop.visit.shop.reforms)
 
 
-## The envelope on the state store's counter, or the black market's, for a screen to read.
+## The envelopes for sale at the black market if market is true, else at the state store.
 func envelope_shelf(market: bool) -> EnvelopeShelf:
 	var counter: RunShop = _loop.visit.market if market else _loop.visit.shop
 	return EnvelopeShelf.new(counter.envelopes, RunLoop.PLAYER, market)
 
 
-## The shelf whose envelope is open now, or null when none is.
+## The shelf with an open envelope, or null when none is open.
 func opened_envelope() -> EnvelopeShelf:
 	for market: bool in [false, true]:
 		var shelf: EnvelopeShelf = envelope_shelf(market)
@@ -65,28 +64,26 @@ func opened_envelope() -> EnvelopeShelf:
 	return null
 
 
-## The state store's desk this visit, or with market the black market's, as a screen
-## reads it (ADR 0041).
+## View of the black market's desk if market is true, else of the state store's.
 func mark_desk(market: bool) -> DeskView:
 	return DeskView.new((_loop.visit.market if market else _loop.visit.shop).desk, _loop.state)
 
 
-## The state store's stall of cards for the deck this visit, for a screen to read.
+## The state store's stall of deck cards.
 func deck_stall() -> DeckStallView:
 	return DeckStallView.new(_loop.visit.deck_stall)
 
 
-## The 54 deck cards as the next deal will find them, in slot order, each a copy with
-## the marks the run has saved on it (ADR 0041), the state store's exchanges in place
-## (ADR 0042).
+## The 54 deck cards in slot order as the next deal will find them: copies with the run's
+## saved marks and the state store's exchanges applied.
 func deck_cards() -> Array[CardInstance]:
 	var cards: Array[CardInstance] = _loop.state.deck.cards()
 	_loop.state.card_marks.apply(cards)
 	return cards
 
 
-## The plain deck's card the state store replaced in slot (ADR 0042), or null when the
-## slot holds its plain card.
+## The standard deck's card that the state store replaced in `slot`, or null if the slot is
+## unchanged.
 func replaced(slot: int) -> CardInstance:
 	if not _loop.state.deck.changed_slots().has(slot):
 		return null

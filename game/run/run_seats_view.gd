@@ -2,10 +2,9 @@
 # A read-only view: one getter for each thing a page reads of the seats.
 class_name RunSeatsView
 extends RefCounted
-## Who sits at the table and who they are: the families in the villagers' seats, their
-## names, voices and what the player has seen of them, the player's own name, and how
-## the run ended. RunController builds it over each run it attaches, as
-## controller.seats.
+## View of who sits at the table: the families in the villagers' seats, their names, voices
+## and what the player has seen of them, the player's name, and how the run ended. Built by
+## RunController as controller.seats.
 
 var _loop: RunLoop
 
@@ -14,53 +13,54 @@ func _init(loop: RunLoop) -> void:
 	_loop = loop
 
 
-## True when the run seats the village's roster, as a full run does. The demo seats its
-## two fixed villagers and ends on its own closing screen instead of an ending.
+## True when the run seats the village's roster, as a full run does. The demo seats two
+## fixed villagers instead.
 func has_village() -> bool:
 	return not _loop.state.roster.is_empty()
 
 
-## True for a full run: the one-time tooltips show only there (ADR 0026).
+## True for a full run, the only kind that shows the one-time tooltips.
 func is_full_run() -> bool:
 	return _loop.state.identity.is_full()
 
 
-## The family in a villager's seat, or null when the run seats no roster.
+## Returns the family in `seat`, or null when the run has no roster.
 func seated_family(seat: int) -> FamilyDef:
 	var entry: RosterEntry = _seated(seat)
 	return null if entry == null else Roster.definition(RunDefaults.VILLAGE, entry)
 
 
-## The surname key shown for a villager's seat, or "" when the run seats no roster.
+## Returns the surname string key for `seat`, or "" when the run has no roster.
 func seated_name_key(seat: int) -> String:
 	var entry: RosterEntry = _seated(seat)
 	return "" if entry == null else Roster.name_key(RunDefaults.VILLAGE, entry)
 
 
-## The full name of the family in a villager's seat, "Jianguo Wang", or its surname
-## alone in a run that names nobody, as the demo's villagers are (ADR 0028).
+## Returns the full name of the family in `seat`, such as "Jianguo Wang", or its surname
+## alone in a run that names nobody, as in the demo.
 func seated_full_name(seat: int) -> String:
 	return RunPeople.seat_full_name(_loop.state, seat)
 
 
-## The seated family's voice as this generation has it, or null with no roster.
+## Returns the voice of the family in `seat` with this generation's drift, or null with no
+## roster.
 func seated_voice(seat: int) -> VoiceProfile:
 	return RunPeople.seat_voice(_loop.state, seat)
 
 
-## The player's full name in this run, or their surname alone in one that names nobody.
+## Returns the player's full name, or their surname alone in a run that names nobody.
 func player_name() -> String:
 	return RunPeople.player_full_name(_loop.state)
 
 
-## The surname key of a family in the run's roster, or "" for one it does not hold.
+## Returns the surname string key of a roster family, or "" if the roster lacks it.
 func family_name_key(family_id: String) -> String:
 	var entry: RosterEntry = Roster.entry(_loop.state, family_id)
 	return "" if entry == null else Roster.name_key(RunDefaults.VILLAGE, entry)
 
 
-## True when the family in a villager's seat is gone from the village: dead, or deposed
-## until the next Year. Its panel is not shown again (ADR 0025).
+## True when the family in `seat` is gone from the village: dead, or deposed until the next
+## Year.
 func seat_gone(seat: int) -> bool:
 	var state: RunState = _loop.state
 	if seat <= 0 or seat >= state.table.size():
@@ -68,7 +68,7 @@ func seat_gone(seat: int) -> bool:
 	return VillageFates.is_gone(state, state.table[seat])
 
 
-## True when a family in a villager's seat remembers anything of the player.
+## True when any seated family remembers anything of the player.
 func remembers_seated() -> bool:
 	var state: RunState = _loop.state
 	for seat: int in range(1, state.table.size()):
@@ -81,8 +81,8 @@ func remembers_seated() -> bool:
 	return false
 
 
-## The dossier's line for the claims a seated family made while a trait shift held (ADR
-## 0043), or "" until the player has seen one.
+## Returns the dossier line for claims the family in `seat` made while a trait shift held,
+## or "" until the player has seen one.
 func shift_line(seat: int) -> String:
 	var state: RunState = _loop.state
 	if seat <= 0 or seat >= state.table.size():
@@ -92,12 +92,11 @@ func shift_line(seat: int) -> String:
 	var shift: TraitShift = TraitShifts.seen_shift(RunDefaults.VILLAGE, state, family_id)
 	if count == 0 or shift == null:
 		return ""
-	var at: int = RunDefaults.METERS.bands(shift.meter).least(shift.band)
-	return tr(shift.seen_key).format({"count": count, "at": at})
+	var band_start: int = RunDefaults.METERS.bands(shift.meter).least(shift.band)
+	return tr(shift.seen_key).format({"count": count, "at": band_start})
 
 
-## How hungry the family in a villager's seat is (ADR 0048); none in a run without a
-## roster, whose villagers are never moved.
+## Returns how hungry the family in `seat` is; NONE in a run without a roster.
 func seat_hunger(seat: int) -> VillagerStates.Hunger:
 	var family_id: String = _seated_id(seat)
 	if family_id.is_empty():
@@ -105,7 +104,7 @@ func seat_hunger(seat: int) -> VillagerStates.Hunger:
 	return VillagerStates.hunger(_loop.state, family_id, RunDefaults.METERS)
 
 
-## How closely the brigade watches the family in a villager's seat; none without a roster.
+## Returns how closely the brigade watches the family in `seat`; NONE without a roster.
 func seat_watch(seat: int) -> VillagerStates.Watch:
 	var family_id: String = _seated_id(seat)
 	if family_id.is_empty():
@@ -113,8 +112,8 @@ func seat_watch(seat: int) -> VillagerStates.Watch:
 	return VillagerStates.watch(_loop.state, family_id, RunDefaults.METERS)
 
 
-## True when the family in a villager's seat came back from reeducation as this Set began
-## (ADR 0048): the Set's log names it back. Never in a run without a roster.
+## True when the family in `seat` came back from reeducation as this Set began, per the
+## Set's log. Always false in a run without a roster.
 func seat_back(seat: int) -> bool:
 	var family_id: String = _seated_id(seat)
 	if family_id.is_empty():
@@ -126,8 +125,8 @@ func seat_back(seat: int) -> bool:
 	return false
 
 
-## How the family in a villager's seat remembers the player, as its epilogue line would
-## (Endings.disposition): "warm", "wary" or "bitter", or "" in a run without a roster.
+## Returns how the family in `seat` remembers the player, as Endings.disposition gives it:
+## "warm", "wary" or "bitter", or "" in a run without a roster.
 func seat_disposition(seat: int) -> String:
 	var family_id: String = _seated_id(seat)
 	if family_id.is_empty():
@@ -137,33 +136,32 @@ func seat_disposition(seat: int) -> String:
 	)
 
 
-## The hunger band a household's hunger of value is in, as an event reports it.
+## Returns the hunger band that a hunger `value` falls in.
 func hunger_at(value: int) -> VillagerStates.Hunger:
 	return VillagerStates.hunger_at(value, RunDefaults.METERS)
 
 
-## The watch band a household's own Denunciation of value is in, as an event reports it.
+## Returns the watch band that a household Denunciation `value` falls in.
 func watch_at(value: int) -> VillagerStates.Watch:
 	return VillagerStates.watch_at(value, RunDefaults.METERS)
 
 
-## The Set summary's line for a household whose hunger a Quota's close moved into another
-## band (ADR 0048), by the band it reached and which way it moved; "" when it stayed in its
-## band.
+## Returns the Set summary string key for a household whose hunger moved into another band
+## at the Quota's close, by the band reached and the direction; "" when the band is
+## unchanged.
 func hunger_line_key(event: RunEvent) -> String:
-	var after: VillagerStates.Hunger = hunger_at(roundi(event.amount))
-	var before: VillagerStates.Hunger = hunger_at(roundi(event.amount) - event.value)
-	if after == before:
+	var new_band: VillagerStates.Hunger = hunger_at(roundi(event.amount))
+	var old_band: VillagerStates.Hunger = hunger_at(roundi(event.amount) - event.value)
+	if new_band == old_band:
 		return ""
-	if after == VillagerStates.Hunger.NONE:
+	if new_band == VillagerStates.Hunger.NONE:
 		return "summary.fed"
-	if after == VillagerStates.Hunger.STARVING:
+	if new_band == VillagerStates.Hunger.STARVING:
 		return "summary.starving"
-	return "summary.hungry" if before == VillagerStates.Hunger.NONE else "summary.eased"
+	return "summary.hungry" if old_band == VillagerStates.Hunger.NONE else "summary.eased"
 
 
-## The string keys of what a villager's seat card carries, hunger first: what the dossier
-## says of the household in words.
+## Returns the string keys of the marks on the seat card of `seat`, hunger first.
 func mark_keys(seat: int) -> Array[String]:
 	var keys: Array[String] = []
 	match seat_hunger(seat):
@@ -179,18 +177,18 @@ func mark_keys(seat: int) -> Array[String]:
 	return keys
 
 
-## The run's history, family by family, as the village's history page lists it, with
-## name_of giving a family's name (HistoryView.run_lines).
+## Returns the run's history lines, family by family (HistoryView.run_lines); `name_of`
+## maps a family id to its name.
 func history_lines(name_of: Callable) -> PackedStringArray:
 	return HistoryView.run_lines(_loop.state, name_of)
 
 
-## How the run ended, for the ending screen (ADR 0024), worked out from its state alone.
+## Returns how the run ended, for the ending screen, computed from the run state alone.
 func ending() -> EndingView:
 	return EndingView.of(_loop.state, RunPeople.player_surname(_loop.state))
 
 
-## A copy of the roster entry in a villager's seat, or null when the run seats no roster.
+# A copy of the roster entry in `seat`, or null when the run has no roster.
 func _seated(seat: int) -> RosterEntry:
 	var state: RunState = _loop.state
 	if state.roster.is_empty() or seat <= 0 or seat >= state.table.size():
@@ -199,7 +197,7 @@ func _seated(seat: int) -> RosterEntry:
 	return null if entry == null else RosterEntry.from_dict(entry.to_dict())
 
 
-## The family ID in a villager's seat in a run with a roster, or "".
+# The family id in `seat` in a run with a roster, or "".
 func _seated_id(seat: int) -> String:
 	var state: RunState = _loop.state
 	if state.roster.is_empty() or seat <= 0 or seat >= state.table.size():

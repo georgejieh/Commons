@@ -1,10 +1,8 @@
 class_name VillagerSearches
 extends RefCounted
-## The searches a controller runs on the worker pool for villagers its loop stands still
-## for (ADR 0030). One at most belongs to the loop's request now. A search let go of while it
-## runs, because the run was replaced, dropped or left the tree, is kept until its samples
-## finish and is then thrown away, so no worker is left calling into a runner that is gone
-## and no play reaches a loop that no longer waits for it.
+## Villager searches a controller runs on the worker pool while its loop waits for a play.
+## At most one belongs to the loop's current request. A search abandoned while running is
+## kept until its samples finish, then discarded, so no worker outlives its runner.
 
 var _runner: ExpertRunner = null
 var _loop: RunLoop = null
@@ -12,8 +10,8 @@ var _request: SearchRequest = null
 var _stale: Array[ExpertRunner] = []
 
 
-## Starts the search for the villager the loop stands still for, unless one already runs
-## for that very request.
+## Starts the search for the villager `loop` is waiting on, unless one already runs for
+## that request.
 func serve(loop: RunLoop) -> void:
 	if _fits(loop):
 		return
@@ -26,9 +24,8 @@ func serve(loop: RunLoop) -> void:
 	_runner.start(_request.view, _request.legal, _request.table, config, limit)
 
 
-## The play for the request the loop stands still for, once its search is finished, and
-## null until then. A finished search the loop no longer waits for is thrown away. Never
-## waits.
+## Returns the play for the request `loop` is waiting on, or null until its search is
+## finished. A finished search the loop no longer waits for is discarded. Never blocks.
 func poll(loop: RunLoop) -> BotPlay:
 	_drop_finished()
 	if _runner == null or not _runner.is_finished():
@@ -39,8 +36,8 @@ func poll(loop: RunLoop) -> BotPlay:
 	return play if fits else null
 
 
-## Waits on this thread for the search of the request the loop stands still for, and
-## returns its play; null when none runs for it.
+## Blocks until the search for `loop`'s current request finishes and returns its play; null
+## when no search runs for it.
 func wait(loop: RunLoop) -> BotPlay:
 	if not _fits(loop):
 		return null
@@ -48,8 +45,8 @@ func wait(loop: RunLoop) -> BotPlay:
 	return poll(loop)
 
 
-## Stops the search running now, if any, from starting more samples, and keeps it until
-## it finishes. Its play is never taken.
+## Abandons the current search: it starts no more samples, is kept until it finishes, and
+## its play is never used.
 func let_go() -> void:
 	if _runner != null:
 		_runner.stop()
@@ -57,8 +54,7 @@ func let_go() -> void:
 	_clear()
 
 
-## Lets every search go and waits for each to finish, as when the controller leaves the
-## tree and nothing will poll them.
+## Abandons every search and blocks until each finishes, for when nothing will poll them.
 func wait_all() -> void:
 	let_go()
 	for runner: ExpertRunner in _stale:
@@ -66,7 +62,7 @@ func wait_all() -> void:
 	_stale.clear()
 
 
-## Searches started and not yet finished and thrown away, the current one included.
+## Number of searches not yet finished and discarded, including the current one.
 func running() -> int:
 	return _stale.size() + (0 if _runner == null else 1)
 

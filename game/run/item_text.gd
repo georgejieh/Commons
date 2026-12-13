@@ -1,10 +1,10 @@
 class_name ItemText
 extends RefCounted
-## The rules each kind of shop item prints, with its numbers from data, for the pages
-## that show items outside a run's counters: the collection, and the controller's reads.
+## Rules text of each kind of shop item with its numbers filled in from data, for pages that
+## show items outside a run's counters, such as the collection.
 
 
-## A Cadre's rules, with a note when it counts for the teammate.
+## Returns a Cadre's rules, with a note when it counts for the teammate.
 static func cadre(definition: ModifierDef) -> String:
 	var text: String = CadreText.rules(definition)
 	if definition.counts_for_teammate:
@@ -12,17 +12,17 @@ static func cadre(definition: ModifierDef) -> String:
 	return text
 
 
-## A Campaign's rules, with its numbers filled in.
+## Returns a Campaign's rules with its numbers filled in.
 static func campaign(definition: CampaignDef) -> String:
 	return TranslationServer.translate(definition.text_key).format(definition.text_values())
 
 
-## A Directive's rules.
+## Returns a Directive's rules.
 static func directive(definition: DirectiveDef) -> String:
 	return TranslationServer.translate(definition.text_key)
 
 
-## A Reform's rules, the limits it raises included.
+## Returns a Reform's rules, including the new slot limits it gives.
 static func reform(definition: ReformDef) -> String:
 	var values: Dictionary[String, Variant] = definition.text_values()
 	var limits: ShopParams = RunPools.STORE
@@ -31,6 +31,6 @@ static func reform(definition: ReformDef) -> String:
 	return TranslationServer.translate(definition.text_key).format(values)
 
 
-## An envelope's rules, showing choices items.
+## Returns an envelope's rules for `choices` items.
 static func envelope(definition: EnvelopeDef, choices: int) -> String:
 	return TranslationServer.translate(definition.text_key).format({"choices": choices})

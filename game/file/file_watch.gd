@@ -1,60 +1,52 @@
 class_name FileWatch
 extends RefCounted
-## The three ways the game notices a changed figure (ADR 0022), for one controller: the
-## second book (SecondBook), the seal on the saves (SaveSeal, through SaveService) and
-## the bait (BaitLedger). The controller calls it at the right moments and nothing else:
-## started or resumed when it takes a loop over, check before each command it handles,
-## sealed after, and before_write and written around each run save.
-##
-## Acting or only logging is decided in one place, acts(): a release build, in a full run
-## with a profile, acts. An offence is then answered inside the fiction and never
-## blocked: the true figures are put back, the books command takes what was found as
-## official, and an entry goes into the family's file at once. Anything else logs one
-## line starting LOG_LINE through report and changes nothing, and the book is sealed
-## again to the figures as they are.
+## Detects tampered figures for one controller, using SecondBook, SaveSeal and BaitLedger.
+## The controller calls started or resumed, check before each command, sealed after it, and
+## before_write and written around each run save. When acts() is true the true figures are
+## restored and an entry is filed; otherwise it only logs one LOG_LINE line through `report`.
 
-## The start of the one line a mismatch logs where the detectors do not act. The test
-## script fails a run whose output holds it.
+## Prefix of the line logged for a mismatch when the detectors do not act. The test script
+## fails a run whose output contains it.
 const LOG_LINE: String = "COMMONS FILE MISMATCH"
-## The name an offence found in the profile's seal is entered under in the family's file.
+## Name under which an offence in the profile's seal is filed.
 const PROFILE_FILE: String = "profile"
-## The name an offence found in the run save's seal is entered under in the family's file.
+## Name under which an offence in the run save's seal is filed.
 const RUN_FILE: String = "run"
 
-## True in a release build. A test may set it for a controller it builds, with a profile
-## in a temporary folder, to see the detectors act.
+## True in a release build. A test may set it, with a profile in a temporary folder, to see
+## the detectors act.
 var release: bool = FileMode.release_build()
-## Takes each logged line; push_error when not set. A test that trips a detector on
-## purpose sets it, so the line never reaches the output.
+## Receives each logged line; push_error is used when not set. A test that trips a detector
+## sets it to keep the line out of the output.
 var report: Callable = Callable()
-## Entries written to the family's file this session, oldest first, for the notice.
+## Entries filed this session, oldest first, for the notice.
 var notices: Array[FileEntry] = []
 
 var _book: SecondBook = SecondBook.new()
 var _ledger: BaitLedger = null
 var _saves: SaveService = null
 var _profile: SaveService = null
-## Lines logged this session, each once.
+# Lines already logged this session.
 var _logged: Dictionary[String, bool] = {}
 
 
-## The saves a run on this controller is about to use, before anything writes them. The
-## ledger has nothing to be held to until the run's first save, or until a load.
+## Sets the saves the run on this controller will use, before anything writes them. The
+## ledger is not checked until the run's first save or a load.
 func attach(saves: SaveService, profile: SaveService) -> void:
 	_saves = saves
 	_profile = profile
 	_ledger = null if saves == null else BaitLedger.new(saves.path())
 
 
-## A run began on this controller: the book takes its figures.
+## Called when a run begins: seals the book to the loop's figures.
 func started(loop: RunLoop) -> void:
 	_book.seal(loop)
 	_check_profile(loop)
 
 
-## A loop resumed from a save, or handed over whole: the book takes its figures as the
-## replay left them, the ledger the numbers the save kept, and whatever the load found
-## is acted on now. Returns true when it changed the run, so the caller saves.
+## Called when a loop is resumed from a save or handed over whole: seals the book to its
+## figures, gives the ledger the save's numbers, and acts on anything the load found.
+## Returns true when it changed the run, so the caller saves.
 func resumed(loop: RunLoop, loaded: SaveLoad = null) -> bool:
 	if _ledger != null:
 		_ledger.remember(loaded)
@@ -64,10 +56,9 @@ func resumed(loop: RunLoop, loaded: SaveLoad = null) -> bool:
 	return check(loop)
 
 
-## Before the controller handles a command: compares the book, reads the ledger and asks
-## the profile whether its seal held. Returns true when it changed the run. While a
-## villager's play is searched (ADR 0030) no figure can be corrected, since the books
-## command waits on the player, so the book and the ledger are left for the next check.
+## Called before the controller handles a command: compares the book, reads the ledger and
+## checks the profile's seal. Returns true when it changed the run. While a villager's play
+## is being searched nothing can be corrected, so only the profile is checked.
 func check(loop: RunLoop) -> bool:
 	var changed: bool = false
 	if loop.awaiting() == RunLoop.Awaiting.VILLAGER_SEARCH:
@@ -86,18 +77,18 @@ func check(loop: RunLoop) -> bool:
 	return changed
 
 
-## After the controller handled a command, or anything else that moved the run.
+## Called after a command or anything else that changed the run: reseals the book.
 func sealed(loop: RunLoop) -> void:
 	_book.seal(loop)
 
 
-## The run is let go.
+## Called when the run is dropped: clears the book.
 func dropped() -> void:
 	_book.clear()
 
 
-## Before a run save is written: the ledger is read, and a number the save does not hold
-## is acted on at the next check. Returns what the save keeps beside its data.
+## Called before a run save is written: reads the ledger, so an unrecorded number is acted
+## on at the next check. Returns the extras the save stores with `coupons`.
 func before_write(coupons: int) -> Dictionary:
 	if _ledger == null:
 		return {}
@@ -105,15 +96,15 @@ func before_write(coupons: int) -> Dictionary:
 	return _ledger.extras(coupons)
 
 
-## After a run save was written whole, with extras: the ledger takes the coupons.
+## Called after a run save is written with `extras`: writes the coupons to the ledger.
 func written(extras: Dictionary) -> void:
 	if _ledger == null or extras.is_empty():
 		return
-	var before: Variant = extras[BaitLedger.BEFORE_KEY]
-	_ledger.write(int(extras[BaitLedger.NUMBER_KEY]), int(before))
+	var previous: Variant = extras[BaitLedger.BEFORE_KEY]
+	_ledger.write(int(extras[BaitLedger.NUMBER_KEY]), int(previous))
 
 
-## The one decision: a release build, in a full run with a profile to write.
+## True when detectors act: a release build, in a full run with a profile to write.
 func acts(loop: RunLoop) -> bool:
 	return release and _profile != null and loop.state.identity.is_full()
 
@@ -126,8 +117,8 @@ func _check_profile(loop: RunLoop) -> void:
 		_seal_offence(loop, PROFILE_FILE, seal)
 
 
-## The numbers changed while nobody acted: the true ones go back, and what was found is
-## reported through the books command, before the player's command goes on.
+# Figures changed outside the game: restores the true ones and reports what was found
+# through the books command before the player's command continues.
 func _book_offence(loop: RunLoop, found: Dictionary) -> bool:
 	if not acts(loop):
 		_log(FileEntry.BOOK, found)
@@ -139,16 +130,14 @@ func _book_offence(loop: RunLoop, found: Dictionary) -> bool:
 	return true
 
 
-## The ledger holds a number the save does not: the household's coupons are reported as
-## that number.
+# The ledger holds a number the save does not: reports it as the household's coupons.
 func _bait_offence(loop: RunLoop, number: int) -> bool:
 	var found: Dictionary = {RunCorrections.COUPONS: number}
-	# The offence is named by the number found and the number the save holds, the same in
-	# this session and on a reload of that save.
+	# The offence key uses the number found and the number the save holds, so it is the
+	# same in this session and after reloading the save.
 	var held: Array[int] = _ledger.accepted()
 	var saved: int = BaitLedger.NONE if held.is_empty() else held[0]
-	# Answered once: the ledger is not held against this number again before it is
-	# rewritten.
+	# Accepted so the same number is not reported again before the ledger is rewritten.
 	_ledger.accept(number)
 	if not acts(loop):
 		_log(FileEntry.BAIT, found)
@@ -160,12 +149,12 @@ func _bait_offence(loop: RunLoop, number: int) -> bool:
 	return true
 
 
-## A save's seal was missing or wrong: an entry and a notice, with nothing to correct.
-func _seal_offence(loop: RunLoop, which: String, seal: String) -> void:
+# A save's seal was missing or wrong: files an entry and a notice; nothing to correct.
+func _seal_offence(loop: RunLoop, file_name: String, seal: String) -> void:
 	if not acts(loop):
-		_log(FileEntry.SEAL, {which: seal})
+		_log(FileEntry.SEAL, {file_name: seal})
 		return
-	if not _file(loop, FileEntry.SEAL, {}, "%s:%s" % [which, seal]):
+	if not _file(loop, FileEntry.SEAL, {}, "%s:%s" % [file_name, seal]):
 		return
 	var notice: RunEvent = RunEvent.new(
 		RunEvent.Type.BOOKS_CORRECTED, RunLoop.PLAYER, loop.state.books.corrections
@@ -174,8 +163,7 @@ func _seal_offence(loop: RunLoop, which: String, seal: String) -> void:
 	loop.set_log.add(notice)
 
 
-## Writes the entry at once, keyed so the same offence is filed once. Returns true when
-## it was new.
+# Writes an entry keyed so the same offence is filed once. Returns true when it was new.
 func _file(loop: RunLoop, detector: String, found: Dictionary, detail: String) -> bool:
 	var state: RunState = loop.state
 	var entry: FileEntry = FileEntry.new()
@@ -199,7 +187,7 @@ func _file(loop: RunLoop, detector: String, found: Dictionary, detail: String) -
 	return true
 
 
-## Logs the line once for each offence, so a file left broken is not named every command.
+# Logs each offence once, so a broken file is not reported on every command.
 func _log(detector: String, found: Dictionary) -> void:
 	var line: String = "%s: %s %s" % [LOG_LINE, detector, JSON.stringify(found, "", true)]
 	if _logged.has(line):

@@ -1,66 +1,50 @@
 class_name SaveService
 extends RefCounted
-## Writes and reads one save file as JSON with a schema version. A write goes to a
-## temporary file first and is renamed into place, and the save it replaces is kept as
-## a backup, so a crash at any point leaves one whole save. An older save is brought up
-## to date one version at a time by the registered migrations, then checked by the
-## validator, so a file that parses but lost its shape counts as damaged. Run saves and
-## the profile save are separate files with their own services.
-##
-## From the version that seals (ADR 0022), every write carries a keyed checksum beside
-## schema_version, over the data and any extras (SaveSeal), and is read back and checked
-## before it replaces the save. A file from before that version has none and is not an
-## offence. A file at or past it whose seal is missing or wrong still loads when its shape
-## is valid; the load says so, and the service remembers it until it is taken.
-##
-## A save a newer build wrote is not damaged, only beyond this build (ADR 0037). It is
-## never deleted or written over: before this build writes over its path, its backup or
-## its temporary file, or deletes it, it is moved aside beside it, under NEWER_SUFFIX, and
-## a write whose move fails is refused. A save file this build cannot read, cut off or
-## failing the validator, is kept the same way under UNREADABLE_SUFFIX, so a person or a
-## later build can still recover it; a whole backup is replaced as before. Each file has
-## one fate: whole (sealed or not, tampered or not), newer, or unreadable, in that order.
+## Reads and writes one JSON save file with a schema version and a keyed seal (SaveSeal).
+## Writes go to a temporary file, are read back and checked, then renamed into place; the
+## replaced save becomes a backup. Old saves are migrated and validated on load. A save from
+## a newer build, or one this build cannot read, is moved aside (NEWER_SUFFIX,
+## UNREADABLE_SUFFIX) and never deleted or overwritten.
 
-## The run save's current schema version.
+## Current schema version of the run save.
 const SCHEMA_VERSION: int = 21
-## The first run save schema that carries a seal.
+## First run save schema version that carries a seal.
 const SEALED_FROM: int = 17
-## Where the run save is kept.
+## Path of the run save.
 const RUN_PATH: String = "user://run.json"
-## Where the profile save is kept.
+## Path of the profile save.
 const PROFILE_PATH: String = "user://profile.json"
-## The suffix of the backup that holds the save a write replaced.
+## Suffix of the backup holding the save a write replaced.
 const BACKUP_SUFFIX: String = ".bak"
-## The suffix of the temporary file a save is written to before it is renamed into place.
+## Suffix of the temporary file a save is written to before it is renamed into place.
 const TEMP_SUFFIX: String = ".tmp"
-## The string key of the notice that a save was restored from its backup.
+## String key of the notice that a save was restored from its backup.
 const RESTORED_KEY: String = "save.restored_from_backup"
-## The string key of the notice that neither a save nor its backup could be read.
+## String key of the notice that neither a save nor its backup could be read.
 const UNREADABLE_KEY: String = "save.unreadable"
-## The string key of the notice that a save is from a newer version.
+## String key of the notice that a save is from a newer version.
 const NEWER_KEY: String = "save.newer_version"
-## What a save from a newer version is renamed to, beside it: one a path, the latest.
+## Suffix a newer version's save is renamed to; an existing file of that name is replaced.
 const NEWER_SUFFIX: String = ".newer_version"
-## What a save file this build cannot read is renamed to, beside it: one a path, the
-## latest.
+## Suffix an unreadable save file is renamed to; an existing file of that name is replaced.
 const UNREADABLE_SUFFIX: String = ".unreadable"
-## The key a save holds its seal under, beside schema_version.
+## Key under which a save holds its seal, beside schema_version.
 const SEAL_KEY: String = "seal"
-## The key a save holds its extras under.
+## Key under which a save holds its extras.
 const EXTRA_KEY: String = "extra"
 
-## Files that belong to this save and go with it when it is deleted.
+## Files that belong to this save and are deleted with it.
 var companions: Array[String] = []
 
 var _path: String
-## From version to the function that turns a save of that version into the next.
+## Maps a schema version to the function that migrates a save of that version to the next.
 var _migrations: Dictionary[int, Callable]
 var _version: int
-## Takes the migrated data and returns true when it is whole.
+## Takes the migrated data and returns true when it is valid.
 var _validator: Callable
 var _sealed_from: int
-## The seal its values make, for the last file a load found whose seal was missing or
-## wrong, until taken; empty while none was.
+## The seal computed from the values of the last loaded file whose seal was missing or
+## wrong, until taken; empty if none.
 var _tampered: String = ""
 
 
@@ -78,8 +62,8 @@ func _init(
 	_sealed_from = sealed_from
 
 
-## A run save, migrated by RunRecordMigrations and checked by RunRecordCheck. The private
-## ledger beside it goes with it.
+## A service for a run save, migrated by RunRecordMigrations and validated by
+## RunRecordCheck. The private ledger beside it is deleted with it.
 static func for_run(file_path: String = RUN_PATH) -> SaveService:
 	var migrations: Dictionary[int, Callable] = {
 		1: RunRecordMigrations.migrate_from_1,
@@ -95,7 +79,7 @@ static func for_run(file_path: String = RUN_PATH) -> SaveService:
 		11: RunRecordMigrations.migrate_from_11,
 		12: RunRecordMigrations.migrate_from_12,
 		13: RunRecordMigrations.migrate_from_13,
-		# Names a saved run by its surnames as they read in the string table.
+		# Resolves saved surnames through their string-table text.
 		14: RunRecordMigrations.migrate_from_14.bind(Surnames.texts()),
 		15: RunRecordMigrations.migrate_from_15,
 		16: RunRecordMigrations.migrate_from_16,
@@ -111,18 +95,18 @@ static func for_run(file_path: String = RUN_PATH) -> SaveService:
 	return service
 
 
-## The path of the save file.
+## Path of the save file.
 func path() -> String:
 	return _path
 
 
-## The path of the backup beside the save.
+## Path of the backup file.
 func backup_path() -> String:
 	return _path + BACKUP_SUFFIX
 
 
-## Full precision keeps every number the writer can keep; exact values travel as text.
-## extras are kept beside the data, under the same seal. A failure is logged.
+## Writes `data` and `extras` under one seal, with numbers at full precision, and returns
+## the error code. A failure is logged.
 func save(data: Dictionary, extras: Dictionary = {}) -> Error:
 	var result: Error = _replace(data, extras)
 	if result != OK:
@@ -141,8 +125,8 @@ func _replace(data: Dictionary, extras: Dictionary) -> Error:
 	if written != OK:
 		return written
 	if _data_of(_parse(_path)) != null:
-		# The backup is replaced only by a whole main file, never by a damaged one, which
-		# leaves it the only good save.
+		# Only a valid main file replaces the backup; a damaged one must not, since the
+		# backup is then the only good save.
 		var kept: Error = _keep_unless_whole(backup_path())
 		if kept != OK:
 			return kept
@@ -158,8 +142,8 @@ func _replace(data: Dictionary, extras: Dictionary) -> Error:
 	return DirAccess.rename_absolute(temp, _path)
 
 
-## The main file, or else its backup. A newer version's file is reported as that, and
-## when the backup loads in its place the notice says so too.
+## Loads the main file, or else its backup. A newer version's file is reported as such, and
+## the notice says so too when the backup loads in its place.
 func load_save() -> SaveLoad:
 	var main: Variant = _parse(_path)
 	var data: Variant = _data_of(main)
@@ -182,28 +166,26 @@ func load_save() -> SaveLoad:
 	return SaveLoad.new(SaveLoad.Status.UNREADABLE, {}, UNREADABLE_KEY)
 
 
-## When a load since the last call found a file whose seal was missing or wrong, the seal
-## its values make, which names it; empty when none was. Forgets it.
+## Returns the seal computed from the values of a file loaded since the last call whose seal
+## was missing or wrong, or "" if none, and clears it.
 func take_tampered() -> String:
 	var found: String = _tampered
 	_tampered = ""
 	return found
 
 
-## The extras the main file keeps beside its data, as it is on disk now, or none when it
-## is missing or damaged.
+## The extras stored in the main file on disk, or empty if it is missing or damaged.
 func kept_extras() -> Dictionary:
 	var parsed: Variant = _parse(_path)
 	if parsed == null:
 		return {}
-	var whole: Dictionary = parsed
-	var extras: Variant = whole.get(EXTRA_KEY, {})
+	var save_file: Dictionary = parsed
+	var extras: Variant = save_file.get(EXTRA_KEY, {})
 	return extras if extras is Dictionary else {}
 
 
-## Removes the save, its backup and its companions. A file from a newer version, or a
-## save or backup this build cannot read, is moved aside instead, or left where it is when
-## it cannot be.
+## Removes the save, its backup and its companions. A newer version's file, or one this
+## build cannot read, is moved aside instead, or left in place if that fails.
 func delete() -> void:
 	for file_path: String in [_path, backup_path()]:
 		if _keep_unless_whole(file_path) == OK and FileAccess.file_exists(file_path):
@@ -216,28 +198,27 @@ func delete() -> void:
 			DirAccess.remove_absolute(companion)
 
 
-## Writes the file and reads it back. The seal is made over the values as JSON reads the
-## very text written: the seal is the last key in sorted order, so it is spliced onto the
-## end of that text and every other byte stays as it was sealed. A file that does not read
-## back as the text written is a failed write, so the save it would replace is kept.
+## Writes the file and reads it back. The seal is computed over the parsed values of the
+## text and, being the last key in sorted order, appended to the end of that text. A file
+## that does not read back as the text written is a failed write.
 func _write(file_path: String, data: Dictionary, extras: Dictionary) -> Error:
 	var wrapper: Dictionary = {"schema_version": _version, "data": data}
 	if not extras.is_empty():
 		wrapper[EXTRA_KEY] = extras
 	var text: String = JSON.stringify(wrapper, "", true, true)
-	var sealed: bool = _version >= _sealed_from
-	if sealed:
+	var is_sealed: bool = _version >= _sealed_from
+	if is_sealed:
 		var parsed: Variant = JSON.parse_string(text)
-		# Text JSON cannot read back would load as damaged anyway; the save it would
-		# replace is kept.
+		# Text JSON cannot read back would load as damaged anyway, so refuse the write and
+		# keep the existing save.
 		if not parsed is Dictionary:
 			return ERR_INVALID_DATA
 		var seal: String = _seal_of(parsed)
 		text = text.left(text.length() - 1) + ',"%s":"%s"}' % [SEAL_KEY, seal]
 	var stored: Error = _store(file_path, text)
-	if stored != OK or not sealed:
+	if stored != OK or not is_sealed:
 		return stored
-	# The same text reads as the same values, so it holds the seal it was given.
+	# Identical text parses to identical values, so the file still matches its seal.
 	return OK if FileAccess.get_file_as_string(file_path) == text else ERR_FILE_CORRUPT
 
 
@@ -250,62 +231,62 @@ func _store(file_path: String, text: String) -> Error:
 	return OK if stored else ERR_FILE_CANT_WRITE
 
 
-## What a load found: the data, the extras beside it, and whether the seal of whole, the
-## file it came from, failed.
+## Builds a SaveLoad from `save_file`, the parsed file the data came from, and flags a
+## failed seal.
 func _loaded(
-	status: SaveLoad.Status, data: Variant, whole: Dictionary, key: String = ""
+	status: SaveLoad.Status, data: Variant, save_file: Dictionary, key: String = ""
 ) -> SaveLoad:
 	var result: SaveLoad = SaveLoad.new(status, data, key)
-	var extras: Variant = whole.get(EXTRA_KEY, {})
+	var extras: Variant = save_file.get(EXTRA_KEY, {})
 	result.extras = extras if extras is Dictionary else {}
-	var version: int = int(whole["schema_version"])
-	if version >= _sealed_from and not _seal_holds(whole):
+	var version: int = int(save_file["schema_version"])
+	if version >= _sealed_from and not _seal_holds(save_file):
 		result.tampered = true
-		result.seal = _seal_of(whole)
+		result.seal = _seal_of(save_file)
 		_tampered = result.seal
 	return result
 
 
-## True when a parsed save's seal is the one its values make.
-func _seal_holds(whole: Dictionary) -> bool:
-	var seal: Variant = whole.get(SEAL_KEY)
-	return SaveSeal.is_shaped(seal) and seal == _seal_of(whole)
+## True when a parsed save's stored seal matches the seal computed from its values.
+func _seal_holds(save_file: Dictionary) -> bool:
+	var seal: Variant = save_file.get(SEAL_KEY)
+	return SaveSeal.is_shaped(seal) and seal == _seal_of(save_file)
 
 
-func _seal_of(whole: Dictionary) -> String:
-	var extras: Variant = whole.get(EXTRA_KEY, {})
-	return SaveSeal.of(int(whole["schema_version"]), whole["data"], extras)
+func _seal_of(save_file: Dictionary) -> String:
+	var extras: Variant = save_file.get(EXTRA_KEY, {})
+	return SaveSeal.of(int(save_file["schema_version"]), save_file["data"], extras)
 
 
-## The file as JSON when it parses to a save's shape, or null.
+## The file parsed as JSON if it has a save's shape, else null.
 func _parse(file_path: String) -> Variant:
 	if not FileAccess.file_exists(file_path):
 		return null
 	var json: JSON = JSON.new()
 	if json.parse(FileAccess.get_file_as_string(file_path)) != OK or not json.data is Dictionary:
 		return null
-	var whole: Dictionary = json.data
-	if not whole.get("schema_version") is float or not whole.get("data") is Dictionary:
+	var save_file: Dictionary = json.data
+	if not save_file.get("schema_version") is float or not save_file.get("data") is Dictionary:
 		return null
-	return whole
+	return save_file
 
 
 ## True for a parsed save that a newer build wrote.
-func _is_newer(whole: Variant) -> bool:
-	if whole == null:
+func _is_newer(save_file: Variant) -> bool:
+	if save_file == null:
 		return false
-	var parsed: Dictionary = whole
+	var parsed: Dictionary = save_file
 	return int(parsed["schema_version"]) > _version
 
 
-## Moves a file from a newer version aside, so nothing this build does can touch it, and
-## logs the move. Any other file is left as it is.
+## Moves a newer version's file aside and logs the move, so this build never touches it.
+## Any other file is left alone.
 func _keep_if_newer(file_path: String) -> Error:
 	return _set_aside(file_path, NEWER_SUFFIX) if _is_newer(_parse(file_path)) else OK
 
 
-## Moves a file that is there and is not a whole save aside: a newer version's, or one
-## this build cannot read. A whole file, or none, is left as it is.
+## Moves an existing file that is not a valid save aside: a newer version's, or one this
+## build cannot read. A valid or missing file is left alone.
 func _keep_unless_whole(file_path: String) -> Error:
 	var parsed: Variant = _parse(file_path)
 	if _is_newer(parsed):
@@ -315,8 +296,8 @@ func _keep_unless_whole(file_path: String) -> Error:
 	return OK
 
 
-## Renames the file to its aside name under suffix, over an older aside of the same name,
-## and logs the move.
+## Renames the file to `file_path + suffix`, replacing an older file of that name, and logs
+## the move.
 func _set_aside(file_path: String, suffix: String) -> Error:
 	var aside: String = file_path + suffix
 	var moved: Error = DirAccess.rename_absolute(file_path, aside)
@@ -329,13 +310,13 @@ func _set_aside(file_path: String, suffix: String) -> Error:
 	return OK
 
 
-## The migrated data of a parsed save, or null when there is none or it is damaged or
-## too new. An older save is migrated on a copy, so the parsed values its seal was made
-## over stay as they were read.
-func _data_of(whole: Variant) -> Variant:
-	if whole == null:
+## The migrated data of a parsed save, or null if there is none, it is damaged or it is
+## too new. An older save is migrated on a copy, so the parsed values stay unchanged for
+## the seal check.
+func _data_of(save_file: Variant) -> Variant:
+	if save_file == null:
 		return null
-	var parsed: Dictionary = whole
+	var parsed: Dictionary = save_file
 	var version: int = int(parsed["schema_version"])
 	var data: Dictionary = parsed["data"]
 	if version < _version:
@@ -346,7 +327,7 @@ func _data_of(whole: Variant) -> Variant:
 	return migrated
 
 
-## Brings data up to this version, or returns null when it is newer or a step is missing.
+## Migrates `data` up to this version, or returns null if it is newer or a step is missing.
 func _migrate(data: Dictionary, version: int) -> Variant:
 	if version > _version:
 		return null

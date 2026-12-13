@@ -1,19 +1,17 @@
 class_name BoardState
 extends RefCounted
-## The board's dread: turns cached meter, class and corruption values into a
-## weight from 0 to 1 for each HorrorLayer, eased over a few seconds. It reads values it
-## is given and owns nothing else, so it can never change a card, count, rank or score.
-## Targets change only when set_inputs() is called, which the table does at round
-## boundaries; step() then eases toward them with no allocation.
+## The board's dread: turns meter, class and corruption values into a weight from 0 to 1 for
+## each HorrorLayer, eased over time. It only reads the values it is given, so it never
+## changes game state. Targets change in set_inputs() (called at round boundaries); step()
+## eases the weights toward them.
 
-## The values a layer can read. Struggle is the lower meter, so it rises only when both
-## are high.
+## The input names a layer can read. Struggle is the lower of the two meters.
 const INPUTS: Array[String] = ["famine", "denunciation", "struggle", "landlord", "corruption"]
-## ADR 0018: ten stages of hidden corruption, 0 to 9.
+## Number of hidden corruption stages, 0 to 9.
 const CORRUPTION_STAGES: int = 10
-## The top of a meter, which a meter value is divided by to make a 0 to 1 input.
+## Maximum meter value, the divisor that turns a meter into a 0 to 1 input.
 const METER_MAX: float = 100.0
-## The Plan's seven board states, as Famine, Denunciation and landlord (1) or not (0).
+## The seven named board states, as Famine, Denunciation and landlord (1) or not (0).
 const BOARD_STATES: Dictionary[String, Vector3] = {
 	"both_low": Vector3(10, 10, 0),
 	"famine_mid": Vector3(55, 10, 0),
@@ -24,11 +22,11 @@ const BOARD_STATES: Dictionary[String, Vector3] = {
 	"landlord": Vector3(10, 10, 1),
 }
 
-## The corruption stage the targets were set for, 0 to 9.
+## Corruption stage the targets were set for, 0 to 9.
 var stage: int = 0
-## Each layer's weight now, 0 to 1, in the order of the config's layers.
+## Current weight of each layer, 0 to 1, in the config's layer order.
 var weights: PackedFloat32Array = []
-## The weight each layer is easing toward, in the same order; set_inputs sets them.
+## Weight each layer is easing toward, in the same order; set by set_inputs().
 var targets: PackedFloat32Array = []
 
 var _config: HorrorConfig
@@ -40,7 +38,7 @@ func _init(config: HorrorConfig) -> void:
 	targets.resize(config.layers.size())
 
 
-## New targets from the meters (0 to 100), the player's class and the corruption stage.
+## Sets new targets from the meters (0 to 100), the player's class and the corruption stage.
 func set_inputs(famine: int, denunciation: int, landlord: bool, corruption_stage: int) -> void:
 	stage = clampi(corruption_stage, 0, CORRUPTION_STAGES - 1)
 	for index: int in _config.layers.size():
@@ -50,25 +48,25 @@ func set_inputs(famine: int, denunciation: int, landlord: bool, corruption_stage
 		targets[index] = clampf(layer.weight_for(value) * layer.gate_for(gate), 0.0, 1.0)
 
 
-## Eases every weight toward its target; a full swing takes ease_seconds.
+## Moves every weight toward its target by `delta` seconds; a full swing takes ease_seconds.
 func step(delta: float) -> void:
 	var rate: float = delta / maxf(0.001, _config.ease_seconds)
 	for index: int in weights.size():
 		weights[index] = move_toward(weights[index], targets[index], rate)
 
 
-## Jumps every weight to its target, for opening the table mid-run and for tests.
+## Sets every weight to its target at once, for opening the table mid-run and for tests.
 func settle() -> void:
 	for index: int in weights.size():
 		weights[index] = targets[index]
 
 
-## The weight to show for a layer, scaled by the horror-intensity setting.
+## Returns the weight of layer `index` scaled by the horror-intensity setting.
 func shown(index: int, intensity: float) -> float:
 	return weights[index] * clampf(intensity, 0.0, 1.0)
 
 
-## The 0 to 1 value of a named input, one of INPUTS, for the meters, the class and the stage.
+## Returns the 0 to 1 value of `input` (one of INPUTS) for the given meters, class and stage.
 static func input_value(
 	input: String, famine: int, denunciation: int, landlord: bool, corruption_stage: int
 ) -> float:

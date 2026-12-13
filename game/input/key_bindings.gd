@@ -1,39 +1,36 @@
 class_name KeyBindings
 extends RefCounted
-## The keyboard keys of the eleven table actions (ADR 0035). Each action has one bare key,
-## held as a physical keycode so it sits in the same place on any layout. The defaults
-## are the keys the project's input settings give; the bindings in use replace only the
-## key event of each action in the InputMap, so its gamepad button stays. A key already
-## in use swaps, so no action is ever left without a key and no key does two things.
-## Escape and the modifier keys alone are never bound. The Settings autoload holds one,
-## loads and saves it with the settings file under its own section, and applies it.
+## The keyboard keys of the table actions. Each action has one bare key, stored as a
+## physical keycode so it is in the same place on any layout. Binding a key already in use
+## swaps the two actions' keys. Escape and modifier keys are never bound. The Settings
+## autoload holds one instance and saves it in its own section of the settings file.
 
-## Plays the selected cards, or calls for the landlord seat.
+## Action that plays the selected cards, or calls for the landlord seat.
 const PLAY: String = "commons_play"
-## Passes the turn, or declines the seat.
+## Action that passes the turn, or declines the seat.
 const PASS: String = "commons_pass"
-## Offers a play.
+## Action that shows a hint play.
 const HINT: String = "commons_hint"
-## Changes how the hand is sorted.
+## Action that changes how the hand is sorted.
 const SORT: String = "commons_sort"
-## Opens the rules of the round.
+## Action that opens the rules of the round.
 const RULES: String = "commons_rules"
-## Opens the Campaign tray.
+## Action that opens the Campaign tray.
 const CAMPAIGN: String = "commons_campaign"
-## Opens the deck.
+## Action that opens the deck.
 const DECK: String = "commons_deck"
-## Selects the card under the cursor.
+## Action that selects the card under the cursor.
 const SELECT: String = "commons_select"
-## Moves the cursor left along the hand.
+## Action that moves the cursor left along the hand.
 const CURSOR_LEFT: String = "commons_cursor_left"
-## Moves the cursor right along the hand.
+## Action that moves the cursor right along the hand.
 const CURSOR_RIGHT: String = "commons_cursor_right"
-## Sits out a trick the player cannot answer.
+## Action that sits out a trick the player cannot answer.
 const SIT_OUT: String = "commons_sit_out"
-## The actions that step a board's cursor, the engine's arrows and the table's own: the
+## Actions that move a board's cursor, the engine's arrows and the table's own. The
 ## direction is the end of each name.
 const CURSOR_STEPS: Array[String] = ["ui_left", CURSOR_LEFT, "ui_right", CURSOR_RIGHT]
-## The actions whose keys can change, in the order the Controls page lists them.
+## Actions whose keys can change, in the order the Controls page lists them.
 const ACTIONS: Array[String] = [
 	PLAY,
 	PASS,
@@ -47,17 +44,15 @@ const ACTIONS: Array[String] = [
 	CURSOR_RIGHT,
 	SIT_OUT,
 ]
-## The section of the settings file the bindings live in.
+## Section of the settings file the bindings are stored in.
 const SECTION: String = "keys"
-## Keys that cancel a capture or only change another key, never bound.
+## Keys that cannot be bound: Escape and the modifier keys.
 const REFUSED: Array[Key] = [KEY_ESCAPE, KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]
 
 var _keys: Dictionary[String, Key] = {}
 
 
-## Each action's key as the project's input settings give it.
-## Which way an event steps a board's cursor along its cards: -1 left, 1 right, or 0 for
-## an event that is no step.
+## Returns the direction `event` moves a board's cursor: -1 left, 1 right, 0 for neither.
 static func cursor_step(event: InputEvent) -> int:
 	for action: String in CURSOR_STEPS:
 		if event.is_action_pressed(action, true):
@@ -65,12 +60,12 @@ static func cursor_step(event: InputEvent) -> int:
 	return 0
 
 
-## True for a press that picks what a board's cursor is on: accept, or the select key.
+## True for a press that picks the card under a board's cursor: accept or the select key.
 static func is_pick(event: InputEvent) -> bool:
 	return event.is_action_pressed("ui_accept") or event.is_action_pressed(SELECT)
 
 
-## Every action's default key, as the project's input settings give it.
+## Returns every action's default key, as set in the project's input settings.
 static func defaults() -> Dictionary[String, Key]:
 	var keys: Dictionary[String, Key] = {}
 	for action: String in ACTIONS:
@@ -78,7 +73,7 @@ static func defaults() -> Dictionary[String, Key]:
 	return keys
 
 
-## The physical key of the action's first key event in the project's input settings.
+## Returns the physical key of `action`'s first key event in the project's input settings.
 static func default_key(action: String) -> Key:
 	var setting: Dictionary = ProjectSettings.get_setting("input/" + action, {})
 	var events: Array = setting.get("events", [])
@@ -89,20 +84,20 @@ static func default_key(action: String) -> Key:
 	return KEY_NONE
 
 
-## True for a key an action may have: a real key, bare, not Escape nor a modifier.
+## True when `keycode` can be bound: a real key without modifiers, not Escape or a modifier.
 static func allowed(keycode: int) -> bool:
 	if keycode <= 0 or keycode & KEY_MODIFIER_MASK != 0 or REFUSED.has(keycode):
 		return false
 	return OS.find_keycode_from_string(OS.get_keycode_string(keycode)) == keycode
 
 
-## The key an event names: its physical key, or its key where it has none.
+## Returns the physical key of `event`, or its keycode when it has no physical key.
 static func key_of(event: InputEventKey) -> Key:
 	return event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 
 
-## The name printed on keycode in the player's layout. A display server that cannot say,
-## as a headless one cannot, gives the key's own name.
+## Returns the name printed on `keycode` in the player's layout, or the key's own name when
+## the display server cannot say (headless).
 static func label(keycode: Key) -> String:
 	var printed: Key = KEY_NONE
 	if DisplayServer.get_name() != "headless":
@@ -115,13 +110,13 @@ func _init() -> void:
 	_keys = defaults()
 
 
-## The key bound to action.
+## Returns the key bound to `action`.
 func key(action: String) -> Key:
 	assert(_keys.has(action), "Unknown action")
 	return _keys[action]
 
 
-## The action bound to keycode, or "" when none is.
+## Returns the action bound to `keycode`, or "" when none.
 func action_on(keycode: Key) -> String:
 	for action: String in ACTIONS:
 		if _keys[action] == keycode:
@@ -129,8 +124,8 @@ func action_on(keycode: Key) -> String:
 	return ""
 
 
-## Binds keycode to action and applies it. An action that had the key takes the one action
-## had. False, and nothing changes, for a key no action may have.
+## Binds `keycode` to `action` and applies it; an action that had the key takes `action`'s
+## old key. Returns false and changes nothing for a key that cannot be bound.
 func bind(action: String, keycode: Key) -> bool:
 	assert(_keys.has(action), "Unknown action")
 	if not allowed(keycode):
@@ -143,15 +138,14 @@ func bind(action: String, keycode: Key) -> bool:
 	return true
 
 
-## Puts every action back on its default key and applies them.
+## Resets every action to its default key and applies them.
 func restore_defaults() -> void:
 	_keys = defaults()
 	apply()
 
 
-## Reads the bindings from file. A value that is missing, not a key, Escape or a
-## modifier falls back to that action's default; if two actions then share a key, every
-## binding is the default.
+## Reads the bindings from `file`. A missing or unbindable value falls back to the action's
+## default; if two actions then share a key, every binding is reset to its default.
 func read(file: ConfigFile) -> void:
 	var read_keys: Dictionary[String, Key] = defaults()
 	for action: String in ACTIONS:
@@ -166,14 +160,14 @@ func read(file: ConfigFile) -> void:
 	_keys = read_keys if seen.size() == ACTIONS.size() else defaults()
 
 
-## Writes every action's key into the file under the bindings' section.
+## Writes every action's key into `file` under SECTION.
 func write(file: ConfigFile) -> void:
 	for action: String in ACTIONS:
 		file.set_value(SECTION, action, int(_keys[action]))
 
 
-## Puts each action's key in the InputMap in place of its key event, leaving its gamepad
-## button and anything else it has.
+## Replaces each action's key event in the InputMap with its bound key, keeping its other
+## events such as the gamepad button.
 func apply() -> void:
 	for action: String in ACTIONS:
 		for event: InputEvent in InputMap.action_get_events(action):

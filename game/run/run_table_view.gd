@@ -1,9 +1,8 @@
 class_name RunTableView
 extends RefCounted
-## The round in play as the player sees it: their seat's view and cards, the rules
-## they play under, the moves and readings open to them and what a play would score.
-## Every card and list is a copy. RunController builds it over each run it attaches,
-## as controller.table.
+## Read-only view of the round in play for the player: their seat, cards, rules, legal moves,
+## readings and play previews. Every card and list is a copy. RunController builds it for
+## each run as controller.table.
 
 var _loop: RunLoop
 
@@ -22,17 +21,16 @@ func player_cards() -> Array[CardInstance]:
 	return _loop.player_cards()
 
 
-## The deck card in slot as the round in play was dealt it, with its saved marks, for a
-## view that shows a card it holds only the ID of, as the kitty.
+## The deck card in `slot` as dealt this round, with its saved marks. For views that hold
+## only a card's ID, such as the kitty.
 func deck_card(slot: int) -> CardInstance:
 	var card: CardInstance = _loop.state.deck.card(slot)
-	var one: Array[CardInstance] = [card]
-	_loop.state.card_marks.apply(one)
+	var marked: Array[CardInstance] = [card]
+	_loop.state.card_marks.apply(marked)
 	return card
 
 
-## The cards the round's deal set aside face up (ADR 0043), named and joined, or "" when
-## it set none aside.
+## Names of the cards the deal set aside face up, joined with commas, or "" if none.
 func set_aside_names() -> String:
 	var names: PackedStringArray = []
 	for card: CardInstance in _loop.set_aside_cards():
@@ -55,14 +53,13 @@ func hand_shown() -> bool:
 	return _loop.round_state() != null and player_table().rules.hand_shown()
 
 
-## The ranks wild now (ADR 0029), in the order they were drawn: the player's alone, since
-## every item that draws one is the player's (ADR 0039).
+## The currently wild ranks in the order drawn. They are always the player's.
 func wild_ranks() -> Array[int]:
 	return _loop.state.wild_ranks.duplicate()
 
 
-## The seat that has called or grabbed the landlord seat in the bidding under way, or
-## Seats.NONE while nobody has, or outside bidding.
+## The seat that has called or grabbed the landlord role in the current bidding, or
+## Seats.NONE if nobody has or no bidding is under way.
 func bid_holder() -> int:
 	return _loop.bid_holder()
 
@@ -79,35 +76,36 @@ func legal_moves() -> Array[Pattern]:
 	return _loop.round_state().legal_moves()
 
 
-## Every reading the player's chosen cards may be played as now, strongest first (ADR
-## 0029). More than one only when a wild card is among them; none when the cards form no
-## play that may be made now, or between rounds.
+## Every pattern the chosen cards can be played as now, strongest first. More than one only
+## with a wild card; empty if no legal play exists or between rounds.
 func readings_for(card_ids: Array[int]) -> Array[Pattern]:
 	var none: Array[Pattern] = []
 	if _loop.round_state() == null:
 		return none
-	var read: PlayReading = _loop.round_state().read_play(RunLoop.PLAYER, card_ids.duplicate())
+	var play_reading: PlayReading = _loop.round_state().read_play(
+		RunLoop.PLAYER, card_ids.duplicate()
+	)
 	var result: Array[Pattern] = []
-	for reading: Pattern in read.readings:
+	for reading: Pattern in play_reading.readings:
 		result.append(reading.copy())
 	return result
 
 
-## The player's card IDs for a pattern, by the fixed selection policy.
+## The player's card IDs that form `pattern`, chosen by the round's fixed selection policy.
 func card_ids_for(pattern: Pattern) -> Array[int]:
 	return _loop.round_state().action_for(pattern).card_ids.duplicate()
 
 
-## How the player's chosen cards read and what they would score now, or null between
-## rounds, as reading when one is named. A preview changes nothing.
+## Previews how the chosen cards read and score, as `reading` if given, or null between
+## rounds. Changes no state.
 func preview_play(card_ids: Array[int], reading: Pattern = null) -> PlayPreview:
 	if _loop.round_state() == null:
 		return null
-	var wanted: Pattern = null if reading == null else reading.copy()
-	return _loop.preview_play(card_ids.duplicate(), wanted)
+	var wanted_reading: Pattern = null if reading == null else reading.copy()
+	return _loop.preview_play(card_ids.duplicate(), wanted_reading)
 
 
-## Why the player may not pass now, as a string key, or "" when they may (Night Shift).
+## String-table key for why the player may not pass (Night Shift), or "" if they may.
 func pass_refusal() -> String:
 	if _loop.awaiting() != RunLoop.Awaiting.PLAYER_PLAY:
 		return ""

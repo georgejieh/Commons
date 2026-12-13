@@ -1,21 +1,20 @@
 class_name ShopDesk
 extends RefCounted
-## One counter as a screen sees it: what is on it, what things cost and whether
-## they can be bought now. The state store and the black market each have one. It only
-## reads the run; buying goes through RunController's commands.
+## Read-only view of one shop counter (the state store's or the black market's): stock,
+## prices and what can be bought now. Buying goes through RunController's commands.
 
-## The held Cadres a debuff or boss holds now, which cannot be sold (ADR 0040).
+## IDs of held Cadres that a debuff or boss has locked, so they cannot be sold.
 var bound: Array[String] = []
-## The Cadres sold back this visit, which cannot be bought until the next (ADR 0040).
+## Cadres sold back this visit, which cannot be bought again until the next visit.
 var sold_back: Array[String]:
 	get:
 		return _shop.withheld.duplicate()
 
 var _shop: RunShop
 var _state: RunState
-## The private-plot upgrades this counter sells, or null when it sells none.
+## Plot upgrades this counter sells, or null if none.
 var _upgrades: PlotUpgradeParams
-## The cards for the private plot this counter sells, or null when it sells none.
+## Plot cards this counter sells, or null if none.
 var _stall: PlotStall
 
 
@@ -43,14 +42,13 @@ func can_buy(slot: int) -> bool:
 	return _shop.check_buy(slot) == RunShop.Reason.OK
 
 
-## True for a Cadre that seldom reaches the counter, which the screen stamps Scarce.
+## True if the item in `slot` is a rare Cadre, which the screen marks Scarce.
 func is_scarce(slot: int) -> bool:
 	return _shop.is_rare(slot)
 
 
-## What this counter pays now for the held Cadre at index, or the held Campaign with
-## campaign set (ADR 0040); 0 when there is none, or it cannot be sold now, as a Cadre a
-## debuff or boss holds.
+## Coupons this counter pays for the held Cadre at `index`, or the held Campaign when
+## `campaign` is true. 0 if there is no such item or it cannot be sold now.
 func sale(index: int, campaign: bool = false) -> int:
 	if campaign:
 		var held: CampaignDef = _held_campaign(index)
@@ -77,13 +75,12 @@ func _held_campaign(index: int) -> CampaignDef:
 	return RunDefinitions.campaigns.get(held[index])
 
 
-## What a reroll of the counter costs now in coupons.
+## Coupon cost of rerolling the counter.
 func reroll_price() -> int:
 	return _shop.reroll_price()
 
 
-## A reroll is worth pressing: affordable, and the counter has something else to offer
-## that could be bought: Cadres while the board has room, or Directives.
+## True when the player can afford a reroll and it would change the stock.
 func can_reroll() -> bool:
 	if not _shop.reroll_changes():
 		return false
@@ -110,17 +107,17 @@ func plot_card_count() -> int:
 	return 0 if _stall == null else _stall.offers.count()
 
 
-## A stand-in for the plot card in slot, or null once it is sold.
+## A placeholder card for the plot card in `slot`, or null if sold.
 func plot_card(slot: int) -> CardInstance:
 	if _stall.offers.rank(slot) == CardOffers.SOLD:
 		return null
-	# A stand-in to show: the card gets its real plot ID when bought.
+	# Placeholder ID; the card gets its real plot ID when bought.
 	return CardInstance.new(
 		-1 - slot, _stall.offers.rank(slot), _stall.offers.suit(slot), CardInstance.Origin.PLOT
 	)
 
 
-## What the plot card in slot costs now.
+## Coupon price of the plot card in `slot`.
 func plot_card_price(slot: int) -> int:
 	return _stall.offers.price(slot)
 
@@ -130,32 +127,32 @@ func can_buy_plot_card(slot: int) -> bool:
 	return _stall.check_buy(slot) == PlotStall.Reason.OK
 
 
-## How many cards the private plot holds now.
+## Number of cards in the private plot.
 func plot_size() -> int:
 	return _state.inventory.plot.size()
 
 
-## How many cards the private plot can hold.
+## Maximum number of cards the private plot can hold.
 func plot_capacity() -> int:
 	return PlotSwap.capacity(_state, RunDefaults.PARAMS)
 
 
-## The upgrades sold here, by kind.
+## Kinds of plot upgrade sold here.
 func upgrade_kinds() -> PackedStringArray:
 	return PlotUpgrades.KINDS if _upgrades != null else PackedStringArray()
 
 
-## The price in coupons of the plot upgrade of this kind.
+## Coupon price of the next plot upgrade of this kind.
 func upgrade_price(kind: String) -> int:
 	return PlotUpgrades.price(kind, _upgrades, _state)
 
 
-## True when this counter sells the upgrade and the household can buy it now.
+## True when this counter sells the upgrade and the player can buy it now.
 func can_upgrade(kind: String) -> bool:
 	return _upgrades != null and PlotUpgrades.can_buy(_state, kind, _upgrades)
 
 
-## How many more steps of an upgrade the run may buy.
+## How many more steps of the upgrade the run may buy.
 func upgrades_left(kind: String) -> int:
 	if _upgrades == null:
 		return 0
