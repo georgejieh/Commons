@@ -207,51 +207,51 @@ An opponent with a lead habit, 2,000 games a row on inferred deals with no limit
 
 ### The game's settings
 
-GitHub-hosted Linux runners, one thread a match, 2026-12-13, played through the game's own ranking and choice after adoption: 1,000 seeded deals, 2,000 games a row, against Hard unless a row says otherwise. The standard error of a win rate is 0.8 to 0.9 points. Each match compared the first round of its first rankings with GDScript and found no difference, and no match saw an illegal play or a ranking refused.
+GitHub-hosted Linux runners, one thread a match, 2026-12-13, played through the game's own ranking and choice after adoption: 1,000 seeded deals, 2,000 games a row, against Hard unless a row says otherwise. The standard error of a win rate is 0.8 to 0.9 points. Each match that ranked a play compared the first round of its first rankings with GDScript, 20 rankings for an Expert with no traits and 5 for a family, and found no difference. No match saw an illegal play or a ranking refused.
 
-An Expert with no traits. Time is the mean for one decision, with encoding:
+An Expert with no traits. Time is the mean for one decision, with encoding; the rows ran on different runners, so the times compare only roughly:
 
 | Ranking | Side B | Win rate | Mean |
 | --- | --- | --- | --- |
-| The game's: budget 1,000, 4 deals drawn for each kept, 150 kept | Hard | 59.5% | 24 ms |
-| The same | Medium | 72.3% | 15 ms |
+| The game's: budget 1,000, 4 deals drawn for each kept, 150 kept | Hard | 59.5% | 19 ms |
+| The same | Medium | 72.3% | 24 ms |
 | Uniform deals | Hard | 57.4% | 23 ms |
-| No limit on the deals kept | Hard | 61.6% | 57 ms |
-| 100 kept | Hard | 58.8% | 18 ms |
-| Budget 500 | Hard | 59.4% | 17 ms |
+| No limit on the deals kept | Hard | 61.6% | 45 ms |
+| 100 kept | Hard | 58.8% | 15 ms |
+| Budget 500 | Hard | 59.4% | 18 ms |
 | The game's, one wild rank | Hard | 60.3% | 43 ms |
-| The game's, one wild rank and big bombs | Hard | 60.4% | 53 ms |
+| The game's, one wild rank and big bombs | Hard | 60.4% | 56 ms |
 
 A config of each tier with no traits, and each family's own config with no drift. A family differs from its tier by its other traits too, so the difference is not the cost of its liking alone. Leads of a liked type are counted among the leads where one was offered; room is the share of ranked peasant decisions whose play left room on the true hands; the times are the ranking call:
 
 | Villager | Tier | Likes | Liking | Room weight | Win rate | Leads of a liked type | Room | Mean | 95th percentile | Slowest |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| No traits | Easy | | | | 27.5% | | | not ranked | | |
-| Chen | Easy | bombs | 0.3 | 0 | 21.9% | 75% | 1% | 81 ms | 138 ms | 233 ms |
-| Gao | Easy | pairs | 0.2 | 0 | 24.2% | 75% | 7% | 35 ms | 94 ms | 197 ms |
-| Liu | Easy | pairs | 0.3 | 0 | 23.7% | 84% | 7% | 45 ms | 115 ms | 234 ms |
-| Xu | Easy | trios | 0.1 | 0.1 | 33.1% | 69% | 19% | 36 ms | 109 ms | 288 ms |
-| No traits | Medium | | | | 43.7% | | | not ranked | | |
-| Li | Medium | trios | 0.3 | 0.05 | 40.7% | 87% | 21% | 32 ms | 99 ms | 280 ms |
-| Qin | Medium | chains | 0.2 | 0.05 | 44.9% | 86% | 21% | 29 ms | 94 ms | 280 ms |
-| Sun | Medium | chains | 0.3 | 0.1 | 44.1% | 93% | 22% | 32 ms | 106 ms | 298 ms |
-| Wang | Medium | pairs | 0.1 | 0.1 | 43.6% | 59% | 21% | 26 ms | 82 ms | 531 ms |
+| No traits | Easy | | | | 27.7% | | | not ranked | | |
+| Chen | Easy | bombs | 0.3 | 0 | 22.5% | 75% | 0% | 86 ms | 148 ms | 242 ms |
+| Gao | Easy | pairs | 0.2 | 0 | 24.2% | 75% | 7% | 53 ms | 138 ms | 282 ms |
+| Liu | Easy | pairs | 0.3 | 0 | 23.6% | 84% | 7% | 58 ms | 148 ms | 291 ms |
+| Xu | Easy | trios | 0.1 | 0.1 | 33.1% | 69% | 19% | 30 ms | 91 ms | 232 ms |
+| No traits | Medium | | | | 43.6% | | | not ranked | | |
+| Li | Medium | trios | 0.3 | 0.05 | 40.6% | 87% | 21% | 26 ms | 82 ms | 224 ms |
+| Qin | Medium | chains | 0.2 | 0.05 | 44.9% | 86% | 21% | 23 ms | 77 ms | 247 ms |
+| Sun | Medium | chains | 0.3 | 0.1 | 44.0% | 93% | 22% | 23 ms | 77 ms | 241 ms |
+| Wang | Medium | pairs | 0.1 | 0.1 | 43.5% | 59% | 21% | 21 ms | 67 ms | 405 ms |
 | No traits | Hard | | | | 50.0% | | | not ranked | | |
 | Deng | Hard | | | 0 | 49.4% | | | not ranked | | |
-| Feng | Hard | chains | 0.1 | 0.1 | 49.2% | 66% | 23% | 32 ms | 101 ms | 285 ms |
-| Zhao | Hard | bombs | 0.2 | 0.05 | 46.6% | 53% | 19% | 37 ms | 107 ms | 301 ms |
-| Zhou | Hard | trios | 0.2 | 0.05 | 46.7% | 76% | 20% | 33 ms | 99 ms | 279 ms |
-| No traits | Expert | | | | 59.5% | | 16% | 22 ms | 57 ms | 176 ms |
-| Ma | Expert | | | 0.05 | 59.3% | | 21% | 30 ms | 78 ms | 234 ms |
-| Tang | Expert | chains | 0.2 | 0 | 57.9% | 78% | 14% | 32 ms | 86 ms | 267 ms |
+| Feng | Hard | chains | 0.1 | 0.1 | 49.2% | 66% | 23% | 31 ms | 100 ms | 310 ms |
+| Zhao | Hard | bombs | 0.2 | 0.05 | 47.4% | 52% | 20% | 24 ms | 71 ms | 218 ms |
+| Zhou | Hard | trios | 0.2 | 0.05 | 46.7% | 76% | 20% | 33 ms | 100 ms | 284 ms |
+| No traits | Expert | | | | 59.5% | | 16% | 31 ms | 78 ms | 233 ms |
+| Ma | Expert | | | 0.05 | 59.2% | | 21% | 28 ms | 71 ms | 227 ms |
+| Tang | Expert | chains | 0.2 | 0 | 57.9% | 78% | 14% | 27 ms | 71 ms | 216 ms |
 
 Trios are a trio alone or with a single or a pair; chains are straights, pair chains and airplanes; bombs include the rocket. The two youths were not played.
 
 ## Consequences
 
-- An Expert decision no longer depends on the player's processor finishing in time. On a GitHub runner an Expert's ranking took 22 ms on average and 176 ms at its slowest; a family's took 26 to 81 ms on average and, at its slowest, 531 ms once and about 200 to 300 ms otherwise. The ranking runs on the library's thread, so a slow one delays that villager's play and not the frame. No minimum-spec machine was measured.
+- An Expert decision no longer depends on the player's processor finishing in time. On a GitHub runner an Expert's ranking took 31 ms on average and 233 ms at its slowest; a family's took 21 to 86 ms on average and 216 to 405 ms at its slowest. The ranking runs on the library's thread, so a slow one delays that villager's play and not the frame. No minimum-spec machine was measured.
 - Expert is stronger. Against Hard the old search with every sample finished won 53.5%, and the adopted ranking won 59.5%, and 60.3% with a wild rank.
-- A villager's style costs little strength, and the tiers keep their order. Against Hard the families won 22% to 33% at Easy, 41% to 45% at Medium, 47% to 49% at Hard and 58% to 59% at Expert, where the tiers with no traits won 27.5%, 43.7%, 50.0% and 59.5%. The largest loss was 5.6 points, for an Easy villager that likes bombs by 0.3; an Easy villager with a room weight gained 5.6. A villager with a liking led a liked type in 53% to 93% of the leads that offered one.
+- A villager's style costs little strength, and the tiers keep their order. Against Hard the families won 22.5% to 33.1% at Easy, 40.6% to 44.9% at Medium, 46.7% to 49.4% at Hard and 57.9% to 59.2% at Expert, where the tiers with no traits won 27.7%, 43.6%, 50.0% and 59.5%. The largest loss was 5.2 points, for an Easy villager that likes bombs by 0.3; an Easy villager with a room weight gained 5.4. A villager with a liking led a liked type in 52% to 93% of the leads that offered one.
 - Cooperation changes how a peasant plays without making its side win more: at a weight of 0.1 the plays that leave room rose from 15.5% to 23% and the side's win rate fell by 1.5 points. A spite of 0.2 in one peasant cost its side 8 points.
 - Every villager's decision now takes a ranking, where only Expert's took a search. The loop waits for each.
 - More plays are written to the run record: every unscripted villager's, not only Expert's. A save made before this change holds fewer decisions than a replay asks for, so it resumes at its last checkpoint, as a save whose content changed does ([ADR 0033](0033-saves-across-content-changes.md)).
