@@ -1,32 +1,21 @@
 # ADR 0014: Plot cards across rounds
 
-## Status
-
-Accepted, 2026-11-05 (project owner, during Phase 4 planning). Built in P4.8.
-
-Superseded in part on 2026-11-24 by [ADR 0038](0038-plot-swaps-last-one-round.md): a swap now lasts one round (option 3 below), so nothing is reissued into the plot. The kitty decision below still stands.
+- Status: Accepted (2026-11-05). Revised 2026-11-24: the card-identity choice is superseded by [ADR 0038](0038-plot-swaps-last-one-round.md); the kitty rule stands.
 
 ## Context
 
-Each round deals a fresh 54-card deck with IDs 0 to 53. A plot swap moves one of those deck cards into the private plot. In the next round the fresh deck holds the same ID again, which breaks P1A.3's rule that IDs are unique within a run. The new copy can then be dealt to any seat while the plot holds the old one: a swap brings a duplicate into play, or `Hand.add()` refuses it and a card disappears. Both reviews of Phase 3A reproduced this. One also found that the landlord can't swap a kitty card, because the swap step runs on the 17 dealt cards before the round adds the kitty.
+Each round deals a fresh 54-card deck with IDs 0 to 53. A plot swap moves a deck card into the private plot. In the next round the fresh deck holds the same ID again, which breaks the rule that card IDs are unique within a run. The duplicate can be dealt to any seat while the plot still holds the original, so a swap either brings a duplicate into play or `Hand.add()` refuses it and a card disappears.
 
-## Options
+A second problem: the swap step ran on the 17 dealt cards before the round added the kitty, so a landlord could not swap a kitty card.
 
-1. **A swapped-out deck card leaves the shared deck.** The run keeps its own deck in `RunState`, which also carries enhancements and stamps across rounds (P4.9). The deck shrinks while the plot holds deck cards, so the deal needs a rule for fewer than 54 cards.
-2. **A swapped-out card becomes a plot card.** It gets a new plot ID (1000 and up, from a counter in `RunState`) and keeps its rank, suit and marks. The fresh deck stays 54 cards.
-3. **Swaps last one round.** Each card goes back where it came from at round end, and a card that was played goes back to its owner. This matches the Plan's "cards that return to the plot after scoring" upgrade being a special case.
+## Decision
 
-The kitty question is separate. Either the swap waits until the landlord holds the kitty (then the kitty, already revealed, can be swapped away), or kitty cards stay out of swaps.
-
-## Choice
-
-**Option 2, with kitty swaps.**
-
-- A deck card swapped into the plot is reissued as a plot card: a new ID from `RunState.next_plot_id` (1000 and up), with its rank, suit and marks kept. The fresh deck stays at 54 cards, and its IDs never meet a plot card's.
-- The swap runs after the landlord takes the kitty, so a landlord may swap a kitty card. The kitty has already been revealed to the table by then.
+- **Identity.** A card swapped between the plot and a hand keeps one ID for the whole run. Plot cards have IDs from `CardInstance.FIRST_PLOT_ID` (1000) up, issued from `RunState.next_plot_id`, so they never meet the deck's 54 IDs. [ADR 0038](0038-plot-swaps-last-one-round.md) makes a swap last one round, so the plot itself never changes.
+- **Kitty.** The swap runs after the landlord takes the kitty, so the landlord may swap a kitty card. The kitty is already revealed to the table by then. `RunLoop._begin_play` creates the round with the kitty taken before the swap, and `RoundState.exchange` trades cards in the seat's hand before the first play.
 
 ## Consequences
 
-- `RunLoop._begin_play` creates the round, with the kitty taken, before the swap. `RoundState.exchange` trades cards in the seat's hand before the first play.
-- `PlotSwap.apply` reissues each deck card that enters the plot.
-- `tests/integration/test_private_plot.gd` checks conservation and unique IDs across rounds, kitty swaps, reissue, and the fifth-copy rule.
+- Unique IDs hold across rounds without a custom deal rule.
+- `tests/integration/test_private_plot.gd` checks ID uniqueness across rounds and kitty swaps.
+- Rejected: removing swapped deck cards from a run-owned deck, which needs a deal rule for fewer than 54 cards.
+- Rejected: reissuing a swapped deck card as a new plot card (this was the first choice; ADR 0038 replaced it because it made plot cards lost by a swap).

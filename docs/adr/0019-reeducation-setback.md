@@ -1,46 +1,21 @@
 # ADR 0019: What reeducation does
 
-## Status
-
-Accepted, 2026-11-05. The project owner chose A with 1.
+- Status: Accepted (2026-11-05).
 
 ## Context
 
-The Plan says that at mid Denunciation "you are sent to reeducation for a Set: you lose your private plot and return changed". The checklist says the same: "sends you to reeducation for the next Set (lose the private plot's contents, return with a changed modifier)".
+When Denunciation crosses its mid band, the player is "sent to reeducation, losing the private plot and returning changed". Two things were undefined: what the player misses, and what "changed" means. The run-state table (`SET_END -> REEDUCATION -> SET_INTRO`, in [docs/ARCHITECTURE.md](../ARCHITECTURE.md)) treats reeducation as taking the place of the shop visit after a Set.
 
-The documents leave two questions open:
+## Decision
 
-1. **What is missed.**
-   - Sitting out a whole Set is one reading. The P3B.9 shell copy took this one.
-   - The run-state table reads differently. `SET_END → REEDUCATION → SET_INTRO`, recorded in ARCHITECTURE.md, treats reeducation as taking the place of the shop visit after a Set.
-2. **What "changed modifier" means.** Nothing in the Plan defines it, and no reeducation content exists yet.
-
-## Options
-
-**What is missed:**
-
-- **A. The shop visit.** Reeducation takes the place of the store after the Set in which Denunciation crossed mid. The next Set is played as normal.
-- **B. A whole Set.** The next Set is skipped. It pays nothing, and missing its Quota costs nothing. When the skipped Set is the boss, the Year ends. This is harsher, and it changes what the Year's Sets mean.
-
-**What changes:**
-
-- **1. One held Cadre is exchanged.** It is swapped for a Cadre the player does not hold, drawn at random and placed in the same slot. Nothing happens when the player holds no Cadre.
-- **2. A reeducation mark is added.** This is a permanent debuff-like modifier, drawn from a new pool. It needs authored content (P4.11 or P4.12).
-- **3. Nothing changes beyond the lost plot.**
-
-## Choice
-
-**A with 1**:
-
-- It matches the run-state table that is already built.
-- It uses content that already exists.
-- It keeps "return changed" in the game itself, not only in its text.
-
-The exchange is drawn on the `events` stream.
+- **Reeducation replaces the shop visit.** After the Set in which Denunciation crossed mid, the player sees the reeducation screen instead of the state store. The next Set is played as normal.
+- **The plot is emptied and one Cadre is exchanged.** `RunShopVisit.reeducate` clears the private plot, then `Reeducation.change_cadre` swaps one held Cadre, in its slot, for a Cadre the player does not hold, drawn at random from the exchange pool on the `events` stream. Nothing is exchanged when the player holds no Cadre or the pool has none left.
+- `RunLoop.open_shop` enters `REEDUCATION` when `reeducation_due` is set, waits on `Awaiting.REEDUCATION`, and `next_set` leaves.
 
 ## Consequences
 
-- `RunLoop.open_shop()` enters `REEDUCATION` in place of `SHOP` when reeducation is owed. It then waits on `Awaiting.REEDUCATION`, and `next_set()` leaves.
-- `Reeducation.change_cadre` holds the exchange rule, so a different choice changes one function and the screen's copy.
-- Choosing B means changing `next_set()` so it skips a Set, plus the Year's reward rules.
-- Choosing 2 means adding a modifier pool and a field in `RunInventory`.
+- It uses the run-state table and the Cadres that already exist, and keeps "return changed" inside the game rules, not only in text.
+- The exchange rule is one function, so changing it touches that function and the screen's text.
+- Rejected: skipping a whole Set (harsher; it pays nothing, costs nothing for a missed Quota, and ends the Year if the Set is the boss).
+- Rejected: adding a permanent reeducation modifier (needs a new modifier pool and an inventory field).
+- Rejected: changing nothing beyond the lost plot.

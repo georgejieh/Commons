@@ -1,21 +1,16 @@
-# ADR 0004: Keep gdtoolkit past the 12-month bar
+# ADR 0004: Keep gdtoolkit past the 12-month activity bar
 
-Status: accepted, 2026-10-30.
+- Status: Accepted (2026-10-30)
 
 ## Context
 
-P0.4 names gdtoolkit. Its latest release, 4.5.0, is from 2025-10-09, so it misses the "release or commit in the last 12 months" bar by three weeks. It predates Godot 4.7.
+The project's rule for development tools is a release or commit in the last 12 months. gdtoolkit's latest release, 4.5.0 (2025-10-09), missed that bar by three weeks and predates Godot 4.7. It provides the GDScript linter and formatter the project uses (`gdlint`, `gdformat`), and it parsed the Godot 4.7 scripts it was tried on.
 
-## Options
+## Decision
 
-- gdtoolkit 4.5.0: 1.6k stars, MIT, named by the checklist. It parsed 60 of 60 sampled Godot 4.7 add-on scripts.
-- GDQuest/GDScript-formatter 0.28.0: actively released, MIT, 484 stars, and not named by the checklist.
-
-## Choice
-
-Keep gdtoolkit 4.5.0, pinned in `requirements-dev.txt`. It runs only in development and CI, so it never ships.
+Keep gdtoolkit 4.5.0 (MIT), pinned in `requirements-dev.txt`. It runs only in development and CI and never ships.
 
 ## Consequences
 
-- New GDScript syntax may fail to parse. If that happens, move to GDScript-formatter with a new ADR.
-- Re-check for a gdtoolkit release when Godot is upgraded.
+- New GDScript syntax may fail to parse. If that happens, move to GDQuest's GDScript-formatter (MIT, actively released) and record it in a new ADR.
+- Re-check for a gdtoolkit release whenever Godot is upgraded.

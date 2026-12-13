@@ -1,34 +1,27 @@
 # ADR 0012: What a Set summary counts
 
-## Status
-
-Accepted by the project owner on 2026-11-04, with the triggers as proposed.
+- Status: Accepted (2026-11-04). Revised 2026-11-15: Denounced counts forced passes ([ADR 0025](0025-meta-progression.md)).
 
 ## Context
 
-P3A.7 folds each Set's events into a summary that counts, per villager, how often they were fed, bombed, denounced and betrayed. Villager memory (P4.6), epilogues (P4.13) and the New Landlord (P4.7) read only these summaries. The Plan says villagers remember "what you did to them", and that a family "whose member you bombed" sends a hostile heir. Neither document says what event counts as feeding, denouncing or betraying.
+Each Set's events are folded into a summary that counts, per villager family, how often the player fed, bombed, denounced and betrayed them. Villager memory, epilogues and the New Landlord read only these summaries. The design says villagers remember "what you did to them", but not which events count as feeding, denouncing or betraying.
 
-## Options
+## Decision
 
-1. Count only what the player does to each villager, from events the game already has.
-2. Count what every seat does to every other seat. That makes a summary per pair of seats, which nothing reads yet.
-3. Leave the counts undefined until P4.6 needs them. P3A.7 can't then show that summaries match a recount.
-
-## Choice
-
-Option 1, with these triggers. Each one counts against the villager's family, from the table's seat-to-family mapping.
+Count only what the player does to each villager, from events the game already has. `SummaryFold` folds one round's events into a `SetSummary`, and each count goes against the villager's family, taken from the table's seat-to-family mapping.
 
 | Count | Trigger |
 | --- | --- |
 | Bombed | The player plays a bomb or rocket on a play the villager holds on the table |
-| Betrayed | The player, as a peasant, beats a play their teammate holds |
-| Fed | The player and the villager are both peasants, the player banked something into the Commons that round, and the villager's share is above zero |
-| Denounced | A caught lie about need (P4.3). Nothing produces it yet, so it stays 0 |
+| Betrayed | The player and the villager are both peasants, and the player beats the villager's play |
+| Fed | The player, as a peasant, banked something into the Commons that round, and the villager's share is above zero |
+| Denounced | The player's Anonymous Letter forces the villager to pass |
 
-A bomb on the teammate's play counts as both bombed and betrayed.
+A bomb on a teammate's play counts as both bombed and betrayed.
 
 ## Consequences
 
 - Summaries stay small: four counts per family per Set.
-- If P4.6 needs what villagers do to each other, the summary grows a second key, and this ADR is superseded.
+- If memory needs what villagers do to each other, the summary needs a second key and this record is superseded.
 - Changing a trigger changes `SummaryFold` and the recount in its test, and nothing else.
+- Rejected: counting what every seat does to every other seat, which makes a summary per pair of seats that nothing reads, and leaving the counts undefined, which leaves summaries with nothing to be checked against.

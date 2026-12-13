@@ -1,24 +1,20 @@
 # ADR 0005: Public GitHub repository for CI and releases
 
-Status: accepted, 2026-10-30.
+- Status: Accepted (2026-10-30)
 
 ## Context
 
-P0.6 and P0.8 need CI, enforced merge blocking and release hosting.
+The project needs CI, enforced merge blocking and release hosting. A private repository on GitHub Free cannot enforce merge rules. A private repository on GitHub Pro can, but has limited Actions minutes, which macOS runners use up faster.
 
-## Options
+## Decision
 
-- Public repository: merge rules work on any plan, and Actions minutes are free, including macOS runners.
-- Private on GitHub Free: merge rules cannot be enforced.
-- Private on GitHub Pro: enforced, with limited minutes, and macOS runners use them faster.
-
-## Choice
-
-A public repository at `georgejieh/Commons`, default branch `main`. The source stays proprietary under ADR 0002. `docs/PLAN.md` and `docs/CHECKLIST.md` stay out of Git.
+- A public repository, `georgejieh/Commons`, with default branch `main`. The source stays proprietary ([ADR 0002](0002-license.md)).
+- A ruleset with no bypass requires pull requests and passing `lint`, `test` and `export` checks, so nothing is pushed straight to `main`.
+- CI pins the `barichello/godot-ci` image by digest, actions by commit, and downloaded tools and the AppImage runtime by SHA-256.
+- Releases run the full CI first and publish only from `vX.Y.Z` tags on `main`.
 
 ## Consequences
 
+- Merge rules work on any plan and Actions minutes are free, including macOS runners.
 - Nothing with a redistribution limit goes in the repository, including raw or derived Sonniss sounds.
-- A ruleset with no bypass requires pull requests and passing `lint`, `test` and `export` checks, so nobody pushes straight to `main`.
-- CI pins the `barichello/godot-ci` image by digest, actions by commit, and downloaded tools and the AppImage runtime by SHA-256. Ubuntu packages and hosted runner images still move, so builds are close to repeatable, not identical.
-- Releases run the full CI first and only publish from tags on `main`.
+- Ubuntu packages and hosted runner images still change, so builds are close to repeatable, not identical.
