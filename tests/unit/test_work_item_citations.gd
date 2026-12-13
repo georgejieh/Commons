@@ -1,17 +1,14 @@
 extends GdUnitTestSuite
-## No tracked script, tool, workflow or document cites the checklist, which is a local
-## file a fresh clone does not have: an item ID or a phase means nothing to a reader there.
-## A comment gives the reason, or the ADR that holds it. The ADRs are history and may name
-## the item that prompted them, and add-ons are not the project's own.
+## No tracked script, tool, workflow or document cites a work-item ID or a phase number,
+## which mean nothing to a reader of a fresh clone. ADRs and add-ons are exempt.
 
 const TYPES: Array[String] = ["gd", "py", "sh", "yml", "md"]
 const SPARED: Array[String] = ["docs/adr/", "addons/"]
-## An item ID as the checklist writes it (a phase, a dot, a number, a letter), or a phase
-## in prose or in a name.
+## Matches a work-item ID (phase, dot, number, letter) or a phase named in prose or in a name.
 const CITATION: String = r"\bP\d+[A-Z]?\.\d+[a-z]?\b|(?<![A-Za-z])[Pp]hase[ _]\d+[A-Za-z]?\b"
 
 
-func test_no_tracked_file_cites_the_checklist() -> void:
+func test_no_tracked_file_cites_a_work_item() -> void:
 	var files: PackedStringArray = _tracked()
 	assert_int(files.size()).is_greater(100)
 	var citation: RegEx = RegEx.create_from_string(CITATION)
@@ -23,7 +20,7 @@ func test_no_tracked_file_cites_the_checklist() -> void:
 
 func test_an_item_and_a_phase_are_caught_and_an_adr_is_not() -> void:
 	var citation: RegEx = RegEx.create_from_string(CITATION)
-	# Built from parts, so this file holds no citation of its own.
+	# Built from parts so this file does not contain a citation itself.
 	for cited: String in [
 		"(P" + "4.14)", "P" + "3B.13 voices", "P" + "5.2a", "Phase" + " 4", "_phase" + "_4"
 	]:
@@ -32,11 +29,11 @@ func test_an_item_and_a_phase_are_caught_and_an_adr_is_not() -> void:
 		assert_object(citation.search(plain)).override_failure_message(plain).is_null()
 
 
-## The project's own files of the scanned types that git tracks, relative to the root.
+## Returns the tracked files of the scanned types, relative to the project root.
 func _tracked() -> PackedStringArray:
 	var output: Array = []
 	var root: String = ProjectSettings.globalize_path("res://")
-	# OS.execute has no time limit of its own: tools/test.sh bounds the whole run.
+	# OS.execute has no timeout; tools/test.sh bounds the whole run.
 	var status: int = OS.execute("git", ["-C", root, "ls-files"], output)
 	assert_int(status).override_failure_message("git ls-files failed").is_equal(0)
 	var found: PackedStringArray = []
