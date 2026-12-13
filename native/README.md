@@ -10,6 +10,7 @@ A Rust port of the rollout that the Expert bot's search runs, and a GDExtension 
 | `search/tests/infer.rs` | Replays recorded rollouts as rounds played so far, weighs hand-built worlds and checks the resampling |
 | `search/tests/cost.rs` | Checks that a ranking on inferred deals with no pool and no cutoff weighs every candidate and rolls out every deal, that a pool bounds the replays and the deals per play, and what a cutoff changes |
 | `search/tests/room.rs` | Checks the room test against lean move generation and on hand-built deals |
+| `search/tests/habits.rs` | Checks how a decision reads each seat's bonus per play kind, that the recorded rollouts with bonuses differ from plain ones, and that the replay plays by its own table |
 | `search/examples/bench.rs` | Times the recorded rollouts |
 | `search/examples/rank_bench.rs` | Times rankings of the recorded decisions |
 | `search_gd/` | The GDExtension class `NativeSearch`, with `roll_many`, `rank`, `rank_inferred`, `deals` and `rooms`, built with the `godot` crate, and its `.gdextension` file |
@@ -24,7 +25,7 @@ You need a stable Rust toolchain (built here with 1.100.1) and Godot 4.7.2. Run 
 godot --headless --path . --script res://tools/search_fixtures.gd -- --deals 2
 ```
 
-Plays seeded deals and writes the recorded rollouts, with what each decision's unseen cards are dealt from and the hands dealt, to `native/search/tests/fixtures/` (about 6 MB, not committed). Takes about five minutes. Add `--seed N`, `--variants a,b` or `--out DIR`.
+Plays seeded deals and writes the recorded rollouts, with what each decision's unseen cards are dealt from and the hands dealt, to `native/search/tests/fixtures/` (about 6 MB, not committed). Takes about five minutes. Add `--seed N`, `--variants a,b` or `--out DIR`. The `habits` variant plays the plain deals with rollouts in which each seat adds a bonus of its own per hand type to the plays it scores, as a bot does with `BotConfig.type_bias`, three sets of bonuses in turn.
 
 ```bash
 cargo test --workspace --release
@@ -70,5 +71,11 @@ A rollout is decided by its deal and its first play, so a ranking rolls each pla
 For each ranked play of a peasant, the ranking counts the deals on which the play leaves room for its side: the landlord holds no play that beats the standing play without a bomb or the rocket, and the partner owns the standing play or holds one that beats it the same way. The standing play is the play, or for a pass the play on the table and its owner, so a pass on the landlord's play never has room. The landlord's rankings count none. The test reads per-rank counts, one pass over the ranks for each shape, and answers as lean move generation does; with wild ranks it lets wild cards stand in for a body as generation does and makes kickers of the cards' own ranks, without checking a kicker against the wild cards the body takes, and on recorded hands it differs from generation in about 0.2% of tests. `last_rooms` returns the counts, and `rooms` tests one deal, such as the true hands.
 
 A villager's `cooperation` adds that many win-rate points per unit of room to a peasant play's worth; a negative value is spite. `search_styles.gd` has `helpful` (0.2), `spiteful` (-0.2) and `helpful_chains`, which also likes chains. `--partner NAME` seats the villager under test in the first peasant seat on even deals and the second on odd, with NAME in the other; without it both peasants are the villager under test. `--band F`, `--liking F` and `--cooperation F` replace those traits of the villagers under test, not the partner's. The rows add `room_true`, the share of ranked peasant decisions whose play taken has room on the true hands, `room_estimate`, the mean room the ranking gave it, and `own_out_share`, the share of side A's wins as the peasants in which the tested seat went out. Pushing a `coop/<name>` tag runs only the setups that measure the pool, the cutoff, cooperation and gentler traits.
+
+## Habits
+
+A decision can give each seat a bonus per play kind, which the rollout policy adds to the score of every play of that kind the seat weighs, as `CandidateScorer` adds `BotConfig.type_bias`. The weights array may end with one table of the bonuses, three seats of fifteen values each, which the rollouts and the replay that weighs dealt worlds both play by, or with two, the first for the rollouts and the second for the replay. With none every bonus is zero and every result is what it was without them. The Medium policy consults its scorer only to choose among replies and between replying and passing, and to lead when every group of its hand is a control, so a bonus moves few of its plays: in the recorded rollouts with bonuses from 0.3 to 3.1 (`habits`), 29 of 5,280 rollouts differ from the same rollouts without them.
+
+`search_styles.gd` takes `--their-liking GROUPS:SIZE`, which gives every side B seat a `type_bias` of SIZE for the hand types of the named groups (`trios`, `pairs`, `chains`, `bombs`, joined by `+`), `--model none|rollouts|both` for side A's ranking, which gives B's seats that bias in its rollouts, or in its rollouts and the replay, and `--model-size F` for a model whose size differs from the truth. SIZE is in the scorer's units, points of hand value: `PlayerStyle.mirror` gives a hand type's share of the player's plays times 2.0. A size of 0 names the types without a habit, so `--their-liking pairs:0 --model both --model-size 0.8` prices a wrong memory. The rows add the options, `their_plays`, B's plays, and `their_liked_share`, the share of them of the liked types. Pushing a `habits/<name>` tag runs only the setups that measure them.
 
 `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --release -- -D warnings` must pass.

@@ -77,6 +77,8 @@ var checked: int = 0
 var differences: int = 0
 ## Decisions the native search could not rank.
 var refused: int = 0
+## Side B's habit and how the rankings model it.
+var habits: SearchHabits = SearchHabits.new()
 
 var _native: Object
 var _expert: Callable
@@ -136,7 +138,15 @@ func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> Bot
 		none.resize(plays.size())
 		return _taken(plays[style.choose(plays, none, none, hand_size, stream)])
 	var bot_table: BotTable = BotTable.of_seat(table, seat)
-	var ranking: SearchRanking = SearchRanking.new(view, legal, bot_table, config, margin)
+	var ranking: SearchRanking = SearchRanking.new(
+		view,
+		legal,
+		bot_table,
+		config,
+		margin,
+		habits.model_rows(seat, view.public.landlord),
+		habits.in_replay()
+	)
 	if ranking.plays.size() == 1:
 		return _taken(ranking.plays[0])
 	var call_started: int = Time.get_ticks_usec()

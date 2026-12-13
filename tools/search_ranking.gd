@@ -49,6 +49,7 @@ var stopped: int = 0
 ## `rank_inferred`.
 var played_rollouts: int = 0
 
+var _seat_biases: Array[PackedFloat32Array] = []
 var _rules: PackedInt64Array
 var _weights: PackedFloat64Array
 var _encoded: PackedInt64Array
@@ -93,9 +94,17 @@ static func grouped(
 
 ## The decision of the seat at `view` over its `legal` moves, read with `config`'s weights,
 ## seeded with its search seed and encoded for the native search. `outrank_margin` sets
-## `margin`.
+## `margin`. `seat_biases`, one row per seat indexed by Pattern.Type or empty for none, is
+## the bonus each seat adds to the plays it scores in the rollouts, and in the replay that
+## weighs dealt worlds too unless `biased_replay` is false.
 func _init(
-	view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig, outrank_margin: float
+	view: SeatView,
+	legal: Array[Pattern],
+	table: BotTable,
+	config: BotConfig,
+	outrank_margin: float,
+	seat_biases: Array[PackedFloat32Array] = [],
+	biased_replay: bool = true
 ) -> void:
 	var scorer: CandidateScorer = CandidateScorer.new(
 		view.own_counts, table, config.weights, config.type_bias
@@ -111,6 +120,12 @@ func _init(
 	plays = grouped(plays_for(view, legal), policy.pattern, scorer)
 	_rules = SearchEncoding.rules(table)
 	_weights = SearchEncoding.weights(config.weights)
+	_seat_biases = seat_biases
+	if not seat_biases.is_empty():
+		_weights.append_array(SearchEncoding.type_biases(seat_biases))
+		if not biased_replay:
+			var none: Array[PackedFloat32Array] = []
+			_weights.append_array(SearchEncoding.type_biases(none))
 	_encoded = SearchEncoding.position(position, plays)
 	_deal = SearchEncoding.deal(position)
 
@@ -264,7 +279,8 @@ func rollouts() -> int:
 
 
 ## Returns true when a ranking of one round of `first` deals gives each play the results
-## ExpertSearch.roll gives on the deals ExpertSearch.deal_unseen deals.
+## ExpertSearch.roll gives on the deals ExpertSearch.deal_unseen deals, or with seat biases,
+## those of GDScript rollouts in which each seat plays with its bias.
 func first_round_agrees(native: Object, first: int) -> bool:
 	var results: PackedInt32Array = _native_results(
 		native, [first * plays.size(), first, plays.size(), NO_PLAY]
@@ -279,10 +295,15 @@ func first_round_agrees(native: Object, first: int) -> bool:
 			return false
 		for index: int in plays.size():
 			expected[2 * index] += 1
-			expected[2 * index + 1] += ExpertSearch.roll(
-				position, hands, plays[index], BotBudget.unlimited()
-			)
+			expected[2 * index + 1] += _roll(hands, plays[index])
 	return expected == results
+
+
+# The result of one rollout of `play` on `hands`, each seat playing with its bias.
+func _roll(hands: Array[PackedByteArray], play: Pattern) -> int:
+	if _seat_biases.is_empty():
+		return ExpertSearch.roll(position, hands, play, BotBudget.unlimited())
+	return RecordedRollout.played(position, hands, play, _seat_biases).result(position)
 
 
 # Reads two integers per play, the deals and the wins; false when there are not as many.

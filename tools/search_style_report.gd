@@ -1,13 +1,15 @@
 class_name SearchStyleReport
 extends RefCounted
 ## Writes the CSV row of one villager's match for tools/search_styles.gd: its traits, the
-## settings of the run, A's results, what each ranking cost, the plays it took by hand type,
-## how close the dealt hands were to the true ones, and how often its peasant plays left room
-## for its side.
+## settings of the run with side B's habit and A's model of it, A's results, what each
+## ranking cost, the plays it took by hand type, how close the dealt hands were to the true
+## ones, how often its peasant plays left room for its side, and B's share of plays of the
+## types it likes.
 
 const CSV_HEAD: String = (
 	"villager,slot,wobble,band,liked,liking,cooperation,deals,seed,budget,first,keep,margin,"
 	+ "oversample,doubt,partial,pool,cutoff,against,partner_villager,wild,"
+	+ "their_liked,their_size,model,model_size,"
 	+ "games,wins,win_rate,std_error,landlord_win_rate,peasant_win_rate,ranked,rollouts_mean,"
 	+ "played_rollouts_mean,replays_mean,replayed_decisions_mean,stopped_mean,"
 	+ "prep_ms_mean,prep_ms_p95,prep_ms_max,native_ms_mean,native_ms_p95,native_ms_max,"
@@ -18,7 +20,7 @@ const CSV_HEAD: String = (
 )
 const CSV_TAIL: String = (
 	"partner_uniform,partner_inferred,opponent_uniform,opponent_inferred,distinct_share,"
-	+ "peasant_ranked,room_true,room_estimate,own_out_share,"
+	+ "peasant_ranked,room_true,room_estimate,own_out_share,their_plays,their_liked_share,"
 	+ "checked,differences,refused,illegal,seconds"
 )
 const P95: float = 0.95
@@ -35,7 +37,7 @@ static func header() -> String:
 
 
 ## Returns the row of `player`'s match `played`, whose deals start at `first_seed`.
-## `settings` holds the run's values from `deals` to `wild` in the header's order, and
+## `settings` holds the run's values from `deals` to `model_size` in the header's order, and
 ## `seconds` the match's time.
 static func row(
 	player: SearchStylePlayer,
@@ -74,6 +76,8 @@ static func row(
 		)
 	)
 	values.append("%.4f" % own_out_share(played, first_seed))
+	values.append(_total(played.b_type_counts))
+	values.append("%.4f" % player.habits.liked_share(played.b_type_counts))
 	values.append_array([player.checked, player.differences, player.refused, played.illegal])
 	values.append("%.1f" % seconds)
 	var cells: PackedStringArray = PackedStringArray()
@@ -150,6 +154,13 @@ static func _results(player: SearchStylePlayer, played: SearchStrengthMatch) -> 
 # Mean, 95th percentile and largest of `values`, each formatted with `format`.
 static func _spread(values: Array, format: String) -> Array:
 	return [format % _mean(values), format % quantile(values, P95), format % _top(values)]
+
+
+static func _total(counts: PackedInt32Array) -> int:
+	var total: int = 0
+	for count: int in counts:
+		total += count
+	return total
 
 
 static func _mean(values: Array) -> float:

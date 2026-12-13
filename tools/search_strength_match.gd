@@ -37,6 +37,8 @@ var peasant_wins: int = 0
 var deal_scores: PackedFloat64Array = PackedFloat64Array()
 ## Deal by deal, the seat that went out when A won as the peasants, else Seats.NONE.
 var peasant_out_seats: PackedInt32Array = PackedInt32Array()
+## Side B's plays by Pattern.Type, passes not counted.
+var b_type_counts: PackedInt32Array = PackedInt32Array()
 ## Actions the round refused, or plays not among the legal moves.
 var illegal: int = 0
 ## A's decisions the search played out.
@@ -83,6 +85,7 @@ func _init(native: Object, side_a: BotConfig, side_b: BotConfig, check: int) -> 
 	_side_a = side_a
 	_side_b = side_b
 	_check_left = check
+	b_type_counts.resize(Pattern.Type.size())
 
 
 ## Plays the deal of `deal_seed` twice: A as landlord against two B, then B as landlord
@@ -183,6 +186,8 @@ func _play(deal: DealResult, table: SeatRules, configs: Array[BotConfig], a_land
 		var action: RoundAction = RoundAction.new(seat)
 		if not play.is_pass():
 			action = round_state.action_for(play.pattern)
+			if not is_a:
+				b_type_counts[play.pattern.type] += 1
 		if (
 			not SelfPlay.is_offered(play, legal)
 			or round_state.apply(action) != RoundState.Reason.OK

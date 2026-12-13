@@ -10,6 +10,10 @@ extends SceneTree
 ## CSV beside --out. With --partner NAME, A's two peasants are the villager under test and
 ## NAME, the villager taking the first peasant seat on even deals and the second on odd.
 ## --band, --liking and --cooperation replace those traits of the villagers under test.
+## --their-liking GROUPS:SIZE gives every side B seat a type bias of SIZE for the hand types
+## of the named groups (trios, pairs, chains, bombs, joined by "+"); --model rollouts gives
+## B's seats that bias in A's rollouts, --model both in the replay that weighs dealt worlds
+## too, and --model-size gives the model a size of its own.
 ## Exits 1 on an illegal action, a ranking the native search refuses, a first round that
 ## differs from GDScript under --check, or when the extension does not load.
 
@@ -17,7 +21,8 @@ const USAGE: String = (
 	"search_styles.gd -- [--deals N] [--seed S] [--villager NAME|all] [--partner NAME]"
 	+ " [--band F] [--liking F] [--cooperation F] [--budget N] [--first N] [--keep N]"
 	+ " [--margin F] [--oversample N] [--doubt F] [--partial F] [--pool N] [--cutoff F]"
-	+ " [--against medium|hard|expert] [--wild N] [--check N] [--extension PATH] [--out PATH]"
+	+ " [--against medium|hard|expert] [--their-liking GROUPS:SIZE] [--model none|rollouts|both]"
+	+ " [--model-size F] [--wild N] [--check N] [--extension PATH] [--out PATH]"
 )
 const DEFAULT_EXTENSION: String = "native/search_gd/search_gd.gdextension"
 const DEFAULT_OUT: String = "reports/search_styles.csv"
@@ -50,6 +55,7 @@ var _against: String
 var _wild: int
 var _check: int
 var _partner: SearchStyle = null
+var _habits: SearchHabits
 
 
 func _initialize() -> void:
@@ -66,6 +72,10 @@ func _initialize() -> void:
 	_against = options.text("against", "hard")
 	if not SearchStrengthMatch.OPPONENTS.has(_against):
 		options.refuse("--against takes medium, hard or expert, not '%s'." % _against)
+	var groups: Dictionary[String, Array] = {
+		"trios": TRIOS, "pairs": PAIRS, "chains": CHAINS, "bombs": BOMBS
+	}
+	_habits = SearchHabits.from_options(options, groups)
 	_check = options.integer("check", 0, 0)
 	_wild = options.integer("wild", 0, 0, TournamentRun.MAX_WILD)
 	var extension: String = options.path("extension", DEFAULT_EXTENSION)
@@ -145,30 +155,34 @@ func _run(chosen: Array[SearchStyle], deals: int, first_seed: int, out: String) 
 	return 0 if faults == 0 and _save(out, lines, hand_lines) else 1
 
 
-# The run's settings in the report's order, from the deals to the wild ranks.
+# The run's settings in the report's order, from the deals to the model's size.
 func _settings(villager: SearchStyle, deals: int, first_seed: int) -> Array:
 	var settings: Array = [deals, first_seed, _halving.x, _halving.y, _halving.z, _margin]
 	settings.append_array(Array(_inference))
 	settings.append(_against)
 	settings.append(_partner.name if _partner != null else villager.name)
 	settings.append(_wild)
+	settings.append_array(_habits.settings())
 	return settings
 
 
 func _player(villager: SearchStyle, match_play: SearchStrengthMatch) -> SearchStylePlayer:
-	return SearchStylePlayer.new(
+	var player: SearchStylePlayer = SearchStylePlayer.new(
 		_native, villager, _halving, _margin, _inference, match_play.decide.bind(false), _check
 	)
+	player.habits = _habits
+	return player
 
 
 # A stock Expert's config for side A, whose search seed and weights the ranking uses, and
-# side B's tier by name.
+# side B's tier by name with its habit as its type bias.
 func _match() -> SearchStrengthMatch:
+	var side_b: BotConfig = BotConfig.new(
+		BotConfig.DEFAULT_WEIGHTS, SearchStrengthMatch.OPPONENTS[_against]
+	)
+	side_b.type_bias = _habits.their_bias()
 	var match_play: SearchStrengthMatch = SearchStrengthMatch.new(
-		_native,
-		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT),
-		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, SearchStrengthMatch.OPPONENTS[_against]),
-		0
+		_native, BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT), side_b, 0
 	)
 	match_play.wild = _wild
 	return match_play
