@@ -1,16 +1,14 @@
 class_name KeptSeat
 extends RefCounted
-## Reads the run's events as they come and says why the round in progress began with no
-## bidding, when it did: the landlord won the last round and keeps the seat, or the risen
-## villager starts the boss Quota as landlord (the only way a Quota's first round is not
-## bid for). The table calls it out and the plot swap sheet prints it, so a player who
-## never read the bidding tip knows who holds the seat and why.
+## Reads run events and explains why the current round began without bidding: the landlord
+## won the last round and keeps the seat, or the risen villager starts the boss Quota as
+## landlord.
 
-## The round last called out, by Quota and round, so a rebuilt table never says it twice.
-## A run starting or being left forgets it (forget), so the next run calls its own.
+## Key (Quota and round) of the round last called out, so a rebuilt table does not repeat
+## it. Cleared by forget().
 static var said: String = ""
 
-## The landlord of the round in progress, or Seats.NONE between rounds.
+## Landlord of the current round, or Seats.NONE between rounds.
 var landlord: int = Seats.NONE
 var _quota: int = 0
 var _round: int = 0
@@ -19,7 +17,7 @@ var _started: bool = false
 var _player_acted: bool = false
 
 
-## Reads one event of the Set, in order.
+## Reads the next event of the Set; events must arrive in order.
 func read(event: RunEvent) -> void:
 	match event.type:
 		RunEvent.Type.SET_STARTED:
@@ -44,27 +42,27 @@ func _read_round(event: RoundEvent) -> void:
 		_player_acted = _player_acted or event.seat == Seats.PLAYER
 
 
-## True when the round in progress began with no bidding.
+## True when the current round began with no bidding.
 func kept() -> bool:
 	return _started and not _bid
 
 
-## True when the round began with no bidding and the player has not yet played in it.
+## True when the round began with no bidding and the player has not yet acted in it.
 func fresh() -> bool:
 	return kept() and not _player_acted
 
 
-## The round in progress, as said remembers it.
+## Key of the current round, in the format `said` uses.
 func key() -> String:
 	return "%d:%d" % [_quota, _round]
 
 
-## The callout's big word.
+## The callout's headline word.
 func word() -> String:
 	return tr("seat.kept.word")
 
 
-## Who holds the seat and why, with the villagers' names by seat.
+## Text explaining who holds the landlord seat and why; `names` maps seat to name.
 func line(names: Dictionary[int, String]) -> String:
 	var name: String = names.get(landlord, "")
 	if _round == 0:
@@ -74,12 +72,12 @@ func line(names: Dictionary[int, String]) -> String:
 	return tr("seat.kept.sub").format({"name": name})
 
 
-## Forgets the round last called out, as a run starts or is left.
+## Clears the round last called out, for when a run starts or is left.
 static func forget() -> void:
 	said = ""
 
 
-## A reader that has read every event given.
+## A reader that has read all of `events`.
 static func of(events: Array[RunEvent]) -> KeptSeat:
 	var reader: KeptSeat = KeptSeat.new()
 	for event: RunEvent in events:

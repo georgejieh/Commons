@@ -1,50 +1,40 @@
 class_name ScoreSequence
 extends Node
-## A scored play acted out as a small counting-house slot machine: each scored card ticks
-## on the pile as its Grain is counted, an abacus bead a step higher each time; the hand's
-## Rate and the play's Zeal are stamped on; then every Cadre, card mark, level or debuff
-## that changed the score fires in the order the engine applied it. What fired moves (a
-## Cadre's card jiggles on the board and its count updates, a marked card flashes on the
-## pile, the rules slip swells), a handbell sounds a step higher than the last, or a dull
-## gong a step lower for a cut, its figure on the tally bumps to the new value, and a tag
-## beside it says what it added. Coupons a Surplus card paid (ADR 0041) come last, a tag on
-## the card with no figure of the tally's. Then the total rolls up a bead at a time and is
-## stamped home, harder and with a shake of the tally for a play worth much of the Quota.
-## The table's pace scales it, a villager's goes quicker, and a click or Enter hurries what
-## is left. Reduced motion keeps every figure, tag and sound and drops the jiggle, flash,
-## swell, bump and shake. The table's events wait for it (EventPlayer.waits_on). It keeps
-## the tally inside the room the table gives it, clear of the laid cards, the hand and the
-## seats, through all its motion.
+## Acts out a scored play on the tally: each card ticks Grain up, the Rate and Zeal are
+## stamped, then each Cadre, card mark, level or debuff that changed the score fires in the
+## order applied, and the total rolls up and lands. Table pace scales the timing, a click or
+## Enter hurries it, and reduced motion drops the movement but keeps figures, tags and
+## sounds. The table's events wait for it (EventPlayer.waits_on).
 
-## The sequence is hurried: anything timed to it goes speed times as fast from now.
+## Emitted when the sequence is hurried; timed effects should run `speed` times faster.
 signal hurried(speed: float)
-## A beat of the sequence has begun: its kind and the step it shows, or -1.
+## Emitted when a beat starts, with its kind and the step index it shows (-1 for none).
 signal beat_began(kind: ScoreBeats.Kind, step_index: int)
 ## Emitted when the play has been acted out to its stamped total.
 signal finished
 
-## How far above the first chime the Zeal's stamp is pitched, in semitones.
+## Pitch of the Zeal stamp above the first chime, in semitones.
 const ZEAL_LIFT: float = 5.0
-## Room kept between the tally's motion and the laid cards, the hand and the column.
+## Clearance in pixels between the tally's motion and the cards, hand and column.
 const GAP: float = 6.0
-## The share of its beat the total takes to roll up.
+## Fraction of the roll beat spent rolling the total up.
 const ROLL_SHARE: float = 0.85
 
-## The tally the figures are shown on; set by the table's moments.
+## The tally that shows the figures; set by TableMoments.
 var tally: ScoreTally
-## The flying figures and tags the steps send out; set by the table's moments.
+## Source of the flying tags; set by TableMoments.
 var fx: TableFx
-## The trick pile the cards tick on and the marked cards flash on; set by the table's moments.
+## Trick pile whose cards tick and flash; set by TableMoments.
 var pile: TrickPile
-## The Cadre board whose cards jiggle when they change the score; set by attach().
+## Cadre board whose cards jiggle when they change the score; set by attach().
 var board: NoticeBoard = null
-## The rules slip that swells when a rule changes the score; set by attach().
+## Rules slip that pulses when a rule changes the score; set by attach().
 var strip: DebuffStrip = null
-## The run whose Cadre counts the board shows; set by attach().
+## Run whose Cadre counts the board shows; set by attach().
 var controller: RunController = null
-## The Quota's target, for how hard a total lands.
+## The Quota's target, which sets how heavily a total lands.
 var target: float = 0.0
-## True while villagers' plays go by at the hurried pace, as while the player sits out.
+## True while villagers' plays run at the hurried pace, such as while the player sits out.
 var hurrying_villagers: bool = false
 
 var _tween: Tween = null
@@ -58,20 +48,19 @@ var _chimes: int = 0
 var _cuts: int = 0
 var _beads: int = 0
 var _bead_count: int = 0
-## True while place() runs, since sizing the tally calls it again.
+## True while place() runs, because resizing the tally calls it again.
 var _placing: bool = false
 
 
-## What a step can point at on the table besides the pile: the Cadre board, the rules
-## slip, and the run whose Cadre counts the board shows.
+## Sets the Cadre board, rules slip and run that steps can point at besides the pile.
 func attach(notice_board: NoticeBoard, rules: DebuffStrip, run: RunController) -> void:
 	board = notice_board
 	strip = rules
 	controller = run
 
 
-## Acts out a PLAY_SCORED event at pace, where 1 is the player's own play at Standard.
-## Returns its seconds, or 0 when pace leaves nothing to act out.
+## Acts out a PLAY_SCORED event at `pace`, where 1 is the player's own play at Standard.
+## Returns the duration in seconds, or 0 if there is nothing to act out.
 func play(event: RunEvent, pace: float) -> float:
 	stop()
 	_event = event
@@ -98,12 +87,12 @@ func play(event: RunEvent, pace: float) -> float:
 	return _beats.total() / _speed
 
 
-## True while a play is being acted out; the table's events wait for it.
+## Returns true while a play is being acted out.
 func is_running() -> bool:
 	return _tween != null and _tween.is_valid() and _tween.is_running()
 
 
-## Plays what is left faster, by score_hurried of its time.
+## Speeds up the rest of the sequence to score_hurried of its remaining time.
 func hurry() -> void:
 	if not is_running() or _speed > 1.0:
 		return
@@ -114,12 +103,12 @@ func hurry() -> void:
 	hurried.emit(_speed)
 
 
-## The steps the sequence under way or last played acts out, for tests.
+## Returns the steps of the current or last sequence. Used by tests.
 func steps() -> Array[ScoreStep]:
 	return _steps
 
 
-## Takes the sequence down at once, its tally with it.
+## Stops the sequence immediately.
 func stop() -> void:
 	for running: Tween in [_tween, _roll]:
 		UiMotion.end(running)
@@ -127,73 +116,73 @@ func stop() -> void:
 	_roll = null
 
 
-## A click or Enter on the table hurries a sequence under way, as motion.md asks of every
-## moment a round shows.
+## A click or Enter hurries a running sequence.
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_running():
 		return
-	var mouse: InputEventMouseButton = event as InputEventMouseButton
-	var clicked: bool = mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT
+	var mouse_event: InputEventMouseButton = event as InputEventMouseButton
+	var clicked: bool = (
+		mouse_event != null
+		and mouse_event.pressed
+		and mouse_event.button_index == MOUSE_BUTTON_LEFT
+	)
 	if clicked or event.is_action_pressed("ui_accept"):
 		hurry()
 		get_viewport().set_input_as_handled()
 
 
-## The room the tally keeps to on screen: under the lowest a laid card can reach, over the
-## top of a lifted card in the hand, and about the board's centre line, over the played
-## cards it scores, as far each way as the nearer of the pile's left edge and the column
-## allows. (Until fix 17 it spanned the pile's left edge to the column, so the tally stood
-## 67 px right of the line.)
+## Returns the screen area the tally stays inside: below the lowest laid card, above the
+## lifted hand cards, and centred on the board's centre line, as wide as the nearer of the
+## pile's left edge and the action column allows.
 func room() -> Rect2:
 	var top: float = pile.global_position.y + pile.reach_below() + GAP
-	var lifted: float = HandView.LIFT + HandView.ARMED_LIFT
-	var bottom: float = TableDesk.DESK.hand.position.y - lifted - GAP
+	var lift_height: float = HandView.LIFT + HandView.ARMED_LIFT
+	var bottom: float = TableDesk.DESK.hand.position.y - lift_height - GAP
 	var centre: float = TableDesk.centre_x()
-	var half: float = minf(
+	var half_width: float = minf(
 		centre - pile.global_position.x, TableDesk.DESK.actions.position.x - GAP - centre
 	)
-	return Rect2(centre - half, top, half * 2.0, bottom - top)
+	return Rect2(centre - half_width, top, half_width * 2.0, bottom - top)
 
 
-## Centres the tally in its room, smaller only if its motion would not fit there.
+## Centres the tally in room(), scaling it down only if its motion would not fit.
 func place() -> void:
 	if pile == null or _placing:
 		return
 	_placing = true
 	var box: Rect2 = room()
 	tally.scale = Vector2.ONE
-	# A tally left wide by a long figure gives the room back.
+	# Reset the size so a width left by a long figure is released.
 	tally.reset_size()
 	var natural: Vector2 = tally.get_combined_minimum_size()
 	var reach: Vector2 = tally.reach()
-	var fit: float = minf(
+	var fit_scale: float = minf(
 		1.0,
 		minf(
 			(box.size.x - 2.0 * reach.x) / maxf(natural.x, 1.0),
 			(box.size.y - 2.0 * reach.y) / maxf(natural.y, 1.0)
 		)
 	)
-	tally.scale = Vector2.ONE * fit
+	tally.scale = Vector2.ONE * fit_scale
 	var origin: Vector2 = tally.get_parent_control().global_position
-	tally.position = box.get_center() - natural * fit / 2.0 - origin
+	tally.position = box.get_center() - natural * fit_scale / 2.0 - origin
 	_placing = false
 
 
-## Gives each chit room for every figure it will show, so nothing moves as they change.
+## Reserves each chit's width for every figure it will show, so nothing shifts as they change.
 func _reserve() -> void:
 	var texts: Array[Array] = [[Strings.score(0.0)], [], [], [Strings.score(_event.amount)]]
 	for step: ScoreStep in _steps:
 		if step.figure < ScoreStep.Figure.TOTAL:
 			texts[step.figure].append(_figure_text(step.figure, step.after))
 	for index: int in texts.size():
-		var each: Array[String] = []
-		each.assign(texts[index])
-		tally.reserve(index, each)
+		var chit_texts: Array[String] = []
+		chit_texts.assign(texts[index])
+		tally.reserve(index, chit_texts)
 
 
-## A play with no recorded steps shown as its plain sum. Every play the run scores records
-## its steps, a resumed run's too, since a save is replayed through the run loop; only a
-## play a test or a tool makes up has none.
+## Returns steps for a play with none recorded: Grain, Rate, Zeal and any remaining
+## multiplier. Plays scored by the run always record steps; only synthetic plays lack them.
 static func plain_steps(event: RunEvent) -> Array[ScoreStep]:
 	var trail: Array[ScoreStep] = []
 	trail.append(
@@ -234,8 +223,8 @@ static func _made(
 	return ScoreStep.new(figure, source, op, value, before, ScoreStep.applied(op, before, value))
 
 
-## What a step added, in a few words, such as "+30 Grain" or "×1.5 Zeal", named by its
-## label when its modifier gives one, such as "Kitty: +10 Grain".
+## Returns a short description of a step, such as "+30 Grain" or "×1.5 Zeal", wrapped in
+## its modifier's label when it has one, such as "Kitty: +10 Grain".
 static func tag_text(step: ScoreStep) -> String:
 	var plain: String = _plain_tag(step)
 	if step.label_key.is_empty():
@@ -269,45 +258,47 @@ static func _figure_text(figure: ScoreStep.Figure, value: float) -> String:
 
 func _beat(index: int) -> void:
 	var seconds: float = _beats.seconds[index]
-	var at: int = _beats.step_index[index]
-	beat_began.emit(_beats.kinds[index], at)
+	var step_at: int = _beats.step_index[index]
+	beat_began.emit(_beats.kinds[index], step_at)
 	match _beats.kinds[index]:
 		ScoreBeats.Kind.ENTER:
 			tally.figure(ScoreTally.GRAIN, Strings.score(0.0), false)
 		ScoreBeats.Kind.TICK:
-			var step: ScoreStep = _steps[at]
+			var step: ScoreStep = _steps[step_at]
 			tally.figure(ScoreTally.GRAIN, Strings.score(step.after), true)
 			pile.tick_card(step.card_id, seconds)
 			Audio.play(AudioEvents.SCORE_TICK, ScoreBeats.semitones(_ticks))
 			_ticks += 1
 		ScoreBeats.Kind.RATE:
-			tally.figure(ScoreTally.RATE, Strings.factor(_steps[at].after), true)
+			tally.figure(ScoreTally.RATE, Strings.factor(_steps[step_at].after), true)
 			Audio.play(AudioEvents.SCORE_RATE)
 		ScoreBeats.Kind.ZEAL:
-			tally.figure(ScoreTally.ZEAL, Strings.factor(_steps[at].after), true)
+			tally.figure(ScoreTally.ZEAL, Strings.factor(_steps[step_at].after), true)
 			Audio.play(AudioEvents.SCORE_ZEAL, ZEAL_LIFT)
 		ScoreBeats.Kind.STEP:
-			_fire(_steps[at], seconds)
+			_fire(_steps[step_at], seconds)
 		ScoreBeats.Kind.ROLL:
 			_start_roll(seconds)
 		ScoreBeats.Kind.STAMP:
 			_stamp()
 
 
-## One thing that changed the score fires: it moves, its sound plays, its figure bumps and
-## its tag shows beside it.
+## Fires one score-changing step: moves its source, plays its sound, bumps its figure and
+## shows its tag.
 func _fire(step: ScoreStep, seconds: float) -> void:
-	var around: Rect2 = _point_at(step, seconds)
+	var source_rect: Rect2 = _point_at(step, seconds)
 	if step.figure == ScoreStep.Figure.TOTAL:
 		var product: float = step.before
 		tally.show_scale(ScoreTally.scale_percent(1.0, 1.0, product, step.after))
 	elif step.figure != ScoreStep.Figure.COUPONS:
 		tally.figure(step.figure, _figure_text(step.figure, step.after), true)
-	if not around.has_area():
-		# A coupon has no chit of its own: its tag stands over the total's.
-		var chit: Vector2 = tally.tile_center(mini(step.figure, ScoreStep.Figure.TOTAL))
-		around = Rect2(chit - Vector2(1.0, tally.size.y * tally.scale.y / 2.0), Vector2(2.0, 2.0))
-	fx.tag(ScoreSequence.tag_text(step), around, ScoreSequence.ink_of(step))
+	if not source_rect.has_area():
+		# A coupon has no chit of its own, so its tag is placed over the total's chit.
+		var chit_center: Vector2 = tally.tile_center(mini(step.figure, ScoreStep.Figure.TOTAL))
+		source_rect = Rect2(
+			chit_center - Vector2(1.0, tally.size.y * tally.scale.y / 2.0), Vector2(2.0, 2.0)
+		)
+	fx.tag(ScoreSequence.tag_text(step), source_rect, ScoreSequence.ink_of(step))
 	if step.is_cut():
 		Audio.play(AudioEvents.SCORE_CUT, -ScoreBeats.semitones(_cuts))
 		_cuts += 1
@@ -316,7 +307,7 @@ func _fire(step: ScoreStep, seconds: float) -> void:
 		_chimes += 1
 
 
-## The ink a step's tag is written in: its figure's, or dull for a cut.
+## Returns the colour of a step's tag: its figure's colour, or the loss colour for a cut.
 static func ink_of(step: ScoreStep) -> Color:
 	if step.is_cut():
 		return ScreenKit.LOSS
@@ -327,36 +318,38 @@ static func ink_of(step: ScoreStep) -> Color:
 	return Color(Keywords.INKS[ScoreTally.WORDS[step.figure]])
 
 
-## Moves what made a step and returns where it is on screen: a held Cadre's card on the
-## board, a card on the pile, or the rules slip for a debuff or a boss. Empty when none
-## is in view, as for a level, and then the tag stands over the tally's chit.
+## Animates the source of a step (a Cadre card on the board, a card on the pile, or the rules
+## slip for a debuff or boss) and returns its screen rect. Returns an empty rect when the
+## source is not visible, such as a level.
 func _point_at(step: ScoreStep, seconds: float) -> Rect2:
-	var around: Rect2 = Rect2()
+	var source_rect: Rect2 = Rect2()
 	if step.modifier_kind == ModifierDef.Kind.CADRE and board != null and controller != null:
-		around = board.jiggle(controller, step.source_id, seconds)
+		source_rect = board.jiggle(controller, step.source_id, seconds)
 	if step.card_id >= 0:
 		var card: Rect2 = pile.flash_card(step.card_id, seconds)
-		if not around.has_area():
-			around = card
-	var ruled: bool = step.modifier_kind in [ModifierDef.Kind.DEBUFF, ModifierDef.Kind.BOSS_TWIST]
-	if not around.has_area() and ruled and strip != null and strip.is_visible_in_tree():
+		if not source_rect.has_area():
+			source_rect = card
+	var is_rule: bool = step.modifier_kind in [ModifierDef.Kind.DEBUFF, ModifierDef.Kind.BOSS_TWIST]
+	if not source_rect.has_area() and is_rule and strip != null and strip.is_visible_in_tree():
 		UiMotion.pulse(strip)
-		around = strip.get_global_rect()
-	return around
+		source_rect = strip.get_global_rect()
+	return source_rect
 
 
 func _start_roll(seconds: float) -> void:
 	var total: float = _event.amount
 	tally.figure(ScoreTally.TOTAL, Strings.score(0.0), false)
 	_beads = 0
-	var each: float = 0.05
+	var bead_seconds: float = 0.05
 	_bead_count = clampi(
-		roundi(seconds / each), UiMotion.PRESETS.score_least_beads, UiMotion.PRESETS.score_beads
+		roundi(seconds / bead_seconds),
+		UiMotion.PRESETS.score_least_beads,
+		UiMotion.PRESETS.score_beads
 	)
 	_roll = create_tween()
 	_roll.set_speed_scale(_speed)
 	_roll.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	# Done a little before the stamp, so its last bead never lands on it.
+	# Finish before the stamp so the last bead never lands on it.
 	_roll.tween_method(_rolling.bind(total), 0.0, 1.0, seconds * ROLL_SHARE)
 
 
@@ -367,8 +360,8 @@ func _rolling(share: float, total: float) -> void:
 		_beads += 1
 
 
-## The total lands: a stamp, heavier for a play worth much of the Quota, and the tally
-## shakes for it; then the table sends it to the ledger.
+## Lands the total with a stamp, heavier and with a tally shake for a play worth much of
+## the Quota, then lets the table send it to the ledger.
 func _stamp() -> void:
 	UiMotion.end(_roll)
 	_roll = null

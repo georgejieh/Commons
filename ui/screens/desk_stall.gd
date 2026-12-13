@@ -1,13 +1,13 @@
 class_name DeskStall
 extends RefCounted
-## A shop's desk (ADR 0041): an ink pad with its seal (ADR 0044), labelled with the mark
-## the desk gives this visit, the state store's enhancement or the black market's stamp,
-## and its price, with the desk's rule in the shared slip beside it. Pressed, it opens the
-## deck sheet to choose the card; once a card is marked it says so until the next visit,
-## and while the coupons are short it is off. Through the arrival there is none.
+## A shop's desk: an ink pad with a seal, labelled with the mark the desk gives this visit (the
+## state store's enhancement or the black market's stamp) and its price, with the desk's rule in
+## the shared slip beside it. Pressing it opens the deck sheet to choose a card. Once a card is
+## marked it says so until the next visit, and it is disabled while coupons are short. During
+## the arrival there is no desk.
 
-## The desk's ink pad, its label naming the mark and its price; pressing it opens the deck
-## sheet. It stands in a cubbyhole in the state store and on the shelf in the black market.
+## The desk's ink pad, labelled with the mark and its price; pressing it opens the deck sheet.
+## It sits in a cubbyhole in the state store and on the shelf in the black market.
 var ticket: PropButton
 
 var _desk: DeskView
@@ -24,7 +24,7 @@ func _init(market: bool) -> void:
 	ticket.theme_type_variation = CommonsTheme.COUPON
 
 
-## Wires the ticket to the shop's desk, deck sheet and slip, and sets the slip to follow it.
+## Connects the ticket to `shop`'s desk, deck sheet and slip, and makes the slip follow it.
 func setup(shop: StallContext) -> void:
 	_desk = shop.controller.store.mark_desk(shop.market)
 	_market = shop.market
@@ -38,7 +38,7 @@ func setup(shop: StallContext) -> void:
 	_slip.follow(ticket, title, rule.format({"mark": _mark()}))
 
 
-## Shows the ticket as the desk stands: offered, done this visit, or gone.
+## Shows the ticket as the desk stands: offered, used this visit, or gone.
 func show_offer() -> void:
 	ticket.visible = _desk.is_open()
 	if not ticket.visible:

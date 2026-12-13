@@ -1,52 +1,48 @@
 class_name TableMoments
 extends Control
-## The table acted out, as one layer over the play area. Small beats stay where they
-## happen: a pass is tagged on the seat that passed, a card lands with weight, a score is
-## acted out on chits under the trick (ScoreSequence) and flies to the ledger. Big beats
-## take the whole screen for a moment through the Callout: a call or grab for the landlord
-## seat, a bomb, the end of a round. It holds the event queue still for as long as each
-## beat needs, and shows only what the run already says; the ledger, seats and meters hold
-## the same facts at rest.
+## One layer over the play area that acts out the table's events. Small beats stay local: a
+## pass is tagged on its seat, a card lands with weight, a score is acted out on chits under
+## the trick (ScoreSequence) and flies to the ledger. Big beats take the whole screen through
+## the Callout: a landlord call or grab, a bomb, the end of a round. It holds the event queue
+## for as long as each beat needs and shows only what the run already says.
 
-## How far down the glass the audit slip's middle sits; across, it is on the board's
-## centre line. The tally keeps to the room ScoreSequence gives it, between the laid cards
-## and the hand.
+## Y position of the audit slip's centre on the glass; horizontally it is on the board's
+## centre line.
 const SLIP_Y: float = 520.0
-## The bowl lands beside the slip, in the open table between it and the ledger, so the
-## claims stay readable while their dice roll.
+## Position of the dice bowl, beside the slip in open table so the claims stay readable.
 const BOWL_AT: Vector2 = Vector2(1312, 575)
-## Seconds the ledger waits after the total lands, while it flies over.
+## Seconds the ledger waits after the total lands, while the number flies over.
 const FLIGHT: float = 0.35
-## The least the table waits on a total once its sequence is done, in seconds.
+## Minimum seconds the table waits on a total after its sequence ends.
 const MIN_READ: float = 0.05
-## Where the kitty is swept to when the player takes it, toward the hand.
+## Position the kitty is swept to when the player takes it, toward the hand.
 const HAND_AT: Vector2 = Vector2(628, 940)
-## Shake from a play landing, per card.
+## Table shake per card of a landing play.
 const THUMP_PER_CARD: float = 0.025
-## The most shake a plain play gives.
+## Maximum table shake from a plain play.
 const THUMP_MAX: float = 0.2
-## The shake a takeover callout gives.
+## Table shake from a takeover callout.
 const TAKEOVER_SHAKE: float = 0.45
 
-## The table's shout, for a villager's call, a bomb or a round's end.
+## The full-screen shout for a call, a bomb or a round's end.
 var callout: Callout = Callout.new()
-## Holds the round's result on the banner until the player lets it go.
+## Holds the round's result on the banner until the player dismisses it.
 var result: ResultBanner = ResultBanner.new()
-## The tally of a play's Grain, Rate, Zeal and total.
+## The tally showing a play's Grain, Rate, Zeal and total.
 var tally: ScoreTally = ScoreTally.new()
 ## Acts out each scored play on the tally, the pile, the board and the rules slip.
 var sequence: ScoreSequence = ScoreSequence.new()
-## The audit's claims, verdicts and what each claim paid.
+## The audit slip showing claims, verdicts and what each claim paid.
 var slip: AuditSlip = AuditSlip.new()
-## The audit's dice, thrown in a bowl.
+## The dice bowl used for the audit rolls.
 var dice: DiceBowl = DiceBowl.new()
-## The points and tags in flight over the table.
+## Layer for points and tags flying over the table.
 var fx: TableFx = TableFx.new()
-## The bar the Quota and meters are shown on, when the table has one.
+## The top bar showing the Quota and meters, if the table has one.
 var hud: TableHud = null
-## The run, for the kitty's cards, which the round names by slot alone.
+## The run, used to look up the kitty's cards, which the round names by ID only.
 var controller: RunController = null
-## A seat an Anonymous Letter makes pass next: its pass is tagged as forced.
+## Seat that an Anonymous Letter forces to pass next; its pass is tagged as forced.
 var forced_seat: int = Seats.NONE
 
 var _ledger: Ledger
@@ -60,12 +56,12 @@ var _landlord: int = Seats.NONE
 ## The seat holding the landlord bid, and each seat's last bid as a string key.
 var _holder: int = Seats.NONE
 var _bids: Dictionary[int, String] = {}
-## The seat whose score the tally is counting.
+## The seat whose score the tally is showing.
 var _scoring: int = Seats.NONE
 var _target: float = 0.0
 var _kitty: KittyShow = KittyShow.new()
-## The audit rolls of the split under way, until every claim has rolled, and the tween
-## that runs the dice moment.
+## Audit rolls collected until every claim has rolled, and the tween running the dice
+## moment.
 var _rolls: Array[RunEvent] = []
 var _dice_beat: Tween = null
 
@@ -88,8 +84,7 @@ func _ready() -> void:
 	tally.landed.connect(_on_landed)
 
 
-## Gives the moments the ledger, the trick pile, the motion, the event queue and the seats' panels,
-## names and faces they act on.
+## Sets the ledger, trick pile, motion, event queue, seat panels, names and faces to act on.
 func setup(
 	ledger: Ledger,
 	pile: TrickPile,
@@ -114,9 +109,10 @@ func setup(
 	result.setup(callout, player)
 
 
-## Acts out event. quiet keeps the bookkeeping and drops the show, for replays.
+## Acts out `event`. With `quiet`, only the bookkeeping is done and the animation skipped,
+## for replays.
 func on_event(event: RunEvent, quiet: bool = false) -> void:
-	# A skip plays the rest at once, so a dice moment under way is taken down.
+	# A skip plays the rest at once, so end a dice moment in progress.
 	if quiet and (dice.is_showing() or not _rolls.is_empty()):
 		_end_dice()
 	match event.type:
@@ -170,17 +166,17 @@ func on_event(event: RunEvent, quiet: bool = false) -> void:
 				_on_set_ended(event.value == 1, event.amount)
 
 
-## The villagers' seats and every seat's name, for the moments played beside these.
+## Returns the seat panels, for moments played alongside these.
 func seats() -> Dictionary[int, SeatPanel]:
 	return _seats
 
 
-## Every seat's name, by seat, for the moments played beside these.
+## Returns every seat's name, by seat, for moments played alongside these.
 func names() -> Dictionary[int, String]:
 	return _names
 
 
-## What a seat last did in the bidding, as a string key, or "" outside it.
+## Returns a seat's last bid as a string key, or "" outside bidding.
 func bid_key(seat: int) -> String:
 	return _bids.get(seat, "")
 
@@ -210,18 +206,20 @@ func _on_round_event(event: RoundEvent, quiet: bool) -> void:
 			if not quiet:
 				_show_kitty(event.seat, event.card_ids)
 		RoundEvent.Type.PASSED:
-			var forced: bool = event.seat == forced_seat
+			var is_forced: bool = event.seat == forced_seat
 			forced_seat = Seats.NONE
 			if not quiet and _seats.has(event.seat):
-				_seats[event.seat].flash(tr("campaign.forced" if forced else "stamp.pass"))
+				_seats[event.seat].flash(tr("campaign.forced" if is_forced else "stamp.pass"))
 		RoundEvent.Type.PLAYED:
-			# The last score's tally gives way to the next play's cards.
+			# Clear the previous score's tally before the next play's cards arrive.
 			if not sequence.is_running():
 				_clear_tally()
-			var type: Pattern.Type = event.pattern.type
-			if quiet or (type != Pattern.Type.BOMB and type != Pattern.Type.ROCKET):
+			var pattern_type: Pattern.Type = event.pattern.type
+			if quiet or (pattern_type != Pattern.Type.BOMB and pattern_type != Pattern.Type.ROCKET):
 				return
-			var word: String = "callout.rocket" if type == Pattern.Type.ROCKET else "callout.bomb"
+			var word: String = (
+				"callout.rocket" if pattern_type == Pattern.Type.ROCKET else "callout.bomb"
+			)
 			var who: String = _names.get(event.seat, "")
 			_shout(tr(word), Callout.Tier.TAKEOVER, ScreenKit.RED, who, event.seat)
 		RoundEvent.Type.ROUND_ENDED:
@@ -237,9 +235,9 @@ func _on_round_event(event: RoundEvent, quiet: bool) -> void:
 			result.stand()
 
 
-## Acts a play's score out under the trick, then sends it to the ledger. The queue waits
-## for the sequence and then for the total to be read; the ledger's own total rolls once
-## the number arrives.
+## Acts out a play's score under the trick, then sends it to the ledger. The queue waits for
+## the sequence and then for the total to be read; the ledger's total rolls when the number
+## arrives.
 func _on_scored(event: RunEvent, quiet: bool) -> void:
 	if quiet:
 		sequence.stop()
@@ -266,8 +264,7 @@ func _on_landed(total_text: String) -> void:
 	fx.fly_off("+" + total_text, tally.total_rect(), to, Color(Keywords.INKS["grain"]))
 
 
-## Work points reach the player: the number flies to the Quota bar, which fills as it
-## lands.
+## Flies `amount` from `from` to the Quota bar, which fills as it lands.
 func _gain(amount: float, from: Vector2) -> void:
 	if hud == null or amount <= 0.0:
 		return
@@ -275,26 +272,25 @@ func _gain(amount: float, from: Vector2) -> void:
 	hud.add_progress(amount, TableFx.FLY_TIME)
 
 
-## The Quota is met or missed across the whole screen, before the table is left, in the
-## words the bar shows its figures in (ADR 0022).
+## Announces on the whole screen that the Quota was met or missed, before the table is left,
+## using the same wording as the bar's figures.
 func _on_set_ended(met: bool, progress: float) -> void:
 	slip.clear()
 	var line: String = tr("callout.quota.sub").format(
 		{"progress": Strings.score(progress), "target": Strings.score(_target)}
 	)
 	if hud != null:
-		var shown: String = hud.end_line(progress, _target)
-		line = line if shown.is_empty() else shown
+		var bar_line: String = hud.end_line(progress, _target)
+		line = line if bar_line.is_empty() else bar_line
 		met = ShownFigures.reads_met(met)
 	var word: String = tr("callout.quota.met" if met else "callout.quota.missed")
 	Audio.play(AudioEvents.QUOTA_MET if met else AudioEvents.QUOTA_MISSED)
 	_shout(word, Callout.Tier.TAKEOVER, ScreenKit.RED if met else ScreenKit.LOSS, line, Seats.NONE)
 
 
-## Every claim's audit roll arrives together. Once each claim on the slip has rolled, the
-## bowl drops in and all the dice are thrown at once; when they settle, each audited
-## seat is called out and the rest are marked not audited, then the bowl lifts away. The
-## queue waits for all of it.
+## Collects an audit roll. Once every claim on the slip has rolled, the bowl drops in and all
+## the dice are thrown at once; when they settle, each audited seat is called out, the rest
+## are marked not audited, and the bowl lifts away. The queue waits for all of it.
 func _on_rolled(event: RunEvent) -> void:
 	_rolls.append(event)
 	if _rolls.size() < slip.claim_count():
@@ -334,7 +330,7 @@ func _call_audit(seat: int) -> void:
 	_shout(tr("callout.audit"), Callout.Tier.CUT_IN, ScreenKit.RED, _names.get(seat, ""), seat)
 
 
-## Takes the dice moment down at once, with nothing of it left running.
+## Ends the dice moment immediately, stopping anything still running.
 func _end_dice() -> void:
 	_rolls.clear()
 	_kill_dice_beat()
@@ -346,8 +342,7 @@ func _kill_dice_beat() -> void:
 	_dice_beat = null
 
 
-## The kitty is dealt face up in the middle for everyone to see, then goes to the
-## landlord.
+## Shows the kitty face up in the middle, then sends it to the landlord.
 func _show_kitty(seat: int, card_ids: Array[int]) -> void:
 	var cards: Array[CardInstance] = []
 	for card_id: int in card_ids:
@@ -358,40 +353,41 @@ func _show_kitty(seat: int, card_ids: Array[int]) -> void:
 	var to: Vector2 = HAND_AT
 	if _seats.has(seat):
 		to = _seats[seat].global_position + _seats[seat].size / 2.0
-	# The kitty's wild cards are wild only when they go to you (ADR 0039).
+	# The kitty's wild cards are wild only when they go to the player.
 	_player.hold(_kitty.show_cards(_pile, cards, seat == Seats.PLAYER, to))
 
 
-## Shakes the table a little, for a beat played on it.
+## Shakes the table by `trauma` for a beat played on it.
 func bump(trauma: float) -> void:
 	_motion.bump(trauma)
 
 
-## A play lands with a thump that grows with its size.
+## Shakes the table when a play lands, more for more cards.
 func _on_cards_landed(count: int) -> void:
 	_motion.bump(minf(THUMP_MAX, THUMP_PER_CARD * count))
 
 
-## A shout given a hint stands on the banner until it is let go (ResultBanner).
+## Shows a Callout shout. A shout with a `hint` stays on the banner until dismissed
+## (ResultBanner).
 func _shout(
 	word: String, tier: Callout.Tier, cloth: Color, line: String, seat: int, hint: String = ""
 ) -> void:
 	var face: Texture2D = _faces.get(seat)
-	var left: bool = seat != Seats.RIGHT
-	var seconds: float = callout.shout(word, tier, cloth, line, face, left, Vector2.ZERO, hint)
-	# A banner sweeps in with a brush stroke, unless its event already sounds.
+	var is_left: bool = seat != Seats.RIGHT
+	var seconds: float = callout.shout(word, tier, cloth, line, face, is_left, Vector2.ZERO, hint)
+	# The brush-stroke sound plays only if the event has no sound of its own.
 	Audio.fill(AudioEvents.CALLOUT_CUT)
 	if tier == Callout.Tier.TAKEOVER:
 		_motion.bump(TAKEOVER_SHAKE)
 	_player.hold(seconds)
 
 
-## The table's speed against the default, so a faster table shortens every beat.
+## Returns the table's step relative to the default, so a faster table shortens every beat.
 func _pace() -> float:
 	return _player.step / UiMotion.PRESETS.event_step
 
 
-## The tally and the sequence acting on it are taken down.
+## Stops the sequence and hides the tally.
 func _clear_tally() -> void:
 	sequence.stop()
 	tally.clear()

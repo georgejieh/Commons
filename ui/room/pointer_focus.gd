@@ -1,19 +1,17 @@
 class_name PointerFocus
 extends RefCounted
-## The focus is where the keys and the pad are, and only there: a press with the pointer
-## leaves no focus behind it, so a thing pressed by the hand does not glow again each time
-## it is offered (fix 15b). The hand's own glow, on hover, is untouched.
+## Keeps focus for keyboard and pad use only: a pointer press releases the focus it gave,
+## so a pressed control does not keep glowing. Hover glow is unaffected.
 
 
-## Lets control go of the focus a pointer press gave it; connect to its gui_input, bound to
-## control. Focus given by the keys, the pad or the code stays.
+## Releases `control`'s focus after a pointer press; connect to its gui_input, bound to
+## `control`. Focus from keys, pad or code stays.
 static func drop(event: InputEvent, control: Control) -> void:
 	if event is InputEventMouseButton or event is InputEventScreenTouch:
 		control.release_focus()
 
 
-## Takes the focus from whatever under parent holds it, as at a turn's start, so the keys
-## and the pad start where they started the first turn.
+## Releases focus held by any descendant of `parent`, so keys and pad start from the default.
 static func drop_within(parent: Control) -> void:
 	if not parent.is_inside_tree():
 		return

@@ -1,68 +1,57 @@
 class_name SetSummaryScreen
 extends Control
-## After a Set: the Quota report. The verdict is stamped on, the Quota bar fills to what
-## was scored and is sealed met or short, and a Quota beaten by a step or more is sealed
-## overfulfilled in gold beside it. Then what it paid or cost is counted in, with the
-## norm it raised, and the way on opens: to the store or, after the run's last Set, to
-## the Year's summary. The button works from the start, so the report can be skipped.
-## Coupons The Bookkeeper paid at the Quota's end are counted in with the reward, and
-## the paid line says so (ADR 0021). A family that starved, or was put out of the
-## landlord's seat, gets one plain line in ink at the foot, and nothing more (ADR 0025),
-## as does a household whose hunger the close moved into another band (ADR 0048).
-## A Quota that ended without the player in the landlord's seat says what that cost, or,
-## on the last free one, that the next will cost (ADR 0031). Every figure shows as
-## ShownFigures says (ADR 0022): a dark Famine is "None reported" with no rise named, a
-## dark norm hides the target and the norm's rise, and at the stage past the last the
-## Quota reads as met and every figure as a success.
+## Quota report shown after a Set: the Quota bar sealed met or short, then the coupons,
+## Famine tiles, norm line, family fates and landlord-seat costs are counted in. Figures
+## follow ShownFigures, so hidden ones read "None reported".
 
-## The bar leaves room at its right end inside the sheet's padding for the met seal,
-## which overhangs it, so the seal stays on the paper.
+## Quota bar size; leaves room at the right inside the sheet's padding for the met seal,
+## which overhangs the bar.
 const BAR: Vector2 = Vector2(900, 54)
-## The bar's count, at Standard.
+## Font size of the bar's count at the standard text size.
 const BAR_TEXT_SIZE: int = 30
-## The width, in pixels, of the met seal.
+## Width in pixels of the met seal.
 const SEAL_WIDTH: float = 150.0
-## The overfulfilled seal is wider for its longer word.
+## Width in pixels of the overfulfilled seal, wider for its longer word.
 const OVER_WIDTH: float = 176.0
-## How far, in pixels, the overfulfilled seal sits clear left of the met seal, whose band reaches
-## past its ring when tilted.
+## Gap in pixels between the overfulfilled seal and the met seal, whose band extends past
+## its ring when tilted.
 const OVER_GAP: float = 30.0
-## A deeper gold than the bar's, so the second seal reads on paper.
+## Ink of the overfulfilled seal; deeper gold than the bar so it reads on paper.
 const OVER_INK: Color = Color("a8791a")
-## Seconds before the bar starts to fill.
+## Delay in seconds before the bar starts to fill.
 const START: float = 0.2
-## Seconds the bar takes to fill.
+## Duration in seconds of the bar fill.
 const FILL: float = 0.7
-## Seconds between the lines that follow the bar, and each one's fade in.
+## Seconds between the lines that follow the bar; also each line's fade-in duration.
 const BEAT: float = 0.18
-## The font size of a family's fate, at Standard.
+## Font size of a family's fate line at the standard text size.
 const FATE_SIZE: int = 22
-## The font size of the report's other lines, at Standard.
+## Font size of the report's other lines at the standard text size.
 const LINE_SIZE: int = 26
 
-## What is counted in once the bar is sealed: tiles, then the line saying what it means.
+## Pieces revealed once the bar is sealed: the tiles, then the result lines.
 var after: Array[Control] = []
 var _bar: QuotaBar = QuotaBar.new()
 var _met: bool = false
 var _over: InkSeal = InkSeal.new()
 var _steps: int = 0
-## Coupons The Bookkeeper paid at this Quota's end.
+## Coupons that The Bookkeeper paid at this Quota's end.
 var _kept: int = 0
-## The families the Quota's end took, faded in last with no pulse: a quiet beat.
+## Fate lines for families the Quota's end took; faded in last, without a pulse.
 var _quiet: Array[Control] = []
 var _fate_texts: PackedStringArray = []
 var _seat_texts: PackedStringArray = []
 var _next: Button
-## The report's sheet, whose frame the arrival's slip never lies over.
+## The report's sheet; the tutorial's slip never covers its frame.
 var _paper: Control = null
-## The run as the page opened on it, for how its figures show.
+## The run as it was when the page opened, used to decide how figures show.
 var _state: RunView = null
 ## What the Quota's close paid and cost.
 var _closing: QuotaClosing
 var _norm_text: String = ""
 
 
-## Builds the report and starts the bar filling; call once when the screen is opened.
+## Builds the report and starts the bar filling; call once.
 func open(app: App) -> void:
 	var controller: RunController = app.controller
 	var state: RunView = controller.run
@@ -96,8 +85,7 @@ func open(app: App) -> void:
 	_bar.fill_to(state.set_progress(), FILL, START)
 
 
-## The Quota bar at the run's target, with the overfulfilled seal ready beside its met
-## seal.
+## The Quota bar at the run's target, with the overfulfilled seal placed beside the met seal.
 func _quota_bar(controller: RunController, state: RunView) -> QuotaBar:
 	_bar.setup(BAR, SEAL_WIDTH, BAR_TEXT_SIZE)
 	_bar.show_as(QuotaBar.mode_for(state))
@@ -111,15 +99,14 @@ func _quota_bar(controller: RunController, state: RunView) -> QuotaBar:
 	return _bar
 
 
-## What is counted in once the bar is sealed: the coupons and Famine tiles, the line
-## saying what they mean, what The Bookkeeper kept, the norm and what the empty landlord's
-## seat cost.
+## Result pieces: the coupons and Famine tiles, the consequence line, what The Bookkeeper
+## kept, the norm line and the cost of an empty landlord's seat.
 func _results(controller: RunController, state: RunView) -> Array[Control]:
 	_kept = _closing.bookkeeper_paid
 	var paid: int = (
 		_kept + (controller.figures.quota_reward() + controller.figures.over_bonus() if _met else 0)
 	)
-	var cost: int = _closing.famine_rise
+	var famine_cost: int = _closing.famine_rise
 	var tiles: Array[Control] = [
 		_figure(
 			tr("summary.coupons_label"),
@@ -128,34 +115,37 @@ func _results(controller: RunController, state: RunView) -> Array[Control]:
 			state.coupons()
 		),
 		_figure(
-			tr("summary.famine_label"), RunCorrections.FAMINE, state.famine() - cost, state.famine()
+			tr("summary.famine_label"),
+			RunCorrections.FAMINE,
+			state.famine() - famine_cost,
+			state.famine()
 		),
 	]
-	# The tiles share the sheet's width, so no half of the row stands empty.
+	# The tiles share the sheet's width.
 	for tile: Control in tiles:
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var pieces: Array[Control] = [
 		ScreenKit.row(tiles, 20), _consequence(controller, state.famine())
 	]
 	if _kept > 0 and not _met:
-		var kept: String = Strings.count("summary.cadre_paid", _kept)
-		pieces.append(_line(kept.format({"cadre": _bookkeeper(controller)}), ScreenKit.INK))
-	var norm: Label = _norm_line(controller, state)
-	if norm != null:
-		pieces.append(norm)
+		var paid_line: String = Strings.count("summary.cadre_paid", _kept)
+		pieces.append(_line(paid_line.format({"cadre": _bookkeeper(controller)}), ScreenKit.INK))
+	var norm_label: Label = _norm_line(controller, state)
+	if norm_label != null:
+		pieces.append(norm_label)
 	for seat_line: Label in _seat_lines(controller, state.seatless_sets()):
 		pieces.append(seat_line)
 	return pieces
 
 
-## The way on: to the store, or after the run's last Set to the Year's summary.
+## Button to the store, or to the Year summary after the run's last Set.
 func _way_on(app: App) -> Button:
 	var controller: RunController = app.controller
-	var way_on: String = "summary.to_year" if controller.is_last_set() else "summary.to_store"
-	# In the arrival Wang says "Press Continue" (ADR 0026).
+	var text_key: String = "summary.to_year" if controller.is_last_set() else "summary.to_store"
+	# The tutorial's text says "Press Continue", so the button is labelled that way.
 	if app.arrival.is_running():
-		way_on = "summary.continue"
-	var next: Button = ScreenKit.button(tr(way_on), CommonsTheme.PRIMARY)
+		text_key = "summary.continue"
+	var next: Button = ScreenKit.button(tr(text_key), CommonsTheme.PRIMARY)
 	next.pressed.connect(
 		func() -> void:
 			if not app.arrival.attempt("continue"):
@@ -166,54 +156,53 @@ func _way_on(app: App) -> Button:
 	return next
 
 
-## The seals overhang the bar above and below; the bar stands in a band as tall as the
-## wider seal, so the figures under it never cover a seal.
+## Wraps `quota_bar` in a margin as tall as the wider seal's overhang, so the figures below
+## never cover a seal.
 func _seal_room(quota_bar: QuotaBar) -> MarginContainer:
-	var room: MarginContainer = MarginContainer.new()
+	var margin_box: MarginContainer = MarginContainer.new()
 	var overhang: int = ceili((maxf(OVER_WIDTH, SEAL_WIDTH) - BAR.y) / 2.0)
-	room.add_theme_constant_override("margin_bottom", overhang)
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room.add_child(quota_bar)
-	return room
+	margin_box.add_theme_constant_override("margin_bottom", overhang)
+	margin_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin_box.add_child(quota_bar)
+	return margin_box
 
 
-## How far the Quota was beaten, and what that did to the norm: a step or more
-## raises it, and the line says by how much and to what; beaten by less, it says the norm
-## stayed. Nothing while the norm is dark or the Quota was missed or only just met.
+## Line on how far the Quota was beaten and the norm's response: raised (by how much, and
+## to what) for a step or more, otherwise unchanged. Null if the norm is hidden or the
+## Quota was missed or only just met.
 func _norm_line(controller: RunController, state: RunView) -> Label:
 	if not _met or not ShownFigures.is_true(state, RunCorrections.NORM):
 		return null
 	var target: float = controller.figures.target()
 	if not target > 0.0:
 		return null
-	var over: int = floori((state.set_progress() - target) * 100.0 / target)
-	if over <= 0:
+	var over_percent: int = floori((state.set_progress() - target) * 100.0 / target)
+	if over_percent <= 0:
 		return null
 	var values: Dictionary[String, Variant] = {
-		"over": over,
+		"over": over_percent,
 		"added": controller.figures.norm_added_percent(),
 		"total": controller.figures.norm_percent(),
 	}
 	var key: String = "summary.norm_raised" if _steps > 0 else "summary.norm_kept"
 	_norm_text = tr(key).format(values)
 	var line: Label = _line(_norm_text, ScreenKit.RED if _steps > 0 else ScreenKit.INK)
-	# Two sentences: it wraps inside the paper instead of pushing the sheet wider.
+	# Two sentences; wrap inside the paper rather than widen the sheet.
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return line
 
 
-## The line about the norm, or "" with none, for tests.
+## The norm line's text, or "" if there is none, for tests.
 func norm_text() -> String:
 	return _norm_text
 
 
-## The name of the Cadre that pays as a Quota closes.
 func _bookkeeper(controller: RunController) -> String:
 	return controller.texts.modifier_name(QuotaClosing.BOOKKEEPER)
 
 
-## One line per household whose hunger changed band at this Quota's end, and per family
-## the end took from the village: starved, deposed, or sent for reeducation (ADR 0048).
+## One line per household whose hunger changed band at this Quota's end and per family the
+## end removed from the village (starved, deposed or sent for reeducation).
 func _fates(controller: RunController) -> Array[Label]:
 	var lines: Array[Label] = []
 	for event: RunEvent in controller.set_events():
@@ -242,9 +231,9 @@ static func _reeducated(event: RunEvent) -> bool:
 	return changed and event.value == RosterEntry.Status.REEDUCATION
 
 
-## What leaving the landlord's seat to others came to at this Quota's end: the Famine it
-## added, or the warning on the last free Quota. The loop logs both; nothing is worked out
-## here. The run's last Quota has no next one to warn of.
+## Lines on the cost of leaving the landlord's seat to others: the Famine it added, or the
+## warning on the last free Quota. Both come from the run's events; the run's last Quota
+## has no next one to warn of.
 func _seat_lines(controller: RunController, count: int) -> Array[Label]:
 	var lines: Array[Label] = []
 	for event: RunEvent in controller.set_events():
@@ -261,40 +250,39 @@ func _seat_lines(controller: RunController, count: int) -> Array[Label]:
 	return lines
 
 
-## The lines saying what leaving the landlord's seat cost, for tests.
+## Landlord-seat cost lines, for tests.
 func seat_lines() -> PackedStringArray:
 	return _seat_texts
 
 
-## The lines naming who the village lost this Quota, for tests.
+## Family fate lines, for tests.
 func fate_lines() -> PackedStringArray:
 	return _fate_texts
 
 
-## What the arrival points at here: the way on.
+## The control the tutorial points at: the way on button for key "continue".
 func tutorial_target(key: String) -> Control:
 	return _next if key == "continue" else null
 
 
-## True where what the arrival points at lies on the report's paper: the way on does.
+## True if the tutorial target for `key` lies on the report's paper; only "continue" does.
 func tutorial_on_paper(key: String) -> bool:
 	return key == "continue"
 
 
-## What the arrival's slip keeps clear of here: every result counted in, so the slip by
-## the way on never stands over a line the Quota's report gives, and the sheet's frame, so
-## it lies wholly inside the sheet's inner rule or wholly off the sheet.
+## Rects the tutorial's slip must avoid: every visible result piece, and the sheet's frame
+## bands, so the slip is wholly inside the inner rule or wholly off the sheet.
 func tutorial_avoid() -> Array[Rect2]:
 	var avoid: Array[Rect2] = []
 	for piece: Control in after + _quiet:
 		if piece.is_visible_in_tree():
 			avoid.append(piece.get_global_rect())
-	for paper: Rect2 in tutorial_sheets():
-		avoid.append_array(SheetPad.frame_bands(paper, tutorial_sheets()[paper]))
+	for paper_rect: Rect2 in tutorial_sheets():
+		avoid.append_array(SheetPad.frame_bands(paper_rect, tutorial_sheets()[paper_rect]))
 	return avoid
 
 
-## The report's sheet on screen, keyed to the room inside its printed inner rule.
+## The report's sheet rect on screen, mapped to the rect inside its printed inner rule.
 func tutorial_sheets() -> Dictionary[Rect2, Rect2]:
 	return {_paper.get_global_rect(): SheetPad.inner_frame(_paper)}
 
@@ -309,13 +297,13 @@ func bar() -> QuotaBar:
 	return _bar
 
 
-## The word on the overfulfilled seal, or "" while there is none. For tests.
+## The word on the overfulfilled seal, or "" while it is hidden. For tests.
 func over_seal_word() -> String:
 	return _over.word() if _over.visible else ""
 
 
-## The bar is full: a short Quota is sealed in black, an overfulfilled one in gold beside
-## its met seal, then the results are counted in.
+## Called when the bar is full: seals a missed Quota in black or an overfulfilled one in
+## gold, then fades in the results.
 func _on_filled() -> void:
 	if not _met:
 		_bar.seal_short()
@@ -336,40 +324,41 @@ func _on_filled() -> void:
 		tween.tween_property(piece, "modulate:a", 1.0, BEAT * 2.0)
 
 
-## A figure's tile: its number rolling as _stat() rolls it, or its words while it is not
-## shown as it is.
-func _figure(caption: String, figure: String, from: int, to: int) -> Control:
+## Tile for a figure: its number counting from `old_value` to `new_value`, or its words
+## while the true figure is hidden.
+func _figure(caption: String, figure: String, old_value: int, new_value: int) -> Control:
 	var words: String = ShownFigures.tile_text(_state, figure)
 	var ink: Color = ScreenKit.COUPON if figure == RunCorrections.COUPONS else ScreenKit.RED
 	if words.is_empty():
-		return _stat(caption, from, to, ink)
+		return _stat(caption, old_value, new_value, ink)
 	var tile: VBoxContainer = ScreenKit.card(Vector2(240, 0))
 	tile.add_child(ScreenKit.eyebrow(caption))
 	tile.add_child(ScreenKit.styled(words, CommonsTheme.TITLE))
 	return ScreenKit.card_panel(tile)
 
 
-## A tile whose number rolls from what it was before the Quota ended to what it is now,
-## in ink when it changed.
-func _stat(caption: String, from: int, to: int, ink: Color) -> Control:
+## Tile whose number counts from `old_value` to `new_value`, in `ink` when it changed.
+func _stat(caption: String, old_value: int, new_value: int, ink: Color) -> Control:
 	var tile: VBoxContainer = ScreenKit.card(Vector2(240, 0))
 	tile.add_child(ScreenKit.eyebrow(caption))
-	var number: Label = ScreenKit.styled(str(from), CommonsTheme.TITLE)
-	if from != to:
+	var number: Label = ScreenKit.styled(str(old_value), CommonsTheme.TITLE)
+	if old_value != new_value:
 		number.add_theme_color_override("font_color", ink)
 	tile.add_child(number)
-	var roll: Callable = func(shown: float) -> String: return str(roundi(shown))
-	if UiMotion.reduced() or from == to:
-		number.text = str(to)
+	var format_count: Callable = func(value: float) -> String: return str(roundi(value))
+	if UiMotion.reduced() or old_value == new_value:
+		number.text = str(new_value)
 	else:
 		var tween: Tween = number.create_tween()
 		tween.tween_interval(START + FILL + BEAT * 2.0)
-		tween.tween_callback(UiMotion.count.bind(number, float(from), float(to), roll))
+		tween.tween_callback(
+			UiMotion.count.bind(number, float(old_value), float(new_value), format_count)
+		)
 	return ScreenKit.card_panel(tile)
 
 
-## What the result means: the coupons it paid, bonus and all, or the Famine it cost and
-## what Famine does.
+## Line on what the result means: the coupons paid with bonuses, or the Famine cost and
+## its effect.
 func _consequence(controller: RunController, famine: int) -> Label:
 	if not _met and ShownFigures.all_success():
 		return _line(tr("summary.fulfilled"), ScreenKit.INK)

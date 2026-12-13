@@ -1,15 +1,15 @@
 class_name RoundSummaryScreen
 extends Control
-## The last finished round: which side won, your score, your Commons share and
-## where the Quota stands. Opened from the table's menu; Back returns to the table.
+## Report on the last finished round: which side won, the player's score, Commons share and
+## Quota progress. Opened from the table's menu; Back returns to the table.
 
-## The stake's and the bank's lines, at Standard.
+## Font size of the stake and bank lines at the standard text size.
 const LINE_SIZE: int = 24
 
 var _app: App
 
 
-## Builds the report of the last finished round; call once when the screen is opened.
+## Builds the report for the last finished round; call once when the screen opens.
 func open(app: App) -> void:
 	_app = app
 	var controller: RunController = app.controller
@@ -29,10 +29,10 @@ func open(app: App) -> void:
 		StatTile.figure(tr("round.progress"), state, RunCorrections.PROGRESS, state.set_progress()),
 	]
 	sheet.add_child(ScreenKit.row(tiles, 20))
-	# Overfulfillment's stake is part of the result: the bank multiplied, or voided.
+	# Overfulfillment's stake is part of the result: the bank is multiplied or voided.
 	if last.staked:
 		sheet.add_child(ScreenKit.label(stake_line(last), LINE_SIZE, ScreenKit.RED))
-	# What debuffs took from the bank is part of the result too (ADR 0023).
+	# Debuff effects on the bank are part of the result too.
 	for line: String in debuff_lines(last):
 		sheet.add_child(ScreenKit.label(line, LINE_SIZE, ScreenKit.RED))
 	var back: Button = ScreenKit.button(tr("round.back"), CommonsTheme.PRIMARY)
@@ -42,13 +42,13 @@ func open(app: App) -> void:
 	back.grab_focus()
 
 
-## Cancel (Escape, or B on a pad) goes back, as Back does.
+## Goes back on cancel (Escape or gamepad B), like the Back button.
 func _unhandled_input(event: InputEvent) -> void:
 	if ScreenKit.take_cancel(self, event):
 		_app.back()
 
 
-## What Overfulfillment did to the round's bank, for a result that carries a stake.
+## Text describing what Overfulfillment did to the bank for a result with a stake.
 static func stake_line(last: RoundResult) -> String:
 	if last.stake_won:
 		var amount: String = Strings.score(last.banked)
@@ -56,7 +56,7 @@ static func stake_line(last: RoundResult) -> String:
 	return TranslationServer.translate("round.stake.lost")
 
 
-## Overtime's and Grain Tax's lines, for a result they cut.
+## Lines describing Overtime and Grain Tax effects on `last`.
 static func debuff_lines(last: RoundResult) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	if last.voided:

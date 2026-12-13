@@ -1,9 +1,8 @@
 class_name DossierScreen
 extends Control
-## What you have seen each villager at the table do this run: bids and calls,
-## bombs, passes, plays over a teammate, first-out finishes and rounds as landlord, and,
-## once seen, claims a trait shift made larger (ADR 0043), and the marks its card carries
-## now (ADR 0048). It reads the run's observations and never names a personality.
+## Page listing what the player has observed of each villager this run: bids, calls, bombs,
+## passes, plays over a teammate, first-out finishes, landlord rounds, any seen trait shift
+## and the marks on the villager's card. It never names a personality.
 
 ## Each line's string key and the observation it reports.
 const LINES: Dictionary[String, Observations.Kind] = {
@@ -13,9 +12,9 @@ const LINES: Dictionary[String, Observations.Kind] = {
 	"dossier.went_out": Observations.Kind.WENT_OUT,
 	"dossier.landlord": Observations.Kind.LANDLORD_ROUNDS,
 }
-## The size of a villager's portrait, in pixels.
+## Size of a villager's portrait, in pixels.
 const PORTRAIT_SIZE: Vector2 = Vector2(150, 188)
-## A villager's lines, at Standard.
+## Font size of a villager's lines at the standard text size.
 const LINE_SIZE: int = 22
 
 var _entries: Dictionary[int, PackedStringArray] = {}
@@ -23,8 +22,7 @@ var _entries: Dictionary[int, PackedStringArray] = {}
 var _app: App
 
 
-## Builds the page for app: a card for each villager still in the village, from what the run has
-## seen.
+## Builds the page for `app`: a card for each villager still in the village.
 func open(app: App) -> void:
 	_app = app
 	var state: RunView = app.controller.run
@@ -32,7 +30,7 @@ func open(app: App) -> void:
 	column.add_child(ScreenKit.header(tr("dossier.eyebrow"), tr("dossier.title")))
 	var cards: Array[Control] = []
 	for seat: int in range(1, Seats.COUNT):
-		# A family gone from the village is not shown again this run (ADR 0025).
+		# A family gone from the village is not shown again this run.
 		if not app.controller.seats.seat_gone(seat):
 			cards.append(_villager(app, state, seat))
 	column.add_child(ScreenKit.row(cards, 28))
@@ -43,13 +41,13 @@ func open(app: App) -> void:
 	back.grab_focus()
 
 
-## Cancel (Escape, or B on a pad) goes back, as Back does.
+## Goes back on cancel (Escape or gamepad B), like the Back button.
 func _unhandled_input(event: InputEvent) -> void:
 	if ScreenKit.take_cancel(self, event):
 		_app.back()
 
 
-## The lines shown for a seat, for tests.
+## The lines shown for `seat`, for tests.
 func entries(seat: int) -> PackedStringArray:
 	return _entries.get(seat, PackedStringArray())
 
@@ -67,11 +65,11 @@ func _villager(app: App, state: RunView, seat: int) -> Control:
 		ScreenKit.styled(app.controller.seats.seated_full_name(seat), CommonsTheme.TITLE)
 	)
 	var lines: PackedStringArray = _lines(state.observations(), state.table()[seat])
-	# A trait that changes with a meter is told only once it was seen at work (ADR 0043).
-	var shifted: String = app.controller.seats.shift_line(seat)
-	if not shifted.is_empty():
-		lines.append(shifted)
-	# What the household's card carries, in the words its marks say (ADR 0048).
+	# A trait that changes with a meter is listed only once it has been seen at work.
+	var trait_shift: String = app.controller.seats.shift_line(seat)
+	if not trait_shift.is_empty():
+		lines.append(trait_shift)
+	# The marks on the household's card.
 	for key: String in app.controller.seats.mark_keys(seat):
 		lines.append(tr(key))
 	_entries[seat] = lines

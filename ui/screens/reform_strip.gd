@@ -1,40 +1,37 @@
 class_name ReformStrip
 extends HFlowContainer
-## The rail both shops have on the wall at the right of their heading (ADR 0021, ADR 0044):
-## its head on a label screwed to it, then each Reform in force a decree slip of its name
-## under a bulldog clip, in the order enacted. What does
-## not fit one rail hangs from a second under it, so the player can always see what they
-## hold. Hovering a slip or giving it focus asks the screen's DetailSlip for its rules. A
-## newly clipped one swells as it lands.
+## Rail on the shop wall, right of the heading, that lists the Reforms in force: a labelled
+## head, then one clipped slip per Reform in the order enacted. Slips that do not fit wrap onto
+## further rails. Hovering or focusing a slip emits `described` so the screen's DetailSlip can
+## show its rules; a newly added slip swells as it lands.
 
-## A slip is hovered or has focus; the screen's slip should show that Reform's rules.
+## Emitted when a slip is hovered or focused, so the screen shows that Reform's rules.
 signal described(tag: Control, reform_id: String)
-## A slip is no longer hovered or focused; the screen's slip should be put away.
+## Emitted when a slip is no longer hovered or focused, so the screen hides the rules.
 signal left(tag: Control)
 
-## The height, in pixels, of a slip's paper and of the head's row.
+## Height of a slip's paper and of the head row, in pixels.
 const TAG_HEIGHT: float = 48.0
-## The room, in pixels, added to a Reform's name to make its slip's width.
+## Padding added to a Reform's name width to get the slip width, in pixels.
 const TAG_PADDING: float = 24.0
-## The font size of a Reform's name on its slip, at Standard.
+## Font size of a Reform's name on its slip at the standard text size.
 const NAME_SIZE: int = 16
-## The font size of the strip's heading, at Standard.
+## Font size of the strip's heading at the standard text size.
 const HEAD_SIZE: int = 16
-## The room, in pixels, between slips across, and between one rail's slips and the next rail.
+## Gap between slips horizontally (x) and between rails vertically (y), in pixels.
 const GAP: Vector2i = Vector2i(10, 4)
-## Inside the head's label, left, top, right and bottom: the words stand 8 px clear of its
-## rivets.
+## Padding inside the head's label (left, top, right, bottom), keeping text 8 px from its rivets.
 const PLATE: Vector4 = Vector4(24.0, 0.0, 24.0, 0.0)
-## Between the head and "None yet", in pixels: plainly more than a word space.
+## Gap between the heading and the "none yet" text, in pixels.
 const HEAD_GAP: int = 14
-## How far the rail runs past its slips at each end, in pixels.
+## Distance the rail extends past its slips at each end, in pixels.
 const RAIL_END: float = 6.0
 
-## The strip's heading.
+## The strip's heading label.
 var heading: Label = ScreenKit.eyebrow("")
-## Says so when no Reform is in force.
+## Label shown when no Reform is in force.
 var none_line: Label = ScreenKit.label("", NAME_SIZE)
-## The label the head is on.
+## The label panel behind the heading.
 var _plate: PanelContainer = RoomKit.panel(RoomParts.LABEL, RoomShadow.Kind.HANGS, PLATE)
 var _rail: RoomBox = RoomBox.new(RoomParts.RAIL, RoomShadow.Kind.HANGS)
 var _tags: Array[Control] = []
@@ -49,7 +46,7 @@ func _init() -> void:
 	add_theme_constant_override("v_separation", GAP.y)
 	heading.text = tr("reform.strip").to_upper()
 	heading.add_theme_font_size_override("font_size", TextSize.px(HEAD_SIZE))
-	# In full ink: the black market's dark takes a softer ink under 4.5:1 on the plate.
+	# Uses full ink because a softer ink falls below 4.5:1 contrast on the black market plate.
 	heading.add_theme_color_override("font_color", ScreenKit.INK)
 	none_line.text = tr("reform.strip.none")
 	none_line.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -61,12 +58,12 @@ func _init() -> void:
 	_plate.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_plate.add_child(words)
 	add_child(_plate)
-	# The rails are drawn behind the slips, where the flow has laid them.
+	# The rails are drawn behind the slips, at the positions the flow laid them out.
 	sort_children.connect(queue_redraw)
 
 
-## "None yet" stands on the head's baseline. Both are centred in the row, and their faces
-## set the baseline at different depths, so the higher one is pushed down to meet the other.
+# Aligns the "none yet" text with the heading's baseline. Both are centred in the row but
+# their fonts have different baselines, so the higher label is pushed down.
 func _ready() -> void:
 	var gap: float = baseline(heading) - baseline(none_line)
 	var higher: Label = none_line if gap > 0.0 else heading
@@ -76,7 +73,7 @@ func _ready() -> void:
 	higher.add_theme_stylebox_override("normal", push)
 
 
-## Where a label's baseline sits in the row, centred in TAG_HEIGHT with no margin.
+## Baseline y of `label` when centred in a TAG_HEIGHT row with no margin.
 static func baseline(label: Label) -> float:
 	var font: Font = label.get_theme_font("font")
 	var px: int = label.get_theme_font_size("font_size")
@@ -84,57 +81,57 @@ static func baseline(label: Label) -> float:
 	return (TAG_HEIGHT - ascent - font.get_descent(px)) / 2.0 + ascent
 
 
-## Shows the Reforms the run holds, one slip each.
+## Shows one slip per Reform the run holds.
 func show_reforms(controller: RunController) -> void:
 	_ids = controller.items.held_reforms()
 	_names.clear()
 	for reform_id: String in _ids:
 		_names.append(controller.texts.reform_name(reform_id))
 	while _tags.size() < _ids.size():
-		var shown: Control = Control.new()
-		shown.focus_mode = Control.FOCUS_ALL
-		shown.mouse_filter = Control.MOUSE_FILTER_STOP
-		shown.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		shown.draw.connect(_draw_tag.bind(shown))
+		var slip_control: Control = Control.new()
+		slip_control.focus_mode = Control.FOCUS_ALL
+		slip_control.mouse_filter = Control.MOUSE_FILTER_STOP
+		slip_control.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		slip_control.draw.connect(_draw_tag.bind(slip_control))
 		var index: int = _tags.size()
-		shown.mouse_entered.connect(_describe.bind(index))
-		shown.focus_entered.connect(_describe.bind(index))
-		shown.mouse_exited.connect(func() -> void: left.emit(shown))
-		shown.focus_exited.connect(func() -> void: left.emit(shown))
-		add_child(shown)
-		var paper_shape: Callable = func(to: RID, offset: Vector2, strength: Color) -> void:
-			var paper: Rect2 = RailSlip.paper_of(Rect2(Vector2.ZERO, shown.size))
+		slip_control.mouse_entered.connect(_describe.bind(index))
+		slip_control.focus_entered.connect(_describe.bind(index))
+		slip_control.mouse_exited.connect(func() -> void: left.emit(slip_control))
+		slip_control.focus_exited.connect(func() -> void: left.emit(slip_control))
+		add_child(slip_control)
+		var paper_shape: Callable = func(item: RID, offset: Vector2, colour: Color) -> void:
+			var paper: Rect2 = RailSlip.paper_of(Rect2(Vector2.ZERO, slip_control.size))
 			RenderingServer.canvas_item_add_rect(
-				to, Rect2(paper.position + offset, paper.size), strength
+				item, Rect2(paper.position + offset, paper.size), colour
 			)
-		RoomGlow.behind(shown, paper_shape)
-		_tags.append(shown)
+		RoomGlow.behind(slip_control, paper_shape)
+		_tags.append(slip_control)
 	for index: int in _tags.size():
-		var shown: Control = _tags[index]
-		shown.visible = index < _ids.size()
-		if shown.visible:
-			var tall: float = TAG_HEIGHT + RoomKit.ROOM.slip_drop
-			shown.custom_minimum_size = Vector2(_width(_names[index]), tall)
-			shown.queue_redraw()
+		var slip_control: Control = _tags[index]
+		slip_control.visible = index < _ids.size()
+		if slip_control.visible:
+			var slip_height: float = TAG_HEIGHT + RoomKit.ROOM.slip_drop
+			slip_control.custom_minimum_size = Vector2(_width(_names[index]), slip_height)
+			slip_control.queue_redraw()
 	none_line.visible = _ids.is_empty()
 
 
-## The plate the strip's head is on, at the start of its first line.
+## The label panel behind the heading.
 func plate() -> Control:
 	return _plate
 
 
-## The slip for the Reform enacted index-th, for tests and the pinning.
+## The slip for the `index`-th enacted Reform.
 func tag(index: int) -> Control:
 	return _tags[index]
 
 
-## How many Reforms the strip shows; for tests and the playtest.
+## Number of Reforms the strip shows, for tests.
 func held_count() -> int:
 	return _ids.size()
 
 
-## Where the next Reform's slip will be pinned, its middle on screen.
+## Screen position of the centre of the next Reform's slip.
 func next_center() -> Vector2:
 	var count: int = _ids.size()
 	if count == 0 or count > _tags.size():
@@ -143,7 +140,7 @@ func next_center() -> Vector2:
 	return last.global_position + Vector2(last.size.x + GAP.x + TAG_PADDING, last.size.y / 2.0)
 
 
-## Swells a pinned slip, as when its Reform lands on the strip.
+## Swells the slip at `index`, as when its Reform lands on the strip.
 func pulse(index: int) -> void:
 	if index >= 0 and index < _tags.size():
 		_tags[index].pivot_offset = _tags[index].size / 2.0
@@ -161,8 +158,8 @@ func _width(text: String) -> float:
 	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_px).x + TAG_PADDING
 
 
-## Where the rails behind a flow of slips are drawn, in the flow's own space: one behind
-## each line the flow has laid, over the whole of its width and RAIL_END past each end.
+## Rail rects, in `row`'s own coordinates: one behind each line of slips, as wide as the row
+## plus RAIL_END at each end.
 static func rail_lines(row: Control) -> Array[Rect2]:
 	var tops: Array[float] = []
 	for child: Node in row.get_children():
@@ -175,7 +172,6 @@ static func rail_lines(row: Control) -> Array[Rect2]:
 	return lines
 
 
-## A rail behind each row of slips, over the whole of the strip.
 func _draw() -> void:
 	for rail: Rect2 in ReformStrip.rail_lines(self):
 		_rail.draw(get_canvas_item(), rail)
@@ -185,14 +181,14 @@ func _draw_tag(drawn: Control) -> void:
 	var index: int = _tags.find(drawn)
 	if index < 0 or index >= _names.size():
 		return
-	var worn: float = BowlGrime.wear()
+	var wear_amount: float = BowlGrime.wear()
 	var box: Rect2 = Rect2(Vector2.ZERO, drawn.size)
-	var paper: Rect2 = RailSlip.hang(drawn, box, worn, _ids[index].hash() & 0xFF)
+	var paper: Rect2 = RailSlip.hang(drawn, box, wear_amount, _ids[index].hash() & 0xFF)
 	var font: Font = get_theme_default_font()
-	var ink: Color = BowlGrime.faded(ScreenKit.INK, worn)
+	var ink: Color = BowlGrime.faded(ScreenKit.INK, wear_amount)
 	var name_px: int = TextSize.px(NAME_SIZE)
-	# Under the clip's jaws, the name stands in the middle of the paper they leave.
-	var middle: float = (paper.position.y + RailSlip.JAWS + paper.end.y) / 2.0
-	var line: float = font.get_ascent(name_px) - font.get_descent(name_px)
-	var at: Vector2 = Vector2(TAG_PADDING / 2.0, middle + line / 2.0)
-	drawn.draw_string(font, at, _names[index], HORIZONTAL_ALIGNMENT_LEFT, -1, name_px, ink)
+	# The name is centred in the paper below the clip's jaws.
+	var text_mid_y: float = (paper.position.y + RailSlip.JAWS + paper.end.y) / 2.0
+	var text_height: float = font.get_ascent(name_px) - font.get_descent(name_px)
+	var text_origin: Vector2 = Vector2(TAG_PADDING / 2.0, text_mid_y + text_height / 2.0)
+	drawn.draw_string(font, text_origin, _names[index], HORIZONTAL_ALIGNMENT_LEFT, -1, name_px, ink)

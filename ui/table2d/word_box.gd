@@ -1,57 +1,62 @@
 class_name WordBox
 extends RefCounted
-## Where a label's words are inked, as a box on screen, narrower than the label where its
-## lines are shorter: what a thing lying over a paper must keep clear of (ADR 0046).
+## Measures where a label's text is actually drawn, as a screen rectangle that can be
+## narrower than the label, and helpers that control how text wraps.
 
-## The space that does not break a line.
+## A no-break space, which does not wrap.
 const NO_BREAK: String = " "
 
-## Each glyph's bearings once read, by font, size and letter: reading them copies a page
-## of the font's cache.
+## Cache of glyph bearings by font, size and letter, since reading them copies a page of the
+## font's glyph cache.
 static var _bearings: Dictionary[String, Vector2] = {}
 
 
-## The box a label's words take on screen, its lines as wrapped at its width.
+## Screen rectangle of a label's drawn text, with its lines wrapped at the label's width.
 static func of(label: Label) -> Rect2:
 	var rect: Rect2 = label.get_global_rect()
 	if label.text.strip_edges().is_empty():
 		return Rect2(rect.position, Vector2.ZERO)
 	var font: Font = label.get_theme_font("font")
 	var px: int = label.get_theme_font_size("font_size")
-	var across_at: float = rect.size.x if label.autowrap_mode != TextServer.AUTOWRAP_OFF else -1.0
-	var block: Vector2 = font.get_multiline_string_size(
-		label.text, label.horizontal_alignment, across_at, px
+	var wrap_width: float = rect.size.x if label.autowrap_mode != TextServer.AUTOWRAP_OFF else -1.0
+	var text_size: Vector2 = font.get_multiline_string_size(
+		label.text, label.horizontal_alignment, wrap_width, px
 	)
 	var lines: int = maxi(label.get_line_count(), 1)
-	block.y = lines * font.get_height(px) + (lines - 1) * label.get_theme_constant("line_spacing")
-	block = block.min(rect.size)
-	var across: float = 0.0
+	text_size.y = (
+		lines * font.get_height(px) + (lines - 1) * label.get_theme_constant("line_spacing")
+	)
+	text_size = text_size.min(rect.size)
+	var offset_x: float = 0.0
 	match label.horizontal_alignment:
 		HORIZONTAL_ALIGNMENT_CENTER:
-			across = (rect.size.x - block.x) / 2.0
+			offset_x = (rect.size.x - text_size.x) / 2.0
 		HORIZONTAL_ALIGNMENT_RIGHT:
-			across = rect.size.x - block.x
-	var down: float = 0.0
+			offset_x = rect.size.x - text_size.x
+	var offset_y: float = 0.0
 	match label.vertical_alignment:
 		VERTICAL_ALIGNMENT_CENTER:
-			down = (rect.size.y - block.y) / 2.0
+			offset_y = (rect.size.y - text_size.y) / 2.0
 		VERTICAL_ALIGNMENT_BOTTOM:
-			down = rect.size.y - block.y
-	return Rect2(rect.position + Vector2(across, down), block)
+			offset_y = rect.size.y - text_size.y
+	return Rect2(rect.position + Vector2(offset_x, offset_y), text_size)
 
 
-## text with its last two words held together by NO_BREAK, so where it wraps its last line
-## is never one word; a text of two words or fewer, or held already, is left alone.
+## Returns `text` with its last two words joined by NO_BREAK, so a wrapped last line is
+## never a single word. Text of two words or fewer, or already joined, is unchanged.
 static func last_two_held(text: String) -> String:
-	var last: int = text.rfind(" ")
-	if last <= 0 or text.left(last).rfind(" ") < 0 or text.find(NO_BREAK, last) >= 0:
+	var last_space: int = text.rfind(" ")
+	if (
+		last_space <= 0
+		or text.left(last_space).rfind(" ") < 0
+		or text.find(NO_BREAK, last_space) >= 0
+	):
 		return text
-	return text.left(last) + NO_BREAK + text.substr(last + 1)
+	return text.left(last_space) + NO_BREAK + text.substr(last_space + 1)
 
 
-## text as the tutor's slip sets it: its last two words held together, and each word of
-## one or two letters held to the word after it, so no line of it ends on one where the
-## words would fit another way (fix 14: a line ended on "so", on "I" and on "me").
+## Returns `text` for the tutorial slip: the last two words joined, and each word of one or
+## two letters joined to the next, so no line ends on a short word.
 static func tutor_held(text: String) -> String:
 	var words: PackedStringArray = text.split(" ")
 	var held: String = ""
@@ -62,7 +67,7 @@ static func tutor_held(text: String) -> String:
 	return last_two_held(held)
 
 
-## True for a word of one or two letters or figures, its punctuation aside.
+## True for a word of one or two letters or digits, ignoring punctuation.
 static func is_short(word: String) -> bool:
 	var letters: int = 0
 	for character: String in word:
@@ -71,31 +76,29 @@ static func is_short(word: String) -> bool:
 	return letters > 0 and letters <= 2
 
 
-## Narrows a wrapped label to the least width at which it breaks into no more lines than
-## it does now: a paper round it is then as wide as its words, its lines as even as they
-## go. Never narrower than its longest word. Sets its least width too, so a container
-## keeps it.
+## Narrows a wrapped label to the smallest width that keeps its current line count, never
+## narrower than its longest word. Also sets its minimum width so a container keeps it.
 static func narrow(label: Label) -> void:
 	var lines: int = label.get_line_count()
 	var font: Font = label.get_theme_font("font")
 	var px: int = label.get_theme_font_size("font_size")
-	var fits: float = label.size.x
-	var short: float = 0.0
+	var fit_width: float = label.size.x
+	var too_narrow: float = 0.0
 	for word: String in label.text.replace("\n", " ").split(" ", false):
-		var across: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		short = maxf(short, ceilf(across) - 1.0)
-	while fits - short > 1.0:
-		var tried: float = floorf((fits + short) / 2.0)
-		# A width that is no whole pixel can halve onto short itself, and never end.
-		if tried <= short:
+		var word_width: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		too_narrow = maxf(too_narrow, ceilf(word_width) - 1.0)
+	while fit_width - too_narrow > 1.0:
+		var candidate: float = floorf((fit_width + too_narrow) / 2.0)
+		# A fractional width can halve onto too_narrow itself and never end.
+		if candidate <= too_narrow:
 			break
-		_set_width(label, tried)
+		_set_width(label, candidate)
 		if label.get_line_count() > lines:
-			short = tried
+			too_narrow = candidate
 		else:
-			fits = tried
-	_set_width(label, fits)
-	# Its height follows its width, which a container's cached least size does not see.
+			fit_width = candidate
+	_set_width(label, fit_width)
+	# The height follows the width, which a container's cached minimum size does not see.
 	label.update_minimum_size()
 
 
@@ -104,27 +107,27 @@ static func _set_width(label: Label, width: float) -> void:
 	label.size.x = width
 
 
-## How far below a line's top its capitals' tops stand in font at px: the ascent less
-## the height of a capital H as the font draws it.
+## Distance from a line's top to the top of its capitals in `font` at `px`: the ascent less
+## the height of a drawn capital H.
 static func cap_drop(font: Font, px: int) -> float:
 	var server: TextServer = TextServerManager.get_primary_interface()
 	# Shaping the letter puts its glyph in the font's cache, so its bounds can be read.
 	font.get_string_size("H", HORIZONTAL_ALIGNMENT_LEFT, -1, px)
-	var cap: float = 0.0
+	var cap_height: float = 0.0
 	for rid: RID in font.get_rids():
 		var glyph: int = server.font_get_glyph_index(rid, px, "H".unicode_at(0), 0)
 		if glyph == 0:
 			continue
-		var at: Vector2i = Vector2i(px, 0)
-		cap = -server.font_get_glyph_offset(rid, at, glyph).y
+		var glyph_size: Vector2i = Vector2i(px, 0)
+		cap_height = -server.font_get_glyph_offset(rid, glyph_size, glyph).y
 		break
 	var ascent: float = font.get_ascent(px)
-	return ascent - cap if cap > 0.0 and cap <= ascent else ascent * 0.3
+	return ascent - cap_height if cap_height > 0.0 and cap_height <= ascent else ascent * 0.3
 
 
-## How far inside its advance the ink of the character letter starts (x), and how far short
-## of its advance it ends (y), in font at px, read from the glyph's own pixels: what lines
-## words up by their ink, not their advance. An edge column counts by how much it covers.
+## Ink bearings of `letter` in `font` at `px`: x is how far inside its advance the ink
+## starts, y how far short of its advance it ends. Read from the glyph's pixels, so words can
+## be aligned by ink; an edge column counts by how much of it is covered.
 static func bearings(font: Font, px: int, letter: String) -> Vector2:
 	var key: String = "%d %d %s" % [font.get_instance_id(), px, letter]
 	if not _bearings.has(key):
@@ -133,7 +136,7 @@ static func bearings(font: Font, px: int, letter: String) -> Vector2:
 
 
 static func _read_bearings(font: Font, px: int, letter: String) -> Vector2:
-	# No letter has no ink to read.
+	# An empty letter has no ink.
 	if letter.is_empty():
 		return Vector2.ZERO
 	var server: TextServer = TextServerManager.get_primary_interface()
@@ -143,21 +146,21 @@ static func _read_bearings(font: Font, px: int, letter: String) -> Vector2:
 		var glyph: int = server.font_get_glyph_index(rid, px, letter.unicode_at(0), 0)
 		if glyph == 0:
 			continue
-		var at: Vector2i = Vector2i(px, 0)
-		var page: int = server.font_get_glyph_texture_idx(rid, at, glyph)
-		var uv: Rect2i = Rect2i(server.font_get_glyph_uv_rect(rid, at, glyph))
+		var glyph_size: Vector2i = Vector2i(px, 0)
+		var page: int = server.font_get_glyph_texture_idx(rid, glyph_size, glyph)
+		var uv: Rect2i = Rect2i(server.font_get_glyph_uv_rect(rid, glyph_size, glyph))
 		if page < 0 or not uv.has_area():
 			return Vector2.ZERO
-		var image: Image = server.font_get_texture_image(rid, at, page)
+		var image: Image = server.font_get_texture_image(rid, glyph_size, page)
 		var inked: Vector2 = _inked(image, uv)
-		var scale: float = server.font_get_glyph_size(rid, at, glyph).x / uv.size.x
-		var left: float = server.font_get_glyph_offset(rid, at, glyph).x + inked.x * scale
+		var scale: float = server.font_get_glyph_size(rid, glyph_size, glyph).x / uv.size.x
+		var left: float = server.font_get_glyph_offset(rid, glyph_size, glyph).x + inked.x * scale
 		return Vector2(left, advance - left - (inked.y - inked.x) * scale)
 	return Vector2.ZERO
 
 
-## Where the ink in box of image starts (x) and ends (y) across, from box's left: its first
-## and last inked columns, each counted by the most it covers.
+## Horizontal ink extent of `box` within `image`, from the box's left: x is the first inked
+## column and y the last, each counted by the most it covers.
 static func _inked(image: Image, box: Rect2i) -> Vector2:
 	var cover: PackedFloat32Array = []
 	cover.resize(box.size.x)
@@ -174,11 +177,11 @@ static func _inked(image: Image, box: Rect2i) -> Vector2:
 	return Vector2(first + 1.0 - cover[first], last + cover[last])
 
 
-## The words of every label shown inside root, as boxes on screen.
+## Text rectangles of every visible label under `root`, in screen coordinates.
 static func all_in(root: Node) -> Array[Rect2]:
-	var made: Array[Rect2] = []
-	for found: Node in root.find_children("*", "Label", true, false):
-		var label: Label = found as Label
+	var boxes: Array[Rect2] = []
+	for child: Node in root.find_children("*", "Label", true, false):
+		var label: Label = child as Label
 		if label.is_visible_in_tree() and label.modulate.a > 0.01 and not label.text.is_empty():
-			made.append(WordBox.of(label))
-	return made
+			boxes.append(WordBox.of(label))
+	return boxes

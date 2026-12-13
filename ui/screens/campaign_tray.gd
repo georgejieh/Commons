@@ -1,54 +1,52 @@
 class_name CampaignTray
 extends Control
-## The player's held Campaigns as leaflets in a small tray (ADR 0021), at the table and in
-## both shops. Clicking a usable leaflet arms it: one that asks for cards then takes the
-## hand's selection, and Use spends it; one that asks for none waits for Use to confirm.
-## Cancel, or arming nothing, leaves no state behind. Keyboard and gamepad step a cursor
-## through the leaflets with commons_campaign, arm with commons_play and cancel with
-## commons_pass or ui_cancel. Every use goes through the run controller. The tray has a
-## place for every Campaign the player can hold, and grows when a Reform raises that.
+## The player's held Campaigns as leaflets in a tray, at the table and in both shops. Clicking
+## a usable leaflet arms it; one that asks for cards takes the hand's selection when Use is
+## pressed, and one that asks for none waits for Use to confirm. The keyboard and gamepad move
+## a cursor through the leaflets. The tray has a place for every Campaign the player can hold
+## and grows when a Reform raises that. All uses go through the run controller.
 
-## Armed, cursor or prompt changed, so the screen can update its prompt line.
+## Armed leaflet, cursor or prompt changed, so the screen can update its prompt line.
 signal changed
 ## A Campaign was used: the run accepted it and its events are on their way.
 signal used(slot: int, campaign_id: String)
-## The leaflets were laid out again from what is held, which may have changed.
+## The leaflets were laid out again from what is held.
 signal refreshed
 
 ## Pixels between leaflets, and between the leaflets and the side buttons.
 const GAP: float = 14.0
-## Room for the head over a compact row of leaflets.
+## Space for the head over a compact row of leaflets.
 const HEAD: float = 26.0
-## Room for the head over full-size leaflets, whose armed one lifts by CampaignLeaflet.LIFT and must
-## stay clear of it.
+## Space for the head over full-size leaflets, enough for an armed one to lift by
+## CampaignLeaflet.LIFT without touching it.
 const HEAD_FULL: float = 36.0
-## Between a compact tray's head and its leaflets, whatever size the head's type is.
+## Space between a compact tray's head and its leaflets, whatever the head's type size.
 const HEAD_CLEAR: float = 8.0
-## The size of the Use and Cancel buttons, in pixels.
+## Size of the Use and Cancel buttons, in pixels.
 const BUTTON: Vector2 = Vector2(118, 44)
-## Use and Cancel's words, at Standard.
+## Size of the Use and Cancel text at standard text.
 const BUTTON_SIZE: int = 20
 
-## Off while the table is acting events out, so nothing is armed mid-moment.
+## Off while the table plays out events, so nothing is armed mid-animation.
 var enabled: bool = true
-## The hand's selection, for a Campaign that asks for cards. None in the shops.
+## Returns the hand's selection, for a Campaign that asks for cards. Unset in the shops.
 var selection: Callable = Callable()
-## Use and Cancel stand beside the leaflets rather than under them, where a shop's
-## shelf has more width than height. Set before setup().
+## Puts Use and Cancel beside the leaflets rather than under them, for a shop's shelf, which
+## has more width than height. Set before setup().
 var side_buttons: bool = false
-## Smaller leaflets, for a shop's shelf. Set before setup().
+## Uses smaller leaflets, for a shop's shelf. Set before setup().
 var compact: bool = false
-## Leaflets stack in a column with Use and Cancel beside the top one, for the table's
-## left edge, which has more height than width. Set before setup().
+## Stacks leaflets in a column with Use and Cancel beside the top one, for the table's left
+## edge, which has more height than width. Set before setup().
 var vertical: bool = false
-## Faint places for the Campaigns that could still be held, so a shop shows the room
+## Draws faint places for the Campaigns that could still be held, so a shop shows the space
 ## left. The table shows only what is held. Set before setup().
 var show_empty: bool = true
 
-## On a page built as a room, whose paper the leaflets are printed on. Set before setup().
+## True on a page built as a room, whose paper the leaflets are printed on. Set before setup().
 var in_room: bool = false
-## Pixels along a row of leaflets, between them and before buttons beside them; a shop's
-## counter short of room narrows it, then refreshes the tray.
+## Pixels along a row of leaflets, between them and before buttons beside them. A shop's
+## counter short of space narrows it, then refreshes the tray.
 var gap: float = GAP
 
 ## The Use button, shown while a Campaign is armed.
@@ -56,17 +54,16 @@ var use: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 ## The Cancel button, shown while a Campaign is armed; it puts the leaflet down.
 var cancel: Button = ScreenKit.button("", CommonsTheme.SECONDARY)
 
-## The tray's heading, which it drops when the column is short (ADR 0034).
+## The tray's heading, dropped when the table's left column is short.
 var head_label: Label = ScreenKit.eyebrow("")
 var _controller: RunController
 var _leaflets: Array[CampaignLeaflet] = []
 var _armed: int = -1
 var _cursor: int = -1
 var _refusal: String = ""
-## False when the table's left column is short: the leaflets start where the head was
-## (ADR 0034, rule 8).
+## False when the table's left column is short: the leaflets start where the head was.
 var _heading: bool = true
-## False while the tray, short of room and with nothing armed, gives up the room it keeps
+## False while the tray, short of space and with nothing armed, gives up the space it keeps
 ## over its leaflets for a lift.
 var _lift_room: bool = true
 
@@ -91,49 +88,52 @@ func _ready() -> void:
 	cancel.pressed.connect(disarm)
 
 
-## Gives the tray the run controller it reads and uses held Campaigns through; fills it.
+## Sets the run controller the tray reads and uses held Campaigns through, and fills the tray.
 func setup(controller: RunController) -> void:
 	_controller = controller
 	refresh()
 
 
-## A place for every Campaign the player can hold, only ever added: Reforms raise it.
+## Adds leaflets until there is a place for every Campaign the player can hold. Places are
+## only added; Reforms raise the number.
 func _grow() -> void:
 	while _leaflets.size() < _controller.figures.campaign_slots():
-		var made: CampaignLeaflet = CampaignLeaflet.new()
-		made.set_compact(compact)
-		made.in_room = in_room
-		made.chosen.connect(_on_chosen)
-		add_child(made)
-		_leaflets.append(made)
+		var new_leaflet: CampaignLeaflet = CampaignLeaflet.new()
+		new_leaflet.set_compact(compact)
+		new_leaflet.in_room = in_room
+		new_leaflet.chosen.connect(_on_chosen)
+		add_child(new_leaflet)
+		_leaflets.append(new_leaflet)
 
 
-## The tray's size: the head, a row of leaflets (a vertical tray's column) and the buttons.
+## Returns the tray's size: the head, a row of leaflets (a column when vertical) and the
+## buttons.
 func _tray_size() -> Vector2:
 	var leaf: Vector2 = _leaf()
 	var head: float = HEAD if compact else HEAD_FULL
 	var slots: float = _leaflets.size()
 	if vertical:
 		return Vector2(leaf.x, head + slots * leaf.y + (slots - 1.0) * GAP)
-	var wide: float = slots * leaf.x + (slots - 1.0) * gap
+	var row_width: float = slots * leaf.x + (slots - 1.0) * gap
 	if side_buttons:
-		return Vector2(wide + gap + BUTTON.x, head + leaf.y)
-	return Vector2(maxf(wide, BUTTON.x * 2.0 + GAP), head + leaf.y + GAP + BUTTON.y)
+		return Vector2(row_width + gap + BUTTON.x, head + leaf.y)
+	return Vector2(maxf(row_width, BUTTON.x * 2.0 + GAP), head + leaf.y + GAP + BUTTON.y)
 
 
-## Shows what is held, dims a leaflet that cannot be used with why, drops one not held.
+## Shows what is held. A leaflet that cannot be used is marked with its reason; places not held
+## are hidden.
 func refresh() -> void:
 	_grow()
 	var held: Array[String] = _controller.items.held_campaigns()
 	for slot: int in _leaflets.size():
-		var paper: CampaignLeaflet = _leaflets[slot]
-		paper.position = _place(slot)
-		paper.size = _leaf()
-		paper.visible = slot < held.size()
-		if not paper.visible:
+		var held_leaflet: CampaignLeaflet = _leaflets[slot]
+		held_leaflet.position = _place(slot)
+		held_leaflet.size = _leaf()
+		held_leaflet.visible = slot < held.size()
+		if not held_leaflet.visible:
 			continue
 		var held_id: String = held[slot]
-		paper.show_campaign(
+		held_leaflet.show_campaign(
 			slot,
 			held_id,
 			_controller.texts.campaign_name(held_id),
@@ -144,7 +144,7 @@ func refresh() -> void:
 		var why: String = ""
 		if refusal != RunController.CAMPAIGN_OK:
 			why = tr(RunTexts.campaign_reason_key(refusal))
-		paper.set_reason(refusal, why)
+		held_leaflet.set_reason(refusal, why)
 	if _armed >= held.size() or (_armed >= 0 and _leaflets[_armed].reason != 0):
 		_armed = -1
 	_cursor = mini(_cursor, held.size() - 1)
@@ -154,8 +154,8 @@ func refresh() -> void:
 	refreshed.emit()
 
 
-## A leaflet whose words need more than its place, as at a larger text size, makes the
-## tray taller with it, so the leaflet never runs out of the tray onto what is under it.
+## Makes the tray taller when a leaflet needs more height than its place, as at a larger text
+## size, so the leaflet never extends out of the tray.
 func _stand_tall() -> void:
 	var base: Vector2 = _tray_size()
 	base.y += maxf(_tallest_leaf() - _leaf().y, 0.0) + (_head_extra() if _heading else 0.0)
@@ -164,33 +164,34 @@ func _stand_tall() -> void:
 		size = base
 
 
-## How many leaflet places the tray has.
+## Returns the number of leaflet places the tray has.
 func campaign_count() -> int:
 	return _leaflets.size()
 
 
-## The place of the armed leaflet, or -1 when none is.
+## Returns the place of the armed leaflet, or -1 when none is armed.
 func armed_slot() -> int:
 	return _armed
 
 
-## The place the keyboard or gamepad cursor is on, or -1 when it is on none, for tests.
+## Returns the place the keyboard or gamepad cursor is on, or -1 for none, for tests.
 func cursor_slot() -> int:
 	return _cursor
 
 
-## The leaflet in a place, which the stall flies a bought one into and the sell desk tags.
+## Returns the leaflet in `slot`, which the stall flies a bought one into and the sell desk
+## tags.
 func leaflet(slot: int) -> CampaignLeaflet:
 	return _leaflets[slot]
 
 
-## Where a slot's leaflet sits on screen, its middle.
+## Returns the on-screen centre of the leaflet in `slot`.
 func slot_center(slot: int) -> Vector2:
 	return global_position + _place(slot) + _leaf() / 2.0
 
 
-## What the prompt line should say: the armed Campaign's ask, why Use was refused, or
-## nothing while none is armed.
+## Returns the prompt line text: the armed Campaign's ask, or why Use was refused, or an empty
+## string while none is armed.
 func prompt() -> String:
 	if _armed < 0:
 		return ""
@@ -199,7 +200,7 @@ func prompt() -> String:
 	return _controller.texts.campaign_prompt(_held_id(_armed))
 
 
-## Arms a usable leaflet. Arming the armed one again disarms it.
+## Arms the usable leaflet in `slot`. Arming the armed one again disarms it.
 func arm(slot: int) -> void:
 	if not enabled or slot < 0 or slot >= _leaflets.size() or not _leaflets[slot].visible:
 		return
@@ -210,7 +211,7 @@ func arm(slot: int) -> void:
 	_show_marks()
 
 
-## Puts the armed leaflet down and clears any refusal; it does nothing when none is armed.
+## Puts the armed leaflet down and clears any refusal. Does nothing when none is armed.
 func disarm() -> void:
 	if _armed < 0 and _refusal.is_empty():
 		return
@@ -219,7 +220,7 @@ func disarm() -> void:
 	_show_marks()
 
 
-## Spends the armed Campaign on the hand's selection, when it asks for cards.
+## Spends the armed Campaign, on the hand's selection if it asks for cards.
 func use_armed() -> void:
 	if not enabled or _armed < 0:
 		return
@@ -241,7 +242,7 @@ func use_armed() -> void:
 	changed.emit()
 
 
-## Keyboard and gamepad: true when the tray used the event.
+## Handles keyboard and gamepad input; returns true when the tray used the event.
 func handle(event: InputEvent) -> bool:
 	if event.is_action_pressed(KeyBindings.CAMPAIGN):
 		_step_cursor()
@@ -265,10 +266,10 @@ func handle(event: InputEvent) -> bool:
 	return false
 
 
-## The cursor visits each held leaflet in turn, then leaves the tray.
+## Moves the cursor to the next held leaflet, then off the tray after the last.
 func _step_cursor() -> void:
-	var held: int = _controller.items.held_campaigns().size()
-	_cursor = _cursor + 1 if _cursor + 1 < held else -1
+	var held_count: int = _controller.items.held_campaigns().size()
+	_cursor = _cursor + 1 if _cursor + 1 < held_count else -1
 	_show_marks()
 
 
@@ -288,31 +289,31 @@ func _place(slot: int) -> Vector2:
 
 
 func _head_height() -> float:
-	# Without its head the tray keeps room for an armed leaflet's lift.
+	# Without its head the tray keeps space for an armed leaflet's lift.
 	if not _heading:
 		return _lift()
 	return (HEAD if compact else HEAD_FULL) + _head_extra()
 
 
-## How much more room a compact head needs than HEAD, so its type never touches the
-## leaflets under it.
+## Returns how much more space a compact head needs than HEAD, so its text never touches the
+## leaflets below.
 func _head_extra() -> float:
 	if not compact:
 		return 0.0
 	return maxf(head_label.get_combined_minimum_size().y + HEAD_CLEAR - HEAD, 0.0)
 
 
-## Shows or drops the head; the leaflets and buttons move up into its place.
-func show_heading(on: bool) -> void:
-	if on == _heading:
+## Shows or hides the head; the leaflets and buttons move up into its place when hidden.
+func show_heading(is_shown: bool) -> void:
+	if is_shown == _heading:
 		return
-	_heading = on
-	head_label.visible = on
+	_heading = is_shown
+	head_label.visible = is_shown
 	refresh()
 
 
-## Keeps the room over the leaflets for an armed one's lift, or, with nothing armed, gives
-## it up where the table is short of room; arming takes it back.
+## Keeps the space above the leaflets for an armed one's lift. With nothing armed, `keep`
+## false gives it up where the table is short of space; arming takes it back.
 func keep_lift_room(keep: bool) -> void:
 	if keep == _lift_room:
 		return
@@ -320,7 +321,7 @@ func keep_lift_room(keep: bool) -> void:
 	refresh()
 
 
-## How far down the tray reaches without its head and with nothing armed.
+## Returns how far down the tray reaches without its head and with nothing armed.
 func resting_height() -> float:
 	return (CampaignLeaflet.LIFT if _lift_room else 0.0) + _tallest_leaf()
 
@@ -334,8 +335,8 @@ func has_heading() -> bool:
 	return _heading
 
 
-## How far down the tray reaches with or without its head: the head, the leaflets and,
-## while a Campaign is armed, Use and Cancel under them.
+## Returns how far down the tray reaches with or without its head: the head, the leaflets and,
+## while a Campaign is armed, Use and Cancel below them.
 func standing_height(heading: bool) -> float:
 	var top: float = (HEAD if compact else HEAD_FULL) + _head_extra()
 	if not heading:
@@ -350,10 +351,10 @@ func standing_height(heading: bool) -> float:
 
 
 func _tallest_leaf() -> float:
-	var tall: float = _leaf().y
-	for paper: CampaignLeaflet in _leaflets:
-		tall = maxf(tall, paper.get_combined_minimum_size().y)
-	return tall
+	var tallest: float = _leaf().y
+	for held_leaflet: CampaignLeaflet in _leaflets:
+		tallest = maxf(tallest, held_leaflet.get_combined_minimum_size().y)
+	return tallest
 
 
 func _leaf() -> Vector2:
@@ -369,17 +370,17 @@ func _show_marks() -> void:
 			_place(slot) + (Vector2(lift, 0) if vertical else Vector2(0, -lift))
 		)
 		_leaflets[slot].set_cursor(slot == _cursor)
-	var row: float = _head_height() + _leaf().y + GAP
-	use.position = Vector2(0, row)
-	cancel.position = Vector2(BUTTON.x + GAP, row)
+	var buttons_y: float = _head_height() + _leaf().y + GAP
+	use.position = Vector2(0, buttons_y)
+	cancel.position = Vector2(BUTTON.x + GAP, buttons_y)
 	if side_buttons:
-		var column: float = _place(_leaflets.size()).x
-		use.position = Vector2(column, _head_height())
-		cancel.position = Vector2(column, _head_height() + BUTTON.y + GAP)
+		var buttons_x: float = _place(_leaflets.size()).x
+		use.position = Vector2(buttons_x, _head_height())
+		cancel.position = Vector2(buttons_x, _head_height() + BUTTON.y + GAP)
 	if vertical:
-		var beside: float = _leaf().x + GAP + CampaignLeaflet.LIFT
-		use.position = Vector2(beside, _head_height())
-		cancel.position = Vector2(beside, _head_height() + BUTTON.y + GAP)
+		var beside_x: float = _leaf().x + GAP + CampaignLeaflet.LIFT
+		use.position = Vector2(beside_x, _head_height())
+		cancel.position = Vector2(beside_x, _head_height() + BUTTON.y + GAP)
 	for button: Button in [use, cancel]:
 		button.visible = _armed >= 0
 		# Sized once in the tree, where the button's own minimum is known.
@@ -391,7 +392,7 @@ func _show_marks() -> void:
 func _draw() -> void:
 	if not show_empty:
 		return
-	var worn: float = BowlGrime.wear()
+	var grime: float = BowlGrime.wear()
 	var held: int = 0 if _controller == null else _controller.items.held_campaigns().size()
 	for slot: int in range(held, _leaflets.size()):
-		CampaignPaper.empty_place(self, Rect2(_place(slot), _leaf()), worn, slot)
+		CampaignPaper.empty_place(self, Rect2(_place(slot), _leaf()), grime, slot)

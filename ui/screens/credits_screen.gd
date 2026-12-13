@@ -1,37 +1,28 @@
 class_name CreditsScreen
 extends Control
-## The credits, from the title: the game's own line and its licence as LICENSE says it,
-## the pictures and sounds by their sources, the fonts with their licences, what else the
-## build carries, and the engine's licence and notices. One sheet of paper that scrolls,
-## by mouse, by up and down on keys or pad while it has focus, fading at its cut; Back
-## and Escape go back to the title.
-##
-## Nothing here is typed twice. The records of the art, the sounds and the components are
-## working files that never ship, so tools/write_credits.py carries what they say into
-## data/credits/credits.json, and a test fails while that file is behind them. The engine
-## reports its own licence and notices, so they are read from it as the screen opens, and
-## the fonts' licences are read from art/fonts/, which every export carries for the OFL.
+## Credits page opened from the title: licences, art and sound sources, fonts, components
+## and the engine's notices, on one scrolling sheet. Back and Escape return to the title.
+## The records are copied into data/credits/credits.json by tools/write_credits.py.
 
-## The credits as data, written by tools/write_credits.py from the records of the art, the sounds
-## and the components.
+## The credits data, written by tools/write_credits.py.
 const CREDITS: JSON = preload("res://data/credits/credits.json")
-## The width of the sheet of paper, in pixels.
+## Width of the paper sheet, in pixels.
 const WIDTH: float = 1180.0
-## The size of a section's heading, at Standard text.
+## Size of a section heading at standard text.
 const HEADING_SIZE: int = 30
-## The size of a section's words, at Standard text.
+## Size of a section's body text at standard text.
 const BODY_SIZE: int = 24
-## Licence texts keep their own line breaks, so they are set in the typewriter face.
+## Size of licence text, which keeps its own line breaks and uses the typewriter font.
 const NOTICE_SIZE: int = 18
 
 var _app: App = null
 var _scroll: ProseScroll = null
 var _back: Button = null
-## True until the scroll has taken the focus it offers once it can scroll.
+## True until the scroll has taken the focus it takes once it can scroll.
 var _fresh: bool = true
 
 
-## Builds the sheet for app, filling it from the credits and the engine's own licence and notices.
+## Builds the sheet for `app` from the credits data and the engine's own licence and notices.
 func open(app: App) -> void:
 	_app = app
 	_fresh = true
@@ -61,7 +52,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_app.back()
 
 
-## The scroll that holds the sheet, for tests and the playtest.
+## The scroll holding the sheet, for tests and the playtest.
 func scroll() -> ProseScroll:
 	return _scroll
 
@@ -71,8 +62,8 @@ func back_button() -> Button:
 	return _back
 
 
-## Once there is something to scroll, the scroll takes the focus from Back, so up and down
-## read on at once; down past the end reaches Back.
+## Once there is something to scroll, moves focus from Back to the scroll so up and down read
+## at once; down past the end reaches Back again.
 func _offer_focus() -> void:
 	if _fresh and _back != null and _scroll.can_scroll() and _back.has_focus():
 		_fresh = false
@@ -87,16 +78,16 @@ func _text() -> VBoxContainer:
 	_section(text, tr("credits.licence"))
 	text.add_child(_notice(str(data["licence"])))
 	_section(text, tr("credits.pictures"))
-	for made: Dictionary in data["pictures"]:
-		text.add_child(_body(tr("credits.pictures.line").format(made)))
+	for picture: Dictionary in data["pictures"]:
+		text.add_child(_body(tr("credits.pictures.line").format(picture)))
 	_section(text, tr("credits.sounds"))
 	var sounds: Dictionary = data["sounds"]
 	text.add_child(_body(tr("credits.sounds.made").format({"count": sounds["made"]})))
 	for source: Dictionary in sounds["credited"]:
-		var works: String = ", ".join(PackedStringArray(source["works"]))
-		var shown: Dictionary = source.duplicate()
-		shown["works"] = works
-		text.add_child(_body(tr("credits.sounds.line").format(shown)))
+		var work_list: String = ", ".join(PackedStringArray(source["works"]))
+		var line_fields: Dictionary = source.duplicate()
+		line_fields["works"] = work_list
+		text.add_child(_body(tr("credits.sounds.line").format(line_fields)))
 	_section(text, tr("credits.type"))
 	for font: Dictionary in data["fonts"]:
 		text.add_child(_body(tr("credits.type.line").format(font)))
@@ -109,8 +100,8 @@ func _text() -> VBoxContainer:
 	return text
 
 
-## The engine's licence, each component inside it with its owners and licence, and the
-## text of each licence they use, all as the engine reports them.
+## Adds the engine's licence, each component with its owners and licence, and the text of each
+## licence used, all as the engine reports them.
 func _engine(text: VBoxContainer) -> void:
 	_section(text, tr("credits.engine"))
 	text.add_child(_body(tr("credits.engine.line")))

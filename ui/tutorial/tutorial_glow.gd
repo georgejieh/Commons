@@ -1,49 +1,38 @@
 class_name TutorialGlow
 extends Control
-## The arrival's light on what a step asks for where the thing has no glow of its own (ADR
-## 0026, amended by ADR 0046): the soft gold glow the desk's plates wear when they are
-## ready, following the thing's outline at the same reach and softness, breathing as a
-## called glow does, and drawn round the outline, never over the thing. A thing that has
-## its own glow (a control on the desk, a card in the hand, a prop on the shelf, the door)
-## is called to by it instead (RoomGlow.call_out), as is a red ticket with the focus by its
-## focus light (CommonsTheme.focus_light), and then this draws nothing (framed), so one
-## light shows. The light swells once when it moves to a new thing and comes back
-## to rest; under reduced motion it stands still. It grows patchy with the wear, as the
-## plates' glow does, and at later corruption stages it gutters. It takes no input. It is
-## drawn a ring a pixel wide for each pixel of its reach, each a little fainter than the
-## one inside it, so it falls off with no bands or steps (the seventh render showed 4 px
-## terraces when it was eight rings).
+## Gold glow around a tutorial step's target that has no glow of its own, drawn around the
+## outline and never over it. Targets with their own glow use that instead (see `framed`).
+## It grows patchy with wear, stays still with reduced motion and ignores input.
 
-## How many points along its reach the light's patchiness is drawn from, out from the
-## outline: the eight rings it was once drawn in.
+## Number of points across the glow's reach that its patchiness is sampled at.
 const PATCHES: int = 8
-## How wide each ring of the light is, in pixels.
+## Width of each ring of the glow, in pixels.
 const BAND: float = 1.0
-## The most one ring's strength may fall from the ring inside it.
+## The most a ring's strength may fall from the ring inside it.
 const STEP_MOST: float = 0.03
-## How round the light's corners are past its reach, in pixels.
+## Corner radius of the glow past its reach, in pixels.
 const CORNER: float = 6.0
-## Moving to a new thing: seconds the light takes to close in.
+## Seconds the glow takes to close in on a new target.
 const SWELL: float = 0.3
-## How much further out the light stands when it has just moved to a new thing.
+## How far out the glow starts, in pixels, when it has just moved to a new target.
 const SWELL_BY: float = 18.0
-## How deep the lamp gutters per corruption stage.
+## How deep the glow gutters per corruption stage.
 const GUTTER_PER_STAGE: float = 0.05
-## Two sets of things are the same while no corner has moved further than this.
+## Two sets of rectangles count as the same while no corner has moved more than this.
 const SAME: float = 3.0
-## The seed of the light's unevenness, so the same frame is drawn every time.
+## Seed for the glow's patchiness, so the same frame is always drawn.
 const SEED: int = 4409
 
-## 1 when the light has just moved, falling to 0 as the frame closes in.
+## 1 when the glow has just moved, falling to 0 as it closes in.
 var swell: float = 0.0
-## False while what is lit lights itself: nothing is drawn round it.
+## False while the lit target has its own glow, so nothing is drawn around it.
 var framed: bool = true:
 	set(value):
 		if value != framed:
 			framed = value
 			queue_redraw()
-## True while what is lit lies on cream paper: the light is drawn in the paper's amber
-## (StoreRoom.glow_paper_color), since the desk's gold is the paper's own colour.
+## True while the target is on cream paper: the glow uses the paper's amber
+## (StoreRoom.glow_paper_color), since the desk's gold matches the paper.
 var on_paper: bool = false:
 	set(value):
 		if value != on_paper:
@@ -67,7 +56,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## Lights these things, given in screen space; none puts the light out.
+## Lights the given screen-space rectangles; an empty array turns the glow off.
 func light(rects: Array[Rect2]) -> void:
 	var lit_now: Array[Rect2] = []
 	for rect: Rect2 in rects:
@@ -85,17 +74,17 @@ func light(rects: Array[Rect2]) -> void:
 		queue_redraw()
 
 
-## The things lit now, and the box that holds them all; nothing while the light is out.
+## The rectangles lit now; empty while the glow is off.
 func lit() -> Array[Rect2]:
 	return _rects if visible else ([] as Array[Rect2])
 
 
-## The colour the light is drawn in now: the desk's gold, or the paper's amber.
+## The glow colour: the desk's gold, or the paper's amber when `on_paper`.
 func color() -> Color:
 	return RoomKit.ROOM.glow_paper_color if on_paper else RoomKit.ROOM.glow_color
 
 
-## The box that holds every thing lit now, or an empty box while none is.
+## The rectangle that encloses every lit rectangle, or an empty rect when none is lit.
 func lit_area() -> Rect2:
 	var area: Rect2 = Rect2()
 	for rect: Rect2 in lit():
@@ -113,12 +102,12 @@ func _same(lit_now: Array[Rect2]) -> bool:
 	if lit_now.size() != _rects.size():
 		return false
 	for index: int in lit_now.size():
-		var was: Rect2 = _rects[index]
-		var apart: float = maxf(
-			lit_now[index].position.distance_to(was.position),
-			lit_now[index].end.distance_to(was.end)
+		var previous: Rect2 = _rects[index]
+		var corner_gap: float = maxf(
+			lit_now[index].position.distance_to(previous.position),
+			lit_now[index].end.distance_to(previous.end)
 		)
-		if apart > SAME:
+		if corner_gap > SAME:
 			return false
 	return true
 
@@ -141,75 +130,72 @@ func _draw() -> void:
 		return
 	var room: StoreRoom = RoomKit.ROOM
 	var stage: int = ArtStages.art_stage()
-	var still: bool = UiMotion.reduced()
+	var is_still: bool = UiMotion.reduced()
 	var breath: float = 1.0
-	if not still:
+	if not is_still:
 		var swing: float = 0.5 + 0.5 * cos(_time * TAU / room.glow_call_breath)
 		breath = lerpf(room.glow_call_low, 1.0, swing)
-	# A lamp that gutters: the light drops for a moment, more often at later stages.
+	# Gutter: the light briefly dims, more often at later corruption stages.
 	var gutter: float = 0.0
-	if not still and stage > 0:
+	if not is_still and stage > 0:
 		gutter = GUTTER_PER_STAGE * stage * maxf(0.0, sin(_time * 23.0) * sin(_time * 7.3))
 	var shine: float = clampf(1.0 - swell * 0.6 - gutter, 0.0, 1.0) * breath
 	for index: int in _rects.size():
 		_outline(_rects[index].grow(SWELL_BY * maxf(swell, 0.0)), shine, SEED + index)
 
 
-## The plates' glow round rect's outline: a ring a pixel for each pixel of the called
-## reach, each as strong as ring_strengths says.
-func _outline(rect: Rect2, shine: float, seeded: int) -> void:
-	var gold: Color = color()
-	var strengths: PackedFloat32Array = TutorialGlow.ring_strengths(seeded)
+# Draws one ring per pixel of reach around `rect`, each with its ring_strengths value.
+func _outline(rect: Rect2, shine: float, patch_seed: int) -> void:
+	var glow_colour: Color = color()
+	var strengths: PackedFloat32Array = TutorialGlow.ring_strengths(patch_seed)
 	for ring: int in strengths.size():
-		var out: float = ring * BAND
-		_ring.border_color = Color(gold, strengths[ring] * shine)
+		var offset: float = ring * BAND
+		_ring.border_color = Color(glow_colour, strengths[ring] * shine)
 		_ring.set_border_width_all(int(BAND))
-		_ring.set_corner_radius_all(int(out + CORNER))
-		draw_style_box(_ring, rect.grow(out + BAND))
+		_ring.set_corner_radius_all(int(offset + CORNER))
+		draw_style_box(_ring, rect.grow(offset + BAND))
 
 
-## How far the light reaches past the outline, in pixels: the plates' reach, called.
+## How far the glow reaches past the outline, in pixels: the plates' reach, as when called.
 static func reach() -> float:
 	return RoomKit.ROOM.glow_reach * RoomKit.ROOM.glow_call_reach
 
 
-## The light's strength at distance pixels out from the outline, before its patchiness:
-## the plates' rings (StoreRoom.glow_rings) spread over the called reach, nearest first,
-## from the middle of the first of the eight rings it was once drawn in to the middle of
-## the last, and none past the reach.
+## The glow's strength `distance` pixels out from the outline, before patchiness: the
+## plates' rings (StoreRoom.glow_rings) interpolated over the reach, and 0 past it.
 static func falloff(distance: float) -> float:
 	var room: StoreRoom = RoomKit.ROOM
-	var far: float = reach()
-	if distance > far:
+	var max_reach: float = reach()
+	if distance > max_reach:
 		return 0.0
 	var steps: int = room.glow_rings.size() - 1
-	var along: float = (distance / far * PATCHES - 0.5) / (PATCHES - 1)
-	var at: float = clampf(along, 0.0, 1.0) * steps
-	var low: int = floori(at)
+	var along: float = (distance / max_reach * PATCHES - 0.5) / (PATCHES - 1)
+	var ring_pos: float = clampf(along, 0.0, 1.0) * steps
+	var low: int = floori(ring_pos)
 	var high: int = mini(low + 1, steps)
-	return lerpf(room.glow_rings[low], room.glow_rings[high], at - low)
+	return lerpf(room.glow_rings[low], room.glow_rings[high], ring_pos - low)
 
 
-## Each ring's strength, nearest first: the falloff, made patchy as the plates' glow is
-## by the wear (GlowFalloff.patches, seeded), the patchiness eased between its eight
-## points, and never stronger than the ring inside it nor more than STEP_MOST weaker. Past
-## the reach it fades out at that rate, so its end is no step either.
-static func ring_strengths(seeded: int) -> PackedFloat32Array:
+## Each ring's strength, nearest first: the falloff made patchy by the wear
+## (GlowFalloff.patches, seeded by `patch_seed`), eased between its PATCHES points, and never
+## stronger than the ring inside it nor more than STEP_MOST weaker. Past the reach it fades
+## at that rate, so the glow ends smoothly.
+static func ring_strengths(patch_seed: int) -> PackedFloat32Array:
 	var strongest: float = maxf(RoomKit.ROOM.glow_rings[0], 0.01)
-	var patch: PackedFloat32Array = GlowFalloff.patches(seeded, PATCHES)
-	var made: PackedFloat32Array = PackedFloat32Array()
+	var patch: PackedFloat32Array = GlowFalloff.patches(patch_seed, PATCHES)
+	var strengths: PackedFloat32Array = PackedFloat32Array()
 	var count: int = ceili((reach() + strongest / STEP_MOST) / BAND)
 	for ring: int in count:
 		var distance: float = (ring + 0.5) * BAND
-		var at: float = clampf(distance / reach() * PATCHES - 0.5, 0.0, PATCHES - 1.0)
-		var low: int = floori(at)
+		var patch_pos: float = clampf(distance / reach() * PATCHES - 0.5, 0.0, PATCHES - 1.0)
+		var low: int = floori(patch_pos)
 		var high: int = mini(low + 1, PATCHES - 1)
-		var eased: float = lerpf(patch[low], patch[high], smoothstep(0.0, 1.0, at - low))
+		var eased: float = lerpf(patch[low], patch[high], smoothstep(0.0, 1.0, patch_pos - low))
 		var strength: float = TutorialGlow.falloff(distance) * eased
-		if not made.is_empty():
-			var inside: float = made[made.size() - 1]
+		if not strengths.is_empty():
+			var inside: float = strengths[strengths.size() - 1]
 			strength = clampf(strength, inside - STEP_MOST, inside)
 		if strength <= 0.0:
 			break
-		made.append(strength)
-	return made
+		strengths.append(strength)
+	return strengths

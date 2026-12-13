@@ -1,15 +1,15 @@
 class_name CardRack
 extends Control
-## A small card standing in its rack (ADR 0044), on the state store's deck stall: the
-## rack's back behind the card, and its lip over the card's foot, so the card stands in it.
+## Small rack a card stands in on the state store's deck stall: the rack's back is drawn behind
+## the card and its lip over the card's foot.
 
-## How far the rack reaches past the card at each side, in pixels.
+## Distance the rack extends past the card on each side, in pixels.
 const REACH: float = 8.0
-## The share of the rack's height its lip takes, at its foot.
+## Fraction of the rack's height that the lip takes, at its foot.
 const LIP: float = 0.34
-## How tall the rack is, in pixels.
+## Height of the rack, in pixels.
 const TALL: float = 38.0
-## How far under the card's foot the rack stands, in pixels.
+## Distance the rack extends below the card's foot, in pixels.
 const UNDER: float = 4.0
 
 var _back: Control = _layer(_draw_back)
@@ -22,21 +22,21 @@ func _init() -> void:
 	_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## Puts the rack's lip over what has been stood in it.
+## Adds the rack's lip over the card; call after the card is added.
 func add_lip() -> void:
 	add_child(_lip)
 	_lip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-func _layer(drawn: Callable) -> Control:
-	var made: Control = Control.new()
-	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	made.draw.connect(drawn)
-	return made
+func _layer(draw_callback: Callable) -> Control:
+	var layer: Control = Control.new()
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.draw.connect(draw_callback)
+	return layer
 
 
-## The rack's painted box in its own pixels, as it stands at its own size: it reaches
-## past the card's box at each side.
+## Returns the rack's painted box in its own pixels at its minimum size; it extends past the
+## card's box on each side.
 func painted() -> Rect2:
 	return ArtSilhouette.in_rect(RoomKit.art(RoomParts.RACK), _place(custom_minimum_size))
 
@@ -54,8 +54,8 @@ func _draw_back() -> void:
 func _draw_lip() -> void:
 	var sprite: Texture2D = RoomKit.art(RoomParts.RACK)
 	var extent: Vector2 = sprite.get_size()
-	var from: Rect2 = Rect2(0.0, extent.y * (1.0 - LIP), extent.x, extent.y * LIP)
+	var source_region: Rect2 = Rect2(0.0, extent.y * (1.0 - LIP), extent.x, extent.y * LIP)
 	var box: Rect2 = _place()
-	var tall: float = box.size.y * LIP
-	var over: Rect2 = Rect2(box.position.x, box.end.y - tall, box.size.x, tall)
-	_lip.draw_texture_rect_region(sprite, over, from)
+	var lip_height: float = box.size.y * LIP
+	var lip_rect: Rect2 = Rect2(box.position.x, box.end.y - lip_height, box.size.x, lip_height)
+	_lip.draw_texture_rect_region(sprite, lip_rect, source_region)

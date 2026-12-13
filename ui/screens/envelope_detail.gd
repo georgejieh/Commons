@@ -1,26 +1,24 @@
 class_name EnvelopeDetail
 extends PanelContainer
-## The explanation under an open envelope's papers (ADR 0021), for papers that do not
-## print their own rules: the pointed item's name over its full rules with their keywords
-## marked, and each keyword's meaning beside them in smaller type. It only explains:
-## clicks pass through it.
+## Panel under an open envelope's papers that explains the hovered item: its name, its rules
+## with keywords marked, and each keyword's meaning. Clicks pass through it.
 
-## The explanation's size, in pixels.
+## Size of the panel, in pixels.
 const SIZE: Vector2 = Vector2(1040, 150)
-## The width of the column the rules wrap in, in pixels.
+## Width of the rules text column, in pixels.
 const RULE_WIDTH: float = 560.0
-## The width of each keyword's meaning beside the rules, in pixels.
+## Width of each keyword meaning label, in pixels.
 const MEANING_WIDTH: float = 440.0
-## The size of the item's name, at Standard text.
+## Font size of the item's name at the standard text size.
 const TITLE_SIZE: int = 24
-## The size of the rules, at Standard text.
+## Font size of the rules at the standard text size.
 const RULE_SIZE: int = 19
-## The size of a keyword's meaning, at Standard text.
+## Font size of a keyword meaning at the standard text size.
 const MEANING_SIZE: int = 16
-## Inside the paper's printed border, which ends 17 px in.
+## Padding that keeps content inside the paper's printed border, which ends 17 px in.
 const PADDING: int = 22
 
-## The rules of what is explained.
+## The rules text of the explained item.
 var rule_text: RichTextLabel = RichTextLabel.new()
 var _title: Label = ScreenKit.label("", TITLE_SIZE)
 var _meanings: VBoxContainer = VBoxContainer.new()
@@ -49,7 +47,7 @@ func _init() -> void:
 		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## Explains an item: its name over its rules, and what each keyword in them means.
+## Shows `title`, the `rule` text and the meaning of each keyword in it.
 func explain(title: String, rule: String) -> void:
 	_title.text = title
 	rule_text.text = Keywords.mark(rule)
@@ -63,25 +61,25 @@ func explain(title: String, rule: String) -> void:
 		_meanings.add_child(meaning)
 
 
-## The name shown over the rules, for tests.
+## The title shown above the rules, for tests.
 func shown_title() -> String:
 	return _title.text
 
 
-## The reason no paper in shelf's open envelope can be kept, when every one is refused
-## for the same reason; empty when any can be kept or the reasons differ.
+## The refusal reason shared by every paper in `shelf`'s open envelope; empty when any paper
+## can be kept or the reasons differ.
 static func shared_refusal(shelf: EnvelopeShelf) -> String:
 	var shared: String = ""
 	for index: int in shelf.count():
-		var why: String = shelf.refusal_key(index)
-		if why.is_empty() or (not shared.is_empty() and why != shared):
+		var reason: String = shelf.refusal_key(index)
+		if reason.is_empty() or (not shared.is_empty() and reason != shared):
 			return ""
-		shared = why
+		shared = reason
 	return shared
 
 
-## True when some paper in shelf's open envelope does not print its own rules, as a
-## Campaign's leaflet and a plot card do not; a Directive's document says everything.
+## True when some paper in `shelf`'s open envelope does not print its own rules, such as a
+## Campaign leaflet or a plot card. A Directive document does.
 static func needed(shelf: EnvelopeShelf) -> bool:
 	for index: int in shelf.count():
 		if shelf.kind(index) != EnvelopeShelf.KIND_DIRECTIVE:

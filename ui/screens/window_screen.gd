@@ -1,14 +1,13 @@
 class_name WindowScreen
 extends Control
-## The Window page at the title, opened from the settings screen: the page's header over
-## the WindowSheet, and Back, which Escape also presses. Changes apply at once and save
-## on the way back, as on the settings screen.
+## Window settings page opened from the settings screen: a WindowSheet and a Back button
+## (also Escape). Changes apply at once and are saved on leaving.
 
 var _app: App = null
 var _back: Button = null
 
 
-## Builds the page over WindowSheet, with Back; call once when the screen is served.
+## Builds the page; call once.
 func open(app: App) -> void:
 	_app = app
 	var column: VBoxContainer = ScreenKit.page(self)
@@ -29,7 +28,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_leave()
 
 
-## Back, for tests and the playtest.
+## The Back button, for tests.
 func back_button() -> Button:
 	return _back
 

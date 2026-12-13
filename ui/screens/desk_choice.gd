@@ -1,9 +1,8 @@
 class_name DeskChoice
 extends DeckChoice
-## Picking the deck card a shop's desk marks (ADR 0041): the state store's gives the
-## visit's enhancement, the black market's stamps the card as the player's. The sheet says
-## what the card will lose, or why the desk refuses it, and the confirm ticket names the
-## price.
+## Picking the deck card a shop's desk marks. The state store's desk gives the visit's
+## enhancement and the black market's stamps the card as the player's. The sheet shows what the
+## card will lose, or why the desk refuses it, and the confirm ticket shows the price.
 
 var _desk: DeskView
 var _market: bool
@@ -31,19 +30,19 @@ func how() -> String:
 	return tr("deck.desk.how")
 
 
-## The confirm ticket's words, with the desk's price.
+## The confirm ticket's text, with the desk's price.
 func confirm_text() -> String:
 	var key: String = "deck.desk.stamp" if _desk.stamps() else "deck.desk.mark"
 	return tr(key).format({"price": _desk.price()})
 
 
-## Why the desk refuses the card, in words, or "" when it takes it.
+## Why the desk refuses `card`, or "" when it takes it.
 func refusal(card: CardInstance) -> String:
 	var key: String = _desk.refusal(card.id())
 	return "" if key.is_empty() else tr(key).format(_values(card))
 
 
-## What marking the card does to it: stamps it, replaces its mark, or adds the mark.
+## What marking `card` does: stamps it, replaces its mark, or adds the mark.
 func change(card: CardInstance) -> String:
 	if _desk.stamps():
 		return tr("deck.change.stamp").format(_values(card))
@@ -52,7 +51,7 @@ func change(card: CardInstance) -> String:
 	return tr("deck.change.mark").format(_values(card))
 
 
-## Has the desk mark the card through the run controller; false when the run refused.
+## Has the desk mark `card_id` through the run controller; returns false when the run refused.
 func commit(controller: RunController, card_id: int) -> bool:
 	return controller.mark_card(card_id, _market) == RunController.OK
 

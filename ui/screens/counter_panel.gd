@@ -1,53 +1,49 @@
 class_name CounterPanel
 extends PanelContainer
-## One offer "On the counter" in a shop (ADR 0021): a compact sheet of village paper, a
-## Campaign's leaflet in a wire stand, a Reform's decree on an easel under a clip or a
-## sealed envelope leaning on one (ADR 0044), with the item's kind as an eyebrow, its name
-## and its price tag, all in dark type over the grime. Its full rules are in the screen's
-## DetailSlip, which it asks for while it is hovered or its tag holds focus. Every panel on
-## the counter is one size, as wide as the widest needs, and sets its name at one size, the
-## least any of their names needs (the seventh render had two sizes in one row at Largest).
+## One offer on a shop's counter: a small sheet of village paper holding a Campaign's leaflet
+## in a wire stand, or a Reform's decree on an easel under a clip, or a sealed envelope leaning
+## on one. It shows the item's kind, name and price tag. The full rules appear in the screen's
+## DetailSlip, which the panel asks for while hovered or while its tag has focus. All panels
+## on the counter share one size and one name font size, the smallest any name needs.
 
 ## Hovered or focused: the slip should explain this panel.
 signal described(panel: CounterPanel)
 ## Sent when neither hover nor focus holds the panel any more, so the slip may stop.
 signal left(panel: CounterPanel)
 
-## How a panel is drawn, by what it offers: a Campaign's leaflet, a Reform's decree or an envelope.
+## How a panel is drawn, by what it offers: a Campaign's leaflet, a Reform's decree or an
+## envelope.
 enum Look { LEAFLET, DECREE, ENVELOPE }
 
-## The size every panel on the counter has, in pixels.
+## Size of every panel on the counter, in pixels.
 const SIZE: Vector2 = Vector2(195, 144)
-## The size of the name before it shrinks to fit, at Standard text.
+## Size of the name before it shrinks to fit, at standard text.
 const NAME_SIZE: int = 21
-## A name shrinks this far to stay on one line, then wraps between words.
+## Smallest size a name shrinks to on one line, before it wraps between words.
 const LEAST_NAME: int = 16
-## The name's width: the panel less its side margins.
+## Width of the name: the panel less its side margins.
 const NAME_WIDTH: float = 171.0
-## The size of the Buy ticket's words, at Standard text.
+## Size of the Buy ticket's text at standard text.
 const BUY_SIZE: int = 18
-## The size of the kind eyebrow, at Standard text.
+## Size of the kind eyebrow at standard text.
 const KIND_SIZE: int = 13
-## How far a stand reaches past its paper, left, top, right and bottom.
+## Distance a stand extends past its paper: left, top, right, bottom.
 const STAND: Vector4 = Vector4(5.0, -34.0, 5.0, 5.0)
-## How far an easel reaches past its paper, left, top, right and bottom.
+## Distance an easel extends past its paper: left, top, right, bottom.
 const EASEL: Vector4 = Vector4(6.0, 4.0, 14.0, 5.0)
-## The share of a stand's height, at its foot, that is in front of its paper: its front
-## rails.
+## Fraction of a stand's height, at its foot, drawn in front of the paper (its front rails).
 const STAND_LIP: float = 0.47
-## The share of an easel's height, at its foot, that is in front of its paper: its ledge
-## and the feet under it.
+## Fraction of an easel's height, at its foot, drawn in front of the paper (the ledge and feet).
 const EASEL_LIP: float = 0.25
-## How tall what is in front of a paper stands, in pixels: under the tag, which hangs in
-## front of it.
+## Height in pixels of the part of the holder drawn in front of the paper, below the tag.
 const LIP: float = 38.0
-## How far over the panel's foot a paper on an easel ends, behind the ledge, in pixels.
+## Distance the paper on an easel ends above the panel's foot, behind the ledge, in pixels.
 const ON_LEDGE: float = 18.0
-## Clear under the tag for what holds the paper, in pixels.
+## Clear space under the tag for the holder, in pixels.
 const FOOT: int = 30
-## The group every panel on the counter is in, so they share one name size and one width.
+## Group every panel on the counter belongs to, so they share one name size and width.
 const ROW: StringName = &"counter_panels"
-## How far down the paper the jaws of an easel's clip come, in pixels.
+## Distance down the paper where the jaws of an easel's clip sit, in pixels.
 const JAWS: float = 13.0
 
 ## The panel's price tag.
@@ -67,17 +63,18 @@ var _which: int = 0
 var _kind: Label = Label.new()
 var _name: Label = Label.new()
 var _sold: Label = Label.new()
-## The size the name would be set at on its own, before the row shares one.
+## Size the name would use on its own, before the row shares one.
 var _own_size: int = 0
 var _column: VBoxContainer = VBoxContainer.new()
-## The paper's outline as last drawn, in the panel's own pixels.
+## The paper's outline as last drawn, in the panel's pixels.
 var _body: PackedVector2Array = []
 
 
 func _init() -> void:
 	custom_minimum_size = SIZE
 	add_to_group(ROW)
-	# Every paper on the counter stands as tall as the tallest, with one top.
+	# Fill vertically so every paper on the counter is as tall as the tallest and starts at the
+	# same top.
 	size_flags_vertical = Control.SIZE_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var margins: StyleBoxEmpty = StyleBoxEmpty.new()
@@ -116,7 +113,7 @@ func _init() -> void:
 	buy.focus_exited.connect(func() -> void: left.emit(self))
 
 
-## Shows an item for sale: its kind, name and rules, and a Buy button at price.
+## Shows an item for sale: its kind, name and rules, and a Buy button reading `price`.
 func offer(
 	appearance: Look, kind: String, id: String, name_text: String, rule_text: String, price: String
 ) -> void:
@@ -136,7 +133,7 @@ func offer(
 	queue_redraw()
 
 
-## Shows a sold place: the paper with one word on it and no button.
+## Shows a sold place: the paper with `word` on it and no button.
 func sold(appearance: Look, word: String) -> void:
 	_look = appearance
 	item_id = ""
@@ -151,20 +148,20 @@ func sold(appearance: Look, word: String) -> void:
 	queue_redraw()
 
 
-## How an envelope is wrapped.
+## Sets how an envelope is wrapped; it matters only for an envelope's panel.
 func set_wrapping(chosen: EnvelopeDef.Wrapping) -> void:
 	_wrapping = chosen
 	queue_redraw()
 
 
-## How an envelope is wrapped; it matters only to an envelope's panel.
+## Returns how an envelope is wrapped.
 func wrapping() -> EnvelopeDef.Wrapping:
 	return _wrapping
 
 
-## A private Campaign's leaflet has a black band, as its leaflet in the tray does.
-func set_private(on: bool) -> void:
-	_private = on
+## Sets whether this is a private Campaign, whose leaflet has a black band like the tray's.
+func set_private(is_on: bool) -> void:
+	_private = is_on
 	queue_redraw()
 
 
@@ -173,17 +170,17 @@ func is_private() -> bool:
 	return _private
 
 
-## How the panel is drawn, by the kind of offer it holds.
+## Returns how the panel is drawn, by the kind of offer it holds.
 func look() -> Look:
 	return _look
 
 
-## The name as set, for tests.
+## The name label, for tests.
 func name_label() -> Label:
 	return _name
 
 
-## The name on one line, smaller as far as LEAST_NAME, then wrapped between words.
+## Sets the name on one line, shrinking to LEAST_NAME, then wrapping between words.
 func _fit_name(name_text: String) -> void:
 	var least: int = TextSize.least(LEAST_NAME)
 	var font_size: int = NameFit.one_line_size(
@@ -194,8 +191,8 @@ func _fit_name(name_text: String) -> void:
 	_share_row.call_deferred()
 
 
-## Every panel on the counter sets its name at the least size any of their names needs,
-## and stands as wide as the widest of them needs, its price tag's words and all.
+## Gives every panel on the counter the smallest name size any of them needs, and the width of
+## the widest, counting its price tag's text.
 func _share_row() -> void:
 	if not is_inside_tree():
 		return
@@ -208,18 +205,20 @@ func _share_row() -> void:
 	for panel: CounterPanel in row:
 		if panel._name.visible and panel._own_size > 0:
 			least = mini(least, panel._own_size)
-	var wide: float = SIZE.x
+	var panel_width: float = SIZE.x
 	for panel: CounterPanel in row:
 		if panel._name.visible:
 			var floor_size: int = TextSize.least(LEAST_NAME)
 			NameFit.apply(panel._name, panel._name.text, NAME_WIDTH, least, floor_size)
-		var margins: float = panel.get_theme_stylebox("panel").get_minimum_size().x
-		wide = maxf(wide, ceilf(panel._column.get_combined_minimum_size().x + margins))
+		var margin_width: float = panel.get_theme_stylebox("panel").get_minimum_size().x
+		panel_width = maxf(
+			panel_width, ceilf(panel._column.get_combined_minimum_size().x + margin_width)
+		)
 	for panel: CounterPanel in row:
-		panel.custom_minimum_size = Vector2(wide, SIZE.y)
+		panel.custom_minimum_size = Vector2(panel_width, SIZE.y)
 
 
-## The box the paper's outline took as last drawn, on screen; for tests.
+## Returns the box of the paper's outline as last drawn, in screen coordinates, for tests.
 func painted() -> Rect2:
 	var box: Rect2 = Rect2()
 	for index: int in _body.size():
@@ -228,12 +227,12 @@ func painted() -> Rect2:
 	return box
 
 
-## The name the panel's label shows, for tests.
+## The name the label shows, for tests.
 func shown_name() -> String:
 	return _name.text
 
 
-## Dark ink with a paper halo, over any grime and at any stage.
+## Sets dark ink with a paper halo, readable over any grime at any stage.
 func _ink() -> void:
 	var halo: Color = RoomKit.paper()
 	for label: Label in [_kind, _name, _sold]:
@@ -244,35 +243,37 @@ func _ink() -> void:
 
 
 func _draw() -> void:
-	var worn: float = BowlGrime.wear()
+	var grime: float = BowlGrime.wear()
 	var sheet: Rect2 = Rect2(Vector2.ZERO, size)
 	var on_easel: bool = _look != Look.LEAFLET
-	var holder: String = RoomParts.EASEL if on_easel else RoomParts.STAND
-	var past: Vector4 = EASEL if on_easel else STAND
-	var held: Rect2 = sheet.grow_individual(past.x, past.y, past.z, past.w)
-	RoomShadow.draw(get_canvas_item(), held, RoomShadow.Kind.STANDS)
-	draw_texture_rect(RoomKit.art(holder), held, false)
-	var over: float = ON_LEDGE if on_easel else 0.0
-	_paper(sheet.grow_individual(0.0, 0.0, 0.0, -over), worn)
-	_lip(RoomKit.art(holder), held, EASEL_LIP if on_easel else STAND_LIP)
+	var holder_part: String = RoomParts.EASEL if on_easel else RoomParts.STAND
+	var reach: Vector4 = EASEL if on_easel else STAND
+	var holder_rect: Rect2 = sheet.grow_individual(reach.x, reach.y, reach.z, reach.w)
+	RoomShadow.draw(get_canvas_item(), holder_rect, RoomShadow.Kind.STANDS)
+	draw_texture_rect(RoomKit.art(holder_part), holder_rect, false)
+	var ledge_cut: float = ON_LEDGE if on_easel else 0.0
+	_paper(sheet.grow_individual(0.0, 0.0, 0.0, -ledge_cut), grime)
+	_lip(RoomKit.art(holder_part), holder_rect, EASEL_LIP if on_easel else STAND_LIP)
 	if _look == Look.DECREE:
-		var foot: Vector2 = Vector2(sheet.get_center().x, JAWS)
-		RailSlip.clip(get_canvas_item(), foot, RoomKit.ROOM.clip_height)
+		var clip_top: Vector2 = Vector2(sheet.get_center().x, JAWS)
+		RailSlip.clip(get_canvas_item(), clip_top, RoomKit.ROOM.clip_height)
 
 
-func _paper(sheet: Rect2, worn: float) -> void:
+func _paper(sheet: Rect2, grime: float) -> void:
 	if _look == Look.DECREE:
-		_body = DecreePaper.poster(self, sheet, worn, _which)
+		_body = DecreePaper.poster(self, sheet, grime, _which)
 	elif _look == Look.ENVELOPE:
-		_body = EnvelopePaper.draw(self, sheet, _wrapping, worn, _which)
+		_body = EnvelopePaper.draw(self, sheet, _wrapping, grime, _which)
 	else:
-		_body = CampaignPaper.leaflet(self, sheet, _private, worn, _which, RoomKit.paper())
+		_body = CampaignPaper.leaflet(self, sheet, _private, grime, _which, RoomKit.paper())
 
 
-## What holds the paper, over its foot: share of holder's height, drawn LIP tall.
-func _lip(holder: Texture2D, held: Rect2, share: float) -> void:
-	var extent: Vector2 = holder.get_size()
-	var from: Rect2 = Rect2(0.0, extent.y * (1.0 - share), extent.x, extent.y * share)
+## Draws the bottom `share` of the holder's art over the paper's foot, LIP tall.
+func _lip(holder_art: Texture2D, holder_rect: Rect2, share: float) -> void:
+	var extent: Vector2 = holder_art.get_size()
+	var source_region: Rect2 = Rect2(0.0, extent.y * (1.0 - share), extent.x, extent.y * share)
 	draw_texture_rect_region(
-		holder, Rect2(held.position.x, held.end.y - LIP, held.size.x, LIP), from
+		holder_art,
+		Rect2(holder_rect.position.x, holder_rect.end.y - LIP, holder_rect.size.x, LIP),
+		source_region
 	)

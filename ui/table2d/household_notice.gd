@@ -1,19 +1,19 @@
 class_name HouseholdNotice
 extends PanelContainer
-## "Household under review" as the brigade stamped it (ADR 0046): a slip of paper under
-## the desk glass with the words in a rubber stamp's red frame, set a little askew. Its
-## words keep to one line in a fixed box: they fit down, never under their Standard size.
+## Slip of paper with "Household under review" in a red rubber-stamp frame, slightly tilted.
+## The text stays on one line; its font shrinks to fit the width.
 
-## The red rule of the stamp, in pixels.
+## Stamp border width, in pixels.
 const STAMP_RULE: int = 3
-## How far the stamp is turned, in degrees.
+## Stamp rotation, in degrees.
 const STAMP_TURN: float = -2.0
-## Room round the words inside the stamp's frame: across, down.
+## Padding between the stamp's text and its frame (x, y), in pixels.
 const STAMP_PAD: Vector2i = Vector2i(12, 8)
 
 
-## The slip, as wide as wide, its words at base at Standard.
-func _init(base: int, wide: float) -> void:
+## Builds a slip `box_width` wide with text at `base_size` at the standard text size,
+## shrunk if needed to fit.
+func _init(base_size: int, box_width: float) -> void:
 	add_theme_stylebox_override(
 		"panel", RoomBox.new(RoomParts.STRIP, RoomShadow.Kind.NONE, RoomKit.ROOM.label_inset)
 	)
@@ -40,8 +40,11 @@ func _init(base: int, wide: float) -> void:
 	stamp.add_child(words)
 	add_child(stamp)
 	var font: Font = ScreenKit.DISPLAY_BOLD
-	var edges: float = get_theme_stylebox("panel").get_minimum_size().x
-	var room: float = wide - edges - frame.get_minimum_size().x
+	var panel_margin: float = get_theme_stylebox("panel").get_minimum_size().x
+	var text_room: float = box_width - panel_margin - frame.get_minimum_size().x
 	var fits: Callable = func(font_size: int) -> bool:
-		return font.get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= room
-	words.add_theme_font_size_override("font_size", TextSize.fit(base, base, fits))
+		return (
+			font.get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			<= text_room
+		)
+	words.add_theme_font_size_override("font_size", TextSize.fit(base_size, base_size, fits))

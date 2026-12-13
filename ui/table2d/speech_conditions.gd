@@ -1,48 +1,43 @@
 class_name SpeechConditions
 extends RefCounted
-## What holds for each villager at the table, for the lines it says under a condition
-## (SpeechRules). This round's happenings and this Set's are read from the events the table
-## plays: the player grabbing the seat from a villager, the player's Bomb over its play, the
-## rent it paid the player or the share it seized, a caught claim at the audit, and the
-## rounds the player has held the seat. A happening is armed only as it plays live, so a
-## table built again mid-Set says nothing of what the last one saw, and it holds until it
-## is said or its round is dealt again; a caught claim holds until it is said. The
-## household's state and memory are read from the run's seats view as they stand: none in
-## a run without a roster, as the demo and the arrival are.
+## Tracks which speech conditions (see SpeechRules) hold for each villager. Round and Set
+## happenings (the player taking the landlord seat, bombing a villager, rent paid or seized,
+## a caught claim at the audit, rounds held as landlord) are read from table events and armed
+## only when they play live. Household state and memory are read from the run's seats view;
+## runs without a roster, such as the demo and the arrival, have none.
 
-## The rules the conditions are named by.
+## The speech rules that define the conditions.
 const RULES: SpeechRules = preload("res://data/ui/speech_rules.tres")
-## The happenings that end with their round, when the next deal comes.
+## Happenings that expire at the next deal.
 const ROUND_ONLY: Array[String] = ["rent_paid", "seized", "seat_taken", "bombed"]
-## The hunger band each hunger condition names.
+## Hunger band for each hunger condition.
 const HUNGER: Dictionary[String, VillagerStates.Hunger] = {
 	"hungry": VillagerStates.Hunger.HUNGRY, "starving": VillagerStates.Hunger.STARVING
 }
-## The watch band each watch condition names.
+## Watch band for each watch condition.
 const WATCH: Dictionary[String, VillagerStates.Watch] = {
 	"watched": VillagerStates.Watch.WATCHED, "marked": VillagerStates.Watch.MARKED
 }
-## How the family remembers the player, as the seats view names it, for each memory
-## condition: a grudge is bitter.
+## Disposition name in the seats view for each memory condition.
 const DISPOSITION: Dictionary[String, String] = {"grudge": "bitter", "warm": "warm"}
 
-## The run's seats view, for the household's state and memory; null reads none.
+## The run's seats view, for household state and memory; null means none.
 var _view: RunSeatsView = null
-## The table's event queue, which holds a round's stakes after its end; null reads none.
+## The table's event queue, which holds a round's stakes after its end; null means none.
 var _queue: EventPlayer = null
-## Each villager seat's happenings armed and not yet said.
+## Happenings armed and not yet said, per villager seat.
 var _armed: Dictionary[int, PackedStringArray] = {}
 var _landlord: int = Seats.NONE
-## Who holds the landlord seat in the bidding under way.
+## The seat holding the landlord bid in the current bidding.
 var _holder: int = Seats.NONE
-## Who made the last play on the trick under way.
+## The seat that made the last play in the current trick.
 var _last_play: int = Seats.NONE
-## How many rounds running the player has started as the landlord.
+## Number of consecutive rounds the player has started as the landlord.
 var _kept: int = 0
 
 
-## Reads the household's state from view and a round's stakes from queue; either may be
-## null.
+## Sets the seats view for household state and the event queue for a round's stakes; either
+## may be null.
 func setup(view: RunSeatsView, queue: EventPlayer) -> void:
 	_view = view
 	_queue = queue
@@ -53,7 +48,7 @@ func setup(view: RunSeatsView, queue: EventPlayer) -> void:
 	_kept = 0
 
 
-## Notes what event changes. live is false while the table replays the Set silently.
+## Records the effect of `event`. `live` is false while the table silently replays the Set.
 func note(event: RunEvent, live: bool) -> void:
 	match event.type:
 		RunEvent.Type.SET_STARTED, RunEvent.Type.DEALT, RunEvent.Type.REDEALT:
@@ -79,7 +74,7 @@ func note(event: RunEvent, live: bool) -> void:
 			_note_round(event.round_event, live)
 
 
-## True when condition holds for the villager at seat now.
+## Returns true when `condition` holds for the villager at `seat`.
 func holds(seat: int, condition: String) -> bool:
 	if RULES.is_once(condition):
 		return _armed.has(seat) and _armed[seat].has(condition)
@@ -88,7 +83,7 @@ func holds(seat: int, condition: String) -> bool:
 	return _view != null and _of_household(seat, condition)
 
 
-## True when condition, one of the household's state or memory, holds for seat's.
+## Returns true when `condition` (household state or memory) holds for `seat`.
 func _of_household(seat: int, condition: String) -> bool:
 	if condition == "back":
 		return _view.seat_back(seat)
@@ -99,7 +94,7 @@ func _of_household(seat: int, condition: String) -> bool:
 	return DISPOSITION.has(condition) and _view.seat_disposition(seat) == DISPOSITION[condition]
 
 
-## A happening at seat was said, so it is not said again.
+## Marks the happening `condition` at `seat` as said, so it is not said again.
 func spend(seat: int, condition: String) -> void:
 	_disarm(seat, condition)
 
@@ -111,9 +106,11 @@ func _note_round(event: RoundEvent, live: bool) -> void:
 			_holder = Seats.NONE
 			_kept = _kept + 1 if event.seat == Seats.PLAYER else 0
 		RoundEvent.Type.PLAYED:
-			var type: Pattern.Type = event.pattern.type
-			var bomb: bool = type == Pattern.Type.BOMB or type == Pattern.Type.ROCKET
-			if live and bomb and event.seat == Seats.PLAYER and _last_play > Seats.PLAYER:
+			var pattern_type: Pattern.Type = event.pattern.type
+			var is_bomb: bool = (
+				pattern_type == Pattern.Type.BOMB or pattern_type == Pattern.Type.ROCKET
+			)
+			if live and is_bomb and event.seat == Seats.PLAYER and _last_play > Seats.PLAYER:
 				_arm(_last_play, "bombed")
 			_last_play = event.seat
 		RoundEvent.Type.TRICK_WON:
@@ -135,6 +132,6 @@ func _arm(seat: int, condition: String) -> void:
 
 func _disarm(seat: int, condition: String) -> void:
 	if _armed.has(seat):
-		var at: int = _armed[seat].find(condition)
-		if at >= 0:
-			_armed[seat].remove_at(at)
+		var index: int = _armed[seat].find(condition)
+		if index >= 0:
+			_armed[seat].remove_at(index)

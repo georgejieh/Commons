@@ -1,13 +1,12 @@
 class_name TableSounds
 extends RefCounted
-## Chooses the table's sound effects for each event: the event's own sound, a
-## round won or lost from the player's side, a meter rising past a mark, and the
-## ambience's hush when the player plays. A meter not shown as it is (ADR 0022) moves
-## in silence: no sound gives it away.
+## Chooses the table's sound effects for each event: the event's own sound, a round won or
+## lost from the player's side, a meter rising past a mark, and the ambience's hush when the
+## player plays. A meter whose shown figure is not true stays silent, so sound cannot reveal it.
 
 
-## Plays the sound for event; landlord is the seat holding the land, and controller gives the run a
-## meter's change is read against.
+## Plays the sound for `event`; `landlord` is the landlord's seat, and `controller` supplies
+## the run that a meter change is read against.
 static func play(event: RunEvent, landlord: int, controller: RunController) -> void:
 	if event.type != RunEvent.Type.METER_CHANGED:
 		Audio.play(AudioEvents.name_for(event, landlord))
@@ -22,8 +21,7 @@ static func play(event: RunEvent, landlord: int, controller: RunController) -> v
 		Audio.play(AudioEvents.METER_ROSE)
 
 
-## A meter's events arrive in the same batch as the change, so the run's value is the
-## value after it.
+# The run already holds the value after the change, since events arrive with the change.
 static func _rose(event: RunEvent, state: RunView) -> bool:
 	var after: int = state.famine() if event.text == RunCorrections.FAMINE else state.denunciation()
 	var marks: Array[int] = RunDefaults.METERS.bands(event.text).marks()

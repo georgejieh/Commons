@@ -1,29 +1,25 @@
 class_name CardStock
 extends RefCounted
-## The card stock every card face on the table is printed on, made once and shared: the
-## frame art with its four corners cut round (PaperCut), so no card shows the art's square
-## ground outside its painted corner wherever it lies, in the hand, on the pile or anywhere
-## else; and the picture card's corner fade from stock to art.
+## Shared card stock texture for every card face: the frame art with its four corners cut
+## round, and the corner fade from stock to art on picture cards.
 
-## The radius each corner is cut at, in the pixels of a card at full size (120 by 168):
-## top left, top right, bottom right, bottom left. The Highlight edge's 12 less its 3 of
-## expand, give or take the wear.
+## Corner radii in pixels of a full-size card (120 by 168): top left, top right, bottom
+## right, bottom left.
 const CORNERS: Array[float] = [9.0, 8.0, 9.5, 8.5]
-## A card's size at full scale, which the corners are measured against.
+## Card size at full scale, which the corner radii are measured against.
 const CARD: Vector2 = Vector2(120, 168)
-## How far in from the edge of the fade's corner it stays solid, as a share of it.
+## Share of the fade corner, from the corner, that stays solid.
 const FADE_SOLID: float = 0.4
-## How far in the fade has gone to nothing, as a share of the corner: short of its right
-## and bottom edges, so no edge of it shows over the art.
+## Share of the fade corner at which the fade reaches zero; short of 1 so no edge shows over
+## the art.
 const FADE_GONE: float = 0.97
-## The power of the fade's distance from its corner: above 2 the fade keeps squarer to
-## the corner's sides, so the stock stays behind the whole rank and suit and still is gone
-## by the corner's far edges and its far corner.
+## Exponent of the fade's distance metric; above 2 the fade follows the corner's sides more
+## squarely, keeping stock behind the whole rank and suit.
 const FADE_ROUND: float = 4.0
-## How strong the stock is where the fade starts, from 0 to 1.
+## Stock strength at the end of the solid zone, from 0 to 1.
 const FADE_START: float = 0.92
-## The side of the fade's texture, in pixels: near the smallest corner drawn, so no corner
-## is drawn from it by skipping its pixels, which would show steps.
+## Side of the fade texture in pixels; near the smallest corner drawn, so sampling does not
+## skip pixels and show steps.
 const FADE_TEXELS: int = 64
 
 static var _stock: StyleBoxTexture = null
@@ -31,8 +27,7 @@ static var _stock_of: Texture2D = null
 static var _fade: ImageTexture = null
 
 
-## The lit card stock for the frame art, its corners cut round; made again only when the
-## art is another.
+## Lit card stock for the frame `art` with rounded corners; rebuilt only when the art changes.
 static func frame(art: Texture2D) -> StyleBoxTexture:
 	if _stock == null or _stock_of != art:
 		_stock = StyleBoxTexture.new()
@@ -46,7 +41,7 @@ static func frame(art: Texture2D) -> StyleBoxTexture:
 	return _stock
 
 
-## The art with its corners cut round at CORNERS, scaled from a card's size to the art's.
+## `art` with its corners cut at CORNERS, scaled from card size to the art's size.
 static func cut_corners(art: Texture2D) -> Texture2D:
 	if art == null:
 		return art
@@ -57,10 +52,8 @@ static func cut_corners(art: Texture2D) -> Texture2D:
 	return PaperCut.cut(art, radii)
 
 
-## Card stock that is solid in the top left corner and fades out toward the art: by a
-## rounded square's distance from the corner, linear from FADE_SOLID to FADE_GONE, so it
-## has gone to nothing before its texture's right and bottom edges and no line shows
-## where its rect ends over the art.
+## Texture of card stock solid at the top left corner and fading toward the art. Opacity is
+## linear in a rounded-square distance from FADE_SOLID to FADE_GONE.
 static func corner_fade() -> ImageTexture:
 	if _fade != null:
 		return _fade
@@ -74,8 +67,8 @@ static func corner_fade() -> ImageTexture:
 	return _fade
 
 
-## The stock's strength at a reach from the corner, as a share of the corner: whole at the
-## corner, FADE_START at FADE_SOLID, nothing from FADE_GONE on.
+## Stock opacity at distance `reach` from the corner, as a share of the corner: 1 at the
+## corner, FADE_START at FADE_SOLID, 0 from FADE_GONE on.
 static func fade_at(reach: float) -> float:
 	if reach <= FADE_SOLID:
 		return lerpf(1.0, FADE_START, reach / FADE_SOLID)

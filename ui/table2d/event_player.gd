@@ -1,70 +1,66 @@
 class_name EventPlayer
 extends Node
-## Plays the run's events one at a time, a step apart, so each bot play can be seen.
-## One command can produce a whole trick of events; the queue spaces them out. Views
-## connect to played and read the run only once the queue is empty. A villager's play is
-## announced a beat before it happens (winding), so the eye is on the seat first. A round
-## that has ended is put away before the next deal plays (closing): the run deals the next
-## hand the moment the last is settled, but the table shows it only once the round is gone.
+## Plays the run's events from a queue, one per step, so each bot play is visible. Views
+## connect to `played` and read the run only once the queue is empty. A villager's play is
+## announced first (`winding`), and a finished round is cleared (`closing`) before the next
+## deal plays.
 
-## Emitted as each event's turn comes; views render the event, and read the run only once the queue
-## is empty.
+## Emitted when an event's turn comes; views render it and read the run only when the
+## queue is empty.
 signal played(event: RunEvent)
-## A seat other than the player's is about to play this event, wind seconds from now.
+## A seat other than the player's is about to play this event, `wind` seconds from now.
 signal winding(event: RunEvent)
-## Emitted when an event joins the queue, so a view can react before it plays.
+## Emitted when an event joins the queue, before it plays.
 signal queued
-## A finished round is about to give way to the next deal, which waits for any hold this
-## asks for.
+## A finished round is about to be cleared for the next deal, which waits for any hold
+## this asks for.
 signal closing
-## Emitted when the queue has emptied and every hold has passed; views read the run's end state
-## then.
+## Emitted when the queue is empty and every hold has passed; views read the run's end
+## state then.
 signal drained
 
 ## Seconds between events.
 var step: float = 0.55
-## Seconds to wait after an event of a run type, where that differs from a step.
+## Seconds to wait after an event of a given run type, overriding `step`.
 var holds: Dictionary[int, float] = {}
-## Seconds after a play before its score is counted, or negative to use a full step.
+## Seconds after a play before its score is counted, or negative to use `step`.
 var play_wait: float = -1.0
-## Seconds a villager's play waits after it is announced; zero plays it at once.
+## Seconds a villager's play waits after it is announced; zero plays it immediately.
 var wind: float = 0.0
-## True while flush() plays the queue at once: nothing should be acted out.
+## True while flush() runs the queue: views should skip animations.
 var flushing: bool = false
-## Holds the queue still during a hit-stop.
+## Pauses the queue during a hit-stop.
 var motion: TableMotion = null
-## Holds the queue still while it returns true, as while a scored play is acted out: the
-## next seat's play waits for the sequence to finish or be hurried.
+## Pauses the queue while it returns true, such as while a scored play is animated.
 var waits_on: Callable = Callable()
-## Holds the queue's events while it returns true, though not its clock: a moment that
-## stands until the player lets it go, as the round's result does (ResultBanner). Nothing
-## plays, and the queue does not drain, until then.
+## Holds events back while it returns true, without pausing the clock; used for moments
+## that wait for the player, such as ResultBanner. The queue does not drain meanwhile.
 var waits_for: Callable = Callable()
 
 var _queue: Array[RunEvent] = []
 var _wait: float = 0.0
-## True when the last event asked for a hold: drained then waits for it to pass.
+## True when the last event asked for a hold; `drained` waits for it to pass.
 var _held: bool = false
 var _draining: bool = false
-## True once the event at the head of the queue has been announced.
+## True once the event at the head of the queue has been announced (`winding`).
 var _wound: bool = false
-## True from a round's end until the deal after it, or the Quota's end.
+## True from a round's end until the next deal or the Quota's end.
 var _round_over: bool = false
 
 
-## Joins event to the end of the queue, to play a step after those before it, and emits queued.
+## Adds `event` to the end of the queue and emits `queued`.
 func push(event: RunEvent) -> void:
 	_queue.append(event)
 	queued.emit()
 
 
-## True when nothing is queued and no moment is still playing out.
+## True when nothing is queued and no hold is still running.
 func is_idle() -> bool:
 	return _queue.is_empty() and not _draining
 
 
-## True while a deal still waits in the queue: the run already holds the next hand, and
-## the table still shows the round before it.
+## True while a deal is still queued: the run has the next hand but the table still shows
+## the previous round.
 func deal_waiting() -> bool:
 	for event: RunEvent in _queue:
 		if event.type == RunEvent.Type.DEALT or event.type == RunEvent.Type.SET_STARTED:
@@ -72,8 +68,8 @@ func deal_waiting() -> bool:
 	return false
 
 
-## The first queued event of type before the next deal, or null: what the round being
-## shown settled, which the run logged with it and the table has not played yet.
+## First queued event of `type` before the next deal, or null. These are events of the
+## round on screen that the table has not played yet.
 func queued_before_deal(type: RunEvent.Type) -> RunEvent:
 	for event: RunEvent in _queue:
 		if event.type == RunEvent.Type.DEALT or event.type == RunEvent.Type.SET_STARTED:
@@ -83,8 +79,8 @@ func queued_before_deal(type: RunEvent.Type) -> RunEvent:
 	return null
 
 
-## The queued events before the next deal, in order: what the round being shown has yet to
-## play, which the run already holds.
+## The queued events before the next deal, in order: those the round on screen has yet to
+## play.
 func queued_in_round() -> Array[RunEvent]:
 	var found: Array[RunEvent] = []
 	for event: RunEvent in _queue:
@@ -113,14 +109,13 @@ func flush() -> void:
 	drained.emit()
 
 
-## Keeps the queue still for at least this long from now, while a moment plays out.
+## Holds the queue for at least `seconds` from now.
 func hold(seconds: float) -> void:
 	_wait = maxf(_wait, seconds)
 	_held = true
 
 
-## The moment the queue stood for has been let go: it plays on after seconds, whatever was
-## left of its holds, which were for reading what the player has now read.
+## Ends the current hold: the queue resumes after `seconds`, discarding any longer wait.
 func go_on_after(seconds: float) -> void:
 	if is_idle():
 		return
@@ -150,7 +145,7 @@ func _process(delta: float) -> void:
 			break
 		_wound = false
 		var event: RunEvent = _queue.pop_front()
-		# A handler may hold the queue, so every wait below only ever lengthens it.
+		# A handler may call hold(), so every wait below only lengthens it.
 		_wait = 0.0
 		_held = false
 		played.emit(event)
@@ -168,22 +163,21 @@ func _process(delta: float) -> void:
 		return
 	if not _queue.is_empty():
 		return
-	# A moment still playing out finishes before the table moves on.
+	# A running hold finishes before the table moves on.
 	_draining = _held and _wait > 0.0
 	if not _draining:
 		_held = false
-		# Nothing is left to space out, so the next event, the player's own play, shows
-		# at once.
+		# Nothing is left to space out, so the player's next play shows at once.
 		_wait = 0.0
 		drained.emit()
 
 
-## True while a moment stands for the player to let it go.
+## True while a moment is waiting for the player to dismiss it.
 func _stands() -> bool:
 	return waits_for.is_valid() and bool(waits_for.call())
 
 
-## A play waits only until its cards land when its score is counted next.
+## Seconds to wait after `event`; a card play uses `play_wait` when it is set.
 func _step_for(event: RunEvent) -> float:
 	var played_cards: bool = (
 		event.round_event != null and event.round_event.type == RoundEvent.Type.PLAYED
@@ -191,7 +185,7 @@ func _step_for(event: RunEvent) -> float:
 	return play_wait if played_cards and play_wait >= 0.0 else step
 
 
-## Only another seat's play of cards is wound up.
+## True for another seat's card play, which is announced before it plays.
 func _winds(event: RunEvent) -> bool:
 	if wind <= 0.0 or event.round_event == null:
 		return false
@@ -204,7 +198,7 @@ func _ends_round(event: RunEvent) -> bool:
 	return event.round_event != null and event.round_event.type == RoundEvent.Type.ROUND_ENDED
 
 
-## Only bids, plays, passes and trick ends take a step; bookkeeping goes at once.
+## True for bids, plays, passes and trick ends, which take a step; other events do not.
 func _shows(event: RunEvent) -> bool:
 	if event.type != RunEvent.Type.ROUND:
 		return event.type in [RunEvent.Type.BID, RunEvent.Type.LANDLORD_CHOSEN]

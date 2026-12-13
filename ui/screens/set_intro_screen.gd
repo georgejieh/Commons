@@ -1,41 +1,39 @@
 class_name SetIntroScreen
 extends Control
-## Before a Set: its type, its target and reward, how far the norm has raised it, who
-## of the village sits at the table in a full run, and the debuff ladder drawn for it,
-## one card per round, with round 1 always clean. Everything sits on one sheet at the
-## left, the rounds two by two. Under a dark norm, or at the stage past the last, the
-## target is "None reported" (ADR 0022).
+## Screen target_shown before a Set: its type, target, the norm's raise, the seated village family
+## and the debuff ladder (one card per round, round 1 always clean) on one sheet.
+## The target reads "None reported" under a dark norm.
 
-## The width, in pixels, of the one sheet at the left.
+## Sheet width in pixels.
 const SHEET_WIDTH: float = 830.0
-## The size, in pixels, of one round's card on the debuff ladder.
+## Size in pixels of one round's card on the debuff ladder.
 const STEP_SIZE: Vector2 = Vector2(370, 170)
-## The font size of the lines under the target, at Standard.
+## Font size of the lines under the target at the standard text size.
 const LINE_SIZE: int = 24
-## The font size of a debuff's rules, at Standard.
+## Font size of a debuff's rules at the standard text size.
 const RULE_SIZE: int = 20
 
 
-## Builds the Set's sheet, ending in Begin, which goes to the table; call once when it is served.
+## Builds the sheet, ending in a Begin button that opens the table; call once.
 func open(app: App) -> void:
 	var controller: RunController = app.controller
 	var state: RunView = controller.run
 	var art: Texture2D = ScreenKit.ART.notice_wall
 	var column: VBoxContainer = SheetPad.column(ScreenKit.side_sheet(self, art, SHEET_WIDTH))
-	var where: String = tr("intro.where").format(
+	var year_set_label: String = tr("intro.where").format(
 		{"year": state.year(), "set": state.set_index() + 1, "sets": app.sets_per_year()}
 	)
-	column.add_child(ScreenKit.header(where, tr("set.type.%d" % state.set_type())))
+	column.add_child(ScreenKit.header(year_set_label, tr("set.type.%d" % state.set_type())))
 	var target: String = tr("intro.target").format(
 		{"target": Strings.score(controller.figures.target()), "rounds": app.max_rounds()}
 	)
-	# A dark norm hides the target, and with it how far the norm raised it (ADR 0022).
-	var shown: bool = ShownFigures.shows_target(state)
-	if not shown:
+	# A dark norm hides the target and the norm's raise.
+	var target_shown: bool = ShownFigures.shows_target(state)
+	if not target_shown:
 		target = tr("intro.target.unreported").format({"rounds": app.max_rounds()})
 	column.add_child(ScreenKit.styled(target, CommonsTheme.TITLE))
-	_add_notes(column, controller, shown)
-	# The ladder's caption wraps, so at a larger text size it keeps inside the sheet.
+	_add_notes(column, controller, target_shown)
+	# Wrap the caption so it fits the sheet at larger text sizes.
 	var caption: Label = ScreenKit.eyebrow(tr("intro.ladder"))
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(caption)
@@ -49,10 +47,9 @@ func open(app: App) -> void:
 	_offer_tips(app)
 
 
-## The lines under the target: how far the norm raised it while it shows, who sits at
-## the table, the boss and the Reforms in force.
-func _add_notes(column: VBoxContainer, controller: RunController, shown: bool) -> void:
-	if controller.figures.norm_percent() > 0 and shown:
+## Adds the lines under the target: the norm's raise, seated families, the boss and Reforms.
+func _add_notes(column: VBoxContainer, controller: RunController, target_shown: bool) -> void:
+	if controller.figures.norm_percent() > 0 and target_shown:
 		var norm: Label = ScreenKit.label(
 			tr("intro.norm").format(
 				{
@@ -79,7 +76,7 @@ func _add_notes(column: VBoxContainer, controller: RunController, shown: bool) -
 		column.add_child(reforms)
 
 
-## One line for each household back from reeducation for this Set (ADR 0048).
+## One line for each household that returned from reeducation this Set.
 static func returned_lines(controller: RunController) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	for event: RunEvent in controller.set_events():
@@ -92,7 +89,7 @@ static func returned_lines(controller: RunController) -> PackedStringArray:
 	return lines
 
 
-## The debuff ladder, one card a round, two by two; returns the cards.
+## Adds the debuff ladder, one card per round in two columns; returns the cards.
 func _ladder(column: VBoxContainer, controller: RunController) -> Array[Control]:
 	var steps: Array[Control] = []
 	var ladder: Array[String] = controller.items.ladder()
@@ -111,18 +108,18 @@ func _ladder(column: VBoxContainer, controller: RunController) -> Array[Control]
 func _offer_tips(app: App) -> void:
 	var controller: RunController = app.controller
 	var ladder: Array[String] = controller.items.ladder()
-	# The first time a Quota lists a debuff, and the first time a family that remembers
-	# the player sits down, a one-time tooltip says what that means (ADR 0026).
+	# One-time tips: the first debuff on a Quota, and the first seated family that remembers
+	# the player.
 	var tips: Array[String] = []
 	if ladder.any(func(debuff_id: String) -> bool: return not debuff_id.is_empty()):
 		tips.append("tip.debuffs")
 	if controller.seats.remembers_seated():
 		tips.append("tip.memory")
-	# Beside the sheet, never over it.
+	# Shown beside the sheet, not over it.
 	TipSlip.offer(self, app, tips, true)
 
 
-## The Reforms in force, named in one line, or null while none is (ADR 0021).
+## Line naming the Reforms in force, or null if there are none.
 static func _reforms_line(controller: RunController) -> Label:
 	var names: PackedStringArray = []
 	for reform_id: String in controller.items.held_reforms():
@@ -134,7 +131,7 @@ static func _reforms_line(controller: RunController) -> Label:
 	return line
 
 
-## The boss's name and rule, so the twist is never hidden.
+## Line with the boss's name and rule.
 func _boss_line(controller: RunController) -> Label:
 	var name_text: String = tr("modifier.%s.name" % controller.items.boss())
 	var line: Label = ScreenKit.label(
@@ -151,7 +148,7 @@ func _step(controller: RunController, round_index: int, debuff_id: String) -> Co
 	var card: VBoxContainer = ScreenKit.card(STEP_SIZE)
 	card.add_child(ScreenKit.eyebrow(tr("intro.round").format({"round": round_index + 1})))
 	if debuff_id.is_empty():
-		# A later round with nothing left to draw still carries the earlier debuffs.
+		# A later round with no new debuff still carries the earlier ones.
 		var held: bool = round_index > 0
 		var title_key: String = "intro.none_new" if held else "intro.clean"
 		var text_key: String = "intro.none_new_text" if held else "intro.clean_text"

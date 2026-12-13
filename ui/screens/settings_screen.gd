@@ -1,19 +1,15 @@
 class_name SettingsScreen
 extends Control
-## Volumes, motion and the print pass on one sheet, and beside it the card back designs
-## (ADR 0025), and under them the family's name with a way to change it between runs
-## (ADR 0028). The two sheets stand as tall as each other, the name at the foot of its
-## sheet. Changes apply at once and save on the way back. A new text size (ADR 0034)
-## builds the screen again at once, with the focus on the size chosen. Controls opens the
-## key bindings (ADR 0035) and Window the window's mode and size (WindowSheet), each as a
-## screen of its own. Replay the arrival is on the title.
+## Settings page: a settings sheet beside a sheet with the card back choices and the
+## family name (changeable between runs). Changes apply at once and are saved on leaving.
+## A text size change rebuilds the page. Buttons open the Controls and Window screens.
 
-## The font size of the family name, at Standard.
+## Font size of the family name at the standard text size.
 const NAME_SIZE: int = 30
-## The font size of the note saying why the family name cannot change now, at Standard.
+## Font size of the note explaining why the name cannot change, at the standard size.
 const NOTE_SIZE: int = 20
 
-## The family name, beside its Change button.
+## Label showing the family name, beside the Change button.
 var family_line: Label
 var _app: App = null
 var _card_backs: CardBackRow
@@ -22,7 +18,7 @@ var _sheets: HBoxContainer
 var _scroll: ScrollContainer
 
 
-## Builds the page; it is built again, with the new size, when the text size changes.
+## Builds the page; called again when the text size changes.
 func open(app: App) -> void:
 	if _app == null:
 		Settings.changed.connect(_on_setting)
@@ -32,25 +28,23 @@ func open(app: App) -> void:
 	var backs: VBoxContainer = ScreenKit.card(Vector2(0, 0))
 	_card_backs = CardBackRow.new(CardBacks.profile_runs())
 	backs.add_child(_card_backs)
-	# The shorter sheet is as tall as the taller, and what room that leaves on this one
-	# lies between the card backs and the name, which stands at the sheet's foot.
-	var room: Control = Control.new()
-	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	backs.add_child(room)
+	# Both sheets get the same height; the spacer pushes the name to the bottom.
+	var spacer: Control = Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backs.add_child(spacer)
 	backs.add_child(_family_name(app))
 	var panel: Control = SettingsPanel.build(false)
 	var sheet_row: HBoxContainer = ScreenKit.row([panel, ScreenKit.card_panel(backs)])
 	sheet_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_sheets = sheet_row
-	# The sheets are laid out to stand whole on the page at every text size; should they
-	# ever stand taller, they scroll, follow the focus and fade at the cut, so Back and
-	# the header stay on screen and the cut reads as more (ADR 0034).
+	# The sheets fit at every text size; if taller they scroll, follow focus and fade at the
+	# cut, so Back and the header stay on screen.
 	var scroller: ScrollContainer = ScrollContainer.new()
 	scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroller.follow_focus = true
 	scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# As wide as the sheets, so its bar stands against them, not at the page's edge.
+	# As wide as the sheets, so the scrollbar sits next to them.
 	scroller.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	scroller.add_child(sheet_row)
 	ScrollFade.over(scroller)
@@ -58,7 +52,7 @@ func open(app: App) -> void:
 	column.add_child(scroller)
 	var back: Button = ScreenKit.button(tr("settings.back"), CommonsTheme.PRIMARY)
 	back.pressed.connect(_leave)
-	# The pages' tickets stand here with Back, where they are always whole.
+	# The page buttons sit beside Back so they are never cut off.
 	var row: Array[Control] = [back]
 	row.append_array(
 		SettingsPanel.pages(_open.bind(ScreenId.CONTROLS), _open.bind(ScreenId.WINDOW))
@@ -68,13 +62,12 @@ func open(app: App) -> void:
 	back.grab_focus()
 
 
-## Cancel (Escape, or B on a pad) goes back, as Back does.
 func _unhandled_input(event: InputEvent) -> void:
 	if ScreenKit.take_cancel(self, event):
 		_leave()
 
 
-## Back saves what changed and returns to the page before.
+## Saves settings and returns to the previous page.
 func _leave() -> void:
 	Settings.save()
 	_app.back()
@@ -85,7 +78,6 @@ func _open(screen_id: String) -> void:
 	_app.show_screen(screen_id)
 
 
-## A settings page no longer on screen does not build itself again.
 func _on_setting(key: String) -> void:
 	if key == TextSize.SETTING and is_inside_tree():
 		_rebuild.call_deferred()
@@ -102,13 +94,13 @@ func _rebuild() -> void:
 
 ## The two sheets, left to right, for tests.
 func sheets() -> Array[Control]:
-	var made: Array[Control] = []
+	var result: Array[Control] = []
 	for sheet: Node in _sheets.get_children():
-		made.append(sheet as Control)
-	return made
+		result.append(sheet as Control)
+	return result
 
 
-## The scroll the sheets stand in, for tests.
+## The scroll container holding the sheets, for tests.
 func scroll() -> ScrollContainer:
 	return _scroll
 
@@ -118,17 +110,18 @@ func card_backs() -> CardBackRow:
 	return _card_backs
 
 
-## The family name's Change button, or null while a run stops it.
+## The Change-name button, or null while a saved run or tutorial blocks renaming.
 func change_button() -> Button:
 	return _change
 
 
-## The family name as the line beside the button shows it; for tests.
+## Text of the family name label, for tests.
 func name_line() -> String:
 	return family_line.text
 
 
-## The surname, then Change, or while a run is saved or the arrival plays, why not.
+## Family name with a Change button, or the reason it cannot change while a run is saved
+## or the tutorial is running.
 func _family_name(app: App) -> VBoxContainer:
 	var block: VBoxContainer = VBoxContainer.new()
 	block.add_child(ScreenKit.eyebrow(tr("settings.family_name")))

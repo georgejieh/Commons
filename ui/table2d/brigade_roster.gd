@@ -1,27 +1,25 @@
 class_name BrigadeRoster
 extends PanelContainer
-## The brigade's roster pressed flat under the desk glass (ADR 0046), under the right
-## seat, once the roster dread has begun: every founding family's
-## surname, typed in two columns on worn paper. On a corrupted profile names leave it as
-## Famine rises, one after another in a fixed order that skips about the sheet, each fading
-## to a scraped patch of paper. It is decoration: nothing the player reads at the table
-## comes from it, and it gives way to the rules slip when the column needs the room
-## (TableColumns).
+## Roster of the brigade's founding families, pressed flat under the desk glass beneath the
+## right seat once the roster dread has begun: every surname typed in two columns on worn paper.
+## On a corrupted profile names leave as Famine rises, in a fixed order that skips around the
+## sheet, each fading to a scraped patch of paper. Decoration only; it gives way to the rules
+## slip when the column needs the room (TableColumns).
 
-## A surname's type at Standard.
+## Font size of a surname at the standard text size.
 const NAME_SIZE: int = 16
-## Inside the paper's printed border.
+## Padding inside the paper's printed border, in pixels.
 const PADDING: int = 22
-## How many columns the surnames stand in.
+## Number of surname columns.
 const COLUMNS: int = 2
-## The gap between the columns, in pixels.
+## Gap between the columns, in pixels.
 const COLUMN_GAP: int = 28
-## Names leave in steps of this many down the list, so the gaps do not run down one
+## Names leave in steps of this many positions down the list, so the gaps do not run down one
 ## column; it shares no factor with the number of families.
 const VANISH_STEP: int = 5
-## The stain left where a name was scraped off, at its darkest.
+## Colour of the stain left where a name was scraped off, at its darkest.
 const SCRAPED: Color = Color(0.35, 0.24, 0.12, 0.16)
-## A name's ink is set again only when it moves by more than this.
+## A name's ink is reapplied only when it changes by more than this.
 const INK_STEP: float = 0.01
 
 var _names: Array[Label] = []
@@ -52,38 +50,38 @@ func _init() -> void:
 		_ink[index] = 1.0
 
 
-## Fades names off the roster for the roster effect's weight. No allocation.
+## Fades names off the roster for the roster effect's `weight`. Does not allocate.
 func show_weight(weight: float, tuning: DreadEffects) -> void:
-	var gone: float = tuning.names_gone(weight, _names.size())
-	var worn: float = BowlGrime.wear()
+	var gone_count: float = tuning.names_gone(weight, _names.size())
+	var wear_level: float = BowlGrime.wear()
 	for index: int in _names.size():
-		var ink: float = 1.0 - clampf(gone - _order[index], 0.0, 1.0)
-		var near: bool = absf(ink - _ink[index]) <= INK_STEP and ink > 0.0 and ink < 1.0
-		if ink == _ink[index] or near:
+		var ink: float = 1.0 - clampf(gone_count - _order[index], 0.0, 1.0)
+		var is_near_current: bool = absf(ink - _ink[index]) <= INK_STEP and ink > 0.0 and ink < 1.0
+		if ink == _ink[index] or is_near_current:
 			continue
 		_ink[index] = ink
-		var typed: Color = BowlGrime.faded(ScreenKit.INK, worn)
-		_names[index].add_theme_color_override("font_color", Color(typed, ink))
+		var name_color: Color = BowlGrime.faded(ScreenKit.INK, wear_level)
+		_names[index].add_theme_color_override("font_color", Color(name_color, ink))
 		_patches[index].bg_color = Color(SCRAPED, SCRAPED.a * (1.0 - ink))
 
 
-## Sets the surnames as large as lets the roster stand within tall, from the chosen text
-## size down to Standard, and says how large the roster stands then.
-func fit_into(tall: float) -> Vector2:
+## Sets the surname font size to the largest that fits the roster within `max_height`, from
+## the chosen text size down to the standard size, and returns the roster's resulting size.
+func fit_into(max_height: float) -> Vector2:
 	var fits: Callable = func(px: int) -> bool:
 		_set_type(px)
-		return get_combined_minimum_size().y <= tall
+		return get_combined_minimum_size().y <= max_height
 	_set_type(TextSize.fit(NAME_SIZE, NAME_SIZE, fits))
 	return get_combined_minimum_size()
 
 
-## How many names still read, half their ink or more, for tests.
+## Number of names still at half their ink or more, for tests.
 func names_left() -> int:
-	var left: int = 0
+	var count: int = 0
 	for ink: float in _ink:
 		if ink >= 0.5:
-			left += 1
-	return left
+			count += 1
+	return count
 
 
 ## How many surnames the roster holds, for tests.

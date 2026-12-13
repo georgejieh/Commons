@@ -1,12 +1,12 @@
 class_name RoomBox
 extends StyleBox
-## A painted part drawn to any size (ADR 0044), as the style of a panel or a button: its
-## corners and edges at their own size, its middle stretched or repeated as RoomPart says,
-## what hangs past the control outside the control's box, and its shadow behind it.
+## Style box that draws a painted room part at any size: nine-sliced with corners and edges
+## at their own size and the middle stretched or tiled per RoomPart. Parts that hang past
+## the control are drawn outside its rectangle, with a shadow behind.
 
-## What the part is multiplied by.
+## Colour the part is multiplied by.
 var ink: Color = Color.WHITE
-## How far the thing has tipped toward the hand, from 0 to 1: its shadow lengthens.
+## How far the prop has tipped toward the pointer, from 0 to 1; lengthens the shadow.
 var lift: float = 0.0
 ## Draws a bulldog clip over the middle of the part's top, as on a clipboard.
 var clipped: bool = false
@@ -26,58 +26,57 @@ func _init(part_name: String, shade: RoomShadow.Kind, inset: Vector4 = Vector4.Z
 	content_margin_bottom = inset.w
 
 
-## True when this draws the part named, for tests.
+## True when this draws the part named `part_name`.
 func shows(part_name: String) -> bool:
 	return _part == RoomKit.part(part_name)
 
 
-## Where the part is drawn for a control's box, what hangs past it, as a tag's cord, counted.
+## Rectangle the part is drawn in for a control's `rect`, including parts that hang past it.
 func drawn_rect(rect: Rect2) -> Rect2:
 	return _whole(rect, _scale(rect))
 
 
-## Where the part's own painted pixels lie for a control's box, its clear margin left out.
+## Rectangle of the part's painted pixels for a control's `rect`, excluding the clear margin.
 func painted_rect(rect: Rect2) -> Rect2:
 	var scale: float = _scale(rect)
 	return ArtSilhouette.in_slices(_art, _whole(rect, scale), scale)
 
 
-## How far in from side of the part drawn for a control's box its paint starts, the median
-## along that side from from to to in the control's pixels: a torn edge as it falls beside
-## what stands there, and a sign's board under its chains, which are too few to count.
-func paint_in(rect: Rect2, side: Side, from: float, to: float) -> float:
-	var found: PackedFloat32Array = _paint_along(rect, side, from, to)
-	return 0.0 if found.is_empty() else found[floori(found.size() / 2.0)]
+## Median depth at which paint starts, in from `side`, along that side from `start` to `stop`
+## in the control's pixels. The median ignores sparse features such as chains.
+func paint_in(rect: Rect2, side: Side, start: float, stop: float) -> float:
+	var depth_list: PackedFloat32Array = _paint_along(rect, side, start, stop)
+	return 0.0 if depth_list.is_empty() else depth_list[floori(depth_list.size() / 2.0)]
 
 
-## How far in from side its paint starts at the deepest, from from to to along it in the
-## control's pixels: a curled corner where it reaches in beside what stands there.
-func paint_most(rect: Rect2, side: Side, from: float, to: float) -> float:
-	var found: PackedFloat32Array = _paint_along(rect, side, from, to)
-	return 0.0 if found.is_empty() else found[found.size() - 1]
+## Greatest depth at which paint starts, in from `side`, along that side from `start` to
+## `stop` in the control's pixels; picks up a curled corner.
+func paint_most(rect: Rect2, side: Side, start: float, stop: float) -> float:
+	var depth_list: PackedFloat32Array = _paint_along(rect, side, start, stop)
+	return 0.0 if depth_list.is_empty() else depth_list[depth_list.size() - 1]
 
 
-## How far in from side the paint starts on each line from from to to along it, in the
-## control's pixels, least first.
-func _paint_along(rect: Rect2, side: Side, from: float, to: float) -> PackedFloat32Array:
+## Depth at which paint starts on each line from `start` to `stop` along `side`, in the
+## control's pixels, sorted ascending.
+func _paint_along(rect: Rect2, side: Side, start: float, stop: float) -> PackedFloat32Array:
 	var scale: float = _scale(rect)
 	var box: Rect2 = _whole(rect, scale)
 	var depths: PackedFloat32Array = ArtSilhouette.edge(_art, side)
-	var found: PackedFloat32Array = []
-	var across: bool = side == SIDE_TOP or side == SIDE_BOTTOM
-	var at: float = from + 0.5
-	while at < to and not depths.is_empty():
-		var line: int = clampi(floori(_source(box, scale, across, at)), 0, depths.size() - 1)
-		found.append((depths[line] - _part.bleed[side]) * scale)
+	var depth_list: PackedFloat32Array = []
+	var is_horizontal: bool = side == SIDE_TOP or side == SIDE_BOTTOM
+	var at: float = start + 0.5
+	while at < stop and not depths.is_empty():
+		var line: int = clampi(floori(_source(box, scale, is_horizontal, at)), 0, depths.size() - 1)
+		depth_list.append((depths[line] - _part.bleed[side]) * scale)
 		at += 1.0
-	found.sort()
-	return found
+	depth_list.sort()
+	return depth_list
 
 
-## Where a place along the part drawn over box, at in the control's pixels, falls in the
-## sprite's own pixels: across it, or down it.
-func _source(box: Rect2, scale: float, across: bool, at: float) -> float:
-	var axis: int = 0 if across else 1
+## Converts position `at` (control pixels) along the part drawn over `box` to a position in
+## the sprite's pixels, along x when `is_horizontal`, else y.
+func _source(box: Rect2, scale: float, is_horizontal: bool, at: float) -> float:
+	var axis: int = 0 if is_horizontal else 1
 	var low: float = _part.slice[axis]
 	var high: float = _part.slice[axis + 2]
 	var full: float = _art.get_size()[axis]
@@ -105,25 +104,30 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 		RailSlip.clip(to_canvas_item, Vector2(rect.get_center().x, foot), room.board_clip)
 
 
-## Draws the part alone for a control's box, multiplied by tint: no shadow and no clip, as
-## a glow draws its shape.
+## Draws the part alone in `rect`, multiplied by `tint`, without shadow or clip; used for glows.
 func draw_shape(to_canvas_item: RID, rect: Rect2, tint: Color) -> void:
 	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return
 	var scale: float = _scale(rect)
 	var box: Rect2 = _whole(rect, scale)
 	var slice: Vector4 = _part.slice * scale
-	# A control smaller than the part's own corners squeezes them.
-	var across: float = minf(1.0, box.size.x / maxf(slice.x + slice.z, 1.0))
-	var down: float = minf(1.0, box.size.y / maxf(slice.y + slice.w, 1.0))
+	# A control smaller than the part's corners squeezes them.
+	var squeeze_x: float = minf(1.0, box.size.x / maxf(slice.x + slice.z, 1.0))
+	var squeeze_y: float = minf(1.0, box.size.y / maxf(slice.y + slice.w, 1.0))
 	var extent: Vector2 = _art.get_size()
 	var from_x: Array[float] = [0.0, _part.slice.x, extent.x - _part.slice.z, extent.x]
 	var from_y: Array[float] = [0.0, _part.slice.y, extent.y - _part.slice.w, extent.y]
 	var to_x: Array[float] = [
-		box.position.x, box.position.x + slice.x * across, box.end.x - slice.z * across, box.end.x
+		box.position.x,
+		box.position.x + slice.x * squeeze_x,
+		box.end.x - slice.z * squeeze_x,
+		box.end.x
 	]
 	var to_y: Array[float] = [
-		box.position.y, box.position.y + slice.y * down, box.end.y - slice.w * down, box.end.y
+		box.position.y,
+		box.position.y + slice.y * squeeze_y,
+		box.end.y - slice.w * squeeze_y,
+		box.end.y
 	]
 	for row: int in 3:
 		for column: int in 3:
@@ -143,7 +147,7 @@ func _get_draw_rect(rect: Rect2) -> Rect2:
 	return _whole(rect, _scale(rect)).grow(RoomKit.ROOM.hang_drop.x + RoomKit.ROOM.hang_drop.y)
 
 
-## Where the part is drawn for a control's box, what hangs past it counted.
+## Rectangle the part is drawn in for `rect`, including parts that hang past it.
 func _whole(rect: Rect2, scale: float) -> Rect2:
 	var bleed: Vector4 = _part.bleed * scale
 	return rect.grow_individual(bleed.x, bleed.y, bleed.z, bleed.w)
@@ -155,19 +159,19 @@ func _scale(rect: Rect2) -> float:
 	return rect.size.y / maxf(_art.get_height() - _part.bleed.y - _part.bleed.w, 1.0)
 
 
-## Covers target with source, repeated in tiles of a size, the last of a row or a column
-## cut short.
-func _fill(to: RID, target: Rect2, source: Rect2, tiles: Vector2, tint: Color) -> void:
+## Fills `target` with `source` repeated in tiles of size `tiles`; the last tile of a row or
+## column is cut short.
+func _fill(canvas_item: RID, target: Rect2, source: Rect2, tiles: Vector2, tint: Color) -> void:
 	if target.size.x <= 0.0 or target.size.y <= 0.0 or tiles.x <= 0.0 or tiles.y <= 0.0:
 		return
 	var y: float = target.position.y
 	while y < target.end.y - 0.01:
-		var tall: float = minf(tiles.y, target.end.y - y)
+		var tile_height: float = minf(tiles.y, target.end.y - y)
 		var x: float = target.position.x
 		while x < target.end.x - 0.01:
-			var wide: float = minf(tiles.x, target.end.x - x)
-			var share: Vector2 = Vector2(wide, tall) / tiles
+			var tile_width: float = minf(tiles.x, target.end.x - x)
+			var share: Vector2 = Vector2(tile_width, tile_height) / tiles
 			var cut: Rect2 = Rect2(source.position, source.size * share)
-			_art.draw_rect_region(to, Rect2(x, y, wide, tall), cut, tint)
-			x += wide
-		y += tall
+			_art.draw_rect_region(canvas_item, Rect2(x, y, tile_width, tile_height), cut, tint)
+			x += tile_width
+		y += tile_height

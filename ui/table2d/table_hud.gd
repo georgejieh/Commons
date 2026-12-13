@@ -1,38 +1,26 @@
 class_name TableHud
 extends Control
-## The rack along the desk's far edge (ADR 0046), where the run's figures stand: the desk
-## calendar, its leaf lettered with where you are in the run; the Quota, Famine and
-## Denunciation gauges, each a paper strip in a brass holder with its name and its bar
-## inked on it, the grain sack by Famine and the suggestion box by Denunciation; the coupon
-## booklet with the coupons held; and Menu, a plate with the office keys on their hook
-## beside it. Every thing stands with the middle of its paint on the rack's line, one gap
-## between neighbours (RackRow), the room they leave shared between the gaps up to Menu's
-## keys; Menu's plate is a meter plate's height, on that line, ending as far inside the
-## painted shelf's right end as the calendar starts inside its left end (RackLine).
-## A meter's change swells its holder as its bar fills, and a ticket says the amount
-## (RackMeter); one made while the table was away, as in the shops, plays after a table
-## built again opens, from what the table last showed in the run (MeterMemory, fix 22).
-## It reads the run through its view and never changes it. Each figure shows as
-## ShownFigures says (ADR 0022): a dark meter is "None reported" in place of its bar and
-## never pulses or says its change, a dark norm hides the Quota's target, and at the stage
-## past the last every figure reads as a success.
+## The rack along the desk's far edge showing the run's figures: calendar, Quota, Famine and
+## Denunciation gauges, coupon booklet and Menu button, spaced by RackRow. A meter change plays
+## when the table reopens (MeterMemory). It reads the run and never changes it.
 
-## The status line's type at Standard; fitted down, never under Standard, to its leaf.
+## Font size of the status line at Standard text size; it shrinks to fit its leaf but
+## never below Standard.
 const STATUS_SIZE: int = 26
-## The coupons' type at Standard.
+## Font size of the coupons label at Standard text size.
 const COUPONS_SIZE: int = 26
-## The Quota count's type on its bar at Standard.
+## Font size of the Quota count on its bar at Standard text size.
 const QUOTA_SIZE: int = 20
-## The key of the Quota's bar among the bars, beside the two meters' keys.
+## Key of the Quota bar, alongside the two meters' keys.
 const QUOTA: String = "quota"
-## The Menu's words at Standard, and every quiet corner control's.
+## Font size of the Menu label and other corner controls at Standard text size.
 const MENU_SIZE: int = 18
 
-## Where you are in the run, on the calendar's leaf.
+## Label with the player's place in the run, on the calendar leaf.
 var status: Label = Label.new()
-## The coupons held, on the booklet's cover.
+## Label with the coupons held, on the booklet cover.
 var coupons: Label = Label.new()
-## The Quota as a bar that fills as work points reach you, sealed when met.
+## The Quota bar; it fills as work points arrive and is sealed when met.
 var quota: QuotaBar = QuotaBar.new()
 ## The Famine meter's bar.
 var famine: MeterStrip = MeterStrip.new(TableDesk.DESK.meter_inks[0], RunDefaults.METERS.famine)
@@ -40,24 +28,24 @@ var famine: MeterStrip = MeterStrip.new(TableDesk.DESK.meter_inks[0], RunDefault
 var denunciation: MeterStrip = MeterStrip.new(
 	TableDesk.DESK.meter_inks[1], RunDefaults.METERS.denunciation
 )
-## Menu's plate, the keys on their hook beside it: they open the pause menu.
+## The Menu button (a plate with keys on a hook beside it); opens the pause menu.
 var menu: PropButton = PropButton.new(
 	RoomParts.KEYS, RoomParts.KEYS_SWUNG, PropButton.Opens.ON_HOVER, false, false
 )
-## The rack's loose things that answer a touch, by name, for tests and the walks.
+## Rack props that react to a click, by name. Used by tests and the playtest walks.
 var toys: Dictionary[String, DeskToy] = {}
 
 var _desk: DeskTop = TableDesk.DESK
 var _target: float = 1.0
-## The width of the room kept left of Menu's keys, as for the arrival's Skip; none at 0.
+## Width reserved left of Menu's keys, such as for the arrival's Skip; 0 for none.
 var _corner_wide: float = 0.0
 ## Each meter on the rack, by name.
 var _meters: Dictionary[String, RackMeter] = {}
-## The run as the last show_state() or sync() read it, or null before them.
+## The run as last read by show_state() or sync(); null before either.
 var _state: RunView = null
-## True once the table's first sync has caught the meters up with the run.
+## True once the first sync has brought the meters up to the run's values.
 var _caught_up: bool = false
-## Where each bar is heading: the Quota's progress and both meters.
+## Target value of each bar: the Quota's progress and both meters.
 var _goals: Dictionary[String, float] = {
 	QUOTA: 0.0, RunCorrections.FAMINE: 0.0, RunCorrections.DENUNCIATION: 0.0
 }
@@ -79,11 +67,11 @@ func _ready() -> void:
 	add_child(_row)
 	_lay_calendar()
 	var quota_plate: PanelContainer = _gauge()
-	var more: float = RackGauge.room_of(quota_plate).x
+	var plate_extra: float = RackGauge.room_of(quota_plate).x
 	_row.add_child(quota_plate)
 	_row.gives = quota
-	_row.gives_full = _desk.quota_bar.x + more
-	_row.gives_least = _desk.quota_least + more
+	_row.gives_full = _desk.quota_bar.x + plate_extra
+	_row.gives_least = _desk.quota_least + plate_extra
 	_lay_meter(RunCorrections.FAMINE, famine, RoomParts.SACK)
 	_lay_meter(RunCorrections.DENUNCIATION, denunciation, RoomParts.SUGGESTION_BOX)
 	coupons.add_theme_font_size_override("font_size", TextSize.px(COUPONS_SIZE))
@@ -96,8 +84,8 @@ func _ready() -> void:
 	_pin_corner()
 
 
-## Menu's plate stands as RackLine.menu_plate() says, its keys beside it, and the rack's
-## row fills the room up to the keys, keeping room for Skip in it while asked.
+## Positions Menu's plate per RackLine.menu_plate() with its keys beside it, and sizes the
+## rack row to end at the keys, leaving room for Skip when requested.
 func _pin_corner() -> void:
 	menu.size = menu.get_combined_minimum_size()
 	var plate: Rect2 = menu.plate_rect()
@@ -109,7 +97,7 @@ func _pin_corner() -> void:
 	_row.room = _keys_left() - _desk.rack.position.x
 
 
-## Where the keys' paint starts, at rest, on screen.
+## Returns the screen x position where the keys' paint starts at rest.
 func _keys_left() -> float:
 	var keys: Rect2 = ArtSilhouette.in_rect(menu.rest_face(), menu.thing_rect())
 	return menu.position.x + keys.position.x
@@ -136,8 +124,8 @@ func _lay_menu() -> void:
 	add_child(menu)
 
 
-## Where the run stands and the coupons held. The bars move through sync() and the
-## events that change them, so they fill when the points arrive, not before.
+## Shows the run's place and the coupons held. The bars change only through sync() and the
+## events that move them, so they fill when points arrive.
 func show_state(state: RunView, rounds: int) -> void:
 	var at_round: int = mini(state.round_index() + 1, rounds)
 	status.text = RunPlace.line(state.year(), state.set_type(), at_round, rounds)
@@ -151,16 +139,17 @@ func show_state(state: RunView, rounds: int) -> void:
 		_meters[meter].show_as(ShownFigures.is_true(state, meter))
 
 
-## The calendar is as wide as its leaf needs for the longest place the run can show at
-## Standard, any Year, Set and round, with calendar_pad of leaf each side, so it never
-## changes width and the rack keeps its room at every text size. The place is centred on
-## the painted leaf both ways, its capitals on the leaf's middle.
+## Sizes the calendar to fit the longest place line the run can show at Standard text size,
+## plus calendar_pad each side, so its width never changes. The text is centred on the leaf
+## with its capitals on the leaf's middle.
 func _fit_calendar(rounds: int) -> void:
 	var font: Font = ScreenKit.DISPLAY_BOLD
 	var widest: float = 0.0
 	for line: String in RunPlace.lines(rounds):
-		var words: Vector2 = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE)
-		widest = maxf(widest, words.x)
+		var line_size: Vector2 = font.get_string_size(
+			line, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE
+		)
+		widest = maxf(widest, line_size.x)
 	var leaf: Vector4 = _calendar_leaf()
 	var pad: float = _desk.calendar_pad
 	_calendar.custom_minimum_size.x = ceilf(widest + leaf.x + leaf.z + 2.0 * pad)
@@ -177,70 +166,69 @@ func _fit_calendar(rounds: int) -> void:
 	_fit_status()
 
 
-## The calendar's painted leaf in from its control's edges, in pixels, as its sprite is
-## drawn at the calendar's height: left, top, right and foot.
+## Returns the painted leaf's inset from the control's edges, in pixels, as (left, top,
+## right, bottom), with the sprite drawn at the calendar's height.
 func _calendar_leaf() -> Vector4:
 	var part: RoomPart = RoomKit.part(RoomParts.CALENDAR)
 	var art: Texture2D = RoomKit.art(RoomParts.CALENDAR)
-	var drawn: float = _desk.calendar_tall / (art.get_height() - part.bleed.y - part.bleed.w)
-	return (_desk.calendar_plate - part.bleed) * drawn
+	var draw_scale: float = _desk.calendar_tall / (art.get_height() - part.bleed.y - part.bleed.w)
+	return (_desk.calendar_plate - part.bleed) * draw_scale
 
 
-## Where you are grows with the text size only while it fits its leaf (ADR 0034).
+## Fits the status text to its leaf: it grows with the text size only while it fits.
 func _fit_status() -> void:
 	var font: Font = ScreenKit.DISPLAY_BOLD
 	var room: float = status.size.x
 	var fits: Callable = func(font_size: int) -> bool:
-		var line: Vector2 = font.get_string_size(
+		var text_size: Vector2 = font.get_string_size(
 			status.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
 		)
-		return line.x <= room
+		return text_size.x <= room
 	status.add_theme_font_size_override("font_size", TextSize.fit(STATUS_SIZE, STATUS_SIZE, fits))
 
 
-## Fits the coupons' words, as the stage past the last shows them, down, never under
-## Standard, to the width the count itself would take, so the rack keeps its room at every
-## text size (ADR 0034).
+## Shrinks the coupons text, never below Standard, to the width the count `counted` would
+## take, so the rack keeps its width at every text size.
 func _fit_coupons(counted: String) -> void:
 	var font: Font = ScreenKit.DISPLAY_BOLD
 	var room: float = (
 		font.get_string_size(counted, HORIZONTAL_ALIGNMENT_LEFT, -1, TextSize.px(COUPONS_SIZE)).x
 	)
 	var fits: Callable = func(font_size: int) -> bool:
-		var line: Vector2 = font.get_string_size(
+		var text_size: Vector2 = font.get_string_size(
 			coupons.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
 		)
-		return line.x <= room
+		return text_size.x <= room
 	coupons.add_theme_font_size_override(
 		"font_size", TextSize.fit(COUPONS_SIZE, COUPONS_SIZE, fits)
 	)
 
 
-## The rack's row of things, for tests.
+## Returns the rack's row. Used by tests.
 func rack() -> RackRow:
 	return _row
 
 
-## True while a meter is shown as it is, so its changes may be signalled.
+## Returns true while `meter` shows its real value, so its changes may be signalled.
 func shows_meter(meter: String) -> bool:
 	return not _meters.has(meter) or _meters[meter].bar.visible
 
 
-## The ticket that says how far meter moved, for tests.
+## Returns the ticket showing how far `meter` moved. Used by tests.
 func ticket(meter: String) -> MeterTicket:
 	return _meters[meter].ticket
 
 
-## The Set's end as the call-out writes it under its word: the work points against the
-## target as the bar shows them, or "" when the target is shown as it is.
+## Returns the Set-end text for the call-out: the work points against the target as the bar
+## shows them, or "" when the target is shown unchanged.
 func end_line(progress: float, target: float) -> String:
 	if _state == null or QuotaBar.mode_for(_state) == QuotaBar.Shown.AS_IS:
 		return ""
 	return ShownFigures.quota(_state, progress, target)
 
 
-## Puts every bar where the run says it is, at once, unless it is already heading there.
-## The table's first sync plays a meter's change made while it was away instead.
+## Moves every bar to the run's value at once, unless already heading there. The first sync
+## instead plays a meter change made while the table was away.
 func sync(state: RunView, target: float) -> void:
 	_state = state
 	if not is_equal_approx(_target, maxf(target, 1.0)):
@@ -258,21 +246,25 @@ func sync(state: RunView, target: float) -> void:
 	_caught_up = true
 
 
-## A meter the table last showed otherwise in this run starts there and fills to value
-## after the table's entrance, saying its change; with nothing to compare, or a meter not
-## shown as it is, it stands at value at once (fix 22).
+## If the table last showed `meter` at a different value in this run, starts it there and
+## fills to `value` after the table's entrance, showing the change. With no previous value, or
+## a meter not shown as is, sets `value` at once.
 func _catch_up(state: RunView, meter: String, value: float) -> void:
-	var last: float = MeterMemory.last(state, meter)
-	if is_nan(last) or is_equal_approx(last, value) or not ShownFigures.is_true(state, meter):
+	var last_shown: float = MeterMemory.last(state, meter)
+	if (
+		is_nan(last_shown)
+		or is_equal_approx(last_shown, value)
+		or not ShownFigures.is_true(state, meter)
+	):
 		_move(meter, value, false)
 		MeterMemory.note(state, meter, value)
 		return
-	_goals[meter] = last
-	_show(last, meter)
+	_goals[meter] = last_shown
+	_show(last_shown, meter)
 	_move(meter, value, true, _desk.catch_up_after)
 
 
-## A new Quota: the bar empties and takes its target.
+## Starts a new Quota: empties the bar and sets its target.
 func start_quota(target: float) -> void:
 	_target = maxf(target, 1.0)
 	quota.set_target(_target)
@@ -280,30 +272,29 @@ func start_quota(target: float) -> void:
 	_move(QUOTA, 0.0, false)
 
 
-## Work points reached the player: the Quota bar fills by amount after a delay, the
-## time the number takes to fly over.
+## Fills the Quota bar by `amount` after `delay`, the time the number takes to fly over.
 func add_progress(amount: float, delay: float = 0.0) -> void:
 	_move(QUOTA, _goals[QUOTA] + amount, true, delay)
 
 
-## A meter moved by delta.
+## Moves `meter` by `delta`.
 func nudge_meter(meter: String, delta: float) -> void:
 	if _goals.has(meter) and meter != QUOTA:
-		# A meter not shown as it is moves without a sign (ADR 0022).
+		# A meter not shown as it is moves without showing its change.
 		_move(meter, _goals[meter] + delta, shows_meter(meter))
 
 
-## Where the Quota bar sits on screen, its middle.
+## Returns the screen position of the Quota bar's centre.
 func progress_center() -> Vector2:
 	return quota.global_position + quota.size / 2.0
 
 
-## Where a bar is heading, for tests.
+## Returns the value `bar` is heading to. Used by tests.
 func goal(bar: String) -> float:
 	return _goals[bar]
 
 
-## True once the Quota is met and sealed, for tests.
+## Returns true once the Quota is met and sealed. Used by tests.
 func is_met() -> bool:
 	return quota.is_met()
 
@@ -339,20 +330,20 @@ func _show(value: float, bar: String) -> void:
 
 
 func _swell(bar: String, change: float) -> void:
-	var moved: Control = quota
+	var moved_bar: Control = quota
 	if _meters.has(bar):
-		moved = _meters[bar].bar
-	UiMotion.pulse(_holder(moved))
+		moved_bar = _meters[bar].bar
+	UiMotion.pulse(_holder(moved_bar))
 	_say(bar, change)
 
 
-## A meter's ticket says change, to the whole point, as it starts to move.
+## Shows `change`, rounded to a whole point, on the meter's ticket as it starts to move.
 func _say(bar: String, change: float) -> void:
 	if _meters.has(bar) and roundi(change) != 0:
 		_meters[bar].say(roundi(change), _goals[bar])
 
 
-## The brass holder a bar's strip stands in.
+## Returns the brass holder containing the bar.
 static func _holder(bar: Control) -> Control:
 	var holder: Node = bar
 	while holder != null and not holder is PanelContainer:
@@ -360,33 +351,32 @@ static func _holder(bar: Control) -> Control:
 	return holder as Control if holder != null else bar
 
 
-## The Quota's gauge: a paper strip in a brass holder, its name over its bar in ink.
+## Builds the Quota's gauge: a paper strip in a brass holder with its name over the bar.
 func _gauge() -> PanelContainer:
 	var holder: PanelContainer = RackGauge.plate(tr("keyword.quota.name"), quota)
 	quota.setup(RackGauge.bar_size(holder, _desk.quota_bar), _desk.seal_width, QUOTA_SIZE)
 	return holder
 
 
-## A meter's thing and gauge on the rack, its ticket over it.
+## Adds a meter's prop and gauge to the rack, with its ticket over it.
 func _lay_meter(meter: String, bar: MeterStrip, thing: String) -> void:
 	_meters[meter] = RackMeter.new(meter, bar, thing, _row, self)
 	toys[meter] = _meters[meter].toy
 
 
-## Keeps room as wide as wide in the rack's row before Menu's keys, for a quiet control the
-## rack does not own, as the arrival's Skip, its plate Menu's twin; none at 0. Returns where
-## that plate stands on screen, its paint where the row keeps the room, as the row last laid
-## it: Menu's plate's height, on the rack's line.
-func keep_corner(wide: float) -> Rect2:
-	if not is_equal_approx(wide, _corner_wide):
-		_corner_wide = wide
+## Reserves `room_width` in the rack's row before Menu's keys for a corner control the rack
+## does not own, such as the arrival's Skip; 0 for none. Returns the screen rect of that
+## control's plate, as tall as Menu's plate and on the rack's line.
+func keep_corner(room_width: float) -> Rect2:
+	if not is_equal_approx(room_width, _corner_wide):
+		_corner_wide = room_width
 		_pin_corner()
 	var plate: Rect2 = menu.plate_rect()
 	var x: float = _row.position.x + _row.tail_at - _skip_paint().position.x
-	var at: Vector2 = Vector2(x, menu.position.y + plate.position.y)
-	return Rect2(global_position + at, Vector2(wide, plate.size.y))
+	var plate_pos: Vector2 = Vector2(x, menu.position.y + plate.position.y)
+	return Rect2(global_position + plate_pos, Vector2(room_width, plate.size.y))
 
 
-## The paint of the kept plate in its own box, as tall as Menu's.
+## Returns the kept plate's paint rect in its own box, as tall as Menu's.
 func _skip_paint() -> Rect2:
 	return RackLine.plate_paint(Rect2(0.0, 0.0, _corner_wide, menu.plate_rect().size.y))

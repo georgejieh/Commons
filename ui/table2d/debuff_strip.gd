@@ -1,50 +1,41 @@
 class_name DebuffStrip
 extends PanelContainer
-## The rules in force this round, on a paper slip under the right seat (ADR 0034, rule
-## 6), so a rule that changes play is always in view, not only on the Rules sheet: first
-## the round's wild ranks on one line (ADR 0029), then the round's debuffs, then the boss
-## twist, with the cards it set aside this round (ADR 0043), then the rules of the
-## player's Reforms that change play. Those are the player's alone, as wild
-## ranks are (ADR 0039), and each line says so. A Cadre is never here: it works for the
-## player's household alone too, and its card is on the board. Hidden while none applies.
-##
-## The slip keeps to a room the table gives it and steps down one form at a time until
-## it fits (rule 7): in full; by name, with a line that points to the Rules sheet; by name
-## with the type fitted down, never under Standard; and, when the table allows it,
-## counted. It never shows some rules in full and others by name.
+## Paper slip under the right seat listing the rules in force this round: the wild ranks on one
+## line, then the round's debuffs, then the boss twist with the cards it set aside, then the
+## player's Reforms that change play. It keeps to the room the table gives it and steps down one
+## form at a time until it fits: full, by name, by name with the font fitted down (never below
+## the standard size) and, if allowed, counted. Hidden while no rule applies.
 
-## The rules in force were read again, so the table can lay out the slip's column.
+## Emitted after the rules in force are read again, so the table can lay out the slip's column.
 signal shown
 
-## How the slip is laid out: in full, by name, by name with the type fitted down, or counted. Each
-## form is a step down from the one before.
+## How the slip is laid out, each a step down from the one before: in full, by name, by name
+## with the font fitted down, or counted.
 enum Form { FULL, NAMED, FITTED, COUNTED }
 
-## The rules' type at Standard.
+## Font size of the rules at the standard text size.
 const FONT_SIZE: int = 20
-## The group heads' type at Standard.
+## Font size of the group heads at the standard text size.
 const HEAD_SIZE: int = 16
-## Room inside the paper's printed border, at the top and the foot.
+## Padding inside the paper's printed border, at the top and bottom.
 const PADDING: int = 22
-## Room inside the paper at the left and the right: its printed rule stands 2 px nearer
-## the side than the top, and a line's ascent over its capitals sets the words lower at
-## the top and its descent higher at the foot, so the words stand about as far inside the
-## rule at the sides as at the top and the foot (fix 8: 6 px at the left, 11 and 10).
+## Padding inside the paper at the left and right. The printed rule is 2 px nearer the side
+## than the top, and a line's ascent and descent shift the words, so this puts the words about
+## as far inside the rule at the sides as at the top and bottom.
 const SIDE: int = 26
-## After each name but the last in the named forms: the dot is held to the name before it
-## by no-break spaces, so a line breaks only after it; where it would end a line, the line
-## breaks there in its place (_unhang), so a dot never ends a line nor starts one.
+## Separator after each name but the last in the named forms. The dot is held to the name
+## before it by no-break spaces so a line breaks only after it; where that would end a line on
+## a dot, _unhang() breaks the line there instead.
 const SEPARATOR: String = "\u00a0\u00a0·  "
-## Stands for each space inside a rule's name in the named forms, so a name never breaks.
+## Replaces each space inside a rule's name in the named forms, so a name never breaks.
 const NO_BREAK: String = "\u00a0"
-## Closes a rule's name before its text, so the two never read as one where a line breaks
+## Closes a rule's name before its text so the two never read as one where a line breaks
 ## between them, at any text size and without its red.
 const NAME_END: String = ":"
 
-## The round's wild ranks as the table's events have named them (ADR 0029), the strip's
-## first line.
+## The round's wild ranks as the table's events named them; the strip's first line.
 var wild_ranks: Array[int] = []
-## The most the slip may stand, paper included; the table sets it from its column.
+## Most height the slip may take, paper included; the table sets it from its column.
 var room: float = INF
 ## Whether the slip may count its rules when naming them does not fit.
 var allow_count: bool = true
@@ -52,8 +43,7 @@ var allow_count: bool = true
 ## The rules in force, as the slip prints them.
 var lines: KeywordText = KeywordText.new()
 var _form: Form = Form.FULL
-## The rules in force by group, as the slip lists them: the debuffs, the boss, the table's
-## rules.
+## The rules in force by group: the debuffs, the boss and the table's rules.
 var _yours: RuleGroup = RuleGroup.new("table.debuffs")
 var _boss: RuleGroup = RuleGroup.new("table.boss")
 var _reforms: RuleGroup = RuleGroup.new("table.rules_reforms")
@@ -77,7 +67,7 @@ func _init() -> void:
 	visible = false
 
 
-## Reads the rules in force from the run again, lays the slip out and emits shown.
+## Reads the rules in force from the run again, lays the slip out and emits `shown`.
 func show_debuffs(controller: RunController) -> void:
 	_yours.rules.clear()
 	_reforms.rules = _reform_rules(controller)
@@ -117,8 +107,8 @@ func refit() -> void:
 			_fit_type()
 	if _form in [Form.NAMED, Form.FITTED]:
 		_unhang()
-	# The lines' cached minimum can still be the full form's; thrown out by hand, and the
-	# paper sorted again, so the lines' box never stands taller than the slip.
+	# The lines' cached minimum size may still be the full form's; reset it and re-sort the paper
+	# so the lines' box is never taller than the slip.
 	lines.update_minimum_size()
 	update_minimum_size()
 	size = Vector2(size.x, _measure() if visible else 0.0)
@@ -161,16 +151,16 @@ func _full() -> String:
 		rows.append(_head(group.head))
 		for rule: Rule in group.rules:
 			var row: String = _row(rule.name, rule.text)
-			# Appeal lifts this round's debuff: it stays listed, struck through (ADR 0021).
+			# Appeal lifts this round's debuff: it stays listed, struck through.
 			if rule.lifted:
 				row = "[s]%s[/s]  %s" % [row, Keywords.escape(tr("table.debuff_lifted"))]
 			rows.append(row)
 	return "\n".join(rows)
 
 
-## The debuffs and the table's rules by name, each group's head beside its names, a
-## lifted debuff struck through, and the line that points to the Rules sheet. Each place
-## between two names whose count is in breaks takes a line break in place of SEPARATOR.
+## The debuffs and the table's rules by name, each group's head beside its names, a lifted
+## debuff struck through, and the line pointing to the Rules sheet. Each place between two
+## names whose count is in `breaks` takes a line break instead of SEPARATOR.
 func _by_name(breaks: Array[int] = []) -> String:
 	var between: int = 0
 	var rows: PackedStringArray = _wild_row()
@@ -186,13 +176,13 @@ func _by_name(breaks: Array[int] = []) -> String:
 				names += "\n" if breaks.has(between) else SEPARATOR
 				between += 1
 		rows.append("%s  %s" % [_head(group.head), names])
-	var one: bool = _named_count() == 1
-	rows.append(_sentence(tr("table.rules_named.one" if one else "table.rules_named")))
+	var is_single: bool = _named_count() == 1
+	rows.append(_sentence(tr("table.rules_named.one" if is_single else "table.rules_named")))
 	return "\n".join(rows)
 
 
-## Breaks the named form's lines where a dot would end one, a place at a time from the
-## first, as the label sets them at its width now.
+## Breaks the named form's lines where a dot would end a line, one place at a time from the
+## first, as the label sets them at its current width.
 func _unhang() -> void:
 	var breaks: Array[int] = []
 	for _tried: int in _named_count():
@@ -204,8 +194,8 @@ func _unhang() -> void:
 		lines.text = _by_name(breaks)
 
 
-## The count of the first place between two names whose dot ends a line, or -1 for none;
-## the places in breaks hold no dot.
+## Count of the first place between two names whose dot ends a line, or -1 for none; places
+## in `breaks` hold no dot.
 func _hanging(breaks: Array[int]) -> int:
 	var parsed: String = lines.get_parsed_text()
 	var place: int = 0
@@ -213,18 +203,18 @@ func _hanging(breaks: Array[int]) -> int:
 	while dot >= 0:
 		while breaks.has(place):
 			place += 1
-		var next: int = dot + 1
-		while next < parsed.length() and parsed[next] in [" ", NO_BREAK]:
-			next += 1
-		var line: int = lines.get_character_line(dot)
-		if next < parsed.length() and lines.get_character_line(next) != line:
+		var after_dot: int = dot + 1
+		while after_dot < parsed.length() and parsed[after_dot] in [" ", NO_BREAK]:
+			after_dot += 1
+		var dot_line: int = lines.get_character_line(dot)
+		if after_dot < parsed.length() and lines.get_character_line(after_dot) != dot_line:
 			return place
 		place += 1
 		dot = parsed.find("·", dot + 1)
 	return -1
 
 
-## The wild ranks' line and how many rules are in force, with the pointer.
+## The wild ranks' line and the count of rules in force, with the pointer to the Rules sheet.
 func _counted() -> String:
 	var rows: PackedStringArray = _wild_row()
 	var count: int = _named_count()
@@ -235,20 +225,20 @@ func _counted() -> String:
 	return "\n".join(rows)
 
 
-## A sentence of the slip's own, its last two words held together by NO_BREAK, so where it
-## breaks its last line is never one word (fix 10: "full." stood alone at Largest).
+## A sentence of the slip's own with its last two words joined by NO_BREAK, so its last line
+## is never a single word.
 func _sentence(text: String) -> String:
 	return Keywords.escape(WordBox.last_two_held(text))
 
 
-## The round's wild ranks on one line, "Sevens and Queens are wild", or no row with none.
+## The round's wild ranks on one line, such as "Sevens and Queens are wild"; no row when none.
 ## What a wild card may do is on the Rules sheet.
 func _wild_row() -> PackedStringArray:
 	var rows: PackedStringArray = []
 	if not wild_ranks.is_empty():
-		var named: String = Keywords.escape(ReadingText.wild_line(wild_ranks))
-		var whose: String = Keywords.escape(tr("wild.strip"))
-		rows.append(_row(named, whose))
+		var wild_text: String = Keywords.escape(ReadingText.wild_line(wild_ranks))
+		var wild_note: String = Keywords.escape(tr("wild.strip"))
+		rows.append(_row(wild_text, wild_note))
 	return rows
 
 
@@ -290,26 +280,26 @@ func _set_type(font_size: int) -> void:
 	lines.add_theme_font_size_override("bold_font_size", type_px)
 
 
-## How tall the slip stands with its text at its width, paper included.
+## Height of the slip with its text at its width, paper included.
 func _measure() -> float:
 	var edges: Vector2 = get_theme_stylebox("panel").get_minimum_size()
 	lines.size = Vector2(maxf(size.x - edges.x, 1.0), lines.size.y)
 	return lines.get_content_height() + edges.y
 
 
-## Strikes the lifted debuff off the strip now, pressed like ink when animate is set.
+## Strikes the lifted debuff off the strip, pressed like ink when `animate` is set.
 func strike(controller: RunController, animate: bool) -> void:
 	show_debuffs(controller)
 	if animate:
 		UiMotion.stamp(self)
 
 
-## How tall the slip stands now, paper included, or 0 while hidden.
+## Height of the slip now, paper included, or 0 while hidden.
 func standing() -> float:
 	return _measure() if visible else 0.0
 
 
-## The type the rules are set in now.
+## Font size the rules are set in now.
 func type_size() -> int:
 	return lines.get_theme_font_size("normal_font_size")
 

@@ -1,35 +1,32 @@
 class_name StakeTicket
 extends Button
-## One stake at run setup (ADR 0025): a worn ration ticket with the stake's name inked on
-## it (art/STYLE.md, "Nothing is clean"). The picked one is stamped round in red; focus
-## and hover lift a ticket and ring it in faded gold. A locked stake is a blank ticket
-## saying how it opens. Its paper and ink are the rank picker's
-## tickets' (PaperTicket's warm paper, ink faded by the stage), and it is wide enough that
-## its words sit at 16 px or more on one or two lines, never broken inside a word.
+## Ticket button for one stake at run setup, showing the stake's name. The picked stake is
+## ringed in red; focus and hover lift the ticket. A locked stake shows how to unlock it.
+## Drawn like the rank picker's tickets (PaperTicket).
 
-## The ticket's size in pixels.
+## Ticket size in pixels.
 const SIZE: Vector2 = Vector2(212, 92)
-## How far, in pixels, the ticket and its words rise while it is hovered or focused.
+## Distance in pixels the ticket and its words rise while hovered or focused.
 const LIFT: float = 6.0
-## The font size of an open stake's name, at Standard.
+## Font size of an open stake's name at the standard text size.
 const NAME_SIZE: int = 22
-## The font size of a locked stake's words, at Standard.
+## Font size of a locked stake's words at the standard text size.
 const LINE_SIZE: int = 18
-## The band at the ticket's left, in pixels, which the words keep clear of.
+## Left margin in pixels kept clear of words.
 const WORDS_LEFT: float = 14.0
-## The margin at the ticket's right, in pixels, which the words keep clear of.
+## Right margin in pixels kept clear of words.
 const WORDS_RIGHT: float = 8.0
 
-## The stake this ticket stands for.
+## The stake this ticket represents.
 var stake: int = 0
-## False for a stake not yet unlocked: it shows no name and picks nothing.
+## False for a locked stake: it shows no name and cannot be picked.
 var open: bool = false
-## True while it is the stake picked.
+## True while this is the picked stake.
 var picked: bool = false:
 	set(value):
 		picked = value
 		queue_redraw()
-## The stake's words on the ticket.
+## Label with the stake's name or unlock text.
 var words_label: Label
 
 
@@ -43,9 +40,9 @@ func _init(stake_number: int, unlocked: bool, label_text: String) -> void:
 		add_theme_stylebox_override(style, StyleBoxEmpty.new())
 	var ink: Color = BowlGrime.faded(ScreenKit.TICKET_INK, BowlGrime.wear())
 	words_label = ScreenKit.label("", NAME_SIZE if unlocked else LINE_SIZE, ink)
-	var wide: float = SIZE.x - WORDS_LEFT - WORDS_RIGHT
-	var base: int = TextSize.px(NAME_SIZE if unlocked else LINE_SIZE)
-	NameFit.apply(words_label, label_text, wide, base, TextSize.least(NameFit.LEAST))
+	var words_width: float = SIZE.x - WORDS_LEFT - WORDS_RIGHT
+	var base_size: int = TextSize.px(NAME_SIZE if unlocked else LINE_SIZE)
+	NameFit.apply(words_label, label_text, words_width, base_size, TextSize.least(NameFit.LEAST))
 	words_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	words_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -59,7 +56,7 @@ func _init(stake_number: int, unlocked: bool, label_text: String) -> void:
 		connect(signal_name, _lift)
 
 
-## What the ticket prints, for tests.
+## Text printed on the ticket, for tests.
 func words() -> String:
 	return words_label.text
 
@@ -71,15 +68,18 @@ func _lift() -> void:
 
 
 func _draw() -> void:
-	var worn: float = BowlGrime.wear()
+	var wear_amount: float = BowlGrime.wear()
 	var lifted: bool = has_focus() or is_hovered()
 	var rect: Rect2 = Rect2(Vector2(0, -LIFT if lifted else 0.0), size)
 	PaperTicket.draw(
-		self, rect, worn, 40 + stake, ScreenKit.PICKED if open else ScreenKit.WORN_PRINT
+		self, rect, wear_amount, 40 + stake, ScreenKit.PICKED if open else ScreenKit.WORN_PRINT
 	)
 	if picked:
-		draw_rect(rect.grow(-4.0), BowlGrime.faded(ScreenKit.PICKED, worn), false, 3.5)
+		draw_rect(rect.grow(-4.0), BowlGrime.faded(ScreenKit.PICKED, wear_amount), false, 3.5)
 	if lifted:
 		draw_rect(
-			rect.grow(2.5), Color(BowlGrime.aged(ScreenKit.FOCUS_RING, worn * 0.5), 0.9), false, 3.0
+			rect.grow(2.5),
+			Color(BowlGrime.aged(ScreenKit.FOCUS_RING, wear_amount * 0.5), 0.9),
+			false,
+			3.0
 		)

@@ -1,15 +1,12 @@
 class_name SeatPlacard
 extends Control
-## The landlord's placard on a villager's registration card (ADR 0046): a wooden board
-## lettered LANDLORD in the game's own type, tacked to the card in the role row's band
-## clear of the fan, its left edge on the name's, while the role line steps aside. Its
-## shadow lies close under it, inside the card's red rule. It comes down when the seat is
-## open again. Its board is as wide as the word needs at the chosen text size, so the
-## word is never smaller than the other card's role line. It never takes a click.
+## The LANDLORD placard on a villager's card: a board in the role row's band, clear of the
+## card fan, with its left edge on the name's. It is wide enough for the word at the chosen
+## text size and ignores clicks.
 
 static var _face: FontVariation = null
 
-## The word on the board.
+## The word label on the board.
 var word: Label = Label.new()
 var _desk: DeskTop = TableDesk.DESK
 var _board: Texture2D = RoomKit.art(RoomParts.PLACARD)
@@ -30,121 +27,122 @@ func _init() -> void:
 	_shade.set_corner_radius_all(2)
 
 
-## Makes role the role row's band, the same on every card whatever it holds or how far
-## its line is fitted down: band_height() tall, its line centred in it.
+## Makes `role` fill the role row's band: band_height() tall with the line vertically
+## centred, so every card's band is the same size.
 static func band(role: Label) -> Label:
 	role.custom_minimum_size.y = band_height()
 	role.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return role
 
 
-## The role row's band at the text size: DeskTop.role_band at Standard, its line's share
-## grown with the text and its role_room kept.
+## Returns the band height at the current text size: DeskTop.role_band at Standard, with the
+## line's part growing with the text and role_room fixed.
 static func band_height() -> float:
 	var desk: DeskTop = TableDesk.DESK
 	return roundf(desk.role_room + (desk.role_band - desk.role_room) * TextSize.factor())
 
 
-## How wide the placard's board is at the text size: as wide as its word needs at the
-## chosen size, so it is never smaller than the other card's role line, or placard_width.
+## Returns the board width at the current text size: wide enough for the word, but at least
+## placard_width.
 static func board_wide() -> float:
 	var desk: DeskTop = TableDesk.DESK
 	if _face == null:
 		_face = CommonsTheme.tracked()
 	var px: int = TextSize.px(CommonsTheme.STYLE.eyebrow_size)
 	var text: String = TranslationServer.translate("table.landlord").to_upper()
-	var lettering: float = desk.placard_words.size.x / desk.placard_board.size.x
-	var across: float = _face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	return maxf(desk.placard_width, ceilf(across / lettering))
+	var words_share: float = desk.placard_words.size.x / desk.placard_board.size.x
+	var text_width: float = _face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return maxf(desk.placard_width, ceilf(text_width / words_share))
 
 
-## Lays the board in role, the role row's band, on card: its left edge on the ink of
-## named's first letter, its middle where a role line's capitals stand in the band, as on
-## the other card, and as tall as keeps its top role_gap under fan's foot as drawn, its
-## shadow placard_rule_clear inside the card's red rule, and it in the band.
+## Places the board in the role row's band of `card`. Its left edge is at the first letter
+## of `named`; it is centred on where the role line's capitals sit; and its height keeps the
+## top `role_gap` below `fan`, the shadow `placard_rule_clear` inside the card's red rule,
+## and the board inside the band.
 func lay_in(card: Control, role: Label, fan: BackFan, named: Label) -> void:
 	var to_card: Transform2D = card.get_global_transform().affine_inverse()
-	var row: Rect2 = to_card * role.get_global_rect()
-	var foot: float = (to_card * fan.get_global_rect()).end.y + fan.overhang()
-	var top: float = maxf(row.position.y, ceilf(foot + _desk.role_gap))
+	var role_rect: Rect2 = to_card * role.get_global_rect()
+	var fan_bottom: float = (to_card * fan.get_global_rect()).end.y + fan.overhang()
+	var top: float = maxf(role_rect.position.y, ceilf(fan_bottom + _desk.role_gap))
 	var cast: float = _desk.placard_shadow.x + _desk.placard_shadow.y
-	var rule_foot: float = card.size.y - _desk.card_rule.w - _desk.placard_rule_clear - cast
-	var bottom: float = minf(row.end.y, floorf(rule_foot))
+	var rule_top: float = card.size.y - _desk.card_rule.w - _desk.placard_rule_clear - cast
+	var bottom: float = minf(role_rect.end.y, floorf(rule_top))
 	var font: Font = role.get_theme_font("font")
 	var px: int = role.get_theme_font_size("font_size")
-	var drop: float = WordBox.cap_drop(font, px)
-	var middle: float = row.get_center().y - font.get_height(px) / 2.0
-	middle += drop + (font.get_ascent(px) - drop) / 2.0
-	var half: float = minf(middle - top, bottom - middle)
+	var drop_height: float = WordBox.cap_drop(font, px)
+	var caps_middle: float = role_rect.get_center().y - font.get_height(px) / 2.0
+	caps_middle += drop_height + (font.get_ascent(px) - drop_height) / 2.0
+	var half_height: float = minf(caps_middle - top, bottom - caps_middle)
 	var face: Font = named.get_theme_font("font")
-	var ink: float = (
+	var ink_offset: float = (
 		WordBox.bearings(face, named.get_theme_font_size("font_size"), named.text.left(1)).x
 	)
-	var left: float = (to_card * named.get_global_position()).x + ink
-	lay(Vector2(left, middle - half), half * 2.0)
+	var left: float = (to_card * named.get_global_position()).x + ink_offset
+	lay(Vector2(left, caps_middle - half_height), half_height * 2.0)
 
 
-## Lays the board with its top left corner at, a point in the card's pixels, tall pixels
-## high: board_wide() wide, squashed to that height, its word's capitals fitted into its
-## board's lettering room and centred in it.
-func lay(at: Vector2, tall: float) -> void:
+## Places the board with its top left corner at `top_left` (card pixels) and `height`
+## pixels tall, board_wide() wide. The word's capitals are fitted into the board's lettering
+## area and centred.
+func lay(top_left: Vector2, height: float) -> void:
 	var font: Font = word.get_theme_font("font")
 	var base: int = CommonsTheme.STYLE.eyebrow_size
 	var painted: Rect2 = _desk.placard_board
-	var wide: float = board_wide()
-	var squash: Vector2 = Vector2(wide, tall) / painted.size
+	var full_width: float = board_wide()
+	var squash: Vector2 = Vector2(full_width, height) / painted.size
 	var room: Vector2 = _desk.placard_words.size * squash
 	var fits: Callable = func(font_size: int) -> bool:
 		return _wide(font, font_size) <= room.x and _caps(font, font_size).y <= room.y
 	var px: int = TextSize.fit(base, base, fits)
 	word.add_theme_font_size_override("font_size", px)
-	position = at
-	size = Vector2(wide, tall)
-	var lettering: Vector2 = (_desk.placard_words.position - painted.position) * squash
+	position = top_left
+	size = Vector2(full_width, height)
+	var word_offset: Vector2 = (_desk.placard_words.position - painted.position) * squash
 	var caps: Vector2 = _caps(font, px)
 	word.size = Vector2(room.x, font.get_height(px))
-	word.position = Vector2(lettering.x, lettering.y + (room.y - caps.y) / 2.0 - caps.x)
+	word.position = Vector2(word_offset.x, word_offset.y + (room.y - caps.y) / 2.0 - caps.x)
 	pivot_offset = size / 2.0
 	queue_redraw()
 
 
-## The board's width with its word, for tests.
+## Returns the board's width. Used by tests.
 func board_width() -> float:
 	return size.x
 
 
-## The board's shadow on the card as drawn, on screen, for tests.
+## Returns the board's shadow rect on screen. Used by tests.
 func shadow_rect() -> Rect2:
 	var cast: Vector2 = _desk.placard_shadow
 	return Rect2(global_position + Vector2(cast.y, cast.x), size).grow(cast.y)
 
 
-## Where the word's capitals stand in its line at font_size: how far under the line's top
-## (x) and how tall (y). The word is all capitals, so nothing hangs under them.
+## Returns the capitals' extent at `font_size`: x is the offset below the line's top, y is
+## the height. The word is all capitals, so nothing hangs below the baseline.
 func _caps(font: Font, font_size: int) -> Vector2:
-	var drop: float = WordBox.cap_drop(font, font_size)
-	return Vector2(drop, font.get_ascent(font_size) - drop)
+	var drop_height: float = WordBox.cap_drop(font, font_size)
+	return Vector2(drop_height, font.get_ascent(font_size) - drop_height)
 
 
 func _wide(font: Font, font_size: int) -> float:
 	return font.get_string_size(word.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 
 
-## The board, its shadow close under it on the card, darker as the village wears, and a
-## tack through each of its eyelets.
+## Draws the board, its shadow (darker with wear) and a tack through each eyelet.
 func _draw() -> void:
 	var painted: Rect2 = _desk.placard_board
-	var grown: Vector2 = size / painted.size
-	var board: Rect2 = Rect2(Vector2.ZERO, size)
-	var shade: Color = RoomKit.ROOM.shadow
-	_shade.shadow_color = Color(shade, minf(shade.a + RoomShadow.WORN * BowlGrime.wear(), 1.0))
+	var board_scale: Vector2 = size / painted.size
+	var board_rect: Rect2 = Rect2(Vector2.ZERO, size)
+	var shade_color: Color = RoomKit.ROOM.shadow
+	_shade.shadow_color = Color(
+		shade_color, minf(shade_color.a + RoomShadow.WORN * BowlGrime.wear(), 1.0)
+	)
 	_shade.shadow_size = roundi(_desk.placard_shadow.y)
-	# Cast right and down, so nothing of it stands left of the board's edge on the name's.
+	# Cast right and down so the shadow does not extend left of the board's edge.
 	var cast: Vector2 = Vector2(_desk.placard_shadow.y, _desk.placard_shadow.x)
 	_shade.draw(get_canvas_item(), Rect2(cast, size))
-	draw_texture_rect_region(_board, board, painted)
+	draw_texture_rect_region(_board, board_rect, painted)
 	var eyelets: Vector3 = _desk.placard_eyelets
-	for across: float in [eyelets.x, eyelets.y]:
-		var tack: Vector2 = Vector2(across - painted.position.x, eyelets.z - painted.position.y)
-		draw_circle(tack * grown, 3.0, _desk.tack_ink)
-		draw_circle(tack * grown - Vector2(0.8, 0.8), 1.2, Color(1.0, 0.9, 0.7, 0.5))
+	for eyelet_x: float in [eyelets.x, eyelets.y]:
+		var tack: Vector2 = Vector2(eyelet_x - painted.position.x, eyelets.z - painted.position.y)
+		draw_circle(tack * board_scale, 3.0, _desk.tack_ink)
+		draw_circle(tack * board_scale - Vector2(0.8, 0.8), 1.2, Color(1.0, 0.9, 0.7, 0.5))

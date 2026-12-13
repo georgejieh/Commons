@@ -1,19 +1,13 @@
 class_name ControlsPage
 extends VBoxContainer
-## The Controls page (ADR 0035), a page of its own at the title and in the pause menu:
-## on one paper sheet, each table action with its key on a ticket and its gamepad button
-## beside it as the Steam Deck prints it, and a ticket that restores the defaults; under
-## the sheet, Back. Pressing a key's ticket asks for a key, and the next key pressed after
-## that is bound, so the Enter that pressed the ticket is not taken. Escape, the gamepad's
-## back button or a click cancels the asking, and nothing under the page sees what it
-## takes. Escape otherwise backs out. Menu keys are not on the page and never change, so
-## no set of bindings can lock a player in or out of it. Changes apply and save at once.
-## The Hint's row is left out while the player keeps the Hint off (HintSetting).
+## Page for rebinding the table actions, used at the title and in the pause menu. Each action
+## shows its key and gamepad button; pressing a key's ticket binds the next key pressed.
+## Menu keys are not listed and never change, so no binding can lock a player out.
 
-## Back was pressed, or Escape outside the asking.
+## Emitted when Back is pressed, or Escape outside key capture.
 signal left
 
-## Each gamepad button the actions use, by the end of its string key.
+## Gamepad buttons the actions use, mapped to the end of their string key.
 const PAD_NAMES: Dictionary[JoyButton, String] = {
 	JOY_BUTTON_A: "a",
 	JOY_BUTTON_B: "b",
@@ -29,33 +23,32 @@ const PAD_NAMES: Dictionary[JoyButton, String] = {
 	JOY_BUTTON_DPAD_LEFT: "dpad_left",
 	JOY_BUTTON_DPAD_RIGHT: "dpad_right",
 }
-## The name of each key's ticket, for the focus and for tests.
+## Format of each key ticket's node name, used for focus and in tests.
 const TICKET: String = "Key_%s"
-## The size of an action's name, at Standard text.
+## Size of an action's name at standard text.
 const NAME_SIZE: int = 24
-## The size of an action's gamepad button name, at Standard text.
+## Size of an action's gamepad button name at standard text.
 const PAD_SIZE: int = 22
-## The most the rows stand before they scroll inside the sheet, so Back stays on screen
-## at the largest text size (ADR 0034), in the pause menu.
+## Height of the rows, in pixels, before they scroll inside the sheet, so Back stays on screen
+## at the largest text size. Used when the page has no header of its own (the pause menu).
 const ROWS_CAP: float = 600.0
-## The most the rows stand before they scroll when the page has a header of its own, which leaves
-## less height.
+## Same cap for a page with a header of its own, which leaves less height.
 const ROWS_CAP_UNDER_HEADER: float = 540.0
 
 var _tickets: Dictionary[String, Button] = {}
-## The Hint's row: its name, its ticket and its gamepad button.
+## The Hint row's cells: name, ticket and gamepad button.
 var _hint_row: Array[Control] = []
 var _rows_scroll: ProseScroll
 var _rows_cap: float = 0.0
 var _restore: Button
 var _back: Button
-## The action asking for a key, or "" while none is, and the frame the asking began in.
+## The action waiting for a key, or "" when none is, and the frame the wait began in.
 var _capturing: String = ""
 var _capture_frame: int = -1
 
 
-## With titled, the sheet carries the page's name, for a place with no header of its own;
-## without, the rows leave room for the page's header.
+## Builds the page. With `titled`, the sheet carries the page's name, for a place with no
+## header of its own; otherwise the rows leave room for a header.
 func _init(titled: bool = false) -> void:
 	add_theme_constant_override("separation", 16)
 	var sheet: VBoxContainer = ScreenKit.card(Vector2(760, 0))
@@ -88,32 +81,32 @@ func rows_scroll() -> ProseScroll:
 	return _rows_scroll
 
 
-## The scroll stops at the foot of the last row that fits under its cap, so no row is
-## left sliced at the cut: the next one lies whole below it, with the fade over the edge.
+## Sizes the scroll to end at the last row that fits under its cap, so no row is cut off at
+## the edge and the next one lies whole below it.
 func _whole_rows(grid: GridContainer) -> void:
-	var tall: float = grid.get_combined_minimum_size().y
-	if tall <= _rows_cap:
+	var content_height: float = grid.get_combined_minimum_size().y
+	if content_height <= _rows_cap:
 		_rows_scroll.fit_to(_rows_cap)
 		return
-	var fits: float = 0.0
+	var fitting_height: float = 0.0
 	var cells: Array[Control] = []
 	for child: Node in grid.get_children():
 		if (child as Control).visible:
 			cells.append(child as Control)
 	var count: int = cells.size()
-	for first: int in range(0, count, grid.columns):
+	for first_cell: int in range(0, count, grid.columns):
 		var foot: float = 0.0
-		for index: int in range(first, mini(first + grid.columns, count)):
+		for index: int in range(first_cell, mini(first_cell + grid.columns, count)):
 			var cell: Control = cells[index]
 			foot = maxf(foot, cell.position.y + cell.size.y)
 		if foot > _rows_cap:
 			break
-		fits = foot
-	_rows_scroll.fit_to(fits if fits > 0.0 else _rows_cap)
+		fitting_height = foot
+	_rows_scroll.fit_to(fitting_height if fitting_height > 0.0 else _rows_cap)
 
 
-## Up and down run through the tickets, Restore defaults and Back, and stop at the ends;
-## left and right stay put, so the focus never drops into the scroll or off the page.
+## Links focus so up and down step through the tickets, Restore defaults and Back and stop at
+## the ends. Left and right keep focus in place so it never leaves the page.
 func _link_focus() -> void:
 	var order: Array[Button] = []
 	for action: String in KeyBindings.ACTIONS:
@@ -132,19 +125,19 @@ func _link_focus() -> void:
 		button.focus_neighbor_right = button.get_path_to(button)
 
 
-## The Hint's row shows only while the Hint is on; the focus runs past it when it is not.
+## Shows the Hint row only while the Hint is on, and relinks focus to skip it otherwise.
 func _show_hint_row() -> void:
 	for cell: Control in _hint_row:
 		cell.visible = HintSetting.shown()
 	_link_focus()
 
 
-## The focus goes to the first key's ticket.
+## Moves focus to the first key's ticket.
 func focus_first() -> void:
 	_tickets[KeyBindings.ACTIONS[0]].grab_focus()
 
 
-## The ticket that shows an action's key and asks for a new one when pressed, for tests.
+## Returns the ticket showing an action's key; pressing it asks for a new key. For tests.
 func ticket(action: String) -> Button:
 	return _tickets[action]
 
@@ -159,25 +152,25 @@ func back_button() -> Button:
 	return _back
 
 
-## The action asking for a key, or "".
+## The action waiting for a key, or "".
 func capturing() -> String:
 	return _capturing
 
 
-## Asks for the action's new key.
+## Starts waiting for a new key for `action`.
 func capture(action: String) -> void:
 	_capturing = action
 	_capture_frame = Engine.get_process_frames()
 	_tickets[action].text = tr("controls.press")
 
 
-## Stops asking for a key and shows the keys as bound, so no key is taken.
+## Stops waiting for a key and shows the keys as bound.
 func cancel_capture() -> void:
 	_capturing = ""
 	_show_keys()
 
 
-## Stops any asking, restores every key to its default, saves and shows the keys.
+## Cancels any capture, restores every key to its default, saves and shows the keys.
 func restore_defaults() -> void:
 	cancel_capture()
 	Settings.bindings.restore_defaults()
@@ -185,7 +178,7 @@ func restore_defaults() -> void:
 	_show_keys()
 
 
-## The gamepad button's name for an action, as the Deck prints it, or "" for none.
+## Returns the gamepad button name for `action` as the Steam Deck prints it, or "" for none.
 static func pad_name(action: String) -> String:
 	for event: InputEvent in InputMap.action_get_events(action):
 		var button: InputEventJoypadButton = event as InputEventJoypadButton
@@ -225,9 +218,9 @@ func _show_keys() -> void:
 		_tickets[action].text = KeyBindings.label(Settings.bindings.key(action))
 
 
-## While asking, every key, button and click is the page's: the next key press binds,
-## Escape, the back button or a click cancels, and releases and the frame the asking
-## began in are let go by, so the press that opened it is never the answer.
+## While waiting for a key, takes every key, button and click: the next key press binds it, and
+## Escape, the back button or a click cancels. Releases and the frame the wait began in are
+## ignored so the press that started it is never taken as the key.
 func _input(event: InputEvent) -> void:
 	if _capturing.is_empty() or event is InputEventMouseMotion:
 		return

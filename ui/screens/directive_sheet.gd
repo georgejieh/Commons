@@ -1,14 +1,13 @@
 class_name DirectiveSheet
 extends RefCounted
-## The lines of a Directive's typed document, shared by the state store's Directive column
-## and an envelope's choices (ADR 0021): each hand type it raises with its Rate now and
-## after, its Rate alone while it ticks, or its Rate at the top level.
+## Rate lines of a Directive document, shared by the store's Directive column and the
+## envelope choices.
 
-## The string key of the eyebrow over a Directive's document.
+## String key of the eyebrow above a Directive's document.
 const EYEBROW: String = "directive.eyebrow"
 
 
-## "Pair: Rate 3 to 8", or the Rate alone once the type is at the top level.
+## Rate line for `type`, such as "Pair: Rate 3 to 8"; just the Rate at the top level.
 static func rate_line(controller: RunController, type: int) -> String:
 	var level: int = controller.figures.hand_level(type)
 	var rate: int = controller.figures.hand_rate(type, level)
@@ -22,7 +21,7 @@ static func rate_line(controller: RunController, type: int) -> String:
 	)
 
 
-## A Rate line while it ticks: the Rate alone, as the type now stands.
+## Rate line shown while it counts: the Rate `value` alone.
 static func ticked(controller: RunController, value: float, type: int) -> String:
 	var key: String = "directive.rate.now"
 	if controller.figures.hand_level(type) >= controller.figures.max_hand_level():
@@ -30,21 +29,21 @@ static func ticked(controller: RunController, value: float, type: int) -> String
 	return TranslationServer.translate(key).format({"type": type_name(type), "rate": roundi(value)})
 
 
-## The player-facing name of a hand type, as the Rate lines and the intel say it.
+## Player-facing name of hand type `type`.
 static func type_name(type: int) -> String:
 	return TranslationServer.translate("pattern." + ReadingText.type_key(type as Pattern.Type))
 
 
-## The Rate of each type the Directive raises, as it stands now.
+## Current Rate of each type the Directive raises.
 static func rates(controller: RunController, directive_id: String) -> Array[int]:
-	var now: Array[int] = []
+	var current: Array[int] = []
 	for type: int in controller.items.directive_types(directive_id):
-		now.append(controller.figures.hand_rate(type, controller.figures.hand_level(type)))
-	return now
+		current.append(controller.figures.hand_rate(type, controller.figures.hand_level(type)))
+	return current
 
 
-## Rolls each Rate line from its old value to the type's Rate now, one after another, on
-## the tween given.
+## Adds callbacks to `tween` that count each Rate line from its `before` value to its
+## current Rate, `stagger` seconds apart.
 static func tick(
 	tween: Tween,
 	controller: RunController,
@@ -59,6 +58,7 @@ static func tick(
 		var after: int = controller.figures.hand_rate(type, controller.figures.hand_level(type))
 		var line: Label = lines[index]
 		var from: int = before[index]
-		var shown: Callable = func(value: float) -> String: return ticked(controller, value, type)
-		tween.tween_callback(func() -> void: UiMotion.count(line, from, after, shown))
+		var format_value: Callable = func(value: float) -> String:
+			return ticked(controller, value, type)
+		tween.tween_callback(func() -> void: UiMotion.count(line, from, after, format_value))
 		tween.tween_interval(stagger)

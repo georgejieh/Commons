@@ -1,81 +1,77 @@
 class_name TitleWord
 extends Control
-## The game's name on the title (ADR 0045): brushed in gold on the poster's red banner by
-## the painting's own hand, kept as paint alone and laid over the banner at the stage the
-## art shows, so it fades, cracks and runs as the painting does. It is lettered art, which
-## holds its size; the word itself names it for a screen reader. It is the title's one
-## moment (art/STYLE.md, Motion): each letter is pressed down from large to its place, one
-## after another, through the box of the picture that holds it, and stays. Under reduced
-## motion the word stands whole at once.
+## The game's name on the title: lettering art laid over the poster's banner at the current
+## corruption stage, so it ages with the painting. Its size does not scale with text size;
+## `accessibility_name` gives the word to screen readers. Each letter is pressed down from
+## large into place in turn; with reduced motion the whole word appears at once.
 
-## A letter comes down turned by up to this much, in radians.
+## Maximum rotation in radians of a letter as it lands.
 const TURN: float = 0.06
-## The seed of each letter's landing turn, so the word is pressed the same every time.
+## Random seed for the letters' landing turns, so the animation is identical every time.
 const SEED: int = 5179
 
-## The word it shows.
+## The word shown.
 var text: String = ""
-## Seconds into the pressing. Letters land as it passes them.
+## Seconds into the animation; each letter lands as the clock passes its start time.
 var clock: float = 0.0:
 	set(value):
 		clock = value
 		queue_redraw()
 
 var _art: Texture2D = null
-## Where each letter's box begins across the picture, and where the last ends, as shares
-## of its width.
+## Where each letter's box begins across the picture, plus where the last ends, as
+## fractions of the picture's width.
 var _letters: PackedFloat32Array = []
-## Each letter's seeded landing turn, as a share of TURN.
+## Each letter's landing turn as a fraction of TURN (-1 to 1).
 var _turns: PackedFloat32Array = []
 
 
-## The word a picture of lettering shows, and where its letters' boxes begin and end
-## across the picture, as shares of its width: one more than it has letters.
+## `art` is a picture of `word`; `letters` holds where each letter's box begins and where
+## the last ends, as fractions of the picture's width (one more entry than letters).
 func _init(word: String, art: Texture2D, letters: PackedFloat32Array) -> void:
 	text = word
 	_art = art
 	_letters = letters
 	accessibility_name = word
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var random: RandomNumberGenerator = RandomNumberGenerator.new()
-	random.seed = SEED
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = SEED
 	for _letter: int in letter_count():
-		_turns.append(random.randf_range(-1.0, 1.0))
+		_turns.append(rng.randf_range(-1.0, 1.0))
 	clock = seconds()
 
 
-## Lays the picture over a box of its parent: where the painting has the banner's cloth.
+## Positions the picture over `box` of its parent (the banner's cloth in the painting).
 func hang(box: Rect2) -> void:
 	position = box.position
 	size = box.size
 	queue_redraw()
 
 
-## The picture of the lettering, for tests.
+## The lettering picture, for tests.
 func picture() -> Texture2D:
 	return _art
 
 
-## How many boxes the word is pressed through: one a letter.
+## Number of letters (one box each).
 func letter_count() -> int:
 	return _letters.size() - 1
 
 
-## A letter's box, in this control's own pixels.
+## Box of letter `letter` in this control's pixels.
 func letter_box(letter: int) -> Rect2:
-	var left: float = _letters[letter] * size.x
-	return Rect2(left, 0.0, _letters[letter + 1] * size.x - left, size.y)
+	var box_left: float = _letters[letter] * size.x
+	return Rect2(box_left, 0.0, _letters[letter + 1] * size.x - box_left, size.y)
 
 
-## How long the whole word takes to press.
+## Seconds the whole word takes to press.
 func seconds() -> float:
 	var presets: MotionPresets = UiMotion.PRESETS
 	return presets.letter_stagger * maxi(letter_count() - 1, 0) + presets.letter_time
 
 
-## Presses the word after delay seconds. Returns how long after the delay its last
-## letter starts down, which is when the next piece of the page may follow; 0 under
-## reduced motion, where the word stands already.
+## Starts the animation after `delay` seconds. Returns the time after the delay at which
+## the last letter starts down (when the next page piece may follow); 0 with reduced motion.
 func press(delay: float) -> float:
 	if UiMotion.reduced():
 		return 0.0
@@ -87,12 +83,12 @@ func press(delay: float) -> float:
 	return seconds() - UiMotion.PRESETS.letter_time
 
 
-## Whether every letter is down.
+## True when every letter has landed.
 func is_printed() -> bool:
 	return clock >= seconds()
 
 
-## How far a letter has come down, 0 to 1.
+## Landing progress of `letter`, from 0 to 1.
 func landed(letter: int) -> float:
 	var presets: MotionPresets = UiMotion.PRESETS
 	return clampf((clock - letter * presets.letter_stagger) / presets.letter_time, 0.0, 1.0)
@@ -105,19 +101,19 @@ func _draw() -> void:
 	var presets: MotionPresets = UiMotion.PRESETS
 	var extent: Vector2 = _art.get_size()
 	for letter: int in letter_count():
-		var down: float = landed(letter)
-		if down <= 0.0:
+		var progress: float = landed(letter)
+		if progress <= 0.0:
 			continue
 		var pressed: float = Tween.interpolate_value(
-			0.0, 1.0, down, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT
+			0.0, 1.0, progress, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT
 		)
 		var box: Rect2 = letter_box(letter)
 		var region: Rect2 = Rect2(
 			_letters[letter] * extent.x, 0.0, box.size.x / size.x * extent.x, extent.y
 		)
-		var grown: float = lerpf(presets.letter_from_scale, 1.0, pressed)
-		var turn: float = _turns[letter] * TURN * (1.0 - minf(pressed, 1.0))
-		draw_set_transform(box.get_center(), turn, Vector2.ONE * grown)
-		var paint: Color = Color(1.0, 1.0, 1.0, minf(down * 2.5, 1.0))
-		draw_texture_rect_region(_art, Rect2(-box.size / 2.0, box.size), region, paint)
+		var letter_scale: float = lerpf(presets.letter_from_scale, 1.0, pressed)
+		var angle: float = _turns[letter] * TURN * (1.0 - minf(pressed, 1.0))
+		draw_set_transform(box.get_center(), angle, Vector2.ONE * letter_scale)
+		var tint: Color = Color(1.0, 1.0, 1.0, minf(progress * 2.5, 1.0))
+		draw_texture_rect_region(_art, Rect2(-box.size / 2.0, box.size), region, tint)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

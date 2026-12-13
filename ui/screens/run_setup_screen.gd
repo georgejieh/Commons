@@ -1,57 +1,46 @@
 class_name RunSetupScreen
 extends Control
-## Run setup (ADR 0025). For a full run, on one sheet of aged paper: the player's name
-## and the generation this run will be (ADR 0028), what the last generation left, the
-## households as papers to pick (a locked one is a blank sheet saying when it opens), the
-## stakes as tickets to pick with the rules the chosen one plays under (its own and every
-## lower stake's), a locked one saying how it opens, then Start and Back. The stake row
-## stands as wide as the household row. It opens on Poor Peasants and the highest
-## unlocked stake every time. Keyboard and gamepad reach everything, and the sheet
-## scrolls with focus and fades at the cut where the screen is short. Where the page has
-## room to spare, the household papers stand taller into most of it, and the rules,
-## beside the stake heading, keep room for the longest any open stake plays under, so
-## picking a stake moves nothing.
-## With --demo it keeps its simple form and starts the demo.
+## Run setup page: the player's name and generation, what the last generation left, household
+## papers and stake tickets to pick (locked ones show how they unlock), the rules of the chosen
+## stake, then Start and Back. It opens on Poor Peasants and the highest unlocked stake. The
+## page scrolls when the screen is short. With `--demo` it shows a simple form that starts the
+## demo.
 
-## The room, in pixels, between the page and the screen's edge.
+## Gap between the page and the screen edge, in pixels.
 const PAGE_MARGIN: int = 40
-## The paper's inner padding, in pixels.
+## Inner padding of the paper, in pixels.
 const SHEET_PADDING: int = 26
-## The least size, in pixels, of a household paper, open or blank.
+## Minimum size of a household paper, open or blank, in pixels.
 const PAPER_MIN: Vector2 = Vector2(220, 210)
-## The font size of a household's name on its paper, at Standard.
+## Font size of a household's name at the standard text size.
 const NAME_SIZE: int = 26
-## The font size of the rules the chosen stake plays under, at Standard.
+## Font size of the chosen stake's rules at the standard text size.
 const RULES_SIZE: int = 20
-## The font size of the inherited line and the stake's base rule, at Standard.
+## Font size of the inherited line and the base stake rule at the standard text size.
 const LINE_SIZE: int = 22
-## Where the page has room to spare, the household papers stand this many times as tall
-## as the room left under the rules.
+## Stretch ratio of the household papers relative to the space left under the rules.
 const PAPERS_SHARE: float = 6.0
-## The gap between the page's rows at each text size: closer at the larger sizes, so the
-## stake row stands whole on the page at every size.
+## Gap between the page's rows for each text size level; smaller at larger sizes.
 const ROW_GAPS: Array[int] = [20, 14, 10]
-## The least width the rules beside the stake heading take, so they wrap as lines and
-## not as a column of words.
+## Minimum width of the rules label beside the stake heading, in pixels.
 const RULES_WIDTH: float = 960.0
 
 var _app: App
 var _view: SetupView
 var _household: String = ""
 var _stake: int = 0
-## Chosen as the page opens, so the name it shows is the one the run started with Start
-## will use.
+## Seed chosen when the page opens, so the shown name matches the run Start begins.
 var _seed: int = 0
 var _papers: Array[AgedSheet] = []
 var _tickets: Array[StakeTicket] = []
-## Made only for a full run's page, so the demo's leaves nothing outside the tree.
+## Created only for the full run page, so the demo form leaves no orphan nodes.
 var _rules: Label
 var _scroll: ScrollContainer
 var _start: Button
 var _back: Button
 
 
-## Builds the page, or the demo's simple form under --demo; call once when it is served.
+## Builds the page, or the simple demo form with `--demo`; call once.
 func open(app: App) -> void:
 	_app = app
 	if app.demo:
@@ -82,8 +71,7 @@ func open(app: App) -> void:
 	_start.grab_focus()
 
 
-## The full run's choices in a column: the heading, what was inherited, the households,
-## and the stakes with the rules the picked one plays under.
+# Builds the choices column: heading, inherited line, households, stakes and the stake rules.
 func _choices() -> VBoxContainer:
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", ROW_GAPS[TextSize.level()])
@@ -100,47 +88,46 @@ func _choices() -> VBoxContainer:
 	households.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	households.size_flags_stretch_ratio = PAPERS_SHARE
 	column.add_child(households)
-	# The rules the picked stake plays under stand beside its heading, above the tickets,
-	# so the stake row and its rules stand whole together at every text size.
+	# The chosen stake's rules sit beside its heading, above the tickets.
 	var stake_heading: HBoxContainer = ScreenKit.row([_heading(tr("setup.stake")), _rules], 28)
 	_rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rules.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	column.add_child(stake_heading)
 	column.add_child(_stake_row())
-	var foot: Control = Control.new()
-	foot.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(foot)
+	var filler: Control = Control.new()
+	filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(filler)
 	return column
 
 
-## Cancel (Escape, or B on a pad) goes back, as Back does.
+## Goes back on cancel (Escape or gamepad B), like the Back button.
 func _unhandled_input(event: InputEvent) -> void:
 	if ScreenKit.take_cancel(self, event):
 		_app.back()
 
 
-## The household papers in order, for tests and the playtest.
+## The household papers in order, for tests.
 func papers() -> Array[AgedSheet]:
 	return _papers.duplicate()
 
 
-## The stake tickets in order, for tests and the playtest.
+## The stake tickets in order, for tests.
 func tickets() -> Array[StakeTicket]:
 	return _tickets.duplicate()
 
 
-## The id of the household chosen now, for tests and the playtest.
+## Id of the chosen household, for tests.
 func household() -> String:
 	return _household
 
 
-## The stake chosen now, as its level, for tests and the playtest.
+## The chosen stake level, for tests.
 func stake() -> int:
 	return _stake
 
 
-## The rules shown for the chosen stake, for tests and the playtest.
+## The rules text shown for the chosen stake, for tests.
 func rules_text() -> String:
 	return _rules.text
 
@@ -150,17 +137,17 @@ func scroll() -> ScrollContainer:
 	return _scroll
 
 
-## The Start button, for tests and the playtest.
+## The Start button, for tests.
 func start_button() -> Button:
 	return _start
 
 
-## The seed Start will begin the run with.
+## The seed the run will start with.
 func run_seed() -> int:
 	return _seed
 
 
-## The name the page gives the player, or empty on the demo's form; for tests and the playtest.
+## The player's name shown on the page, or "" on the demo form, for tests.
 func player_name() -> String:
 	return _view.player_name if _view != null else ""
 
@@ -179,15 +166,15 @@ func _page() -> VBoxContainer:
 	return page
 
 
-## Keeps room under the tickets for the most lines of rules an open stake plays under.
+# Reserves height for the longest rules text of any open stake, so choosing a stake moves nothing.
 func _reserve_rules() -> void:
-	var most: int = 1
+	var max_lines: int = 1
 	for sheet: UnlockSheet in _view.stakes:
 		if sheet.open:
-			most = maxi(most, _view.stake_rules(sheet.index).size())
-	var between: int = _rules.get_theme_constant("line_spacing")
-	var tall: float = most * _rules.get_line_height() + (most - 1) * between
-	_rules.custom_minimum_size = Vector2(RULES_WIDTH, tall)
+			max_lines = maxi(max_lines, _view.stake_rules(sheet.index).size())
+	var line_gap: int = _rules.get_theme_constant("line_spacing")
+	var rules_height: float = max_lines * _rules.get_line_height() + (max_lines - 1) * line_gap
+	_rules.custom_minimum_size = Vector2(RULES_WIDTH, rules_height)
 
 
 func _heading(text: String) -> Label:
@@ -208,7 +195,7 @@ func _household_row() -> HBoxContainer:
 	return row
 
 
-## An open household's paper, picked with a click or accept, or a locked one's blank.
+# An open household's paper, or a blank sheet for a locked one.
 func _household_paper(sheet: UnlockSheet) -> AgedSheet:
 	if not sheet.open:
 		return AgedSheet.blank(sheet.locked_line, PAPER_MIN, sheet.index)
@@ -229,12 +216,11 @@ func _stake_row() -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	for sheet: UnlockSheet in _view.stakes:
-		var words: String = sheet.name if sheet.open else sheet.locked_line
-		# Past the next stake the view names none, so as not to name a stake not yet
-		# reached: each of those opens with a win at the one before it.
-		if words.is_empty():
-			words = tr("unlock.win_before")
-		var ticket: StakeTicket = StakeTicket.new(sheet.index, sheet.open, words)
+		var ticket_text: String = sheet.name if sheet.open else sheet.locked_line
+		# Stakes past the next have no name yet, so they show a generic unlock hint.
+		if ticket_text.is_empty():
+			ticket_text = tr("unlock.win_before")
+		var ticket: StakeTicket = StakeTicket.new(sheet.index, sheet.open, ticket_text)
 		ticket.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if sheet.open:
 			ticket.pressed.connect(_pick_stake.bind(sheet.index))
@@ -243,7 +229,6 @@ func _stake_row() -> HBoxContainer:
 	return row
 
 
-## Down from the papers to the tickets, then to Start; up the same way.
 func _wire_focus() -> void:
 	for paper: AgedSheet in _papers:
 		paper.focus_neighbor_bottom = paper.get_path_to(_tickets[0])
@@ -267,7 +252,7 @@ func _show_choice() -> void:
 		_papers[index].selected = _view.households[index].id == _household
 	for ticket: StakeTicket in _tickets:
 		ticket.picked = ticket.stake == _stake
-	# Up from Start and Back lands on the stake picked.
+	# Up from Start and Back goes to the picked stake.
 	for button: Button in [_start, _back]:
 		button.focus_neighbor_top = button.get_path_to(_tickets[_stake])
 	_rules.text = "\n".join(_view.stake_rules(_stake))
@@ -278,12 +263,11 @@ func _begin() -> void:
 		_app.show_screen(ScreenId.SET_INTRO, true)
 
 
-## The app's fixed seed when a tool set one, or else the clock's.
 func _drawn_seed() -> int:
 	return _app.fixed_seed if _app.fixed_seed != 0 else int(Time.get_unix_time_from_system())
 
 
-## The demo's page: one ticket for the base stake, and Start begins the demo.
+# The demo form: one ticket for the base stake; Start begins the demo.
 func _open_demo(app: App) -> void:
 	var sheet: VBoxContainer = ScreenKit.centered_sheet(self, ScreenKit.ART.title_night)
 	sheet.add_child(ScreenKit.header(tr("setup.eyebrow"), tr("setup.title")))

@@ -1,17 +1,8 @@
 class_name PauseMenu
 extends Control
-## The in-game menu, opened with the Menu button or Escape: resume, change settings, go
-## back to the title, abandon the run, or quit. The run saves after every move, so leaving
-## loses nothing; Continue on the title picks up at the same moment. Abandoning asks
-## first, with the focus on keeping the run, and clears its save (ADR 0025). A new text
-## size (ADR 0034) shows on the menu at once, and the screen under it is built again when
-## the menu closes. The settings page opens the Controls page (ADR 0035) and the Window
-## page (WindowSheet), whose Back and Escape come back to the settings. Wherever it opens
-## it stands on its own canvas layer (LAYER, a ThemedLayer, so in the app's theme):
-## centred in the window over a dim that covers the whole viewport and every layer of the
-## page under it, its slips included, whatever that page has scrolled or panned. While it is
-## open nothing under it takes a click, a hover or a key, a word's slip that was up is put
-## away, and closing it gives the focus back to what had it.
+## The in-game menu, opened with the Menu button or Escape: resume, settings, title,
+## abandon the run or quit. Abandoning asks first and clears the save. While open it blocks
+## input below it and returns focus to the last focused control on close.
 
 ## Emitted when the menu closes; the table's event queue starts running again.
 signal resumed
@@ -25,42 +16,41 @@ signal dossier_chosen
 signal last_round_chosen
 ## The player confirmed abandoning the run.
 signal abandoned
-## At the table, the player asked for the deck sheet (ADR 0041).
+## At the table, the player asked for the deck sheet.
 signal deck_chosen
 
-## How dark the page goes behind the menu, as a colour with its opacity: a neutral grey,
-## at the table and away from it alike, which the film pass warms a little.
+## Colour and opacity of the dim behind the menu.
 const DIM: Color = Color(0.07, 0.07, 0.07, 0.8)
-## The canvas layer the menu stands on: over the keyword slips' (KeywordTips.LAYER), under
-## the screens' wipe and the film pass (PostProcess.LAYER).
+## Canvas layer of the menu: above KeywordTips.LAYER, below the screen wipe and
+## PostProcess.LAYER.
 const LAYER: int = KeywordTips.LAYER + 5
 
-## The table's own menu: its settings sheet says a new text size reaches the table at
-## the next deal (ADR 0034). Set before the menu enters the tree.
+## True for the table's menu, whose settings sheet notes that a new text size reaches the
+## table at the next deal. Set before the menu enters the tree.
 var at_table: bool = false
-## The menu's first page, with its ways out.
+## The first page, with the ways out.
 var main: VBoxContainer
 ## The settings page.
 var settings: VBoxContainer
-## The question before abandoning the run.
+## The abandon-run confirmation page.
 var confirm: VBoxContainer
-## The window's settings.
+## The window settings page.
 var window: VBoxContainer
 var _app: App = null
 var _stack: VBoxContainer = VBoxContainer.new()
-## The text size the pages were built at, and the one the menu opened at.
+## Text size the pages were built at, and the size when the menu opened.
 var _built_size: int = -1
 var _opened_size: int = -1
 var _controls: ControlsPage
 var _resume: Button
 var _keep: Button
 var _abandon: Button
-## What held the focus when the menu opened, given it back when it closes.
+## Weak reference to the control that had focus when the menu opened; refocused on close.
 var _focus_before: WeakRef = null
 
 
 func _ready() -> void:
-	# Anchors and offsets both: anchors alone keep the size it has now, which is none.
+	# Set both anchors and offsets; anchors alone would keep the current (zero) size.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim: ColorRect = ColorRect.new()
@@ -78,7 +68,7 @@ func _ready() -> void:
 	Settings.changed.connect(_on_setting)
 
 
-## Builds the five pages at the text size chosen now.
+## Builds the five pages at the current text size.
 func _build_pages() -> void:
 	for page: Node in _stack.get_children():
 		_stack.remove_child(page)
@@ -97,8 +87,8 @@ func _build_pages() -> void:
 	_stack.add_child(window)
 
 
-## A new text size rebuilds the pages at once, still on the settings page, with the focus
-## on the size just chosen.
+## Rebuilds the pages when the text size setting changes, staying on the settings page with
+## focus on the text size control.
 func _on_setting(key: String) -> void:
 	if key == TextSize.SETTING and visible:
 		_rebuild_on_settings.call_deferred()
@@ -112,7 +102,7 @@ func _rebuild_on_settings() -> void:
 	SettingsPanel.chosen_text_size(settings).grab_focus()
 
 
-## Sends the menu's ways out to the app's screens.
+## Connects the menu's exit signals to `app`'s screens.
 func wire(app: App) -> void:
 	_app = app
 	title_chosen.connect(func() -> void: app.show_screen(ScreenId.TITLE, true))
@@ -122,9 +112,8 @@ func wire(app: App) -> void:
 	abandoned.connect(app.leave_run)
 
 
-## Opens the menu on its first page, building the pages again first if the text size
-## changed. A drag, a word's slip and the hover and tooltip of what the pointer rests on
-## under the menu are put away.
+## Opens the menu on its first page, rebuilding the pages first if the text size changed.
+## Cancels any drag and hides keyword slips and tooltips of what is under the pointer.
 func open() -> void:
 	if _built_size != TextSize.level():
 		_build_pages()
@@ -134,20 +123,23 @@ func open() -> void:
 	KeywordTips.put_away()
 	visible = true
 	move_to_front()
-	# What the pointer rests on is found again, now the dim: the page's hover and tooltip go.
+	# Re-resolve what is under the pointer, now the dim, so the page's hover and tooltip clear.
 	get_viewport().update_mouse_cursor_state()
 	_show_page(main)
 
 
-## Saves the settings, closes the menu, gives the focus back to what had it and emits
-## resumed.
+## Saves the settings, closes the menu, restores focus and emits `resumed`.
 func close() -> void:
 	Settings.save()
 	visible = false
-	var had: Object = _focus_before.get_ref() if _focus_before != null else null
-	var held: Control = had as Control
-	if held != null and held.is_visible_in_tree() and held.focus_mode != Control.FOCUS_NONE:
-		held.grab_focus()
+	var previous_object: Object = _focus_before.get_ref() if _focus_before != null else null
+	var previous_focus: Control = previous_object as Control
+	if (
+		previous_focus != null
+		and previous_focus.is_visible_in_tree()
+		and previous_focus.focus_mode != Control.FOCUS_NONE
+	):
+		previous_focus.grab_focus()
 	resumed.emit()
 	if _app != null and _opened_size != TextSize.level():
 		_opened_size = TextSize.level()
@@ -198,8 +190,8 @@ func _window_page() -> VBoxContainer:
 	return page
 
 
-## Asks before abandoning the run, under a title of its own, on the menu's padding. Keep
-## playing has the focus, so a stray press of accept keeps the run.
+## Builds the abandon confirmation page. Keep playing has focus, so an accidental accept
+## keeps the run.
 func _confirm_page() -> VBoxContainer:
 	var sheet: VBoxContainer = SheetPad.column(ScreenKit.card(Vector2(460, 0)))
 	sheet.add_theme_constant_override("separation", 14)
@@ -214,10 +206,10 @@ func _confirm_page() -> VBoxContainer:
 	return wrapper
 
 
-## Shows one page, with the focus on its first way out.
+## Shows `page` with focus on its first control.
 func _show_page(page: VBoxContainer) -> void:
-	for each: VBoxContainer in [main, settings, confirm, _controls, window]:
-		each.visible = each == page
+	for candidate: VBoxContainer in [main, settings, confirm, _controls, window]:
+		candidate.visible = candidate == page
 	UiMotion.enter([page] as Array[Control])
 	if page == main:
 		_resume.grab_focus()
@@ -228,55 +220,55 @@ func _show_page(page: VBoxContainer) -> void:
 	elif page == window:
 		WindowSheet.chosen_mode(window).grab_focus()
 	else:
-		# The settings sheet's first control, so a keyboard or gamepad can reach Controls.
+		# The settings sheet's first control, so keyboard or gamepad can reach Controls.
 		var first: Control = settings.find_next_valid_focus()
 		if first != null:
 			first.grab_focus()
 
 
-## From the Controls or Window page back to the settings, with the focus on the ticket
-## that opened it.
+## Returns from the Controls or Window page to settings, focusing `ticket`, the button that
+## opened it.
 func _back_to_settings(ticket: Button) -> void:
 	_show_page(settings)
 	ticket.grab_focus()
 
 
-## The Controls page, for tests and the playtest.
+## The Controls page, for tests.
 func controls_page() -> ControlsPage:
 	return _controls
 
 
-## True while the menu asks whether to abandon the run.
+## True while the menu is asking whether to abandon the run.
 func is_confirming() -> bool:
 	return visible and confirm.visible
 
 
-## The confirm page's button that keeps the run, for tests and the playtest.
+## The confirm page's button that keeps the run, for tests.
 func keep_button() -> Button:
 	return _keep
 
 
-## The confirm page's button that abandons the run, for tests and the playtest.
+## The confirm page's button that abandons the run, for tests.
 func abandon_button() -> Button:
 	return _abandon
 
 
-func _leave(where: Signal) -> void:
+func _leave(chosen: Signal) -> void:
 	Settings.save()
 	visible = false
-	where.emit()
+	chosen.emit()
 
 
 func _wide(text: String, kind: String, action: Callable) -> Button:
-	var made: Button = ScreenKit.button(text, kind)
-	made.size_flags_horizontal = Control.SIZE_FILL
-	made.pressed.connect(action)
-	return made
+	var wide_button: Button = ScreenKit.button(text, kind)
+	wide_button.size_flags_horizontal = Control.SIZE_FILL
+	wide_button.pressed.connect(action)
+	return wide_button
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
-		# Cancel on the question goes back to the menu, not past it.
+		# Cancel on the confirmation goes back to the menu, not past it.
 		if confirm.visible:
 			_show_page(main)
 		elif window.visible:

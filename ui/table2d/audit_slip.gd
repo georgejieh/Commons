@@ -1,18 +1,17 @@
 class_name AuditSlip
 extends PanelContainer
-## Shows the Commons being split: each claim on it, a seal in the claimant's dice tint
-## while the audit dice are thrown, the verdict, and what the claim paid. Every claim
-## rolls the same die each round, so every claim waits on the dice, whether or not it
-## was a lie.
+## Slip showing the Commons being split: each claim, a seal tinted by the claimant's dice
+## while the audit dice roll, the verdict, and the payout. Every claim waits on the dice,
+## whether or not it was a lie.
 
 ## The slip's width in pixels.
 const WIDTH: float = 520.0
-## The side of the square seal that stamps each claim's verdict, in pixels.
+## Side length of the verdict seal, in pixels.
 const SEAL: float = 34.0
-## How many claims the slip holds; a third claim clears it.
+## Number of claim rows; a third claim clears the slip.
 const ROWS: int = 2
 
-## Where the slip's middle sits.
+## Screen position the slip is centred on; left unplaced while (0, 0).
 var center: Vector2 = Vector2.ZERO
 
 var _seats: Array[int] = []
@@ -64,13 +63,13 @@ func _ready() -> void:
 	visible = false
 
 
-## Gives the names to print against each seat's claim, by seat.
+## Sets the display name printed for each seat's claim, keyed by seat.
 func setup(names: Dictionary[int, String]) -> void:
 	_names = names
 
 
-## A seat's claim, as its declared need. Shares are worked out across the claims so
-## far, so the second claim settles both.
+## Adds `seat`'s claim of `need`. Shares are computed over all claims so far, so the
+## second claim updates both rows.
 func claim(seat: int, need: int) -> void:
 	if _seats.size() >= ROWS:
 		clear()
@@ -80,10 +79,10 @@ func claim(seat: int, need: int) -> void:
 	for other: int in _seats:
 		total += _needs[other]
 	for index: int in _seats.size():
-		var who: int = _seats[index]
-		var percent: int = NeedPanel.share_percent(_needs[who], total - _needs[who])
+		var claimant: int = _seats[index]
+		var percent: int = NeedPanel.share_percent(_needs[claimant], total - _needs[claimant])
 		_claims[index].text = tr("audit.claim").format(
-			{"name": _names.get(who, ""), "percent": percent}
+			{"name": _names.get(claimant, ""), "percent": percent}
 		)
 	var row: int = _seats.size() - 1
 	_results[row].text = tr("audit.rolling")
@@ -98,7 +97,7 @@ func claim_count() -> int:
 	return _seats.size()
 
 
-## A seat's die missed the audit faces: its row says so quietly, before it is paid.
+## Marks `seat`'s row as unchecked (its die missed the audit faces) before it is paid.
 func mark_unchecked(seat: int) -> void:
 	var row: int = _seats.find(seat)
 	if row < 0 or _verdicts.has(seat):
@@ -108,12 +107,12 @@ func mark_unchecked(seat: int) -> void:
 	_tint(row, ScreenKit.QUIET)
 
 
-## A seat's claim was checked: lied is whether it was above the fair share.
+## Records whether `seat`'s claim was a lie (above its fair share).
 func set_verdict(seat: int, lied: bool) -> void:
 	_verdicts[seat] = "audit.caught" if lied else "audit.honest"
 
 
-## A seat was paid: its seal lands on the verdict, and the payment is written in.
+## Stamps `seat`'s verdict seal and writes in its payment `amount`.
 func pay(seat: int, amount: int) -> void:
 	var row: int = _seats.find(seat)
 	if row < 0:
@@ -132,14 +131,14 @@ func pay(seat: int, amount: int) -> void:
 	UiMotion.pulse(_paid[row])
 
 
-## Every claim was caught, so nobody is paid and the brigade takes the pool (ADR 0047): the
-## slip's title says so, over the claims' caught stamps and their nothing paid.
+## Marks every claim as caught: nobody is paid and the brigade takes the pool. Replaces the
+## title.
 func forfeit() -> void:
 	_title.text = tr("audit.forfeit")
 	_fit.call_deferred()
 
 
-## The slip's title: the Commons split, or taken by the brigade.
+## The slip's current title.
 func title_text() -> String:
 	return _title.text
 
@@ -158,7 +157,7 @@ func clear() -> void:
 	visible = false
 
 
-## What a seat's row says, for tests: its claim, verdict and payment.
+## Text of `seat`'s row for tests: claim, verdict and payment.
 func row_text(seat: int) -> String:
 	var row: int = _seats.find(seat)
 	if row < 0:

@@ -1,26 +1,19 @@
 class_name LaunchGate
 extends Control
-## What a launch of the game itself does before it opens (ADR 0037). It logs the start
-## line and reads the session file. With none, the app opens at once. With one gone
-## stale, the last session did not close: its saves and log are copied into a folder
-## under user://crashes/ first, and the app opens with that folder for the title's
-## notice. With one still being written, another copy is open: the gate shows the notice
-## that says so and lets nothing load or write until the player chooses, Quit or Open
-## anyway. It keeps reading the file at every beat, and when the file goes stale or goes
-## away the notice closes itself and the launch carries on.
-##
-## From the moment the app opens the gate writes the file at every beat, and removes it
-## as the game closes. Only a launch of the main scene by the engine has a gate: a tool
-## or a test runs under a script of its own and never writes or reads the file.
+## Startup check for a real launch: reads the session file to detect an unclean exit or
+## another running copy. Afterwards it rewrites the file every beat and removes it on exit.
+## A stale file copies the last session's saves and log to user://crashes/; a live file shows a
+## notice offering Quit or Open anyway.
 
-## The app opens; kept is the folder the last session's files were copied to, or empty.
+## Emitted when the app should open. `kept` is where the last session's files were
+## copied, or empty.
 signal opened(kept: String)
 
-## The session's timings: how often the file is written and when it counts as stale.
+## Session timings: how often the file is written and when it counts as stale.
 const PARAMS: SessionParams = preload("res://data/session/session_params.tres")
 
-## What Quit on the notice does: the tree quits, which frees the app and the gate with it.
-## A test that cannot end its own run sets another.
+## Called when Quit is chosen on the notice; defaults to quitting the tree. Tests set
+## another.
 var leave: Callable = Callable()
 
 var _params: SessionParams
@@ -30,7 +23,7 @@ var _timer: Timer = Timer.new()
 var _notice: SessionNotice = null
 
 
-## Tests pass their own numbers and files; the game uses its own.
+## Tests pass their own parameters and files; the game uses the defaults.
 func _init(
 	params: SessionParams = PARAMS, file: SessionFile = null, keep: CrashKeep = null
 ) -> void:
@@ -41,14 +34,14 @@ func _init(
 	_keep = keep
 
 
-## True for the app the engine launched as the main scene, with no tool's script running
+## True for the app the engine launched as the main scene, with no tool script running
 ## the tree.
 static func guards(app: Node) -> bool:
 	return SavePaths.normal_launch(app.get_tree()) and app.get_tree().current_scene == app
 
 
-## The most seconds the "already open" notice can stand once the other copy has stopped:
-## the stale beats, and the beat it is read at.
+## The most seconds the "already open" notice can stay after the other copy has stopped:
+## the stale time plus one beat.
 static func wait_seconds(params: SessionParams) -> int:
 	return ceili(params.stale_after() + params.beat_seconds)
 
@@ -69,12 +62,12 @@ func _ready() -> void:
 			_open("")
 
 
-## The copy is closing: its file goes with it.
+## Removes the session file when the game closes.
 func _exit_tree() -> void:
 	_file.end()
 
 
-## The notice showing while another copy looks open, or null.
+## The "already open" notice while it shows, else null.
 func notice() -> SessionNotice:
 	return _notice
 
@@ -97,8 +90,7 @@ func _close_notice() -> void:
 	_notice = null
 
 
-## While the notice shows, each beat reads the file again; once the app is open, each
-## beat writes it.
+## While the notice shows, each beat re-reads the file; once the app is open, it writes it.
 func _on_beat() -> void:
 	if _notice == null:
 		_file.beat(_now())
@@ -119,10 +111,10 @@ func _open_after_crash() -> void:
 	_open(folder)
 
 
-func _open(kept: String) -> void:
+func _open(crash_folder: String) -> void:
 	_file.begin(_now())
 	_timer.start()
-	opened.emit(kept)
+	opened.emit(crash_folder)
 
 
 func _now() -> float:

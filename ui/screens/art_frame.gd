@@ -1,13 +1,12 @@
 class_name ArtFrame
 extends Control
-## The printed frame a Cadre's picture sits in, standing empty while the Cadre has no art
-## yet: a ruled border and corner marks in faded ink on the card stock, the size the art
-## will take, so a picture drops in without moving anything. Like all village print it is
-## a little off true and fades with the stage (art/STYLE.md).
+## Printed placeholder frame for a Cadre's picture while it has no art: a ruled border and
+## corner marks in faded ink, sized to the art so a picture can replace it without moving
+## anything. Its ink fades with corruption stage.
 
-## How far the outer rule sits in from the frame's edge, in pixels.
+## Distance of the outer rule from the frame's edge, in pixels.
 const INSET: float = 4.0
-## The length of each arm of a corner mark, in pixels.
+## Length of each arm of a corner mark, in pixels.
 const CORNER: float = 14.0
 
 
@@ -17,8 +16,8 @@ func _init(extent: Vector2 = Vector2.ZERO) -> void:
 
 
 func _draw() -> void:
-	var worn: float = BowlGrime.wear()
-	var ink: Color = Color(BowlGrime.aged(ScreenKit.FAINT_INK, worn * 0.4), 0.55)
+	var grime: float = BowlGrime.wear()
+	var ink: Color = Color(BowlGrime.aged(ScreenKit.FAINT_INK, grime * 0.4), 0.55)
 	var outer: Rect2 = Rect2(Vector2.ZERO, size).grow(-INSET)
 	draw_rect(outer, ink, false, 1.5)
 	var inner: Rect2 = outer.grow(-5.0)

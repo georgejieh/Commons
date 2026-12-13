@@ -1,16 +1,12 @@
 class_name TornCard
 extends Control
-## Plot Seized at the table (ADR 0023): the destroyed plot card is held up on the cut-in's
-## band beside its words, as a villager's face is, tilted with the band and as tall as a
-## face, and tears in two down a ragged line, its halves parting along the band by PART
-## (fix 18: it stood upright out of the band's top and fell away off it). Both halves keep
-## to the room the band gave them, so the card, its tear and the gap stay whole on the
-## cloth, scaled and never cropped, and leave with the banner. Two copies of the real face
-## masked to each half make the halves; the torn edge is old paper, worn with
-## BowlGrime.wear(). Reduced motion shows the card already torn, still; quiet replays show
-## nothing.
+## The Plot Seized beat: the destroyed plot card is shown on the cut-in band beside its
+## words, tilted with the band, then tears in two along a ragged line and the halves part by
+## PART along the band. Each half is a masked copy of the card face. The card stays within the
+## room the band gives it and leaves with the banner. With reduced motion it appears already
+## torn and still.
 
-## The card view scene the two halves are made from.
+## The card view scene each half is made from.
 const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
 ## Seconds the whole card is held before it tears.
 const SHOW_TIME: float = 0.5
@@ -37,7 +33,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: int in 2:
 		var half: Control = Control.new()
-		# A mask, not a clip: a clip is a box square to the screen, and the half is turned.
+		# A mask, not a clip: a clip box is screen-aligned and the half is rotated.
 		half.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 		half.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		half.draw.connect(_draw_mask.bind(half))
@@ -55,8 +51,8 @@ func _ready() -> void:
 	visible = false
 
 
-## The room the card takes once torn, in its own pixels: its face and the gap its halves
-## part by. Callout.shout keeps this much room on the band.
+## The room the card takes once torn, in card pixels: its face plus the gap between the
+## halves. Callout.shout reserves this much room on the band.
 func held_size() -> Vector2:
 	var face: Vector2 = _faces[0].custom_minimum_size
 	return Vector2(face.x + PART, face.y)
@@ -67,18 +63,18 @@ func halves() -> Array[Control]:
 	return _halves.duplicate()
 
 
-## How far the halves have parted, from 0 (the card whole) to 1.
+## How far the halves have parted, from 0 (whole) to 1.
 func parted() -> float:
 	return _parted
 
 
-## Holds card up at place, its middle at the origin and turned with the band, at the scale
-## fit, tears it and keeps it there for the banner's seconds, lasts, then lets it go with
-## the banner. Returns how long the beat lasts.
-func tear(card: CardInstance, place: Transform2D, fit: float, lasts: float) -> float:
+## Shows `card` at `band_transform` (centred on its origin, rotated with the band) at scale
+## `fit`, tears it, and fades it with the banner after `duration` seconds in total. Returns
+## the duration.
+func tear(card: CardInstance, band_transform: Transform2D, fit: float, duration: float) -> float:
 	UiMotion.end(_tween)
 	_face_size = _faces[0].custom_minimum_size
-	_place = place
+	_place = band_transform
 	_fit = fit
 	var half_width: float = _face_size.x / 2.0
 	for side: int in 2:
@@ -90,7 +86,7 @@ func tear(card: CardInstance, place: Transform2D, fit: float, lasts: float) -> f
 		half.size = Vector2(half_width, _face_size.y)
 		half.pivot_offset = Vector2.ZERO
 		half.scale = Vector2.ONE * fit
-		half.rotation = place.get_rotation()
+		half.rotation = band_transform.get_rotation()
 		_edges[side].size = half.size
 		_edges[side].queue_redraw()
 		half.queue_redraw()
@@ -99,26 +95,26 @@ func tear(card: CardInstance, place: Transform2D, fit: float, lasts: float) -> f
 	_tween = create_tween()
 	if UiMotion.reduced():
 		_part(1.0)
-		_tween.tween_interval(lasts)
+		_tween.tween_interval(duration)
 		_tween.tween_callback(hide)
-		return lasts
+		return duration
 	_part(0.0)
 	Audio.fill(AudioEvents.MOTION_WIPE)
-	var hold: float = minf(SHOW_TIME, maxf(0.0, lasts - Callout.WHIP_OUT - TEAR_TIME))
-	_tween.tween_interval(hold)
-	var parting: MethodTweener = _tween.tween_method(_part, 0.0, 1.0, TEAR_TIME)
-	parting.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_tween.tween_interval(maxf(0.0, lasts - hold - TEAR_TIME - Callout.WHIP_OUT))
+	var hold_time: float = minf(SHOW_TIME, maxf(0.0, duration - Callout.WHIP_OUT - TEAR_TIME))
+	_tween.tween_interval(hold_time)
+	var part_tween: MethodTweener = _tween.tween_method(_part, 0.0, 1.0, TEAR_TIME)
+	part_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_interval(maxf(0.0, duration - hold_time - TEAR_TIME - Callout.WHIP_OUT))
 	_tween.tween_property(self, "modulate:a", 0.0, Callout.WHIP_OUT)
 	_tween.tween_callback(hide)
-	return lasts
+	return duration
 
 
-## Stands the halves parted by a share of PART along the band, about its place.
-func _part(share: float) -> void:
-	_parted = share
+## Positions the halves parted by `amount` (0 to 1) of PART along the band.
+func _part(amount: float) -> void:
+	_parted = amount
 	var half_width: float = _face_size.x / 2.0
-	var gap: float = PART * share
+	var gap: float = PART * amount
 	var to_local: Transform2D = get_global_transform().affine_inverse()
 	for side: int in 2:
 		var left: float = -(_face_size.x + gap) / 2.0 + side * (half_width + gap)
@@ -126,14 +122,14 @@ func _part(share: float) -> void:
 		_halves[side].position = to_local * (_place * corner)
 
 
-## A half's mask: its own box, so its face shows only there however it is turned.
+## Draws a half's mask: its own box, so the face shows only there even when rotated.
 func _draw_mask(half: Control) -> void:
 	half.draw_rect(Rect2(Vector2.ZERO, half.size), Color.WHITE)
 
 
-## The ragged torn edge along each half's inner side, in worn paper.
+## Draws the ragged torn edge along a half's inner side.
 func _draw_edge(edge: Control, side: int) -> void:
-	var worn: float = BowlGrime.wear()
+	var wear_amount: float = BowlGrime.wear()
 	var x: float = edge.size.x if side == 0 else 0.0
 	var points: PackedVector2Array = [Vector2(x, 0.0)]
 	for tooth: int in TEETH:
@@ -141,5 +137,5 @@ func _draw_edge(edge: Control, side: int) -> void:
 		var bite: float = TOOTH if tooth % 2 == 0 else -TOOTH * 0.4
 		points.append(Vector2(x - bite if side == 0 else x + bite, y))
 	points.append(Vector2(x, edge.size.y))
-	edge.draw_polyline(points, CampaignPaper.paper(worn), 5.0)
-	edge.draw_polyline(points, Color(BowlGrime.TEA, 0.3 + 0.4 * worn), 1.5)
+	edge.draw_polyline(points, CampaignPaper.paper(wear_amount), 5.0)
+	edge.draw_polyline(points, Color(BowlGrime.TEA, 0.3 + 0.4 * wear_amount), 1.5)

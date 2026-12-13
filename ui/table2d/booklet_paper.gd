@@ -1,47 +1,45 @@
 class_name BookletPaper
 extends RefCounted
-## How the open Rules booklet is drawn (ADR 0046): its shadow on the desk, a red cloth
-## cover showing round the pages, the stacked edges of the pages under each page at its
-## outer side and foot, two pages of the game's own paper and the fold's shade down the
-## spine. The cover, the stacked edges and the
-## pages are cut round at their outer corners as the sheets are (PaperCut), square only at
-## the spine. Worn as the village spoils, as every paper is.
+## Draws the open Rules booklet: its shadow on the desk, a red cloth cover around the pages,
+## stacked page edges at each page's outer side and foot, two pages of the game's paper and the
+## fold's shade down the spine. Outer corners are rounded (PaperCut) and square at the spine;
+## wear follows BowlGrime.wear().
 
-## How much rounder the cloth cover's corners are worn than a sheet's.
+## Factor by which the cover's corner radii exceed a sheet's.
 const COVER_ROUND: float = 1.4
 
 
-## Draws the booklet whose pages fill size on canvas, its cover reaching past them.
+## Draws the booklet on `canvas`, with pages filling `size` and the cover extending past them.
 static func draw(canvas: CanvasItem, size: Vector2) -> void:
 	var desk: DeskTop = TableDesk.DESK
 	var whole: Rect2 = Rect2(Vector2.ZERO, size)
 	var bound: Rect2 = whole.grow(desk.cover)
-	var cover: Array[float] = []
+	var cover_radii: Array[float] = []
 	for radius: float in PaperCut.SHEET_CORNERS:
-		cover.append(radius * COVER_ROUND)
-	var drop: PackedVector2Array = PaperCut.rounded(
-		Rect2(bound.position + desk.booklet_drop, bound.size), cover
+		cover_radii.append(radius * COVER_ROUND)
+	var shadow_shape: PackedVector2Array = PaperCut.rounded(
+		Rect2(bound.position + desk.booklet_drop, bound.size), cover_radii
 	)
-	canvas.draw_colored_polygon(drop, desk.booklet_shadow)
-	_cover(canvas, bound, cover)
+	canvas.draw_colored_polygon(shadow_shape, desk.booklet_shadow)
+	_cover(canvas, bound, cover_radii)
 	var half: float = size.x / 2.0
 	var paper: StyleBox = ScreenKit.paper_style(0)
-	for left: float in [0.0, half]:
-		var page: Rect2 = Rect2(left, 0.0, half, size.y)
-		var corners: Array[float] = _page_corners(left > 0.0)
-		_stack(canvas, page, left > 0.0, corners)
+	for page_left: float in [0.0, half]:
+		var page: Rect2 = Rect2(page_left, 0.0, half, size.y)
+		var corners: Array[float] = _page_corners(page_left > 0.0)
+		_stack(canvas, page, page_left > 0.0, corners)
 		paper.draw(canvas.get_canvas_item(), page)
-	for left: float in [0.0, half]:
+	for page_left: float in [0.0, half]:
 		var edge: PackedVector2Array = PaperCut.rounded(
-			Rect2(left, 0.0, half, size.y), _page_corners(left > 0.0)
+			Rect2(page_left, 0.0, half, size.y), _page_corners(page_left > 0.0)
 		)
 		edge.append(edge[0])
 		canvas.draw_polyline(edge, desk.page_edge, 1.0, true)
 	_fold(canvas, half, size.y)
 
 
-## A page's corners, clockwise from the top left: the sheets' round at its outer side,
-## square at the spine.
+## Corner radii of a page, clockwise from the top left: rounded on the outer side, square at
+## the spine.
 static func _page_corners(right: bool) -> Array[float]:
 	var cut: Array[float] = PaperCut.SHEET_CORNERS
 	if right:
@@ -49,31 +47,42 @@ static func _page_corners(right: bool) -> Array[float]:
 	return [cut[0], 0.0, 0.0, cut[3]]
 
 
-## The cloth, cut round at corners: its colour darkened as the village spoils, a weave of
-## faint lines inside its outline, and a darker worn edge.
+## Draws the cloth cover with rounded `corners`: colour darkened with wear, a weave of faint
+## lines inside the outline, and a darker worn edge.
 static func _cover(canvas: CanvasItem, bound: Rect2, corners: Array[float]) -> void:
 	var desk: DeskTop = TableDesk.DESK
-	var worn: float = BowlGrime.wear()
-	var cloth: Color = desk.cover_cloth.darkened(0.35 * worn)
+	var wear_level: float = BowlGrime.wear()
+	var cloth: Color = desk.cover_cloth.darkened(0.35 * wear_level)
 	var shape: PackedVector2Array = PaperCut.rounded(bound, corners)
 	canvas.draw_colored_polygon(shape, cloth)
 	var weave: Color = Color(cloth.darkened(0.25), 0.35)
 	var step: float = 3.0
-	var across: float = bound.position.x + step
-	var most: float = float(corners.max())
-	while across < bound.end.x:
-		# Inside the rounded corners: a line near a side starts and stops short of them.
-		var side: float = minf(across - bound.position.x, bound.end.x - across)
+	var line_x: float = bound.position.x + step
+	var max_radius: float = float(corners.max())
+	while line_x < bound.end.x:
+		# Lines near a side start and stop short of the rounded corners.
+		var side_distance: float = minf(line_x - bound.position.x, bound.end.x - line_x)
 		var inset: float = 0.0
-		if side < most:
-			inset = most - sqrt(maxf(most * most - (most - side) * (most - side), 0.0))
+		if side_distance < max_radius:
+			inset = (
+				max_radius
+				- sqrt(
+					maxf(
+						(
+							max_radius * max_radius
+							- (max_radius - side_distance) * (max_radius - side_distance)
+						),
+						0.0
+					)
+				)
+			)
 		canvas.draw_line(
-			Vector2(across, bound.position.y + inset),
-			Vector2(across, bound.end.y - inset),
+			Vector2(line_x, bound.position.y + inset),
+			Vector2(line_x, bound.end.y - inset),
 			weave,
 			1.0
 		)
-		across += step
+		line_x += step
 	var edge: PackedVector2Array = shape.duplicate()
 	edge.append(shape[0])
 	canvas.draw_polyline(edge, desk.cover_edge, 2.0, true)
@@ -82,29 +91,34 @@ static func _cover(canvas: CanvasItem, bound: Rect2, corners: Array[float]) -> v
 	canvas.draw_polyline(inner, Color(desk.cover_edge, 0.4), 1.0, true)
 
 
-## The edges of the pages under page, at its outer side and its foot, each a little out
-## from the last, cut round at the page's corners.
+## Draws the page edges stacked under `page` at its outer side and foot, each offset a little
+## further and rounded like the page.
 static func _stack(canvas: CanvasItem, page: Rect2, right: bool, corners: Array[float]) -> void:
 	var desk: DeskTop = TableDesk.DESK
 	var edge: Color = RoomKit.paper().darkened(0.18)
 	var line: Color = desk.page_edge
 	for index: int in range(desk.page_stack.x, 0, -1):
-		var out: float = float(index * desk.page_stack.y)
-		var under: Rect2 = Rect2(page.position + Vector2(out if right else -out, out), page.size)
+		var offset: float = float(index * desk.page_stack.y)
+		var under: Rect2 = Rect2(
+			page.position + Vector2(offset if right else -offset, offset), page.size
+		)
 		var shape: PackedVector2Array = PaperCut.rounded(under, corners)
 		canvas.draw_colored_polygon(shape, edge)
 		shape.append(shape[0])
 		canvas.draw_polyline(shape, line, 1.0, true)
 
 
-## The shade down the spine, deepest at the fold and gone by spine's width each side.
-static func _fold(canvas: CanvasItem, half: float, tall: float) -> void:
+## Draws the shade down the spine, darkest at the fold and fading out over the spine's width
+## on each side.
+static func _fold(canvas: CanvasItem, half: float, page_height: float) -> void:
 	var desk: DeskTop = TableDesk.DESK
 	var steps: int = 12
 	for step: int in steps:
 		var share: float = 1.0 - float(step) / steps
 		var shade: Color = Color(desk.spine_shade, desk.spine_shade.a * share * share)
-		var off: float = desk.spine * step / steps
-		var wide: float = desk.spine / steps
-		canvas.draw_rect(Rect2(half + off, 0.0, wide, tall), shade)
-		canvas.draw_rect(Rect2(half - off - wide, 0.0, wide, tall), shade)
+		var strip_offset: float = desk.spine * step / steps
+		var strip_width: float = desk.spine / steps
+		canvas.draw_rect(Rect2(half + strip_offset, 0.0, strip_width, page_height), shade)
+		canvas.draw_rect(
+			Rect2(half - strip_offset - strip_width, 0.0, strip_width, page_height), shade
+		)

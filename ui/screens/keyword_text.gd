@@ -1,9 +1,9 @@
 class_name KeywordText
 extends RichTextLabel
-## Rules text whose keywords explain themselves: set_rule() marks them, and resting the
-## pointer on one opens its meaning on a slip the pointer can move onto (KeywordTips).
+## Rules text whose keywords explain themselves: `set_rule()` marks them and hovering one
+## opens its meaning on a slip (KeywordTips).
 
-## The keywords whose slips are open under this text, when it stands on one of them.
+## Keywords whose slips are open above this text, when the text is inside a slip.
 var chain: PackedStringArray = []
 
 
@@ -11,15 +11,15 @@ func _init() -> void:
 	bbcode_enabled = true
 	fit_content = true
 	scroll_active = false
-	# A marked word is a link; the text draws its own underline and ink.
+	# Keywords are links; the text draws its own underline and colour.
 	meta_underlined = false
-	# Words only answer the pointer when the text takes the mouse.
+	# Link hover events need the label to receive mouse input.
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	meta_hover_started.connect(_on_word)
 	meta_hover_ended.connect(_off_word)
 
 
-## Shows plain rules text with its keywords marked, but for those in skip.
+## Shows `plain` with its keywords marked, except those in `skip`.
 func set_rule(plain: String, skip: PackedStringArray = []) -> void:
 	text = Keywords.mark(plain, skip)
 

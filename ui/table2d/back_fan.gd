@@ -1,12 +1,9 @@
 class_name BackFan
 extends Control
-## A villager's cards left as a small fan of card backs on their registration card (ADR
-## 0046): one back for each card, at most fan_most, as many as the room beside the count
-## holds, fan_step apart so each shows its own dark edge. The front back is a picture of
-## its own, which carries the dread's eye (BackEyes); the rest are drawn behind it, turned
-## a little further each. Each back's corners are cut round as a card's are, scaled to its
-## size (CardStock.CORNERS) but never under fan_corner, and so is the dark edge under it.
-## It never takes a click.
+## Fan of card backs showing a villager's remaining cards: one back per card, up to fan_most
+## and as many as fit beside the count, fan_step apart. The front back carries the dread's eye
+## (BackEyes); the others are drawn behind it, each turned further. Corners are rounded like a
+## card's, never below fan_corner. Ignores clicks.
 
 ## The front back, which carries the dread's eye.
 var front: TextureRect = TextureRect.new()
@@ -20,14 +17,14 @@ func _init(back_size: Vector2) -> void:
 	front.size = back_size
 	front.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	front.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	# The fan draws the front back itself, cut round; the picture holds its place and the
-	# eye drawn over it.
+	# The fan draws the front back itself with rounded corners; the texture only holds the
+	# place for the eye.
 	front.self_modulate = Color.TRANSPARENT
 	add_child(front)
 	custom_minimum_size = back_size
 
 
-## Shows cards backs, as many as room holds, the front one at the fan's right.
+## Shows `cards` backs, limited by `room` (a width, may be INF), with the front back at the right.
 func show_cards(cards: int, room: float) -> void:
 	var back: Vector2 = front.custom_minimum_size
 	var most: int = _desk.fan_most
@@ -40,25 +37,25 @@ func show_cards(cards: int, room: float) -> void:
 	queue_redraw()
 
 
-## How far the fan's backs reach below its foot as drawn, turned and edged, in pixels.
+## How far the turned, edged backs reach below the fan's bottom, in pixels.
 func overhang() -> float:
 	var back: Vector2 = front.custom_minimum_size
-	var turn: float = deg_to_rad(_desk.fan_turn)
-	return (back.x / 2.0 + _desk.fan_edge) * sin(turn) + _desk.fan_edge * cos(turn)
+	var turn_angle: float = deg_to_rad(_desk.fan_turn)
+	return (back.x / 2.0 + _desk.fan_edge) * sin(turn_angle) + _desk.fan_edge * cos(turn_angle)
 
 
-## The box the fan's paint covers, every back turned as drawn and its dark edge round it,
-## in the fan's own pixels: the first back's turn carries its top past the fan's own box.
+## Bounding box of everything the fan paints, in its own pixels: every turned back with its
+## dark edge. The turn carries the first back's top outside the fan's own rect.
 func painted() -> Rect2:
 	var back: Vector2 = front.custom_minimum_size
 	var edge: Rect2 = Rect2(front.position, back).grow(_desk.fan_edge)
 	var box: Rect2 = edge
 	for index: int in _shown - 1:
-		var turn: float = deg_to_rad(
+		var turn_angle: float = deg_to_rad(
 			-_desk.fan_turn * float(_shown - 1 - index) / maxf(_shown - 1, 1)
 		)
 		var foot: Transform2D = Transform2D(
-			turn, Vector2(index * _desk.fan_step + back.x / 2.0, back.y)
+			turn_angle, Vector2(index * _desk.fan_step + back.x / 2.0, back.y)
 		)
 		var face: Rect2 = Rect2(Vector2(-back.x / 2.0, -back.y), back).grow(_desk.fan_edge)
 		for corner: Vector2 in [
@@ -81,33 +78,35 @@ func _draw() -> void:
 		return
 	var back: Vector2 = front.custom_minimum_size
 	for index: int in _shown - 1:
-		var turn: float = deg_to_rad(
+		var turn_angle: float = deg_to_rad(
 			-_desk.fan_turn * float(_shown - 1 - index) / maxf(_shown - 1, 1)
 		)
 		var foot: Vector2 = Vector2(index * _desk.fan_step + back.x / 2.0, back.y)
-		draw_set_transform(foot, turn)
+		draw_set_transform(foot, turn_angle)
 		var face: Rect2 = Rect2(Vector2(-back.x / 2.0, -back.y), back)
 		_draw_back(face)
 	draw_set_transform(Vector2.ZERO)
 	_draw_back(Rect2(front.position, back))
 
 
-## The radii a back wide across is cut round at, corner by corner from its top left: a
-## card's own at its size, never under fan_corner.
-static func corners(wide: float) -> Array[float]:
-	var made: Array[float] = []
+## Corner radii, from the top left, for a back `back_width` pixels wide: a card's radii
+## scaled to that width, never below fan_corner.
+static func corners(back_width: float) -> Array[float]:
+	var scaled_radii: Array[float] = []
 	for radius: float in CardStock.CORNERS:
-		made.append(maxf(radius * wide / CardStock.CARD.x, TableDesk.DESK.fan_corner))
-	return made
+		scaled_radii.append(maxf(radius * back_width / CardStock.CARD.x, TableDesk.DESK.fan_corner))
+	return scaled_radii
 
 
-## One back at face, its corners cut round as corners() gives, over its dark edge.
+## Draws one back in `face` with rounded corners (see corners()) over its dark edge.
 func _draw_back(face: Rect2) -> void:
 	var radii: Array[float] = corners(face.size.x)
-	var edged: Array[float] = []
+	var edge_radii: Array[float] = []
 	for radius: float in radii:
-		edged.append(radius + _desk.fan_edge)
-	draw_colored_polygon(PaperCut.rounded(face.grow(_desk.fan_edge), edged), _desk.fan_edge_ink)
+		edge_radii.append(radius + _desk.fan_edge)
+	draw_colored_polygon(
+		PaperCut.rounded(face.grow(_desk.fan_edge), edge_radii), _desk.fan_edge_ink
+	)
 	var outline: PackedVector2Array = PaperCut.rounded(face, radii)
 	var uvs: PackedVector2Array = []
 	for point: Vector2 in outline:

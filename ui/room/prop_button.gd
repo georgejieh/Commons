@@ -1,45 +1,38 @@
 class_name PropButton
 extends Button
-## A control that is a thing in a room (ADR 0044): the thing stands at its left, in a
-## cubbyhole or on the shelf, and its words are on a riveted label at its right, the
-## thing's paint and the label's as far from the cubbyhole's boards; on the desk (ADR 0046)
-## the thing lies over its label. Hovered or focused, the thing shows its open state, as a
-## lid lifts; a bell shows it while it is pressed, and a thing that is set down (a stamp, a
-## mug) comes back to rest on the press. While the hand is on it or it has the focus, a
-## soft gold glow stands behind the thing and its label, in their own shapes (RoomGlow); a
-## press with the pointer leaves no focus behind it (PointerFocus), and a pointer left resting
-## on it as it comes back on lights nothing until it moves (RestingHand).
-## Off, the label is a spent one, but on the desk only its words fade to a refused ink.
-## Used, a thing on the desk plays its own motion (mover, ThingMotion) beside the command,
-## which never waits on it. Under reduced motion the state changes at once.
+## A button shown as a prop with a text label: the prop stands at the left in a cubbyhole or
+## on the shelf, or on the desk lies over its label. The prop shows an open state on hover,
+## focus or press, with a gold glow behind the prop and label (RoomGlow). When disabled the
+## label becomes a spent one. A used desk prop plays its own motion (ThingMotion) without
+## delaying the command. Under reduced motion state changes are immediate.
 
-## How the thing changes: when the hand comes to it, or when it is pressed.
+## When the prop changes state: on hover or focus, or only while pressed.
 enum Opens { ON_HOVER, ON_PRESS }
 
-## The label's words, at Standard.
+## Font size of the label at the standard text size.
 const WORDS_SIZE: int = CommonsTheme.STYLE.button_size
-## Where the button keeps the tween that opens its thing.
+## Metadata key holding the tween that opens the prop.
 const OPEN_META: StringName = &"prop_button_open"
-## How long the thing takes to change, in seconds.
+## Duration of the open and close change, in seconds.
 var open_time: float = RoomKit.ROOM.open_time
-## True for a thing that comes back to rest while pressed, as a stamp comes down on its pad.
+## True for a prop that returns to rest while pressed, such as a stamp coming down.
 var sets_down: bool = false
-## Plays the thing's motion when it is used.
+## Plays the prop's motion when it is used.
 var mover: ThingMover = null
-## On the desk, the room the thing stands in over its label, the same for every thing in
-## a row so their labels lie on one line; 0 is the thing's own height.
+## On the desk, height reserved for the prop above its label; shared by a row so labels align.
+## 0 uses the prop's own height.
 var stand_tall: float = 0.0:
 	set(value):
 		stand_tall = value
 		_take_margins()
 		_behind.queue_redraw()
-## Inks the thing's face as it is drawn, moved with it: inks.call(to: RID, box: Rect2,
-## face: Texture2D, before: bool), before true while the face shown is the one it had
-## before its last change, as a tile's faces carry their letters and pips. Empty for none.
+## Optional callback that draws ink on the prop's face, with the face's transform applied:
+## inks.call(canvas_item: RID, box: Rect2, face: Texture2D, before: bool), where `before`
+## is true while the face shown is the one before the last change.
 var inks: Callable = Callable()
-## On the desk, the gap between the thing's foot and its label.
+## On the desk, the gap between the prop's foot and its label.
 var foot_gap: float = RoomKit.ROOM.label_gap
-## Standing on the shelf, the least size of its label, so two plates can match; none at 0.
+## On the shelf, the minimum label size, so two plates can match; zero for none.
 var plate_least: Vector2 = Vector2.ZERO:
 	set(value):
 		plate_least = value
@@ -52,32 +45,31 @@ var _cubby: RoomBox = null
 var _label: RoomBox = RoomBox.new(RoomParts.LABEL, RoomShadow.Kind.NONE)
 var _label_off: RoomBox = RoomBox.new(RoomParts.LABEL_SPENT, RoomShadow.Kind.NONE)
 var _under: bool = false
-## The face shown before the last change of face, while a turn still shows it.
+## The face shown before the last face change, while a turn animation still shows it.
 var _before: Texture2D = null
-## Where the thing is in its motion.
+## Current pose of the prop in its motion.
 var _pose: ThingPose = ThingPose.new()
 var _hovered: bool = false
 var _held: bool = false
 ## Whether the label last drawn was the spent one.
 var _drawn_spent: bool = false
-## Whether the button was off when its state was last shown.
+## Whether the button was disabled when its state was last shown.
 var _shown_off: bool = false
-## How far open the thing is shown, from 0 to 1.
+## How far open the prop is shown, from 0 to 1.
 var _open: float = 0.0
-## How tall the taller of the thing's two states is drawn, in pixels.
+## Height at which the taller of the prop's two states is drawn, in pixels.
 var _thing_tall: float = RoomKit.ROOM.prop_height.x
-## What is drawn behind the words: the cubbyhole's boards, the glow, then the label and thing.
+## Layers drawn behind the text: the cubbyhole boards, then the glow, label and prop.
 var _boards: Control = Control.new()
 var _behind: Control = Control.new()
 var _glow: RoomGlow = null
-## The room the words stand in, as margins, one box for every state: the cubbyhole's
-## boards, the thing, the label's own border.
+## Content margins reserving room for the cubbyhole, prop and label border, shared by all states.
 var _margins: StyleBoxEmpty = StyleBoxEmpty.new()
 
 
-## The thing is shown at rest and opened, both parts' names; an empty name is a label with
-## no thing. In a cubbyhole when cubby is set, standing on the shelf when not, and lying
-## over its label when under is set.
+## `rest` and `opened` are the part names of the prop's two states; empty names make a
+## label with no prop. The prop sits in a cubbyhole when `cubby` is true, otherwise on the
+## shelf, and lies over its label when `under` is true.
 func _init(
 	rest: String = "",
 	opened: String = "",
@@ -86,7 +78,7 @@ func _init(
 	under: bool = false
 ) -> void:
 	theme_type_variation = CommonsTheme.GHOST
-	# A slip over the row stands beside its piece, and not over these words.
+	# Keeps slips over the row from covering the label text.
 	add_to_group(SlipPlacer.KEEP_CLEAR)
 	_opens = opens
 	_under = under
@@ -119,13 +111,13 @@ func _init(
 	RestingHand.new(self)
 
 
-# The engine redraws the button when it goes off or on, but not what is drawn behind it.
+# The engine redraws the button on enable and disable, but not the layers behind it.
 func _draw() -> void:
 	if disabled != _shown_off:
 		_show_state()
 
 
-## True while the thing shows its open state, or is on its way to it.
+## True while the prop shows its open state or is moving toward it.
 func shows_open() -> bool:
 	if disabled or _rest == null:
 		return false
@@ -134,7 +126,7 @@ func shows_open() -> bool:
 	return (_hovered or has_focus()) and not (sets_down and _held)
 
 
-## Where the thing is drawn now, in this button's pixels, as its pose moves it; for tests.
+## Rectangle where the prop is drawn now, in this button's pixels, including its pose.
 func thing_rect() -> Rect2:
 	if _rest == null:
 		return Rect2()
@@ -142,93 +134,92 @@ func thing_rect() -> Rect2:
 	return _pose.transform_in(box) * box
 
 
-## True while the hand is on the thing.
+## True while the pointer is on the button.
 func is_touched() -> bool:
 	return _hovered
 
 
-## How far open the thing is drawn, from 0 to 1, for tests.
+## How far open the prop is drawn, from 0 to 1.
 func openness() -> float:
 	return _open
 
 
-## The glow behind the thing and its label, for tests.
+## The glow behind the prop and label.
 func glow() -> RoomGlow:
 	return _glow
 
 
-## True while the label drawn is the spent one, for tests.
+## True while the spent label is drawn.
 func shows_spent() -> bool:
 	return _drawn_spent
 
 
-## How tall the thing is drawn, in pixels, the taller of its two states; for tests.
+## Height at which the prop is drawn, in pixels: the taller of its two states.
 func thing_tall() -> float:
 	return _thing_tall
 
 
-## How wide the thing at rest is for each pixel of its height: what it opens to may reach
-## over its label's edge, as a lifted seal does.
+## Width of the prop at rest per pixel of height; its open state may extend past the label's
+## edge.
 func thing_shape() -> float:
 	if _rest == null:
 		return 0.0
 	return _rest.get_width() / maxf(_rest.get_height(), _opened.get_height())
 
 
-## Draws the thing at a height in pixels. Standing on the shelf it makes room for itself.
-func set_thing_tall(tall: float) -> void:
-	if is_equal_approx(tall, _thing_tall):
+## Draws the prop at `height` pixels. On the shelf the button grows to fit it.
+func set_thing_tall(height: float) -> void:
+	if is_equal_approx(height, _thing_tall):
 		return
-	_thing_tall = tall
+	_thing_tall = height
 	if _cubby == null and not _under:
-		custom_minimum_size.y = tall
+		custom_minimum_size.y = height
 	_take_margins()
 	_behind.queue_redraw()
 
 
-## How far the words are from their label's edge at the nearer side, in pixels, for tests.
+## Space between the label text and the label's edge on each side, in pixels.
 func words_clear() -> float:
 	var plate: Rect2 = plate_rect()
 	var font: Font = get_theme_font("font")
 	var px: int = get_theme_font_size("font_size")
-	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	return (plate.size.x - wide) / 2.0
+	var text_width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return (plate.size.x - text_width) / 2.0
 
 
-## Shows another face at rest, as a tile turned over or a dish eaten from. The motion
-## that goes with it shows the change; the face before stays for a turn to show. turned
-## counts a turn to the same picture too. A thing with one picture keeps it under the hand.
+## Switches the prop's resting face to part `part_name`, keeping the previous face for a
+## turn animation. A change to the same picture is ignored unless `turned` is true.
 func face(part_name: String, turned: bool = false) -> void:
-	var shown: Texture2D = RoomKit.art(part_name)
-	if shown == _rest and not turned:
+	var new_face: Texture2D = RoomKit.art(part_name)
+	if new_face == _rest and not turned:
 		return
-	_opened = shown if _opened == _rest else _opened
+	_opened = new_face if _opened == _rest else _opened
 	_before = _rest
-	_rest = shown
+	_rest = new_face
 	_behind.queue_redraw()
 
 
-## Plays the thing's motion once, as it is used.
+## Plays the prop's motion once.
 func play(kind: ThingMotion.Kind) -> void:
 	mover.play(kind)
 
 
-## Holds the thing in its motion's end while on, as spectacles stay open, and lets go.
+## Holds the prop at the end of its motion while `on` is true, then releases it.
 func hold(kind: ThingMotion.Kind, on: bool) -> void:
 	mover.hold(kind, on)
 
 
-## The face the thing rests with, for tests.
+## The face the prop rests with.
 func rest_face() -> Texture2D:
 	return _rest
 
 
-## The face the thing is drawn with now, under the hand or mid-motion, for tests.
+## The face the prop is drawn with now, including hover and motion.
 func drawn_face() -> Texture2D:
 	return _posed()
 
 
-## Where the thing is in its motion, for tests.
+## The prop's current pose.
 func pose() -> ThingPose:
 	return _pose
 
@@ -239,7 +230,7 @@ func _take_margins() -> void:
 		_take_margins_under()
 		return
 	var boards: Vector4 = Cubby.boards(_cubby, self, false)
-	# One change of the theme for the four margins, not one for each.
+	# Batch the four margin changes into one theme update.
 	begin_bulk_theme_override()
 	_margins.content_margin_left = boards.x + _thing_wide() + room.label_inset.x
 	_margins.content_margin_top = boards.y + room.label_inset.y
@@ -247,12 +238,14 @@ func _take_margins() -> void:
 	_margins.content_margin_bottom = boards.w + room.label_inset.w
 	end_bulk_theme_override()
 	if plate_least != Vector2.ZERO:
-		var across: float = boards.x + _thing_wide() + boards.z + plate_least.x
-		var thing: float = _thing_tall if _rest != null else 0.0
-		custom_minimum_size = Vector2(across, maxf(plate_least.y + boards.y + boards.w, thing))
+		var plate_width: float = boards.x + _thing_wide() + boards.z + plate_least.x
+		var prop_height: float = _thing_tall if _rest != null else 0.0
+		custom_minimum_size = Vector2(
+			plate_width, maxf(plate_least.y + boards.y + boards.w, prop_height)
+		)
 
 
-## Margins for a thing over its label: the words stand on the label, as wide as the thing.
+## Margins for a prop over its label: the label is as wide as the prop.
 func _take_margins_under() -> void:
 	var room: StoreRoom = RoomKit.ROOM
 	begin_bulk_theme_override()
@@ -264,35 +257,37 @@ func _take_margins_under() -> void:
 	custom_minimum_size.x = _thing_tall * thing_shape() if _rest != null else 0.0
 
 
-## Where the label's plate lies, in the button's own pixels.
+## Rectangle of the label plate, in the button's own pixels.
 func plate_rect() -> Rect2:
 	var room: StoreRoom = RoomKit.ROOM
 	if _under:
-		var under: float = _stand() + foot_gap
-		return Rect2(0.0, under, size.x, maxf(size.y - under, 0.0))
+		var label_top: float = _stand() + foot_gap
+		return Rect2(0.0, label_top, size.x, maxf(size.y - label_top, 0.0))
 	var boards: Vector4 = Cubby.boards(_cubby, self, true)
-	var tall: float = get_theme_font("font").get_height(get_theme_font_size("font_size"))
-	tall = maxf(tall + room.label_inset.y + room.label_inset.w, plate_least.y)
+	var label_height: float = get_theme_font("font").get_height(get_theme_font_size("font_size"))
+	label_height = maxf(label_height + room.label_inset.y + room.label_inset.w, plate_least.y)
 	var inside: float = size.y - boards.y - boards.w
-	var left: float = boards.x + _thing_wide()
-	var top: float = boards.y + maxf((inside - tall) / 2.0, 0.0)
-	var made: Rect2 = Rect2(left, top, size.x - boards.z - left, minf(tall, inside))
-	if _cubby != null and made.size.x > 0.0:
-		made.size.x += made.end.x - _label.painted_rect(made).end.x
-	return made
+	var left_edge: float = boards.x + _thing_wide()
+	var top: float = boards.y + maxf((inside - label_height) / 2.0, 0.0)
+	var rect: Rect2 = Rect2(
+		left_edge, top, size.x - boards.z - left_edge, minf(label_height, inside)
+	)
+	if _cubby != null and rect.size.x > 0.0:
+		rect.size.x += rect.end.x - _label.painted_rect(rect).end.x
+	return rect
 
 
-## The room the thing stands in over its label's gap: the row's, or its own height.
+## Height reserved for the prop above its label: the row's, or the prop's own height.
 func _stand() -> float:
 	return maxf(stand_tall, _thing_tall)
 
 
-## The scale the thing is drawn at: the taller of its two states fills its height.
+## Scale the prop is drawn at, so the taller of its two states fills its height.
 func _thing_scale() -> float:
 	return _thing_tall / maxf(_rest.get_height(), _opened.get_height())
 
 
-## The width the thing takes, with its gap to the label.
+## Width of the prop plus its gap to the label.
 func _thing_wide() -> float:
 	if _rest == null:
 		return 0.0
@@ -313,20 +308,20 @@ func _on_held(on: bool) -> void:
 
 func _show_state() -> void:
 	_shown_off = disabled
-	var to: float = 1.0 if shows_open() else 0.0
+	var target: float = 1.0 if shows_open() else 0.0
 	_behind.queue_redraw()
 	_glow.queue_redraw()
 	if UiMotion.reduced():
-		_set_open(to)
+		_set_open(target)
 		return
 	var tween: Tween = UiMotion.hold(self, OPEN_META, create_tween())
 	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_method(_set_open, _open, to, open_time)
+	tween.tween_method(_set_open, _open, target, open_time)
 
 
-func _take_pose(made: ThingPose) -> void:
-	var turned: bool = made.face != _pose.face
-	_pose = made
+func _take_pose(new_pose: ThingPose) -> void:
+	var turned: bool = new_pose.face != _pose.face
+	_pose = new_pose
 	_behind.queue_redraw()
 	if turned:
 		_glow.queue_redraw()
@@ -344,33 +339,33 @@ func _draw_boards() -> void:
 
 
 func _draw_behind() -> void:
-	var to: RID = _behind.get_canvas_item()
+	var canvas_item: RID = _behind.get_canvas_item()
 	_drawn_spent = disabled and not _under
 	var plate: Rect2 = plate_rect()
 	plate.position.y += _pose.jolt
-	(_label_off if _drawn_spent else _label).draw(to, plate)
+	(_label_off if _drawn_spent else _label).draw(canvas_item, plate)
 	if _rest != null:
 		var box: Rect2 = _thing_box()
-		RoomShadow.draw(to, box, RoomShadow.Kind.STANDS)
-		RenderingServer.canvas_item_add_set_transform(to, _pose.transform_in(box))
-		_posed().draw_rect(to, box, false)
+		RoomShadow.draw(canvas_item, box, RoomShadow.Kind.STANDS)
+		RenderingServer.canvas_item_add_set_transform(canvas_item, _pose.transform_in(box))
+		_posed().draw_rect(canvas_item, box, false)
 		if inks.is_valid():
-			inks.call(to, box, _posed(), _pose.face == ThingPose.Face.BEFORE)
-		RenderingServer.canvas_item_add_set_transform(to, Transform2D.IDENTITY)
+			inks.call(canvas_item, box, _posed(), _pose.face == ThingPose.Face.BEFORE)
+		RenderingServer.canvas_item_add_set_transform(canvas_item, Transform2D.IDENTITY)
 		if _pose.flecks >= 0.0:
-			ThingPose.draw_flecks(to, box, _pose.flecks)
+			ThingPose.draw_flecks(canvas_item, box, _pose.flecks)
 
 
-## The thing and its label in their own shapes, moved by offset, for the glow.
-func _draw_shape(to: RID, offset: Vector2, strength: Color) -> void:
+## Draws the prop and label shapes shifted by `offset`, in `color`, for the glow.
+func _draw_shape(canvas_item: RID, offset: Vector2, color: Color) -> void:
 	var plate: Rect2 = plate_rect()
-	_label.draw_shape(to, Rect2(plate.position + offset, plate.size), strength)
+	_label.draw_shape(canvas_item, Rect2(plate.position + offset, plate.size), color)
 	if _rest != null:
 		var box: Rect2 = _thing_box()
-		_posed().draw_rect(to, Rect2(box.position + offset, box.size), false, strength)
+		_posed().draw_rect(canvas_item, Rect2(box.position + offset, box.size), false, color)
 
 
-## The thing as it is drawn now: shut in the first half of its way open, opened in the second.
+## The prop's face: the rest face in the first half of opening, the open face in the second.
 func _shown() -> Texture2D:
 	return _opened if _open > 0.5 else _rest
 
@@ -387,7 +382,7 @@ func _posed() -> Texture2D:
 	return _shown()
 
 
-## Where the thing stands, its foot's left end on the floor or shelf, giving as it changes.
+## Rectangle of the prop, with its foot on the floor or shelf, squashing as it opens.
 func _thing_box() -> Rect2:
 	var boards: Vector4 = Cubby.boards(_cubby, self, true)
 	var foot: Vector2 = Vector2(boards.x, size.y - boards.w)

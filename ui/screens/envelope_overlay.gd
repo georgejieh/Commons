@@ -1,50 +1,38 @@
 class_name EnvelopeOverlay
 extends Control
-## An envelope opened over the shop page (ADR 0021). A Scrim dims the page and takes its
-## clicks, the envelope comes to the middle and is opened in one beat, and its papers
-## slide out into a row (EnvelopeOpening); a click or an accept ends that act at once. A
-## paper is kept by clicking it. Under the row, EnvelopeDetail
-## explains the pointed paper where papers do not print their own rules, then one Take
-## Nothing. Keeping a paper lifts it
-## under a seal, Kept, or Issued with each Rate ticking for a Directive, while the others
-## fall away; taking nothing lets them all fall. Then the overlay closes and frees
-## everything it made. Reduced motion skips to each end. A card for the deck is kept
-## through the deck sheet, which asks for the card it replaces (EnvelopeExchange, ADR
-## 0042); backing out of it leaves the envelope as it was.
-##
-## Keyboard and gamepad: focus lands on the first paper that can be kept, left and right
-## move, accept keeps. Cancel never throws an envelope away at once: it moves focus to
-## Take Nothing, whose words then ask for a second cancel, which confirms it.
+## An envelope opened over the shop page: its papers slide out into a row (EnvelopeOpening),
+## clicking one keeps it and the others fall away, and Take Nothing discards all. EnvelopeDetail
+## explains the hovered paper. Cancel moves focus to Take Nothing; a second cancel confirms it.
+## The overlay frees itself after closing.
 
-## The envelope is answered and the overlay is gone.
+## Emitted when the envelope has been answered and the overlay is gone.
 signal closed
 
-## The gap between papers in the row, in pixels.
+## Gap between papers in the row, in pixels.
 const GAP: int = 20
-## The gap between the parts of the column, in pixels.
+## Gap between the parts of the column, in pixels.
 const ROW_GAP: int = 10
-## Inside the heading paper's printed border, which ends 17 px in.
+## Padding that keeps the heading inside the paper's printed border, which ends 17 px in.
 const HEADING_PADDING: int = 22
 ## Seconds the kept paper takes to lift.
 const KEEP_TIME: float = 0.2
-## Seconds the seal holds on a kept paper before the others fall.
+## Seconds the seal stays on the kept paper before the overlay fades.
 const SEAL_HOLD: float = 0.9
-## Seconds between one Rate's tick and the next, for an issued Directive.
+## Seconds between Rate ticks for an issued Directive.
 const TICK_STAGGER: float = 0.12
 ## Seconds the overlay takes to fade as it closes.
 const CLOSE_TIME: float = 0.22
-## How far the kept paper rises, in pixels.
+## Distance the kept paper rises, in pixels.
 const KEEP_RISE: float = 26.0
-## The scale a kept paper grows to as it lifts.
+## Scale the kept paper grows to while lifting.
 const KEEP_SCALE: float = 1.06
-## The seal's width as a share of the kept item's; it sits on the item's foot, above the
-## caption under it.
+## Seal width as a share of the kept item's width.
 const SEAL_SHARE: float = 0.62
-## How much of the seal's width overhangs the kept item's right edge, as a share.
+## Share of the seal's width that overhangs the kept item's right edge.
 const SEAL_OVERHANG: float = 0.5
-## The instruction under the envelope's name.
+## Font size of the instruction under the envelope's name.
 const ASK_SIZE: int = 18
-## Kept clear between the column and the screen's top and bottom.
+## Minimum gap between the column and the top and bottom of the screen.
 const EDGE: float = 16.0
 
 ## Explains the paper hovered or focused.
@@ -57,18 +45,18 @@ var _column: VBoxContainer = VBoxContainer.new()
 var _row: HBoxContainer = HBoxContainer.new()
 var _papers: Array[ChoicePaper] = []
 var _nothing: Button = ScreenKit.button("", CommonsTheme.GHOST)
-## True once a cancel has asked for a second, which Take Nothing's words say.
+## True after a first cancel, while Take Nothing asks for a second.
 var _confirming: bool = false
 var _pointed_title: String = ""
-## The instruction under the envelope's name, and the one reason none of its papers can
-## be kept when they all share it, said there once.
+## Instruction label under the envelope's name; also shows the one reason when none of the
+## papers can be kept.
 var _ask: Label = ScreenKit.label("", ASK_SIZE)
 var _refused: String = ""
 var _seal: InkSeal = InkSeal.new()
 var _opening: EnvelopeOpening = EnvelopeOpening.new()
 var _busy: bool = true
 var _blocks: Dictionary[String, Control] = {}
-## Keeps a card for the deck through the page's deck sheet.
+## Keeps a deck card through the page's deck sheet.
 var _exchange: EnvelopeExchange
 
 
@@ -78,11 +66,15 @@ func _init() -> void:
 	z_index = ScreenKit.LAYER_ENVELOPE
 
 
-## Opens shelf's envelope over the page, from where its offer stood. Without animate, or
-## under reduced motion, the papers are laid out at once, as after a load. A card for the
-## deck is kept through sheet, which stands over the envelope.
+## Opens `shelf`'s envelope over the page, starting from the screen rect `offer_rect`.
+## Without `animate`, or with reduced motion, the papers are laid out at once. Deck cards
+## are kept through `sheet`.
 func open(
-	controller: RunController, shelf: EnvelopeShelf, from: Rect2, animate: bool, sheet: DeckSheet
+	controller: RunController,
+	shelf: EnvelopeShelf,
+	offer_rect: Rect2,
+	animate: bool,
+	sheet: DeckSheet
 ) -> void:
 	_controller = controller
 	_shelf = shelf
@@ -103,7 +95,7 @@ func open(
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_column.add_child(_row)
 	_fill_row()
-	# Always in the tree, so it is freed with the overlay; hidden, it takes no room.
+	# Always in the tree so it is freed with the overlay; when hidden it takes no space.
 	_column.add_child(detail)
 	detail.visible = EnvelopeDetail.needed(_shelf)
 	if detail.visible:
@@ -122,52 +114,52 @@ func open(
 	add_child(_seal)
 	_wire_focus()
 	if animate and not UiMotion.reduced():
-		_opening.play(self, _dim, _figure, _column, _papers, from, _settle)
+		_opening.play(self, _dim, _figure, _column, _papers, offer_rect, _settle)
 	else:
 		_settle()
 
 
-## The papers in order, for tests and playtests.
+## The papers in order, for tests.
 func papers() -> Array[ChoicePaper]:
 	return _papers.duplicate()
 
 
-## The Take Nothing button, for tests and the playtest.
+## The Take Nothing button, for tests.
 func nothing_button() -> Button:
 	return _nothing
 
 
-## True while the opening, a keeping or a falling away is acted out.
+## True while the opening, keeping or falling animation plays.
 func is_busy() -> bool:
 	return _busy
 
 
-## The instruction under the envelope's name, for tests.
+## Text of the instruction under the envelope's name, for tests.
 func asked() -> String:
 	return _ask.text
 
 
-## Take Nothing asks for a second cancel, as it does after the first.
+## True while Take Nothing is asking for a second cancel.
 func asks_to_confirm() -> bool:
 	return _confirming
 
 
-## The seal pressed on the kept paper, for tests.
+## The seal shown on the kept paper, for tests.
 func seal() -> InkSeal:
 	return _seal
 
 
-## The envelope's drawing, for tests.
+## The envelope figure, for tests.
 func figure() -> EnvelopeFigure:
 	return _figure
 
 
-## The pointed paper's name, which the explanation under the row shows when there is one.
+## Title of the hovered paper, as shown in the detail panel.
 func shown_title() -> String:
 	return _pointed_title
 
 
-## The overlay's main pieces by name, which must fit the screen without overlapping.
+## The overlay's main controls by name; they must fit the screen without overlapping.
 func blocks() -> Dictionary[String, Control]:
 	return _blocks.duplicate()
 
@@ -195,18 +187,18 @@ func _heading() -> Control:
 	return sheet
 
 
-## One paper per item, each in a place of its own so it can move while the row holds.
+## Creates one paper per item, each in its own slot so it can move while the row stays put.
 func _fill_row() -> void:
-	var item: Vector2 = ChoicePaper.item_for(_shelf.count())
-	var strips: bool = ChoicePaper.needs_strips(_shelf)
+	var item_size: Vector2 = ChoicePaper.item_for(_shelf.count())
+	var has_strips: bool = ChoicePaper.needs_strips(_shelf)
 	for index: int in _shelf.count():
 		var place: Control = Control.new()
-		place.custom_minimum_size = ChoicePaper.size_for(item, strips)
+		place.custom_minimum_size = ChoicePaper.size_for(item_size, has_strips)
 		place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_row.add_child(place)
 		var paper: ChoicePaper = ChoicePaper.new()
-		paper.setup(index, item, strips)
-		# In the tree first: a card view is only ready to show a card once it is in it.
+		paper.setup(index, item_size, has_strips)
+		# Added to the tree first: a card view can show a card only once it is in the tree.
 		place.add_child(paper)
 		var kind: int = _shelf.kind(index)
 		if kind == EnvelopeShelf.KIND_DIRECTIVE:
@@ -215,18 +207,18 @@ func _fill_row() -> void:
 			paper.show_campaign(_controller, _shelf.item_id(index))
 		else:
 			paper.show_card(_controller, kind, _shelf.card(index))
-		# A reason every paper shares is said once, over the row; each paper says only no.
-		var why: String = _shelf.refusal_key(index)
-		if not why.is_empty() and not _refused.is_empty():
-			why = "envelope.refused.short"
-		paper.set_takeable(why.is_empty(), "" if why.is_empty() else tr(why))
+		# A reason shared by every paper is shown once above the row; each paper shows a short one.
+		var refusal: String = _shelf.refusal_key(index)
+		if not refusal.is_empty() and not _refused.is_empty():
+			refusal = "envelope.refused.short"
+		paper.set_takeable(refusal.is_empty(), "" if refusal.is_empty() else tr(refusal))
 		paper.pointed.connect(_point)
 		paper.kept.connect(_keep)
 		_papers.append(paper)
 
 
-## Left and right move along the papers, down goes to Take Nothing and up comes back;
-## nothing leads out of the overlay.
+# Left and right move between papers, down goes to Take Nothing and up returns. Focus never
+# leaves the overlay.
 func _wire_focus() -> void:
 	var keeps: Array[Button] = []
 	for paper: ChoicePaper in _papers:
@@ -250,7 +242,6 @@ func _wire_focus() -> void:
 	_nothing.focus_previous = _nothing.get_path_to(keeps[-1] if not keeps.is_empty() else back)
 
 
-## Everything at rest and ready to choose.
 func _settle() -> void:
 	_figure.visible = false
 	_dim.modulate.a = 1.0
@@ -264,14 +255,14 @@ func _settle() -> void:
 		if paper.is_takeable():
 			paper.keep.grab_focus()
 			return
-	# None can be kept: the first is explained all the same, so the paper under the row
-	# is never blank. Focus then goes to Take Nothing, which leaves that text standing.
+	# No paper can be kept: explain the first anyway so the detail panel is never blank, then
+	# focus Take Nothing.
 	if not _papers.is_empty():
 		_point(0)
 	_nothing.grab_focus()
 
 
-## Shows the pointed paper's name and rules, with why it cannot be kept when it cannot.
+## Shows the name and rules of paper `index`, and why it cannot be kept if it cannot.
 func _point(index: int) -> void:
 	for paper: ChoicePaper in _papers:
 		paper.set_cursor(paper.index == index)
@@ -288,7 +279,7 @@ func _point(index: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	if _opening.is_playing():
-		# The act is ended, and the input with it: a second one chooses.
+		# This input only ends the animation; a second input makes a choice.
 		if EnvelopeOpening.ends(event):
 			get_viewport().set_input_as_handled()
 			_opening.stop()
@@ -306,33 +297,33 @@ func _input(event: InputEvent) -> void:
 	_ask_confirm(true)
 
 
-func _ask_confirm(on: bool) -> void:
-	_confirming = on
-	_nothing.text = tr("envelope.nothing.confirm" if on else "envelope.nothing")
+func _ask_confirm(confirming: bool) -> void:
+	_confirming = confirming
+	_nothing.text = tr("envelope.nothing.confirm" if confirming else "envelope.nothing")
 
 
-## Keeps the paper: the pick is sent now, or once the deck sheet has named the card a deck
-## card replaces, then acted out.
+# Keeps paper `index`: sends the pick now, or after the deck sheet names the card it
+# replaces, then plays the animation.
 func _keep(index: int) -> void:
 	if _busy or not _papers[index].is_takeable() or _exchange.is_open():
 		return
 	if _shelf.is_deck_card(index):
 		_exchange.ask(_controller, _shelf, index)
 		return
-	var directive: bool = _shelf.kind(index) == EnvelopeShelf.KIND_DIRECTIVE
-	var issued: String = _shelf.item_id(index) if directive else ""
+	var is_directive: bool = _shelf.kind(index) == EnvelopeShelf.KIND_DIRECTIVE
+	var issued_id: String = _shelf.item_id(index) if is_directive else ""
 	var before: Array[int] = []
-	if directive:
-		before = DirectiveSheet.rates(_controller, issued)
+	if is_directive:
+		before = DirectiveSheet.rates(_controller, issued_id)
 	if _controller.envelope_pick(index) == RunController.OK:
-		_act_out(index, issued, before)
+		_act_out(index, issued_id, before)
 
 
-## The kept paper lifts under its seal while the others fall, then the overlay closes. An
-## issued Directive's Rates tick up from before.
-func _act_out(index: int, issued: String = "", before: Array[int] = []) -> void:
+# Lifts the kept paper under its seal while the others fall, then closes the overlay. An
+# issued Directive's Rates tick up from `before`.
+func _act_out(index: int, issued_id: String = "", before: Array[int] = []) -> void:
 	var paper: ChoicePaper = _papers[index]
-	var directive: bool = not issued.is_empty()
+	var is_directive: bool = not issued_id.is_empty()
 	Audio.play(AudioEvents.STORE_BUY)
 	if UiMotion.reduced():
 		_finish()
@@ -342,42 +333,43 @@ func _act_out(index: int, issued: String = "", before: Array[int] = []) -> void:
 		func(other: ChoicePaper) -> bool: return other != paper
 	)
 	EnvelopeOpening.fall(others)
-	# Once a paper is kept, Take Nothing is done with: it fades from under the seal.
+	# Take Nothing is disabled once a paper is kept and fades out.
 	_nothing.disabled = true
 	_nothing.create_tween().tween_property(_nothing, "modulate:a", 0.0, KEEP_TIME)
 	paper.z_index = ScreenKit.LAYER_LIFTED
-	var word: String = tr("directive.issued" if directive else "envelope.kept")
+	var seal_text: String = tr("directive.issued" if is_directive else "envelope.kept")
 	var tween: Tween = create_tween()
 	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(paper, "position:y", -KEEP_RISE, KEEP_TIME)
 	tween.parallel().tween_property(paper, "scale", Vector2.ONE * KEEP_SCALE, KEEP_TIME)
-	tween.tween_callback(_press_seal.bind(paper, word))
-	if directive:
-		DirectiveSheet.tick(tween, _controller, issued, paper.lines, before, TICK_STAGGER)
+	tween.tween_callback(_press_seal.bind(paper, seal_text))
+	if is_directive:
+		DirectiveSheet.tick(tween, _controller, issued_id, paper.lines, before, TICK_STAGGER)
 		tween.tween_interval(UiMotion.PRESETS.count_time)
 	tween.tween_interval(SEAL_HOLD)
 	tween.tween_property(self, "modulate:a", 0.0, CLOSE_TIME)
 	tween.tween_callback(_finish)
 
 
-## Where a control is drawn on screen, its scale counted, which get_global_rect leaves out.
+## Screen rect of `control` including its scale, which get_global_rect omits.
 static func shown_rect(control: Control) -> Rect2:
-	var shown: Transform2D = control.get_global_transform()
-	return Rect2(shown.origin, control.size * shown.get_scale())
+	var screen_transform: Transform2D = control.get_global_transform()
+	return Rect2(screen_transform.origin, control.size * screen_transform.get_scale())
 
 
-## The seal lands on the kept item's foot at its right edge, half of it off the paper,
-## so the name, the mark and the caption under the item stay in sight.
-func _press_seal(paper: ChoicePaper, word: String) -> void:
-	var shown: Rect2 = shown_rect(paper.item)
-	var wide: float = shown.size.x * SEAL_SHARE
-	_seal.prepare(word, ScreenKit.RED, wide)
-	var middle: Vector2 = shown.end - Vector2(wide * (0.5 - SEAL_OVERHANG), wide * 0.5)
-	_seal.position = middle - global_position - _seal.size / 2.0
+# Places the seal at the bottom right of the kept item, half off the paper, so the name,
+# mark and caption stay visible.
+func _press_seal(paper: ChoicePaper, seal_text: String) -> void:
+	var item_rect: Rect2 = shown_rect(paper.item)
+	var seal_width: float = item_rect.size.x * SEAL_SHARE
+	_seal.prepare(seal_text, ScreenKit.RED, seal_width)
+	var seal_centre: Vector2 = (
+		item_rect.end - Vector2(seal_width * (0.5 - SEAL_OVERHANG), seal_width * 0.5)
+	)
+	_seal.position = seal_centre - global_position - _seal.size / 2.0
 	_seal.press()
 
 
-## Takes nothing: every paper falls away, then the overlay closes.
 func _take_nothing() -> void:
 	if _busy:
 		return

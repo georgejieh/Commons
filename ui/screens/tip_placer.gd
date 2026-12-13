@@ -1,16 +1,14 @@
 class_name TipPlacer
 extends Node
-## Stands the engine's own tooltips where SlipPlacer stands every slip: right beside the
-## control they explain, above it or below it first, never over it or its own button.
-## The engine puts a tooltip at the pointer, which lays it over the very thing hovered;
-## this moves it once the engine has shown it, before it is drawn. One watches the whole
-## tree from the app.
+## Moves the engine's tooltips beside the control they explain, as SlipPlacer does for
+## slips, instead of at the pointer where they would cover it. One instance watches the
+## whole tree.
 
-## How the engine marks its tooltip's panel.
+## Theme type variation the engine gives its tooltip panel.
 const VARIATION: StringName = &"TooltipPanel"
-## The room, in pixels, between a tooltip and the control it explains.
+## Gap in pixels between a tooltip and the control it explains.
 const GAP: float = 10.0
-## The room, in pixels, a tooltip keeps from the screen's edge.
+## Margin in pixels a tooltip keeps from the screen edge.
 const EDGE: float = 12.0
 
 
@@ -18,7 +16,7 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_added)
 
 
-## Moves a tooltip's panel beside the control it was added to. Anything else is left be.
+## Moves `panel` beside the control it belongs to; ignores anything that is not a tooltip.
 func settle(panel: Window) -> void:
 	if not is_instance_valid(panel) or not _is_tooltip(panel):
 		return
@@ -32,11 +30,12 @@ func settle(panel: Window) -> void:
 	var screen: Rect2 = owner_control.get_viewport().get_visible_rect().grow(-EDGE)
 	var keep: Rect2 = subject(owner_control)
 	var root: Node = owner_control.get_viewport()
-	var at: Vector2 = SlipPlacer.place(Vector2(panel.size), keep, GAP, screen, root, panel)
-	panel.position = Vector2i(at.round())
+	var tip_position: Vector2 = SlipPlacer.place(
+		Vector2(panel.size), keep, GAP, screen, root, panel
+	)
+	panel.position = Vector2i(tip_position.round())
 
 
-## True for the panel the engine shows a tooltip in.
 static func _is_tooltip(panel: Window) -> bool:
 	return (
 		panel is PopupPanel
@@ -44,8 +43,8 @@ static func _is_tooltip(panel: Window) -> bool:
 	)
 
 
-## What a tooltip on control keeps off: the control and every button inside it, which may
-## stand past its edge; for a SlipTip, what it says it keeps off.
+## Screen rect a tooltip on `control` must avoid: the control and its buttons (which may
+## extend past its edge); for a SlipTip, its own `tip_keep()`.
 static func subject(control: Control) -> Rect2:
 	var tipped: SlipTip = control as SlipTip
 	if tipped != null:

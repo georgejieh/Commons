@@ -1,53 +1,51 @@
 class_name PaperTicket
 extends RefCounted
-## A small paper ticket as the village has it (art/STYLE.md, "Nothing is clean"): a
-## ration-ticket stub with notched ends and a torn perforation, yellowed, foxed and
-## thumbed from corruption stage 0, and worse at every stage by BowlGrime.wear(). Each
-## ticket draws from its own fixed seed, so the same ticket always looks the same.
+## Draws a ration-ticket stub with notched ends and a perforation, yellowed and stained, with
+## more wear as BowlGrime.wear() rises. Each ticket uses a fixed seed, so it looks the same
+## every time.
 
-## Warm, like the other village papers, and aged gently, so a row of tickets never reads
-## as grey.
+## Base paper colour; warm so a row of tickets never looks grey.
 const PAPER: Color = Color("ecd29a")
-## The base of every ticket's random stream, moved on by the ticket's number, so each looks the
-## same every time.
+## Base random seed; the ticket's index is added so each ticket looks the same every time.
 const SEED: int = 6143
-## How deep, in pixels, the notch cut out of each end of the stub goes.
+## Depth of the notch at each end of the stub, in pixels.
 const NOTCH: float = 5.0
-## How many foxing specks a ticket gets: the fewest when unworn (x), the most when worn through (y).
+## Number of foxing specks: x with no wear, y at full wear.
 const SPECKS: Vector2i = Vector2i(4, 26)
-## How strongly the empty part of a meter band shows.
+## Opacity of the empty part of a meter band.
 const CHANNEL_ALPHA: float = 0.18
 
 
-## The ticket's paper at a wear: a little darker and duller as the stage deepens.
-static func paper(worn: float) -> Color:
-	return PAPER.lerp(BowlGrime.BONE, 0.2 * worn).darkened(0.02 + 0.15 * worn)
+## Paper colour at wear level `wear_amount`; darker and duller as wear rises.
+static func paper(wear_amount: float) -> Color:
+	return PAPER.lerp(BowlGrime.BONE, 0.2 * wear_amount).darkened(0.02 + 0.15 * wear_amount)
 
 
-## The ticket filling rect, with a coloured band down its left end. fill is how much of
-## the band is inked, from its foot: all of it at 1, a meter's share below that over a
-## faint empty channel, and no band at all when negative.
+## Draws the ticket filling `rect` with a `band` colour strip down its left end. `fill` is
+## the inked share of the band from the bottom: 1 is all of it, less than 1 leaves a faint
+## empty channel above, and a negative value draws no band. `index` seeds the wear marks.
 static func draw(
-	canvas: CanvasItem, rect: Rect2, worn: float, which: int, band: Color, fill: float = 1.0
+	canvas: CanvasItem, rect: Rect2, wear_amount: float, index: int, band: Color, fill: float = 1.0
 ) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = SEED + 97 * which
-	var body: PackedVector2Array = _outline(rect, rng, worn)
-	canvas.draw_colored_polygon(body, Color(paper(worn), 1.0))
+	rng.seed = SEED + 97 * index
+	var body: PackedVector2Array = _outline(rect, rng, wear_amount)
+	canvas.draw_colored_polygon(body, Color(paper(wear_amount), 1.0))
 	if fill >= 0.0:
-		_band(canvas, rect, worn, band, minf(fill, 1.0))
-	_perforate(canvas, rect, worn)
-	_grime(canvas, rect, rng, worn)
+		_band(canvas, rect, wear_amount, band, minf(fill, 1.0))
+	_perforate(canvas, rect, wear_amount)
+	_grime(canvas, rect, rng, wear_amount)
 	canvas.draw_polyline(
 		body + PackedVector2Array([body[0]]), Color(ScreenKit.PAPER_EDGE, 0.6), 1.2
 	)
 
 
-## The band down the left end, inked from its foot to fill; an empty channel shows
-## faintly above it, so a part-filled band reads as a meter.
-static func _band(canvas: CanvasItem, rect: Rect2, worn: float, band: Color, fill: float) -> void:
+# Draws the band down the left end, inked from the bottom up to `fill`.
+static func _band(
+	canvas: CanvasItem, rect: Rect2, wear_amount: float, band: Color, fill: float
+) -> void:
 	var strip: Rect2 = Rect2(rect.position + Vector2(3, 4), Vector2(5, rect.size.y - 8))
-	var ink: Color = BowlGrime.aged(band, worn * 0.8)
+	var ink: Color = BowlGrime.aged(band, wear_amount * 0.8)
 	if fill < 1.0:
 		canvas.draw_rect(strip, Color(ink, CHANNEL_ALPHA))
 		canvas.draw_rect(strip, Color(ink, 0.85), false, 1.0)
@@ -56,51 +54,53 @@ static func _band(canvas: CanvasItem, rect: Rect2, worn: float, band: Color, fil
 	canvas.draw_rect(full, Color(ink, 0.85))
 
 
-## Corners out of true, a notch out of each end, and the top right thumbed round.
-static func _outline(rect: Rect2, rng: RandomNumberGenerator, worn: float) -> PackedVector2Array:
-	# Less than a third of a notch, so the notched ends never cross at the deep stages.
-	var jitter: float = minf(0.6 + 1.4 * worn, NOTCH * 0.3)
-	var middle: float = rect.position.y + rect.size.y / 2.0
-	var thumb: float = 3.0 + 6.0 * worn
+# Returns the outline: uneven corners, a notch at each end and a rounded top right corner.
+static func _outline(
+	rect: Rect2, rng: RandomNumberGenerator, wear_amount: float
+) -> PackedVector2Array:
+	# Under a third of the notch depth so the notches never cross at high wear.
+	var jitter: float = minf(0.6 + 1.4 * wear_amount, NOTCH * 0.3)
+	var mid_y: float = rect.position.y + rect.size.y / 2.0
+	var thumb: float = 3.0 + 6.0 * wear_amount
 	var points: PackedVector2Array = [
 		rect.position,
 		Vector2(rect.end.x - thumb, rect.position.y),
 		Vector2(rect.end.x, rect.position.y + thumb),
-		Vector2(rect.end.x, middle - NOTCH),
-		Vector2(rect.end.x - NOTCH, middle),
-		Vector2(rect.end.x, middle + NOTCH),
+		Vector2(rect.end.x, mid_y - NOTCH),
+		Vector2(rect.end.x - NOTCH, mid_y),
+		Vector2(rect.end.x, mid_y + NOTCH),
 		rect.end,
 		Vector2(rect.position.x, rect.end.y),
-		Vector2(rect.position.x, middle + NOTCH),
-		Vector2(rect.position.x + NOTCH, middle),
-		Vector2(rect.position.x, middle - NOTCH),
+		Vector2(rect.position.x, mid_y + NOTCH),
+		Vector2(rect.position.x + NOTCH, mid_y),
+		Vector2(rect.position.x, mid_y - NOTCH),
 	]
 	for index: int in points.size():
 		points[index] += Vector2(rng.randf_range(-jitter, jitter), rng.randf_range(-jitter, jitter))
 	return points
 
 
-## A torn line of holes across the stub, where it would be cut from the sheet.
-static func _perforate(canvas: CanvasItem, rect: Rect2, worn: float) -> void:
+# Draws a line of holes across the stub where it tears off.
+static func _perforate(canvas: CanvasItem, rect: Rect2, wear_amount: float) -> void:
 	var y: float = rect.end.y - minf(14.0, rect.size.y * 0.22)
-	var hole: Color = Color(ScreenKit.WORN_PRINT, 0.35 + 0.3 * worn)
+	var hole: Color = Color(ScreenKit.WORN_PRINT, 0.35 + 0.3 * wear_amount)
 	var x: float = rect.position.x + 10.0
 	while x < rect.end.x - 6.0:
 		canvas.draw_circle(Vector2(x, y), 0.9, hole)
 		x += 5.0
 
 
-## Foxing specks, a thumbprint smudge and, deeper in, a tea ring.
+# Draws foxing specks, a thumbprint smudge and, at high wear, a tea ring.
 static func _grime(
-	canvas: CanvasItem, rect: Rect2, rng: RandomNumberGenerator, worn: float
+	canvas: CanvasItem, rect: Rect2, rng: RandomNumberGenerator, wear_amount: float
 ) -> void:
-	var speck: Color = Color(BowlGrime.TEA, 0.25 + 0.35 * worn)
-	for _spot: int in roundi(lerpf(SPECKS.x, SPECKS.y, worn)):
+	var speck: Color = Color(BowlGrime.TEA, 0.25 + 0.35 * wear_amount)
+	for _spot: int in roundi(lerpf(SPECKS.x, SPECKS.y, wear_amount)):
 		var at: Vector2 = rect.position + Vector2(rng.randf(), rng.randf()) * rect.size
 		canvas.draw_circle(at, rng.randf_range(0.5, 1.4), speck)
 	var thumb: Vector2 = rect.position + Vector2(rng.randf_range(0.3, 0.8), 0.75) * rect.size
-	canvas.draw_circle(thumb, rect.size.x * 0.16, Color(BowlGrime.TEA, 0.05 + 0.1 * worn))
-	if worn > 0.5:
+	canvas.draw_circle(thumb, rect.size.x * 0.16, Color(BowlGrime.TEA, 0.05 + 0.1 * wear_amount))
+	if wear_amount > 0.5:
 		var ring: Vector2 = rect.position + Vector2(rng.randf(), rng.randf()) * rect.size
-		var tea: Color = Color(BowlGrime.TEA, 0.2 * worn)
-		canvas.draw_arc(ring, rect.size.x * 0.3, 0.0, TAU, 20, tea, 1.5 + worn, true)
+		var tea: Color = Color(BowlGrime.TEA, 0.2 * wear_amount)
+		canvas.draw_arc(ring, rect.size.x * 0.3, 0.0, TAU, 20, tea, 1.5 + wear_amount, true)

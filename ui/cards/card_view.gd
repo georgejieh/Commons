@@ -1,73 +1,56 @@
 class_name CardView
 extends Control
-## One card composed from layers: frame, rank glyph from the font, suit icon,
-## a picture, enhancement overlay, seal, and the marks that outlast a round, both on the
-## left edge a fan leaves showing: an enhancement's mark under the suit pip (CardMark: a
-## Model card's rosette, a Sheaf, a Pennant or a Surplus coupon), a red chop at the foot
-## for an owner's stamp. A number card shows its suit
-## faintly in the corner; a court card or joker is a picture card, its art filling the
-## face and fading to bare card stock in the corner, where the rank and suit are printed
-## straight on, as on a playing card.
-## A wild card (ADR 0029) carries a red ribbon down the same edge, under the index. A
-## card the player took from the kitty as landlord has a tab of the ledger's oxblood cover
-## cloth tucked behind it, standing above its top edge at the left with KITTY on it
-## (KittyTab).
-## A note under the index says when a debuff makes the card rank as another, or what a
-## played wild card stands in for. The parts
-## come from CardArt, so no face is baked. bind() is the only way to show a card; views
-## come from CardPool and are reused, never instanced during a round.
+## One card face composed from layers: frame, rank, suit, picture, enhancement mark, seal,
+## owner stamp, wild ribbon, kitty tab and rank note. Parts come from CardArt.
+## bind() is the only way to show a card; views come from CardPool and are reused.
 
 ## Emitted with the card's id when the card is clicked.
 signal pressed(card_id: int)
 ## Emitted with the card's id when the pointer enters the card.
 signal hovered(card_id: int)
 
-## The suits printed in red, as suit indexes.
+## Suit indexes printed in red.
 const RED_SUITS: Array[int] = [1, 3]
-## The edge of a selection that makes a legal play: ready to throw.
+## Edge colour of a selection that is a legal play.
 const ARMED: Color = Color("f2c94c")
-## How far the card under the keyboard's or the pad's cursor rises, in pixels, as it glows.
+## How far the card under the keyboard or pad cursor rises, in pixels.
 const CURSOR_LIFT: float = 10.0
-## The type size of a rank glyph.
+## Font size of a rank glyph.
 const GLYPH_SIZE: int = 40
-## The smaller type size of a joker's word, which is longer than a rank glyph.
+## Font size of a joker's word, smaller because it is longer than a rank glyph.
 const JOKER_SIZE: int = 24
-## The shader that tilts the card toward the pointer.
+## Shader that tilts the card toward the pointer.
 const TILT_SHADER: Shader = preload("res://shaders/card_tilt.gdshader")
-## The card art every face is composed from, unless a view is given its own.
+## Card art every face is composed from, unless a view is given its own.
 const ART: CardArt = preload("res://data/ui/card_art.tres")
-## Where a number card's faint suit sits, as left, top, right and bottom offsets.
+## Position of a number card's faint suit, as left, top, right and bottom offsets.
 const PIP_BOX: Vector4 = Vector4(46, 56, 112, 160)
-## The inset of a picture card's art, as left, top, right and bottom offsets.
+## Inset of a picture card's art, as left, top, right and bottom offsets.
 const ART_BOX: Vector4 = Vector4(5, 5, 115, 163)
-## The corner of a picture card where the art fades to card stock: its size for a court
-## card.
+## Size of the corner where a court card's art fades to card stock.
 const FADE_SIZE: Vector2 = Vector2(92, 136)
-## The size of that corner for a joker's word.
+## Size of that corner for a joker's word.
 const JOKER_FADE_SIZE: Vector2 = Vector2(120, 78)
-## A paper edge around a picture card's rank, so it reads over any art.
+## Outline size around a picture card's rank, so it reads over any art.
 const RANK_OUTLINE: int = 6
-## Where a stamp's chop sits: at the foot of the left edge, the strip a fanned hand
-## leaves showing, inside the selection edge.
+## Position of a stamp's chop: the foot of the left edge, inside the selection edge.
 const CHOP_AT: Vector2 = Vector2(9, 128)
-## Where an enhancement's mark sits: down the same edge, under the suit pip.
+## Position of an enhancement's mark: down the left edge, under the suit pip.
 const ENHANCEMENT_AT: Vector2 = Vector2(13, 92)
-## Under a rank note the enhancement's mark moves down beside the chop, clear of the note.
+## Position of the enhancement's mark when a rank note shows, beside the chop.
 const ENHANCEMENT_BY_NOTE: Vector2 = Vector2(40, 128)
-## Where an enhancement's mark sits on a wild card: right of the ribbon that hangs down
-## the very edge (ADR 0029).
+## Position of the enhancement's mark on a wild card, right of the ribbon.
 const ENHANCEMENT_BY_RIBBON: Vector2 = Vector2(16, 92)
-## The rank note's left and right offsets on an ordinary card.
+## Left and right offsets of the rank note on an ordinary card.
 const NOTE_SPAN: Vector2 = Vector2(8, 72)
-## The same offsets on a wild card: right of its ribbon, and narrowed so the note still
-## shows where the next card lies.
+## Left and right offsets of the rank note on a wild card: right of the ribbon and
+## narrowed so the note leaves the next card's index visible.
 const NOTE_SPAN_BY_RIBBON: Vector2 = Vector2(15, 61)
-## The rank note's type size.
+## Font size of the rank note.
 const NOTE_SIZE: int = 18
-## The height of the note's tag on the card: the card is art of a fixed size, so the note
-## grows with the text size only as far as its tag holds it.
+## Height of the note's tag; the note grows with text size only as far as the tag holds it.
 const NOTE_TALL: float = 26.0
-## The string keys of the ranks' names, indexed by rank.
+## String keys of the rank names, indexed by rank.
 const RANK_KEYS: PackedStringArray = [
 	"card.rank.3",
 	"card.rank.4",
@@ -86,35 +69,34 @@ const RANK_KEYS: PackedStringArray = [
 	"card.rank.big_joker",
 ]
 
-## Tests may swap the parts; null means the shipped art.
+## Replaces the card art when set; null uses the shipped art.
 static var art_override: CardArt = null
-## The rank note's tag, made once and shared; the card stock and the corner fade are
-## CardStock's. Nothing changes them once made; each view keeps its own tilt material.
+## Shared tag style of the rank note.
 static var _note_tag: StyleBoxFlat = null
 
-## The id of the card shown, or -1 while the view is unbound.
+## Id of the card shown, or -1 while the view is unbound.
 var card_id: int = -1
 
-## The hint's tick in the card's corner.
+## Hint tick in the card's corner.
 var tick: HintTick = HintTick.new()
-## The Model mark.
+## Enhancement mark.
 var badge: CardMark = CardMark.new(CardMark.Kind.MODEL)
-## The owner's stamp.
+## Owner stamp mark.
 var chop: CardMark = CardMark.new(CardMark.Kind.STAMP)
-## Whether the keyboard's or the pad's cursor is on the card: it glows behind its edge.
+## True while the keyboard or pad cursor is on the card.
 var _cursor_on: bool = false
 var _glow: RoomGlow = null
 var _ribbon: WildRibbon = WildRibbon.new()
 var _tab: KittyTab = KittyTab.new()
 
-## Every tween moving this view, so a reused view can stop them all.
+## Tweens created by tween(), so settle() can stop them.
 var _tweens: Array[Tween] = []
 
-## The card's face.
+## The card face panel.
 @onready var frame_panel: Panel = $Frame
-## The rank in the corner.
+## Rank label in the corner.
 @onready var rank_label: Label = $Frame/Rank
-## The suit under the rank.
+## Suit icon under the rank.
 @onready var suit: TextureRect = $Frame/Suit
 ## The card's picture.
 @onready var picture: TextureRect = $Frame/Picture
@@ -141,27 +123,26 @@ func _ready() -> void:
 	for mark: CardMark in [chop, badge]:
 		frame_panel.add_child(mark)
 	frame_panel.add_child(_ribbon)
-	# Behind the face, so only what stands above the card's top edge shows.
+	# Behind the face, so only the part above the card's top edge shows.
 	add_child(_tab)
 	move_child(_tab, frame_panel.get_index())
 	chop.position = CHOP_AT
 	badge.position = ENHANCEMENT_AT
 
 
-## The card parts in use.
+## The card art in use.
 static func parts() -> CardArt:
 	return art_override if art_override != null else ART
 
 
-## A tween on this view that settle() can stop.
+## Creates a tween on this view that settle() can stop.
 func tween() -> Tween:
-	var made: Tween = create_tween()
-	_tweens.append(made)
-	return made
+	var new_tween: Tween = create_tween()
+	_tweens.append(new_tween)
+	return new_tween
 
 
-## Stops every tween and puts the view back to rest: full size, upright, opaque, with
-## its pivot at the bottom middle. Pooled views pass through here whenever they move.
+## Stops every tween and resets the view: full size, upright, opaque, pivot at bottom middle.
 func settle() -> void:
 	for running: Tween in _tweens:
 		if running != null and running.is_valid():
@@ -174,7 +155,7 @@ func settle() -> void:
 	z_index = 0
 
 
-## Shows card, or hides the view when card is null.
+## Shows `card`, or hides the view when it is null.
 func bind(card: CardInstance) -> void:
 	settle()
 	visible = card != null
@@ -184,23 +165,23 @@ func bind(card: CardInstance) -> void:
 	card_id = card.id()
 	var rank: int = card.base_rank()
 	rank_label.text = tr(RANK_KEYS[rank])
-	var joker: bool = rank >= Ranks.SMALL_JOKER
-	rank_label.add_theme_font_size_override("font_size", JOKER_SIZE if joker else GLYPH_SIZE)
+	var is_joker: bool = rank >= Ranks.SMALL_JOKER
+	rank_label.add_theme_font_size_override("font_size", JOKER_SIZE if is_joker else GLYPH_SIZE)
 	var art: CardArt = parts()
-	suit.visible = not joker
-	if not joker:
+	suit.visible = not is_joker
+	if not is_joker:
 		suit.texture = ArtStages.resolve(art.suits[card.suit()])
 	picture.texture = ArtStages.resolve(art.picture(rank, card.suit()))
-	var pip: bool = rank < Ranks.JACK or (rank > Ranks.KING and not joker)
-	picture.modulate.a = art.pip_alpha if pip else 1.0
-	_lay_out_face(pip, joker)
-	var red: bool = rank == Ranks.BIG_JOKER or (not joker and RED_SUITS.has(card.suit()))
-	rank_label.add_theme_color_override("font_color", ScreenKit.RED if red else ScreenKit.INK)
+	var is_pip: bool = rank < Ranks.JACK or (rank > Ranks.KING and not is_joker)
+	picture.modulate.a = art.pip_alpha if is_pip else 1.0
+	_lay_out_face(is_pip, is_joker)
+	var is_red: bool = rank == Ranks.BIG_JOKER or (not is_joker and RED_SUITS.has(card.suit()))
+	rank_label.add_theme_color_override("font_color", ScreenKit.RED if is_red else ScreenKit.INK)
 	var enhancement: String = card.enhancement_id()
-	var drawn: bool = CardMark.draws(enhancement)
-	_enhancement.visible = enhancement != CardInstance.NO_ID and not drawn
-	badge.visible = drawn
-	if drawn and badge.kind != CardMark.KINDS[enhancement]:
+	var has_mark: bool = CardMark.draws(enhancement)
+	_enhancement.visible = enhancement != CardInstance.NO_ID and not has_mark
+	badge.visible = has_mark
+	if has_mark and badge.kind != CardMark.KINDS[enhancement]:
 		badge.kind = CardMark.KINDS[enhancement]
 		badge.queue_redraw()
 	_seal.visible = card.seal_id() != CardInstance.NO_ID
@@ -211,8 +192,7 @@ func bind(card: CardInstance) -> void:
 	set_marked(false, false)
 
 
-## Says the card ranks as another, such as "as 3", or hides the note when text is empty.
-## A stand-in on the pile names the rank it stands for the same way (ADR 0029).
+## Shows `text` in the rank note, such as "as 3", or hides the note when it is empty.
 func set_rank_note(text: String) -> void:
 	_rank_note.text = text
 	_rank_note.visible = not text.is_empty()
@@ -220,27 +200,27 @@ func set_rank_note(text: String) -> void:
 	_rank_note.add_theme_font_size_override("font_size", _note_size(text))
 
 
-## Says the card ranks as rank, such as "as 3", in the rank note.
+## Shows "as <rank>" in the rank note.
 func set_rank_as(rank: int) -> void:
 	set_rank_note(tr("card.rank_as").format({"rank": tr(RANK_KEYS[rank])}))
 
 
 func _note_size(text: String) -> int:
 	var font: Font = _rank_note.get_theme_font("font")
-	var wide: float = _rank_note.offset_right - _rank_note.offset_left
-	var tall: float = maxf(NOTE_TALL, font.get_height(NOTE_SIZE))
+	var note_width: float = _rank_note.offset_right - _rank_note.offset_left
+	var note_height: float = maxf(NOTE_TALL, font.get_height(NOTE_SIZE))
 	var fits: Callable = func(font_size: int) -> bool:
 		var line: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		return line.x <= wide and font.get_height(font_size) <= tall
+		return line.x <= note_width and font.get_height(font_size) <= note_height
 	return TextSize.fit(NOTE_SIZE, NOTE_SIZE, fits)
 
 
-## The text of the rank note, or "" when none shows; for tests.
+## Text of the rank note, or "" when it is hidden.
 func rank_note() -> String:
 	return _rank_note.text if _rank_note.visible else ""
 
 
-## Hangs the wild card's ribbon on this card, or takes it off (ADR 0029).
+## Shows or hides the wild ribbon.
 func set_wild(on: bool) -> void:
 	if on == _ribbon.visible:
 		return
@@ -248,34 +228,33 @@ func set_wild(on: bool) -> void:
 	_place_marks()
 
 
-## Tucks the kitty's tab behind the card as one the player took from the kitty, or takes
-## it out. The tab says KITTY itself, so the card has no tip for it.
+## Shows or hides the KITTY tab behind the card, marking a card taken from the kitty.
 func set_kitty(on: bool) -> void:
 	if on != _tab.visible:
 		_tab.show_on(on, card_id)
 
 
-## True while the kitty's tab stands behind the card; for tests.
+## True while the kitty tab shows.
 func shows_kitty() -> bool:
 	return _tab.visible
 
 
-## The kitty's tab, for tests and the walk.
+## The kitty tab.
 func kitty_tab() -> KittyTab:
 	return _tab
 
 
-## True while the wild card's ribbon hangs on the card; for tests.
+## True while the wild ribbon shows.
 func shows_wild() -> bool:
 	return _ribbon.visible
 
 
-## The ribbon's box on the card, in card pixels, for tests.
+## The ribbon's rectangle in card pixels.
 func ribbon_rect() -> Rect2:
 	return Rect2(_ribbon.position, _ribbon.size)
 
 
-## The enhancement's mark and the rank note keep clear of each other and of the ribbon.
+## Positions the enhancement mark and rank note so they avoid each other and the ribbon.
 func _place_marks() -> void:
 	var span: Vector2 = NOTE_SPAN_BY_RIBBON if _ribbon.visible else NOTE_SPAN
 	_rank_note.offset_left = span.x
@@ -286,40 +265,42 @@ func _place_marks() -> void:
 		badge.position = ENHANCEMENT_BY_RIBBON if _ribbon.visible else ENHANCEMENT_AT
 
 
-## True while the card shows a stamp's chop; for tests and playtests.
+## True while the stamp's chop shows.
 func shows_stamp() -> bool:
 	return chop.visible
 
 
-## The enhancement whose mark the card shows, or CardInstance.NO_ID for none; for tests.
+## Id of the enhancement whose mark shows, or CardInstance.NO_ID for none.
 func shown_enhancement() -> String:
 	if not badge.visible:
 		return CardInstance.NO_ID
 	return CardMark.KINDS.find_key(badge.kind)
 
 
-## True when the face is a picture card: art over the whole face under a corner index.
+## True when the face is a picture card, with art over the whole face and a corner index.
 func is_picture_card() -> bool:
 	return _index.visible
 
 
-## A number card shows its suit faintly in the corner; a picture card's art fills the
-## face, with the rank and suit on a paper index sized to the rank.
-func _lay_out_face(pip: bool, joker: bool) -> void:
-	var box: Vector4 = PIP_BOX if pip else ART_BOX
+## A number card (`is_pip`) shows a faint suit; a picture card's art fills the face, with
+## the rank and suit on a paper index.
+func _lay_out_face(is_pip: bool, is_joker: bool) -> void:
+	var box: Vector4 = PIP_BOX if is_pip else ART_BOX
 	picture.offset_left = box.x
 	picture.offset_top = box.y
 	picture.offset_right = box.z
 	picture.offset_bottom = box.w
 	picture.stretch_mode = (
-		TextureRect.STRETCH_KEEP_ASPECT_CENTERED if pip else TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if is_pip
+		else TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	)
-	_index.visible = not pip
-	rank_label.add_theme_constant_override("outline_size", 0 if pip else RANK_OUTLINE)
-	_index.size = JOKER_FADE_SIZE if joker else FADE_SIZE
+	_index.visible = not is_pip
+	rank_label.add_theme_constant_override("outline_size", 0 if is_pip else RANK_OUTLINE)
+	_index.size = JOKER_FADE_SIZE if is_joker else FADE_SIZE
 
 
-## The frame's card stock for the art in use at this stage, lit and cut round.
+## The frame's lit, corner-cut card stock for the art at the current stage.
 static func _card_stock() -> StyleBoxTexture:
 	return CardStock.frame(ArtStages.resolve(parts().frame))
 
@@ -333,13 +314,9 @@ static func _rank_note_tag() -> StyleBoxFlat:
 	return _note_tag
 
 
-## Selected cards lift and get a red edge, which turns bright gold once the selection
-## is a play that can be made; hinted cards get a gold edge and a pencilled tick above
-## the edge the fan leaves showing, which stays when the card is also selected, so the
-## hint never rests on colour alone (ADR 0035). The keyboard's and the pad's cursor is the
-## gold glow behind the card's own edge, with a small lift its holder gives it
-## (CURSOR_LIFT), so it shows on a selected card too; the holder shows it only while keys
-## or a pad are in use.
+## Sets the card's highlight: a selected card gets a red edge, gold if `armed` (a legal
+## play); a hinted card gets a gold edge and a tick, so a hint never relies on colour alone.
+## `cursor` shows the keyboard or pad cursor glow behind the card.
 func set_marked(selected: bool, hinted: bool, cursor: bool = false, armed: bool = false) -> void:
 	_highlight.visible = selected or hinted
 	_highlight.modulate = (ARMED if armed else ScreenKit.RED) if selected else ScreenKit.HINT
@@ -349,24 +326,24 @@ func set_marked(selected: bool, hinted: bool, cursor: bool = false, armed: bool 
 	tick.show_on(hinted, card_id)
 
 
-## True while the hint's tick shows on the card; for tests.
+## True while the hint tick shows.
 func shows_hint_tick() -> bool:
 	return tick.visible
 
 
-## The tick's box on the card, in card pixels, for tests.
+## The tick's rectangle in card pixels.
 func hint_tick_rect() -> Rect2:
 	return Rect2(tick.position, tick.size)
 
 
-## True while the keyboard's or the pad's cursor glows behind the card.
+## True while the cursor glow shows behind the card.
 func has_cursor() -> bool:
 	return _cursor_on
 
 
-## The card's own shape, its stock's cut, moved by offset, for the cursor's glow.
-func _glow_shape(to: RID, offset: Vector2, strength: Color) -> void:
-	_card_stock().texture.draw_rect(to, Rect2(offset, size), false, strength)
+## Draws the card's shape at `offset` for the cursor glow.
+func _glow_shape(canvas_item: RID, offset: Vector2, color: Color) -> void:
+	_card_stock().texture.draw_rect(canvas_item, Rect2(offset, size), false, color)
 
 
 func _gui_input(event: InputEvent) -> void:

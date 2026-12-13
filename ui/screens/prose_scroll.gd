@@ -1,20 +1,18 @@
 class_name ProseScroll
 extends ScrollContainer
-## Prose on its own paper that scrolls when it is too long for the screen (ADR 0034): the
-## ending's story and the cheat sheet. Up and down on a keyboard or gamepad scroll it
-## while it has focus, and it offers focus only while there is something to scroll to,
-## so a sheet that fits reads as before. With a cap, it stands as tall as its content up
-## to the cap; without one it fills the room its container gives it.
+## Scrolling container for long prose, such as the ending's story and the cheat sheet. Up and
+## down scroll it while focused, and it takes focus only when there is something to scroll.
+## With a `cap` it is as tall as its content up to the cap; otherwise it fills its container.
 
-## How far one up or down press scrolls.
+## Pixels scrolled by one up or down press.
 const STEP: int = 90
-## The clear gap between the text and the scroll bar while there is one, at every size.
+## Gap between the text and the scroll bar while the bar is shown, in pixels.
 const BAR_GAP: int = 16
 
-## The most it stands, or 0 to take the room its container gives it.
+## Maximum height, or 0 to fill the container.
 var cap: float = 0.0
 var _content: Control = null
-## Holds the content, with a margin on its right only while the bar shows.
+## Holds the content, with a right margin only while the scroll bar is shown.
 var _gutter: MarginContainer = MarginContainer.new()
 
 
@@ -24,7 +22,7 @@ func _init(content: Control) -> void:
 	_content = content
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# Content that fills the scroll's height, as a death's centred column does, still can.
+	# Lets content that fills the scroll's height, such as a centred column, keep doing so.
 	_gutter.size_flags_vertical = content.size_flags_vertical
 	_gutter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "top", "right", "bottom"]:
@@ -35,19 +33,18 @@ func _init(content: Control) -> void:
 	get_v_scroll_bar().changed.connect(_update_focus)
 
 
-## Stands as tall as the content, up to at most.
+## Makes the scroll as tall as its content, up to `at_most`.
 func fit_to(at_most: float) -> void:
 	cap = at_most
 	_fit()
 
 
 func _fit() -> void:
-	var tall: float = _content.get_combined_minimum_size().y
-	custom_minimum_size.y = 0.0 if cap <= 0.0 else minf(tall, cap)
+	var content_height: float = _content.get_combined_minimum_size().y
+	custom_minimum_size.y = 0.0 if cap <= 0.0 else minf(content_height, cap)
 
 
-## Focus is offered only while there is something to scroll to, and the gap at the bar
-## opens only while there is a bar.
+# Takes focus and adds the bar gap only while there is something to scroll.
 func _update_focus() -> void:
 	var bar: VScrollBar = get_v_scroll_bar()
 	var scrolls: bool = bar.max_value > bar.page + 1.0
@@ -55,7 +52,7 @@ func _update_focus() -> void:
 	_gutter.add_theme_constant_override("margin_right", BAR_GAP if scrolls else 0)
 
 
-## True while there is something to scroll to, which is also while it takes focus; for tests.
+## True while there is something to scroll, which is also when it takes focus; for tests.
 func can_scroll() -> bool:
 	return focus_mode == Control.FOCUS_ALL
 

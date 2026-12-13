@@ -1,32 +1,31 @@
 class_name ReadingPicker
 extends Control
-## Asks how the chosen cards are played when they can be played more than one way now (ADR
-## 0029): a paper slip beside the chosen cards it asks about, placed as every slip is
-## (SlipPlacer: above them first, never on them or on a button), listing each reading in
-## words, strongest first. Focus starts on the strongest; up and down move it, confirm
-## plays the one focused and cancel closes the slip with the selection kept. A click
-## outside the slip cancels too. The table stays visible, a little dimmed, so the lifted
-## cards can still be seen. Buttons sound as every button does.
+## Slip that asks how the chosen cards should be played when more than one reading is
+## possible. It is placed beside the cards by SlipPlacer and lists each reading, strongest
+## first. Focus starts on the strongest; up and down move it, confirm plays the focused
+## reading, and cancel or a click outside closes the slip and keeps the selection. The table
+## stays visible but dimmed.
 
 ## Emitted with the reading the player picked; the selection is played that way.
 signal chosen(reading: Pattern)
 ## Emitted when the slip closes, whether a reading was picked or the player cancelled.
 signal closed
 
-## The highest the slip's top may sit, under the HUD, in pixels.
+## Minimum y of the slip's top, below the HUD, in pixels.
 const TOP: float = 96.0
-## The slip's gap from the cards it asks about, in pixels.
+## Gap between the slip and the cards it asks about, in pixels.
 const GAP: float = 8.0
-## The slip's width in pixels.
+## Slip width, in pixels.
 const WIDTH: float = 520.0
-## How dark the table goes behind the slip, as a colour with its opacity.
+## Colour and opacity of the dim behind the slip.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.45)
-## The slip's paper padding, in pixels.
+## Padding of the slip's paper, in pixels.
 const PADDING: int = 22
-## The readings' type at Standard.
+## Font size of the readings at the standard text size.
 const FONT_SIZE: int = 22
 
-## Holds the slip and carries its fit, so the slip's own scale stays the entrance's.
+## Parent of the slip that carries its fit scale, so the slip's own scale is left to the
+## entrance animation.
 var _holder: Control = Control.new()
 var _slip: PanelContainer = PanelContainer.new()
 var _list: VBoxContainer = VBoxContainer.new()
@@ -58,9 +57,9 @@ func _ready() -> void:
 	visible = false
 
 
-## Opens the slip on these readings, strongest first, with focus on the first, beside the
-## cards they read, a rectangle on screen.
-func open(readings: Array[Pattern], beside: Rect2) -> void:
+## Opens the slip listing `readings`, strongest first, with focus on the first, beside
+## `cards_rect` (the screen rect of the cards they read).
+func open(readings: Array[Pattern], cards_rect: Rect2) -> void:
 	_readings = readings.duplicate()
 	for button: Button in _buttons:
 		_list.remove_child(button)
@@ -80,7 +79,7 @@ func open(readings: Array[Pattern], beside: Rect2) -> void:
 	_cancel.focus_mode = Control.FOCUS_ALL
 	visible = true
 	move_to_front()
-	_place(beside)
+	_place(cards_rect)
 	_keep_focus_inside()
 	_buttons[0].grab_focus()
 	UiMotion.enter([_slip] as Array[Control])
@@ -94,9 +93,9 @@ func close() -> void:
 	closed.emit()
 
 
-## Keyboard and gamepad while the slip is open: up and down move the focus, confirm plays
-## the reading focused, cancel closes. Every other key is kept from the table. Returns true
-## when the slip is open, so the table acts on nothing else.
+## Handles keyboard and gamepad input while the slip is open: up and down move focus,
+## confirm plays the focused reading, cancel closes. Other keys are kept from the table.
+## Returns true when the slip is open, so the table ignores the event.
 func handle(event: InputEvent) -> bool:
 	if not visible:
 		return false
@@ -107,15 +106,15 @@ func handle(event: InputEvent) -> bool:
 	elif event.is_action_pressed("ui_up", true):
 		_step(-1)
 	elif event.is_action_pressed("ui_accept"):
-		var at: int = focused()
-		if at >= 0 and at < _buttons.size():
-			_choose(at)
-		elif at == _buttons.size():
+		var focus_index: int = focused()
+		if focus_index >= 0 and focus_index < _buttons.size():
+			_choose(focus_index)
+		elif focus_index == _buttons.size():
 			close()
 	return true
 
 
-## The index of the focused choice, the readings' count for Cancel, or -1.
+## Index of the focused choice, the readings' count for Cancel, or -1 if none.
 func focused() -> int:
 	for index: int in _buttons.size():
 		if _buttons[index].has_focus():
@@ -123,7 +122,7 @@ func focused() -> int:
 	return _buttons.size() if _cancel.has_focus() else -1
 
 
-## The readings' words as listed, for tests and playtests.
+## The reading texts as listed, for tests.
 func shown() -> PackedStringArray:
 	var words: PackedStringArray = []
 	for button: Button in _buttons:
@@ -131,12 +130,12 @@ func shown() -> PackedStringArray:
 	return words
 
 
-## The slip's rectangle on screen.
+## Screen rect of the slip.
 func slip_rect() -> Rect2:
 	return _slip.get_global_rect()
 
 
-## The button of the reading at index, strongest first, for tests.
+## The button for reading `index`, strongest first, for tests.
 func choice(index: int) -> Button:
 	return _buttons[index]
 
@@ -148,19 +147,19 @@ func cancel_button() -> Button:
 
 func _gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
-	var outside: bool = click != null and not slip_rect().has_point(click.global_position)
-	if outside and click.pressed:
+	var is_outside: bool = click != null and not slip_rect().has_point(click.global_position)
+	if is_outside and click.pressed:
 		close()
 		accept_event()
 
 
-func _step(by: int) -> void:
+func _step(offset: int) -> void:
 	var count: int = _buttons.size() + 1
-	var at: int = clampi(focused() + by, 0, count - 1)
-	if at == _buttons.size():
+	var target: int = clampi(focused() + offset, 0, count - 1)
+	if target == _buttons.size():
 		_cancel.grab_focus()
 	else:
-		_buttons[at].grab_focus()
+		_buttons[target].grab_focus()
 
 
 func _choose(index: int) -> void:
@@ -169,8 +168,8 @@ func _choose(index: int) -> void:
 	chosen.emit(reading)
 
 
-## Up and down run through the choices and Cancel and stop at the ends; left and right
-## stay put, so focus never leaves the slip for the table behind it.
+## Wires focus so up and down move through the choices and Cancel, stopping at the ends, and
+## left and right stay put, so focus never leaves the slip.
 func _keep_focus_inside() -> void:
 	var order: Array[Button] = _buttons.duplicate()
 	order.append(_cancel)
@@ -186,18 +185,17 @@ func _keep_focus_inside() -> void:
 		button.focus_neighbor_right = button.get_path_to(button)
 
 
-## Stands the slip beside the cards, by the rule every slip keeps, its top no higher
-## than TOP. Four wild cards in one play can read more than a dozen ways: a slip taller
-## than the room over the cards is drawn smaller, whole, so every reading and Cancel can
-## still be clicked.
-func _place(beside: Rect2) -> void:
+## Places the slip beside `cards_rect` using SlipPlacer, with its top no higher than TOP. A
+## slip taller than the room above the cards is scaled down whole (four wild cards can have
+## over a dozen readings), so every reading and Cancel stays clickable.
+func _place(cards_rect: Rect2) -> void:
 	_slip.reset_size()
-	var tall: float = _slip.get_combined_minimum_size().y
-	var room: float = beside.position.y - GAP - TOP
-	var fit: float = minf(1.0, room / tall) if room > 0.0 else 1.0
-	_slip.size = Vector2(WIDTH, tall)
+	var slip_height: float = _slip.get_combined_minimum_size().y
+	var room: float = cards_rect.position.y - GAP - TOP
+	var fit_scale: float = minf(1.0, room / slip_height) if room > 0.0 else 1.0
+	_slip.size = Vector2(WIDTH, slip_height)
 	_slip.position = Vector2.ZERO
-	_holder.scale = Vector2(fit, fit)
+	_holder.scale = Vector2(fit_scale, fit_scale)
 	var screen: Rect2 = Rect2(Vector2(0.0, TOP), get_viewport_rect().size - Vector2(0.0, TOP))
-	var placed: Vector2 = Vector2(WIDTH, tall) * fit
-	_holder.position = SlipPlacer.place(placed, beside, GAP, screen, get_parent(), self)
+	var scaled_size: Vector2 = Vector2(WIDTH, slip_height) * fit_scale
+	_holder.position = SlipPlacer.place(scaled_size, cards_rect, GAP, screen, get_parent(), self)

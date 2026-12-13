@@ -1,21 +1,21 @@
 class_name BookletRise
 extends RefCounted
-## How the Rules booklet's spread grows out of the booklet among the controls and runs back
-## into it (ADR 0046 and its amendment of 2026-12-05). The spread is drawn small at the
-## booklet and grows to where it lies; started on screen, it stays on screen, since its
-## corners move in a line. at() holds any point of the way, for the tests and the frames.
+## Animates the Rules booklet's spread growing out of the booklet among the controls and
+## shrinking back into it. The spread scales between the booklet and its open position, so its
+## corners move in straight lines and it stays on screen if it starts on screen. at() sets any
+## point of the way, for tests and frames.
 
-## Where the sheet keeps the tween that moves the spread.
+## Meta key under which the sheet stores the spread's tween.
 const META: StringName = &"cheat_sheet_rise"
 
-## How far out of the booklet the spread is, from 0 (closed) to 1 (open).
+## How far open the spread is, from 0 (closed) to 1 (open).
 var share: float = 1.0
-## True while the spread runs back into the booklet, before the sheet goes.
+## True while the spread shrinks back into the booklet, before the sheet is removed.
 var closing: bool = false
 var _sheet: Control
 var _book: Control
 var _desk: DeskTop = TableDesk.DESK
-## Where the spread lies open, and where it starts from, in the sheet's pixels.
+## Where the spread is open, and where it starts from, in the sheet's pixels.
 var _home: Vector2 = Vector2.ZERO
 var _from: Vector2 = Vector2.ZERO
 
@@ -25,21 +25,24 @@ func _init(sheet: Control, book: Control) -> void:
 	_book = book
 
 
-## Where the spread lies open.
+## Sets the spread's open position.
 func set_home(home: Vector2) -> void:
 	_home = home
 	_from = home
 
 
-## Starts the spread from the booklet, from, a point in the sheet's pixels.
+## Starts the spread from the booklet at `from`, a point in the sheet's pixels, clamped so
+## the spread stays on screen.
 func start_at(from: Vector2) -> void:
-	var small: float = _desk.rise_from
+	var start_scale: float = _desk.rise_from
 	var pivot: Vector2 = _book.pivot_offset
-	var on_screen: Vector2 = from.clamp(pivot * small, _sheet.size - (_book.size - pivot) * small)
-	_from = on_screen - pivot
+	var clamped_start: Vector2 = from.clamp(
+		pivot * start_scale, _sheet.size - (_book.size - pivot) * start_scale
+	)
+	_from = clamped_start - pivot
 
 
-## Brings the spread up out of control from wherever it is; at once under reduced motion.
+## Opens the spread out of `control` from its current state; jumps to open under reduced motion.
 func open(control: Control) -> void:
 	stop()
 	_book.modulate.a = 1.0
@@ -52,7 +55,7 @@ func open(control: Control) -> void:
 	run(1.0)
 
 
-## Runs the spread back into control, then calls done; done at once under reduced motion.
+## Closes the spread into `control`, then calls `done`; calls it at once under reduced motion.
 func close(control: Control, done: Callable) -> void:
 	stop()
 	if UiMotion.reduced() or control == null or not control.is_inside_tree():
@@ -62,26 +65,27 @@ func close(control: Control, done: Callable) -> void:
 	run(0.0, done)
 
 
-## Runs the spread from where it is to to (1 open, 0 closed) and calls done after.
+## Runs the spread from its current state to `to` (1 open, 0 closed), then calls `done`.
 func run(to: float, done: Callable = Callable()) -> Tween:
 	var tween: Tween = UiMotion.hold(_sheet, META, _sheet.create_tween())
 	tween.set_trans(Tween.TRANS_QUART)
 	tween.set_ease(Tween.EASE_OUT if to > share else Tween.EASE_IN)
-	var seconds: float = _desk.rise_time * absf(to - share)
-	tween.tween_method(at, share, to, maxf(seconds, 0.001))
+	var duration: float = _desk.rise_time * absf(to - share)
+	tween.tween_method(at, share, to, maxf(duration, 0.001))
 	if done.is_valid():
 		tween.tween_callback(done)
 	return tween
 
 
-## Holds the spread at share of its way out, its scale and place both a straight line.
-func at(out: float) -> void:
-	share = out
-	_book.position = _from.lerp(_home, out)
-	_book.scale = Vector2.ONE * lerpf(_desk.rise_from, 1.0, out)
+## Sets the spread to `progress` of its way out (0 to 1), scale and position interpolated
+## linearly.
+func at(progress: float) -> void:
+	share = progress
+	_book.position = _from.lerp(_home, progress)
+	_book.scale = Vector2.ONE * lerpf(_desk.rise_from, 1.0, progress)
 
 
-## Stops the spread wherever it is.
+## Stops the spread where it is.
 func stop() -> void:
 	if _sheet.has_meta(META):
 		UiMotion.end(_sheet.get_meta(META))

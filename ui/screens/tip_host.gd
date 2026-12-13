@@ -1,7 +1,6 @@
 class_name TipHost
 extends PanelContainer
-## A panel whose tooltip is a wrapped slip: a title, rules text with its keywords
-## marked, and what each keyword means. An empty rule shows no tooltip.
+## Panel whose tooltip is a slip with a title, rules text and keyword explanations.
 
 var _title: String = ""
 var _rule: String = ""
@@ -15,7 +14,7 @@ func set_tip(title: String, rule: String) -> void:
 	tooltip_text = "" if rule.is_empty() else "%s\n%s" % [title, rule]
 
 
-## The rule the tooltip shows, for tests.
+## The rules text, for tests.
 func tip_rule() -> String:
 	return _rule
 

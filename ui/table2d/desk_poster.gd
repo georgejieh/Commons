@@ -1,10 +1,9 @@
 class_name DeskPoster
 extends Control
-## The table's poster pressed under the desk glass (ADR 0046): its own paper, inside the
-## frame it was painted in, drawn to cover the glass about its middle and cut at the
-## glass's edge. Every corruption stage and dread layer reaches it as before, through the
-## poster's TextureRect (DreadLayers swaps its texture), and what the dressing draws on the
-## poster is placed through on_poster(), so it keeps its place on the paper.
+## The table's poster pressed under the desk glass: its own paper inside the frame it was
+## painted in, drawn to cover the glass about its middle and cut at the glass's edge. Corruption
+## stages and dread layers reach it through `surface` (DreadLayers swaps its texture); dressing
+## drawn on the poster is placed through on_poster() so it keeps its place on the paper.
 
 ## The poster as painted, which the dread layers and the stages swap.
 var surface: TextureRect = TextureRect.new()
@@ -23,20 +22,20 @@ func _init(desk: DeskTop) -> void:
 	resized.connect(_cover)
 
 
-## The screen's pixels for each pixel of the poster.
+## Screen pixels per pixel of the poster.
 func zoom() -> float:
 	var paper: Vector2 = _desk.poster_paper.size
 	return maxf(size.x / paper.x, size.y / paper.y)
 
 
-## Where a point of the poster's painting lies on the screen.
+## Screen position of a point of the poster's painting.
 func on_poster(point: Vector2) -> Vector2:
 	var paper: Rect2 = _desk.poster_paper
 	return global_position + size / 2.0 + (point - paper.get_center()) * zoom()
 
 
 func _cover() -> void:
-	var grown: float = zoom()
+	var scale_factor: float = zoom()
 	var painted: Vector2 = ScreenKit.ART.table_surface.get_size()
-	surface.size = painted * grown
-	surface.position = size / 2.0 - _desk.poster_paper.get_center() * grown
+	surface.size = painted * scale_factor
+	surface.position = size / 2.0 - _desk.poster_paper.get_center() * scale_factor

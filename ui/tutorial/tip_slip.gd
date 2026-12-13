@@ -1,20 +1,19 @@
 class_name TipSlip
 extends Control
-## A one-time tooltip (ADR 0026): the arrival's torn scrap over a light scrim with one line
-## of text and "Got it" on the desk's brass plate, which takes the focus and glows.
-## Dismissing it is what the profile remembers, so each shows once per profile, the first
-## time its subject comes up in a full run. Tips due together show one after another. It
-## stands in the middle of the screen, or of its right half where the screen's own sheet
+## A one-time tooltip: a torn scrap over a light scrim with one line of text and a focused
+## "Got it" brass plate. Dismissing it records it in the profile, so each tip shows once per
+## profile, the first time its subject comes up in a full run. Tips that are due together
+## show one after another. It is centred on the screen, or on the right half when a sheet
 ## fills the left.
 
-## Emitted with the tip's id when the player takes Got it, which the profile remembers.
+## Emitted with the tip's id when the player presses Got it.
 signal dismissed(tip_id: String)
 
-## The scrim laid over the screen behind the slip.
+## The scrim drawn over the screen behind the slip.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.45)
 ## The slip's width in pixels.
 const WIDTH: float = 620.0
-## The type size of the tip's line, at Standard.
+## Font size of the tip's text at the standard text size.
 const TEXT_SIZE: int = 24
 
 var _app: App
@@ -27,8 +26,8 @@ var _before: Control = null
 var _right_half: bool = false
 
 
-## Adds a slip to host for whichever of tip_ids are due now, and shows the first. Returns
-## the slip, or null when none is due. right_half keeps it off a sheet on the left.
+## Adds a slip to `host` for the tips in `tip_ids` that are due, and shows the first.
+## Returns the slip, or null when none is due. `right_half` centres it on the right half.
 static func offer(
 	host: Control, app: App, tip_ids: Array[String], right_half: bool = false
 ) -> TipSlip:
@@ -48,7 +47,7 @@ static func offer(
 
 
 func _ready() -> void:
-	# Offsets too: anchors alone leave a new control with no size, and the slip in a corner.
+	# Set offsets too: anchors alone leave a new control with zero size, in a corner.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim: ColorRect = ColorRect.new()
@@ -76,7 +75,7 @@ func _ready() -> void:
 	center.add_child(_paper)
 
 
-## The tooltip shown now, or "" once all are dismissed.
+## The text key of the tooltip shown now, or empty once all are dismissed.
 func shown() -> String:
 	return _shown
 
@@ -86,13 +85,13 @@ func got_it_button() -> Button:
 	return _got_it
 
 
-## Where the paper stands on screen.
+## The paper's rectangle on screen.
 func paper_rect() -> Rect2:
 	return _paper.get_global_rect()
 
 
 func _next() -> void:
-	# The screen may have gone, and the slip with it, before a deferred call lands.
+	# The screen may be gone, with the slip, before the deferred call runs.
 	if not is_inside_tree():
 		return
 	if _queue.is_empty():

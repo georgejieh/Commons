@@ -1,22 +1,20 @@
 class_name SumLines
 extends RefCounted
-## How a written sum is laid in a lane (ADR 0046): on one line where it fits; else its
-## factors hold one line and its total the next, starting with "="; and only where the
-## factors alone do not fit do they break, after a "×", each line taking as many as fit, so
-## the longer part comes first. A line of a text is a sum where it holds " = ", and its
-## factors part at " × ". The breaks are written into the text and every other space in a
-## laid sum's factors is a no-break space, so the label breaks them nowhere else and a slip
-## narrowed round them stops at their longest line.
+## Lays out written sums, such as "a × b = c", to fit a lane. A sum stays on one line if it
+## fits; otherwise the factors take one line and the total, starting with "=", the next. If
+## the factors alone do not fit they break after a "×", each line taking as many as fit. The
+## breaks are written into the text and all other spaces become no-break spaces, so the label
+## never breaks elsewhere. A line is a sum if it contains " = "; factors split at " × ".
 
-## Between a sum's factors, where its line may break.
+## Separator between a sum's factors; the line may break after it.
 const TIMES: String = " × "
-## Between a sum's factors and its total.
+## Separator between a sum's factors and its total.
 const EQUALS: String = " = "
-## A space a line is never broken at.
+## A space at which a line is never broken.
 const NO_BREAK: String = "\u00a0"
 
 
-## text with each sum in it laid in label's lane, its width, at label's type.
+## Returns `text` with each sum laid out to fit the width of `label` at its font size.
 static func lay(text: String, label: Label) -> String:
 	var font: Font = label.get_theme_font("font")
 	var px: int = label.get_theme_font_size("font_size")
@@ -29,14 +27,14 @@ static func lay(text: String, label: Label) -> String:
 	return "\n".join(lines)
 
 
-## The lines a sum is laid on, where fits says whether a line fits the lane.
+## Returns the lines a sum is laid on; `fits` says whether a line fits the lane.
 static func lines_of(sum: String, fits: Callable) -> PackedStringArray:
 	var whole: String = _held(sum)
 	if fits.call(whole):
 		return PackedStringArray([whole])
-	var at: int = sum.rfind(EQUALS)
-	var factors: PackedStringArray = sum.substr(0, at).split(TIMES)
-	var made: PackedStringArray = []
+	var equals_at: int = sum.rfind(EQUALS)
+	var factors: PackedStringArray = sum.substr(0, equals_at).split(TIMES)
+	var laid: PackedStringArray = []
 	var line: String = ""
 	for index: int in factors.size():
 		var piece: String = factors[index] + ("" if index == factors.size() - 1 else " ×")
@@ -44,12 +42,13 @@ static func lines_of(sum: String, fits: Callable) -> PackedStringArray:
 		if line.is_empty() or fits.call(tried):
 			line = tried
 		else:
-			made.append(line)
+			laid.append(line)
 			line = _held(piece)
-	made.append(line)
-	# The total's "=" holds to it; what follows it, a debuff's cut, may break off after it.
-	made.append(EQUALS.strip_edges() + NO_BREAK + sum.substr(at + EQUALS.length()))
-	return made
+	laid.append(line)
+	# The "=" is held to the total; anything after the total, such as a debuff's cut, may
+	# break off after it.
+	laid.append(EQUALS.strip_edges() + NO_BREAK + sum.substr(equals_at + EQUALS.length()))
+	return laid
 
 
 static func _held(line: String) -> String:

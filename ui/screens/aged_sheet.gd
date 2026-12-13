@@ -1,34 +1,31 @@
 class_name AgedSheet
 extends PanelContainer
-## A sheet of the village's card stock that keyboard, gamepad and mouse can reach
-## (ADR 0025): an item to read, a choice to pick, or, for something still locked, a blank
-## sheet with only the line saying when it opens. It is foxed and thumbed from corruption
-## stage 0 and worse at every stage (art/STYLE.md, "Nothing is clean"). A choosable sheet
-## sends chosen on a click or an accept press; the chosen one is ringed in red ink, the
-## focused one in faded gold.
+## Card-stock sheet reachable by keyboard, gamepad and mouse: an item to read, a choice to
+## pick, or a blank sheet with only a line saying when a locked item opens. It draws foxing
+## and stains that increase with corruption stage. A choosable sheet emits `chosen` on click
+## or accept; the chosen sheet is ringed in red ink and the focused one in gold.
 
 ## Sent when a choosable sheet is clicked or an accept key is pressed on it.
 signal chosen
 
-## The seed its foxing and stains are drawn from, with the sheet's index added, so a sheet always
-## looks the same.
+## Seed for the foxing and stains; the sheet's index is added so each sheet looks the same
+## every time.
 const SEED: int = 8317
-## The fewest foxing specks a sheet carries, at corruption stage 0, and the most, at the worst
-## stage.
+## Number of foxing specks at corruption stage 0 (x) and at the worst stage (y).
 const SPECKS: Vector2i = Vector2i(6, 34)
-## The card-stock margin inside the sheet, in pixels.
+## Card-stock margin inside the sheet, in pixels.
 const PADDING: int = 20
-## The size of the line on a locked sheet that says when it opens, at Standard text.
+## Size of the line on a locked sheet at the standard text size.
 const LOCKED_SIZE: int = 18
 
-## True when a click or accept press picks it.
+## True when a click or accept press picks the sheet.
 var choosable: bool = false
-## True while it is the one picked.
+## True while this sheet is the picked one.
 var selected: bool = false:
 	set(value):
 		selected = value
 		queue_redraw()
-## Which sheet this is, so each keeps its own stains.
+## Index of this sheet, so each keeps its own stains.
 var which: int = 0
 var _column: VBoxContainer = VBoxContainer.new()
 
@@ -45,8 +42,8 @@ func _init(min_width: float = 0.0, sheet_index: int = 0) -> void:
 	focus_exited.connect(queue_redraw)
 
 
-## A blank sheet for a locked item: its line and nothing else, in text, tooltip or the
-## name a screen reader hears.
+## Returns a blank sheet for a locked item showing only `line`, which is also its accessibility
+## name.
 static func blank(line: String, min_size: Vector2, sheet_index: int = 0) -> AgedSheet:
 	var sheet: AgedSheet = AgedSheet.new(min_size.x, sheet_index)
 	sheet.custom_minimum_size = min_size
@@ -60,7 +57,7 @@ static func blank(line: String, min_size: Vector2, sheet_index: int = 0) -> Aged
 	return sheet
 
 
-## The column its words go in.
+## The container the sheet's content goes in.
 func column() -> VBoxContainer:
 	return _column
 
@@ -76,26 +73,26 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	var worn: float = BowlGrime.wear()
+	var grime: float = BowlGrime.wear()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = SEED + 131 * which
 	var rect: Rect2 = Rect2(Vector2.ZERO, size).grow(-10.0)
-	var speck: Color = Color(BowlGrime.TEA, 0.2 + 0.35 * worn)
-	for _spot: int in roundi(lerpf(SPECKS.x, SPECKS.y, worn)):
-		var at: Vector2 = rect.position + Vector2(rng.randf(), rng.randf()) * rect.size
-		draw_circle(at, rng.randf_range(0.6, 1.6), speck)
+	var speck: Color = Color(BowlGrime.TEA, 0.2 + 0.35 * grime)
+	for _spot: int in roundi(lerpf(SPECKS.x, SPECKS.y, grime)):
+		var speck_position: Vector2 = rect.position + Vector2(rng.randf(), rng.randf()) * rect.size
+		draw_circle(speck_position, rng.randf_range(0.6, 1.6), speck)
 	var thumb: Vector2 = rect.position + Vector2(rng.randf_range(0.2, 0.8), 0.85) * rect.size
 	draw_circle(
-		thumb, minf(rect.size.x, rect.size.y) * 0.14, Color(BowlGrime.TEA, 0.05 + 0.1 * worn)
+		thumb, minf(rect.size.x, rect.size.y) * 0.14, Color(BowlGrime.TEA, 0.05 + 0.1 * grime)
 	)
-	if worn > 0.5:
+	if grime > 0.5:
 		var ring: Vector2 = rect.position + Vector2(rng.randf(), rng.randf()) * rect.size
-		var tea: Color = Color(BowlGrime.TEA, 0.18 * worn)
-		draw_arc(ring, rect.size.x * 0.2, 0.0, TAU, 24, tea, 1.5 + worn, true)
+		var tea: Color = Color(BowlGrime.TEA, 0.18 * grime)
+		draw_arc(ring, rect.size.x * 0.2, 0.0, TAU, 24, tea, 1.5 + grime, true)
 	if selected:
-		var ink: Color = BowlGrime.faded(ScreenKit.PICKED, worn)
+		var ink: Color = BowlGrime.faded(ScreenKit.PICKED, grime)
 		draw_rect(Rect2(Vector2.ZERO, size).grow(-5.0), ink, false, 4.0)
 		draw_rect(Rect2(Vector2.ZERO, size).grow(-11.0), Color(ink, 0.6), false, 1.5)
 	if has_focus():
-		var gold: Color = Color(BowlGrime.aged(ScreenKit.FOCUS_RING, worn * 0.5), 0.9)
+		var gold: Color = Color(BowlGrime.aged(ScreenKit.FOCUS_RING, grime * 0.5), 0.9)
 		draw_rect(Rect2(Vector2.ZERO, size).grow(-1.5), gold, false, 3.0)

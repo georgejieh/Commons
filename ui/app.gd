@@ -1,22 +1,19 @@
 class_name App
 extends Control
-## The game's root (ADR 0017): the run controller, the hand model, the scene switcher
-## and the screen host. Screens get the app in open() and reach the run only through
-## its controller. New Run starts the full eight-Year run, or the one-Year demo when the
-## app was launched with --demo after -- on the command line (ADR 0025). On a first
-## launch, with no profile save, it asks the family's name (ADR 0028), then offers the
-## arrival (ADR 0026): a scripted first evening at the table, played over its own layer,
-## never saved, that writes the profile's first save, with that name, when it ends.
+## The game's root: owns the run controller, the hand model, the scene switcher and the
+## screen host. Screens receive the app in open() and reach the run through its controller.
+## New Run starts the full eight-Year run, or the one-Year demo when launched with --demo.
+## On a first launch it asks for the family name, then offers the tutorial arrival.
 
-## The demo's numbers, which the app reads portraits and the Need cap from.
+## The demo's parameters, used for portraits and the Need cap.
 const DEMO: DemoParams = preload("res://data/run/demo.tres")
 ## The command-line flag that makes New Run start the demo.
 const DEMO_FLAG: String = "--demo"
-## The setting that is true once the content note has been seen.
+## Setting key that is true once the content note has been seen.
 const CONTENT_NOTE_SEEN: String = "content_note_seen"
-## The demo seats' voices, by villager name.
+## Path template for a demo seat's voice resource, filled with the villager name.
 const DEMO_VOICE: String = "res://data/ui/voices/%s.tres"
-## Each screen's scene, by the id show_screen and the switcher know it by.
+## Scene path of each screen, by screen id.
 const SCREENS: Dictionary[String, String] = {
 	ScreenId.TITLE: "res://ui/screens/title_screen.tscn",
 	ScreenId.SET_INTRO: "res://ui/screens/set_intro_screen.tscn",
@@ -42,7 +39,7 @@ const SCREENS: Dictionary[String, String] = {
 	ScreenId.SURNAME: "res://ui/screens/surname_screen.tscn",
 }
 
-## Screens of a run, off the table, where Escape opens the menu. The table has its own.
+## Run screens, other than the table, where Escape opens the pause menu.
 const MENU_SCREENS: Array[String] = [
 	ScreenId.SET_INTRO,
 	ScreenId.SET_SUMMARY,
@@ -53,35 +50,34 @@ const MENU_SCREENS: Array[String] = [
 
 ## True when New Run starts the demo. Tools set it before the app enters the tree.
 var demo: bool = OS.get_cmdline_user_args().has(DEMO_FLAG)
-## The seed every run begun from run setup takes, so a tool can play a run again; 0 takes
-## it from the clock. Tools set it before the app enters the tree.
+## Seed for every run started from run setup, so a tool can replay a run; 0 uses the clock.
+## Tools set it before the app enters the tree.
 var fixed_seed: int = 0
-## The run controller, the one way the screens touch a run.
+## The run controller; screens change a run only through it.
 var controller: RunController = null
-## The player's hand as both table views see it.
+## The player's hand, shared by both table views.
 var hand: HandModel
-## Shows one screen at a time, with a way back.
+## Shows one screen at a time and keeps a back stack.
 var switcher: SceneSwitcher = null
-## The full-screen pass drawn over every screen.
+## Full-screen post-processing pass drawn over every screen.
 var post: PostProcess = null
-## The arrival (ADR 0026): offered on a first launch, and the one-time tooltips. Screens
-## ask it whether an action is allowed.
+## The tutorial arrival and the one-time tooltips. Screens ask it whether an action is allowed.
 var arrival: Arrival
-## The state's notice when the books are corrected (ADR 0022), over every screen.
+## Notice shown over every screen when the books are corrected.
 var notice: BooksNotice = null
-## The folder the last session's files were copied to when it did not close (ADR 0037),
-## until the title has told the player; empty otherwise.
+## Folder the previous session's files were copied to after an unclean exit; empty otherwise.
+## Cleared once the title has told the player.
 var kept_crash: String = ""
-## True when the run last left had ended but its record could not be written to the
-## profile, so its save was kept, until the title has told the player.
+## True when the last run ended but its record could not be written to the profile, so its
+## save was kept. Cleared once the title has told the player.
 var kept_run: bool = false
-## A read of the run save the player must be told of, until the title has: restored from
-## its backup, or not loaded because it is damaged or from a newer version; else null.
+## Run save read the player must be told about (restored from backup, damaged or from a
+## newer version); null otherwise. Cleared once the title has told the player.
 var run_read: SaveLoad = null
-## A read of the profile the player must be told of, until the title has: restored from
-## its backup, or not loaded because it is damaged or from a newer version; else null.
+## Profile read the player must be told about (restored from backup, damaged or from a
+## newer version); null otherwise. Cleared once the title has told the player.
 var profile_read: SaveLoad = null
-## The menu over every screen but the table's.
+## The pause menu, shown over every screen except the table.
 var menu: PauseMenu = null
 var _wipe: ColorRect = null
 var _wipe_layer: CanvasLayer = null
@@ -91,10 +87,10 @@ var _wipe_layer: CanvasLayer = null
 
 func _ready() -> void:
 	_apply_text_size()
-	# The window takes the player's mode before anything shows in it, the gate's notice too.
+	# The window mode is applied before anything shows, including the gate's notice.
 	add_child(DisplayWindow.for_app(self))
-	# A launch of the game itself first asks whether another copy is open, or the last one
-	# stopped (ADR 0037); a tool or test that builds the app opens it at once.
+	# A real launch first checks for another running copy or an unclean exit; a tool or test
+	# that builds the app opens it at once.
 	if not LaunchGate.guards(self):
 		_open()
 		return
@@ -103,18 +99,18 @@ func _ready() -> void:
 	add_child(gate)
 
 
-## Opens the app. kept is the folder the last session's files were copied to when it did
-## not close, which the title tells the player of, or empty.
-func _open(kept: String = "") -> void:
-	kept_crash = kept
-	# Read before anything can write a save, so the title tells what was on disk.
+## Opens the app. `crash_folder` is where the previous session's files were copied after an
+## unclean exit, or empty.
+func _open(crash_folder: String = "") -> void:
+	kept_crash = crash_folder
+	# Read before anything can write a save, so the title reports what was on disk.
 	var run_save: SaveLoad = Saves.run_service().load_save()
 	run_read = null if run_save.notice_key.is_empty() else run_save
 	var profile: SaveLoad = Saves.profile_service().load_save()
 	profile_read = null if profile.notice_key.is_empty() else profile
 	arrival = Arrival.new(self, not ProfileSeen.exists(Saves.profile_service()))
-	# Made here, not before: an app that never opens, as after Quit on the "already open"
-	# notice, leaves nothing outside the tree.
+	# Created here so an app that never opens (Quit on the "already open" notice) leaves
+	# nothing outside the tree.
 	controller = RunController.new()
 	switcher = SceneSwitcher.new()
 	post = PostProcess.new()
@@ -136,7 +132,7 @@ func _open(kept: String = "") -> void:
 	add_child(ThemedLayer.of(menu, PauseMenu.LAYER))
 	menu.wire(self)
 	add_child(ThemedLayer.of(notice, BooksNotice.LAYER))
-	# Every tooltip stands beside what it explains, off it and its button.
+	# Positions every tooltip beside its target, clear of the target and its button.
 	add_child(TipPlacer.new())
 	notice.watch(controller)
 	hand = HandModel.new(controller)
@@ -147,13 +143,12 @@ func _open(kept: String = "") -> void:
 	show_screen(_opening_screen(), true)
 
 
-## The art held for the session goes with the app.
+## Releases the art cached for the session.
 func _exit_tree() -> void:
 	ArtStages.release()
 
 
-## Escape opens the menu on a run's screens away from the table (the table handles its
-## own, first).
+## Opens the pause menu on Escape on run screens other than the table, which handles its own.
 func _unhandled_input(event: InputEvent) -> void:
 	if menu == null or not event.is_action_pressed("ui_cancel") or menu.visible:
 		return
@@ -167,27 +162,26 @@ func menu_is_open() -> bool:
 	return menu != null and menu.visible
 
 
-## The first screen of this launch: the content note until it is seen, then where the
-## arrival leads.
+## The first screen of this launch: the content note until seen, then the arrival's next screen.
 func _opening_screen() -> String:
 	if not bool(Settings.value(CONTENT_NOTE_SEEN)):
 		return ScreenId.CONTENT_NOTE
 	return arrival.next_screen()
 
 
-## Shows a screen and hands it the app. replace drops the way back. The screen comes out of
-## a wipe of ink, or of what the page before it was left through (ADR 0044).
+## Shows a screen and passes it the app. `replace` drops the back stack entry. The screen
+## appears through a fade from `veil`.
 func show_screen(screen_id: String, replace: bool = false, veil: Color = ScreenKit.INK) -> Node:
 	_play_wipe(veil)
 	return _opened(switcher.replace(screen_id) if replace else switcher.push(screen_id))
 
 
-## Builds the screen shown again, keeping the way back, and hands it the app.
+## Rebuilds the current screen, keeping the back stack, and passes it the app.
 func reopen() -> void:
 	_opened(switcher.reload())
 
 
-## Screens cut through a quick fade of a colour, like a page turning under a lamp.
+## Fades the screen-wide wipe from `veil` to transparent. Skipped under reduced motion.
 func _play_wipe(veil: Color) -> void:
 	if UiMotion.reduced():
 		return
@@ -199,14 +193,14 @@ func _play_wipe(veil: Color) -> void:
 	tween.tween_property(_wipe, "modulate:a", 0.0, UiMotion.PRESETS.wipe_time)
 
 
-## A new text size (ADR 0034) reaches everything drawn from the theme at once; pieces that
-## set their own sizes take it when their screen is built again.
+## Rebuilds the theme when the text size changes. Pieces that set their own sizes pick it up
+## when their screen is rebuilt.
 func _on_setting(key: String) -> void:
 	if key == TextSize.SETTING:
 		_apply_text_size()
 
 
-## The project's fallback theme takes the size too, for anything drawn outside the app.
+## Applies the text size to the app theme and the project fallback theme.
 func _apply_text_size() -> void:
 	theme = CommonsTheme.build()
 	var fallback: Theme = ThemeDB.get_project_theme()
@@ -222,7 +216,7 @@ func back() -> bool:
 	return true
 
 
-## Hands the screen just shown the app, and tells the arrival which it is.
+## Passes the screen the app and tells the arrival which screen is showing.
 func _opened(screen: Node) -> Node:
 	if screen.has_method("open"):
 		screen.call("open", self)
@@ -230,9 +224,8 @@ func _opened(screen: Node) -> Node:
 	return screen
 
 
-## Starts the demo, or with full the eight-Year run with the village's roster, as the
-## household and at the stake run setup chose. False when the profile has not unlocked
-## them, and nothing starts.
+## Starts the demo, or the eight-Year run with `full`, with the given household and stake.
+## Returns false, starting nothing, when the profile has not unlocked them.
 func new_run(seed_value: int, full: bool = false, household: String = "", stake: int = 0) -> bool:
 	var request: RunRequest = RunRequest.new(
 		RunRequest.FULL if full else RunRequest.DEMO, seed_value
@@ -248,7 +241,7 @@ func new_run(seed_value: int, full: bool = false, household: String = "", stake:
 	return true
 
 
-## Continues the saved run as the kind it was saved as.
+## Continues the saved run as the kind it was saved as. Returns false if it cannot load.
 func continue_run() -> bool:
 	if not controller.continue_saved(Saves.run_service(), Saves.profile_service()):
 		return false
@@ -257,11 +250,9 @@ func continue_run() -> bool:
 	return true
 
 
-## Leaves the run for the title: abandoned from the menu, or finished on its ending. An
-## abandoned run's save is cleared and nothing more of it is recorded (ADR 0025). A
-## finished run's save is cleared once the profile holds its record; while the profile
-## cannot be written the save is kept, so Continue opens the ending again and leaving it
-## tries again, and the title says so.
+## Leaves the run for the title, whether abandoned from the menu or finished. An abandoned
+## run's save is cleared. A finished run's save is cleared once the profile holds its
+## record; if the profile cannot be written the save is kept so Continue reopens the ending.
 func leave_run() -> void:
 	KeptSeat.forget()
 	DealMoments.forget()
@@ -269,11 +260,11 @@ func leave_run() -> void:
 	if not arrival.is_running():
 		var keep: bool = false
 		if controller.has_run():
-			var over: bool = controller.awaiting() == RunController.AWAIT_RUN_OVER
-			GameLog.run_ended(controller.run.run_seed(), "finished" if over else "abandoned")
-			keep = over and not controller.is_profile_whole()
-		# The run is let go before its save is cleared, so a villager still thinking
-		# cannot hand in a play afterwards and write the save back.
+			var is_over: bool = controller.awaiting() == RunController.AWAIT_RUN_OVER
+			GameLog.run_ended(controller.run.run_seed(), "finished" if is_over else "abandoned")
+			keep = is_over and not controller.is_profile_whole()
+		# Drop the run before clearing its save, so a villager still thinking cannot submit a
+		# play afterwards and write the save back.
 		controller.drop()
 		kept_run = keep
 		if not keep:
@@ -281,9 +272,8 @@ func leave_run() -> void:
 	show_screen(ScreenId.TITLE, true)
 
 
-## Continues the saved run on the screen it stopped at. A save that no longer loads, as
-## when it changed on disk since the title offered it, sends the player to the title,
-## which says why and offers no Continue.
+## Continues the saved run on the screen it stopped at. If the save fails to load, goes to
+## the title, which explains why.
 func resume_to_screen() -> void:
 	if not continue_run():
 		var loaded: SaveLoad = Saves.run_service().load_save()
@@ -293,7 +283,7 @@ func resume_to_screen() -> void:
 	show_screen(screen_for(controller.awaiting()), true)
 
 
-## The screen that shows what the run waits on.
+## The screen for the state the run is waiting on.
 func screen_for(awaiting: int) -> String:
 	match awaiting:
 		RunController.AWAIT_SET_OVER:
@@ -303,7 +293,7 @@ func screen_for(awaiting: int) -> String:
 		RunController.AWAIT_REEDUCATION:
 			return ScreenId.REEDUCATION
 		RunController.AWAIT_RUN_OVER:
-			# A full run ends on its ending; the demo keeps its Year summary and closing page.
+			# A full run ends on the ending screen; the demo ends on the Year summary.
 			return ScreenId.ENDING if controller.seats.has_village() else ScreenId.YEAR_SUMMARY
 	return ScreenId.TABLE
 
@@ -313,20 +303,19 @@ func has_saved_run() -> bool:
 	return RunStarter.resumable(Saves.run_service())
 
 
-## The seat's surname, as the table and speech call a villager.
+## The seat's surname, used by the table and speech.
 func seat_name(seat: int) -> String:
 	var key: String = controller.seats.seated_name_key(seat) if _in_run() else ""
 	return tr(key if not key.is_empty() else DEMO.name_keys[seat])
 
 
-## The seated family's own speech lines, or null for the demo's fixed seats.
+## The seated family's speech lines, or null for the demo's fixed seats.
 func seat_speech(seat: int) -> SpeechBook:
 	var family: FamilyDef = _seated_family(seat)
 	return null if family == null else family.speech
 
 
-## The seated family's voice as its generation has drifted it, or the demo seat's by its
-## villager name.
+## The seated family's voice, or the demo seat's voice looked up by villager name.
 func seat_voice(seat: int) -> VoiceProfile:
 	if _seated_family(seat) != null:
 		return controller.seats.seated_voice(seat)
@@ -334,7 +323,7 @@ func seat_voice(seat: int) -> VoiceProfile:
 	return load(path) if ResourceLoader.exists(path) else null
 
 
-## The name of the seat's letter bank under audio/voices: the family's id.
+## Name of the seat's letter bank under audio/voices: the family id.
 func seat_voice_bank(seat: int) -> String:
 	var family: FamilyDef = _seated_family(seat)
 	if family != null:
@@ -344,7 +333,8 @@ func seat_voice_bank(seat: int) -> String:
 	return DEMO.name_keys[seat].trim_prefix("villager.")
 
 
-## The seat's portrait cropped around its face for a box of the given shape.
+## The seat's portrait cropped around the face to the aspect ratio of `box`; uncropped if
+## `box` is zero.
 func seat_portrait(seat: int, box: Vector2 = Vector2.ZERO) -> Texture2D:
 	var family: FamilyDef = _seated_family(seat)
 	if family != null:
@@ -372,13 +362,12 @@ func sets_per_year() -> int:
 	return SetConfig.SETS_PER_YEAR
 
 
-## The most rounds a Set of the run in play takes.
+## The most rounds a Set can take in the current run.
 func max_rounds() -> int:
 	return controller.figures.max_rounds() if _in_run() else DEMO.sets.max_rounds
 
 
-## Seconds between table events: shorter under reduced motion, longer through the
-## arrival, where every play and every score is new.
+## Seconds between table events. Shorter under reduced motion, longer during the arrival.
 func motion_step() -> float:
 	var presets: MotionPresets = UiMotion.PRESETS
 	var pace: int = clampi(

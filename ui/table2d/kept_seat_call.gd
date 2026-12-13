@@ -1,10 +1,9 @@
 class_name KeptSeatCall
 extends RefCounted
-## Calls out a round that begins with no bidding, the moment it begins: "No bidding",
-## with who keeps the landlord seat and why under it, from that seat's side. The event
-## queue waits for the banner. When the table opens on such a round already under way,
-## the banner comes once the replay is over, unless the plot swap sheet opens over it,
-## which prints the same line. Each round is called out once.
+## Shows a banner when a round begins with no bidding: "No bidding" and who keeps the
+## landlord seat and why. The event queue waits for the banner. A table opened mid-round
+## shows it after the replay, unless the plot swap sheet is opening. Each round is called
+## out once.
 
 var _reader: KeptSeat = KeptSeat.new()
 var _player: EventPlayer
@@ -13,8 +12,8 @@ var _names: Dictionary[int, String] = {}
 var _faces: Dictionary[int, Texture2D] = {}
 
 
-## Wires the call-out to the event queue, the banner, and the seats' names and faces, and listens
-## to the queue.
+## Connects to the event queue (`player`), the banner (`callout`) and the seats' names and
+## faces, and listens for events.
 func setup(
 	player: EventPlayer,
 	callout: Callout,
@@ -28,7 +27,8 @@ func setup(
 	player.played.connect(_on_event)
 
 
-## The table has replayed the Set so far. swap_waits says the swap sheet opens now.
+## Called when the table has replayed the Set so far. `swap_waits` is true if the swap
+## sheet opens now.
 func after_replay(swap_waits: bool) -> void:
 	if not _reader.fresh() or KeptSeat.said == _reader.key():
 		return

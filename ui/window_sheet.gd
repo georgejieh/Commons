@@ -1,18 +1,17 @@
 class_name WindowSheet
 extends RefCounted
-## The Window page's sheet, opened from the settings sheet on the settings screen and in
-## the pause menu: the window's mode, its size and vertical sync (DisplayWindow). A size
-## can be picked only for a window, and only those the screen has room for are offered.
+## The Window page's sheet with window mode, size and vertical sync rows. A size can be
+## picked only in windowed mode, and only sizes that fit the screen are offered.
 
-## The window modes by the end of their string keys, in DisplayWindow.MODES's order.
+## String-key suffixes of the window modes, in DisplayWindow.MODES order.
 const MODES: Array[String] = ["windowed", "borderless", "exclusive"]
-## The name of the box for each window mode, filled with its index, for the focus and for tests.
+## Node name template of each window mode's box, filled with its index.
 const MODE_BOX: String = "WindowMode%d"
-## The name of the box for each window size, filled with its index, for the focus and for tests.
+## Node name template of each window size's box, filled with its index.
 const SIZE_BOX: String = "WindowSize%d"
 
 
-## The Window page's sheet, with its mode, size and vertical sync rows.
+## Builds the sheet.
 static func build() -> Control:
 	assert(MODES.size() == DisplayWindow.MODES.size(), "A window mode has no name")
 	var sheet: VBoxContainer = ScreenKit.card(Vector2(SettingsPanel.WIDTH, 0))
@@ -28,7 +27,7 @@ static func build() -> Control:
 	return ScreenKit.card_panel(sheet)
 
 
-## The box for the window mode chosen now under root, for the focus.
+## The box for the chosen window mode under `root`.
 static func chosen_mode(root: Node) -> CheckBox:
 	return root.find_child(MODE_BOX % DisplayWindow.mode_chosen(), true, false) as CheckBox
 

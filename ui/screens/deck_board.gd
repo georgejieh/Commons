@@ -1,13 +1,8 @@
 class_name DeckBoard
 extends Control
-## The deck sheet's cards (ADR 0041): every deck card as its real face, one group a rank in
-## rank order, then the private plot's cards, laid out by DeckFit in the room given. A
-## group's name gives its count where it is not a plain deck's (ADR 0042), and a rank the
-## deck holds none of keeps its name over an empty place. Each card shows its marks, and a
-## slip keeps off every name (SlipPlacer.KEEP_CLEAR). Pointer, keys and pad move one cursor
-## over the cards: left and right along the order, up and down a row of groups; the card
-## under it is named in the shared slip beside it. When picking, a press picks the card
-## under the cursor and lifts it; a plot card cannot be picked.
+## The deck sheet's cards: every deck card as its real face, grouped by rank and followed by
+## the private plot's cards, laid out by DeckFit. One cursor moves along the cards; when
+## picking, a press lifts the card under it, and plot cards cannot be picked.
 
 ## Sent with the id of the card the cursor moved onto, so the sheet names it in the slip.
 signal cursor_moved(card_id: int)
@@ -16,23 +11,23 @@ signal picked_card(card_id: int)
 
 ## The card id when no card is picked or under the cursor.
 const NONE: int = -1
-## How far a picked card lifts at full scale, in pixels. Each group keeps that much room
-## between its name and its cards, so a lifted card never covers the name.
+## Distance a picked card lifts at full scale, in pixels. Each group keeps this much space
+## between its name and its cards so a lifted card never covers the name.
 const LIFT: float = 22.0
-## The rank names above the groups, and the plot's.
+## Size of the rank names above the groups and of the plot's name.
 const NAME_SIZE: int = 18
 
-## True while a press picks a card, as the desks ask; false on the read-only sheet.
+## True while a press picks a card, as the desks need; false on the read-only sheet.
 var picking: bool = false
 ## The id of the card the player picked, or NONE; the board lifts it.
 var picked: int = NONE
 
-## The groups' names, one over each row.
+## The groups' name labels, one over each group.
 var names: Array[Label] = []
 var _pool: CardPool = null
 var _views: Dictionary[int, CardView] = {}
 var _cards: Dictionary[int, CardInstance] = {}
-## Card IDs in cursor order, and the group each stands in.
+## Card IDs in cursor order, and the group each is in.
 var _order: Array[int] = []
 var _group_of: Dictionary[int, int] = {}
 var _groups: Array[Array] = []
@@ -49,7 +44,7 @@ func _ready() -> void:
 	focus_exited.connect(_mark)
 
 
-## Makes the views once, from a pool of their own, so opening the sheet instances none.
+## Creates the card views once, from the board's own pool, so opening the sheet instances none.
 func prepare() -> void:
 	if _pool != null:
 		return
@@ -57,12 +52,12 @@ func prepare() -> void:
 	_pool.fill(self)
 
 
-## Shows the deck cards, grouped by rank, and the plot's, fitted to room.
+## Shows the deck cards grouped by rank, then the plot's cards, fitted to `room`.
 func show_cards(deck: Array[CardInstance], plot: Array[CardInstance], room: Vector2) -> void:
 	clear()
 	prepare()
 	_groups.clear()
-	var plain: PackedByteArray = Deck.new().rank_counts()
+	var plain_counts: PackedByteArray = Deck.new().rank_counts()
 	for rank: int in Ranks.COUNT:
 		var group: Array[CardInstance] = []
 		for card: CardInstance in deck:
@@ -70,7 +65,7 @@ func show_cards(deck: Array[CardInstance], plot: Array[CardInstance], room: Vect
 				group.append(card)
 		_groups.append(group)
 		var rank_name: String = tr(CardView.RANK_KEYS[rank])
-		if group.size() != plain[rank]:
+		if group.size() != plain_counts[rank]:
 			rank_name = tr("deck.rank_count").format({"rank": rank_name, "count": group.size()})
 		names.append(_name(rank_name))
 	if not plot.is_empty():
@@ -90,7 +85,7 @@ func show_cards(deck: Array[CardInstance], plot: Array[CardInstance], room: Vect
 	lay_out(room)
 
 
-## Puts every view back in the pool and takes the names down.
+## Returns every view to the pool and removes the name labels.
 func clear() -> void:
 	for view: CardView in _views.values():
 		view.hovered.disconnect(_on_hovered)
@@ -108,7 +103,7 @@ func clear() -> void:
 	_cursor = 0
 
 
-## Fits the groups to room again, as when the text size or the window changes.
+## Fits the groups to `room` again, as when the text size or the window changes.
 func lay_out(room: Vector2) -> void:
 	if _groups.is_empty():
 		return
@@ -118,45 +113,45 @@ func lay_out(room: Vector2) -> void:
 		counts.append(group.size())
 	_fit = DeckFit.fit(counts, room, name_height + LIFT)
 	for index: int in _groups.size():
-		var at: Vector2 = _fit.places[index]
-		names[index].position = at
+		var group_origin: Vector2 = _fit.places[index]
+		names[index].position = group_origin
 		names[index].size = names[index].get_combined_minimum_size()
 		var cards: Array = _groups[index]
 		for place: int in cards.size():
 			var card: CardInstance = cards[place]
 			var view: CardView = _views[card.id()]
-			# Scaled from its corner, so it stands in the place the fit gave it and its
-			# foot stays above the next row's names.
+			# Scale from the corner so the card stays in the place the fit gave it and its foot
+			# stays above the next row's names.
 			view.pivot_offset = Vector2.ZERO
 			view.scale = Vector2.ONE * _fit.scale
-			view.position = Vector2(at.x + place * _fit.steps[index], _rest_y(card.id()))
+			view.position = Vector2(group_origin.x + place * _fit.steps[index], _rest_y(card.id()))
 			view.z_index = 0
 			move_child(view, -1)
 	custom_minimum_size = _fit.size
 	_mark()
 
 
-## The scale the cards are drawn at now, for tests.
+## Returns the scale the cards are drawn at, for tests.
 func card_scale() -> float:
 	return _fit.scale if _fit != null else 1.0
 
 
-## The face drawn for a card id, or null for one not on the board.
+## Returns the face drawn for `card_id`, or null for a card not on the board.
 func view_of(card_id: int) -> CardView:
 	return _views.get(card_id)
 
 
-## The card behind an id, or null for one not on the board.
+## Returns the card behind `card_id`, or null for one not on the board.
 func card_of(card_id: int) -> CardInstance:
 	return _cards.get(card_id)
 
 
-## The ids of the cards in cursor order: the groups' cards in rank order, then the plot's.
+## Returns the card ids in cursor order: the groups' cards in rank order, then the plot's.
 func card_ids() -> Array[int]:
 	return _order.duplicate()
 
 
-## The id of the card under the cursor, or NONE when there is none.
+## Returns the id of the card under the cursor, or NONE when there is none.
 func cursor_card() -> int:
 	return _order[_cursor] if _cursor < _order.size() else NONE
 
@@ -166,17 +161,17 @@ func is_plot(card_id: int) -> bool:
 	return _cards.has(card_id) and _cards[card_id].origin() == CardInstance.Origin.PLOT
 
 
-## Moves the cursor to the card, as a hover or a key does.
+## Moves the cursor to `card_id`, as a hover or key does.
 func point_at(card_id: int) -> void:
-	var at: int = _order.find(card_id)
-	if at < 0:
+	var order_index: int = _order.find(card_id)
+	if order_index < 0:
 		return
-	_cursor = at
+	_cursor = order_index
 	_mark()
 	cursor_moved.emit(card_id)
 
 
-## Presses the card as a click or the accept key does.
+## Presses `card_id` as a click or the accept key does.
 func press(card_id: int) -> void:
 	point_at(card_id)
 	if not picking or is_plot(card_id):
@@ -195,8 +190,8 @@ func _name(text: String) -> Label:
 	return label
 
 
-## The picked card lifts with the selection's red edge; the cursor's card rises a little and
-## glows, while the board has the focus and keys or a pad are in use.
+## Lifts the picked card with the selection's red edge. While the board has focus and keys or
+## a pad are in use, the cursor's card also rises a little and glows.
 func _mark() -> void:
 	if _fit == null:
 		return
@@ -249,31 +244,32 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-func _step(by: int) -> void:
-	point_at(_order[clampi(_cursor + by, 0, _order.size() - 1)])
+func _step(delta: int) -> void:
+	point_at(_order[clampi(_cursor + delta, 0, _order.size() - 1)])
 
 
-## To the first card of the group a row above or below, or the last group of a shorter
-## last row, or the nearest group of that row with a card in it, past a row of empty
-## ones. False when there is no such row that way, so the focus may leave for the buttons.
-func _step_row(by: int) -> bool:
+## Moves the cursor to the first card of a group one row up or down, in `delta` direction. It
+## prefers the same column, the last group of a shorter last row, or the nearest group with a
+## card past empty ones. Returns false when no row that way has a card, so focus can leave for
+## the buttons.
+func _step_row(delta: int) -> bool:
 	var columns: int = _fit.columns
-	var at: int = _group_of[cursor_card()]
+	var group_index: int = _group_of[cursor_card()]
 	var rows: int = ceili(_groups.size() / float(columns))
-	var row: int = floori(at / float(columns)) + by
+	var row: int = floori(group_index / float(columns)) + delta
 	while row >= 0 and row < rows:
-		var aimed: int = mini(row * columns + at % columns, _groups.size() - 1)
+		var aimed: int = mini(row * columns + group_index % columns, _groups.size() - 1)
 		for group: int in _nearest_in_row(aimed, row):
 			var cards: Array = _groups[group]
 			if not cards.is_empty():
 				var card: CardInstance = cards[0]
 				point_at(card.id())
 				return true
-		row += by
+		row += delta
 	return false
 
 
-## The groups of row, the aimed one first, then outward from it.
+## Returns the groups of `row`: the `aimed` one first, then outward from it.
 func _nearest_in_row(aimed: int, row: int) -> Array[int]:
 	var first: int = row * _fit.columns
 	var last: int = mini(first + _fit.columns, _groups.size()) - 1

@@ -1,9 +1,8 @@
 class_name RoomBackdrop
 extends Control
-## The painted room behind a page (ADR 0044), drawn as wide as the screen: its mural hangs
-## from the top, its counter stands on the bottom, and the plain wall between them is all
-## that stretches, so a taller screen has more wall and never more counter. Says where the
-## counter and the doorway come to lie, for what stands in them.
+## Painted room background drawn at screen width: the mural stays at the top and the counter
+## at the bottom while only the plain wall between stretches. Also reports where the
+## counter and doorway fall on screen.
 
 var _art: Texture2D
 var _tint: Color
@@ -16,7 +15,7 @@ func _init(painting: Texture2D, tint: Color = Color.WHITE) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## Where a point of the painting comes to lie on a screen.
+## Screen position of `point` in the painting, for a `screen` size and `painting` size.
 static func on_screen(point: Vector2, screen: Vector2, painting: Vector2) -> Vector2:
 	var room: StoreRoom = RoomKit.ROOM
 	var zoom: float = screen.x / painting.x
@@ -30,17 +29,18 @@ static func on_screen(point: Vector2, screen: Vector2, painting: Vector2) -> Vec
 	return Vector2(point.x * zoom, y)
 
 
-## The doorway on a screen: its frame's outer left, the screen's right edge, its head and
-## its sill.
+## The doorway's rectangle on a `screen`: from its frame's outer left to the screen's right
+## edge, and from its head to its sill.
 static func doorway(screen: Vector2) -> Rect2:
 	var extent: Vector2 = ScreenKit.ART.store.get_size()
 	var door: Rect2 = RoomKit.ROOM.doorway
-	var made: Rect2 = Rect2(on_screen(door.position, screen, extent), Vector2.ZERO)
-	made.end = on_screen(door.end, screen, extent)
-	return made
+	var rect: Rect2 = Rect2(on_screen(door.position, screen, extent), Vector2.ZERO)
+	rect.end = on_screen(door.end, screen, extent)
+	return rect
 
 
-## Where the counter's top meets the wall (x) and where its near edge is (y), down a screen.
+## Screen y positions of the counter's back edge, where it meets the wall (x), and its front
+## edge (y), for a `screen` size.
 static func counter(screen: Vector2) -> Vector2:
 	var extent: Vector2 = ScreenKit.ART.store.get_size()
 	var room: StoreRoom = RoomKit.ROOM

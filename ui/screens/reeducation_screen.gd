@@ -1,13 +1,13 @@
 class_name ReeducationScreen
 extends Control
-## Reeducation: served in place of the store after mid Denunciation. The plot is
-## already emptied and a Cadre exchanged by the time this opens; it only reports that.
+## Reeducation report shown instead of the store after a mid Denunciation. The plot is
+## already emptied and a Cadre exchanged when it opens; it only reports that.
 
-## The report, at Standard.
+## Font size of the report at the standard text size.
 const BODY_SIZE: int = 26
 
 
-## Builds the report with a Continue button that leaves for the run; call once when it is served.
+## Builds the report with a Continue button that returns to the run; call once.
 func open(app: App) -> void:
 	var sheet: VBoxContainer = ScreenKit.centered_sheet(self, ScreenKit.ART.watchers)
 	var heading: Control = ScreenKit.header(tr("reed.eyebrow"), tr("reed.title"))
@@ -21,13 +21,13 @@ func open(app: App) -> void:
 	next.grab_focus()
 
 
-## Back to the run. Opened from anywhere else, as the screen tests do, it just goes back.
+# Returns to the run, or just goes back when the run is not awaiting reeducation.
 func _leave(app: App) -> void:
 	if app.controller.awaiting() != RunController.AWAIT_REEDUCATION:
 		app.back()
 		return
 	app.controller.leave_reeducation()
-	var over: bool = app.controller.awaiting() == RunController.AWAIT_RUN_OVER
+	var run_over: bool = app.controller.awaiting() == RunController.AWAIT_RUN_OVER
 	app.show_screen(
-		app.screen_for(RunController.AWAIT_RUN_OVER) if over else ScreenId.SET_INTRO, true
+		app.screen_for(RunController.AWAIT_RUN_OVER) if run_over else ScreenId.SET_INTRO, true
 	)

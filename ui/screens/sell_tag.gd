@@ -1,33 +1,31 @@
 class_name SellTag
 extends Control
-## The Sell ticket on a held Cadre's or Campaign's paper in a shop (ADR 0040). It lies
-## over the paper's foot while the paper is hovered or holds the focus, and names what a
-## sale pays. A sale takes two presses in place: the first turns the ticket to "Sell for
-## N?", the second sells. Leaving the paper puts it back, so a stray click never sells.
-## A paper whose item cannot be sold now says why on the ticket, off. Enter or the
-## gamepad's accept on a focused paper presses the ticket.
+## Sell button over the bottom of a held Cadre's or Campaign's paper in a shop. It shows
+## while the paper is hovered or focused. Selling takes two presses: the first asks
+## "Sell for N?", the second sells. Leaving the paper cancels the question.
+## If the item cannot be sold, the button is disabled and shows the reason.
 
-## The ticket was pressed a second time: sell.
+## The button was pressed a second time: sell.
 signal confirmed
-## The paper took the focus or lost it, for the screen's slip.
+## The paper gained or lost focus; the screen uses it to show its slip.
 signal focus_changed(focused: bool)
 
-## The font size of the ticket's words, at Standard.
+## Button font size at the standard text size.
 const FONT: int = 16
-## The ticket's height, in pixels.
+## Button height in pixels.
 const HEIGHT: float = 34.0
-## The ticket's width, in pixels.
+## Button width in pixels.
 const WIDTH: float = 84.0
-## Up from the paper's foot, inside its border.
+## Distance in pixels from the paper's bottom edge to the button.
 const LIFT: float = 2.0
 
-## The ticket itself, a button that sells on its second press; tests read its words.
+## The button; tests read its text.
 var button: Button = ScreenKit.button("", CommonsTheme.GHOST)
 
 var _host: Control
 var _price: int = 0
 var _why: String = ""
-## The held item the ticket is for, so a question is taken back when another takes its place.
+## The held item the tag is for; a pending question is cancelled when the item changes.
 var _item: String = ""
 var _asking: bool = false
 var _hovered: bool = false
@@ -46,7 +44,7 @@ func _init() -> void:
 	visible = false
 
 
-## Lays the ticket over host's foot and follows the pointer and the focus on host.
+## Adds a tag at the bottom of `host` that follows its hover and focus.
 static func attach(host: Control) -> SellTag:
 	var tag: SellTag = SellTag.new()
 	tag._host = host
@@ -66,20 +64,20 @@ static func attach(host: Control) -> SellTag:
 	return tag
 
 
-## The item on the paper, item, sells for price, or cannot be sold now for the reason why.
-## A question asked about another item is taken back.
-func offer(price: int, why: String = "", item: String = "") -> void:
-	if item != _item or price != _price or why != _why:
+## Offers `item` for `price`, or shows `reason` (disabled) if it cannot be sold now.
+## A pending question about a different item or price is cancelled.
+func offer(price: int, reason: String = "", item: String = "") -> void:
+	if item != _item or price != _price or reason != _why:
 		_asking = false
 	_item = item
 	_offered = true
 	_price = price
-	_why = why
+	_why = reason
 	_host.focus_mode = Control.FOCUS_ALL
 	_show()
 
 
-## The paper holds nothing to sell.
+## Marks the paper as holding nothing to sell.
 func withdraw() -> void:
 	_offered = false
 	_asking = false
@@ -88,12 +86,12 @@ func withdraw() -> void:
 	_show()
 
 
-## True while the ticket asks to be pressed again, for tests.
+## True while the button waits for a confirming press, for tests.
 func is_asking() -> bool:
 	return _asking
 
 
-## A press: the first asks, the second sells.
+## Handles a press: the first asks, the second emits `confirmed`.
 func press() -> void:
 	if not _offered or not _why.is_empty() or not visible:
 		return

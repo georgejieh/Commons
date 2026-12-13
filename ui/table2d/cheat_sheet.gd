@@ -1,48 +1,41 @@
 class_name CheatSheet
 extends Control
-## The Rules booklet (ADR 0046), open on the darkened desk as a two-page spread in a red
-## cloth cover (BookletPaper), the names of its three parts printed at the head of the left
-## page (RunningHead), the open one marked. Its parts are each a spread using both pages:
-## the hand types with a small example of each and its Rate at the run's level for it,
-## naming the level once a Directive has raised it, facing the rank order and the ranks,
-## chains, Bomb and Rocket; how a round goes, across both pages broken at a paragraph; and
-## what is in play now, with the wild ranks while one is wild (ADR 0029), facing the
-## scoring words. The pages turn by the running head's names, by the turned-up corners at
-## the pages' feet (PageCorner), by Left and Right and by the pad's shoulders; the page
-## count stands at the left page's foot and Close is a plate on the wood under the book.
-## While open it redraws on every run event, so a changed rule shows the frame it changes.
-## A part longer than its spread runs onto another spread, never drawn smaller (ADR
-## 0034). It comes up from the booklet among the controls; a click off it closes it.
+## The Rules booklet, open on the darkened desk as a two-page spread in a red cloth cover
+## (BookletPaper). Its three parts (hand types and rank order, how a round goes, what is in
+## play with the wild ranks and scoring words) are named in a running head and turned to by
+## it, by the page corners (PageCorner), by Left and Right and by the pad shoulders. Redraws on
+## every run event while open. It rises from the booklet; a click off the book closes it.
 
-## How dark the desk goes behind the open booklet.
+## Colour of the darkening over the desk behind the open booklet.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.72)
-## The three parts, by their names' words.
+## Translation keys of the three part names.
 const PARTS: PackedStringArray = ["cheat.title", "rules.round.title", "cheat.active"]
-## The type of the running head, the page count and the corners' arrows, at Standard.
+## Font size of the running head, page count and corner arrows at the standard text size.
 const SMALL_SIZE: int = 18
-## The stage's height the spread is placed for; a taller screen centres it.
+## Stage height the spread is placed for; a taller screen centres it.
 const STAGE_TALL: float = 1080.0
 
-## The rules in force this round, a line each, as the third part prints them.
+## The rules in force this round, one line each, as the third part prints them.
 var active_rules: Label = Label.new()
-## Where the booklet comes up from: the Rules control, once the table has said.
+## Control the booklet rises from (the Rules control); set by the table.
 var opens_from: Control = null
-## The spread's way out of the booklet and back.
+## Animates the spread out of the booklet and back.
 var rise: BookletRise
 var _desk: DeskTop = TableDesk.DESK
 var _controller: RunController
 ## Each hand type's Rate, by Pattern.Type.
 var _rates: Dictionary[int, Label] = {}
 var _order: Label = Label.new()
-## The wild ranks' rules while one is wild (ADR 0029), else empty.
+## The wild ranks' rules while one is wild, else empty.
 var _wild: Label = Label.new()
 var _book: Control = Control.new()
-## Where the open booklet lies once it has come up.
+## Where the open booklet lies once it has risen.
 var _home: Vector2 = Vector2.ZERO
-## Holds, unseen, the text the pages print from and the rank order while it is on no page.
+## Hidden holder for the texts the pages print from, and for the rank order while it is on
+## no page.
 var _spare: Control = Control.new()
 var _spreads: Array[Array] = []
-## The spread each part starts on.
+## Index of the spread each part starts on.
 var _starts: Array[int] = []
 var _shown: int = 0
 var _head: RunningHead = RunningHead.new(PARTS, SMALL_SIZE)
@@ -66,7 +59,7 @@ func _ready() -> void:
 	_book.mouse_filter = Control.MOUSE_FILTER_STOP
 	_book.draw.connect(_draw_book)
 	add_child(_book)
-	# The parts' names stand at the head of the left page, laid with the pages (reflow).
+	# The parts' names sit at the head of the left page and are laid out with the pages (reflow).
 	_head.chosen.connect(_turn_to_part)
 	_book.add_child(_head)
 	for corner: PageCorner in _turns:
@@ -77,13 +70,13 @@ func _ready() -> void:
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_book.add_child(_count)
 	_close.text = tr("cheat.close")
-	# A plate with no thing over it, like the controls' own.
+	# A plate with no prop over it, like the other controls.
 	_close.set_thing_tall(0.0)
 	_close.foot_gap = 0.0
 	_close.focus_mode = Control.FOCUS_ALL
 	RoomKit.set_words([_close] as Array[Control], ActionBar.WORDS_SIZE)
 	_close.pressed.connect(shut)
-	# On the wood, not on the book: it stays where it lies while the spread comes and goes.
+	# On the wood, not on the book, so it stays put while the spread comes and goes.
 	add_child(_close)
 	_spare.visible = false
 	add_child(_spare)
@@ -94,8 +87,8 @@ func _ready() -> void:
 	visible = false
 
 
-## The spread centred on the screen, its corners and the page count at its pages' feet,
-## and Close on the wood under it.
+## Centres the spread on the screen, puts the corners and page count at its pages' feet and
+## Close on the wood under it.
 func _place() -> void:
 	var spread: Rect2 = _desk.spread
 	spread.position.y += (size.y - STAGE_TALL) / 2.0
@@ -108,14 +101,14 @@ func _place() -> void:
 	var close_size: Vector2 = _close.get_combined_minimum_size()
 	close_size.x = maxf(close_size.x, _desk.page_corner * 2.0)
 	_close.size = close_size
-	var under: float = spread.size.y + _desk.cover + _desk.close_gap
-	_close.position = _home + Vector2((spread.size.x - _close.size.x) / 2.0, under)
+	var close_y: float = spread.size.y + _desk.cover + _desk.close_gap
+	_close.position = _home + Vector2((spread.size.x - _close.size.x) / 2.0, close_y)
 	var count_tall: float = _count.get_combined_minimum_size().y
 	_count.size = Vector2(spread.size.x / 2.0, count_tall)
 	_count.position = Vector2(0.0, foot - count_tall / 2.0)
-	var side: float = _desk.page_corner
-	_turns[0].position = Vector2(0.0, spread.size.y - side)
-	_turns[1].position = Vector2(spread.size.x - side, spread.size.y - side)
+	var corner_size: float = _desk.page_corner
+	_turns[0].position = Vector2(0.0, spread.size.y - corner_size)
+	_turns[1].position = Vector2(spread.size.x - corner_size, spread.size.y - corner_size)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -129,22 +122,22 @@ func _input(event: InputEvent) -> void:
 	if not visible or rise.closing or event.is_echo() or not event.is_pressed():
 		return
 	var step: int = 0
-	var pad: InputEventJoypadButton = event as InputEventJoypadButton
+	var joypad_event: InputEventJoypadButton = event as InputEventJoypadButton
 	if event.is_action_pressed("ui_right") or event.is_action_pressed("ui_page_down"):
 		step = 1
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_page_up"):
 		step = -1
-	elif pad != null and pad.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+	elif joypad_event != null and joypad_event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 		step = 1
-	elif pad != null and pad.button_index == JOY_BUTTON_LEFT_SHOULDER:
+	elif joypad_event != null and joypad_event.button_index == JOY_BUTTON_LEFT_SHOULDER:
 		step = -1
 	if step != 0:
 		_turn(step)
 		get_viewport().set_input_as_handled()
 
 
-## Opens the booklet or closes it. The first call keeps controller, whose events redraw an
-## open booklet. It opens on its first spread, come up from the Rules control.
+## Opens the booklet or closes it. The first call stores `controller`, whose events redraw an
+## open booklet. Opens on the first spread, rising from the Rules control.
 func toggle(controller: RunController) -> void:
 	if _controller == null:
 		_controller = controller
@@ -161,8 +154,8 @@ func toggle(controller: RunController) -> void:
 	rise.open(opens_from)
 
 
-## Closes the booklet: the spread runs back into the booklet among the controls and goes,
-## at once under reduced motion. The desk takes clicks again from the first frame.
+## Closes the booklet: the spread runs back into the booklet and hides, at once under reduced
+## motion. Clicks reach the desk from the first frame.
 func shut() -> void:
 	if not visible or rise.closing:
 		return
@@ -190,9 +183,8 @@ func refresh() -> void:
 	reflow()
 
 
-## Lays the three parts onto spreads again from what they print now (BookletFlow): the
-## hand types facing the rank order and the ranks, chains, Bomb and Rocket; how a round
-## goes across both pages; what is in play facing the scoring words.
+## Lays the three parts onto spreads again from what they print now (BookletFlow), staying on
+## the open spread where it still exists.
 func reflow() -> void:
 	if _order.get_parent() != null:
 		_order.get_parent().remove_child(_order)
@@ -218,7 +210,7 @@ func _turn(step: int) -> void:
 	turn_to(clampi(_shown + step, 0, _spreads.size() - 1))
 
 
-## Opens the booklet at the first spread of a part: 0 the hand types, 1 how a round goes,
+## Opens the booklet at the first spread of `part`: 0 the hand types, 1 how a round goes,
 ## 2 what is in play.
 func show_part(part: int) -> void:
 	_turn_to_part(part)
@@ -228,7 +220,7 @@ func _turn_to_part(part: int) -> void:
 	turn_to(_starts[part])
 
 
-## Opens the booklet at a spread, counted from 0.
+## Opens the booklet at `spread`, counted from 0.
 func turn_to(spread: int) -> void:
 	_shown = spread
 	for index: int in _spreads.size():
@@ -247,8 +239,8 @@ func _draw_book() -> void:
 	BookletPaper.draw(_book, _book.size)
 
 
-## Every rule in force now: the Cadres', the boss's for the Set (ADR 0043) and the player's
-## seat's under a Reform such as Industrialization.
+## Every rule in force now: the Cadres', the boss's for the Set and the player's seat's under
+## a Reform such as Industrialization.
 func _active() -> PackedStringArray:
 	var active: PackedStringArray = []
 	var texts: RunTexts = _controller.texts
@@ -264,44 +256,43 @@ func _active() -> PackedStringArray:
 	return active
 
 
-## The wild ranks' rules, while one is in force: which ranks, what the player's wild cards
-## may stand in for and that a villager's are plain (ADR 0039), the bomb order, by size
-## first under bigger bombs, and where Grain comes from.
+## Sets the wild ranks' text while a rank is wild: which ranks and what the player's wild
+## cards may stand in for, the bomb order and where Grain comes from.
 func _show_wild() -> void:
 	var ranks: Array[int] = _controller.table.wild_ranks()
 	if ranks.is_empty():
 		_wild.text = ""
 		return
-	var big: bool = _controller.table.big_bombs()
-	var order: String = "cheat.wild.order.big" if big else "cheat.wild.order"
+	var is_big_bombs: bool = _controller.table.big_bombs()
+	var order_key: String = "cheat.wild.order.big" if is_big_bombs else "cheat.wild.order"
 	var lines: PackedStringArray = [
 		"%s. %s" % [ReadingText.wild_line(ranks), tr("cheat.wild.stand_in")],
-		"%s %s" % [tr(order), tr("cheat.wild.grain")],
+		"%s %s" % [tr(order_key), tr("cheat.wild.grain")],
 	]
 	_wild.text = "\n".join(lines)
 
 
-## The open booklet's box on screen where it comes to lie, for tests.
+## The open booklet's screen rect at its resting position, for tests.
 func sheet_rect() -> Rect2:
 	return Rect2(global_position + _home, _book.size)
 
 
-## The empty foot of the open spread's right page on screen where the booklet comes to lie:
-## under its words by a paragraph's gap and over its turned-up corner, as wide as its
-## words. Empty while the page is full. Wang's slip stands there while the booklet is open.
+## Empty space at the foot of the open spread's right page, in screen coordinates at the
+## booklet's resting position: below its text by a paragraph gap, above its page corner, and as
+## wide as the page. Zero height while the page is full. Wang's slip sits here while open.
 func free_foot() -> Rect2:
 	var spread: Array[Control] = pages()
 	if spread.size() < 2:
 		return Rect2()
 	var page: Control = spread[1]
-	var at: Vector2 = global_position + _home + page.position
-	var top: float = at.y + page.get_combined_minimum_size().y + _desk.paragraph
+	var page_origin: Vector2 = global_position + _home + page.position
+	var top: float = page_origin.y + page.get_combined_minimum_size().y + _desk.paragraph
 	var bottom: float = maxf(_desk.page_margin.w, _desk.page_corner)
 	var foot: float = global_position.y + _home.y + _book.size.y - bottom
-	return Rect2(at.x, top, page.size.x, maxf(foot - top, 0.0))
+	return Rect2(page_origin.x, top, page.size.x, maxf(foot - top, 0.0))
 
 
-## How many spreads the booklet has, and the one open, for tests.
+## Number of spreads in the booklet, for tests.
 func spreads() -> int:
 	return _spreads.size()
 
@@ -313,10 +304,10 @@ func shown() -> int:
 
 ## The pages of the spread open now, for tests.
 func pages() -> Array[Control]:
-	var made: Array[Control] = []
+	var visible_pages: Array[Control] = []
 	if not _spreads.is_empty():
-		made.assign(_spreads[_shown])
-	return made
+		visible_pages.assign(_spreads[_shown])
+	return visible_pages
 
 
 ## The wild ranks' section as shown, or empty while it is hidden, for tests.
@@ -324,8 +315,8 @@ func wild_text() -> String:
 	return _wild.text
 
 
-## A hand type's Rate at the run's level for it, with the level once it is above the
-## first. type is a Pattern.Type value.
+## A hand type's Rate at the run's level, with the level when it is above 1. `type` is a
+## Pattern.Type value.
 func _rate_text(type: int) -> String:
 	var level: int = _controller.figures.hand_level(type)
 	var rate: int = _controller.figures.hand_rate(type, level)
@@ -334,22 +325,22 @@ func _rate_text(type: int) -> String:
 	return tr("cheat.rate").format({"rate": rate})
 
 
-## The Rate shown for a hand type, a Pattern.Type value, for tests.
+## The Rate text shown for hand type `type` (a Pattern.Type value), for tests.
 func rate_text(type: int) -> String:
 	return _rates[type].text
 
 
-## The running head over the left page, its names in the parts' order, for tests.
+## The running head over the left page, for tests.
 func running_head() -> RunningHead:
 	return _head
 
 
-## The Close button, which the arrival points at (ADR 0026).
+## The Close button, which the tutorial points at.
 func close_button() -> Button:
 	return _close
 
 
-## The page turners, back and on, for tests.
+## The page-turn corners, back then forward, for tests.
 func corners() -> Array[PageCorner]:
 	return _turns
 

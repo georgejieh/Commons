@@ -1,14 +1,12 @@
 class_name RoomLeaving
 extends Control
-## Going out of a room, seen (ADR 0044): the page is pushed toward the way out while the
-## light from it, or the dark, fills the screen, and then the next screen is served. What
-## the press asked for was done on the press; any press while this plays ends it at once,
-## and it ends once. Under reduced motion or "No flashes" there is no moment at all: the
-## page cuts straight across, so neither ever sees a screen fill with light.
+## Transition out of a room page: the page scales toward the exit while light or darkness
+## fills the screen, then the next screen is shown. Any press ends it at once, and it ends
+## only once. Under reduced motion or "No flashes" the page cuts straight to the next screen.
 
-## The page whose way out this is.
+## The page being left.
 var _page: Control
-## What is served when it is over.
+## Called once when the transition ends.
 var _then: Callable
 var _fill: ColorRect = ColorRect.new()
 var _into: Color
@@ -16,20 +14,20 @@ var _tween: Tween = null
 var _over: bool = false
 
 
-## Leaves page through a point of it into a colour, then calls then: once, at the end, or
-## at once when motion is reduced or flashes are off.
-static func go(page: Control, through: Vector2, into: Color, then: Callable) -> void:
+## Leaves `page` toward `origin` (a point on it), fading to `fade_color`, then calls
+## `on_finished` once at the end, or immediately when motion is reduced or flashes are off.
+static func go(page: Control, origin: Vector2, fade_color: Color, on_finished: Callable) -> void:
 	if UiMotion.reduced() or bool(Settings.value(DreadLayers.NO_FLASH_SETTING)):
-		then.call()
+		on_finished.call()
 		return
-	var made: RoomLeaving = RoomLeaving.new()
-	made._page = page
-	made._then = then
-	page.add_child(made)
-	made._play(through, into)
+	var leaving: RoomLeaving = RoomLeaving.new()
+	leaving._page = page
+	leaving._then = on_finished
+	page.add_child(leaving)
+	leaving._play(origin, fade_color)
 
 
-## The light from the door: warm at stage 0, and spoiled as the village is.
+## Colour of the light from the door: warm at stage 0, sickening as the village decays.
 static func light() -> Color:
 	var room: StoreRoom = RoomKit.ROOM
 	return room.daylight.lerp(room.spoiled_light, BowlGrime.wear())
@@ -44,7 +42,7 @@ func _ready() -> void:
 	_fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## A press of anything ends it; it goes no further than here.
+## Any press ends the transition and is consumed.
 func _input(event: InputEvent) -> void:
 	var pressed: bool = event.is_pressed() and not event.is_echo()
 	if pressed and not event is InputEventMouseMotion:
@@ -52,13 +50,13 @@ func _input(event: InputEvent) -> void:
 		finish()
 
 
-## Holds the moment at share of its way, from 0 to 1, for a picture; finish() ends it.
+## Freezes the transition at `share` of its way, from 0 to 1; finish() ends it.
 func hold(share: float) -> void:
 	UiMotion.end(_tween)
 	_pose(share)
 
 
-## Serves what comes next now, if it was not already.
+## Runs the finish callback now, if it has not already run.
 func finish() -> void:
 	if _over:
 		return
@@ -67,10 +65,10 @@ func finish() -> void:
 	_then.call()
 
 
-func _play(through: Vector2, into: Color) -> void:
+func _play(origin: Vector2, fade_color: Color) -> void:
 	_page.pivot_offset_ratio = Vector2.ZERO
-	_page.pivot_offset = through
-	_into = into
+	_page.pivot_offset = origin
+	_into = fade_color
 	_pose(0.0)
 	_tween = create_tween()
 	_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -78,7 +76,7 @@ func _play(through: Vector2, into: Color) -> void:
 	_tween.tween_callback(finish)
 
 
-## The page pushed into and the screen filled, as at share of the way out.
+## Scales the page and fills the screen as at `share` of the way out.
 func _pose(share: float) -> void:
 	_page.scale = Vector2.ONE * lerpf(1.0, RoomKit.ROOM.leave_scale, share)
 	_fill.color = Color(_into, share)

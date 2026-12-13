@@ -1,13 +1,13 @@
 class_name EnvelopeExchange
 extends RefCounted
-## Keeping a card for the deck from an open envelope (ADR 0042): the deck sheet opens over
-## the envelope on an ExchangeChoice, and the pick is sent only once the player confirms
-## the deck card that leaves. Backing out of the sheet leaves the envelope open at its
-## choice, with nothing kept and nothing lost.
+## Handles keeping an envelope card for the deck: the deck sheet opens on an ExchangeChoice
+## and the pick is sent only once the player confirms the deck card to give up. Backing out
+## leaves the envelope open with nothing changed.
 
 var _sheet: DeckSheet
-## Called with the item's index once its exchange is made, and once the player backed out.
+## Called with the item's index once the exchange is made.
 var _kept: Callable
+## Called with the item's index when the player backs out.
 var _backed: Callable
 var _pending: int = -1
 
@@ -18,16 +18,18 @@ func _init(sheet: DeckSheet, kept: Callable, backed: Callable) -> void:
 	_backed = backed
 
 
-## True while the sheet asks for the deck card an item replaces.
+## True while the sheet is asking which deck card the item replaces.
 func is_open() -> bool:
 	return _pending >= 0
 
 
-## Asks for the deck card the shelf's item at index replaces.
+## Opens the deck sheet to choose the deck card that the shelf's item at `index` replaces.
 func ask(controller: RunController, shelf: EnvelopeShelf, index: int) -> void:
 	_pending = index
-	var refuse: Callable = func(out: int) -> String: return shelf.exchange_refusal(index, out)
-	var act: Callable = func(out: int) -> int: return controller.envelope_pick(index, out)
+	var refuse: Callable = func(deck_card: int) -> String:
+		return shelf.exchange_refusal(index, deck_card)
+	var act: Callable = func(deck_card: int) -> int:
+		return controller.envelope_pick(index, deck_card)
 	var confirm: String = tr("exchange.confirm.kept")
 	_sheet.chosen.connect(_on_chosen, CONNECT_ONE_SHOT)
 	_sheet.closed.connect(_on_closed, CONNECT_ONE_SHOT)

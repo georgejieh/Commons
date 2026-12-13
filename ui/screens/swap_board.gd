@@ -1,33 +1,29 @@
 class_name SwapBoard
 extends Control
-## The plot swap's cards (ADR 0038), drawn as the table draws them, in three places side
-## by side under their names. Your hand, in the table's rank order, as it will be played:
-## a plot card traded in stands in it. The cards that sit the round out, one place for
-## each swap the round allows. Your plot, in rank order, with a lent card's place left
-## empty. A traded pair carries one number, on its plot card, its set-aside card and the
-## place it left. A click picks a card and a click on the other side trades it; dragging
-## one onto the other does the same, and a click on a traded card takes the pair back.
-## Keyboard and gamepad move a cursor along every card and press the one under it.
+## Board for the plot swap: three places side by side (the hand as it will be played, the
+## cards set aside for the round, and the plot), with cards drawn as on the table. A traded
+## pair shares one number tag. Click a card, then a card on the other side, or drag one onto
+## the other, to trade; click a traded card to undo. Keyboard and gamepad move a cursor.
 
-## The trade changed, by a pick, a pair or an undo; the sheet draws its count and pairs again.
+## The trade changed (a pick, a pair or an undo); the sheet redraws its count and pairs.
 signal changed
-## A pick was refused for want of a swap; the sheet says why and pulses its count.
+## A pick was refused because no swaps are left; the sheet explains and pulses its count.
 signal refused
 
-## The three places a card stands in: the hand, the cards that sit the round out, and the plot.
+## The three places a card can be in: the hand, the cards set aside for the round, and the plot.
 enum Place { HAND, OUT, PLOT }
 
-## The size of a card on the board, as the table draws one.
+## Card size on the board, as drawn on the table.
 const CARD: Vector2 = SwapFit.CARD
-## How far a picked card rises.
+## Distance in pixels a picked card rises.
 const LIFT: float = 28.0
-## Room under a card, in pixels, for the cursor's bar.
+## Space in pixels under a card for the cursor bar.
 const CURSOR_ROOM: float = 18.0
-## How far, in pixels, a press must move to be a drag, not a click.
+## Distance in pixels a press must move to count as a drag rather than a click.
 const DRAG_START: float = 8.0
-## Seconds a card takes to glide to its place when the board is laid out again.
+## Seconds a card takes to move to its place when the board is laid out again.
 const MOVE_TIME: float = 0.16
-## The pairs and the pick the board shows, new with each show_cards; the sheet reads it.
+## The pairs and pick the board shows; replaced on each `show_cards` call.
 var trade: PlotTrade
 var _pool: CardPool
 var _rank_map: PackedByteArray = PackedByteArray()
@@ -40,7 +36,7 @@ var _labels: Array[Label] = []
 var _out_places: Array[Control] = []
 var _plot_places: Array[Control] = []
 var _tags: Array[Label] = []
-## Card IDs in cursor order, left to right, and where each card stands now.
+## Card IDs in cursor order (left to right), and each card's current position.
 var _order: Array[int] = []
 var _spots: Dictionary[int, Vector2] = {}
 var _cursor: int = 0
@@ -59,7 +55,7 @@ func _ready() -> void:
 	resized.connect(_lay_out.bind(false))
 
 
-## Shows hand and plot for a fresh trade of up to limit pairs, with views from pool.
+## Shows `hand` and `plot` for a fresh trade of up to `limit` pairs, using views from `pool`.
 func show_cards(
 	hand: Array[CardInstance],
 	plot: Array[CardInstance],
@@ -94,7 +90,7 @@ func show_cards(
 	_lay_out(false)
 
 
-## Hands every view back to the pool and takes the places down.
+## Returns every view to the pool and removes the places.
 func clear() -> void:
 	for view: CardView in _views.values():
 		view.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -114,14 +110,14 @@ func clear() -> void:
 	_dragging = false
 
 
-## Presses a card as a click or a key does. Returns the trade's answer.
+## Presses a card as a click or key does; returns the trade's result.
 func press(card_id: int) -> PlotTrade.Reason:
 	var reason: PlotTrade.Reason = trade.press(_source[card_id], card_id)
 	_after(reason)
 	return reason
 
 
-## Trades two cards as a drop does.
+## Trades the dragged card with the target card as a drop does.
 func drop(dragged: int, target: int) -> PlotTrade.Reason:
 	var plotted: bool = _source[dragged] == PlotTrade.Source.PLOT
 	var hand_id: int = target if plotted else dragged
@@ -131,19 +127,18 @@ func drop(dragged: int, target: int) -> PlotTrade.Reason:
 	return reason
 
 
-## Takes a pair back, as its Undo does.
+## Undoes the pair at `index`, as its Undo does.
 func undo(index: int) -> void:
 	trade.undo(index)
 	_after(PlotTrade.Reason.OK)
 
 
-## The card view standing for card_id, or null when the board shows no such card; for
-## tests and the walks.
+## The view for `card_id`, or null if the board does not show it; for tests.
 func view_of(card_id: int) -> CardView:
 	return _views.get(card_id)
 
 
-## The card with that id, from the hand or the plot, or null when the board has none.
+## The card with `card_id` from the hand or plot, or null.
 func card_of(card_id: int) -> CardInstance:
 	for card: CardInstance in _hand + _plot:
 		if card.id() == card_id:
@@ -151,12 +146,12 @@ func card_of(card_id: int) -> CardInstance:
 	return null
 
 
-## Where a card stands in this board, for tests and the playtest.
+## Rect of a card on this board, for tests.
 func card_rect(card_id: int) -> Rect2:
 	return Rect2(_spots.get(card_id, Vector2.ZERO), CARD)
 
 
-## The cards of a place, left to right, as IDs.
+## IDs of the cards in `place`, left to right.
 func place_ids(place: Place) -> Array[int]:
 	var lists: Array[Array] = _places()
 	var ids: Array[int] = []
@@ -170,7 +165,7 @@ func tags() -> Array[Label]:
 	return _tags.duplicate()
 
 
-## The id of the card under the cursor, or PlotTrade.NONE when the board has none.
+## ID of the card under the cursor, or PlotTrade.NONE if there are no cards.
 func cursor_card() -> int:
 	return _order[_cursor] if _cursor < _order.size() else PlotTrade.NONE
 
@@ -205,19 +200,18 @@ func _place() -> Control:
 	return place
 
 
-## The height the board needs at the text size in use.
 func _needed_height() -> float:
 	return _top() + CARD.y + CURSOR_ROOM
 
 
-## Where the cards stand when not lifted: under the names and room for a lift or a tag.
+## Y position of unlifted cards: below the place names, with room for a lift or tag.
 func _top() -> float:
 	var name_height: float = 0.0 if _labels.is_empty() else _labels[0].get_combined_minimum_size().y
 	var tag_height: float = 0.0 if _tags.is_empty() else _tags[0].get_combined_minimum_size().y
 	return name_height + 6.0 + maxf(LIFT, tag_height + 6.0)
 
 
-## The width the board needs at its least steps, for the sheet's own size.
+## Width the board needs at its least card steps; the sheet uses it for its own size.
 func needed_width() -> float:
 	return SwapFit.needed_width(_counts())
 
@@ -236,21 +230,25 @@ func _lay_out(animate: bool) -> void:
 	var widths: Array[float] = []
 	for label: Label in _labels:
 		widths.append(label.get_combined_minimum_size().x)
-	var fit: Array[Vector2] = SwapFit.fit(size.x, _counts(), widths)
+	var placements: Array[Vector2] = SwapFit.fit(size.x, _counts(), widths)
 	var top: float = _top()
 	var lists: Array[Array] = _places()
 	_order.clear()
 	for place: int in Place.size():
-		_labels[place].position = Vector2(fit[place].x, 0.0)
+		_labels[place].position = Vector2(placements[place].x, 0.0)
 		_labels[place].size = _labels[place].get_combined_minimum_size()
 		for index: int in lists[place].size():
 			var card: CardInstance = lists[place][index]
-			_spots[card.id()] = Vector2(fit[place].x + index * fit[place].y, top)
+			_spots[card.id()] = Vector2(placements[place].x + index * placements[place].y, top)
 			_order.append(card.id())
 	for index: int in _out_places.size():
-		_out_places[index].position = Vector2(fit[Place.OUT].x + index * fit[Place.OUT].y, top)
+		_out_places[index].position = Vector2(
+			placements[Place.OUT].x + index * placements[Place.OUT].y, top
+		)
 	for index: int in _plot.size():
-		_plot_places[index].position = Vector2(fit[Place.PLOT].x + index * fit[Place.PLOT].y, top)
+		_plot_places[index].position = Vector2(
+			placements[Place.PLOT].x + index * placements[Place.PLOT].y, top
+		)
 	_cursor = clampi(_cursor, 0, maxi(0, _order.size() - 1))
 	for index: int in _order.size():
 		var view: CardView = _views.get(_order[index])
@@ -266,8 +264,8 @@ func _lay_out(animate: bool) -> void:
 	custom_minimum_size = Vector2(needed_width(), _needed_height())
 
 
-## Each pair's number over its plot card in the hand, its set-aside card and the empty
-## place in the plot it left.
+## Positions each pair's number tag above its plot card in the hand, its set-aside card
+## and the empty place it left in the plot.
 func _place_tags(top: float) -> void:
 	for tag: Label in _tags:
 		tag.visible = false
@@ -284,25 +282,25 @@ func _place_tags(top: float) -> void:
 			tag.visible = true
 
 
-## Where a card rests: lifted while picked or a drop's target.
+## Resting position of a card; raised while picked or a drop target.
 func _rest(card_id: int) -> Vector2:
-	var at: Vector2 = _spots.get(card_id, Vector2.ZERO)
+	var rest_position: Vector2 = _spots.get(card_id, Vector2.ZERO)
 	if card_id == trade.picked or card_id == _drop_id:
-		at.y -= LIFT
-	return at
+		rest_position.y -= LIFT
+	return rest_position
 
 
-func _move(view: CardView, to: Vector2, animate: bool) -> void:
+func _move(view: CardView, destination: Vector2, animate: bool) -> void:
 	view.z_index = 0
 	if not animate or UiMotion.reduced() or not is_inside_tree():
-		view.position = to
+		view.position = destination
 		return
 	var motion: Tween = view.tween()
 	motion.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	motion.tween_property(view, "position", to, MOVE_TIME)
+	motion.tween_property(view, "position", destination, MOVE_TIME)
 
 
-## Picked and drop target in the selection's red; the cursor's bar while focused.
+## Marks the picked card and drop target, and shows the cursor bar while focused.
 func _mark() -> void:
 	for index: int in _order.size():
 		var card_id: int = _order[index]
@@ -336,18 +334,18 @@ func _on_button(button: InputEventMouseButton) -> void:
 			_cursor = maxi(0, _order.find(_press_id))
 		grab_focus()
 		return
-	var pressed: int = _press_id
+	var pressed_id: int = _press_id
 	_press_id = PlotTrade.NONE
 	if _dragging:
 		_dragging = false
 		var target: int = _drop_id
 		_drop_id = PlotTrade.NONE
 		if target != PlotTrade.NONE:
-			drop(pressed, target)
+			drop(pressed_id, target)
 		else:
 			_lay_out(true)
-	elif pressed != PlotTrade.NONE and _card_at(button.position, PlotTrade.NONE) == pressed:
-		press(pressed)
+	elif pressed_id != PlotTrade.NONE and _card_at(button.position, PlotTrade.NONE) == pressed_id:
+		press(pressed_id)
 
 
 func _on_motion(motion: InputEventMouseMotion) -> void:
@@ -385,7 +383,7 @@ func _step_cursor(step: int) -> void:
 	_mark()
 
 
-## The card under point, the topmost first, leaving out skip.
+## The topmost card under `point`, ignoring card `skip`; PlotTrade.NONE if none.
 func _card_at(point: Vector2, skip: int) -> int:
 	for index: int in range(_order.size() - 1, -1, -1):
 		var card_id: int = _order[index]

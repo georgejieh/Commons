@@ -1,43 +1,38 @@
 class_name Ledger
 extends VBoxContainer
-## The round's work points, as a scoreboard: the landlord's running total, then the
-## Commons pool with each peasant's part of it, then the last few plays: who played what,
-## and under it Grain × Rate × Zeal = its score, on one line each so a score is never left
-## alone on a line. Rows are made once and reused, so scoring a play instances nothing. A
-## seat's total counts up as its play is stamped in. At the stage past the last
-## the household's small ledger sits at its foot, with the run's true figures (ADR 0022).
-## The page's rules are inked from these lines (LedgerRules): a hairline under each, the
-## margin rule left of the names, the column rule left of the scores.
+## Scoreboard of the round's work points: the landlord's total, the Commons pool with each
+## peasant's share, then the last few plays (who played what, and Grain × Rate × Zeal = score).
+## Rows are created once and reused. A seat's total counts up as its play is scored. At the
+## final corruption stage a SmallLedger at the foot shows the run's true figures. LedgerRules
+## draws the page's ruled lines from the label positions.
 
-## How many of the round's last plays the ledger keeps a row for.
+## Maximum number of recent plays shown.
 const MAX_PLAYS: int = 5
-## A play's Grain × Rate × Zeal line is set in the condensed face at the least size a
-## player must read, so the whole sum and its score fit one line of the ledger.
+## Font size of a play's Grain × Rate × Zeal line, the smallest readable size, so the sum
+## and score fit on one line.
 const SUM_SIZE: int = 16
-## The type size of who played what, and of the plays' lines.
+## Font size of the play lines (who played what).
 const PLAY_SIZE: int = 18
-## The condensed face a play's Grain × Rate × Zeal sum is set in.
+## Font resource path for a play's Grain × Rate × Zeal sum.
 const SUM_FACE: String = "res://ui/theme/oswald_medium.tres"
-## The bold condensed face a play's score is set in.
+## Font resource path for a play's score.
 const SCORE_FACE: String = "res://ui/theme/oswald_bold.tres"
-## Rows wrap inside the ledger's paper: from the names to the paper's right edge.
+## Row wrap width, from the names to the paper's right edge, in pixels.
 const ROW_WIDTH: float = 250.0
-## The widest score the ledger prints (Strings.score keeps every score to as many
-## characters as this one); the score column is as wide as it at every text size.
+## The widest score the ledger prints; the score column is sized to fit it.
 const WIDEST_SCORE: float = 999.9e12
 
-## The household's small ledger, at the panel's foot at the stage past the last.
+## The household's small ledger at the foot, shown at the final corruption stage.
 var books: SmallLedger = SmallLedger.new()
-## The most height the ledger's lines may take on its page, or 0 for no limit. Past it the
-## oldest plays shown give way, a whole play at a time, all of them if even the newest
-## would run off the page (the score's tally has shown it); the type is never set smaller.
+## Maximum height of the ledger's lines, or 0 for no limit. Beyond it the oldest plays are
+## dropped one at a time, all of them if needed; the font size is never reduced.
 var room: float = 0.0
 
-## The round's plays, a line each.
+## The round's plays, one entry each.
 var plays: KeywordText = KeywordText.new()
-## The plays' width they were last laid at: a wrap at another width needs another count.
+## Width at which the plays were last laid out; a different width needs a new layout.
 var _laid_width: float = -1.0
-## The totals' height above the plays when they were last laid.
+## Height of the totals above the plays when the plays were last laid out.
 var _laid_board: float = -1.0
 var _pending_type: String = ""
 var _names: Dictionary[int, String] = {}
@@ -50,17 +45,17 @@ var _commons_head: HBoxContainer = HBoxContainer.new()
 var _pool: Label = Label.new()
 var _rule: HSeparator = HSeparator.new()
 var _title: Label = Label.new()
-## How wide the score column is, the widest score with the gap to its rule.
+## Width of the score column: the widest score plus the gap to its rule.
 var _score_width: float = 0.0
 var _plays_head: Label = Label.new()
 var _texts: PackedStringArray = []
 var _counting: Tween = null
-## The room that keeps the household's small ledger at the panel's foot.
+## Spacer that keeps the small ledger at the panel's bottom.
 var _foot: Control = Control.new()
 
 
 func _ready() -> void:
-	# The page's lines take no click, so the pencil in its gutter is hit; Commons keeps its own.
+	# Ignore clicks so the pencil in the gutter receives them; the Commons label keeps its own.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 6)
 	custom_minimum_size = Vector2(ROW_WIDTH, 0)
@@ -83,7 +78,7 @@ func _ready() -> void:
 	_commons_head.add_child(_pool)
 	add_child(_commons_head)
 	_add_rows()
-	# The totals end on an inked rule (LedgerRules); the separator only keeps its room.
+	# LedgerRules draws the rule under the totals; the separator only reserves its space.
 	_rule.add_theme_stylebox_override("separator", StyleBoxEmpty.new())
 	add_child(_rule)
 	add_child(_plays_head)
@@ -97,16 +92,16 @@ func _ready() -> void:
 	start_round(Seats.NONE)
 
 
-## One row per seat: who, and the seat's total for the round.
+## Adds one row per seat: its name and its total for the round.
 func _add_rows() -> void:
 	_totals.resize(Seats.COUNT)
 	for seat: int in Seats.COUNT:
 		var row: HBoxContainer = HBoxContainer.new()
-		var who: Label = Label.new()
-		_as_text(who)
-		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(who)
+		var name_label: Label = Label.new()
+		_as_text(name_label)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(name_label)
 		var amount: Label = Label.new()
 		_as_amount(amount)
 		row.add_child(amount)
@@ -115,7 +110,7 @@ func _add_rows() -> void:
 		_amounts.append(amount)
 
 
-## The round's plays, newest last, in typewriter.
+## Sets up the plays label: typewriter font, newest play last.
 func _add_plays() -> void:
 	plays.bbcode_enabled = true
 	plays.fit_content = true
@@ -135,83 +130,82 @@ func _add_plays() -> void:
 	add_child(plays)
 
 
-## The small ledger's figures from a copy of the run, shown only at the stage past the
-## last.
+## Shows the small ledger's figures from `state` (a copy of the run), only at the final
+## corruption stage.
 func show_books(state: RunView, target: float) -> void:
 	books.show_table(state, target)
 	books.fit_across(ROW_WIDTH)
 	_foot.visible = books.visible
 
 
-## Names each seat's row.
+## Sets each seat's row name from `names`.
 func setup(names: Dictionary[int, String]) -> void:
 	_names = names
 	for seat: int in _rows.size():
-		var who: Label = _rows[seat].get_child(0)
-		who.text = names.get(seat, "")
+		var name_label: Label = _rows[seat].get_child(0)
+		name_label.text = names.get(seat, "")
 
 
-## A new round: every total back to zero, and the rows set out by side. With no
-## landlord yet, the seats are simply listed.
+## Starts a round: totals reset to zero, rows ordered landlord first then peasants. With no
+## landlord, seats are listed in order.
 func start_round(landlord: int) -> void:
 	_landlord = landlord
 	_totals.fill(0.0)
 	_texts.clear()
 	_pending_type = ""
-	var sided: bool = landlord != Seats.NONE
-	_landlord_head.visible = sided
-	_commons_head.visible = sided
-	var next: int = _landlord_head.get_index() + 1
-	if sided:
-		move_child(_rows[landlord], next)
-		next += 1
-		move_child(_commons_head, next)
-		next += 1
+	var has_landlord: bool = landlord != Seats.NONE
+	_landlord_head.visible = has_landlord
+	_commons_head.visible = has_landlord
+	var next_index: int = _landlord_head.get_index() + 1
+	if has_landlord:
+		move_child(_rows[landlord], next_index)
+		next_index += 1
+		move_child(_commons_head, next_index)
+		next_index += 1
 	for seat: int in _rows.size():
 		if seat != landlord:
-			move_child(_rows[seat], next)
-			next += 1
+			move_child(_rows[seat], next_index)
+			next_index += 1
 	_show()
 
 
-## The next play's hand type, from the play event that comes before its score.
+## Sets the hand type text for the next scored play (from the play event before its score).
 func set_pending(type_text: String) -> void:
 	_pending_type = type_text
 
 
-## Adds a scored play: its seat's total counts up, and the play is written under Plays.
-## With a delay, the total holds its old value until the score arrives from the table.
+## Adds a scored play: the seat's total counts up and the play is listed. With `delay`, the
+## total keeps its old value until the score arrives from the table.
 func add_play(
 	seat: int, grain: float, rate: float, zeal: float, total: float, delay: float = 0.0
 ) -> void:
-	var before: float = _totals[seat]
+	var previous_total: float = _totals[seat]
 	_totals[seat] += total
 	_write(LedgerLines.play(_names.get(seat, ""), _pending_type, grain, rate, zeal, total))
 	var amount: Label = _amounts[seat]
 	if delay <= 0.0 or UiMotion.reduced():
 		UiMotion.stamp(amount)
-		_counting = UiMotion.count(amount, before, _totals[seat], Strings.score)
+		_counting = UiMotion.count(amount, previous_total, _totals[seat], Strings.score)
 		return
-	amount.text = Strings.score(before)
+	amount.text = Strings.score(previous_total)
 	_counting = amount.create_tween()
 	_counting.tween_interval(delay)
 	_counting.tween_callback(UiMotion.stamp.bind(amount))
 	_counting.tween_method(
 		func(value: float) -> void: amount.text = Strings.score(value),
-		before,
+		previous_total,
 		_totals[seat],
 		UiMotion.PRESETS.count_time
 	)
 
 
-## The round's stakes as a row of their own under the plays (ADR 0047): rent the peasants
-## paid the landlord, or what was seized from the landlord, and how much. The totals take it
-## in once the round's final totals arrive.
+## Adds a row for the round's stakes: rent paid to the landlord (`rent` true) or what was
+## seized from the landlord, and how much. The totals include it once final totals arrive.
 func add_stakes(rent: bool, amount: float) -> void:
 	_write(LedgerLines.stakes(rent, amount))
 
 
-## Writes a row under the plays, newest last, the oldest giving way past MAX_PLAYS.
+## Appends a row, dropping the oldest beyond MAX_PLAYS.
 func _write(row: String) -> void:
 	_texts.append(row)
 	if _texts.size() > MAX_PLAYS:
@@ -219,34 +213,34 @@ func _write(row: String) -> void:
 	_show()
 
 
-## The table hurried the scored play this total waits on: it arrives speed times sooner.
+## Speeds up the pending total animation by `speed` after the table hurried the play.
 func hurry(speed: float) -> void:
 	if _counting != null and _counting.is_valid():
 		_counting.set_speed_scale(speed)
 
 
-## The seat's total once the round's end multipliers and stakes are in.
+## Sets a seat's final total, after end multipliers and stakes.
 func set_final(seat: int, total: float) -> void:
 	_totals[seat] = total
 	_show()
 
 
-## Empties the rows and the totals for a new round.
+## Resets the rows and totals for a new round.
 func clear_rows() -> void:
 	start_round(Seats.NONE)
 
 
-## The plays written out, oldest first, as plain text.
+## The play rows as plain text, oldest first.
 func row_texts() -> PackedStringArray:
 	return _texts
 
 
-## The work points a seat has scored this round, for tests.
+## Work points a seat has scored this round, for tests.
 func total_of(seat: int) -> float:
 	return _totals[seat]
 
 
-## What the peasants have scored between them this round.
+## Total work points the peasants have scored this round (0 without a landlord).
 func pool() -> float:
 	var sum: float = 0.0
 	for seat: int in _totals.size():
@@ -255,57 +249,57 @@ func pool() -> float:
 	return sum if _landlord != Seats.NONE else 0.0
 
 
-## Where a seat's total sits on screen, its middle.
+## Screen position of the middle of a seat's total.
 func amount_center(seat: int) -> Vector2:
 	var amount: Label = _amounts[seat]
 	return amount.global_position + amount.size / 2.0
 
 
-## Whether the newest score is still counting up.
+## True while the newest score is still counting up.
 func is_counting() -> bool:
 	return _counting != null and _counting.is_running()
 
 
-## The baseline of every line written on the page, top to bottom, in the ledger's own
-## coordinates: the title, the heads, the rows, then each line of the plays.
+## Baseline y of every line on the page, top to bottom, in ledger coordinates: title,
+## heads, rows, then each play line.
 func baselines() -> PackedFloat64Array:
 	return LedgerRules.baselines(self)
 
 
-## Where each line's rule is inked: ledger_rule_drop under its baseline.
+## Y positions of each line's rule: `ledger_rule_drop` below its baseline.
 func rule_ys() -> PackedFloat64Array:
 	return LedgerRules.rules_under(baselines())
 
 
-## Where the margin rule stands, left of the names' ink (LedgerRules.margin_x).
+## X position of the margin rule, left of the names (LedgerRules.margin_x).
 func margin_x() -> float:
 	return LedgerRules.margin_x(self)
 
 
-## Where the column rule stands, left of the score column.
+## X position of the column rule, left of the score column.
 func column_x() -> float:
 	return size.x - TableDesk.DESK.ledger_score_inset - _score_width
 
 
-## The labels that hold a score: the Commons pool's and each seat's total.
+## The score labels: the Commons pool and each seat's total.
 func scores() -> Array[Label]:
-	var made: Array[Label] = [_pool]
-	made.append_array(_amounts)
-	return made
+	var labels: Array[Label] = [_pool]
+	labels.append_array(_amounts)
+	return labels
 
 
 func _draw() -> void:
 	LedgerRules.draw(self)
 
 
-## Where the two heavier rules are inked: under the title (x) and under the last row of
+## Y positions of the two heavier rules: under the title (x) and under the last row of
 ## totals (y), where the column rule ends.
 func head_rules() -> Vector2:
 	return LedgerRules.head_rules(self)
 
 
 func _show() -> void:
-	# A count still rolling would write over a total that has since changed.
+	# A running count would overwrite a total that has since changed.
 	UiMotion.end(_counting)
 	_counting = null
 	for seat: int in _amounts.size():
@@ -314,38 +308,38 @@ func _show() -> void:
 	_lay_plays()
 
 
-## The plays shown, newest last: as many of the last ones as the room holds.
+## Lays out the plays, newest last, showing as many as fit in `room`.
 func _lay_plays() -> void:
 	_laid_width = plays.size.x
 	_laid_board = _board_height()
-	var shown: int = _texts.size()
-	_write_plays(shown)
-	while shown > 0 and _overfull():
-		shown -= 1
-		_write_plays(shown)
+	var count: int = _texts.size()
+	_write_plays(count)
+	while count > 0 and _overfull():
+		count -= 1
+		_write_plays(count)
 	queue_redraw()
 
 
-## Writes the last shown plays, with their head and rule only when there is one.
-func _write_plays(shown: int) -> void:
-	var text: String = "\n".join(_texts.slice(_texts.size() - shown))
+## Writes the last `count` plays; the head and rule show only if there is at least one.
+func _write_plays(count: int) -> void:
+	var text: String = "\n".join(_texts.slice(_texts.size() - count))
 	if plays.text != text:
 		plays.text = text
-	_plays_head.visible = shown > 0
-	_rule.visible = shown > 0
+	_plays_head.visible = count > 0
+	_rule.visible = count > 0
 
 
-## Whether the ledger's lines stand taller than its room.
+## True if the ledger's lines are taller than `room`.
 func _overfull() -> bool:
 	if room <= 0.0:
 		return false
-	var tall: float = plays.get_content_height()
-	var parts: int = 1
+	var total_height: float = plays.get_content_height()
+	var visible_count: int = 1
 	for child: Control in get_children():
 		if child != plays and child.visible:
-			tall += child.get_combined_minimum_size().y
-			parts += 1
-	return tall + get_theme_constant("separation") * (parts - 1) > room
+			total_height += child.get_combined_minimum_size().y
+			visible_count += 1
+	return total_height + get_theme_constant("separation") * (visible_count - 1) > room
 
 
 func _as_head(label: Label, key: String) -> void:
@@ -373,20 +367,20 @@ func _as_amount(label: Label) -> void:
 	label.custom_minimum_size.x = _score_width + style.content_margin_right
 
 
-## Each score stands on its row's last line, its baseline the name's or the head's.
+## Aligns each score's baseline with its row's name or head.
 func _align_scores() -> void:
 	for row: HBoxContainer in [_commons_head] + _rows:
 		LedgerRules.align_score(row.get_child(0) as Label, row.get_child(1) as Label)
-	# The plays are laid again when the totals above them were measured at another height.
+	# Re-lay the plays if the totals above them changed height.
 	if _board_height() != _laid_board:
 		_lay_plays.call_deferred()
 	queue_redraw()
 
 
-## How tall the title, the heads and the rows stand, the plays and their head left out.
+## Combined height of the title, heads and rows, excluding the plays and their head.
 func _board_height() -> float:
-	var tall: float = 0.0
+	var total_height: float = 0.0
 	for child: Node in get_children():
 		if child is HBoxContainer or child == _title:
-			tall += (child as Control).get_combined_minimum_size().y
-	return tall
+			total_height += (child as Control).get_combined_minimum_size().y
+	return total_height

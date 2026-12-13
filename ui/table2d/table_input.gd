@@ -1,13 +1,12 @@
 class_name TableInput
 extends RefCounted
-## Keyboard and gamepad at the table. Shortcuts press the same buttons a click
-## does, and Deck opens the deck sheet as the menu's Deck does (ADR 0041); Escape or the
-## gamepad's B closes the rules card or opens the menu; on the player's turn the cursor
-## actions move along the hand and pick cards.
+## Keyboard and gamepad input at the table. Shortcuts press the same buttons a click does,
+## Deck opens the deck sheet, Escape or the gamepad's B closes the rules card or opens the
+## menu, and on the player's turn the cursor actions move along the hand and pick cards.
 
-## The Campaign tray, which takes its keys first.
+## The Campaign tray, which handles its keys first.
 var tray: CampaignTray = null
-## The reading picker, which takes every key while it is open (ADR 0029).
+## The reading picker, which handles every key while it is open.
 var picker: ReadingPicker = null
 
 var _pause: PauseMenu
@@ -19,8 +18,8 @@ var _open_pause: Callable
 var _open_deck: Callable
 
 
-## Gives the input the menu, the rules card, the action bar, the hand and the run it acts on, and
-## the callables that open the menu and the deck sheet.
+## Sets the menu, rules card, action bar, hand and run to act on, and the callables that
+## open the menu and the deck sheet.
 func setup(
 	pause: PauseMenu,
 	cheat_sheet: CheatSheet,
@@ -39,15 +38,15 @@ func setup(
 	_open_deck = open_deck
 
 
-## An arrow while a thing among the controls holds the focus gives the arrow back to the
-## hand's cursor (ADR 0046): the things take the focus from Tab, never the arrows.
+## Releases focus from a control in `controls` on an arrow key, so the arrows go back to the
+## hand's cursor. Controls take focus from Tab only.
 static func arrows_to_hand(event: InputEvent, controls: Control) -> void:
 	var held: Control = controls.get_viewport().gui_get_focus_owner()
 	if held != null and controls.is_ancestor_of(held) and KeyBindings.cursor_step(event) != 0:
 		held.release_focus()
 
 
-## Acts on event and returns true when it used it.
+## Handles `event` and returns true if it was used.
 func handle(event: InputEvent) -> bool:
 	if picker != null and picker.handle(event):
 		return true
@@ -67,13 +66,14 @@ func handle(event: InputEvent) -> bool:
 	return _hand_cursor(event) or _shortcut(event)
 
 
-## True while the Rules booklet is open and not on its way shut, when the desk's keys
-## work again.
+## Returns true while the Rules booklet is open and not closing; the desk's keys are
+## disabled then.
 func _sheet_open() -> bool:
 	return _cheat_sheet.visible and not _cheat_sheet.rise.closing
 
 
-## The tray goes first, so Cancel takes back an armed Campaign before it opens the menu.
+## Lets the tray handle the event first, so Cancel disarms a Campaign before opening the
+## menu.
 func _handle_tray(event: InputEvent) -> bool:
 	return tray != null and not _pause.visible and not _sheet_open() and tray.handle(event)
 

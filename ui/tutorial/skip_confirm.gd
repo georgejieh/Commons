@@ -1,19 +1,19 @@
 class_name SkipConfirm
 extends Control
-## Asks once before the arrival is skipped (ADR 0026): "Skip the arrival?" on the arrival's
-## torn scrap, with Stay and Skip on the desk's brass plates, one size. Stay has the focus
-## and its glow, so a stray accept press keeps the player in, and Cancel stays too.
+## Confirmation shown before the tutorial is skipped: a question on a torn scrap with Stay
+## and Skip on brass plates of one size. Stay has the focus, so a stray accept press keeps
+## the player in the tutorial, and Cancel also stays.
 
 ## Emitted when the player answers Skip.
 signal skipped
 
-## The scrim laid over the screen behind the question.
+## The scrim drawn over the screen behind the question.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.7)
-## The type size of the question, at Standard.
+## Font size of the question at the standard text size.
 const QUESTION_SIZE: int = 28
-## The answers' words, which share one size of plate.
+## Text keys of the two answers, which share one plate size.
 const ANSWERS: Array[String] = ["tutorial.skip.no", "tutorial.skip.yes"]
-## Between the question and the answers, and between the two answers.
+## Spacing between the question and the answers, and between the two answers.
 const GAP: int = 14
 
 var _question: Label
@@ -23,7 +23,7 @@ var _before: Control = null
 
 
 func _ready() -> void:
-	# Offsets too: anchors alone keep the size a new control has, none.
+	# Set offsets too: anchors alone leave a new control with zero size.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim: ColorRect = ColorRect.new()
@@ -55,7 +55,7 @@ func _ready() -> void:
 	visible = false
 
 
-## Asks, at the text size chosen now: the question outlives screens.
+## Shows the question at the current text size, and focuses Stay.
 func ask() -> void:
 	_question.add_theme_font_size_override("font_size", TextSize.px(QUESTION_SIZE))
 	for button: PropButton in [_stay, _skip]:
@@ -66,7 +66,7 @@ func ask() -> void:
 	_stay.grab_focus()
 
 
-## True while the question shows; for tests.
+## True while the question shows, for tests.
 func is_asking() -> bool:
 	return visible
 
@@ -81,9 +81,9 @@ func skip_button() -> Button:
 	return _skip
 
 
-func _answer(skip: bool) -> void:
+func _answer(is_skip: bool) -> void:
 	visible = false
-	if skip:
+	if is_skip:
 		skipped.emit()
 		return
 	if _before != null and is_instance_valid(_before) and _before.is_visible_in_tree():

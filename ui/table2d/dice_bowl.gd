@@ -1,18 +1,14 @@
 class_name DiceBowl
 extends Control
-## The audit thrown as dice. A blue-and-white porcelain bowl, seen from above, drops into
-## the middle of the table and the room dims; each claim's die is thrown in at once, they
-## tumble, turning and changing faces, and settle on the faces rolled. Chinese dice: the
-## one is a single large red pip, the four is four red pips, the rest are black. Each die
-## is tinted for the seat it belongs to, with that person's name on a tag in the same
-## tint. A die at or below the audit faces gets a red ring and a hop; the others stay
-## as they landed. Then the bowl lifts away. Reduced motion shows the settled dice at once.
+## The audit thrown as dice: a bowl drops onto the table, each claim's die tumbles and
+## settles on the face rolled, then the bowl lifts away. Dice are tinted by seat; a die at or
+## below the audit faces gets a red ring. With reduced motion the settled dice show at once.
 
-## How many faces a die has.
+## Number of faces on a die.
 const SIDES: int = 6
-## The bowl's radius in pixels when settled.
+## The bowl's radius when settled, in pixels.
 const RADIUS: float = 190.0
-## A die's side in pixels.
+## A die's side, in pixels.
 const DIE: float = 70.0
 ## Seconds for the bowl to drop in.
 const DROP: float = 0.2
@@ -24,37 +20,37 @@ const REST: float = 0.3
 const HOP: float = 0.24
 ## Seconds for the bowl to lift away.
 const LIFT: float = 0.2
-## The bowl lands from this much larger, as if dropped from above.
+## Factor by which the bowl starts larger as it drops in from above.
 const DROP_FROM: float = 1.45
-## How dark the room goes behind the bowl, from 0 to 1.
+## How dark the room goes behind the bowl, 0 to 1.
 const DIM: float = 0.3
-## Face changes while a die tumbles.
+## Number of face changes while a die tumbles.
 const FLIPS: int = 9
-## The bounces a die makes while it tumbles.
+## Number of bounces a die makes while it tumbles.
 const BOUNCES: float = 3.5
 ## The bowl's white porcelain.
 const PORCELAIN: Color = Color("f5f7f9")
-## The glaze shading the bowl's wall.
+## Glaze shading the bowl's wall.
 const GLAZE: Color = Color("dfe6f0")
-## The cobalt of the bowl's rim band, its foot ring and its flower.
+## Cobalt of the bowl's rim band, foot ring and flower.
 const COBALT: Color = Color("1f3f8f")
-## The paler cobalt of the bowl's flower and details.
+## Paler cobalt of the flower and details.
 const COBALT_SOFT: Color = Color("6f8cc4")
-## The red of the one and the four's pips and of a ring round an audited die.
+## Red of the one and four pips and of the ring around an audited die.
 const PIP_RED: Color = Color("c0221a")
-## The shadow under the bowl and the dice.
+## Shadow under the bowl and the dice.
 const SHADOW: Color = Color(0.08, 0.06, 0.04, 0.32)
-## Each seat's die and tag: the player ivory, seat 1 celadon, seat 2 pale indigo.
+## Tint of each seat's die and tag: the player ivory, seat 1 celadon, seat 2 pale indigo.
 const TINTS: Dictionary[int, Color] = {
 	0: Color("f3ead2"),
 	1: Color("b9d6c2"),
 	2: Color("b7c3e0"),
 }
-## The name tag's type at Standard.
+## Font size of the name tag at the standard text size.
 const TAG_SIZE: int = 22
-## The name tag's height at Standard; it grows with the text.
+## Height of the name tag at the standard text size; it grows with the text.
 const TAG_TALL: float = 32.0
-## Pip places on a die, as fractions of its side from the middle.
+## Pip positions on a die, as fractions of its side from the middle.
 const PIPS: Dictionary[int, Array] = {
 	1: [Vector2(0, 0)],
 	2: [Vector2(-0.26, -0.26), Vector2(0.26, 0.26)],
@@ -79,7 +75,7 @@ const PIPS: Dictionary[int, Array] = {
 	],
 }
 
-## Where the bowl's middle sits.
+## Position of the bowl's middle.
 var center: Vector2 = Vector2.ZERO
 ## How far the bowl has dropped in, from 0 to 1. Tweened; everything is drawn from it.
 var drop: float = 0.0
@@ -104,19 +100,19 @@ func _ready() -> void:
 	_hide()
 
 
-## A seat's tint, for anything else that shows whose die is whose.
+## Tint of `seat`'s die, also used wherever else the die's seat is shown.
 static func tint_for(seat: int) -> Color:
 	return TINTS.get(seat, TINTS[0])
 
 
-## The seconds lift_away() will take.
+## Seconds lift_away() takes.
 static func lift_seconds() -> float:
 	return 0.0 if UiMotion.reduced() else LIFT
 
 
-## Drops the bowl in and throws one die per seat, each to settle on its face. names are
-## the seats' names for the tags. Returns the seconds until the dice have settled and
-## the audited ones have hopped.
+## Drops the bowl in and throws one die per seat, each settling on its rolled face. `names`
+## are the seats' names for the tags. Returns the seconds until the dice have settled and the
+## audited ones have hopped.
 func roll(seats: Array[int], rolled: Array[int], audit_faces: int, names: Array[String]) -> float:
 	dismiss()
 	_seats = seats.duplicate()
@@ -180,14 +176,14 @@ func is_rolling() -> bool:
 	return _rolling
 
 
-## The faces the dice show now, in seat order as thrown, or none while the bowl is away.
+## The faces the dice show now, in thrown (seat) order, or empty while the bowl is away.
 func faces() -> Array[int]:
-	var shown: Array[int] = []
+	var current_faces: Array[int] = []
 	if not visible:
-		return shown
+		return current_faces
 	for index: int in _faces.size():
-		shown.append(_shown_face(index))
-	return shown
+		current_faces.append(_shown_face(index))
+	return current_faces
 
 
 ## The seats whose die landed at or below the audit faces.
@@ -228,79 +224,79 @@ func _draw() -> void:
 		return
 	var alpha: float = clampf(drop * 2.0, 0.0, 1.0) * (1.0 - lift)
 	var scale_now: float = lerpf(DROP_FROM, 1.0, drop) + lift * 0.12
-	var middle: Vector2 = center + Vector2(0, -40.0 * lift)
+	var bowl_pos: Vector2 = center + Vector2(0, -40.0 * lift)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, DIM * alpha))
-	_draw_bowl(middle, RADIUS * scale_now, alpha)
+	_draw_bowl(bowl_pos, RADIUS * scale_now, alpha)
 	for index: int in _faces.size():
-		_draw_tag(index, middle, scale_now, alpha)
+		_draw_tag(index, bowl_pos, scale_now, alpha)
 	for index: int in _faces.size():
-		_draw_die(index, middle, scale_now, alpha)
+		_draw_die(index, bowl_pos, scale_now, alpha)
 
 
-## A porcelain bowl from above: a cobalt band of pearls round the rim, a glazed wall
-## shading inward, the foot ring inside and a flower at the bottom. It is never clean:
-## BowlGrime ages its colours and lays the stains, cracks and chips over it.
-func _draw_bowl(at: Vector2, radius: float, alpha: float) -> void:
-	var worn: float = BowlGrime.wear()
-	var white: Color = Color(BowlGrime.aged(PORCELAIN, worn), alpha)
-	var blue: Color = Color(BowlGrime.aged(COBALT, worn * 0.6), alpha)
-	var pale: Color = Color(BowlGrime.aged(COBALT_SOFT, worn * 0.6), alpha)
-	var glaze: Color = BowlGrime.aged(GLAZE, worn)
-	draw_circle(at + Vector2(10, 16), radius * 1.02, Color(SHADOW, SHADOW.a * alpha))
-	draw_circle(at, radius, white)
+## Draws a porcelain bowl from above: a cobalt band of pearls around the rim, a glazed wall
+## shading inward, the foot ring inside and a flower at the bottom. BowlGrime ages its
+## colours and lays stains, cracks and chips over it.
+func _draw_bowl(bowl_pos: Vector2, radius: float, alpha: float) -> void:
+	var wear_level: float = BowlGrime.wear()
+	var white: Color = Color(BowlGrime.aged(PORCELAIN, wear_level), alpha)
+	var blue: Color = Color(BowlGrime.aged(COBALT, wear_level * 0.6), alpha)
+	var pale: Color = Color(BowlGrime.aged(COBALT_SOFT, wear_level * 0.6), alpha)
+	var glaze: Color = BowlGrime.aged(GLAZE, wear_level)
+	draw_circle(bowl_pos + Vector2(10, 16), radius * 1.02, Color(SHADOW, SHADOW.a * alpha))
+	draw_circle(bowl_pos, radius, white)
 	var band: float = radius * 0.07
-	draw_arc(at, radius * 0.92, 0.0, TAU, 96, blue, band, true)
+	draw_arc(bowl_pos, radius * 0.92, 0.0, TAU, 96, blue, band, true)
 	for index: int in 28:
 		var angle: float = TAU * index / 28.0
-		var pearl: Vector2 = at + Vector2.from_angle(angle) * radius * 0.92
+		var pearl: Vector2 = bowl_pos + Vector2.from_angle(angle) * radius * 0.92
 		draw_circle(pearl, band * 0.26, white)
-	draw_arc(at, radius * 0.855, 0.0, TAU, 96, blue, 2.0, true)
+	draw_arc(bowl_pos, radius * 0.855, 0.0, TAU, 96, blue, 2.0, true)
 	for step: int in 6:
 		var wall: float = radius * lerpf(0.84, 0.56, step / 5.0)
-		draw_circle(at, wall, Color(glaze.lerp(Color(white, 1.0), step / 5.0), alpha))
-	draw_arc(at, radius * 0.5, 0.0, TAU, 72, blue, 3.0, true)
-	draw_arc(at, radius * 0.46, 0.0, TAU, 72, pale, 1.5, true)
+		draw_circle(bowl_pos, wall, Color(glaze.lerp(Color(white, 1.0), step / 5.0), alpha))
+	draw_arc(bowl_pos, radius * 0.5, 0.0, TAU, 72, blue, 3.0, true)
+	draw_arc(bowl_pos, radius * 0.46, 0.0, TAU, 72, pale, 1.5, true)
 	for petal: int in 6:
-		var spot: Vector2 = at + Vector2.from_angle(TAU * petal / 6.0) * radius * 0.11
+		var spot: Vector2 = bowl_pos + Vector2.from_angle(TAU * petal / 6.0) * radius * 0.11
 		draw_circle(spot, radius * 0.065, Color(pale, alpha * 0.8))
-	draw_circle(at, radius * 0.05, blue)
-	BowlGrime.bowl(self, at, radius, alpha, worn)
-	var shine: Color = Color(1, 1, 1, (0.5 - 0.35 * worn) * alpha)
-	draw_arc(at, radius * 0.97, PI * 1.08, PI * 1.55, 32, shine, 4.0, true)
+	draw_circle(bowl_pos, radius * 0.05, blue)
+	BowlGrime.bowl(self, bowl_pos, radius, alpha, wear_level)
+	var shine: Color = Color(1, 1, 1, (0.5 - 0.35 * wear_level) * alpha)
+	draw_arc(bowl_pos, radius * 0.97, PI * 1.08, PI * 1.55, 32, shine, 4.0, true)
 
 
-## Where a die rests, and where it is thrown in from: the first from the lower left, the
-## next from the upper right.
-func _rest_at(index: int, middle: Vector2, scale_now: float) -> Vector2:
+## Where a die comes to rest: the first left of the bowl's middle, the next right of it.
+func _rest_at(index: int, bowl_pos: Vector2, scale_now: float) -> Vector2:
 	var side: float = -1.0 if index % 2 == 0 else 1.0
-	return middle + Vector2(side * 0.3, 0.04 * side) * RADIUS * scale_now
+	return bowl_pos + Vector2(side * 0.3, 0.04 * side) * RADIUS * scale_now
 
 
-func _thrown_from(index: int, middle: Vector2, scale_now: float) -> Vector2:
+## Where a die is thrown in from: the first from the lower left, the next from the upper right.
+func _thrown_from(index: int, bowl_pos: Vector2, scale_now: float) -> Vector2:
 	var side: float = -1.0 if index % 2 == 0 else 1.0
-	return middle + Vector2(side * 1.05, -side * 0.8) * RADIUS * scale_now
+	return bowl_pos + Vector2(side * 1.05, -side * 0.8) * RADIUS * scale_now
 
 
-## A die flies in high, bounces lower each time round the bowl, turns as it goes and
-## comes to rest a little askew.
-func _draw_die(index: int, middle: Vector2, scale_now: float, alpha: float) -> void:
-	var rest: Vector2 = _rest_at(index, middle, scale_now)
-	var from: Vector2 = _thrown_from(index, middle, scale_now)
-	var t: float = clampf(tumble, 0.0, 1.0)
-	var eased: float = 1.0 - pow(1.0 - t, 3.0)
-	var path: Vector2 = from.lerp(rest, eased)
-	var across: Vector2 = (rest - from).orthogonal().normalized()
-	path += across * sin(t * PI * 2.0) * RADIUS * 0.22 * (1.0 - t)
-	var height: float = absf(sin(t * PI * BOUNCES)) * pow(1.0 - t, 1.5) * 0.55
+## Draws a die flying in high, bouncing lower each time around the bowl, turning as it goes
+## and coming to rest slightly askew.
+func _draw_die(index: int, bowl_pos: Vector2, scale_now: float, alpha: float) -> void:
+	var rest_pos: Vector2 = _rest_at(index, bowl_pos, scale_now)
+	var from_pos: Vector2 = _thrown_from(index, bowl_pos, scale_now)
+	var progress: float = clampf(tumble, 0.0, 1.0)
+	var eased: float = 1.0 - pow(1.0 - progress, 3.0)
+	var path: Vector2 = from_pos.lerp(rest_pos, eased)
+	var across: Vector2 = (rest_pos - from_pos).orthogonal().normalized()
+	path += across * sin(progress * PI * 2.0) * RADIUS * 0.22 * (1.0 - progress)
+	var height: float = absf(sin(progress * PI * BOUNCES)) * pow(1.0 - progress, 1.5) * 0.55
 	var audited: bool = _faces[index] <= _audit_faces
 	var lifted: float = hop if audited else 0.0
 	var side: float = -1.0 if index % 2 == 0 else 1.0
 	var angle: float = side * ((1.0 - eased) * TAU * 2.0 + 0.12)
-	var grow: float = (1.0 + height + lifted * 0.14) * scale_now
-	var at: Vector2 = path + Vector2(0, -lifted * 14.0)
+	var die_scale: float = (1.0 + height + lifted * 0.14) * scale_now
+	var die_pos: Vector2 = path + Vector2(0, -lifted * 14.0)
 	var shade: float = alpha * (1.0 - height * 0.6)
 	draw_circle(path + Vector2(6, 10) * (1.0 + height * 3.0), DIE * 0.5, Color(SHADOW, shade))
-	draw_set_transform(at, angle, Vector2.ONE * grow)
+	draw_set_transform(die_pos, angle, Vector2.ONE * die_scale)
 	var half: Vector2 = Vector2.ONE * DIE / 2.0
 	var body: StyleBoxFlat = _body(_seats[index], alpha)
 	draw_style_box(body, Rect2(-half, half * 2.0))
@@ -309,60 +305,62 @@ func _draw_die(index: int, middle: Vector2, scale_now: float, alpha: float) -> v
 	draw_set_transform(Vector2.ZERO, 0.0)
 	if audited and tumble >= 1.0:
 		var ring: Color = Color(ScreenKit.RED, alpha)
-		draw_arc(at, DIE * 0.86 * scale_now, 0.0, TAU, 48, ring, 5.0, true)
+		draw_arc(die_pos, DIE * 0.86 * scale_now, 0.0, TAU, 48, ring, 5.0, true)
 
 
 ## The 1 and the 4 are red, as on Chinese dice; the 1 is one large pip.
 func _draw_pips(face: int, alpha: float) -> void:
-	var red: bool = face == 1 or face == 4
+	var is_red: bool = face == 1 or face == 4
 	var radius: float = DIE * (0.17 if face == 1 else 0.085)
-	var ink: Color = Color(PIP_RED if red else ScreenKit.INK, alpha)
+	var ink: Color = Color(PIP_RED if is_red else ScreenKit.INK, alpha)
 	for place: Vector2 in PIPS.get(face, []):
 		draw_circle(place * DIE, radius, ink)
 	if face == 1 and BowlGrime.watching():
 		BowlGrime.eye(self, radius, alpha)
 
 
-## The seat's name on a tag of its tint, under where its die comes to rest.
-func _draw_tag(index: int, middle: Vector2, scale_now: float, alpha: float) -> void:
+## Draws the seat's name on a tag of its tint, below where its die rests.
+func _draw_tag(index: int, bowl_pos: Vector2, scale_now: float, alpha: float) -> void:
 	var font: Font = ScreenKit.DISPLAY_BOLD
 	var text: String = _names[index] if index < _names.size() else ""
 	if text.is_empty():
 		return
 	var tag_px: int = TextSize.px(TAG_SIZE)
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag_px).x
-	var at: Vector2 = _rest_at(index, middle, scale_now) + Vector2(0, DIE * 0.95 * scale_now)
+	var tag_pos: Vector2 = _rest_at(index, bowl_pos, scale_now) + Vector2(0, DIE * 0.95 * scale_now)
 	var tall: float = TAG_TALL + tag_px - TAG_SIZE
 	var box: Rect2 = Rect2(
-		at - Vector2(width / 2.0 + 12.0, tall / 2.0), Vector2(width + 24.0, tall)
+		tag_pos - Vector2(width / 2.0 + 12.0, tall / 2.0), Vector2(width + 24.0, tall)
 	)
-	var shown: float = alpha * clampf(tumble * 3.0, 0.0, 1.0)
+	var tag_alpha: float = alpha * clampf(tumble * 3.0, 0.0, 1.0)
 	var paper: Color = BowlGrime.aged(tint_for(_seats[index]), BowlGrime.wear())
-	draw_style_box(PaperCut.slip(Color(paper, shown), Color(ScreenKit.INK, shown * 0.6), 2), box)
-	var baseline: Vector2 = at + Vector2(-width / 2.0, tag_px * 0.36)
-	var ink: Color = Color(ScreenKit.INK, shown)
+	draw_style_box(
+		PaperCut.slip(Color(paper, tag_alpha), Color(ScreenKit.INK, tag_alpha * 0.6), 2), box
+	)
+	var baseline: Vector2 = tag_pos + Vector2(-width / 2.0, tag_px * 0.36)
+	var ink: Color = Color(ScreenKit.INK, tag_alpha)
 	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag_px, ink)
 
 
-## The face a die shows: changing fast as it is thrown and slower as it settles, then
-## the face it rolled.
+## The face a die shows: changing fast as it is thrown and slower as it settles, then the
+## rolled face.
 func _shown_face(index: int) -> int:
-	var final: int = _faces[index]
+	var rolled_face: int = _faces[index]
 	if tumble >= 1.0:
-		return final
+		return rolled_face
 	var flip: int = floori(FLIPS * (1.0 - pow(1.0 - tumble, 2.0)))
-	var turn: int = ((FLIPS - flip) * 5 + flip * flip + index * 2) % SIDES
-	return (final - 1 + maxi(turn, 1)) % SIDES + 1
+	var face_offset: int = ((FLIPS - flip) * 5 + flip * flip + index * 2) % SIDES
+	return (rolled_face - 1 + maxi(face_offset, 1)) % SIDES + 1
 
 
-## A die's body in its seat's tint, at alpha. One box per seat, recoloured as it is drawn.
+## A die's body in its seat's tint at `alpha`. One box per seat, recoloured as it is drawn.
 func _body(seat: int, alpha: float) -> StyleBoxFlat:
 	if not _bodies.has(seat):
-		var made: StyleBoxFlat = StyleBoxFlat.new()
-		made.set_corner_radius_all(int(DIE * 0.2))
-		made.set_border_width_all(3)
-		made.anti_aliasing = true
-		_bodies[seat] = made
+		var new_body: StyleBoxFlat = StyleBoxFlat.new()
+		new_body.set_corner_radius_all(int(DIE * 0.2))
+		new_body.set_border_width_all(3)
+		new_body.anti_aliasing = true
+		_bodies[seat] = new_body
 	var body: StyleBoxFlat = _bodies[seat]
 	var bone: Color = BowlGrime.aged(tint_for(seat), BowlGrime.wear())
 	body.bg_color = Color(bone, alpha)

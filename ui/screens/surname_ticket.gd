@@ -1,24 +1,22 @@
 class_name SurnameTicket
 extends Button
-## One offered surname on the first-launch page (ADR 0028): a small worn ration ticket
-## with the name inked on it, from the same paper as the stake tickets (PaperTicket, aged
-## by the stage). Focus and hover lift it and ring it in faded gold; the one in the field
-## is stamped round in red.
+## Ticket button for one offered surname, drawn like the stake tickets (PaperTicket). Focus
+## and hover lift it and ring it in gold; the ticket matching the field is ringed in red.
 
-## The ticket's size in pixels.
+## Ticket size in pixels.
 const SIZE: Vector2 = Vector2(120, 56)
-## How far, in pixels, the ticket rises while it is hovered or focused.
+## Distance in pixels the ticket rises while hovered or focused.
 const LIFT: float = 4.0
-## The font size of the surname on the ticket, at Standard.
+## Font size of the surname at the standard text size.
 const NAME_SIZE: int = 24
-## Seeds after the stake tickets', so no surname ticket wears like a stake's.
+## Wear seed offset, so surname tickets do not wear like stake tickets.
 const SEED_BASE: int = 80
 
-## The surname it offers.
+## The surname this ticket offers.
 var surname: String = ""
-## The ticket's place among those offered, from 0; with SEED_BASE it sets how this one wears.
+## Position among the offered tickets, from 0; with SEED_BASE it sets the ticket's wear.
 var index: int = 0
-## True while it is the surname in the field.
+## True while this is the surname in the field.
 var picked: bool = false:
 	set(value):
 		picked = value
@@ -26,9 +24,9 @@ var picked: bool = false:
 var _words: Label
 
 
-func _init(offered: String, place: int) -> void:
+func _init(offered: String, ticket_index: int) -> void:
 	surname = offered
-	index = place
+	index = ticket_index
 	custom_minimum_size = SIZE
 	focus_mode = Control.FOCUS_ALL
 	accessibility_name = offered
@@ -53,13 +51,16 @@ func _lift() -> void:
 
 
 func _draw() -> void:
-	var worn: float = BowlGrime.wear()
+	var wear_amount: float = BowlGrime.wear()
 	var lifted: bool = has_focus() or is_hovered()
 	var rect: Rect2 = Rect2(Vector2(0, -LIFT if lifted else 0.0), size)
-	PaperTicket.draw(self, rect, worn, SEED_BASE + index, ScreenKit.WORN_PRINT)
+	PaperTicket.draw(self, rect, wear_amount, SEED_BASE + index, ScreenKit.WORN_PRINT)
 	if picked:
-		draw_rect(rect.grow(-4.0), BowlGrime.faded(ScreenKit.PICKED, worn), false, 3.0)
+		draw_rect(rect.grow(-4.0), BowlGrime.faded(ScreenKit.PICKED, wear_amount), false, 3.0)
 	if lifted:
 		draw_rect(
-			rect.grow(2.5), Color(BowlGrime.aged(ScreenKit.FOCUS_RING, worn * 0.5), 0.9), false, 3.0
+			rect.grow(2.5),
+			Color(BowlGrime.aged(ScreenKit.FOCUS_RING, wear_amount * 0.5), 0.9),
+			false,
+			3.0
 		)

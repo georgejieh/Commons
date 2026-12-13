@@ -1,36 +1,32 @@
 class_name BuyTicket
 extends RefCounted
-## What a shop's Buy button says. One that can be pressed says "Buy" and the price. One
-## that cannot says why in place of "Buy": "Need 8 coupons" while the coupons are short,
-## "No room" while the board, the tray or the plot is full (no price, which would not fit
-## a counter paper at the largest text), "Back next visit" for an item sold back this
-## visit, and "Rank full" for a card for the deck of a rank it holds the most of (ADR
-## 0042), whatever the coupons. Off, its words are dark ink that reads on the faded
-## ticket, in colour and in grayscale.
+## Text of a shop's Buy button. An enabled button shows "Buy" and the price. A disabled one
+## shows the reason instead, without a price so it fits a counter paper at the largest text
+## size. Disabled text is dark ink that stays readable in colour and grayscale.
 
-## Why a Buy ticket cannot be pressed: NONE when it can, then the coupons short, no room, an empty
-## place, an item sold back this visit, or a rank held at its most.
+## Why a Buy ticket cannot be pressed: NONE when it can, otherwise too few coupons, no room, an
+## empty place, an item sold back this visit, or a rank already held at its maximum.
 enum Why { NONE, POOR, FULL, EMPTY, SOLD_BACK, AT_MOST }
 
-## Ink on a ticket that cannot be pressed: dark enough to read, a little faded.
+## Ink on a disabled ticket: dark enough to read, slightly faded.
 const OFF_INK: Color = Color(0.118, 0.102, 0.086, 0.82)
 
 
-## Sets button for an item at price: enabled when can, else off with its reason, which
-## is short coupons when coupons fall below price, and otherwise the reason given.
+## Sets up `button` for an item costing `price`. It is enabled when `can_buy`. Otherwise it is
+## disabled with a reason: too few coupons if `coupons` is below `price`, else `fallback`.
 static func dress(
-	button: Button, can: bool, price: int, coupons: int, otherwise: Why = Why.FULL
+	button: Button, can_buy: bool, price: int, coupons: int, fallback: Why = Why.FULL
 ) -> void:
-	button.disabled = not can
+	button.disabled = not can_buy
 	var why: Why = Why.NONE
-	if not can:
-		var settled: bool = otherwise == Why.SOLD_BACK or otherwise == Why.AT_MOST
-		why = Why.POOR if coupons < price and not settled else otherwise
+	if not can_buy:
+		var is_final: bool = fallback == Why.SOLD_BACK or fallback == Why.AT_MOST
+		why = Why.POOR if coupons < price and not is_final else fallback
 	button.text = words(why, price)
 	readable(button)
 
 
-## The words on a Buy button for why it is off, or for one that is on.
+## Returns the Buy button text for `why`, with `price` filled in.
 static func words(why: Why, price: int) -> String:
 	var key: String = "store.buy"
 	match why:
@@ -47,6 +43,6 @@ static func words(why: Why, price: int) -> String:
 	return TranslationServer.translate(key).format({"price": price})
 
 
-## Any shop button reads while it is off.
+## Makes the disabled text of `button` readable.
 static func readable(button: Button) -> void:
 	button.add_theme_color_override("font_disabled_color", OFF_INK)

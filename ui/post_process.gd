@@ -1,14 +1,13 @@
 class_name PostProcess
 extends CanvasLayer
-## The one full-screen pass over every screen, drawn above the UI. The quality setting
-## turns it off. At the table the dread layers write its parameters; they never change
-## what the player reads, only how the paper looks.
+## Full-screen shader pass drawn above every screen. The quality setting turns it off, and
+## the table's dread layers set its shader parameters.
 
-## The full-screen shader the pass draws with.
+## Shader the pass draws with.
 const SHADER: Shader = preload("res://shaders/post_process.gdshader")
-## The canvas layer the pass sits on, above the UI.
+## Canvas layer of the pass, above the UI.
 const LAYER: int = 100
-## The quality setting that turns the pass on and off.
+## Quality setting key that turns the pass on and off.
 const SETTING: String = "post_process"
 
 var _rect: ColorRect = ColorRect.new()
@@ -26,12 +25,12 @@ func _ready() -> void:
 	_apply_quality()
 
 
-## The pass's material, for the dread layers.
+## The pass's shader material.
 func material() -> ShaderMaterial:
 	return _material
 
 
-## True while the pass is showing; for tests.
+## True while the pass is visible.
 func is_on() -> bool:
 	return _rect.visible
 

@@ -1,29 +1,24 @@
 class_name DemoSticker
 extends Control
-## The demo's sticker on the title (ADR 0045): a round street sticker stuck over the
-## poster's sun, only when the game runs as the one-Year demo. Its sheet is painted
-## (RoomParts.STICKER): a teal field in a thick pale border, die-cut, grained and scuffed
-## at stage 0 with one edge lifting, then faded and stained, and from the stage the sun
-## is an eye, torn at that edge so the eye looks out past it. A hard shadow lies under
-## it in its own shape. Its words are type on it, a heading and one line from the string
-## table, stuck a few degrees off level with the middle of their ink on the sticker's
-## middle. They are set as large as the text size asks while every row keeps to the flat
-## field every stage leaves whole, and never under Standard. The sheet wears; the words
-## are the same at every stage. It is not a control: it takes no focus and no press.
+## Round street sticker stuck over the title poster's sun, shown only when the game runs as the
+## one-Year demo. Its painted sheet (RoomParts.STICKER) wears with corruption stage: scuffed
+## with a lifting edge at stage 0, then faded and stained, with the sun turning into an eye
+## torn at that edge. A hard shadow lies under it. A heading and one line of text sit on it,
+## tilted a few degrees and centred by their ink. It takes no focus or input.
 
-## Where it is stuck and how it is set.
+## Page data saying where the sticker is stuck and how it is set.
 const PAGE: TitlePage = preload("res://data/ui/title_page.tres")
-## The faces of its heading and of its line.
+## Fonts of the heading and of the line.
 const FACES: Array[Font] = [CommonsTheme.BOLD, CommonsTheme.MEDIUM]
 
 var _art: Texture2D = RoomKit.art(RoomParts.STICKER)
-## The sizes its heading (x) and its line (y) are set at.
+## Text sizes of the heading (x) and the line (y).
 var _px: Vector2i = Vector2i(TextSize.px(PAGE.sticker_sizes.x), TextSize.px(PAGE.sticker_sizes.y))
-## Its heading and its line as they are set, each broken into its rows.
+## Heading and line as laid out, each broken into rows.
 var _set: Array[TextParagraph] = []
-## Where each row's baseline starts, from the sticker's middle, before its lean.
+## Start of each row's baseline, relative to the sticker's centre, before the tilt.
 var _starts: PackedVector2Array = []
-## The box each row's ink fills, from the sticker's middle, before its lean.
+## Box each row's ink fills, relative to the sticker's centre, before the tilt.
 var _inks: Array[Rect2] = []
 
 
@@ -33,9 +28,9 @@ func _init() -> void:
 	accessibility_name = " ".join(words())
 
 
-## Sticks the sticker in a box of its parent, and sets its words: its line first and then
-## its heading, each as large as the text size asks while every row keeps to the flat
-## field, and never under Standard.
+## Places the sticker in `box` (relative to its parent) and sets its text: the line first, then
+## the heading, each as large as the text size allows while every row stays inside the flat
+## field, and never below standard size.
 func stick(box: Rect2) -> void:
 	position = box.position
 	size = box.size
@@ -49,34 +44,35 @@ func stick(box: Rect2) -> void:
 	queue_redraw()
 
 
-## Its heading and its line.
+## Returns the heading and the line.
 func words() -> PackedStringArray:
 	return [tr("title.demo.heading"), tr("title.demo.line")]
 
 
-## The sizes its heading (x) and its line (y) are set at, for tests.
+## Returns the text sizes of the heading (x) and the line (y), for tests.
 func words_px() -> Vector2i:
 	return _px
 
 
-## Its rows as they are broken, the heading's and then the line's, for tests.
+## Returns the rows as broken, the heading's then the line's, for tests.
 func rows() -> PackedStringArray:
-	var said: PackedStringArray = []
-	var both: PackedStringArray = words()
-	for which: int in _set.size():
-		for row: int in _set[which].get_line_count():
-			var span: Vector2i = _set[which].get_line_range(row)
-			said.append(both[which].substr(span.x, span.y - span.x).strip_edges())
-	return said
+	var row_texts: PackedStringArray = []
+	var texts: PackedStringArray = words()
+	for part_index: int in _set.size():
+		for row: int in _set[part_index].get_line_count():
+			var span: Vector2i = _set[part_index].get_line_range(row)
+			row_texts.append(texts[part_index].substr(span.x, span.y - span.x).strip_edges())
+	return row_texts
 
 
-## The box each row's ink fills, from the sticker's middle, before its lean, for tests.
+## Returns the box each row's ink fills, relative to the sticker's centre before the tilt, for
+## tests.
 func row_inks() -> Array[Rect2]:
 	return _inks
 
 
-## Where a point of the sticker, given from its middle before its lean, lies on the
-## screen, for tests.
+## Returns the screen position of `point`, given relative to the sticker's centre before the
+## tilt, for tests.
 func on_screen(point: Vector2) -> Vector2:
 	return get_global_transform() * (size / 2.0 + point.rotated(_lean()))
 
@@ -85,9 +81,9 @@ func _lean() -> float:
 	return deg_to_rad(PAGE.sticker_lean)
 
 
-## True when words of a pair of sizes keep to the sticker's flat field: every corner of
-## every row's ink, as the words lean, within the field's round and short of the side it
-## lifts and tears from.
+## True when text at sizes `px` stays on the sticker's flat field: every corner of every row's
+## ink, after the tilt, lies within the field's circle and short of the side that lifts and
+## tears.
 func _holds(px: Vector2i) -> bool:
 	_lay(px)
 	var half: float = size.x / 2.0
@@ -102,52 +98,52 @@ func _holds(px: Vector2i) -> bool:
 			]
 			as Array[Vector2]
 		):
-			var lies: Vector2 = corner.rotated(_lean())
-			if lies.length() > PAGE.sticker_field * half:
+			var tilted_corner: Vector2 = corner.rotated(_lean())
+			if tilted_corner.length() > PAGE.sticker_field * half:
 				return false
-			if lies.dot(Vector2(torn.x, torn.y)) > torn.z * half:
+			if tilted_corner.dot(Vector2(torn.x, torn.y)) > torn.z * half:
 				return false
 	return true
 
 
-## Sets the words at a pair of sizes: every row with the middle of its ink on the
-## sticker's middle across, and the whole block's ink on its middle up and down.
+## Lays out the text at sizes `px`: each row centred horizontally by its ink, and the whole
+## block's ink centred vertically on the sticker.
 func _lay(px: Vector2i) -> void:
-	var both: PackedStringArray = words()
+	var texts: PackedStringArray = words()
 	_set.clear()
 	_starts.clear()
 	_inks.clear()
 	var baseline: float = 0.0
-	for which: int in both.size():
-		var block: TextParagraph = TextParagraph.new()
-		block.add_string(both[which], FACES[which], px[which])
-		block.width = PAGE.sticker_measure[which] * px[which]
-		_set.append(block)
-		for row: int in block.get_line_count():
+	for part_index: int in texts.size():
+		var paragraph: TextParagraph = TextParagraph.new()
+		paragraph.add_string(texts[part_index], FACES[part_index], px[part_index])
+		paragraph.width = PAGE.sticker_measure[part_index] * px[part_index]
+		_set.append(paragraph)
+		for row: int in paragraph.get_line_count():
 			if not _inks.is_empty():
-				baseline += px[which] * PAGE.sticker_leading[which if row > 0 else 2]
-			var ink: Rect2 = TypeInk.box(block.get_line_rid(row))
+				baseline += px[part_index] * PAGE.sticker_leading[part_index if row > 0 else 2]
+			var ink: Rect2 = TypeInk.box(paragraph.get_line_rid(row))
 			var start: Vector2 = Vector2(-ink.get_center().x, baseline)
 			_starts.append(start)
 			_inks.append(Rect2(start + ink.position, ink.size))
-	var whole: Rect2 = _inks[0]
+	var all_ink: Rect2 = _inks[0]
 	for ink: Rect2 in _inks:
-		whole = whole.merge(ink)
-	var lift: Vector2 = Vector2(0.0, -whole.get_center().y)
+		all_ink = all_ink.merge(ink)
+	var recentre: Vector2 = Vector2(0.0, -all_ink.get_center().y)
 	for row: int in _inks.size():
-		_starts[row] += lift
-		_inks[row].position += lift
+		_starts[row] += recentre
+		_inks[row].position += recentre
 
 
 func _draw() -> void:
-	var cast: Vector3 = PAGE.sticker_shadow
-	var fall: Vector2 = Vector2(cast.x, cast.y) * size.x / PAGE.sticker_box.size.x
-	draw_texture_rect(_art, Rect2(fall, size), false, Color(0.0, 0.0, 0.0, cast.z))
+	var shadow: Vector3 = PAGE.sticker_shadow
+	var shadow_offset: Vector2 = Vector2(shadow.x, shadow.y) * size.x / PAGE.sticker_box.size.x
+	draw_texture_rect(_art, Rect2(shadow_offset, size), false, Color(0.0, 0.0, 0.0, shadow.z))
 	draw_texture_rect(_art, Rect2(Vector2.ZERO, size), false)
 	draw_set_transform(size / 2.0, _lean())
 	var row: int = 0
-	for block: TextParagraph in _set:
-		for line: int in block.get_line_count():
-			var top: Vector2 = _starts[row] - Vector2(0.0, block.get_line_ascent(line))
-			block.draw_line(get_canvas_item(), top, line, PAGE.sticker_ink)
+	for paragraph: TextParagraph in _set:
+		for line: int in paragraph.get_line_count():
+			var top: Vector2 = _starts[row] - Vector2(0.0, paragraph.get_line_ascent(line))
+			paragraph.draw_line(get_canvas_item(), top, line, PAGE.sticker_ink)
 			row += 1

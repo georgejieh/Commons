@@ -1,25 +1,21 @@
 class_name SmallLedger
 extends PanelContainer
-## The household's own books at the stage past the last (ADR 0022): a small typed slip
-## that keeps the true figures while every other figure on screen reads as a success, so
-## the game stays playable. It shows them as the stages before it do: a figure that went
-## dark is "None reported" here too. It is a ration-slip stub as the village has it
-## (PaperTicket), yellowed and thumbed at stage 0 and worse at every stage, and it is
-## hidden at every other stage. The table keeps one in its Work Points panel and both
-## shops beside the coupons.
+## Slip showing the true figures at the final corruption stage, when every other figure on
+## screen reads as a success. Figures that went dark show "None reported" here too. It is
+## hidden at every other stage. The table and both shops each hold one.
 
-## The font size of the slip's figures, at Standard.
+## Font size of the figures at the standard text size.
 const LINE_SIZE: int = 16
-## The padding inside the slip, in pixels: across (x) and down (y).
+## Padding inside the slip in pixels: horizontal (x) and vertical (y).
 const MARGIN: Vector2i = Vector2i(16, 8)
-## The grime salt of the table's slip.
+## Grime salt for the table's slip.
 const TABLE_SALT: int = 3
-## The grime salt of the shops' slips, which differs from the table's so they are not alike.
+## Grime salt for the shops' slips; differs from the table's so the slips look different.
 const SHOP_SALT: int = 5
-## Figures on the slip, wherever it is.
+## Number of figure lines on the slip.
 const LINES: int = 4
 
-## The number that varies this slip's grime from another's; the show call that last ran sets it.
+## Grime salt of this slip, set by the last `show_table` or `show_shop` call.
 var salt: int = 0
 var _grid: GridContainer = GridContainer.new()
 
@@ -40,7 +36,7 @@ func _init(pairs_per_row: int = 1) -> void:
 	_grid.add_theme_constant_override("h_separation", 14)
 	_grid.add_theme_constant_override("v_separation", 0)
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Made once: a slip that is written again at every event instances nothing.
+	# Labels are created once and rewritten later, so updates add no nodes.
 	for _line: int in LINES:
 		_grid.add_child(_typed("", true))
 		_grid.add_child(_typed("", false))
@@ -49,19 +45,18 @@ func _init(pairs_per_row: int = 1) -> void:
 	visible = false
 
 
-## Keeps the slip within wide: a figure goes under its name when the two side by side
-## are wider, as at a larger text size, so the slip never pushes the page it lies on
-## wider. Its type is never drawn smaller.
-func fit_across(wide: float) -> void:
+## Keeps the slip within `max_width`: if name and figure side by side are too wide (as at
+## larger text sizes), the figure goes under its name. Text is never shrunk.
+func fit_across(max_width: float) -> void:
 	var pairs: int = _grid.columns
 	_grid.columns = 2
-	if get_combined_minimum_size().x > wide:
+	if get_combined_minimum_size().x > max_width:
 		_grid.columns = 1
 	if _grid.columns != pairs:
 		update_minimum_size()
 
 
-## The table's figures: the Quota, both meters and the coupons.
+## Shows the table's figures: the Quota, both meters and the coupons.
 func show_table(state: RunView, target: float) -> void:
 	salt = TABLE_SALT
 	if not _shows():
@@ -74,7 +69,7 @@ func show_table(state: RunView, target: float) -> void:
 	_write(3, tr("summary.coupons_label"), str(state.coupons()))
 
 
-## A shop's figures: the coupons and the three meters.
+## Shows a shop's figures: the coupons and the three meters.
 func show_shop(state: RunView) -> void:
 	salt = SHOP_SALT
 	if not _shows():
@@ -87,7 +82,7 @@ func show_shop(state: RunView) -> void:
 	_write(3, tr("meter.denunciation"), denunciation)
 
 
-## Every line on the slip as "name value", for tests; empty while it is hidden.
+## Every line as "name value", for tests; empty while the slip is hidden.
 func texts() -> PackedStringArray:
 	var lines: PackedStringArray = []
 	if not visible:
@@ -99,7 +94,6 @@ func texts() -> PackedStringArray:
 	return lines
 
 
-## Shown only at the stage past the last.
 func _shows() -> bool:
 	visible = ShownFigures.all_success()
 	if visible:
@@ -107,7 +101,6 @@ func _shows() -> bool:
 	return visible
 
 
-## Writes one figure's name and value on its line of the slip.
 func _write(line: int, label_text: String, value: String) -> void:
 	(_grid.get_child(line * 2) as Label).text = label_text
 	(_grid.get_child(line * 2 + 1) as Label).text = value

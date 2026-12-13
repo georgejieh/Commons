@@ -1,35 +1,32 @@
 class_name NeedPanel
 extends PanelContainer
-## Asks the player how much of the Commons to claim before it is split. The claim is shown
-## as a share of the pool, with what it would pay if the teammate claimed a fair half, so
-## the number is never abstract. Under it the claim is still a declared need: the pool is
-## split in proportion to the two needs, and equal needs split it evenly. A claim above the
-## fair half is a lie, and an audit that catches it costs Denunciation.
+## Sheet asking how much of the Commons to claim. The claim is a share of the pool, with a
+## preview of the payout if the teammate claims a fair half. The pool is split in proportion
+## to the two declared needs. A claim above the fair half is a lie, and an audit that catches
+## it costs Denunciation.
 
 ## Emitted with the need the player declares when they press Declare.
 signal declared(need: int)
 
-## Wide enough that the claim's lines wrap once at most at Standard, so the sheet stays
-## clear of the seats above it and short over the hand.
+## Sheet width in pixels; wide enough that the text wraps at most once at the standard size.
 const WIDTH: float = 520.0
-## The Declare button's width, in pixels.
+## Width of the Declare button, in pixels.
 const DECLARE_WIDTH: float = 240.0
-## How far in from the sheet's edge its printed inner rule stands, in pixels.
+## Distance from the sheet's edge to its printed inner rule, in pixels.
 const INNER_RULE: float = 17.0
 
-## Where the panel's middle sits; it grows and shrinks around this point.
+## Centre of the panel; it resizes around this point.
 var center: Vector2 = Vector2.ZERO
-## The lowest its foot may stand, when set: a taller sheet, as at the largest text size,
-## grows up over the table and never down over the hand.
+## Lowest y the panel's bottom may reach, when set; a taller sheet grows upward instead.
 var foot: float = 0.0
-## The highest its head may stand, when set, so a taller sheet never grows up over the seats.
+## Highest y the panel's top may reach, when set.
 var head: float = 0.0
 
-## The claim, as a share of the pool.
+## Label showing the claim as a percentage of the pool.
 var shown: Label = Label.new()
-## Raises the claim by a step.
+## Button that raises the claim by one step.
 var more: Button = ScreenKit.button("+", CommonsTheme.GHOST)
-## What the claim says of itself: honest, a lie and what it risks, or less than needed.
+## Label describing the claim: honest, a lie and its risk, or less than needed.
 var note: Label = Label.new()
 var _need: int = 0
 var _true_need: int = 0
@@ -81,21 +78,22 @@ func _ready() -> void:
 	visible = false
 
 
-## Room under Declare, so it stands as far over the sheet's inner rule as it stands under
-## the baseline of the line above it: the box's gap and that line's descent, less what the
-## sheet's own margin leaves inside its rule.
+## Spacer under Declare so the button sits as far above the sheet's inner rule as it sits
+## below the line above it.
 func _under_declare(box: VBoxContainer) -> Control:
 	var font: Font = note.get_theme_font("font")
-	var over: float = box.get_theme_constant("separation")
-	over += font.get_descent(note.get_theme_font_size("font_size"))
-	var inside: float = get_theme_stylebox("panel").get_margin(SIDE_BOTTOM) - INNER_RULE
-	var room: Control = Control.new()
-	room.custom_minimum_size.y = maxf(over - inside - box.get_theme_constant("separation"), 0.0)
-	return room
+	var gap_above: float = box.get_theme_constant("separation")
+	gap_above += font.get_descent(note.get_theme_font_size("font_size"))
+	var margin_inside_rule: float = get_theme_stylebox("panel").get_margin(SIDE_BOTTOM) - INNER_RULE
+	var spacer: Control = Control.new()
+	spacer.custom_minimum_size.y = maxf(
+		gap_above - margin_inside_rule - box.get_theme_constant("separation"), 0.0
+	)
+	return spacer
 
 
-## Starts the choice at the fair need, with the most a declaration may claim and what a
-## caught lie costs.
+## Starts the choice at `default_need` (the fair need), with `cap` as the most a declaration
+## may claim and `lie_cost` as the Denunciation a caught lie costs.
 func setup(default_need: int, cap: int, lie_cost: int) -> void:
 	_true_need = default_need
 	_need = default_need
@@ -104,9 +102,9 @@ func setup(default_need: int, cap: int, lie_cost: int) -> void:
 	_show()
 
 
-## Shows the panel for a pool of pool_units, shared with the teammate named mate, with
-## each claim audited at audit_chance (0 to 1). The last claim is kept. Declare takes
-## focus, so Enter or the gamepad's A declares and up and down change the claim.
+## Shows the panel for a pool of `pool_units` shared with the teammate `mate`, with each
+## claim audited at `audit_chance` (0 to 1). The last claim is kept. Declare takes focus;
+## up and down change the claim.
 func ask(pool_units: int, mate: String, audit_chance: float) -> void:
 	_pool_units = pool_units
 	_mate = mate
@@ -116,7 +114,7 @@ func ask(pool_units: int, mate: String, audit_chance: float) -> void:
 	_declare.grab_focus()
 
 
-## The Declare button, which the arrival points at (ADR 0026).
+## The Declare button.
 func declare_button() -> Button:
 	return _declare
 
@@ -126,19 +124,19 @@ func value() -> int:
 	return _need
 
 
-## The share of the pool this claim asks for, in percent, against a fair teammate.
+## Share of the pool this claim asks for, in percent, against a fair teammate.
 func percent() -> int:
 	return NeedPanel.share_percent(_need, _true_need)
 
 
-## A need's share of the pool, in percent, against another need.
+## Share of the pool, in percent, that `need` gets against `other`.
 static func share_percent(need: int, other: int) -> int:
 	if need + other <= 0:
 		return 0
 	return roundi(100.0 * need / (need + other))
 
 
-## What this declaration pays the player if the teammate declares true need.
+## What this declaration pays the player if the teammate declares their true need.
 func preview_share() -> int:
 	return Banking.split(_pool_units, PackedInt64Array([_need, _true_need]))[0]
 
@@ -155,8 +153,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func _step(by: int) -> void:
-	_need = clampi(_need + by, 0, _cap)
+func _step(amount: int) -> void:
+	_need = clampi(_need + amount, 0, _cap)
 	_show()
 
 
@@ -166,21 +164,21 @@ func _show() -> void:
 	more.disabled = _need >= _cap
 	_pool.text = tr("need.pool").format({"pool": Strings.score(_pool_units)})
 	_rule.text = tr("need.rule").format({"name": _mate})
-	var yours: int = preview_share()
+	var your_share: int = preview_share()
 	_preview.text = (
 		tr("need.preview")
 		. format(
 			{
 				"name": _mate,
-				"yours": Strings.score(yours),
-				"theirs": Strings.score(_pool_units - yours),
+				"yours": Strings.score(your_share),
+				"theirs": Strings.score(_pool_units - your_share),
 			}
 		)
 	)
-	var lie: bool = _need > _true_need
-	shown.add_theme_color_override("font_color", ScreenKit.SEAL if lie else ScreenKit.INK)
-	note.add_theme_color_override("font_color", ScreenKit.SEAL if lie else ScreenKit.INK)
-	if lie:
+	var is_lie: bool = _need > _true_need
+	shown.add_theme_color_override("font_color", ScreenKit.SEAL if is_lie else ScreenKit.INK)
+	note.add_theme_color_override("font_color", ScreenKit.SEAL if is_lie else ScreenKit.INK)
+	if is_lie:
 		note.text = tr("need.lie").format({"rise": _lie_cost, "chance": _audit_percent})
 	elif _need < _true_need:
 		note.text = tr("need.less").format({"name": _mate})
@@ -189,8 +187,8 @@ func _show() -> void:
 	_fit.call_deferred()
 
 
-## Shrinks the sheet to its text and keeps it centered. Wrapped labels only know their
-## height once laid out, so this runs a frame after the text changes.
+## Shrinks the sheet to its text and keeps it centred. Wrapped labels know their height only
+## after layout, so this runs a frame after the text changes.
 func _fit() -> void:
 	for _pass: int in 2:
 		reset_size()

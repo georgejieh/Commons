@@ -1,21 +1,20 @@
 class_name RankChip
 extends Button
-## One rank in the rank picker: a worn ration ticket with the rank inked dark on it, not
-## a clean button (art/STYLE.md, "Nothing is clean"). Hover and focus lift it well clear
-## of its row and ring it in red, so keyboard and gamepad see where they are.
+## Button for one rank in the rank picker, drawn as a worn ration ticket with the rank on it.
+## Hover and focus raise it and draw a red ring around it.
 
-## The ticket's size in pixels, before a hover lifts it.
+## Size of the ticket before it is lifted, in pixels.
 const SIZE: Vector2 = Vector2(62, 86)
-## The ink the 2 is printed in; every other rank uses the ticket ink.
+## Ink colour for the 2; every other rank uses the ticket ink.
 const RED_INK: Color = Color("8c1a10")
-## How far, in pixels, a focused or hovered ticket rises.
+## Distance a focused or hovered ticket rises, in pixels.
 const LIFT: float = 9.0
-## The width, in pixels, of the red ring round a lifted ticket.
+## Width of the red ring around a lifted ticket, in pixels.
 const RING_WIDTH: float = 3.5
-## The size of the rank inked on the ticket; art that holds a letter keeps its size.
+## Font size of the rank on the ticket. Fixed because it is part of the ticket art.
 const FONT_SIZE: int = 34
 
-## The rank this ticket picks, a Ranks value; it also seeds the ticket's wear.
+## The rank this ticket picks (a Ranks value); also seeds the ticket's wear marks.
 var rank: int = Ranks.INVALID
 var _label: String = ""
 

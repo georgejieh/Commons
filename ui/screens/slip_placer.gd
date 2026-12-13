@@ -1,50 +1,43 @@
 class_name SlipPlacer
 extends RefCounted
-## Where a slip stands (commons-screens states.md): right beside the thing it explains,
-## touching it or within REACH of it, on the side with room: the side asked for first,
-## then the other of above and below, then right, then left. It is always wholly on the
-## screen, never on the thing itself, which holds its own button, and it slides along a
-## side, never past the thing's end, to keep off another button when a spot as close
-## does so. Other papers and text it may cover, but for a control in the KEEP_CLEAR
-## group, such as the deck sheet's rank names, which it keeps off on any side within
-## reach before it keeps off a button, and for the text a caller names as not its own,
-## which it keeps off as it keeps off a button: a slip is gone as soon as the pointer
-## leaves, so it stays where the eye already is rather than jumping to a far edge.
+## Chooses where a slip (explanatory panel) goes beside the control it explains: within REACH
+## of it, on the first side with room, wholly on screen and never over the control. It
+## avoids other buttons, controls in the KEEP_CLEAR group and any text rects the caller
+## passes, and may slide along a side to do so.
 
-## The sides a slip may stand on, in the order tried when the first one asked for fails.
+## Sides a slip may be placed on, in the order tried after the requested side.
 enum Beside { ABOVE, BELOW, RIGHT, LEFT }
 
-## The farthest a slip ever stands from the thing it explains.
+## Maximum distance in pixels between a slip and the control it explains.
 const REACH: float = 24.0
-## Between the spots tried along a side.
+## Distance in pixels between the spots tried along a side.
 const STEP: float = 24.0
-## How much of a slip stays level with the thing when it slides along a side.
+## Minimum extent in pixels of the slip that must stay level with the control when it slides.
 const OVERLAP: float = 48.0
-## The cost of each pixel of area the slip lies on the thing it explains, dearer than any other.
+## Cost per pixel of area where the slip covers the control it explains; the highest cost.
 const ON_THING: float = 1.0e9
-## The cost of each pixel the slip stands past REACH from the thing.
+## Cost per pixel the slip lies beyond REACH from the control.
 const TOO_FAR: float = 1.0e7
-## A pixel on a control kept clear costs more than taking another side.
+## Cost per pixel of area covering a KEEP_CLEAR control; more than choosing another side.
 const ON_KEPT: float = 1.0e6
-## The cost of each pixel of area the slip covers on another button.
+## Cost per pixel of area covering another button.
 const ON_BUTTON: float = 1.0e3
-## The cost of each pixel of area the slip covers on text it was not opened for.
+## Cost per pixel of area covering text the slip does not explain.
 const ON_TEXT: float = ON_BUTTON
-## The cost of each place down the order of sides; a pixel slid along a side costs one.
+## Cost per position down the side order; sliding costs one per pixel.
 const SIDE_STEP: float = 1.0e5
-## Kept clear around a button, so a slip's edge never lies on one.
+## Margin in pixels added around a button so a slip's edge never touches one.
 const BUTTON_CLEAR: float = 4.0
-## The group of controls a slip keeps off as it keeps off buttons.
+## Group of controls a slip avoids like buttons.
 const KEEP_CLEAR: StringName = &"slip_keep_clear"
-## The group of a row at the screen's foot, whose pieces' slips are wide and low so they
-## stand in it, over its other pieces and not over the row above it.
+## Group of a row at the bottom of the screen; slips for its pieces are wide and low so
+## they stay within the row rather than cover the row above.
 const LOW_ROW: StringName = &"slip_low_row"
 
 
-## The top-left corner for a slip of size beside keep, gap away from it on side first
-## where that works. Buttons visible under root, but for own and what it holds, and the
-## rectangles of others, text the slip does not explain, are kept off when a spot as close
-## allows.
+## Top-left corner for a slip of `size` beside `keep`, `gap` away, preferring side `first`.
+## Avoids visible buttons under `root` (except `own` and its children) and the `others`
+## rects (text the slip does not explain).
 static func place(
 	size: Vector2,
 	keep: Rect2,
@@ -65,9 +58,9 @@ static func place(
 	var rank: int = 0
 	for side: Beside in _order(first):
 		for spot: Vector2 in _along(side, size, keep, gap):
-			var at: Vector2 = inside(spot, size, screen)
-			var rect: Rect2 = Rect2(at, size)
-			var score: float = _cost(rect, keep, buttons, rank, spot.distance_to(at))
+			var placed: Vector2 = inside(spot, size, screen)
+			var rect: Rect2 = Rect2(placed, size)
+			var score: float = _cost(rect, keep, buttons, rank, spot.distance_to(placed))
 			for box: Rect2 in kept:
 				score += ON_KEPT * rect.intersection(box).get_area()
 			for box: Rect2 in others:
@@ -75,13 +68,13 @@ static func place(
 			score += (spot - _aligned(side, size, keep, gap)).length()
 			if score < best_score:
 				best_score = score
-				best = at
+				best = placed
 		rank += 1
 	return best
 
 
-## The rectangles on the screen of the text shown under root but outside row and own: what
-## a slip that explains a piece of row keeps off.
+## Screen rects of visible text under `root`, outside `row` and `own`; a slip explaining a
+## piece of `row` avoids them.
 static func texts_beyond(row: Node, root: Node, own: Node) -> Array[Rect2]:
 	var boxes: Array[Rect2] = []
 	for node: Node in root.find_children("*", "Control", true, false):
@@ -98,29 +91,34 @@ static func texts_beyond(row: Node, root: Node, own: Node) -> Array[Rect2]:
 	return boxes
 
 
-## The part of a control's box a slip keeps off: a one-line label's words, set where its
-## alignment puts them, so a heading's empty row stays free; anything else, its whole box.
+## The part of `box` a slip avoids: for a one-line label, just the text width, aligned as
+## the label is; for anything else, the whole box.
 static func _printed(text: Control, box: Rect2) -> Rect2:
 	var label: Label = text as Label
 	if label == null or label.get_line_count() != 1 or label.size.x <= 0.0:
 		return box
 	var px: int = label.get_theme_font_size("font_size")
-	var line: float = (
+	var line_width: float = (
 		label
 		. get_theme_font("font")
 		. get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
 		. x
 	)
-	var wide: float = minf(line * box.size.x / label.size.x, box.size.x)
-	var share: float = 0.0
+	var text_width: float = minf(line_width * box.size.x / label.size.x, box.size.x)
+	var align_share: float = 0.0
 	if label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
-		share = 0.5
+		align_share = 0.5
 	elif label.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
-		share = 1.0
-	return Rect2(box.position.x + (box.size.x - wide) * share, box.position.y, wide, box.size.y)
+		align_share = 1.0
+	return Rect2(
+		box.position.x + (box.size.x - text_width) * align_share,
+		box.position.y,
+		text_width,
+		box.size.y
+	)
 
 
-## Spot moved the least to put size inside screen, its top-left kept on when too big.
+## `spot` moved the least so a rect of `size` lies inside `screen`; too big keeps the top-left.
 static func inside(spot: Vector2, size: Vector2, screen: Rect2) -> Vector2:
 	return Vector2(
 		clampf(spot.x, screen.position.x, maxf(screen.position.x, screen.end.x - size.x)),
@@ -128,15 +126,15 @@ static func inside(spot: Vector2, size: Vector2, screen: Rect2) -> Vector2:
 	)
 
 
-## The gap between two rectangles: 0 when they touch or overlap.
+## Distance between two rects; 0 when they touch or overlap.
 static func distance(a: Rect2, b: Rect2) -> float:
 	var dx: float = maxf(0.0, maxf(b.position.x - a.end.x, a.position.x - b.end.x))
 	var dy: float = maxf(0.0, maxf(b.position.y - a.end.y, a.position.y - b.end.y))
 	return Vector2(dx, dy).length()
 
 
-## Every button visible under root into buttons, as rectangles on the screen grown by
-## BUTTON_CLEAR, leaving out own and what it holds.
+## Appends the screen rects of visible buttons under `root` to `buttons`, grown by
+## BUTTON_CLEAR, skipping `own` and its children.
 static func _gather(root: Node, own: Node, buttons: Array[Rect2]) -> void:
 	for node: Node in root.find_children("*", "BaseButton", true, false):
 		var control: Control = node as Control
@@ -149,20 +147,20 @@ static func _gather(root: Node, own: Node, buttons: Array[Rect2]) -> void:
 			buttons.append(rect.grow(BUTTON_CLEAR))
 
 
-## Every control kept clear visible under root into kept, as much of its rectangle on the
-## screen as no clipping parent hides, as a scrolled sheet hides what is scrolled away.
+## Appends the visible part of each KEEP_CLEAR control under `root` to `kept`, excluding
+## what clipping parents (such as a scroll) hide.
 static func _gather_kept(root: Node, kept: Array[Rect2]) -> void:
 	if not root.is_inside_tree():
 		return
 	for node: Node in root.get_tree().get_nodes_in_group(KEEP_CLEAR):
 		var control: Control = node as Control
 		if root.is_ancestor_of(control) and control.is_visible_in_tree():
-			var shown: Rect2 = shown_rect(control)
-			if shown.has_area():
-				kept.append(_printed(control, shown))
+			var visible_rect: Rect2 = shown_rect(control)
+			if visible_rect.has_area():
+				kept.append(_printed(control, visible_rect))
 
 
-## A control's rectangle on the screen, cut to what its clipping parents let show.
+## Screen rect of `control`, cut to what its clipping parents show.
 static func shown_rect(control: Control) -> Rect2:
 	var rect: Rect2 = on_screen(control)
 	var parent: Control = control.get_parent_control()
@@ -173,14 +171,14 @@ static func shown_rect(control: Control) -> Rect2:
 	return rect
 
 
-## A control's rectangle in the screen's own pixels, through any canvas layer.
+## Screen-pixel rect of `control`, accounting for any canvas layer.
 static func on_screen(control: Control) -> Rect2:
 	var xform: Transform2D = control.get_global_transform_with_canvas()
 	return Rect2(xform.origin, control.size * xform.get_scale())
 
 
-## What a slip at rect costs: on the thing, past reach, on buttons, its place in the
-## order of sides, and how far the screen's edge pushed it.
+## Placement cost of a slip at `rect`: overlap with `keep`, distance beyond REACH, button
+## overlap, side order (`rank`) and how far the screen edge moved it (`pushed`).
 static func _cost(
 	rect: Rect2, keep: Rect2, buttons: Array[Rect2], rank: int, pushed: float
 ) -> float:
@@ -199,7 +197,7 @@ static func _order(first: Beside) -> Array[Beside]:
 	return order
 
 
-## Where a slip on side stands before it slides: level with the thing's left or top.
+## Position of a slip on `side` before sliding: aligned with `keep`'s left or top edge.
 static func _aligned(side: Beside, size: Vector2, keep: Rect2, gap: float) -> Vector2:
 	match side:
 		Beside.ABOVE:
@@ -211,8 +209,8 @@ static func _aligned(side: Beside, size: Vector2, keep: Rect2, gap: float) -> Ve
 	return Vector2(keep.position.x - gap - size.x, keep.position.y)
 
 
-## The spots along side: level first, then slid either way in STEPs while at least
-## OVERLAP of the slip, or all of the thing, stays level with it.
+## Candidate positions along `side`: aligned first, then slid either way in STEP increments
+## while at least OVERLAP of the slip (or all of `keep`) stays level with `keep`.
 static func _along(side: Beside, size: Vector2, keep: Rect2, gap: float) -> Array[Vector2]:
 	var start: Vector2 = _aligned(side, size, keep, gap)
 	var across: bool = side == Beside.ABOVE or side == Beside.BELOW

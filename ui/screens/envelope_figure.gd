@@ -1,11 +1,10 @@
 class_name EnvelopeFigure
 extends Control
-## The envelope itself while it is opened (ADR 0021): drawn as EnvelopePaper has it, at
-## whatever size it is moved to, and opened as far as opened says, from 0 to 1.
+## The envelope drawn by EnvelopePaper at its current size, opened by `opened`.
 
-## How the envelope is wrapped, which decides how it is drawn and how it opens.
+## How the envelope is wrapped; decides how it is drawn and opens.
 var wrapping: EnvelopeDef.Wrapping = EnvelopeDef.Wrapping.STRING_TIE
-## Which envelope this is, so each keeps its own stains.
+## Index of the envelope, so each keeps its own stains.
 var which: int = 0
 ## How far open the envelope is, from 0 shut to 1 open; setting it redraws.
 var opened: float = 0.0:

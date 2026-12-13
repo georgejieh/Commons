@@ -1,11 +1,9 @@
 class_name IntelText
 extends RefCounted
-## What the player's information Cadres reveal about one villager's hand, as a line for
-## that villager's seat. The Informant shows the hand types an opponent still holds; Peek
-## shows the cards of the player closest to going out. With neither, or for a seat they
-## don't cover, the line is empty.
+## Text for a seat from the information Cadres: the Informant lists the hand types an
+## opponent holds, and Peek lists the cards of the player closest to going out.
 
-## Hand types in the order they are listed, strongest first.
+## Hand types in listing order, strongest first.
 const ORDER: Array[int] = [
 	Pattern.Type.ROCKET,
 	Pattern.Type.BOMB,
@@ -24,8 +22,8 @@ const ORDER: Array[int] = [
 ]
 
 
-## The lines an information Cadre shows about a seat: the hand types it holds and, for the villager
-## closest to going out, its card counts. Empty when info is null or says nothing of the seat.
+## Text shown for `seat`: its hand types and, for the villager closest to going out, its
+## cards. Empty if `info` is null or has nothing for the seat.
 static func for_seat(info: InfoView, seat: int) -> String:
 	if info == null:
 		return ""
@@ -40,7 +38,7 @@ static func for_seat(info: InfoView, seat: int) -> String:
 	return "\n".join(lines)
 
 
-## Counts per hand type as "2 Pair, 1 Straight", leaving out types not held.
+## Hand type counts as "2 Pair, 1 Straight", omitting types not held.
 static func types_text(types: PackedInt32Array) -> String:
 	var parts: PackedStringArray = []
 	for type: int in ORDER:
@@ -49,7 +47,7 @@ static func types_text(types: PackedInt32Array) -> String:
 	return ", ".join(parts)
 
 
-## Cards by rank, lowest first, as their glyphs: "3 3 7 K 2".
+## Card glyphs by rank, lowest first, such as "3 3 7 K 2".
 static func cards_text(counts: PackedByteArray) -> String:
 	var glyphs: PackedStringArray = []
 	for rank: int in counts.size():

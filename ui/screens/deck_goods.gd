@@ -1,21 +1,16 @@
 class_name DeckGoods
 extends RefCounted
-## The state store's stall of cards for the communal deck (ADR 0042), the counterpart of
-## the black market's plot stall (MarketGoods): a few cards in the last cubbyhole of the
-## back shelf, each its real face at a card's proportions, standing in a rack beside its
-## price tag, whose slip names the card and the rule. A tag that cannot be pressed says why,
-## the rank at its most among the reasons. Pressing one opens the deck sheet on an
-## ExchangeChoice, where the card coming in stands full size beside the heading, the player
-## picks the card that leaves, sees both named and confirms or backs out; the exchange goes
-## through the run controller.
+## The state store's stall of cards for the communal deck, counterpart of the black market's
+## plot stall (MarketGoods). Pressing a card's tag opens the deck sheet on an ExchangeChoice;
+## the exchange goes through the run controller.
 
-## The cards' scale: no taller than a thing in a cubbyhole, and the rank
-## printed at 16 px, past the least type the page may use.
+## Scale of the cards: no taller than a cubbyhole, with the rank printed at 16 px, the least
+## type size a page may use.
 const CARD_SCALE: float = 0.4
-## The gap between a card and its price tag, whose string reaches toward it, in pixels.
+## Gap between a card and its price tag, in pixels.
 const GAP: int = 18
 
-## The gap between one offer and the next, in pixels.
+## Gap between one offer and the next, in pixels.
 const BETWEEN: int = 12
 
 ## The offers, for their cubbyhole.
@@ -25,23 +20,23 @@ var _shop: StallContext
 var _items: Array[BuyItem] = []
 
 
-## Takes the shop whose stall to show.
+## Sets the shop whose stall to show.
 func setup(shop: StallContext) -> void:
 	_shop = shop
 	strip.add_theme_constant_override("separation", BETWEEN)
 
 
-## The Buy ticket under an offer, or null, for tests and the playtest.
+## Returns the Buy ticket under an offer, or null, for tests and the playtest.
 func card_button(slot: int) -> Button:
 	return _items[slot].buy if slot < _items.size() else null
 
 
-## The card shown in an offer's place, for tests.
+## Returns the card shown in an offer's place, for tests.
 func card_view(slot: int) -> CardView:
 	return _items[slot].view if slot < _items.size() else null
 
 
-## Shows the offers as the stall stands; through the arrival there is no stall.
+## Rebuilds the offers from the stall; during the arrival there is no stall.
 func refresh() -> void:
 	ScreenKit.clear(strip)
 	_items.clear()
@@ -59,11 +54,11 @@ func _offer(stall: DeckStallView, slot: int, coupons: int) -> void:
 	var item: BuyItem = BuyItem.new(strip, card, CARD_SCALE, GAP)
 	if card != null:
 		var why: DeckStallView.Why = stall.why(slot)
-		var otherwise: BuyTicket.Why = BuyTicket.Why.FULL
+		var ticket_reason: BuyTicket.Why = BuyTicket.Why.FULL
 		if why == DeckStallView.Why.AT_MOST:
-			otherwise = BuyTicket.Why.AT_MOST
+			ticket_reason = BuyTicket.Why.AT_MOST
 		BuyTicket.dress(
-			item.buy, why == DeckStallView.Why.NONE, stall.price(slot), coupons, otherwise
+			item.buy, why == DeckStallView.Why.NONE, stall.price(slot), coupons, ticket_reason
 		)
 	item.buy.pressed.connect(_choose.bind(slot))
 	var rule: String = tr("store.deck.tip").format({"most": stall.most()})
@@ -72,7 +67,7 @@ func _offer(stall: DeckStallView, slot: int, coupons: int) -> void:
 	_items.append(item)
 
 
-## Opens the deck sheet to pick the card the offer replaces.
+## Opens the deck sheet to pick the card that offer `slot` replaces.
 func _choose(slot: int) -> void:
 	if _shop.busy.call():
 		return
@@ -82,6 +77,7 @@ func _choose(slot: int) -> void:
 		return
 	_shop.slip.hide_slip()
 	var confirm: String = tr("exchange.confirm").format({"price": stall.price(slot)})
-	var refuse: Callable = func(out: int) -> String: return stall.refusal(slot, out)
-	var act: Callable = func(out: int) -> int: return _shop.controller.exchange_card(slot, out)
+	var refuse: Callable = func(out_card_id: int) -> String: return stall.refusal(slot, out_card_id)
+	var act: Callable = func(out_card_id: int) -> int:
+		return _shop.controller.exchange_card(slot, out_card_id)
 	_shop.deck.open_choice(ExchangeChoice.new(card, confirm, refuse, act))

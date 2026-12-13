@@ -1,12 +1,12 @@
 class_name DebuffNote
 extends PanelContainer
-## The slip of paper that says which debuff moved cards to or from the player and which
-## cards moved (DebuffMoments). It stands on the board's centre line over the middle of the
-## pile's room, which is bare while cards pass, clear of the leaflets, the notice and the
-## seats (fix 18), on two lines when one would run past the pile's room, and stays up
-## MotionPresets.debuff_note_hold seconds, with motion or without (fix 20).
+## Slip of paper naming the debuff that moved cards to or from the player, and which cards
+## moved (DebuffMoments). It is centred on the board's centre line over the middle of the pile's
+## room, which is empty while cards pass, clear of the leaflets, the notice and the seats. It
+## breaks onto two lines when one would run past the pile's room, and stays up for
+## MotionPresets.debuff_note_hold seconds with or without motion.
 
-## The note's type at Standard.
+## Font size of the note at the standard text size.
 const NOTE_SIZE: int = 18
 ## The note's paper padding, in pixels.
 const NOTE_PADDING: int = 22
@@ -27,20 +27,22 @@ func _init() -> void:
 	add_child(_words)
 
 
-## Puts text up in its place, for the note's hold from now; a note already up gives way.
+## Shows `text` in its place for the note's hold time; replaces a note already up.
 func say(text: String) -> void:
 	_said = text
-	var room: float = TableDesk.pile_rect().size.x - NOTE_PADDING * 2.0
-	_words.text = text if _across(text) <= room else _two_lines(text)
+	var max_width: float = TableDesk.pile_rect().size.x - NOTE_PADDING * 2.0
+	_words.text = text if _across(text) <= max_width else _two_lines(text)
 	reset_size()
-	# The words fill the paper inside its padding now, not at the next sort.
+	# Fit the words to the paper inside its padding now, not at the next sort.
 	var paper: StyleBox = get_theme_stylebox("panel")
 	fit_child_in_rect(_words, Rect2(paper.get_offset(), size - paper.get_minimum_size()))
-	var middle: Vector2 = Vector2(TableDesk.centre_x(), TableDesk.pile_rect().get_center().y)
+	var pile_center: Vector2 = Vector2(TableDesk.centre_x(), TableDesk.pile_rect().get_center().y)
 	var parent: Control = get_parent_control()
 	var origin: Vector2 = parent.global_position if parent != null else Vector2.ZERO
 	var room_on_screen: Vector2 = get_viewport_rect().size - size
-	position = (middle - size / 2.0 - origin).clamp(Vector2.ZERO, room_on_screen.max(Vector2.ZERO))
+	position = (pile_center - size / 2.0 - origin).clamp(
+		Vector2.ZERO, room_on_screen.max(Vector2.ZERO)
+	)
 	visible = true
 	UiMotion.end(_stand)
 	_stand = create_tween()
@@ -48,30 +50,30 @@ func say(text: String) -> void:
 	_stand.tween_callback(hide)
 
 
-## How wide text is set in the note's type.
+## Width of `text` set in the note's font.
 func _across(text: String) -> float:
 	var font: Font = _words.get_theme_font("font")
-	var type: int = _words.get_theme_font_size("font_size")
-	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, type).x
+	var font_size: int = _words.get_theme_font_size("font_size")
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 
 
-## text on two lines broken at the space that leaves the longer line shortest.
+## Returns `text` on two lines, broken at the space that makes the longer line shortest.
 func _two_lines(text: String) -> String:
 	var best: String = text
 	var widest: float = INF
-	var at: int = text.find(" ")
-	while at >= 0:
-		var first: String = text.left(at)
-		var second: String = text.substr(at + 1)
+	var space_index: int = text.find(" ")
+	while space_index >= 0:
+		var first: String = text.left(space_index)
+		var second: String = text.substr(space_index + 1)
 		var longer: float = maxf(_across(first), _across(second))
 		if longer < widest:
 			widest = longer
 			best = first + "\n" + second
-		at = text.find(" ", at + 1)
+		space_index = text.find(" ", space_index + 1)
 	return best
 
 
-## Seconds the note has still to stand, 0 when it is down.
+## Seconds the note stays up, 0 when it is down.
 func remaining() -> float:
 	if not visible or _stand == null or not _stand.is_valid():
 		return 0.0

@@ -1,13 +1,11 @@
 class_name ScoreBeats
 extends RefCounted
-## The timing of a scored play acted out: one beat per step of the play's score,
-## then the total's roll and stamp. The cards tick quicker as they go, and so do the steps
-## that change the score after the first, each to score_quicken of the one before but
-## never under its least; the whole stays within score_most, so a ten-step chain never
-## takes ten times one step. Pace scales the lot. Pure: it only reads the presets.
+## Timing of a scored play: one beat per score step, then the total's roll and stamp.
+## Each tick and score-changing step is score_quicken times the previous one, down to a
+## minimum, and the whole is capped at score_most. Pure; it only reads the presets.
 
-## What a beat shows: the entrance, a card's tick, the Rate or the Zeal stamped on, any other step
-## that changes the score, then the total's roll and stamp.
+## What a beat shows: entrance, a card tick, the Rate or Zeal stamp, another score-changing
+## step, the total's roll, or the total's stamp.
 enum Kind { ENTER, TICK, RATE, ZEAL, STEP, ROLL, STAMP }
 
 ## Each beat's kind, in order.
@@ -18,7 +16,7 @@ var step_index: Array[int] = []
 var seconds: Array[float] = []
 
 
-## Lays out the beats for steps at pace, where 1 is the player's own play at Standard.
+## Returns the beats for `steps` at `pace`, where 1 is the player's own play at Standard.
 static func lay_out(steps: Array[ScoreStep], pace: float) -> ScoreBeats:
 	var beats: ScoreBeats = ScoreBeats.new()
 	beats._add(Kind.ENTER, -1, UiMotion.PRESETS.score_enter)
@@ -38,29 +36,29 @@ static func lay_out(steps: Array[ScoreStep], pace: float) -> ScoreBeats:
 			ScoreStep.Source.START:
 				beats._add(Kind.ZEAL, index, UiMotion.PRESETS.score_land)
 			_:
-				var each: float = (
+				var step_time: float = (
 					UiMotion.PRESETS.score_step * pow(UiMotion.PRESETS.score_quicken, changes)
 				)
-				beats._add(Kind.STEP, index, maxf(UiMotion.PRESETS.score_least_step, each))
+				beats._add(Kind.STEP, index, maxf(UiMotion.PRESETS.score_least_step, step_time))
 				changes += 1
 	beats._add(Kind.ROLL, -1, UiMotion.PRESETS.score_roll)
 	beats._add(Kind.STAMP, -1, UiMotion.PRESETS.score_stamp)
 	var whole: float = beats.total()
-	var fit: float = minf(1.0, UiMotion.PRESETS.score_most / whole) if whole > 0.0 else 1.0
+	var cap_scale: float = minf(1.0, UiMotion.PRESETS.score_most / whole) if whole > 0.0 else 1.0
 	for index: int in beats.seconds.size():
-		beats.seconds[index] *= fit * pace
+		beats.seconds[index] *= cap_scale * pace
 	return beats
 
 
-## Seconds from the first beat to the end of the stamp.
+## Returns the seconds from the first beat to the end of the stamp.
 func total() -> float:
 	var sum: float = 0.0
-	for each: float in seconds:
-		sum += each
+	for beat_seconds: float in seconds:
+		sum += beat_seconds
 	return sum
 
 
-## Semitones the nth tick or chime of a play climbs, or a cut falls, from the first.
+## Returns the semitone offset from the first of the `order`-th tick or chime of a play.
 static func semitones(order: int) -> int:
 	var ladder: Array[int] = UiMotion.PRESETS.score_scale_steps
 	if ladder.is_empty():
@@ -68,7 +66,7 @@ static func semitones(order: int) -> int:
 	return ladder[clampi(order, 0, ladder.size() - 1)]
 
 
-func _add(kind: Kind, index: int, each: float) -> void:
+func _add(kind: Kind, index: int, duration: float) -> void:
 	kinds.append(kind)
 	step_index.append(index)
-	seconds.append(each)
+	seconds.append(duration)

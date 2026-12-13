@@ -1,20 +1,18 @@
 class_name EpilogueList
 extends ScrollContainer
-## The epilogue's lines (ADR 0024), arriving one after another a short beat apart, or all
-## at once under reduced motion or when skipped. When they outgrow the page the list
-## scrolls: by wheel, and by up and down on a keyboard or gamepad while it has focus,
-## handing focus on once it reaches the end.
+## The ending's epilogue lines, revealed one after another, or all at once with reduced
+## motion or when skipped. The list scrolls by wheel, keyboard or gamepad when it overflows.
 
-## Sent once every line has been shown, so the page can hand the focus on.
+## Emitted once every line has been shown.
 signal revealed
 
-## The size of an epilogue line, at Standard text.
+## Font size of an epilogue line at the standard text size.
 const LINE_SIZE: int = 22
-## The gap between lines, in pixels.
+## Gap between lines, in pixels.
 const LINE_GAP: int = 14
 ## Seconds a line takes to fade in.
 const FADE: float = 0.2
-## How far one up or down press scrolls.
+## Pixels scrolled by one up or down press.
 const STEP: int = 90
 
 var _column: VBoxContainer = VBoxContainer.new()
@@ -44,12 +42,12 @@ func set_lines(lines: Array[String]) -> void:
 		_lines.append(label)
 
 
-## The line labels in order, for tests and the playtest.
+## The line labels in order, for tests.
 func line_labels() -> Array[Label]:
 	return _lines.duplicate()
 
 
-## Brings the lines in one a beat apart, or all at once under reduced motion.
+## Reveals the lines `beat` seconds apart, or all at once with reduced motion.
 func reveal(beat: float) -> void:
 	if UiMotion.reduced() or _lines.is_empty():
 		show_all()
@@ -66,12 +64,12 @@ func is_revealing() -> bool:
 	return not _done
 
 
-## How many lines are showing.
+## Number of lines revealed so far.
 func shown_count() -> int:
 	return _shown
 
 
-## Shows every line at once, as a skip does.
+## Reveals every line at once.
 func show_all() -> void:
 	if _tween != null:
 		_tween.kill()
@@ -85,8 +83,8 @@ func _show_line(index: int) -> void:
 	Audio.fill(AudioEvents.MOTION_PULSE)
 	_shown = index + 1
 	var label: Label = _lines[index]
-	var fade: Tween = label.create_tween()
-	fade.tween_property(label, "modulate:a", 1.0, FADE)
+	var fade_in: Tween = label.create_tween()
+	fade_in.tween_property(label, "modulate:a", 1.0, FADE)
 	ensure_control_visible(label)
 
 
@@ -98,13 +96,12 @@ func _finish() -> void:
 	revealed.emit()
 
 
-## Focus is offered only while there is something to scroll to.
 func _update_focus() -> void:
 	var bar: VScrollBar = get_v_scroll_bar()
 	focus_mode = Control.FOCUS_ALL if bar.max_value > bar.page + 1.0 else Control.FOCUS_NONE
 
 
-## True while the lines outgrow the page, so the list takes the focus for up and down.
+## True while the lines overflow the page, so the list takes focus for scrolling.
 func can_scroll() -> bool:
 	return focus_mode == Control.FOCUS_ALL
 

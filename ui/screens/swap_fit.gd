@@ -1,29 +1,27 @@
 class_name SwapFit
 extends RefCounted
-## How the plot swap's board stands (ADR 0038): which cards are in each of its three
-## places as the trade stands, and where each place starts and how far apart its cards
-## lie, fitted to the board's width. The hand keeps at least its least step, as close as
-## the table's own fan; the set-aside cards and the plot close up first to make room.
+## Layout for the plot swap board: which cards are in each of its three places (hand,
+## set-aside, plot) and each place's left edge and card step, fitted to the board's width.
+## The set-aside cards and the plot close up first so the hand keeps at least its least step.
 
-## The size of a card on the swap board, as the table draws one.
+## Card size on the swap board, as drawn on the table.
 const CARD: Vector2 = Vector2(120, 168)
-## The room between places.
+## Gap in pixels between places.
 const GAP: float = 40.0
-## The most the hand's cards step apart, in pixels, as wide as the table's fan.
+## Maximum step in pixels between the hand's cards (the table's fan width).
 const HAND_STEP_MAX: float = 64.0
-## The least the hand's cards step apart; the side places narrow before the hand goes below it.
+## Minimum step in pixels between the hand's cards; the side places narrow first.
 const HAND_STEP_LEAST: float = 46.0
-## The steps tried for the set-aside cards and the plot, widest first.
+## Card steps tried for the set-aside cards and the plot, widest first.
 const SIDE_STEPS: Array[float] = [132.0, 104.0, 84.0, 64.0]
-## The font size of a pair's number tag.
+## Font size of a pair's number tag.
 const TAG_SIZE: int = 20
-## An empty place is a faint sheet of the same paper.
+## Alpha of an empty place's paper sheet.
 const PLACE_ALPHA: float = 0.35
 
 
-## The three places' cards as they stand: the hand as it will be played, sorted by
-## rank_map, the cards set aside in the order they were traded, and the plot cards still in
-## the plot.
+## The cards in each place: the hand as it will be played (sorted by `rank_map`), the cards
+## set aside in trade order, and the cards still in the plot.
 static func places(
 	hand: Array[CardInstance],
 	plot: Array[CardInstance],
@@ -31,8 +29,8 @@ static func places(
 	rank_map: PackedByteArray
 ) -> Array[Array]:
 	var played: Array[CardInstance] = []
-	var out: Array[CardInstance] = []
-	var kept: Array[CardInstance] = []
+	var set_aside: Array[CardInstance] = []
+	var in_plot: Array[CardInstance] = []
 	for card: CardInstance in hand:
 		if not trade.is_traded(card.id()):
 			played.append(card)
@@ -40,15 +38,15 @@ static func places(
 		if trade.is_traded(card.id()):
 			played.append(card)
 		else:
-			kept.append(card)
+			in_plot.append(card)
 	for card_id: int in trade.hand_ids:
 		for card: CardInstance in hand:
 			if card.id() == card_id:
-				out.append(card)
-	return [sorted(played, rank_map), out, kept]
+				set_aside.append(card)
+	return [sorted(played, rank_map), set_aside, in_plot]
 
 
-## The cards lowest first, by where each ranks now in rank_map, as the table's hand sorts.
+## `cards` sorted lowest first by rank in `rank_map`, as the table's hand sorts.
 static func sorted(cards: Array[CardInstance], rank_map: PackedByteArray) -> Array[CardInstance]:
 	var ordered: Array[CardInstance] = cards.duplicate()
 	ordered.sort_custom(
@@ -64,9 +62,9 @@ static func sorted(cards: Array[CardInstance], rank_map: PackedByteArray) -> Arr
 	return ordered
 
 
-## Each place's left edge and step: the hand from the left, the plot at the right and the
-## set-aside cards beside it. counts and least_widths are per place, in that order; a
-## place is never narrower than its name.
+## Left edge (x) and card step (y) of each place: the hand at the left, the plot at the
+## right and the set-aside cards beside it. `counts` and `least_widths` are per place in
+## that order; a place is never narrower than its name.
 static func fit(width: float, counts: Array[int], least_widths: Array[float]) -> Array[Vector2]:
 	var side: float = SIDE_STEPS[-1]
 	var hand_step: float = HAND_STEP_MAX
@@ -83,12 +81,12 @@ static func fit(width: float, counts: Array[int], least_widths: Array[float]) ->
 	return [Vector2(0.0, hand_step), Vector2(out_x, side), Vector2(plot_x, side)]
 
 
-## The width of a place of count cards at a step, never less than least, the width of its name.
+## Width of a place with `count` cards spaced `step` apart, at least `least` (its name's width).
 static func span(count: int, step: float, least: float) -> float:
 	return maxf(least, CARD.x + (count - 1) * step)
 
 
-## The width the three places need at their least steps.
+## Width the three places need at their least steps.
 static func needed_width(counts: Array[int]) -> float:
 	var least: float = CARD.x + (counts[0] - 1) * HAND_STEP_LEAST
 	for place: int in [1, 2]:
@@ -96,18 +94,18 @@ static func needed_width(counts: Array[int]) -> float:
 	return least + GAP * 2.0
 
 
-## A pair's number, on a scrap of the sheet's paper.
+## Number tag for a pair, on a scrap of paper.
 static func tag(number: int) -> Label:
-	var made: Label = ScreenKit.label(str(number), TAG_SIZE)
-	made.autowrap_mode = TextServer.AUTOWRAP_OFF
-	made.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	made.add_theme_stylebox_override("normal", ScreenKit.paper_style(4))
-	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	made.z_index = ScreenKit.LAYER_OVER
-	return made
+	var tag_label: Label = ScreenKit.label(str(number), TAG_SIZE)
+	tag_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag_label.add_theme_stylebox_override("normal", ScreenKit.paper_style(4))
+	tag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag_label.z_index = ScreenKit.LAYER_OVER
+	return tag_label
 
 
-## Where a card stands when it is not there.
+## Placeholder shown where a card is not.
 static func empty_place() -> Control:
 	var place: PanelContainer = PanelContainer.new()
 	place.add_theme_stylebox_override("panel", ScreenKit.paper_style(0))

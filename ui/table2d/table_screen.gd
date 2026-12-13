@@ -1,57 +1,56 @@
 class_name TableScreen
 extends Control
-## The 2D table (ADR 0017), the brigade office's desk seen from above (ADR 0046): the rack
-## along its far edge, the poster under the desk glass, the two villagers' places on the
-## glass along its top with the trick between them, the ledger on the wood at the right and
-## your hand along the near edge, with the controls at your right hand. Under the left seat
-## are the Campaigns, under the right one the rules slip (ADR 0034, rules 6 to 10). It
+## The 2D table, shown as the brigade office's desk from above: the rack along the far edge,
+## the poster under the glass, the two villagers' seats along the top with the trick between
+## them, the ledger at the right, the player's hand along the near edge and the controls at
+## its right. The Campaigns are under the left seat and the rules slip under the right. It
 ## renders the run's events one step apart and sends commands; it never changes the run.
 
-## Every card view the table draws, made once and reused.
+## Every card view the table draws, created once and reused.
 var pool: CardPool = CardPool.new()
 ## Plays the run's events one step apart.
 var player: EventPlayer = EventPlayer.new()
-## The villagers' registration cards along the glass's top.
+## The villagers' cards along the top of the glass.
 var seat_row: TableSeatRow = TableSeatRow.new()
 ## Each villager's card by seat: portrait, name, role, cards left and speech.
 var seats: Dictionary[int, SeatPanel] = seat_row.seats
-## The bar across the top: where the run is, the Quota and the meters.
+## The rack across the top: the run's place, the Quota and the meters.
 var hud: TableHud = TableHud.new()
 ## The trick in the middle of the table.
 var pile: TrickPile = TrickPile.new()
 ## The player's hand, fanned along the bottom.
 var hand_view: HandView = HandView.new()
-## The round's scoreboard, set into the right rail.
+## The round's scoreboard, on the right.
 var ledger: Ledger = Ledger.new()
-## The player's Cadres, pinned between the seats once one is held.
+## The player's Cadres, shown between the seats once one is held.
 var board: NoticeBoard = NoticeBoard.new()
-## The rules slip under the right seat: the rules in force this round.
+## The rules slip under the right seat, listing the rules in force this round.
 var debuffs: DebuffStrip = DebuffStrip.new()
 ## The column of the player's buttons: bid, play, pass, hint and sort.
 var actions: ActionBar = ActionBar.new()
-## The sheet the player declares their need on.
+## The sheet on which the player declares their need.
 var need_panel: NeedPanel = NeedPanel.new()
-## The rules card, every hand type with its Rate.
+## The rules card listing every hand type with its Rate.
 var cheat_sheet: CheatSheet = CheatSheet.new()
-## The line over the hand that says the player's role.
+## The line over the hand that states the player's role.
 var you: Label = Label.new()
-## How the table's pieces move, and whether they move at all.
+## Controls how the table's pieces move, and whether they move at all.
 var motion: TableMotion = TableMotion.new()
 ## The menu over the table.
 var pause: PauseMenu = PauseMenu.new()
 ## The deck sheet over the table, opened from the menu or its key.
 var deck: DeckSheet = null
-## What the villagers say at the table.
+## Handles what the villagers say at the table.
 var speech: TableSpeech = TableSpeech.new()
-## The board's dread drawn over the room.
+## The dread layers drawn over the room.
 var dread: DreadLayers = DreadLayers.new()
 ## The dread's set dressing: notices and marks on the room.
 var dressing: DreadDressing = DreadDressing.new()
-## The poster under the glass, which the corruption stages wear.
+## The poster under the glass, which the corruption stages wear down.
 var surface: TextureRect
-## The desk: its wood, the poster under its glass and the glass.
+## The desk: its backdrop, the poster and the glass.
 var desk: TableDesk = TableDesk.new()
-## The beats, banners and tallies that act the run out over the play.
+## The beats, banners and tallies that act out the run over the play.
 var moments: TableMoments = TableMoments.new()
 ## The player's Campaigns: the tray and its moments.
 var campaigns: TableCampaigns = TableCampaigns.new()
@@ -59,17 +58,17 @@ var campaigns: TableCampaigns = TableCampaigns.new()
 var debuff_beats: DebuffMoments = DebuffMoments.new()
 ## What a deal shows before the bid.
 var deal_beats: DealMoments = DealMoments.new()
-## What the arrival's slip points at on the table (ADR 0026).
+## What the arrival's slip points at on the table.
 var tutorial: TableTutorial = TableTutorial.new()
-## The wild ranks at the table: the call-out, the strip and the picker.
+## The wild ranks at the table: the call-out, strip and picker.
 var wild: TableWild = TableWild.new()
-## The two side columns under the seats, laid out to fit (ADR 0034).
+## The two side columns under the seats, laid out to fit.
 var columns: TableColumns = TableColumns.new()
 ## Sitting out a trick, and its pace.
 var sit_out: SitOut = SitOut.new()
-## The private-plot swap, a sheet over the table (ADR 0038).
+## The private-plot swap sheet over the table.
 var swap_sheet: PlotSwapSheet = PlotSwapSheet.new()
-## The frame round the villager whose turn it is.
+## The frame around the villager whose turn it is.
 var turn: TurnMark = TurnMark.new()
 var _app: App
 var _controller: RunController
@@ -96,8 +95,8 @@ func _ready() -> void:
 	desk.lay_over(self, _pool_parent)
 
 
-## Takes the app's run and hand, wires the table to them and their events, and replays the Set so
-## far without motion.
+## Connects the table to the app's run, hand and events, and silently replays the Set so
+## far.
 func open(app: App) -> void:
 	_app = app
 	_controller = app.controller
@@ -108,7 +107,7 @@ func open(app: App) -> void:
 	_replay_set()
 
 
-## The event queue, the motion, the seats, the hand and the commands, wired to the run.
+## Connects the event queue, motion, seats, hand and commands to the run.
 func _wire_play(app: App) -> void:
 	pool.fill(_pool_parent)
 	add_child(player)
@@ -121,14 +120,14 @@ func _wire_play(app: App) -> void:
 	seat_row.build(self, app, player)
 	_cards = TableCards.new(_controller, _hand, hand_view, seats, player)
 	add_child(turn)
-	# Under the seats: the glow stands out round a sheet and never over its border.
+	# Place it under the seats so the glow shows around a card and never over its border.
 	move_child(turn, mini(seats[Seats.RIGHT].get_index(), seats[Seats.LEFT].get_index()))
 	turn.setup(seats, player, _controller)
-	# The moments layer lies over everything, seats included, so a takeover dims it all.
+	# The moments layer goes over everything, seats included, so a takeover dims it all.
 	move_child(moments, -1)
 	speech.setup(seats, app, player)
 	board.setup(_controller.figures.cadre_slots(), board.size)
-	# Wang's slip stands where the board is through the arrival, which holds no Cadre.
+	# Wang's slip takes the board's place during the arrival, which has no Cadre.
 	board.visible = not app.arrival.is_running()
 	need_panel.setup(
 		_controller.figures.base_need(), app.need_cap(), _controller.figures.lie_cost()
@@ -154,7 +153,7 @@ func _wire_play(app: App) -> void:
 	_controller.event_emitted.connect(player.push)
 
 
-## The ledger, the moments and the pieces that act the run's events out.
+## Connects the ledger, moments and the pieces that act out the run's events.
 func _wire_moments(app: App) -> void:
 	var names: Dictionary[int, String] = seat_row.names(app)
 	ledger.setup(names)
@@ -180,14 +179,14 @@ func _wire_moments(app: App) -> void:
 	deal_beats.setup(_controller, pile, hand_view, player)
 
 
-## The pace, the menu, the deck sheet, the keys and the dread.
+## Connects the pace, menu, deck sheet, keys and dread.
 func _wire_menus(app: App) -> void:
 	_set_pace()
 	hud.menu.pressed.connect(_open_pause)
 	hud.menu.pressed.connect(hud.menu.play.bind(ThingMotion.Kind.KEYS))
 	deck = TableDeck.attach(self, pause, _controller, player)
 	pause.resumed.connect(func() -> void: player.set_process(true))
-	# The events wait behind the books' notice until it is acknowledged (ADR 0022).
+	# Hold events behind the books' notice until it is acknowledged.
 	app.notice.hold(player)
 	pause.wire(app)
 	_resize.setup(self, app, pause)
@@ -197,8 +196,8 @@ func _wire_menus(app: App) -> void:
 	_setup_dread(app)
 
 
-## Joining mid-Set replays what already happened silently, without banners; a deal made
-## before the table opened may then play what it sets aside (DealMoments).
+## Silently replays the events of a Set already in progress, without banners; a deal made
+## before the table opened may then play what it set aside (DealMoments).
 func _replay_set() -> void:
 	_replaying = true
 	_still(true)
@@ -221,14 +220,13 @@ func skip_events() -> void:
 	speech.skip_all()
 
 
-## While the queue is played at once, nothing moves: cards land where they lie and a
-## won trick is cleared, not swept, so no tween outlives the catch-up and clears a
-## later play.
-func _still(on: bool) -> void:
-	motion.set_still(on or UiMotion.reduced())
+## Holds the table still while the queue plays at once: cards land in place and a won trick
+## is cleared rather than swept, so no tween outlives the catch-up and clears a later play.
+func _still(is_still: bool) -> void:
+	motion.set_still(is_still or UiMotion.reduced())
 
 
-## Sorts the hand by mode, as when the table is built again and the player's sort is kept.
+## Sets the hand's sort mode, such as when the table is rebuilt and the player's sort is kept.
 func keep_sort(mode: HandView.Sort) -> void:
 	_commands.set_sort(mode)
 
@@ -238,25 +236,26 @@ func _open_pause() -> void:
 	pause.open()
 
 
-## The deck sheet over the table, its events held until it is closed, as from the menu.
+## Opens the deck sheet over the table and holds events until it closes, as from the menu.
 func _open_deck() -> void:
 	player.set_process(false)
 	deck.open_deck()
 
 
-## An arrow while a thing on the desk holds the focus gives the arrow back to the hand's
-## cursor (ADR 0046): the things take the focus from Tab, never the arrows from the hand.
+## Returns arrow keys to the hand's cursor when a desk control has focus. Controls take
+## focus from Tab only.
 func _input(event: InputEvent) -> void:
 	TableInput.arrows_to_hand(event, actions)
 
 
-## Keyboard and gamepad go through TableInput.
+## Routes keyboard and gamepad input through TableInput.
 func _unhandled_input(event: InputEvent) -> void:
 	if _keys.handle(event):
 		get_viewport().set_input_as_handled()
 
 
-## Dread reads the run at round boundaries, and starts settled when the table opens.
+## Sets up the dread layers, which read the run at round boundaries and start settled when
+## the table opens.
 func _setup_dread(app: App) -> void:
 	var panels: Array[SeatPanel] = []
 	panels.assign(seats.values())
@@ -273,11 +272,11 @@ func _exit_tree() -> void:
 
 
 func _on_event(event: RunEvent) -> void:
-	# Rejoining replays the Set silently: nothing is said or played twice.
+	# A silent replay must not repeat sounds or speech.
 	if not _replaying:
 		TableSounds.play(event, _landlord, _controller)
 	speech.on_event(event, _replaying)
-	# Campaigns first, so a forced pass is tagged as one when its pass arrives.
+	# Campaigns go first so a forced pass is tagged as forced when its pass arrives.
 	campaigns.on_event(event, _replaying or player.flushing)
 	moments.on_event(event, _replaying or player.flushing)
 	wild.on_event(event, _replaying or player.flushing)
@@ -306,7 +305,7 @@ func _on_round_event(event: RoundEvent) -> void:
 	_cards.on_round(pile, event)
 	match event.type:
 		RoundEvent.Type.ROUND_STARTED:
-			# A kept seat is never bid for again, so the round itself names the landlord.
+			# A kept seat is not bid for again, so take the landlord from the round itself.
 			_landlord = event.seat
 			ledger.start_round(event.seat)
 			seat_row.show_roles(event.seat)
@@ -321,17 +320,16 @@ func _on_round_event(event: RoundEvent) -> void:
 				motion.impact()
 			ledger.set_pending(DirectiveSheet.type_name(event.pattern.type))
 		RoundEvent.Type.TRICK_WON:
-			# A replayed or skipped trick is cleared at once: a sweep still running would
-			# clear the plays that come after it.
+			# Clear a replayed or skipped trick at once; a running sweep would otherwise clear
+			# the plays after it.
 			if _replaying or player.flushing:
 				pile.clear()
 			else:
 				pile.sweep(_cards.point(event.seat))
 
 
-## A fresh deal wipes the last round off the table: lanes, ledger, speech, the
-## round's banner and the landlord tag, and every villager back to a full hand. Your
-## new hand rises in now, not after the bots' first plays.
+## Clears the last round from the table (trick, ledger, speech, banner, landlord tag),
+## restores every villager's full hand and deals in the player's new hand immediately.
 func _new_deal() -> void:
 	pile.clear()
 	ledger.clear_rows()
@@ -367,7 +365,7 @@ func _on_drained() -> void:
 	if awaiting == RunController.AWAIT_SET_OVER or awaiting == RunController.AWAIT_RUN_OVER:
 		_app.show_screen(ScreenId.SET_SUMMARY, true)
 	elif awaiting == RunController.AWAIT_SWAP:
-		# The plot swap is a sheet over the table, opened once the queue is empty (ADR 0038).
+		# The plot swap sheet opens over the table once the queue is empty.
 		swap_sheet.open()
 
 
@@ -386,7 +384,7 @@ func _on_winding(event: RunEvent) -> void:
 		motion.wind_up(seats[seat], player.wind)
 
 
-## The line over your hand says your role, from the moment the round starts.
+## Sets the line over the hand to the player's role, from the start of the round.
 func _show_you(landlord: int) -> void:
 	var role: String = "landlord" if landlord == Seats.PLAYER else "peasant"
 	you.text = tr("table.you." + ("bidding" if landlord == Seats.NONE else role))

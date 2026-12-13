@@ -1,23 +1,19 @@
 class_name VillageHistoryScreen
 extends Control
-## Village history (ADR 0025): what each Quota of the run in progress left
-## behind, one plain line per family it touched, then the family's past generations from
-## the profile, newest first, one line each on a sheet of aged paper. The whole page sits
-## on one paper sheet across the page, as the collection does, in dark ink with no halo
-## and a red heading. The scroll sits inside the sheet and follows keyboard and gamepad
-## focus from sheet to sheet. With no run in progress there is no "This run" section.
-## While the family's file holds an entry its page follows, as the state keeps it: one
-## line an entry, oldest first, and that the file is kept (ADR 0022).
+## Village history page: a "This run" section with one line per family each Quota touched
+## (omitted with no run in progress), the family's past generations newest first, and the
+## family's file (one line per entry, oldest first) when it has entries. Everything sits on
+## one paper sheet in a scroll that follows focus.
 
-## The font size of the This run lines, at Standard.
+## Font size of the This run lines at the standard text size.
 const LINE_SIZE: int = 22
-## The font size of the generations' and the file's lines, at Standard.
+## Font size of the generations' and file's lines at the standard text size.
 const RECORD_SIZE: int = 20
-## The dark ink of a record's line on its aged sheet.
+## Dark ink for a record's line on its aged sheet.
 const RECORD_INK: Color = Color("2a2118")
-## The paper sheet's inner padding, in pixels.
+## Inner padding of the paper sheet in pixels.
 const SHEET_PADDING: int = 28
-## The file's sheet keeps stains of its own, apart from the generations' sheets.
+## Stain seed for the file's sheet, so it differs from the generations' sheets.
 const FILE_SHEET: int = 97
 
 var _scroll: ScrollContainer = ScrollContainer.new()
@@ -30,13 +26,13 @@ var _back: Button
 var _app: App
 
 
-## Builds the page from the run and the profile; call once when the screen is served.
+## Builds the page from the run and the profile; call once.
 func open(app: App) -> void:
 	_app = app
 	var page: VBoxContainer = ScreenKit.page(self, ScreenKit.ART.notice_wall)
 	_sheet.add_theme_stylebox_override("panel", ScreenKit.paper_style(SHEET_PADDING))
 	_sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# Text on the paper is ink, so the backdrop's paper halo is taken off it.
+	# Ink on paper needs no halo.
 	_sheet.theme = ScreenKit.ink_theme()
 	page.add_child(_sheet)
 	var column: VBoxContainer = VBoxContainer.new()
@@ -61,10 +57,10 @@ func open(app: App) -> void:
 		past.append(tr("hist.no_generations"))
 	for text: String in past:
 		body.add_child(_record(text))
-	var filed: PackedStringArray = HistoryView.file_lines(Saves.profile_service())
-	if not filed.is_empty():
+	var file_entries: PackedStringArray = HistoryView.file_lines(Saves.profile_service())
+	if not file_entries.is_empty():
 		body.add_child(_heading(tr("hist.file")))
-		body.add_child(_file_page(filed))
+		body.add_child(_file_page(file_entries))
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.follow_focus = true
@@ -78,7 +74,6 @@ func open(app: App) -> void:
 	_back.grab_focus()
 
 
-## Cancel (Escape, or B on a pad) goes back, as Back does.
 func _unhandled_input(event: InputEvent) -> void:
 	if ScreenKit.take_cancel(self, event):
 		_app.back()
@@ -89,7 +84,7 @@ func records() -> Array[AgedSheet]:
 	return _records.duplicate()
 
 
-## The run in progress's lines, empty when there is no run, for tests.
+## Texts of the This run lines; empty with no run, for tests.
 func run_lines() -> PackedStringArray:
 	var texts: PackedStringArray = []
 	for line: Label in _run_lines:
@@ -97,7 +92,8 @@ func run_lines() -> PackedStringArray:
 	return texts
 
 
-## The family's file's page, its kept line last, empty while the file is. For tests.
+## Texts of the file page's lines, ending with the kept line; empty if the file has no
+## entries. For tests.
 func file_lines() -> PackedStringArray:
 	var texts: PackedStringArray = []
 	for line: Label in _file_lines:
@@ -105,12 +101,12 @@ func file_lines() -> PackedStringArray:
 	return texts
 
 
-## The scroll inside the sheet, for tests.
+## The scroll container inside the sheet, for tests.
 func scroll() -> ScrollContainer:
 	return _scroll
 
 
-## The paper sheet everything on the page sits on.
+## The paper sheet holding the page's content.
 func sheet() -> PanelContainer:
 	return _sheet
 
@@ -126,7 +122,7 @@ func _heading(text: String) -> Label:
 	return heading
 
 
-## One generation's line on its own aged sheet, which takes focus so the page scrolls.
+## One generation's line on its own aged sheet; focusable so the page scrolls to it.
 func _record(text: String) -> AgedSheet:
 	var record: AgedSheet = AgedSheet.new(0.0, _records.size())
 	record.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -138,8 +134,8 @@ func _record(text: String) -> AgedSheet:
 	return record
 
 
-## The family's file on one aged sheet, which takes focus so the page scrolls to it: a
-## line an entry, then that the file is kept.
+## The family's file on one aged sheet, focusable so the page scrolls to it: a line per
+## entry, then the kept line.
 func _file_page(entries: PackedStringArray) -> AgedSheet:
 	var page: AgedSheet = AgedSheet.new(0.0, FILE_SHEET)
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -153,7 +149,7 @@ func _file_page(entries: PackedStringArray) -> AgedSheet:
 	return page
 
 
-## The run's Quotas as a record, one line per family each Quota touched.
+## Lines for the run's Quotas, one per family each Quota touched.
 static func history_lines(app: App) -> PackedStringArray:
 	if not app.controller.has_run():
 		return PackedStringArray()

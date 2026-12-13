@@ -1,15 +1,10 @@
 class_name CampaignMoments
 extends Control
-## A Campaign acted out at the table (ADR 0021), in paper and ink, from the run's events.
-## The used leaflet lifts out of the tray and is slapped back down and sealed; then its
-## effect plays where it lands: marks are pressed onto the chosen cards, real cards fly
-## between a seat and the hand, a folded note slides to the next seat, coupons fly to the
-## counter, the debuff strip has its line struck. Overfulfillment and a seizure take the
-## whole screen on red cloth. Every node is made once; each beat holds the queue for as
-## long as it runs and is taken down at once by the next, so nothing outlives it. Quiet
-## events, from a replay or a skip, leave only the end state.
+## Acts out Campaigns at the table from the run's events: the leaflet leaves the tray, is
+## sealed, then its effect plays. Each beat holds the event queue until the next ends it.
+## Quiet events (replay or skip) leave only the end state.
 
-## The scale the used leaflet is lifted to before it is slapped back down.
+## Scale the used leaflet is lifted to before it is slapped back down.
 const SLAP_SCALE: float = 1.35
 ## Seconds the leaflet takes to lift.
 const LIFT_TIME: float = 0.14
@@ -19,37 +14,37 @@ const SLAM_TIME: float = 0.1
 const SEAL_HOLD: float = 0.45
 ## Seconds the sealed leaflet takes to fade.
 const FADE_TIME: float = 0.2
-## The ink seal's width in pixels.
+## Width of the ink seal, in pixels.
 const SEAL_WIDTH: float = 96.0
-## The scale a mark starts at before it is pressed onto its card.
+## Scale a mark starts at before it is pressed onto its card.
 const PRESS_FROM: float = 3.2
 ## Seconds a mark takes to press onto its card.
 const PRESS_TIME: float = 0.16
 ## Seconds between one card's mark being pressed and the next.
 const PRESS_STAGGER: float = 0.1
-## Seconds a card or a coupon ticket takes to fly.
+## Seconds a card or coupon ticket takes to fly.
 const FLY_TIME: float = 0.42
 ## Seconds between one flying card setting off and the next.
 const FLY_STAGGER: float = 0.08
-## The folded note's size in pixels.
+## Size of the folded note, in pixels.
 const NOTE_SIZE: Vector2 = Vector2(54, 38)
 ## Seconds the folded note takes to slide to the next seat.
 const NOTE_TIME: float = 0.45
-## How many tickets fly to the counter at most, however many coupons are earned.
+## Most tickets that fly to the counter, however many coupons are earned.
 const TICKETS: int = 5
-## A flying coupon ticket's size in pixels.
+## Size of a flying coupon ticket, in pixels.
 const TICKET: Vector2 = Vector2(30, 16)
 ## Seconds between one ticket setting off and the next.
 const TICKET_STAGGER: float = 0.06
-## How many marks of each kind are made, so that many cards can be marked at once.
+## Marks created per kind, so that many cards can be marked at once.
 const MARKS_PER_KIND: int = 3
-## How hard the leaflet's slap shakes the table.
+## Strength of the table shake when the leaflet is slapped down.
 const THUMP: float = 0.18
 
 ## The campaign tray the leaflets come from and the coupons fly out of; set by the table.
 var tray: CampaignTray = null
 
-## The note a Campaign's moment shows.
+## The folded note shown for the Letter.
 var note: Control = Control.new()
 var _controller: RunController
 var _hand_view: HandView
@@ -57,7 +52,7 @@ var _pool: CardPool
 var _player: EventPlayer
 var _table: TableMoments
 var _debuffs: DebuffStrip
-## Finds a card's face by ID and where it moves, and puts the hand back as the run holds it.
+## Looks up cards and their positions, and restores the hand to the run's state.
 var _cards: TableCards
 var _leaflet: CampaignLeaflet = CampaignLeaflet.new()
 var _seal: InkSeal = InkSeal.new()
@@ -67,7 +62,7 @@ var _fliers: Array[CardView] = []
 var _beat: Tween = null
 var _note_tween: Tween = null
 var _last_used: String = ""
-## The Letter is out at its seat, waiting on the player's play.
+## True while the Letter is out at its seat, waiting for the player's play.
 var _letter_out: bool = false
 
 
@@ -97,8 +92,8 @@ func _ready() -> void:
 	add_child(_seal)
 
 
-## Wires the moments to the run's controller, the hand, the card pool, the event queue, the table's
-## moments, the debuff strip and the card lookup.
+## Connects the moments to the run's controller, the hand, the card pool, the event queue,
+## the table's moments, the debuff strip and the card lookup.
 func setup(
 	controller: RunController,
 	hand_view: HandView,
@@ -128,7 +123,7 @@ func letter_out() -> bool:
 	return _letter_out
 
 
-## Acts out event. quiet keeps the end state and drops the show.
+## Acts out `event`; `quiet` keeps only the end state and skips the show.
 func on_event(event: RunEvent, quiet: bool) -> void:
 	match event.type:
 		RunEvent.Type.SET_STARTED, RunEvent.Type.DEALT:
@@ -157,7 +152,7 @@ func on_event(event: RunEvent, quiet: bool) -> void:
 				_fly_coupons(event.value)
 
 
-## The used leaflet leaves its tray place, is slapped down there and sealed, then fades.
+## Lifts the used leaflet from its tray slot, slaps it down there and seals it, then fades it.
 func _on_used(event: RunEvent, quiet: bool) -> void:
 	_last_used = event.text
 	if event.text == "anonymous_letter":
@@ -188,11 +183,11 @@ func _on_used(event: RunEvent, quiet: bool) -> void:
 	tween.tween_interval(SEAL_HOLD)
 	tween.tween_property(_leaflet, "modulate:a", 0.0, FADE_TIME)
 	tween.tween_callback(_put_away)
-	var seconds: float = LIFT_TIME + SLAM_TIME + SEAL_HOLD + FADE_TIME
+	var total_seconds: float = LIFT_TIME + SLAM_TIME + SEAL_HOLD + FADE_TIME
 	if event.text == "overfulfillment":
 		tween.tween_callback(_shout_stake)
-		seconds += Callout.seconds_for(Callout.Tier.TAKEOVER)
-	_player.hold(seconds)
+		total_seconds += Callout.seconds_for(Callout.Tier.TAKEOVER)
+	_player.hold(total_seconds)
 
 
 func _stamp_leaflet() -> void:
@@ -209,41 +204,43 @@ func _shout_stake() -> void:
 	_table.bump(TableMoments.TAKEOVER_SHAKE)
 
 
-## Marks drop onto the chosen cards like a seal pressed from above, one after another,
-## then the hand shows them as its own.
+## Presses marks onto the chosen cards like a seal from above, one after another, then the
+## hand shows them as its own.
 func _press_marks(card_ids: Array[int], enhancement_id: String) -> void:
 	if UiMotion.reduced():
 		_cards.show_hand()
 		return
 	var tween: Tween = _start_beat()
-	var stamping: bool = enhancement_id == CardInstance.NO_ID
-	var kind: CardMark.Kind = CardMark.Kind.STAMP if stamping else CardMark.KINDS[enhancement_id]
-	var spot: Vector2 = CardView.CHOP_AT if stamping else CardView.ENHANCEMENT_AT
-	var used: int = 0
+	var is_stamp: bool = enhancement_id == CardInstance.NO_ID
+	var kind: CardMark.Kind = CardMark.Kind.STAMP if is_stamp else CardMark.KINDS[enhancement_id]
+	var mark_anchor: Vector2 = CardView.CHOP_AT if is_stamp else CardView.ENHANCEMENT_AT
+	var marked_count: int = 0
 	for mark: CardMark in _marks:
-		if mark.kind != kind or used >= card_ids.size():
+		if mark.kind != kind or marked_count >= card_ids.size():
 			continue
-		var at: Vector2 = _hand_view.card_at(card_ids[used], spot) - global_position
-		mark.position = at
+		var card_pos: Vector2 = (
+			_hand_view.card_at(card_ids[marked_count], mark_anchor) - global_position
+		)
+		mark.position = card_pos
 		mark.pivot_offset = mark.size / 2.0
 		mark.scale = Vector2.ONE * PRESS_FROM
 		mark.modulate.a = 0.0
 		mark.visible = true
 		mark.queue_redraw()
 		tween.parallel().tween_property(mark, "scale", Vector2.ONE, PRESS_TIME).set_delay(
-			used * PRESS_STAGGER
+			marked_count * PRESS_STAGGER
 		)
 		tween.parallel().tween_property(mark, "modulate:a", 1.0, PRESS_TIME * 0.5).set_delay(
-			used * PRESS_STAGGER
+			marked_count * PRESS_STAGGER
 		)
-		used += 1
+		marked_count += 1
 	tween.chain().tween_interval(PRESS_TIME)
 	tween.tween_callback(_cards.show_hand)
 	tween.tween_callback(_put_away)
-	_player.hold(PRESS_TIME * 2.0 + used * PRESS_STAGGER)
+	_player.hold(PRESS_TIME * 2.0 + marked_count * PRESS_STAGGER)
 
 
-## Real cards fly between the hand and a seat. A seizure takes the screen first.
+## Flies real cards between the hand and a seat; a seizure takes the screen first.
 func _move_cards(event: RunEvent) -> void:
 	var card_ids: Array[int] = event.listed()
 	var seizing: bool = _last_used == "seizure_notice"
@@ -252,15 +249,15 @@ func _move_cards(event: RunEvent) -> void:
 			_cards.show_hand()
 		return
 	var tween: Tween = _start_beat()
-	var wait: float = 0.0
+	var callout_wait: float = 0.0
 	if seizing and event.seat == Seats.PLAYER:
 		var surname: String = _table.names().get(event.value, "")
 		var sub: String = tr("callout.seizure.sub").format({"name": surname})
-		wait = _table.callout.shout(
+		callout_wait = _table.callout.shout(
 			tr("callout.seizure"), Callout.Tier.TAKEOVER, ScreenKit.RED, sub
 		)
 		_table.bump(TableMoments.TAKEOVER_SHAKE)
-		tween.tween_interval(wait)
+		tween.tween_interval(callout_wait)
 	if event.seat == Seats.PLAYER:
 		_hand_view.hide_cards(card_ids)
 	for index: int in card_ids.size():
@@ -274,21 +271,21 @@ func _move_cards(event: RunEvent) -> void:
 		var to: Vector2 = _cards.point(event.value) - view.size / 2.0
 		view.position = from - global_position
 		view.scale = Vector2.ONE * (1.0 if event.seat == Seats.PLAYER else 0.6)
-		var delay: float = wait + index * FLY_STAGGER
+		var delay: float = callout_wait + index * FLY_STAGGER
 		var fly: PropertyTweener = tween.parallel().tween_property(
 			view, "position", to - global_position, FLY_TIME
 		)
 		fly.set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		var shrink: float = 0.6 if event.value != 0 else 1.0
-		tween.parallel().tween_property(view, "scale", Vector2.ONE * shrink, FLY_TIME).set_delay(
+		var end_scale: float = 0.6 if event.value != 0 else 1.0
+		tween.parallel().tween_property(view, "scale", Vector2.ONE * end_scale, FLY_TIME).set_delay(
 			delay
 		)
 	tween.chain().tween_callback(_cards.show_hand)
 	tween.tween_callback(_put_away)
-	_player.hold(wait + FLY_TIME + card_ids.size() * FLY_STAGGER)
+	_player.hold(callout_wait + FLY_TIME + card_ids.size() * FLY_STAGGER)
 
 
-## The bank settled: doubled is the plan overfulfilled, a loss voids it.
+## Shows the stake settled as won or lost, with `amount`.
 func _settle(won: bool, amount: float) -> void:
 	var word: String = tr("callout.stake.won" if won else "callout.stake.lost")
 	var sub: String = tr("callout.stake.won.sub" if won else "callout.stake.lost.sub")
@@ -304,8 +301,8 @@ func _fly_coupons(count: int) -> void:
 	var tween: Tween = _start_beat()
 	var to: Vector2 = _table.hud.coupons.global_position + _table.hud.coupons.size / 2.0
 	var from: Vector2 = tray.global_position + tray.size / 2.0
-	var shown: int = mini(count, TICKETS)
-	for index: int in shown:
+	var ticket_count: int = mini(count, TICKETS)
+	for index: int in ticket_count:
 		var ticket: Control = _tickets[index]
 		ticket.position = from - global_position - TICKET / 2.0
 		ticket.rotation = 0.0
@@ -319,12 +316,12 @@ func _fly_coupons(count: int) -> void:
 		tween.parallel().tween_property(ticket, "rotation", TAU * 0.5, FLY_TIME).set_delay(delay)
 	tween.chain().tween_callback(_put_away)
 	tween.tween_callback(UiMotion.pulse.bind(_table.hud.coupons))
-	_player.hold(FLY_TIME + shown * TICKET_STAGGER)
+	_player.hold(FLY_TIME + ticket_count * TICKET_STAGGER)
 
 
-## The Letter goes out to the next seat, or is taken back from it.
-func _set_letter(out: bool, animate: bool = false) -> void:
-	_letter_out = out
+## Sends the Letter out to the next seat, or takes it back; `animate` slides it.
+func _set_letter(is_out: bool, animate: bool = false) -> void:
+	_letter_out = is_out
 	UiMotion.end(_note_tween)
 	_note_tween = null
 	var seat: SeatPanel = _table.seats().get(Seats.RIGHT)
@@ -334,14 +331,14 @@ func _set_letter(out: bool, animate: bool = false) -> void:
 	var rest: Vector2 = seat.global_position + Vector2(seat.size.x - NOTE_SIZE.x - 8, -10)
 	rest -= global_position
 	if not animate or UiMotion.reduced():
-		note.visible = out
+		note.visible = is_out
 		note.position = rest
 		note.modulate.a = 1.0
 		note.rotation = 0.12
 		return
 	note.visible = true
 	_note_tween = create_tween()
-	if out:
+	if is_out:
 		note.position = tray.global_position - global_position
 		note.modulate.a = 1.0
 		_note_tween.tween_property(note, "position", rest, NOTE_TIME).set_trans(Tween.TRANS_CUBIC)
@@ -352,7 +349,7 @@ func _set_letter(out: bool, animate: bool = false) -> void:
 		_note_tween.tween_callback(note.hide)
 
 
-## Takes the beat under way down at once, leaving its end state, and starts a new one.
+## Ends the beat under way at once, leaving its end state, and starts a new one.
 func _start_beat() -> Tween:
 	_end_beat()
 	_beat = create_tween()
@@ -376,15 +373,14 @@ func _put_away() -> void:
 	_fliers.clear()
 
 
-## Where a seat's cards come from or go: a card in the hand, the hand, or the seat.
 func _draw_note() -> void:
 	CampaignPaper.note(note, Rect2(Vector2.ZERO, NOTE_SIZE), BowlGrime.wear())
 
 
 func _draw_ticket(ticket: Control) -> void:
-	var worn: float = BowlGrime.wear()
+	var wear_level: float = BowlGrime.wear()
 	var rect: Rect2 = Rect2(Vector2.ZERO, TICKET)
-	var coupon: Color = CampaignPaper.ink(ScreenKit.COUPON_ON_DARK, worn)
+	var coupon: Color = CampaignPaper.ink(ScreenKit.COUPON_ON_DARK, wear_level)
 	ticket.draw_style_box(PaperCut.slip(coupon, coupon, 0), rect)
-	var rule: Color = Color(CampaignPaper.paper(worn), 0.5)
+	var rule: Color = Color(CampaignPaper.paper(wear_level), 0.5)
 	ticket.draw_style_box(PaperCut.slip(Color.TRANSPARENT, rule, 1), rect.grow(-3.0))

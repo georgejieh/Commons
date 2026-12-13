@@ -1,19 +1,17 @@
 class_name SettingChoices
 extends HBoxContainer
-## One setting picked from a few named boxes on the settings sheet: the setting's name,
-## then a box for each value, the chosen one ticked. The boxes are one group, so arrows
-## move between them and accept picks one, and they wrap under each other where the
-## sheet is too narrow for them on one line. The tick follows the setting when anything
-## else changes it, as when a new display goes back unkept.
+## Settings-sheet row that picks one setting from a few check boxes after its name label.
+## The boxes form one button group, wrap when the row is too narrow, and follow the setting
+## when something else changes it.
 
 var _key: String
 var _boxes: Dictionary[int, CheckBox] = {}
 var _enabled_when: Callable
 
 
-## choices maps each value of the setting to its words, in the order shown; box_name has
-## one %d for the value, naming each box for the focus and for tests. While enabled_when,
-## if given, is false the boxes cannot be picked.
+## `choices` maps each setting value to its text, in display order. `box_name` has one %d
+## for the value and names each box. While `enabled_when` is given and returns false, the
+## boxes are disabled.
 func _init(
 	key: String,
 	label: Label,
@@ -49,7 +47,7 @@ func _exit_tree() -> void:
 	Settings.changed.disconnect(_on_setting)
 
 
-## The box for value, or null when it is not offered.
+## The box for `value`, or null if it is not offered.
 func box(value: int) -> CheckBox:
 	return _boxes.get(value, null)
 
@@ -63,18 +61,18 @@ func _on_setting(_changed: String) -> void:
 	_show()
 
 
-## Ticks the box of the value held now, without picking it again, and closes the boxes
-## while they cannot be picked.
+## Ticks the box of the current value without emitting, and disables the boxes while
+## `enabled_when` is false.
 func _show() -> void:
-	var held: CheckBox = box(_held())
+	var current_box: CheckBox = box(_held())
 	var enabled: bool = not _enabled_when.is_valid() or bool(_enabled_when.call())
 	for value: int in _boxes:
-		_boxes[value].set_pressed_no_signal(_boxes[value] == held)
+		_boxes[value].set_pressed_no_signal(_boxes[value] == current_box)
 		_boxes[value].disabled = not enabled
 
 
-## The value whose box is ticked: the one held, or for a value that has no box, as from a
-## damaged file or a window size the screen cannot hold, the nearest offered below it.
+## The value whose box is ticked: the setting's value, or if it has no box (a damaged file
+## or an oversized window), the nearest offered value below it.
 func _held() -> int:
 	var chosen: int = int(Settings.value(_key))
 	var held: int = int(_boxes.keys().min())

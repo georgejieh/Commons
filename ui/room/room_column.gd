@@ -1,23 +1,20 @@
 class_name RoomColumn
 extends Container
-## The four rows of a page built as a room (ADR 0044), in order: what hangs at the top,
-## what stands on the back shelf, the shelf's cubbyholes, and what stands on the counter.
-## The top row hangs from the top, the last stands at the counter's near edge, the
-## cubbyholes are over it and the second row's things stand on them, with no gap. Room to
-## spare goes to the cubbyholes and the gaps first, then to the bare wall over the shelf.
-## It needs its four rows, and lays nothing out before it has them.
+## Lays out the four rows of a room page, top to bottom: hanging items, back-shelf props,
+## shelf cubbyholes and counter items. Spare height goes first to the cubbyholes and gaps,
+## then to bare wall above the shelf. Does nothing until it has exactly four rows.
 
-## The room left for what stands on the shelf changed: what fits itself down fits into it.
+## Emitted when the height available for shelf props changes.
 signal shelf_room_changed(tall: float)
-## How wide the counter's row may be, told before every layout: from the room's side to
-## the doorway's jamb. What stands on the counter fits itself into it.
+## Emitted before each layout with the maximum width of the counter row, from the room's
+## side to the doorway jamb.
 signal counter_room(wide: float)
 
-## How many rows a page has.
+## Number of rows a page has.
 const ROWS: int = 4
 
 var _shelf_room: float = -1.0
-## The height the cubbyholes could use, which they do not grow past.
+## Height the cubbyholes could use; they do not grow past it.
 var _holes_wanted: float = 0.0
 
 
@@ -34,10 +31,10 @@ func _get_minimum_size() -> Vector2:
 	return least
 
 
-## Lets the cubbyholes grow, with room to spare, as far as a height they could use.
-func want_holes(tall: float) -> void:
-	if not is_equal_approx(tall, _holes_wanted):
-		_holes_wanted = tall
+## Sets the height the cubbyholes may grow to when there is spare room.
+func want_holes(height: float) -> void:
+	if not is_equal_approx(height, _holes_wanted):
+		_holes_wanted = height
 		queue_sort()
 
 
@@ -54,39 +51,39 @@ func _sort() -> void:
 	if rows.size() != ROWS:
 		return
 	var room: StoreRoom = RoomKit.ROOM
-	# What stands on the counter ends at the doorway's jamb; the counter runs on under it.
-	var along: float = RoomBackdrop.doorway(size).position.x - room.side
-	counter_room.emit(along)
-	var tall: Array[float] = []
+	# The counter row ends at the doorway jamb; the counter continues under the door.
+	var counter_width: float = RoomBackdrop.doorway(size).position.x - room.side
+	counter_room.emit(counter_width)
+	var heights: Array[float] = []
 	for row: Control in rows:
-		tall.append(row.get_combined_minimum_size().y)
+		heights.append(row.get_combined_minimum_size().y)
 	var foot: float = RoomBackdrop.counter(size).y - room.counter_foot
-	var held: float = tall[0] + tall[2] + tall[3]
+	var fixed_height: float = heights[0] + heights[2] + heights[3]
 	var least: float = room.top_gap + room.header_gap.x + room.shelf_gap.x
 	var loose: float = room.top_gap + room.header_gap.y + room.shelf_gap.y
-	var spare: float = maxf(foot - held - tall[1] - least, 0.0)
-	# The cubbyholes first, as far as their usual height; then the gaps; then the
-	# cubbyholes as tall as they go; what is over is bare wall.
-	var first: float = clampf(room.shelf_height.x - tall[2], 0.0, spare)
+	var spare: float = maxf(foot - fixed_height - heights[1] - least, 0.0)
+	# Spare height goes to the cubbyholes up to their usual height, then the gaps, then the
+	# cubbyholes up to their maximum; any remainder is bare wall.
+	var first: float = clampf(room.shelf_height.x - heights[2], 0.0, spare)
 	spare -= first
 	var share: float = clampf(spare / maxf(loose - least, 1.0), 0.0, 1.0)
 	spare -= share * (loose - least)
-	var holes: float = tall[2] + first
+	var holes: float = heights[2] + first
 	var most: float = minf(room.shelf_height.y, _holes_wanted)
 	holes += clampf(most - holes, 0.0, spare)
-	var shelf: float = foot - tall[3] - lerpf(room.shelf_gap.x, room.shelf_gap.y, share) - holes
+	var shelf: float = foot - heights[3] - lerpf(room.shelf_gap.x, room.shelf_gap.y, share) - holes
 	var wall: float = RoomBackdrop.doorway(size).position.x - room.door_gap - room.side
-	var wide: float = size.x - room.side * 2.0
-	fit_child_in_rect(rows[0], Rect2(room.side, room.top_gap, wide, tall[0]))
-	fit_child_in_rect(rows[1], Rect2(room.side, shelf - tall[1], wall, tall[1]))
+	var content_width: float = size.x - room.side * 2.0
+	fit_child_in_rect(rows[0], Rect2(room.side, room.top_gap, content_width, heights[0]))
+	fit_child_in_rect(rows[1], Rect2(room.side, shelf - heights[1], wall, heights[1]))
 	fit_child_in_rect(rows[2], Rect2(room.side, shelf, wall, holes))
-	fit_child_in_rect(rows[3], Rect2(room.side, foot - tall[3], along, tall[3]))
-	_tell_room(foot - held - least)
+	fit_child_in_rect(rows[3], Rect2(room.side, foot - heights[3], counter_width, heights[3]))
+	_tell_room(foot - fixed_height - least)
 
 
-## Says how much room what stands on the shelf may take, when that changed.
-func _tell_room(tall: float) -> void:
-	if is_equal_approx(tall, _shelf_room):
+## Emits shelf_room_changed when the shelf height changed.
+func _tell_room(height: float) -> void:
+	if is_equal_approx(height, _shelf_room):
 		return
-	_shelf_room = tall
-	shelf_room_changed.emit(tall)
+	_shelf_room = height
+	shelf_room_changed.emit(height)

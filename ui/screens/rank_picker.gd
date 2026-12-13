@@ -1,38 +1,35 @@
 class_name RankPicker
 extends PanelContainer
-## The strip that asks for a rank before a Cadre that needs one is bought (ADR 0021):
-## a one-line prompt, thirteen worn rank tickets from 3 up to 2, and Cancel, beside the
-## card it asks about, over a scrim that dims the page and takes its clicks. The card
-## stays above the dim, whole and readable. Choosing a ticket hands the rank to the
-## purchase waiting on it. Keyboard and gamepad move along the tickets, and back or
-## Cancel closes it with nothing bought.
+## Strip that asks for a rank before a Cadre that needs one is bought: a prompt, thirteen rank
+## tickets from 3 up to 2, and Cancel, placed beside the card it asks about over a scrim.
+## Choosing a ticket passes the rank to the waiting purchase; cancelling buys nothing.
 
-## The lowest rank offered, 3.
+## Lowest rank offered (3).
 const FIRST: int = Ranks.THREE
-## The highest rank offered, 2; jokers are never a pick.
+## Highest rank offered (2); jokers cannot be picked.
 const LAST: int = Ranks.TWO
-## One padding on every side inside the paper's printed border, which ends 17 px in.
+## Padding inside the paper's printed border, which ends 17 px in.
 const PADDING: int = 32
-## The room between the prompt, the tickets and Cancel.
+## Gap between the prompt, the tickets and Cancel, in pixels.
 const SPACING: int = 16
-## The room between the card asked about and the strip.
+## Gap between the card and the strip, in pixels.
 const GAP: float = 14.0
-## The room the strip keeps from the screen's edge.
+## Minimum gap between the strip and the screen edge, in pixels.
 const MARGIN: float = 16.0
-## The question, at Standard.
+## Font size of the prompt at the standard text size.
 const PROMPT_SIZE: int = 24
 
-## Puts the question away without choosing.
+## Button that closes the strip without choosing.
 var cancel_button: Button = ScreenKit.button("", CommonsTheme.GHOST)
-## The question the picker asks.
+## The prompt label.
 var prompt_label: Label = ScreenKit.label("", PROMPT_SIZE)
 var _chips: Array[RankChip] = []
 var _then: Callable = Callable()
-## Made the first time the strip opens, and kept on the page from then on.
+## Created the first time the strip opens and kept afterwards.
 var _scrim: Scrim = null
-## What had focus before the strip opened, to give it back.
+## Control that had focus before the strip opened; focus returns to it on close.
 var _was_focused: Control = null
-## The card asked about, lifted over the scrim while the strip is open, and its own depth.
+## The card asked about, drawn above the scrim while the strip is open, and its normal z index.
 var _card: Control = null
 var _card_z: int = 0
 
@@ -41,7 +38,7 @@ func _ready() -> void:
 	visible = false
 	z_index = ScreenKit.LAYER_OVER
 	add_theme_stylebox_override("panel", ScreenKit.paper_style(PADDING))
-	# One line: a wrapping prompt is measured at no width, which makes the strip tall.
+	# One line: a wrapping prompt measures with no width, which would make the strip tall.
 	prompt_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", SPACING)
@@ -53,11 +50,11 @@ func _ready() -> void:
 		chip.pressed.connect(_choose.bind(rank))
 		strip.add_child(chip)
 		_chips.append(chip)
-	# A focused ticket rises by its lift, so the strip keeps that much room above it.
-	var room: MarginContainer = MarginContainer.new()
-	room.add_theme_constant_override("margin_top", ceili(RankChip.LIFT))
-	room.add_child(strip)
-	column.add_child(room)
+	# A focused ticket rises by its lift, so keep that much space above the strip.
+	var lift_margin: MarginContainer = MarginContainer.new()
+	lift_margin.add_theme_constant_override("margin_top", ceili(RankChip.LIFT))
+	lift_margin.add_child(strip)
+	column.add_child(lift_margin)
 	cancel_button.text = tr("store.pick_cancel")
 	cancel_button.pressed.connect(close)
 	cancel_button.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -66,7 +63,7 @@ func _ready() -> void:
 	_trap_focus()
 
 
-## Opens beside the card it asks about, asking for the rank then waits on.
+## Opens beside `about` and shows `prompt`; the chosen rank is passed to `then`.
 func ask(prompt: String, about: Control, then: Callable) -> void:
 	prompt_label.text = prompt
 	_then = then
@@ -91,12 +88,12 @@ func scrim() -> Scrim:
 	return _scrim
 
 
-## The rank tickets in order, for tests and the playtest.
+## The rank tickets in order, for tests.
 func chips() -> Array[RankChip]:
 	return _chips.duplicate()
 
 
-## Closes with nothing chosen.
+## Closes without choosing.
 func close() -> void:
 	visible = false
 	_lift(null)
@@ -112,10 +109,10 @@ func close() -> void:
 
 
 func _choose(rank: int) -> void:
-	var then: Callable = _then
+	var on_chosen: Callable = _then
 	close()
-	if then.is_valid():
-		then.call(rank)
+	if on_chosen.is_valid():
+		on_chosen.call(rank)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -124,8 +121,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		close()
 
 
-## The scrim stands just under the strip, beside it in the page, over everything else.
-## A sibling, not a child: a child covering the screen would take the strip's own clicks.
+# Shows the scrim just below the strip, over everything else. It is a sibling, not a child,
+# because a child covering the screen would take the strip's own clicks.
 func _cover() -> void:
 	if _scrim == null:
 		_scrim = Scrim.new()
@@ -135,26 +132,26 @@ func _cover() -> void:
 	_scrim.visible = true
 
 
-## Where a strip of size stands on screen beside card: below it, above it, then right
-## and left of it, centred on it along the other side; centred on the screen when none
-## keeps clear of it.
+## Position for a `strip` of that size next to `card` within `screen`: below, above, right,
+## then left of the card, centred on it along the other axis. If none fits without covering
+## the card, the strip is centred on the screen.
 static func spot(strip: Vector2, card: Rect2, screen: Rect2) -> Vector2:
-	var middle: Vector2 = card.get_center() - strip / 2.0
+	var centred: Vector2 = card.get_center() - strip / 2.0
 	var tries: Array[Vector2] = [
-		Vector2(middle.x, card.end.y + GAP),
-		Vector2(middle.x, card.position.y - GAP - strip.y),
-		Vector2(card.end.x + GAP, middle.y),
-		Vector2(card.position.x - GAP - strip.x, middle.y),
+		Vector2(centred.x, card.end.y + GAP),
+		Vector2(centred.x, card.position.y - GAP - strip.y),
+		Vector2(card.end.x + GAP, centred.y),
+		Vector2(card.position.x - GAP - strip.x, centred.y),
 	]
-	var room: Rect2 = Rect2(screen.position, (screen.size - strip).max(Vector2.ZERO))
+	var bounds: Rect2 = Rect2(screen.position, (screen.size - strip).max(Vector2.ZERO))
 	for at: Vector2 in tries:
-		var placed: Vector2 = at.clamp(room.position, room.end)
+		var placed: Vector2 = at.clamp(bounds.position, bounds.end)
 		if not Rect2(placed, strip).intersects(card) and screen.encloses(Rect2(placed, strip)):
 			return placed
-	return (screen.get_center() - strip / 2.0).clamp(room.position, room.end)
+	return (screen.get_center() - strip / 2.0).clamp(bounds.position, bounds.end)
 
 
-## Lifts card over the scrim, and sets the last one lifted back down.
+# Raises `card` above the scrim and restores the previously raised card.
 func _lift(card: Control) -> void:
 	if _card != null and is_instance_valid(_card):
 		_card.z_index = _card_z
@@ -164,12 +161,12 @@ func _lift(card: Control) -> void:
 		card.z_index = z_index + 1
 
 
-## Up and down stay on the strip: the tickets lead down to Cancel and Cancel back up.
+# Keeps up and down focus on the strip: tickets lead down to Cancel and Cancel back up.
 func _trap_focus() -> void:
 	for chip: RankChip in _chips:
 		chip.focus_neighbor_top = chip.get_path_to(chip)
 		chip.focus_neighbor_bottom = chip.get_path_to(cancel_button)
-	# Each to the next by name: what the strip lies over may stand nearer.
+	# Left and right are set explicitly because the controls behind the strip could be closer.
 	for index: int in _chips.size():
 		var chip: RankChip = _chips[index]
 		var before: RankChip = _chips[maxi(index - 1, 0)]

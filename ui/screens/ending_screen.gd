@@ -1,64 +1,58 @@
 class_name EndingScreen
 extends Control
-## How a run ended (ADR 0024), on one aged sheet over the village at night. The ending's
-## title is the largest thing on the page, in its framed title card, where the ending's
-## picture will hang once it has one; then the ending's text, the two meters and the
-## final class. Beside them each family's epilogue line arrives a beat after the last,
-## and any accept press shows the rest at once. The Secret Contract and The Commons close
-## on the historical note. A run that died shows the record of its death and no epilogue.
-## The story scrolls when a larger text size makes it too tall (ADR 0034); the figures are
-## not prose, so they stand at the foot of the page with the way home, always whole.
+## Final page of a run: the ending's title card, text, the two meters and the final class,
+## with each family's epilogue line revealed one after another beside them. The story scrolls
+## when large text makes it too tall; the figures and the way home stay at the foot.
 
-## The page's margin on each side and above and below, in pixels.
+## Page margin: x at the sides, y above and below, in pixels.
 const MARGIN: Vector2 = Vector2(56, 36)
-## How far the backdrop darkens under the page.
+## Colour that darkens the backdrop under the page.
 const SHADE: Color = Color(0.05, 0.03, 0.02, 0.5)
-## The title card's height when there is room and no picture hangs in it.
+## Height of the title card when there is room and no picture.
 const FRAME_HEIGHT: float = 308.0
-## The title card's height with a picture hung in it, which leaves the title under the
-## frame.
+## Height of the title card when it holds a picture; the title is then shown below the frame.
 const PICTURE_HEIGHT: float = 288.0
-## The picture's margin inside its printed frame, in pixels.
+## Margin between the picture and its frame, in pixels.
 const PICTURE_INSET: float = 10.0
-## Where the story is taller than its column, the title card gives up height first, down
-## to this, so the text stands whole before anything scrolls.
+## Minimum title card height; the card shrinks to this before the story scrolls.
 const FRAME_LEAST: float = 150.0
-## The title's largest size, at Standard text; it shrinks to fit its card on one line.
+## Largest title font size at the standard text size; it shrinks to fit one line.
 const TITLE_MAX: int = 84
-## The title's smallest size, at Standard text, once it has shrunk to fit its card.
+## Smallest title font size at the standard text size.
 const TITLE_MIN: int = 48
-## The size of the ending's text, at Standard text.
+## Font size of the ending's text at the standard text size.
 const TEXT_SIZE: int = 22
-## The historical note: small print, but never under the readable floor as drawn.
+## Font size of the historical note at the standard text size.
 const NOTE_SIZE: int = 18
-## The size of the line naming the player, at Standard text.
+## Font size of the player's name line at the standard text size.
 const NAME_SIZE: int = 26
-## The width of the red Chinese-character seal in the heading, in pixels.
+## Width of the red Chinese-character seal in the heading, in pixels.
 const SEAL_WIDTH: float = 92.0
-## The text column's width on a death's page, which has no epilogue beside it.
+## Width of the text column on a death page, which has no epilogue column.
 const DEATH_WIDTH: float = 1180.0
 
 ## The ending's heading.
 var heading_row: HBoxContainer
 var _view: EndingView
-## The run's last state, for how its figures show (ADR 0022).
+## The run's final state, used to draw the figures.
 var _state: RunView = null
-## The line under the eyebrow naming the player (ADR 0028).
+## Label under the eyebrow showing the player's name.
 var _name: Label
 var _title: Label
-## The title card's frame, the height it stands at when there is room, and the story.
+## The title card's frame control.
 var _frame: Control
+## Height of the frame when there is room for it.
 var _frame_full: float = 0.0
 var _story_column: VBoxContainer
 var _list: EpilogueList = null
 var _story_scroll: ProseScroll = null
 var _show_all: Button = null
 var _home: Button
-## The two meters and the final class, as tiles at the page's foot.
+## Tiles for the two meters and the final class, at the foot of the page.
 var _figures: HBoxContainer
 
 
-## Builds the page for app from the run's ending: its title card, text, epilogue and figures.
+## Builds the page for `app` from the run's ending.
 func open(app: App) -> void:
 	_view = app.controller.seats.ending()
 	_state = app.controller.run
@@ -83,14 +77,13 @@ func open(app: App) -> void:
 		columns.add_child(_village())
 	page.add_child(_buttons(app))
 	ScreenKit.reveal(page)
-	# The title lands like a verdict, in ink.
+	# The title is stamped in.
 	UiMotion.stamp(heading_row)
 	_start()
 
 
-## The story on a scroll of its paper, for when a larger text size makes it taller than
-## the page (ADR 0034); the way home stays on screen. A death has no epilogue beside it:
-## its column sits in the middle of the sheet, both ways, so the page has no empty half.
+## Wraps the story in a scroll so large text can scroll while the way home stays on screen.
+## A death page has no epilogue, so its column is centred on the sheet.
 func _reading() -> ProseScroll:
 	var story: VBoxContainer = _story()
 	var reading: Control = story
@@ -98,10 +91,10 @@ func _reading() -> ProseScroll:
 		story.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		story.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		story.custom_minimum_size.x = DEATH_WIDTH
-		var middle: CenterContainer = CenterContainer.new()
-		middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		middle.add_child(story)
-		reading = middle
+		var centred: CenterContainer = CenterContainer.new()
+		centred.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		centred.add_child(story)
+		reading = centred
 	var scroll: ProseScroll = ProseScroll.new(reading)
 	ScrollFade.over(scroll)
 	scroll.resized.connect(_fit_frame.call_deferred)
@@ -114,13 +107,12 @@ func _reading() -> ProseScroll:
 	return scroll
 
 
-## The ending itself: the title card, then the text. The figures go at the page's foot.
 func _story() -> VBoxContainer:
 	var story: VBoxContainer = VBoxContainer.new()
 	story.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	story.size_flags_stretch_ratio = 1.15
 	story.add_theme_constant_override("separation", 18)
-	# The eyebrow and the player's name under it sit tight, as a header's lines do.
+	# The eyebrow and the player's name have no gap between them.
 	_story_column = story
 	var heading: VBoxContainer = VBoxContainer.new()
 	heading.add_theme_constant_override("separation", 0)
@@ -134,7 +126,7 @@ func _story() -> VBoxContainer:
 	var text: Label = ScreenKit.label(_view.text, TEXT_SIZE, ScreenKit.INK)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	story.add_child(text)
-	# A death's column is centred on the sheet, so its lines are centred in it too.
+	# A death page's column is centred, so its lines are centred too.
 	if _view.death:
 		for line: Label in [eyebrow, _name, text]:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -149,8 +141,8 @@ func _story() -> VBoxContainer:
 	return story
 
 
-## The framed card at the top of the page: the ending's picture once it has one, with
-## the title under it, or until then the title set in type inside the printed frame.
+# Frame with the ending's picture and the title below it, or just the title inside the frame
+# when the ending has no picture.
 func _title_card() -> Control:
 	var card: VBoxContainer = VBoxContainer.new()
 	var frame: Control = Control.new()
@@ -187,19 +179,20 @@ func _title_card() -> Control:
 	return card
 
 
-## The title card stands shorter, down to FRAME_LEAST, by as much as the story is taller
-## than its column, and back up as room comes back.
+# Shrinks the title card, down to FRAME_LEAST, by the amount the story overflows its column,
+# and grows it back when room returns.
 func _fit_frame() -> void:
 	if _frame == null or _story_scroll == null or _story_scroll.size.y <= 0.0:
 		return
-	var spare: float = _story_scroll.size.y - _story_column.get_combined_minimum_size().y
-	var want: float = clampf(_frame.custom_minimum_size.y + spare, FRAME_LEAST, _frame_full)
-	if absf(want - _frame.custom_minimum_size.y) > 0.5:
-		_frame.custom_minimum_size.y = floorf(want)
+	var spare_height: float = _story_scroll.size.y - _story_column.get_combined_minimum_size().y
+	var target_height: float = clampf(
+		_frame.custom_minimum_size.y + spare_height, FRAME_LEAST, _frame_full
+	)
+	if absf(target_height - _frame.custom_minimum_size.y) > 0.5:
+		_frame.custom_minimum_size.y = floorf(target_height)
 
 
-## The ending's picture hung whole in the middle of the title card's space, at its own
-## shape, inside the printed frame drawn tight around it: never stretched, never cropped.
+# Fits the picture inside a frame at its own aspect ratio, never stretched or cropped.
 func _hung(picture: Texture2D, printed: ArtFrame) -> AspectRatioContainer:
 	var hanger: AspectRatioContainer = AspectRatioContainer.new()
 	hanger.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -225,15 +218,14 @@ func _hung(picture: Texture2D, printed: ArtFrame) -> AspectRatioContainer:
 	return hanger
 
 
-## The title keeps to one line: it shrinks from its largest size until it fits its card,
-## beside the seal when there is one.
+# Shrinks the title to stay on one line, beside the seal if there is one.
 func _fit_title(frame: Control) -> void:
-	var room: float = frame.size.x - 80.0
+	var title_width: float = frame.size.x - 80.0
 	if HanziSeal.can_draw(_view.seal):
-		room -= SEAL_WIDTH + 28.0
+		title_width -= SEAL_WIDTH + 28.0
 	var font: Font = ScreenKit.DISPLAY_BOLD
 	var font_size: int = NameFit.one_line_size(
-		font, _view.title, room, TextSize.px(TITLE_MAX), TextSize.least(TITLE_MIN), 2
+		font, _view.title, title_width, TextSize.px(TITLE_MAX), TextSize.least(TITLE_MIN), 2
 	)
 	_title.add_theme_font_size_override("font_size", maxi(font_size, TextSize.least(TITLE_MIN)))
 
@@ -246,7 +238,6 @@ func _class_tile() -> Control:
 	return ScreenKit.card_panel(tile)
 
 
-## The village's column: each family's line, then the historical note where it belongs.
 func _village() -> VBoxContainer:
 	var village: VBoxContainer = VBoxContainer.new()
 	village.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -262,20 +253,18 @@ func _village() -> VBoxContainer:
 	return village
 
 
-## The page's foot: the figures at the left, the way home at the right, level with the
-## tiles' foot.
 func _buttons(app: App) -> HBoxContainer:
 	var bar: HBoxContainer = ScreenKit.row([_figures], 20)
-	var room: Control = Control.new()
-	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_child(room)
+	var spacer: Control = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(spacer)
 	if _list != null:
 		_show_all = ScreenKit.button(tr("end.show_all"), CommonsTheme.SECONDARY)
 		_show_all.pressed.connect(skip)
 		bar.add_child(_show_all)
 	_home = ScreenKit.button(tr("end.to_title"), CommonsTheme.PRIMARY)
-	# The run is over: going home clears its save (ADR 0025).
+	# The run is over, so going home clears its save.
 	_home.pressed.connect(app.leave_run)
 	bar.add_child(_home)
 	for button: Button in [_show_all, _home]:
@@ -284,7 +273,6 @@ func _buttons(app: App) -> HBoxContainer:
 	return bar
 
 
-## Starts the epilogue's lines, or goes straight to the way home when there are none.
 func _start() -> void:
 	if _list == null:
 		_home.grab_focus.call_deferred()
@@ -301,7 +289,7 @@ func skip() -> void:
 		_list.show_all()
 
 
-## True while epilogue lines are still arriving, so an accept press shows the rest.
+## True while epilogue lines are still being revealed.
 func is_revealing() -> bool:
 	return _list != null and _list.is_revealing()
 
@@ -318,7 +306,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## What a test or the playtest reads: the epilogue, the way home and Show all.
+## The epilogue list, or null on a death page, for tests.
 func epilogue() -> EpilogueList:
 	return _list
 
@@ -338,7 +326,7 @@ func name_label() -> Label:
 	return _name
 
 
-## The way home, for tests and the playtest.
+## The button that leaves the run, for tests.
 func home_button() -> Button:
 	return _home
 

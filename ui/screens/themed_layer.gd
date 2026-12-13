@@ -1,23 +1,20 @@
 class_name ThemedLayer
 extends CanvasLayer
-## A canvas layer holding one sheet that must stand over every lower layer in the window's
-## own pixels, as the menu stands over the words' slips. A theme does not pass down through
-## a layer, so the sheet takes the theme it would have had where the layer stands, the
-## nearest one set on a Control above it, and takes it again whenever that one changes, as
-## when the text size does (ADR 0034).
+## Canvas layer holding one control that must draw over every lower layer in window pixels.
+## A theme does not pass through a layer, so the control copies the nearest theme set on a
+## Control above the layer, and updates when that theme changes (such as a text size change).
 
 var _held: Control
 var _from: Control = null
 
 
-## A layer of the given number holding held, for its parent to add where it would have
-## added held.
+## Layer number `number` holding `held`; the caller adds it where it would have added `held`.
 static func of(held: Control, number: int) -> ThemedLayer:
-	var made: ThemedLayer = ThemedLayer.new()
-	made.layer = number
-	made._held = held
-	made.add_child(held)
-	return made
+	var themed: ThemedLayer = ThemedLayer.new()
+	themed.layer = number
+	themed._held = held
+	themed.add_child(held)
+	return themed
 
 
 func _enter_tree() -> void:
@@ -37,12 +34,12 @@ func _follow() -> void:
 	_held.theme = _from.theme if _from != null else null
 
 
-## The nearest Control above the layer with a theme of its own set, or null.
+## The nearest Control above the layer that has its own theme, or null.
 func _themed_above() -> Control:
-	var at: Node = get_parent()
-	while at != null:
-		var control: Control = at as Control
+	var ancestor: Node = get_parent()
+	while ancestor != null:
+		var control: Control = ancestor as Control
 		if control != null and control.theme != null:
 			return control
-		at = at.get_parent()
+		ancestor = ancestor.get_parent()
 	return null

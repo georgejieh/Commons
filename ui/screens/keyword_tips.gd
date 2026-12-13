@@ -1,51 +1,48 @@
 class_name KeywordTips
 extends CanvasLayer
-## The slips that explain keywords on hover, over every screen. Resting the pointer on a
-## marked word opens its slip right beside the word, below it first (SlipPlacer). The
-## slip stays while the pointer is on the word, on the slip, or on a slip opened from a
-## word inside it, and for a moment after, so the pointer can cross from a word onto its
-## slip and read the words there. The engine's own tooltips close the moment the pointer
-## leaves the word, which made a keyword inside a tooltip unreachable.
+## Layer that shows keyword explanation slips over every screen. A slip opens beside a hovered
+## keyword (positioned by SlipPlacer) and stays open while the pointer is on the word, the slip
+## or a slip opened from it, plus a short grace period, so keywords inside a slip are reachable.
 
-## Seconds the pointer rests on a word before its slip opens.
+## Seconds the pointer must rest on a word before its slip opens.
 const DELAY: float = 0.18
-## Seconds a slip outlives the pointer leaving its word and its paper.
+## Seconds a slip stays open after the pointer leaves its word and the slip.
 const GRACE: float = 0.35
 ## Seconds a slip takes to fade in.
 const FADE: float = 0.1
-## From the pointer to the slip's corner, in pixels.
+## Offset from the pointer to the slip's corner, in pixels.
 const GAP: Vector2 = Vector2(16, 22)
-## The least room kept between a slip and the screen's edge, in pixels.
+## Minimum gap between a slip and the screen edge, in pixels.
 const EDGE: float = 12.0
-## How far past its paper a slip still counts as under the pointer, in pixels.
+## Distance beyond a slip's edge that still counts as under the pointer, in pixels.
 const REACH: float = 10.0
-## Around the pointer, the word a slip never covers.
+## Radius around the pointer that a slip never covers, in pixels.
 const POINTER: float = 8.0
-## The canvas layer the slips are drawn on, over every screen.
+## Canvas layer the slips are drawn on.
 const LAYER: int = 90
 
 static var _made: KeywordTips = null
 
 var _slips: Array[KeywordSlip] = []
-## Where the pointer last was, from the mouse's own events.
+## Last pointer position, taken from mouse events.
 var _mouse: Vector2 = Vector2.ZERO
-## The word being rested on, before its slip opens.
+## Id of the keyword the pointer is resting on, before its slip opens.
 var _asked_id: String = ""
 var _asked_from: KeywordText = null
 var _asked_for: float = 0.0
 
 
-## The one layer of the running game, made the first time a word is hovered.
-static func of(from: Node) -> KeywordTips:
+## The game's single KeywordTips layer, created on first use.
+static func of(node: Node) -> KeywordTips:
 	if _made == null or not is_instance_valid(_made):
 		_made = KeywordTips.new()
 		_made.name = "KeywordTips"
-		from.get_tree().root.add_child(_made)
+		node.get_tree().root.add_child(_made)
 	return _made
 
 
-## Closes every slip open and forgets a word being rested on, as when the menu opens over
-## them. Nothing is made when no word was ever hovered.
+## Closes every open slip and forgets any pending word, for example when the menu opens.
+## Does nothing if no word was ever hovered.
 static func put_away() -> void:
 	if _made == null or not is_instance_valid(_made):
 		return
@@ -54,8 +51,7 @@ static func put_away() -> void:
 	_made._close_from(0)
 
 
-## The row of the paper text is printed on: the parent of its nearest paper, or of the
-## text when no paper holds it.
+# Parent of the nearest paper panel around `text`, or the text's own parent if none.
 static func _row_of(text: Control) -> Node:
 	var node: Node = text
 	while node != null:
@@ -76,7 +72,7 @@ func _init() -> void:
 	set_process(false)
 
 
-## The pointer came to rest on a keyword in text.
+## Called when the pointer rests on keyword `keyword_id` in `text`.
 func ask(text: KeywordText, keyword_id: String) -> void:
 	for slip: KeywordSlip in _slips:
 		if slip.source == text and slip.id == keyword_id:
@@ -90,7 +86,7 @@ func ask(text: KeywordText, keyword_id: String) -> void:
 	set_process(true)
 
 
-## The pointer left a keyword in text.
+## Called when the pointer leaves keyword `keyword_id` in `text`.
 func left(text: KeywordText, keyword_id: String) -> void:
 	if _asked_from == text and _asked_id == keyword_id:
 		_asked_id = ""
@@ -100,7 +96,7 @@ func left(text: KeywordText, keyword_id: String) -> void:
 			slip.word_held = false
 
 
-## The slips open now, outermost first.
+## The open slips, outermost first.
 func slips() -> Array[KeywordSlip]:
 	return _slips
 
@@ -115,8 +111,8 @@ func _process(delta: float) -> void:
 	tick(delta, _mouse)
 
 
-## One step of time with the pointer at mouse: opens a slip asked for long enough, and
-## closes those the pointer has left.
+## Advances time by `delta` with the pointer at `mouse`: opens a slip once its word has been
+## hovered long enough and closes slips the pointer has left.
 func tick(delta: float, mouse: Vector2) -> void:
 	if not _asked_id.is_empty():
 		_asked_for += delta
@@ -125,7 +121,7 @@ func tick(delta: float, mouse: Vector2) -> void:
 		elif _asked_for >= DELAY:
 			_open(_asked_from, _asked_id, mouse)
 			_asked_id = ""
-	# A slip is held by the pointer on its word, on itself, or by a held slip above it.
+	# A slip stays open while the pointer is on its word or on itself, or a slip above is held.
 	var held: bool = false
 	for index: int in range(_slips.size() - 1, -1, -1):
 		var slip: KeywordSlip = _slips[index]
@@ -146,7 +142,7 @@ func tick(delta: float, mouse: Vector2) -> void:
 
 
 func _open(text: KeywordText, keyword_id: String, mouse: Vector2) -> void:
-	# A word inside an open slip opens the next one; any other starts again.
+	# A word inside an open slip opens the next one; any other word starts a new chain.
 	var depth: int = 0
 	for index: int in _slips.size():
 		if _slips[index].is_ancestor_of(text):
@@ -162,17 +158,17 @@ func _open(text: KeywordText, keyword_id: String, mouse: Vector2) -> void:
 	_slips.append(slip)
 
 
-## Stands a slip right beside the word under the pointer, below it first, as SlipPlacer
-## places every slip, once its text has taken its height. It may lie over the row of the
-## paper its word is printed on, which it explains; other text it keeps off where a spot as
-## close allows.
+# Positions `slip` beside the hovered word, below it first, once its text has its height.
+# It may cover the row of the paper holding the word but avoids other text where it can.
 func _place(slip: KeywordSlip) -> void:
 	var screen: Rect2 = get_viewport().get_visible_rect().grow(-EDGE)
-	var word: Rect2 = Rect2(slip.asked_at, Vector2.ZERO).grow(POINTER)
+	var pointer_rect: Rect2 = Rect2(slip.asked_at, Vector2.ZERO).grow(POINTER)
 	var below: SlipPlacer.Beside = SlipPlacer.Beside.BELOW
 	var root: Node = get_tree().root
 	var others: Array[Rect2] = SlipPlacer.texts_beyond(_row_of(slip.source), root, slip)
-	slip.position = SlipPlacer.place(slip.size, word, GAP.x, screen, root, slip, below, others)
+	slip.position = SlipPlacer.place(
+		slip.size, pointer_rect, GAP.x, screen, root, slip, below, others
+	)
 	slip.placed = true
 	if UiMotion.reduced():
 		slip.modulate.a = 1.0

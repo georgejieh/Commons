@@ -1,32 +1,27 @@
 class_name SurnameScreen
 extends Control
-## The family's name (ADR 0028), on one sheet: a field that keeps 1 to 12 Latin letters,
-## the first capitalised and the rest lowered, the 24 common surnames as tickets, Random,
-## which picks one of them, and Confirm. It opens with the field focused and a surname
-## already in it, so one press of Confirm (or Enter) finishes it. A village family's
-## surname is refused in words. On a first launch it comes after the content note and
-## hands the surname to the arrival, which writes it with the profile's first save; from
-## Settings it writes the profile and goes back. Keyboard, gamepad and mouse all work: a
-## gamepad player can finish with the tickets, Random and Confirm alone.
+## Page for choosing the family surname: a text field, surname tickets, Random and Confirm.
+## The field opens focused with a surname already in it. On a first launch it passes the
+## surname to the tutorial, which saves it with the profile; from Settings it saves the
+## profile and goes back. Works with keyboard, gamepad and mouse.
 
-## How many surname tickets stand in a row of the grid.
+## Number of surname tickets per grid row.
 const COLUMNS: int = 8
-## The font size of the name typed in the field, at Standard.
+## Font size of the name in the field at the standard text size.
 const FIELD_SIZE: int = 40
-## The width, in pixels, of the field and the slip it is written on.
+## Width in pixels of the field and the slip behind it.
 const FIELD_WIDTH: float = 420.0
-## The font size of the note under the field, which says why a name is refused, at Standard.
+## Font size of the note under the field (why a name is refused) at the standard size.
 const NOTE_SIZE: int = 22
-## The field is written on a slip of the village's paper, as the tickets are, with the ink,
-## the band and the ring the tickets use. This is the slip's height, in pixels.
+## Minimum height in pixels of the paper slip behind the field.
 const FIELD_HEIGHT: float = 80.0
-## The seed of the slip's wear, after the tickets' so it does not repeat theirs.
+## Wear seed for the slip; differs from the tickets' seeds.
 const FIELD_SEED: int = 120
-## How far in the name starts, in pixels, as left, top, right and bottom; the left is past the band.
+## Text insets of the field in pixels (left, top, right, bottom); the left clears the band.
 const FIELD_INSET: Vector4 = Vector4(24, 6, 16, 14)
 
 var _app: App
-## True when the page changes a profile's surname from Settings.
+## True when the page is changing an existing profile's surname from Settings.
 var _renaming: bool = false
 var _field: LineEdit = LineEdit.new()
 var _paper: Control = Control.new()
@@ -34,11 +29,11 @@ var _note: Label
 var _tickets: Array[SurnameTicket] = []
 var _random: Button
 var _confirm: Button
-## Random picks from a seed taken when the page opens, moved on with each press.
+## Seed for Random; taken when the page opens and advanced on each press.
 var _seed: int = 0
 
 
-## Builds the page with a surname already in the field and the field focused; call once when served.
+## Builds the page with a surname in the field and the field focused; call once.
 func open(app: App) -> void:
 	_app = app
 	_renaming = not app.arrival.first_launch
@@ -61,21 +56,21 @@ func open(app: App) -> void:
 	_confirm.pressed.connect(confirm)
 	sheet.add_child(ScreenKit.row([_confirm, _random]))
 	_wire_focus()
-	var first: String = Surnames.of_profile(Saves.profile_service())
-	_put(first if _renaming else Surnames.pick(_next_seed()))
+	var current: String = Surnames.of_profile(Saves.profile_service())
+	_put(current if _renaming else Surnames.pick(_next_seed()))
 	ScreenKit.reveal(sheet)
-	# Focus alone leaves the field waiting for Enter to begin editing when a direction is held.
+	# Focus alone leaves the field waiting for Enter before editing, so start editing explicitly.
 	_field.grab_focus()
 	_field.edit()
 	_field.caret_column = _field.text.length()
 
 
-## Takes the surname in the field, or says why not.
+## Accepts the surname in the field, or shows why it is refused.
 func confirm() -> void:
 	var surname: String = _field.text
-	var why: String = Surnames.refusal(surname)
-	_note.text = why
-	if not why.is_empty():
+	var refusal_text: String = Surnames.refusal(surname)
+	_note.text = refusal_text
+	if not refusal_text.is_empty():
 		return
 	if _renaming:
 		Surnames.change(Saves.profile_service(), surname)
@@ -85,12 +80,12 @@ func confirm() -> void:
 	_app.show_screen(_app.arrival.next_screen(), true)
 
 
-## The field, the tickets and the buttons, for tests and the playtest.
+## The surname field, for tests.
 func field() -> LineEdit:
 	return _field
 
 
-## The slip of paper the field is written on.
+## The paper slip behind the field.
 func field_paper() -> Control:
 	return _paper
 
@@ -105,12 +100,12 @@ func random_button() -> Button:
 	return _random
 
 
-## The Confirm button, which takes the name in the field; for tests and the playtest.
+## The Confirm button, for tests.
 func confirm_button() -> Button:
 	return _confirm
 
 
-## The line saying why a surname was refused, or "".
+## The text explaining why a surname was refused, or "".
 func note() -> String:
 	return _note.text
 
@@ -129,9 +124,7 @@ func _ticket_grid() -> GridContainer:
 	return grid
 
 
-## The field as a slip of the village's paper, never the engine's white box: ink on a
-## worn ticket, yellowed and foxed from stage 0 and worse with every stage, as the tickets
-## under it are, and ringed in faded gold while it has the focus.
+## The field on a worn paper slip (like the tickets), ringed in gold while focused.
 func _field_on_paper() -> Control:
 	_paper.custom_minimum_size = Vector2(FIELD_WIDTH, FIELD_HEIGHT)
 	_paper.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -145,12 +138,12 @@ func _field_on_paper() -> Control:
 		bare.content_margin_bottom = FIELD_INSET.w
 		_field.add_theme_stylebox_override(style, bare)
 	var ink: Color = BowlGrime.faded(ScreenKit.TICKET_INK, BowlGrime.wear())
-	for color: String in ["font_color", "font_selected_color", "caret_color"]:
-		_field.add_theme_color_override(color, ink)
+	for color_name: String in ["font_color", "font_selected_color", "caret_color"]:
+		_field.add_theme_color_override(color_name, ink)
 	_field.add_theme_color_override("selection_color", Color(ScreenKit.PICKED, 0.3))
 	_paper.add_child(_field)
-	var tall: float = maxf(FIELD_HEIGHT, _field.get_combined_minimum_size().y)
-	_paper.custom_minimum_size = Vector2(FIELD_WIDTH, tall)
+	var field_height: float = maxf(FIELD_HEIGHT, _field.get_combined_minimum_size().y)
+	_paper.custom_minimum_size = Vector2(FIELD_WIDTH, field_height)
 	_field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_field.focus_entered.connect(_paper.queue_redraw)
 	_field.focus_exited.connect(_paper.queue_redraw)
@@ -158,16 +151,15 @@ func _field_on_paper() -> Control:
 
 
 func _draw_paper() -> void:
-	var worn: float = BowlGrime.wear()
+	var wear_amount: float = BowlGrime.wear()
 	var rect: Rect2 = Rect2(Vector2.ZERO, _paper.size)
-	PaperTicket.draw(_paper, rect, worn, FIELD_SEED, ScreenKit.WORN_PRINT)
+	PaperTicket.draw(_paper, rect, wear_amount, FIELD_SEED, ScreenKit.WORN_PRINT)
 	if _field.has_focus():
-		var ring: Color = Color(BowlGrime.aged(ScreenKit.FOCUS_RING, worn * 0.5), 0.9)
+		var ring: Color = Color(BowlGrime.aged(ScreenKit.FOCUS_RING, wear_amount * 0.5), 0.9)
 		_paper.draw_rect(rect.grow(2.5), ring, false, 3.0)
 
 
-## Down from the field to the first row of tickets, and from the last row to Confirm;
-## up the same way.
+## Connects focus neighbours: field to the first ticket row, last row to Confirm and back.
 func _wire_focus() -> void:
 	_field.focus_neighbor_bottom = _field.get_path_to(_tickets[0])
 	for index: int in _tickets.size():
@@ -180,14 +172,14 @@ func _wire_focus() -> void:
 		button.focus_neighbor_top = button.get_path_to(_tickets[_tickets.size() - COLUMNS])
 
 
-## Puts a surname in the field, as typed or picked.
+## Sets the field to `surname`, as if typed or picked.
 func _put(surname: String) -> void:
 	_field.text = surname
 	_field.caret_column = surname.length()
 	_on_typed(surname)
 
 
-## Keeps only what the field accepts, and marks the ticket it matches.
+## Strips disallowed characters from the field and marks the matching ticket.
 func _on_typed(typed: String) -> void:
 	var kept: String = Surnames.clean(typed)
 	if kept != typed:

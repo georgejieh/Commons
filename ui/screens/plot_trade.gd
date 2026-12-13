@@ -1,27 +1,26 @@
 class_name PlotTrade
 extends RefCounted
-## What the plot swap sheet holds before it is confirmed (ADR 0038): the pairs traded so
-## far, each a hand card for a plot card, up to the round's swaps, and the card picked to
-## start the next pair. It changes nothing in the run; the sheet sends the pairs as one
-## swap when the player confirms.
+## Pending state of the plot swap sheet: the pairs made so far (a hand card for a plot card, up
+## to the round's swap limit) and the card picked to start the next pair. It does not change
+## the run; the sheet sends the pairs as one swap on confirmation.
 
-## What a press or a pair came to: OK, or NO_SWAPS_LEFT when the round's swaps are used up.
+## Result of a press or a pair: OK, or NO_SWAPS_LEFT when the round's swaps are used up.
 enum Reason { OK, NO_SWAPS_LEFT }
-## The two sides a card is picked from.
+## The two sides a card can be picked from.
 enum Source { HAND, PLOT }
 
-## The card id and the pair index of nothing, as when no card is picked or a card is in no pair.
+## Value for no card id or no pair index.
 const NONE: int = -1
 
-## The most pairs the round allows.
+## Maximum number of pairs the round allows.
 var limit: int = 0
-## The hand cards traded, in the order the pairs were made: hand_ids[i] sits out for plot_ids[i].
+## Hand cards traded, in pair order: `hand_ids[i]` is swapped for `plot_ids[i]`.
 var hand_ids: Array[int] = []
-## The plot cards brought in, in the same order: plot_ids[i] takes the place of hand_ids[i].
+## Plot cards brought in, in pair order.
 var plot_ids: Array[int] = []
 ## The card picked to start a pair, or NONE.
 var picked: int = NONE
-## The side picked came from; it means something only while picked is not NONE.
+## Side the picked card came from; valid only while `picked` is not NONE.
 var picked_side: Source = Source.HAND
 
 
@@ -29,30 +28,30 @@ func _init(swap_limit: int) -> void:
 	limit = swap_limit
 
 
-## How many pairs are traded so far.
+## Number of pairs made so far.
 func pairs() -> int:
 	return hand_ids.size()
 
 
-## How many more pairs the round allows.
+## Number of pairs still allowed.
 func left() -> int:
 	return limit - pairs()
 
 
-## The pair a card is in, or NONE.
+## Index of the pair containing `card_id`, or NONE.
 func pair_of(card_id: int) -> int:
-	var at: int = hand_ids.find(card_id)
-	return at if at >= 0 else plot_ids.find(card_id)
+	var hand_index: int = hand_ids.find(card_id)
+	return hand_index if hand_index >= 0 else plot_ids.find(card_id)
 
 
-## True when the card is in a pair, on either side.
+## True when `card_id` is in a pair on either side.
 func is_traded(card_id: int) -> bool:
 	return pair_of(card_id) != NONE
 
 
-## A press on a card, by click or key: undoes the pair it is in; otherwise picks it, or
-## takes the pick back, or moves it, or makes a pair with the card picked on the other
-## side. A new pick when no swap is left is refused and changes nothing.
+## Handles a press on `card_id` on `side`. A traded card has its pair undone; the picked
+## card is unpicked; a card on the other side of the picked one makes a pair; otherwise the
+## card is picked. A new pick with no swaps left is refused and changes nothing.
 func press(side: Source, card_id: int) -> Reason:
 	if is_traded(card_id):
 		undo(pair_of(card_id))
@@ -71,8 +70,7 @@ func press(side: Source, card_id: int) -> Reason:
 	return Reason.OK
 
 
-## Trades a hand card for a plot card at once, as a drag does. A card already in a pair
-## leaves that pair first.
+## Pairs `hand_id` with `plot_id` directly. A card already in a pair leaves that pair first.
 func pair(hand_id: int, plot_id: int) -> Reason:
 	for card_id: int in [hand_id, plot_id]:
 		if is_traded(card_id):
@@ -85,7 +83,7 @@ func pair(hand_id: int, plot_id: int) -> Reason:
 	return Reason.OK
 
 
-## Takes the pair at an index back and closes the gap; an index out of range does nothing.
+## Removes the pair at `index`; an index out of range does nothing.
 func undo(index: int) -> void:
 	if index < 0 or index >= pairs():
 		return

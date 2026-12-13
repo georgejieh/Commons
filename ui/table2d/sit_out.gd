@@ -1,15 +1,12 @@
 class_name SitOut
 extends RefCounted
-## Sitting out a trick. When it is the player's turn to follow and the legal-move generator
-## gives them nothing but a pass, a Sit out button stands beside Pass. Pressed, it passes
-## for them for the rest of the trick while the villagers play at a faster step. On each of
-## the player's turns in that trick the generator is asked again, for the seat's rank order
-## can change mid-trick: the moment any play is legal, a bomb or rocket included, sitting
-## out stops and the turn is theirs. It ends with the trick and never carries into the
-## next. Every pass it makes is the Pass button's own command, sent through the controller;
-## nothing else changes the run. It is never offered during the arrival.
+## Lets the player sit out a trick. When their only legal move is a pass, a Sit out button
+## appears beside Pass. Pressing it passes for them for the rest of the trick while
+## villagers play faster. Legal moves are rechecked each turn because rank order can change
+## mid-trick; as soon as any play is legal, sitting out stops. It ends with the trick and is
+## not offered during the arrival. Each pass is sent as the Pass button's own command.
 
-## The table's step is to be read again: sitting out began or ended.
+## Emitted when sitting out starts or ends, so the table's pace is re-read.
 signal pace_changed
 
 var _controller: RunController
@@ -20,8 +17,8 @@ var _blocked: Callable = Callable()
 var _active: bool = false
 
 
-## Wires sitting out to the run, the action bar, the commands' prompt, the event queue and the
-## callable that says the arrival is playing, and offers it at once.
+## Connects sitting out to the run, action bar, commands' prompt and event queue. `blocked`
+## returns true while the arrival is playing.
 func setup(
 	controller: RunController,
 	actions: ActionBar,
@@ -41,19 +38,18 @@ func setup(
 	_offer()
 
 
-## True from the Sit out press until the trick ends or a play becomes legal; the table's pace and
-## the score sequence read it.
+## Returns true from the Sit out press until the trick ends or a play becomes legal.
 func is_active() -> bool:
 	return _active
 
 
-## What the table's step is multiplied by: faster while sitting out.
+## Returns the factor the table's step is multiplied by: faster while sitting out.
 func pace() -> float:
 	return UiMotion.PRESETS.sit_out_scale if _active else 1.0
 
 
-## True when the player may sit out now: their turn to follow, nothing legal but a pass,
-## and not the arrival.
+## Returns true when the player may sit out now: their turn to follow, only a pass is
+## legal, and the arrival is not playing.
 func offered() -> bool:
 	if _active or not _my_turn() or not _controller.table.pass_refusal().is_empty():
 		return false
@@ -69,9 +65,8 @@ func _on_pressed() -> void:
 	_pass()
 
 
-## On each of the player's turns while sitting out: pass again if still nothing is legal,
-## else hand the turn back. A drain on another seat's turn, as while a villager's play is
-## still being searched, waits for the next; the trick's end is _on_played's.
+## On each of the player's turns while sitting out: passes again if still nothing is legal,
+## otherwise gives the turn back. A drain on another seat's turn is ignored.
 func _on_drained() -> void:
 	if _active:
 		if not _my_turn():
@@ -84,7 +79,7 @@ func _on_drained() -> void:
 	_offer()
 
 
-## The trick's end, the round's end or a new deal ends sitting out.
+## Ends sitting out when the trick or round ends or a new deal starts.
 func _on_played(event: RunEvent) -> void:
 	if not _active:
 		return
@@ -96,13 +91,12 @@ func _on_played(event: RunEvent) -> void:
 		_set_active(false)
 
 
-## The Pass button's own command, as a click sends it.
+## Sends the same command as a click on the Pass button.
 func _pass() -> void:
 	_actions.pass_turn.pressed.emit()
 
 
-## The dish lies there while sitting out is offered, and stays, down to its husks, while
-## the player sits out.
+## Shows the Sit out button while it is offered or active.
 func _offer() -> void:
 	_actions.show_sit_out(offered() or _active)
 
@@ -120,12 +114,12 @@ func _my_turn() -> bool:
 	return _player.is_idle() and _controller.awaiting() == RunController.AWAIT_PLAY
 
 
-## True when there is a play on the table to follow, so a pass is open to the player.
+## Returns true when there is a play to follow, so passing is allowed.
 func _following() -> bool:
 	var view: SeatView = _controller.table.seat_view()
 	return view != null and view.public.current_play != null
 
 
-## The prompt line's text while the player sits out.
+## Returns the prompt line text while the player sits out.
 func _prompt() -> String:
 	return tr("table.sitting_out") if _active else ""

@@ -1,31 +1,27 @@
 class_name MarketGoods
 extends RefCounted
-## What only the black market sells besides Cadres and Campaigns: cards for the private
-## plot, on a clipboard beside the Cadres with how full the plot is, each explained in the
-## page's slip, and the plot upgrades as labels in cubbyholes of the back shelf. Every purchase
-## passes the arrival's gate by its action's name and slot, sounds, and is reported by
-## spent, so the page shows what it changed.
+## Goods only the black market sells: private-plot cards on a clipboard beside the Cadres, and
+## plot upgrades on the back shelf. Each purchase is checked against the tutorial's gate by
+## action name and slot, plays its sound and is reported through `spent`.
 
-## A card or an upgrade was bought.
+## Emitted when a card or an upgrade was bought.
 signal spent
-## The upgrades' labels were made again, for the shelf to fit.
+## Emitted when the upgrade tickets were rebuilt, so the shelf can refit them.
 signal shown
 
-## What stands in each upgrade's cubbyhole, by its kind: a rack for a larger plot, an open
-## box for a card more to swap.
+## Prop shown for each upgrade kind: a rack for a larger plot, an open box for an extra swap.
 const THINGS: Dictionary[String, String] = {
 	"capacity": RoomParts.RACK,
 	"swaps": RoomParts.BOX_OPEN,
 }
-## Between a plot card and its ticket.
+## Gap between a plot card and its ticket, in pixels.
 const ITEM_GAP: int = 8
-## Between the plot's cards, so their tickets, the next one's cord included, hang at least
-## 12 px apart at every text size.
+## Gap between the plot's cards, in pixels; keeps neighbouring tickets at least 12 px apart.
 const CARD_GAP: int = 32
 
-## The plot cards' sheet, on its clipboard.
+## Column holding the plot cards, on the clipboard.
 var sheet: VBoxContainer = VBoxContainer.new()
-## The upgrades' cubbyholes, for the back shelf.
+## Upgrade tickets, for the back shelf.
 var upgrades: HBoxContainer = HBoxContainer.new()
 
 var _board: PanelContainer = RoomKit.clipboard()
@@ -33,7 +29,7 @@ var _shop: StallContext
 var _items: Array[BuyItem] = []
 
 
-## Gives the page its shared stall context; call once, before the first refresh.
+## Binds the shared stall context `shop`; call once, before the first refresh.
 func setup(shop: StallContext) -> void:
 	_shop = shop
 	sheet.add_theme_constant_override("separation", 10)
@@ -42,28 +38,28 @@ func setup(shop: StallContext) -> void:
 	_board.add_child(sheet)
 
 
-## The clipboard the sheet is on, for the main row.
+## The clipboard that holds the sheet.
 func panel() -> Control:
 	return _board
 
 
-## Draws the upgrade tickets and the plot cards again from the desk, after anything changed.
+## Rebuilds the upgrade tickets and plot cards from the desk.
 func refresh() -> void:
 	_show_upgrades()
 	_show_stall()
 
 
-## The card shown in a slot of the stall, or null, for tests.
+## The card view in stall `slot`, or null, for tests.
 func card_view(slot: int) -> CardView:
 	return _items[slot].view if slot < _items.size() else null
 
 
-## The Buy button under a plot card, or null.
+## The Buy button under the plot card in `slot`, or null.
 func card_button(slot: int) -> Button:
 	return _items[slot].buy if slot < _items.size() else null
 
 
-## The private-plot upgrades on sale: one ticket each, off once bought out or too dear.
+## Builds one ticket per upgrade, disabled when sold out or unaffordable.
 func _show_upgrades() -> void:
 	ScreenKit.clear(upgrades)
 	var desk: ShopDesk = _shop.desk
@@ -71,8 +67,8 @@ func _show_upgrades() -> void:
 		var text: String = tr("market.upgrade." + kind).format({"price": desk.upgrade_price(kind)})
 		if desk.upgrades_left(kind) <= 0:
 			text = tr("market.upgrade.%s.out" % kind)
-		var thing: String = THINGS.get(kind, "")
-		var ticket: PropButton = PropButton.new(thing, thing)
+		var prop_name: String = THINGS.get(kind, "")
+		var ticket: PropButton = PropButton.new(prop_name, prop_name)
 		ticket.theme_type_variation = CommonsTheme.COUPON
 		ticket.text = text
 		ticket.disabled = not desk.can_upgrade(kind)
@@ -83,7 +79,7 @@ func _show_upgrades() -> void:
 	shown.emit()
 
 
-## The cards for the private plot on offer: each as a card over its Buy button.
+## Builds each plot card on offer above its Buy button.
 func _show_stall() -> void:
 	ScreenKit.clear(sheet)
 	_items.clear()
@@ -94,16 +90,16 @@ func _show_stall() -> void:
 	sheet.add_child(head)
 	var cards: HBoxContainer = HBoxContainer.new()
 	cards.add_theme_constant_override("separation", CARD_GAP)
-	# In the tree first: a card view is only ready to show a card once it is in it.
+	# Added to the tree first: a card view can show a card only once it is in the tree.
 	sheet.add_child(cards)
 	var rule: String = tr("market.plot.tip")
 	for slot: int in desk.plot_card_count():
 		var card: CardInstance = desk.plot_card(slot)
 		var item: BuyItem = BuyItem.new(cards, card, 1.0, ITEM_GAP)
 		if card != null:
-			var can: bool = desk.can_buy_plot_card(slot)
+			var affordable: bool = desk.can_buy_plot_card(slot)
 			BuyTicket.dress(
-				item.buy, can, desk.plot_card_price(slot), _shop.controller.run.coupons()
+				item.buy, affordable, desk.plot_card_price(slot), _shop.controller.run.coupons()
 			)
 		var title: String = "" if card == null else ExchangeChoice.card_text(card)
 		_shop.slip.follow(item.buy, title, rule)
@@ -112,7 +108,7 @@ func _show_stall() -> void:
 		_items.append(item)
 
 
-## Buys by act once nothing is being acted out and the arrival allows it.
+# Runs `act` unless an animation is playing or the tutorial gate refuses `action`.
 func _buy(act: Callable, action: String, slot: int = -1) -> void:
 	if _shop.busy.call() or not _shop.app.arrival.attempt(action, slot):
 		return

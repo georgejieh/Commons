@@ -1,28 +1,25 @@
 class_name BooksNotice
 extends Control
-## The state's notice that the books were corrected (ADR 0022). It hears the run's live
-## events, never a replay: when BOOKS_CORRECTED arrives it takes the screen over whatever
-## screen the player is on, above everything, with the sound of the office's stamp. One
-## button acknowledges it, by mouse, keyboard or gamepad, and the focus stays on it while
-## it shows; every key and button press goes to it, so nothing under it moves. A table
-## that holds its event queue here waits until it is acknowledged. A second correction
-## waits its turn behind the first. It shows every time, the first and every one after.
+## Full-screen notice that the books were corrected. It listens to the run's live events and,
+## on BOOKS_CORRECTED, covers whatever screen is showing with a stamp sound. One button
+## acknowledges it; while it shows it takes all key and button input and nodes registered with
+## hold() stop processing. Notices that arrive meanwhile queue behind it.
 
-## Sent when the player acknowledges a notice, before the next one in line shows.
+## Sent when the player acknowledges a notice, before the next queued one shows.
 signal acknowledged
 
-## The veil over the screen behind the notice, dark enough that nothing under it reads.
+## Dark veil over the screen behind the notice.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.82)
-## As wide as the other dialog sheets, so its longest notice stands whole at the largest
-## text size inside the dialog padding.
+## Sheet width, matching the other dialog sheets so the longest notice fits at the largest text
+## size.
 const WIDTH: float = 1040.0
-## The size of the notice's words, at Standard text.
+## Size of the notice's body text at the standard text size.
 const BODY_SIZE: int = 24
-## The size of the filed line under the words, at Standard text.
+## Size of the filed line under the body at the standard text size.
 const LINE_SIZE: int = 22
-## Over the arrival's layer, where a notice of the same kind stands on the title.
+## Draw order, above the arrival's layer.
 const DRAW_ORDER: int = TutorialLayer.DRAW_ORDER + 2
-## The canvas layer the app stands it on: over the pause menu's.
+## Canvas layer the app puts the notice on, above the pause menu's.
 const LAYER: int = PauseMenu.LAYER + 1
 
 var _controller: RunController = null
@@ -35,13 +32,13 @@ var _body: Label
 var _lines: VBoxContainer = VBoxContainer.new()
 var _filed: Label
 var _ok: Button
-## Nodes whose processing waits while a notice shows, such as the table's event queue,
-## held weakly: a screen that is left goes with its nodes.
+## Nodes that stop processing while a notice shows, such as the table's event queue. Held
+## weakly so a screen that is left can free its nodes.
 var _held: Array[WeakRef] = []
 
 
 func _ready() -> void:
-	# Anchors and offsets both: anchors alone keep the size it has now, which is none.
+	# Set anchors and offsets together; anchors alone keep the current size, which is zero.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = DRAW_ORDER
@@ -72,14 +69,14 @@ func _ready() -> void:
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 
 
-## Hears the controller's live events. The replay a screen plays when it joins a run is
-## read from the log, not heard here, so it never shows a notice.
+## Listens to `controller`'s live events. The replay a screen plays when it joins a run comes
+## from the log and never shows a notice.
 func watch(controller: RunController) -> void:
 	_controller = controller
 	controller.event_emitted.connect(_on_event)
 
 
-## node does not process while a notice shows, so a table's queue holds still behind it.
+## Stops `node` processing while a notice shows, so a table's event queue waits behind it.
 func hold(node: Node) -> void:
 	var kept: Array[WeakRef] = []
 	for held: WeakRef in _held:
@@ -91,22 +88,22 @@ func hold(node: Node) -> void:
 		node.set_process(false)
 
 
-## True while a notice is on the screen, so the table holds its events until it clears.
+## True while a notice is on screen, so the table holds its events until it clears.
 func is_showing() -> bool:
 	return visible
 
 
-## The lines on the notice showing now, for tests and the playtest.
+## The lines of the notice showing now, for tests and the playtest.
 func shown_lines() -> PackedStringArray:
 	return PackedStringArray() if _shown == null else _shown.all_lines()
 
 
-## The button that acknowledges the notice, for tests.
+## The acknowledge button, for tests.
 func acknowledge_button() -> Button:
 	return _ok
 
 
-## Notices still waiting behind the one showing.
+## Number of notices queued behind the one showing.
 func waiting() -> int:
 	return _queue.size()
 
@@ -127,7 +124,7 @@ func _show_next() -> void:
 	_eyebrow.text = _shown.eyebrow.to_upper()
 	_title.text = _shown.title
 	_body.text = WordBox.last_two_held(_shown.body)
-	# The notice outlives screens, so it takes the text size chosen now.
+	# The notice outlives screens, so it applies the current text size itself.
 	_body.add_theme_font_size_override("font_size", TextSize.px(BODY_SIZE))
 	_filed.add_theme_font_size_override("font_size", TextSize.px(LINE_SIZE))
 	ScreenKit.clear(_lines)
@@ -153,17 +150,16 @@ func _acknowledge() -> void:
 	acknowledged.emit()
 
 
-func _process_held(on: bool) -> void:
+func _process_held(is_on: bool) -> void:
 	for held: WeakRef in _held:
 		var found: Object = held.get_ref()
 		var node: Node = found as Node
 		if node != null:
-			node.set_process(on)
+			node.set_process(is_on)
 
 
-## While the notice shows it takes every key and button: accept acknowledges it, and
-## nothing else reaches the screen under it. The mouse goes through the GUI, where the
-## dim stops it short of the screen.
+## While the notice shows it takes every key and button: accept acknowledges it and nothing
+## else reaches the screen below. Mouse input goes through the GUI, where the dim blocks it.
 func _input(event: InputEvent) -> void:
 	if not visible or event is InputEventMouse:
 		return
@@ -174,7 +170,7 @@ func _input(event: InputEvent) -> void:
 		_ok.grab_focus()
 
 
-## A screen that opens under the notice takes the focus for itself; it comes back here.
+## Returns the focus to the button when a screen under the notice takes it.
 func _on_focus_changed(control: Control) -> void:
 	if visible and control != _ok:
 		_ok.grab_focus.call_deferred()

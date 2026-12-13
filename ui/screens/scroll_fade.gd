@@ -1,26 +1,24 @@
 class_name ScrollFade
 extends Control
-## A band of paper that fades in over a scroll's cut edge while more lies past that edge,
-## so a sheet that scrolls shows that it does, and a row the edge cuts reads as "more",
-## not as broken. It lies over the scroll and takes no input, and each band goes
-## once the scroll reaches its end. It stands outside the scroll's layout (top level) and
-## follows the scroll's place on screen each frame.
+## Paper-coloured fade over the top and bottom edges of a ScrollContainer while more content
+## lies past that edge. It ignores input, is a top-level node and follows the scroll's
+## on-screen rect each frame.
 
-## How tall, in pixels, a band is at most; it is never more than a third of the scroll.
+## Maximum band height in pixels; a band is never taller than a third of the scroll.
 const BAND: float = 64.0
-## How far a band hides the paper's own colour at the very edge: the alpha of its solid side.
+## Alpha of a band's solid side, at the scroll's edge.
 const DEPTH: float = 0.94
-## The scroll counts as at an end within this many pixels of it.
+## The scroll counts as at an end within this many pixels.
 const SLACK: float = 1.0
 
 var _scroll: ScrollContainer
 var _paper: Color
-## The rect and the bands last drawn, so it redraws only when one changes.
+## The rect and bands last drawn; a redraw happens only when one changes.
 var _drawn: Rect2 = Rect2()
 var _bands: Vector2i = Vector2i(-1, -1)
 
 
-## Lays a fade over scroll, in the paper's colour.
+## Adds a fade over `scroll`, coloured `paper`.
 static func over(scroll: ScrollContainer, paper: Color = ScreenKit.PAPER) -> ScrollFade:
 	var fade: ScrollFade = ScrollFade.new()
 	fade._scroll = scroll
@@ -33,13 +31,12 @@ static func over(scroll: ScrollContainer, paper: Color = ScreenKit.PAPER) -> Scr
 	return fade
 
 
-## True while more of the content lies below what the scroll shows.
+## True while content remains below the visible part of the scroll.
 func more_below() -> bool:
 	var bar: VScrollBar = _scroll.get_v_scroll_bar()
 	return bar.max_value - bar.page - _scroll.scroll_vertical > SLACK
 
 
-## True while more lies above it.
 func _more_above() -> bool:
 	return _scroll.scroll_vertical > SLACK
 
@@ -60,22 +57,24 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	var bar: VScrollBar = _scroll.get_v_scroll_bar()
-	# The band stops short of the bar, so the bar stays plain to see.
-	var wide: float = size.x - (bar.size.x if bar.visible else 0.0)
-	var tall: float = minf(BAND, size.y / 3.0)
+	# Bands stop short of the scrollbar so it stays visible.
+	var band_width: float = size.x - (bar.size.x if bar.visible else 0.0)
+	var band_height: float = minf(BAND, size.y / 3.0)
 	if _bands.x == 1:
-		_band(Vector2(0.0, 0.0), wide, tall, true)
+		_band(Vector2(0.0, 0.0), band_width, band_height, true)
 	if _bands.y == 1:
-		_band(Vector2(0.0, size.y - tall), wide, tall, false)
+		_band(Vector2(0.0, size.y - band_height), band_width, band_height, false)
 
 
-## One band, its solid side at the edge.
-func _band(at: Vector2, wide: float, tall: float, solid_top: bool) -> void:
+func _band(origin: Vector2, band_width: float, band_height: float, solid_top: bool) -> void:
 	var clear: Color = Color(_paper, 0.0)
 	var solid: Color = Color(_paper, DEPTH)
-	var top: Color = solid if solid_top else clear
-	var foot: Color = clear if solid_top else solid
+	var top_color: Color = solid if solid_top else clear
+	var bottom_color: Color = clear if solid_top else solid
 	var points: PackedVector2Array = [
-		at, at + Vector2(wide, 0.0), at + Vector2(wide, tall), at + Vector2(0.0, tall)
+		origin,
+		origin + Vector2(band_width, 0.0),
+		origin + Vector2(band_width, band_height),
+		origin + Vector2(0.0, band_height)
 	]
-	draw_polygon(points, [top, top, foot, foot])
+	draw_polygon(points, [top_color, top_color, bottom_color, bottom_color])

@@ -1,38 +1,34 @@
 class_name DreadLayers
 extends Node
-## Puts the board's dread on screen. A BoardState eases one weight per HorrorLayer; each
-## frame this writes those weights, scaled by the horror-intensity setting, into the
-## table's shader materials and set dressing, with no allocation. Brief flickers run on
-## cooldowns and never under no-flash. The slow effects of Famine and Denunciation take
-## their weights here too: the eyes on the card backs (BackEyes), the hand's tremble
-## (HandTremble), the roster's names (BrigadeRoster) and the slogans TableSpeech asks for. It
-## reads cached run values only and touches nothing the player reads: cards, counts, ranks
-## and scores are drawn by other nodes it never changes.
+## Applies the board's dread to the table. Each frame it writes the BoardState layer weights,
+## scaled by the horror-intensity setting, into the shader materials, the set dressing and
+## the slow effects (card-back eyes, hand tremble, roster). Flickers run on cooldowns and
+## never under no-flash. It does not change anything the player reads.
 
 ## Emitted when a flicker fires, with its kind.
 signal flickered(kind: FlickerDef.Kind)
 
-## The horror data the layers and the flickers come from, unless a test sets another.
+## Default horror data for the layers and flickers.
 const CONFIG: HorrorConfig = preload("res://data/horror/horror_config.tres")
-## Fixed, so flickers come at the same moments for the same play; never global random.
+## Seed for flicker timing, so the same play gets the same flickers.
 const FLICKER_SEED: int = 9187
-## The no-flash setting, which stops every flicker and the lamp's flutter (ADR 0035).
+## Setting key for no-flash, which stops every flicker and the lamp's flutter.
 const NO_FLASH_SETTING: String = "no_flash"
-## The lamp's flutter while no-flash is on: none.
+## Lamp flutter while no-flash is on.
 const NO_FLASH_BREATHE: float = 0.0
-## The lamp shader's own flutter, which no-flash turns off.
+## Lamp flutter amount when no-flash is off.
 const DEFAULT_BREATHE: float = 0.05
 
-## The layers in use; tests may set another before setup().
+## The horror layers in use; tests may set another before setup().
 var config: HorrorConfig = CONFIG
-## The board's dread, eased one weight per layer; made by setup().
+## The eased dread weight per layer; created by setup().
 var board: BoardState
 
-## The tremble of the player's hand.
+## Tremble applied to the player's hand.
 var tremble: HandTremble = null
-## The shader materials the layers drive, by slot.
+## Shader materials the layers drive, by target name.
 var materials: Dictionary[String, ShaderMaterial] = {}
-## The set dressing drawn over the room.
+## Set dressing drawn over the room.
 var room_dressing: DreadDressing
 var _seats: Array[SeatPanel] = []
 ## One entry per distinct material parameter.
@@ -40,22 +36,21 @@ var _param_material: Array[ShaderMaterial] = []
 var _param_name: Array[StringName] = []
 var _param_clean: PackedFloat32Array = []
 var _param_value: PackedFloat32Array = []
-## The value last written to each parameter, so a frame writes only what changed; NAN
-## until the first write.
+## Last value written to each parameter, so a frame writes only changes; NAN before the
+## first write.
 var _param_written: PackedFloat32Array = []
-## The lowest and highest value any layer asks for, so layers that push the same way
-## never stack past the shader's range.
+## Lowest and highest value any layer sets per parameter, so stacked layers stay in range.
 var _param_low: PackedFloat32Array = []
 var _param_high: PackedFloat32Array = []
 ## One entry per layer's effect on a parameter.
 var _effect_param: PackedInt32Array = []
 var _effect_layer: PackedInt32Array = []
 var _effect_delta: PackedFloat32Array = []
-## Per dressing piece, its weight this frame.
+## Per dressing piece: id, weight this frame, and the layers that drive it.
 var _piece_ids: Array[String] = []
 var _piece_weight: PackedFloat32Array = []
 var _piece_layers: Array[PackedInt32Array] = []
-## Per slow effect, in DreadEffects.NAMES order, its weight this frame and its layers.
+## Per slow effect, in DreadEffects.NAMES order: weight this frame and driving layers.
 var _effect_weight: PackedFloat32Array = []
 var _effect_layers: Array[PackedInt32Array] = []
 var _flicker_wait: PackedFloat32Array = []
@@ -63,16 +58,15 @@ var _flicker_seat: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _breathe: float = DEFAULT_BREATHE
 var _breathe_written: float = NAN
-## True while the weights were just jumped to their targets, as when the table opens on a
-## run: what first shows then shows at once, with no motion.
+## True while weights have just jumped to their targets, so changes show at once.
 var _settled: bool = false
-## Slot name to the TextureRect it swaps, its own texture, and the texture shown now.
+## Art slot name to its TextureRect, and to the slot's unstaged base texture.
 var _slots: Dictionary[String, TextureRect] = {}
 var _slot_clean: Dictionary[String, Texture2D] = {}
 
 
-## Binds the layers to the table's shader materials, the set dressing, the seats, the art slots and
-## the hand, and starts driving them.
+## Binds the layers to the shader materials, dressing, seats, art slots and hand, and
+## starts driving them.
 func setup(
 	slot_materials: Dictionary[String, ShaderMaterial],
 	dressing: DreadDressing,
@@ -106,8 +100,8 @@ func _ready() -> void:
 	set_process(false)
 
 
-## Sets the dread up on the table: the post, the room's dark and the dressing's
-## materials, the seats, the poster's texture and the hand.
+## Sets up the dread on the table from its post-process material, atmosphere, dressing,
+## seats, poster texture and hand.
 func setup_table(
 	post: ShaderMaterial,
 	atmosphere: TableAtmosphere,
@@ -120,7 +114,7 @@ func setup_table(
 	setup(DreadLayers.table_materials(post, atmosphere, dressing), dressing, seats, slots, hand)
 
 
-## The table's shader materials by the target names layers use.
+## The table's shader materials keyed by the target names the layers use.
 static func table_materials(
 	post: ShaderMaterial, atmosphere: TableAtmosphere, dressing: DreadDressing
 ) -> Dictionary[String, ShaderMaterial]:
@@ -132,12 +126,12 @@ static func table_materials(
 	}
 
 
-## New targets from the run, read at a round boundary. landlord is the landlord's seat when
-## the table knows it sooner than the state, as when a bid has just been won, else NONE.
+## Reads new targets from the run at a round boundary. `landlord` is the landlord's seat if
+## the table knows it before `state` does (a bid just won), else Seats.NONE.
 func refresh(state: RunView, settle_now: bool = false, landlord: int = Seats.NONE) -> void:
 	var seat: int = state.landlord_seat() if landlord == Seats.NONE else landlord
 	var is_landlord: bool = seat == Seats.PLAYER
-	# A meter not shown as it is gives the room no dread (ADR 0022).
+	# A meter not shown as its true value gives the room no dread.
 	var famine: int = ShownFigures.board(state, RunCorrections.FAMINE, state.famine())
 	var denunciation: int = ShownFigures.board(
 		state, RunCorrections.DENUNCIATION, state.denunciation()
@@ -151,7 +145,7 @@ func refresh(state: RunView, settle_now: bool = false, landlord: int = Seats.NON
 	_settled = false
 
 
-## Shows a board state at once, for tools and tests: meters 0 to 100.
+## Shows a board state at once, for tools and tests. Meters run 0 to 100.
 func force(famine: int, denunciation: int, landlord: bool, stage: int = 0) -> void:
 	board.set_inputs(famine, denunciation, landlord, stage)
 	_choose_music(landlord)
@@ -166,7 +160,7 @@ func apply() -> void:
 	_write(DreadLayers.horror_intensity(), bool(Settings.value(NO_FLASH_SETTING)))
 
 
-## Counts down each flicker and fires those that are ready and allowed.
+## Counts down each flicker and fires those that are due and allowed.
 func tick_flickers(delta: float) -> void:
 	_tick(delta, DreadLayers.horror_intensity(), bool(Settings.value(NO_FLASH_SETTING)))
 
@@ -176,7 +170,7 @@ static func horror_intensity() -> float:
 	return float(Settings.value(ArtStages.INTENSITY_KEY))
 
 
-## Writes the weights at intensity. A shader parameter is set only when its value changed.
+## Writes the weights at `intensity`. A shader parameter is set only when its value changed.
 func _write(intensity: float, no_flash: bool) -> void:
 	for index: int in _param_value.size():
 		_param_value[index] = _param_clean[index]
@@ -216,7 +210,7 @@ func _write(intensity: float, no_flash: bool) -> void:
 		materials["lamp"].set_shader_parameter("breathe", breathe)
 
 
-## Puts every parameter back to its clean value, as when leaving the table.
+## Resets every parameter to its clean value, for leaving the table.
 func clear() -> void:
 	for index: int in _param_clean.size():
 		_param_material[index].set_shader_parameter(_param_name[index], _param_clean[index])
@@ -230,8 +224,8 @@ func clear() -> void:
 	Audio.music.request(MusicPlayer.SCORE.village)
 
 
-## Each slot shows its art for the board's corruption stage, unless a layer's swap has
-## reached SWAP_AT; the last such layer wins. Assigning the same texture costs nothing.
+## Sets each slot's texture for the corruption stage, unless a layer's swap has reached
+## SWAP_AT; the last such layer wins. Reassigning the same texture is skipped.
 func _apply_swaps(intensity: float) -> void:
 	for slot: String in _slots:
 		var shown: Texture2D = ArtStages.resolve(_slot_clean[slot], board.stage)
@@ -246,19 +240,19 @@ func _apply_swaps(intensity: float) -> void:
 			_slots[slot].texture = Lighting.lit(shown)
 
 
-## The weight a slow effect (a DreadEffects name) shows this frame, intensity included.
+## Weight of slow effect `effect` (a DreadEffects name) this frame, intensity included.
 func effect_weight(effect: String) -> float:
 	var index: int = DreadEffects.NAMES.find(effect)
 	return _effect_weight[index] if index >= 0 and index < _effect_weight.size() else 0.0
 
 
-## The weight a dressing piece shows this frame, for tests.
+## Weight of dressing piece `piece` this frame, for tests.
 func piece_weight(piece: String) -> float:
 	var index: int = _piece_ids.find(piece)
 	return _piece_weight[index] if index >= 0 else 0.0
 
 
-## The value written to a "target:parameter" this frame, for tests.
+## Value written to the "target:parameter" `key` this frame, for tests.
 func param_value(key: String) -> float:
 	for index: int in _param_name.size():
 		if _key(index) == key:
@@ -266,8 +260,8 @@ func param_value(key: String) -> float:
 	return NAN
 
 
-## The value a "target:parameter" holds with no dread shown, the first of its range, or
-## NAN for a key no layer has; for tests.
+## Value of "target:parameter" `key` with no dread (the start of its range), or NAN if no
+## layer has that key; for tests.
 func param_clean(key: String) -> float:
 	for index: int in _param_name.size():
 		if _key(index) == key:
@@ -372,8 +366,8 @@ func _key(index: int) -> String:
 	return ""
 
 
-## Picks the music cue for the board at a round boundary: the Famine layer's target,
-## scaled by horror intensity, and the landlord seat.
+## Requests the music cue from the Famine layer's target (scaled by horror intensity) and
+## whether the player is landlord.
 func _choose_music(landlord: bool) -> void:
 	var famine: float = 0.0
 	for index: int in config.layers.size():

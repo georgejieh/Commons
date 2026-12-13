@@ -1,33 +1,28 @@
 class_name PlotSwapSheet
 extends Control
-## The private-plot swap (ADR 0038), a sheet over the table at the foot of the screen,
-## where the hand lies. It shows your hand and your plot side by side as real cards, so
-## suit, marks and wild ribbons show, and the swaps left this round, always in view.
-## Trade a hand card for a plot card by clicking one and then the other, or by dragging
-## one onto the other; each traded pair is numbered, listed with its Undo, and can be
-## taken back before Swap sends them. Keep hand sends none. The table opens it when the
-## run waits on the swap, once its queue is empty, and nothing at the table plays while
-## it is open: the run moves no seat until the swap is answered. It takes every key but
-## Cancel, which opens the table's menu.
+## Sheet at the foot of the table for the private-plot swap. It shows the hand and the plot
+## as cards; the player pairs a hand card with a plot card by clicking or dragging, and each
+## pair has an Undo button. Nothing at the table plays while it is open, and it takes every
+## key except Cancel, which opens the table's menu.
 
-## The dim over the table, as light as the one-time tips', so the seats still show.
+## Colour that dims the table; light enough that the seats still show.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.5)
-## The gap, in pixels, between the paper and the screen's left, right and bottom edges.
+## Gap between the paper and the left, right and bottom screen edges, in pixels.
 const MARGIN: float = 24.0
-## The paper's inner padding, in pixels.
+## Inner padding of the paper, in pixels.
 const PADDING: int = 28
-## The gap, in pixels, between the rows of the sheet.
+## Gap between the sheet's rows, in pixels.
 const SPACING: int = 12
-## The font size of the rule, the traded pairs and the status line.
+## Font size of the rule, the traded pairs and the status line.
 const RULE_SIZE: int = 20
-## The font size of the swaps-left count in the head.
+## Font size of the swaps-left count in the header.
 const COUNT_SIZE: int = 40
-## The font size of the line about the seat that kept a card.
+## Font size of the line about the seat that kept a card.
 const SEAT_SIZE: int = 22
 
-## The swaps left, in the sheet's head.
+## Label showing the swaps left, in the header.
 var count: Label = ScreenKit.label("", COUNT_SIZE)
-## What the swaps chosen will do.
+## Label showing a refusal or what the chosen swaps will do.
 var status: Label = ScreenKit.label("", RULE_SIZE)
 var _app: App
 var _pool: CardPool
@@ -38,7 +33,7 @@ var _pairs: VBoxContainer = VBoxContainer.new()
 var _swap: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 var _keep: Button = ScreenKit.button("", CommonsTheme.SECONDARY)
 var _undo: Array[Button] = []
-## True while the refusal just given should stay in view.
+## True while the latest refusal message should stay visible.
 var _refused_now: bool = false
 
 
@@ -105,43 +100,43 @@ func _footer() -> Control:
 	return ScreenKit.row([notes, buttons])
 
 
-## Hands the sheet the app and the table's card pool; call once, before it opens.
+## Gives the sheet the `app` and the table's card `pool`; call once, before it opens.
 func setup(app: App, pool: CardPool) -> void:
 	_app = app
 	_pool = pool
 
 
-## True while the sheet is showing, and nothing at the table plays under it.
+## True while the sheet is showing.
 func is_open() -> bool:
 	return visible
 
 
-## The card board, for tests and the playtest.
+## The card board, for tests.
 func board() -> SwapBoard:
 	return _board
 
 
-## The Swap button, which sends the traded pairs; for tests and the playtest.
+## The Swap button, which sends the pairs, for tests.
 func swap_button() -> Button:
 	return _swap
 
 
-## The Keep hand button, which answers the swap with no pairs; for tests and the playtest.
+## The Keep hand button, which answers with no pairs, for tests.
 func keep_button() -> Button:
 	return _keep
 
 
-## A copy of the Undo buttons, one per traded pair in order; for tests and the playtest.
+## The Undo buttons, one per pair in order, for tests.
 func undo_buttons() -> Array[Button]:
 	return _undo.duplicate()
 
 
-## The paper the sheet is drawn on, for layout tests.
+## The paper panel, for layout tests.
 func paper() -> Control:
 	return _paper
 
 
-## Opens on the hand and plot the run holds now, when the run waits on the swap.
+## Opens on the run's current hand and plot, when the run is waiting on the swap.
 func open() -> void:
 	var controller: RunController = _app.controller
 	if visible or controller.awaiting() != RunController.AWAIT_SWAP:
@@ -154,7 +149,7 @@ func open() -> void:
 	_seat.visible = reader.kept()
 	status.text = ""
 	visible = true
-	# Over everything at the table; the table's menu still comes to the front when opened.
+	# Draws over the table; the table's menu still comes to the front when opened.
 	move_to_front()
 	_board.show_cards(
 		controller.table.player_cards(),
@@ -168,7 +163,7 @@ func open() -> void:
 	_board.grab_focus()
 	var pieces: Array[Control] = [_paper]
 	UiMotion.enter(pieces)
-	# The first time the swap is offered, a one-time tooltip explains it (ADR 0026).
+	# Offers a one-time tip the first time the swap appears.
 	TipSlip.offer(self, _app, ["tip.plot"] as Array[String])
 
 
@@ -194,12 +189,12 @@ func _refresh() -> void:
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_pairs.add_child(row)
 	_link_focus()
-	# An Undo that was pressed has gone with its row: the focus goes back to the cards.
+	# A pressed Undo button is removed with its row, so focus returns to the cards.
 	if visible and get_viewport().gui_get_focus_owner() == null:
 		_board.grab_focus()
 
 
-## "1. 9 of Spades in, 3 of Hearts sits out", by the pair's number.
+## Text for a pair, such as "1. 9 of Spades in, 3 of Hearts sits out".
 func _pair_text(trade: PlotTrade, index: int) -> String:
 	var brought: String = CardName.of(_board.card_of(trade.plot_ids[index]))
 	var set_aside: String = CardName.of(_board.card_of(trade.hand_ids[index]))
@@ -207,15 +202,14 @@ func _pair_text(trade: PlotTrade, index: int) -> String:
 	return "%d. %s" % [index + 1, text]
 
 
-## A pick past the round's swaps is refused where the count is: it says why, and pulses.
+# Shows why a pick was refused and pulses the count.
 func _on_refused() -> void:
 	_refused_now = true
 	status.text = tr("plot.none_left")
 	UiMotion.pulse(count)
 
 
-## Focus stays on the sheet: the board above, the Undo buttons and the two buttons in a
-## row under it.
+# Links focus so it stays on the sheet: the board above, the Undo, Swap and Keep buttons below.
 func _link_focus() -> void:
 	var row: Array[Control] = []
 	for undo: Button in _undo:
@@ -229,8 +223,8 @@ func _link_focus() -> void:
 		control.focus_neighbor_right = control.get_path_to(right)
 		control.focus_neighbor_top = control.get_path_to(_board)
 		control.focus_neighbor_bottom = control.get_path_to(control)
-	var below: Control = _keep if _swap.disabled else _swap
-	_board.focus_neighbor_bottom = _board.get_path_to(below)
+	var first_button: Control = _keep if _swap.disabled else _swap
+	_board.focus_neighbor_bottom = _board.get_path_to(first_button)
 	_board.focus_neighbor_top = _board.get_path_to(_board)
 	_board.focus_neighbor_left = _board.get_path_to(_board)
 	_board.focus_neighbor_right = _board.get_path_to(_board)
@@ -242,12 +236,11 @@ func _confirm() -> void:
 
 
 func _decline() -> void:
-	var none: Array[int] = []
-	_close(none, none)
+	var no_ids: Array[int] = []
+	_close(no_ids, no_ids)
 
 
-## Puts the cards back in the table's pool and answers the swap; the table plays on from
-## the events the answer brings.
+# Hides the sheet, returns the cards to the pool and answers the swap with the given pairs.
 func _close(hand_ids: Array[int], plot_ids: Array[int]) -> void:
 	visible = false
 	_board.clear()
@@ -255,7 +248,6 @@ func _close(hand_ids: Array[int], plot_ids: Array[int]) -> void:
 		_app.controller.swap(hand_ids, plot_ids)
 
 
-## The sheet takes every key the table would act on, but Cancel, which opens its menu.
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or event.is_action_pressed("ui_cancel"):
 		return

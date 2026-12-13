@@ -1,15 +1,13 @@
 class_name TitlePoster
 extends Control
-## The title's painted poster (ADR 0044), drawn to cover the screen about its middle, so a
-## taller screen crops its sides and never stretches it. The banner the name is lettered
-## on, the cloth that starts a run and the post the boards hang on are painted in it, blank,
-## at the same place at every corruption stage; this says where a point of the painting
-## comes to lie, for what is set on them.
+## The title's painted poster, drawn to cover the screen around its centre (cropped, never
+## stretched). It holds the banner, cloth and post at fixed places in every corruption stage;
+## the methods convert painting coordinates to screen coordinates.
 
-## Where things are on the painting, and how the page is lettered.
+## Positions of things on the painting and the page's lettering.
 const PAGE: TitlePage = preload("res://data/ui/title_page.tres")
 
-## The painting at the stage the art shows, held while the page is.
+## The painting at the current corruption stage, held while the page is open.
 var art: Texture2D
 
 
@@ -19,28 +17,28 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## How many pixels of the screen a pixel of the painting takes.
+## Screen pixels per painting pixel.
 func zoom() -> float:
 	var extent: Vector2 = art.get_size()
 	return maxf(size.x / extent.x, size.y / extent.y)
 
 
-## Where the painting's top left corner lies: off the screen where it is cropped.
+## Screen position of the painting's top-left corner; off screen where it is cropped.
 func corner() -> Vector2:
 	return (size - art.get_size() * zoom()) / 2.0
 
 
-## Where a point of the painting comes to lie.
+## Screen position of `point` on the painting.
 func on_screen(point: Vector2) -> Vector2:
 	return corner() + point * zoom()
 
 
-## Where a box of the painting comes to lie.
+## Screen rect of `box` on the painting.
 func box_on_screen(box: Rect2) -> Rect2:
 	return Rect2(on_screen(box.position), box.size * zoom())
 
 
-## A line across the painting's cloth (Sag), where it comes to lie.
+## Screen position of `line`, a line across the painting's cloth (see Sag).
 func line_on_screen(line: Vector3) -> Vector3:
 	return Sag.on_screen(line, corner(), zoom())
 

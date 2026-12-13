@@ -1,20 +1,16 @@
 class_name ArrivalScreen
 extends Control
-## The Arrival page (ADR 0026), offered on a first launch after the content note: one
-## line from the brigade office, then Sit in, which starts the arrival, or Skip, which
-## asks once and goes to the title. Sit in has the focus. Everything on the sheet keeps
-## well inside its printed border and stands on the sheet's middle: the heading, the line
-## and the two buttons together. The sheet has no small line over its heading, and its
-## foot is deeper than its head by the room a heading's capitals leave over themselves, so
-## the block sits level between the border's top and bottom.
+## First-launch page shown after the content note: one line from the brigade office, a Sit in
+## button that starts the arrival and a Skip button that asks for confirmation before going to
+## the title. Sit in has the focus. The heading, line and buttons are centred inside the sheet.
 
-## The arrival's words, at Standard.
+## Size of the page text at the standard text size.
 const TEXT_SIZE: int = 28
-## Inside the sheet's paper at every side, in pixels: the printed rule is about 18 px in,
-## and the words and buttons keep 26 px inside it, a little more than the rule's own margin.
+## Paper margin on every side of the sheet, in pixels. The printed rule is about 18 px in, so
+## the content sits 26 px inside it.
 const PADDING: int = 44
-## More paper under the buttons than over the heading's line: about what the heading's
-## type leaves empty over its capitals, so the two gaps look the same.
+## Extra paper under the buttons, in pixels, matching the empty space the heading's type leaves
+## above its capitals so the content looks vertically centred.
 const FOOT: int = 32
 
 var _panel: PanelContainer
@@ -25,8 +21,8 @@ var _skip: Button
 var _confirm: SkipConfirm = SkipConfirm.new()
 
 
-## Builds the page for app, whose arrival Sit in starts and Skip abandons once confirmed, and gives
-## Sit in the focus.
+## Builds the page for `app`. Sit in starts the arrival; Skip abandons it once confirmed. Sit in
+## gets the focus.
 func open(app: App) -> void:
 	var sheet: VBoxContainer = ScreenKit.centered_sheet(self, ScreenKit.ART.title_night)
 	_panel = ScreenKit.card_panel(sheet) as PanelContainer
@@ -54,17 +50,17 @@ func open(app: App) -> void:
 	_sit_in.grab_focus()
 
 
-## The sheet's paper, for tests.
+## The sheet's panel, for tests.
 func sheet_panel() -> PanelContainer:
 	return _panel
 
 
-## The page's heading, for tests.
+## The heading label, for tests.
 func title_label() -> Label:
 	return _title
 
 
-## The page's line, for tests.
+## The text line label, for tests.
 func line_label() -> Label:
 	return _line
 
@@ -79,11 +75,11 @@ func skip_button() -> Button:
 	return _skip
 
 
-## The question Skip asks before it goes to the title, for tests and the walks.
+## The confirmation shown when Skip is pressed, for tests and the walks.
 func confirm() -> SkipConfirm:
 	return _confirm
 
 
-## The page's line, for tests.
+## The page's text line, for tests.
 func text() -> String:
 	return tr("tutorial.arrival.text")

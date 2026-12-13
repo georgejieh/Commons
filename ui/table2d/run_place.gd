@@ -1,24 +1,24 @@
 class_name RunPlace
 extends RefCounted
-## Where the player is in the run as the calendar's leaf writes it, "Year 1 · Small Quota ·
-## Round 1 of 4", and every such line a run can show, so the leaf is cut for the longest.
+## Formats the player's position in the run, such as "Year 1 · Small Quota · Round 1 of 4",
+## and lists every such line so the calendar leaf can be sized for the longest.
 
-## The Years the leaf is cut for: every one-digit Year.
+## Number of Years the longest-line search covers (every one-digit Year).
 const YEARS_WRITTEN: int = 9
 
 
-## The place at a Year, a Set's type and a round of rounds.
-static func line(year: int, set_type: int, at_round: int, rounds: int) -> String:
+## Returns the position line for a Year, Set type and round number out of `rounds`.
+static func line(year: int, set_type: int, round_number: int, rounds: int) -> String:
 	var set_name: String = TranslationServer.translate("set.type.%d" % set_type)
-	var place: Dictionary = {"year": year, "set": set_name, "round": at_round, "rounds": rounds}
+	var place: Dictionary = {"year": year, "set": set_name, "round": round_number, "rounds": rounds}
 	return TranslationServer.translate("table.status").format(place)
 
 
-## Every place a run whose Sets play up to rounds rounds can show.
+## Returns every position line for runs whose Sets have up to `rounds` rounds.
 static func lines(rounds: int) -> Array[String]:
-	var made: Array[String] = []
+	var result: Array[String] = []
 	for set_type: int in RunState.SetType.size():
 		for year: int in range(1, YEARS_WRITTEN + 1):
-			for at_round: int in range(1, rounds + 1):
-				made.append(line(year, set_type, at_round, rounds))
-	return made
+			for round_number: int in range(1, rounds + 1):
+				result.append(line(year, set_type, round_number, rounds))
+	return result

@@ -1,15 +1,14 @@
 class_name CardBackRow
 extends VBoxContainer
-## Settings' card back row (ADR 0025): every design as a swatch on aged paper, an open
-## one drawn by the code-drawn back in its own inks with its name under it, the chosen one
-## ringed in red. A design not yet open is a blank sheet saying only when it opens. Mouse,
-## keyboard and gamepad pick a swatch; the choice applies at once and the screen saves it.
+## Settings row for choosing a card back. Each design is a swatch on aged paper showing the
+## back and its name, with the chosen one ringed in red. A locked design is a blank sheet
+## saying when it opens. The choice applies at once and is saved by the screen.
 
-## The size of a design's sheet, in pixels.
+## Size of a design's sheet, in pixels.
 const SWATCH: Vector2 = Vector2(176, 214)
-## The size a card back is drawn at on its sheet, in pixels.
+## Size a card back is drawn at on its sheet, in pixels.
 const BACK_SIZE: Vector2 = Vector2(88, 124)
-## The size of a design's name, at Standard text.
+## Size of a design's name at standard text.
 const NAME_SIZE: int = 20
 
 var _swatches: Array[AgedSheet] = []
@@ -39,12 +38,12 @@ func _init(finished_runs: int = 0) -> void:
 	add_child(row)
 
 
-## Every swatch in order, open and locked, for tests.
+## Returns every swatch in order, open and locked, for tests.
 func swatches() -> Array[AgedSheet]:
 	return _swatches.duplicate()
 
 
-## Each swatch's design ID, "" where it is locked.
+## Returns each swatch's design ID, "" where it is locked.
 func ids() -> Array[String]:
 	return _ids.duplicate()
 

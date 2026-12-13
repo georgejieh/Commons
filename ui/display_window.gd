@@ -1,66 +1,54 @@
 class_name DisplayWindow
 extends Node
-## Puts the game's window in the mode, size and vertical sync the player chose: once as
-## the app starts, before the launch gate can show its notice, and again whenever one of
-## them changes. The canvas is a fixed 1920x1080 stretched to the window, so the size
-## only means something for a window; in full screen the window is the screen.
-##
-## A new mode or size could leave a window the player cannot see or reach, such as
-## exclusive full screen on a screen that cannot show it, so it stands only once kept: a
-## notice asks, and unless Keep is chosen within display_check_seconds the mode and size
-## before it come back and are saved. Vertical sync cannot hide the window and needs no
-## asking.
-##
-## Only a launch of the game itself, on a real display, drives the window. A tool, the
-## playtest and the test run each run the tree under a script of their own, and a headless
-## run has no window: there the settings change and nothing else does.
+## Applies the chosen window mode, size and vertical sync at startup and whenever they change.
+## A new mode or size is reverted and saved unless the player keeps it within
+## display_check_seconds. Only a real launch with a display drives the window; elsewhere
+## only the settings change.
 
-## The settings' defaults, whose display_check_seconds is how long the player has to keep a
-## new mode.
+## The settings defaults; display_check_seconds is how long the player has to keep a new mode.
 const PARAMS: SettingsParams = SettingsStore.DEFAULTS
-## The window modes by the setting's value: a window, borderless full screen and exclusive
-## full screen.
+## Window modes by setting value: windowed, borderless full screen, exclusive full screen.
 const MODES: Array[Window.Mode] = [
 	Window.MODE_WINDOWED, Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN
 ]
-## The mode setting's value for a window, the first of MODES.
+## Mode setting value for a window, the first of MODES.
 const WINDOWED: int = 0
-## The setting that holds the window mode.
+## Setting key for the window mode.
 const MODE: String = "window_mode"
-## The setting that holds the window size.
+## Setting key for the window size.
 const SIZE: String = "window_size"
-## The setting that holds whether the window syncs to the display.
+## Setting key for vertical sync.
 const VSYNC: String = "vsync"
 
-## Puts the last window back when the player does not keep a new one in time.
+## Reverts to the last kept window when the player does not keep a new one in time.
 var revert_timer: Timer = Timer.new()
 var _host: Control
 var _window: Callable
-## The mode and size the player has kept, which a new one unkept goes back to.
+## Mode and size the player has kept; an unkept change reverts to these.
 var _kept_mode: int = 0
 var _kept_size: int = 0
 var _notice: SessionNotice = null
-## What had the focus when the notice came, which has it again once the notice goes.
+## Control that had focus when the notice opened; refocused when it closes.
 var _focus: Control = null
 var _restoring: bool = false
 
 
-## window is called with a Window.Mode, a size and whether to sync, to put the window so;
-## with none, the window is never touched. The notice stands over host.
+## `window` is called with a Window.Mode, a size and a vsync flag to set the window; if it
+## is invalid the window is never touched. The notice is added to `host`.
 func _init(host: Control, window: Callable) -> void:
 	_host = host
 	_window = window
 
 
-## The display for the app: one that drives its window on a launch of the game itself
-## with a display, and one that touches nothing otherwise.
+## Returns a display that drives the window on a real launch with a display, and one that
+## touches nothing otherwise.
 static func for_app(app: Control) -> DisplayWindow:
 	if not LaunchGate.guards(app) or DisplayServer.get_name() == "headless":
 		return DisplayWindow.new(app, Callable())
 	return DisplayWindow.new(app, DisplayWindow.drive.bind(app.get_window()))
 
 
-## Puts window in mode, at size when it is a window, centred on its screen.
+## Sets `window` to `mode` and vsync; when windowed, also sets `size` and centres it.
 static func drive(mode: Window.Mode, size: Vector2i, vsync: bool, window: Window) -> void:
 	var sync: DisplayServer.VSyncMode = (
 		DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED
@@ -72,7 +60,7 @@ static func drive(mode: Window.Mode, size: Vector2i, vsync: bool, window: Window
 		window.move_to_center()
 
 
-## The room a window has on the screen the game is on, or zero with no display.
+## Usable size of the screen the game is on, or zero with no display.
 static func usable_screen() -> Vector2i:
 	if DisplayServer.get_name() == "headless":
 		return Vector2i.ZERO
@@ -80,30 +68,30 @@ static func usable_screen() -> Vector2i:
 	return DisplayServer.screen_get_usable_rect(screen).size
 
 
-## The window sizes offered, by their index in window_sizes: those the screen has room
-## for, and always the smallest. With no screen known, all of them.
+## Indexes into window_sizes of the sizes that fit `usable`, always including the smallest.
+## With an unknown screen (zero), all of them.
 static func offered(usable: Vector2i) -> Array[int]:
-	var made: Array[int] = [0]
+	var indexes: Array[int] = [0]
 	for index: int in range(1, PARAMS.window_sizes.size()):
 		var size: Vector2i = PARAMS.window_sizes[index]
 		if usable == Vector2i.ZERO or (size.x <= usable.x and size.y <= usable.y):
-			made.append(index)
-	return made
+			indexes.append(index)
+	return indexes
 
 
-## The mode chosen, held inside MODES.
+## The chosen mode setting, clamped to the range of MODES.
 static func mode_chosen() -> int:
 	return clampi(int(Settings.value(MODE)), 0, MODES.size() - 1)
 
 
-## The window size chosen, by index: the largest offered at or under the one saved.
+## Index of the chosen window size: the largest offered size at or under the saved one.
 static func size_chosen(usable: Vector2i) -> int:
 	var chosen: int = int(Settings.value(SIZE))
-	var held: int = 0
+	var largest_fit: int = 0
 	for index: int in offered(usable):
 		if index <= chosen:
-			held = index
-	return held
+			largest_fit = index
+	return largest_fit
 
 
 func _ready() -> void:
@@ -118,7 +106,7 @@ func _ready() -> void:
 		Settings.changed.connect(_on_setting)
 
 
-## The notice asking whether to keep a new mode or size, while it shows, or null.
+## The keep-or-revert notice while it shows, else null.
 func notice() -> SessionNotice:
 	return _notice
 
@@ -128,14 +116,14 @@ func _on_setting(key: String) -> void:
 		return
 	var mode: int = mode_chosen()
 	var size: int = size_chosen(usable_screen())
-	var moved: bool = mode != _kept_mode or (mode == WINDOWED and size != _kept_size)
+	var has_changed: bool = mode != _kept_mode or (mode == WINDOWED and size != _kept_size)
 	_apply()
-	if moved and _notice == null:
+	if has_changed and _notice == null:
 		_focus = _host.get_viewport().gui_get_focus_owner()
 		_notice = SessionNotice.display_check(PARAMS.display_check_seconds, _keep, _restore)
 		_host.add_child(_notice)
 		revert_timer.start()
-	elif not moved:
+	elif not has_changed:
 		_kept_size = size
 
 
@@ -145,8 +133,8 @@ func _keep() -> void:
 	_close()
 
 
-## The mode and size kept before come back, on the sheet too, and are saved, so a window
-## the player could not see is never the one the game starts in.
+## Restores the last kept mode and size, updates the settings sheet and saves, so the game
+## never starts in a window the player could not see.
 func _restore() -> void:
 	_restoring = true
 	Settings.set_value(MODE, _kept_mode)

@@ -1,79 +1,73 @@
 class_name SeatPanel
 extends Container
-## One villager at the table, on their registration card on the desk glass (ADR 0046):
-## the portrait under the card's clip, with name, cards left and role level with its top,
-## what an information Cadre reveals across the card's width under them (ADR 0034, rule
-## 9), and their last words on a torn scrap tucked under the card's foot. The cards left
-## show as a small fan of backs as well as a figure; the front back carries the dread's
-## eye (BackEyes). The role line is centred in a band under the fan both cards keep, so
-## their rows stand level; the landlord's placard stands in it while the role line steps
-## aside.
-## The card count turns red at 2 and 1 cards and says so in words. A line types out in
-## step with the villager's voice (SeatSpeech).
+## One villager's card at the table: portrait, name, cards left and role, intel text from
+## an information Cadre, and the villager's last words on a scrap under the card. Cards left
+## show as a fan of card backs and a count that turns red at 2 and 1. The landlord's
+## placard replaces the role line. Speech types out in step with the villager's voice.
 
-## The player skipped the line typing out, so its voice should stop.
+## Emitted when the player skips the line typing out, so its voice should stop.
 signal speech_skipped(seat: int)
-## The line typing out finished or was skipped.
+## Emitted when the line typing out finishes or is skipped.
 signal speech_finished(seat: int)
 
-## The portrait's frame, in pixels.
+## Size of the portrait frame, in pixels.
 const PORTRAIT_BOX: Vector2 = Vector2(110, 138)
-## The picture inside the frame, after the frame's 4 px edge, in pixels.
+## Size of the picture inside the frame's 4 px edge, in pixels.
 const PICTURE_BOX: Vector2 = Vector2(102, 130)
-## A card back in the fan, in pixels.
+## Size of one card back in the fan, in pixels.
 const BACK_SIZE: Vector2 = Vector2(30, 42)
 ## Seconds a flashed word stays on the role line.
 const FLASH_HOLD: float = 0.9
-## What an information Cadre reveals, at Standard.
+## Font size of the intel line at Standard text size.
 const INTEL_SIZE: int = 17
-## The cards left, at Standard; fitted down, never under Standard, to the room beside the
-## fan.
+## Font size of the cards-left count at Standard text size. It shrinks to fit the room
+## beside the fan, but never below Standard.
 const COUNT_SIZE: int = 26
 
-## The seat this card shows; -1 until setup().
+## The seat this card shows; -1 until setup() is called.
 var seat: int = -1
-## The registration card itself, which the turn's glow takes the shape of.
+## The card panel itself; the turn's glow takes its shape.
 var card: PanelContainer = PanelContainer.new()
-## The villager's last words, on the scrap under the card's foot.
+## The villager's last words, shown on the scrap under the card.
 var speech_line: SeatSpeech = SeatSpeech.new()
-## The landlord's placard, shown while the seat holds the land.
+## The landlord's placard, shown while the seat is the landlord.
 var placard: SeatPlacard = SeatPlacard.new()
-## The placard's word.
+## The word label on the placard.
 var banner: Label = placard.word
-## The villager's name, beside the portrait.
+## The villager's name label, beside the portrait.
 var name_label: Label = Label.new()
-## The cards left, in words as well as ink.
+## The cards-left label, which uses words as well as colour.
 var count: Label = Label.new()
-## The seat's role in the round, or its bid while the bidding goes on.
+## The seat's role in the round, or its bid during bidding.
 var role: Label = Label.new()
-## What an information Cadre shows about this villager's hand; empty without one.
+## Text an information Cadre reveals about this villager's hand; empty without one.
 var intel_line: Label = Label.new()
-## The name, the count and the role, beside the portrait.
+## Container for the name, count and role, beside the portrait.
 var info: VBoxContainer = VBoxContainer.new()
-## The fan of card backs by the count.
+## The fan of card backs matching the count.
 var fan: BackFan = BackFan.new(BACK_SIZE)
-## The front card back, which carries the dread's eye.
+## The front card back, which carries the BackEyes overlay.
 var back: TextureRect = fan.front
-## The fan and the count, side by side.
+## Row holding the fan and the count.
 var count_row: HBoxContainer = HBoxContainer.new()
-## The count of cards the seat shows now.
+## Number of cards the seat currently shows.
 var shown_cards: int = 0
-## The portrait and the lines beside it.
+## Row holding the portrait and the info column.
 var row: HBoxContainer = HBoxContainer.new()
-## The office's marks on the household's record, over its photograph (ADR 0048).
+## The household's marks drawn over its photograph.
 var marks: HouseholdMarks = HouseholdMarks.new()
 var _scrap: PanelContainer = RoomKit.panel(RoomParts.SCRAP, RoomShadow.Kind.NONE, Vector4.ZERO)
 var _portrait: ClipPortrait = ClipPortrait.new(PICTURE_BOX)
 var _picture: TextureRect = _portrait.picture
-## True while the intel waits for an armed Campaign to be used or put down (ADR 0034).
+## True while the intel line is hidden because an armed Campaign is pending.
 var _intel_away: bool = false
 var _stack: VBoxContainer = VBoxContainer.new()
-## What the role line says at rest, and the tween that puts it back after a flash.
+## The role line's resting text, and the tween that restores it after a flash.
 var _role_text: String = ""
 var _flash: Tween = null
-## The placard's stamp while it lands, so a role that changes first can stop it.
+## The placard's landing stamp tween, kept so a role change can stop it.
 var _tag_stamp: Tween = null
-## True while no landlord is chosen, so the bidding's words are still on the scrap.
+## True while no landlord is chosen, so the bidding words are still on the scrap.
 var _open: bool = true
 
 
@@ -85,7 +79,7 @@ func _init() -> void:
 	_scrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scrap.add_child(speech_line)
 	_scrap.self_modulate.a = 0.0
-	# The scrap first, so the card lies over its top; the placard over the card.
+	# Add order sets draw order: scrap, then card over it, then placard over the card.
 	add_child(_scrap)
 	add_child(card)
 	add_child(marks.ration)
@@ -113,31 +107,32 @@ func _init() -> void:
 	speech_line.room_changed.connect(_stand_again)
 
 
-## Where the card's paint lies in a card wide across, its art's clear margin left out.
-static func card_paint(wide: float) -> Rect2:
-	return SeatPanel._card_box().painted_rect(Rect2(0.0, 0.0, wide, wide))
+## Returns the painted area of a square card `card_width` wide, excluding the art's clear
+## margin.
+static func card_paint(card_width: float) -> Rect2:
+	return SeatPanel._card_box().painted_rect(Rect2(0.0, 0.0, card_width, card_width))
 
 
 static func _card_box() -> RoomBox:
 	return RoomBox.new(RoomParts.CARD, RoomShadow.Kind.STANDS, TableDesk.DESK.card_inset)
 
 
-## The card above, at the height its lines need, and the scrap tucked under its foot.
+## Sizes the card to the height its lines need and places the scrap under it.
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_SORT_CHILDREN:
 		return
 	fit_child_in_rect(card, Rect2(0.0, 0.0, size.x, card.get_combined_minimum_size().y))
 	_lay_scrap()
-	# The card's own lines are sorted after this; the placard follows the role line then.
+	# The card's children are sorted after this, so place the placard once they have settled.
 	_lay_placard.call_deferred()
 
 
 func _get_minimum_size() -> Vector2:
-	var tall: Vector2 = card.get_combined_minimum_size()
-	return Vector2(tall.x, tall.y + speech_line.room_under())
+	var card_min: Vector2 = card.get_combined_minimum_size()
+	return Vector2(card_min.x, card_min.y + speech_line.room_under())
 
 
-## The name and the role beside the portrait.
+## Styles the name, count and role labels.
 func _build_lines() -> void:
 	name_label.theme_type_variation = CommonsTheme.TITLE
 	name_label.add_theme_font_size_override("font_size", TextSize.px(36))
@@ -146,7 +141,7 @@ func _build_lines() -> void:
 	role.theme_type_variation = CommonsTheme.EYEBROW
 
 
-## The fan and count of the cards left, and the intel line under the row.
+## Builds the card fan, count and intel line.
 func _build_count() -> void:
 	back.texture = CardBacks.picture(CardBacks.current())
 	back.add_child(BackEyes.new())
@@ -159,7 +154,7 @@ func _build_count() -> void:
 	intel_line.visible = false
 
 
-## The placard in the role row's band (SeatPlacard), and the hunger stamp beside the name.
+## Positions the placard in the role row's band and the ration mark beside the name.
 func _lay_placard() -> void:
 	placard.lay_in(card, role, fan, name_label)
 	var paint: Rect2 = SeatPanel._card_box().painted_rect(Rect2(Vector2.ZERO, card.size))
@@ -173,9 +168,8 @@ func setup(seat_index: int, display_name: String, portrait: Texture2D = null) ->
 	_picture.texture = portrait
 
 
-## The cards left in words as well as red ink (ADR 0035): "Only 2 cards" at two and
-## "Last card" at one, so the warning does not rest on colour alone. The fan shows a back
-## for each, as many as the room left beside the words holds.
+## Shows `cards` left as text ("Only 2 cards", "Last card"), red at two or fewer, so the
+## warning does not rely on colour alone. The fan shows as many backs as fit beside the text.
 func set_count(cards: int) -> void:
 	shown_cards = cards
 	var text: String = SeatPanel.count_text(cards)
@@ -183,7 +177,7 @@ func set_count(cards: int) -> void:
 		UiMotion.pulse(count)
 	count.text = text
 	count.add_theme_color_override("font_color", ScreenKit.SEAL if cards <= 2 else ScreenKit.INK)
-	# Print beside the portrait: it fits the room the card leaves, never under Standard.
+	# Fit the count to the room beside the portrait, never below Standard size.
 	var font: Font = count.get_theme_font("font")
 	var gap: float = count_row.get_theme_constant("separation")
 	var room: float = _info_room() - BACK_SIZE.x - gap
@@ -191,11 +185,11 @@ func set_count(cards: int) -> void:
 		return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= room
 	var fitted: int = TextSize.fit(COUNT_SIZE, COUNT_SIZE, fits)
 	count.add_theme_font_size_override("font_size", fitted)
-	var words: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fitted).x
-	fan.show_cards(cards, _info_room() - ceilf(words) - gap)
+	var text_width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fitted).x
+	fan.show_cards(cards, _info_room() - ceilf(text_width) - gap)
 
 
-## The cards-left line for a count: "Last card" at one, "Only 2 cards" at two, else "N cards".
+## Returns the cards-left text: "Last card" at one, "Only 2 cards" at two, else "N cards".
 static func count_text(cards: int) -> String:
 	if cards == 1:
 		return TranslationServer.translate("table.card_last")
@@ -203,11 +197,11 @@ static func count_text(cards: int) -> String:
 	return TranslationServer.translate(key).format({"count": cards})
 
 
-## Shows the seat's role: the landlord's placard, else teammate or peasant. The bidding's
-## words come off the scrap once the roles are set.
+## Shows the seat's role: the landlord placard, else teammate or peasant. Clears the bidding
+## words from the scrap once roles are set.
 func set_role(is_landlord: bool, teammate: bool) -> void:
 	var was_landlord: bool = placard.modulate.a > 0.5
-	# A stamp still landing would bring the placard back after the seat lost it.
+	# Stop a stamp still landing, or it would show the placard after the seat lost it.
 	if _tag_stamp != null and _tag_stamp.is_valid():
 		_tag_stamp.kill()
 		placard.scale = Vector2.ONE
@@ -224,32 +218,32 @@ func set_role(is_landlord: bool, teammate: bool) -> void:
 	if _open and not speech_line.is_typing():
 		say("")
 	_open = false
-	# Taking the seat tacks the placard to the card.
+	# Newly becoming landlord stamps the placard on.
 	if is_landlord and not was_landlord:
 		_tag_stamp = UiMotion.stamp(placard)
 		bump()
 
 
-## Shows what an information Cadre reveals about this hand, or nothing.
+## Shows the intel text an information Cadre reveals about this hand; empty hides it.
 func set_intel(text: String) -> void:
 	intel_line.text = text
 	intel_line.visible = not text.is_empty() and not _intel_away
-	# The card stands as tall as it needs, shorter again once the line goes.
+	# Resize the card to fit the line, and shrink it again when the line is cleared.
 	fit_intel(TextSize.px(INTEL_SIZE))
 
 
-## Sets the intel line at font_size, across the card's inner width. Its column may fit it
-## down, never under its Standard size (ADR 0034, rule 9).
+## Sets the intel line to `font_size` across the card's inner width, never below its
+## Standard size.
 func fit_intel(font_size: int) -> void:
-	var edges: float = card.get_theme_stylebox("panel").get_minimum_size().x
-	intel_line.custom_minimum_size.x = maxf(size.x - edges, 0.0)
+	var panel_margins: float = card.get_theme_stylebox("panel").get_minimum_size().x
+	intel_line.custom_minimum_size.x = maxf(size.x - panel_margins, 0.0)
 	intel_line.add_theme_font_size_override(
 		"font_size", maxi(font_size, TextSize.least(INTEL_SIZE))
 	)
 	_stand_again()
 
 
-## Puts the intel line away, taking no room, or brings it back.
+## Hides the intel line without it taking space when `away` is true, or shows it again.
 func put_away_intel(away: bool) -> void:
 	if away == _intel_away:
 		return
@@ -258,45 +252,42 @@ func put_away_intel(away: bool) -> void:
 	_stand_again()
 
 
-## The card at the height its lines need now, its width kept. Each cached minimum size
-## is thrown out by hand, innermost first: Godot can leave a stale one standing.
+## Resizes the card to the height its lines need, keeping its width. Minimum sizes are
+## invalidated by hand, innermost first, because Godot can leave a stale one cached.
 func _stand_again() -> void:
 	for control: Control in [intel_line, _stack, card, self]:
 		control.update_minimum_size()
 	size = Vector2(size.x, 0.0)
 
 
-## True while the intel line shows.
+## Returns true while the intel line is visible.
 func has_intel() -> bool:
 	return intel_line.visible
 
 
-## The type the intel line is set in now, which the column fits to the sheets.
+## Returns the intel line's current font size.
 func intel_size() -> int:
 	return intel_line.get_theme_font_size("font_size")
 
 
-## The intel line as shown, or empty while it is hidden, for tests.
+## Returns the intel text, or empty while hidden. Used by tests.
 func intel() -> String:
 	return intel_line.text if intel_line.visible else ""
 
 
-## No landlord is chosen yet: the seat has no role, so its line says nothing until the
-## seat bids, and the placard comes down. A seat is no peasant while the landlord seat is
-## open.
+## Clears the seat's role and placard because no landlord is chosen yet.
 func set_open() -> void:
 	set_role(false, false)
 	_rest_role("")
 	_open = true
 
 
-## Says what the seat did in the bidding, in place of its role, until a landlord is
-## chosen and every seat has a role to show.
+## Shows `text` (the seat's bid) in place of its role until a landlord is chosen.
 func set_bid(text: String) -> void:
 	_rest_role(text)
 
 
-## Shows text on the role line for a moment, such as a pass, then the role again.
+## Shows `text` on the role line briefly, such as a pass, then restores the role.
 func flash(text: String) -> void:
 	_show_role(text.to_upper())
 	UiMotion.pulse(role)
@@ -306,7 +297,7 @@ func flash(text: String) -> void:
 	_flash.tween_callback(func() -> void: _show_role(_role_text))
 
 
-## A small swell of the whole card, when its villager does something.
+## Pulses the whole card to show its villager acted.
 func bump() -> void:
 	UiMotion.pulse(self)
 
@@ -317,15 +308,15 @@ func _rest_role(text: String) -> void:
 		_show_role(_role_text)
 
 
-## The role line is print on the sheet beside the portrait (ADR 0034): it fits the room
-## the sheet leaves it, never under its Standard size, so the sheet keeps its width.
+## Sets the role line to `text`, fitted to the room beside the portrait but never below
+## Standard size, so the card keeps its width.
 func _show_role(text: String) -> void:
 	role.text = text
-	# The placard stands in the role line's place; a flashed word shows over it for a moment.
-	var flashed: bool = text != _role_text
-	var tacked: bool = placard.modulate.a > 0.5
-	role.modulate.a = 1.0 if flashed or not tacked else 0.0
-	placard.visible = not (flashed and tacked)
+	# The placard replaces the role line; a flashed word shows over it briefly.
+	var is_flashed: bool = text != _role_text
+	var has_placard: bool = placard.modulate.a > 0.5
+	role.modulate.a = 1.0 if is_flashed or not has_placard else 0.0
+	placard.visible = not (is_flashed and has_placard)
 	var font: Font = role.get_theme_font("font")
 	var room: float = _info_room()
 	var fits: Callable = func(font_size: int) -> bool:
@@ -334,18 +325,18 @@ func _show_role(text: String) -> void:
 	role.add_theme_font_size_override("font_size", TextSize.fit(base, base, fits))
 
 
-## The width beside the portrait inside the sheet, or no limit before the sheet is sized.
+## Returns the width available beside the portrait, or INF before the card is sized.
 func _info_room() -> float:
 	if size.x <= 0.0:
 		return INF
-	var edges: float = card.get_theme_stylebox("panel").get_minimum_size().x
-	return size.x - edges - PORTRAIT_BOX.x - row.get_theme_constant("separation")
+	var panel_margins: float = card.get_theme_stylebox("panel").get_minimum_size().x
+	return size.x - panel_margins - PORTRAIT_BOX.x - row.get_theme_constant("separation")
 
 
-## Shows a line, typing out at the voice plan's reveal times when it has them.
+## Shows `text`, typing it out at the `reveal` times when given.
 func say(text: String, reveal: PackedFloat32Array = PackedFloat32Array()) -> void:
 	speech_line.say(text, reveal)
-	# The scrap shows only while it holds words, at once as wide as they need.
+	# The scrap is visible only while it holds words.
 	_scrap.self_modulate.a = 0.0 if text.is_empty() else 1.0
 	_lay_scrap()
 
@@ -354,34 +345,34 @@ func _lay_scrap() -> void:
 	fit_child_in_rect(_scrap, speech_line.lay(size.x, card.get_combined_minimum_size().y))
 
 
-## Shows the rest of a line still typing out. True if one was.
+## Shows the rest of a line still typing out. Returns true if one was.
 func skip_speech() -> bool:
 	return speech_line.skip()
 
 
-## True while the villager's line is still typing out, for tests.
+## Returns true while the villager's line is typing out. Used by tests.
 func is_typing() -> bool:
 	return speech_line.is_typing()
 
 
-## Characters of the current line shown so far.
+## Returns the number of characters of the current line shown so far.
 func shown_characters() -> int:
 	return speech_line.shown_characters()
 
 
-## Dims the portrait for a moment, as a flicker. The tween belongs to the picture, so it
-## dies with it.
+## Flickers the portrait dark for `seconds`. The tween belongs to the picture, so it ends
+## with it.
 func blink(seconds: float) -> void:
 	var tween: Tween = _picture.create_tween()
 	tween.tween_property(_picture, "modulate:v", 0.1, seconds * 0.3)
 	tween.tween_property(_picture, "modulate:v", 1.0, seconds * 0.7)
 
 
-## The portrait's box on screen, for tests.
+## Returns the portrait's screen rect. Used by tests.
 func portrait_rect() -> Rect2:
 	return _portrait.get_global_rect()
 
 
-## The villager's last words as shown, for tests.
+## Returns the villager's last words as shown. Used by tests.
 func speech() -> String:
 	return speech_line.text

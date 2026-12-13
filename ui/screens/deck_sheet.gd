@@ -1,41 +1,35 @@
 class_name DeckSheet
 extends Control
-## The deck sheet (ADR 0041): a sheet over the page that shows the communal deck, all 54
-## cards as real faces with their marks, a rank to a group in rank order, and the private
-## plot's cards after them, with a legend of the marks the run holds. Each group's name
-## gives its count where an exchange made it differ from a plain deck's, and the slip
-## over a card the state store put in the deck names the card it replaced (ADR 0042). It
-## opens read-only from both shops and the table, and in choosing mode for a DeckChoice,
-## a shop's desk or an exchange, where the player picks one deck card, reads what will
-## happen to it, and confirms or backs out. A hover or the cursor names a card's marks in
-## the slip beside it. While open it keeps the focus and every key; Cancel closes it.
+## Sheet over the page showing the communal deck and the private plot's cards with a legend
+## of the run's marks. It opens read-only from the shops and the table, or in choosing mode for
+## a DeckChoice, where the player picks a card and confirms. While open it keeps focus and keys.
 
-## Sent each time the sheet closes, whichever way it was closed.
+## Sent each time the sheet closes, however it was closed.
 signal closed
-## The choice was made on the card: the page shows what it did.
+## The choice was made on the card `card_id`; the page shows what it did.
 signal chosen(card_id: int)
 
-## The scene the card coming into the deck is shown with, the same face the table draws.
+## Scene the card coming into the deck is shown with, the same face the table draws.
 const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
 
-## The veil over the page behind the sheet.
+## Veil over the page behind the sheet.
 const DIM: Color = Color(0.05, 0.03, 0.02, 0.6)
-## The gap between the sheet's paper and the screen's edge, in pixels.
+## Gap between the sheet's paper and the screen's edge, in pixels.
 const MARGIN: float = 24.0
-## The padding inside the sheet's paper, in pixels.
+## Padding inside the sheet's paper, in pixels.
 const PADDING: int = 28
-## The gap between the parts of the sheet's column, in pixels.
+## Gap between the parts of the sheet's column, in pixels.
 const SPACING: int = 10
-## The size of the status line, at Standard text.
+## Size of the status line at standard text.
 const RULE_SIZE: int = 20
-## The size of the legend's entries, at Standard text.
+## Size of the legend's entries at standard text.
 const LEGEND_SIZE: int = 18
-## The stamp that marks a card as the player's, beside the enhancements in the legend.
+## Legend key for the stamp marking a card as the player's, shown beside the enhancements.
 const STAMP: String = "stamp"
 
 ## The key to the marks on the cards.
 var legend: HBoxContainer = HBoxContainer.new()
-## The scroll the deck's cards stand in.
+## The scroll the deck's cards sit in.
 var scroll: ScrollContainer = ScrollContainer.new()
 ## The sheet's heading.
 var title_label: Label = ScreenKit.styled("", CommonsTheme.TITLE)
@@ -48,7 +42,7 @@ var _status: Label = ScreenKit.label("", RULE_SIZE)
 var _confirm: Button = ScreenKit.button("", CommonsTheme.PRIMARY)
 var _back: Button = ScreenKit.button("", CommonsTheme.SECONDARY)
 var _slip: DetailSlip = DetailSlip.new()
-## The card coming into the deck, beside the heading, while an exchange is chosen.
+## The card coming into the deck, shown beside the heading while an exchange is chosen.
 var _incoming: CardView = null
 
 
@@ -73,7 +67,7 @@ func _ready() -> void:
 	titles.add_theme_constant_override("separation", 0)
 	titles.add_child(_eyebrow)
 	titles.add_child(title_label)
-	# A card's slip keeps off the sheet's heading as it keeps off the rank names.
+	# A card's slip keeps clear of the heading, as it does of the rank names.
 	title_label.add_to_group(SlipPlacer.KEEP_CLEAR)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	legend.add_theme_constant_override("separation", 18)
@@ -88,7 +82,7 @@ func _ready() -> void:
 	column.add_child(scroll)
 	ScrollFade.over(scroll)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# The slip under the last row of cards would lie on it.
+	# A slip under the last row of cards would cover the status line.
 	_status.add_to_group(SlipPlacer.KEEP_CLEAR)
 	var buttons: HBoxContainer = ScreenKit.row([_confirm, _back])
 	column.add_child(ScreenKit.row([_status, buttons]))
@@ -97,12 +91,12 @@ func _ready() -> void:
 	_board.cursor_moved.connect(_on_cursor)
 	_board.picked_card.connect(_on_picked)
 	add_child(_slip)
-	# The sheet covers the page, so its slip keeps off the sheet's buttons and names alone.
+	# The sheet covers the page, so its slip keeps clear of the sheet's buttons and names.
 	_slip.within = self
 	resized.connect(_fit)
 
 
-## Gives the sheet the run controller it reads the deck from, and prepares the card board.
+## Sets the run controller the sheet reads the deck from, and prepares the card board.
 func setup(controller: RunController) -> void:
 	_controller = controller
 	_board.prepare()
@@ -133,12 +127,12 @@ func paper() -> Control:
 	return _paper
 
 
-## The slip beside the sheet that names the card under the cursor, for tests and the playtest.
+## The slip that names the card under the cursor, for tests and the playtest.
 func slip() -> DetailSlip:
 	return _slip
 
 
-## The line beside the buttons, saying what picking the card does or why it cannot, for tests.
+## The status line beside the buttons, for tests: what picking the card does or why it cannot.
 func status_text() -> String:
 	return _status.text
 
@@ -156,8 +150,8 @@ func open_deck() -> void:
 	_open(false)
 
 
-## Opens on the deck for the player to pick a card for choice: a desk's mark, or the card
-## an exchange takes out.
+## Opens on the deck for the player to pick a card for `choice`: a desk's mark, or the card an
+## exchange takes out.
 func open_choice(choice: DeckChoice) -> void:
 	_choice = choice
 	_eyebrow.text = choice.eyebrow()
@@ -165,7 +159,7 @@ func open_choice(choice: DeckChoice) -> void:
 	_open(true)
 
 
-## Closes the sheet, puts the slip away, clears the board and sends closed.
+## Closes the sheet, hides the slip, clears the board and emits `closed`.
 func close() -> void:
 	if not visible:
 		return
@@ -196,7 +190,7 @@ func _open(choosing: bool) -> void:
 	UiMotion.enter([_paper] as Array[Control])
 
 
-## The room the cards may take: the paper's inside, less the heading and the buttons.
+## Returns the space the cards may take: the paper's inside, less the heading and the buttons.
 func _room() -> Vector2:
 	var inside: Vector2 = get_viewport_rect().size - Vector2.ONE * (MARGIN + PADDING) * 2.0
 	var header: float = (
@@ -213,8 +207,8 @@ func _fit() -> void:
 		_board.lay_out(_room())
 
 
-## One entry for each mark the deck or the plot holds now: its drawn mark, its name and
-## how many cards carry it, explained in the sheet's slip while hovered.
+## Rebuilds the legend with one entry per mark the deck or plot holds: its drawn mark, name and
+## card count, explained in the slip while hovered.
 func _show_legend(cards: Array[CardInstance]) -> void:
 	ScreenKit.clear(legend)
 	var counts: Dictionary[String, int] = {}
@@ -224,9 +218,9 @@ func _show_legend(cards: Array[CardInstance]) -> void:
 		if CardMark.draws(card.enhancement_id()):
 			counts[card.enhancement_id()] = counts.get(card.enhancement_id(), 0) + 1
 	if counts.is_empty():
-		var none: Label = ScreenKit.label(tr("deck.legend.none"), LEGEND_SIZE)
-		none.autowrap_mode = TextServer.AUTOWRAP_OFF
-		legend.add_child(none)
+		var none_label: Label = ScreenKit.label(tr("deck.legend.none"), LEGEND_SIZE)
+		none_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		legend.add_child(none_label)
 		return
 	for mark: String in [STAMP] + CardInstance.ENHANCEMENTS:
 		if counts.has(mark):
@@ -235,24 +229,24 @@ func _show_legend(cards: Array[CardInstance]) -> void:
 
 func _legend_entry(mark: String, count: int) -> Control:
 	var kind: CardMark.Kind = CardMark.Kind.STAMP if mark == STAMP else CardMark.KINDS[mark]
-	var drawn: CardMark = CardMark.new(kind)
-	drawn.visible = true
+	var mark_icon: CardMark = CardMark.new(kind)
+	mark_icon.visible = true
 	var words: Label = ScreenKit.label(
 		tr("deck.legend.entry").format({"mark": mark_name(mark), "count": count}), LEGEND_SIZE
 	)
-	# A wrapping label in a row is given the width of one letter.
+	# A wrapping label in a row gets the width of one letter.
 	words.autowrap_mode = TextServer.AUTOWRAP_OFF
-	var entry: HBoxContainer = ScreenKit.row([drawn, words], 6)
+	var entry: HBoxContainer = ScreenKit.row([mark_icon, words], 6)
 	_slip.follow(entry, "", Keywords.meaning(mark))
 	return entry
 
 
-## The name of a mark by its id, as the legend and the slips say it.
+## Returns the name of the mark `mark`, as the legend and slips show it.
 static func mark_name(mark: String) -> String:
 	return TranslationServer.translate("keyword.%s.name" % mark)
 
 
-## The marks a card carries, by name: its enhancement's, then the player's stamp.
+## Returns the names of the marks `card` carries: its enhancement's, then the player's stamp.
 static func marks(card: CardInstance) -> PackedStringArray:
 	var names: PackedStringArray = []
 	if CardMark.draws(card.enhancement_id()):
@@ -262,7 +256,7 @@ static func marks(card: CardInstance) -> PackedStringArray:
 	return names
 
 
-## The marks a card carries, in words whose keywords the slip explains.
+## Returns the marks `card` carries as text, with keywords the slip explains.
 static func marks_text(card: CardInstance) -> String:
 	var names: PackedStringArray = marks(card)
 	if names.is_empty():
@@ -280,8 +274,8 @@ func _on_cursor(card_id: int) -> void:
 	if _board.is_plot(card_id):
 		title = tr("deck.plot_card").format({"card": title})
 	elif _controller.store.replaced(card_id) != null:
-		var plain: String = CardName.of(_controller.store.replaced(card_id))
-		rule = tr("deck.exchanged").format({"marks": rule, "card": plain})
+		var replaced_name: String = CardName.of(_controller.store.replaced(card_id))
+		rule = tr("deck.exchanged").format({"marks": rule, "card": replaced_name})
 	_slip.show_for(view, title, rule)
 
 
@@ -290,14 +284,15 @@ func _on_picked(_card_id: int) -> void:
 	_link_focus()
 
 
-## What the choice would do to the picked card, or why it cannot, and the confirm ticket.
-## Read-only, how many cards the state store has exchanged.
+## Updates the status line and confirm ticket. In choosing mode it shows what the choice would
+## do to the picked card, or why it cannot. Read-only, it shows how many cards the state store
+## has exchanged.
 func _show_choice() -> void:
 	if _choice == null:
-		var changed: int = _controller.store.exchanged_count()
+		var exchange_count: int = _controller.store.exchanged_count()
 		_status.text = tr("deck.how")
-		if changed > 0:
-			_status.text += " " + tr("deck.exchanges").format({"count": changed})
+		if exchange_count > 0:
+			_status.text += " " + tr("deck.exchanges").format({"count": exchange_count})
 		return
 	_confirm.text = _choice.confirm_text()
 	var picked: int = _board.picked
@@ -318,12 +313,12 @@ func _on_confirm() -> void:
 	if not _choice.commit(_controller, picked):
 		_show_choice()
 		return
-	# Told before closed, so whatever waits on the choice knows it was made.
+	# Emitted before closed, so anything waiting on the choice knows it was made.
 	chosen.emit(picked)
 	close()
 
 
-## The focus stays on the sheet: the cards above, the buttons in a row under them.
+## Keeps focus on the sheet: the cards above, the buttons in a row under them.
 func _link_focus() -> void:
 	var row: Array[Control] = [_back]
 	if _confirm.visible and not _confirm.disabled:

@@ -1,28 +1,28 @@
 class_name RoundResult
 extends RefCounted
-## The player's result in one finished round, as its summary reads it from the events.
+## The player's result in one finished round, read from the run events.
 
-## Whether the player's side won.
+## True if the player's side won.
 var won: bool = false
-## What the player scored, in Grain.
+## Grain the player scored.
 var score: float = 0.0
-## What the Commons paid the player.
+## Amount the Commons paid the player.
 var share: int = 0
-## Whether Overfulfillment's stake was settled in the round.
+## True if Overfulfillment's stake was settled in the round.
 var staked: bool = false
-## Whether the stake settled was won.
+## True if the settled stake was won.
 var stake_won: bool = false
-## What the bank held once the stake was settled.
+## Bank amount once the stake was settled.
 var banked: float = 0.0
-## Whether Grain Tax took from the bank.
+## True if Grain Tax took from the bank.
 var taxed: bool = false
-## What Grain Tax took.
+## Amount Grain Tax took.
 var tax: float = 0.0
-## Whether Overtime voided the bank.
+## True if Overtime voided the bank.
 var voided: bool = false
 
 
-## The player's result in the last finished round of events, or null when none has.
+## The player's result in the last finished round of `events`, or null if none finished.
 static func last(events: Array[RunEvent]) -> RoundResult:
 	var result: RoundResult = RoundResult.new()
 	var finished: RoundResult = null
@@ -41,7 +41,7 @@ static func last(events: Array[RunEvent]) -> RoundResult:
 	return finished
 
 
-## Takes in one of the player's own events.
+## Updates the result from one of the player's own events.
 func read(event: RunEvent) -> void:
 	match event.type:
 		RunEvent.Type.ROUND_SCORED:

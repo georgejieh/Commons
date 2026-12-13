@@ -1,31 +1,19 @@
 class_name TableColumns
 extends RefCounted
-## The table's two side columns under the seats (ADR 0034, rules 6 to 10). Each gives way
-## in a fixed order until what it holds fits; nothing in either is ever laid over
-## another piece.
-##
-## Left, between the left seat's top and the brigade notice's foot: the seat, then the
-## Campaign tray, then the notice. The tray shows no heading at the table, since each of
-## its slips says Campaign, and its leaflets rest NOTICE_GAP over the notice where the
-## seat leaves the room. Where it does not fit, the notice is taken down; then the
-## seat's intel line fits its type down, never under Standard; then the seat's words do
-## the same, so the room kept for their scrap under the card shrinks; then, with nothing
-## armed, the tray gives up the room it keeps over its leaflets for a lift.
-##
-## Right, between the right seat's top and the action column at its tallest, which is its
-## height at Standard since the prompt's box is (rule 10): the seat, then the rules slip,
-## then the brigade roster at the column's foot. The roster is taken down first; then the
-## slip names its rules, then fits their type down; then the seat's intel line fits its
-## type down; only then is the slip counted.
+## Lays out the table's two side columns under the seats so nothing overlaps. Each column
+## gives way in a fixed order until its contents fit.
+## Left: drop the brigade notice, then shrink the seat's intel and speech text, then the
+## tray's lift room. Right: drop the roster, then the slip's rule names, then shrink rule
+## text, then the seat's intel text.
 
-## Between a seat's foot and what stands under it, and above the action column.
+## Gap between a seat's bottom and the piece below it, and above the action column.
 const GAP: float = 8.0
-## Between the seat's foot and the tray.
+## Gap between the seat's bottom and the tray.
 const TRAY_GAP: float = 4.0
-## Between the tray and the notice, as between the notice and the strip (ADR 0046).
+## Gap between the tray and the notice, and between the notice and the strip.
 const NOTICE_GAP: float = 12.0
 
-## How many times a column has been laid out, for tests.
+## Number of column layouts run so far. Used by tests.
 var refits: int = 0
 
 var _left: SeatPanel
@@ -34,17 +22,16 @@ var _tray: CampaignTray
 var _dressing: DreadDressing
 var _strip: DebuffStrip
 var _actions: ActionBar
-## The action column's top at its tallest, measured once the table is laid out.
+## Top of the action column at its tallest, measured once the table is laid out.
 var _floor: float = -1.0
-## True while a second layout is waiting for the frame's end.
+## True while a second layout is queued for the end of the frame.
 var _again: bool = false
-## True while a column is being laid out, so a signal it sets off cannot start another.
+## True while a column is being laid out, so signals it triggers cannot start another.
 var _fitting: bool = false
 
 
-## Gives the columns the seats, the Campaign tray, the dressing, the rules slip and the action bar
-## they lay out, and lays the right column out whenever the slip is read, and the left
-## whenever the tray changes or shows the leaflets held afresh.
+## Sets the seats, tray, dressing, rules slip and action bar to lay out. The right column
+## is laid out when the slip is shown; the left when the tray changes or refreshes.
 func setup(
 	seats: Dictionary[int, SeatPanel],
 	tray: CampaignTray,
@@ -60,14 +47,12 @@ func setup(
 	_actions = actions
 	strip.shown.connect(fit_right)
 	tray.changed.connect(fit_left)
-	# The leaflets held can change with no change to the tray's own state.
+	# The held leaflets can change without the tray's own state changing.
 	tray.refreshed.connect(fit_left)
 
 
-## Lays both columns out now, and once more when the frame's layout has settled, since a
-## seat's lines take their final size only then. A layout is never started by a size
-## change it made: it runs on the table's own moments (the queue drained, the rules read
-## again, a Campaign armed or put down), and a call made while one runs does nothing.
+## Lays both columns out now and again once the frame's layout has settled, because a
+## seat's lines reach their final size only then. Calls made during a layout are ignored.
 func fit() -> void:
 	fit_left()
 	fit_right()
@@ -83,7 +68,7 @@ func _fit_again() -> void:
 		fit_right()
 
 
-## The seat, the tray and the notice, in that order down the left edge.
+## Lays out the left column: the seat, the tray and the notice, top to bottom.
 func fit_left() -> void:
 	if _fitting:
 		return
@@ -96,38 +81,38 @@ func fit_left() -> void:
 	if not _tray.visible:
 		_dressing.take_down_notice(false)
 	elif not _fit_tray() and _tray.armed_slot() >= 0 and _left.has_intel():
-		# Rule 8's last step: the seat's intel waits until the Campaign is used or put down.
+		# Last resort: hide the seat's intel until the Campaign is used or put down.
 		_left.put_away_intel(true)
 		_fit_words(TextSize.px(SeatSpeech.SIZE))
 		_fit_tray()
 	_fitting = false
 
 
-## Steps the left column down until the tray fits; false when even the last step leaves
-## it short.
+## Shrinks the left column step by step until the tray fits. Returns false if even the last
+## step leaves it too tall.
 func _fit_tray() -> bool:
-	var size: int = _left.intel_size()
-	var least: int = TextSize.least(SeatPanel.INTEL_SIZE)
-	var words: int = _left.speech_line.type_size()
+	var intel_px: int = _left.intel_size()
+	var least_px: int = TextSize.least(SeatPanel.INTEL_SIZE)
+	var words_px: int = _left.speech_line.type_size()
 	var lift_kept: bool = true
 	while true:
-		# The leaflets rest NOTICE_GAP over the notice where the seat leaves the room, and
-		# keep that place when one is armed, so arming moves none of them.
-		var over: float = _dressing.notice_top() - NOTICE_GAP
-		var top: float = maxf(_tray_top(), over - _tray.resting_height())
-		var tall: float = _tray.standing_height(false)
-		if top + tall <= over:
+		# The leaflets sit NOTICE_GAP above the notice when the seat leaves room, and keep
+		# that position when one is armed so arming does not move them.
+		var notice_limit: float = _dressing.notice_top() - NOTICE_GAP
+		var top: float = maxf(_tray_top(), notice_limit - _tray.resting_height())
+		var tray_height: float = _tray.standing_height(false)
+		if top + tray_height <= notice_limit:
 			_settle_tray(top, false)
 			return true
-		if top + tall <= DreadDressing.notice_at().end.y:
+		if top + tray_height <= DreadDressing.notice_at().end.y:
 			_settle_tray(top, true)
 			return true
-		if size > least and _left.has_intel():
-			size -= 1
-			_left.fit_intel(size)
-		elif words > TextSize.least(SeatSpeech.SIZE):
-			words -= 1
-			_fit_words(words)
+		if intel_px > least_px and _left.has_intel():
+			intel_px -= 1
+			_left.fit_intel(intel_px)
+		elif words_px > TextSize.least(SeatSpeech.SIZE):
+			words_px -= 1
+			_fit_words(words_px)
 		elif lift_kept and _tray.armed_slot() < 0:
 			lift_kept = false
 			_tray.keep_lift_room(false)
@@ -137,12 +122,12 @@ func _fit_tray() -> bool:
 	return false
 
 
-## Sets the most the left seat's words are set at, and so the room it keeps for them.
+## Sets the left seat's maximum speech font size, which sets the room reserved for it.
 func _fit_words(px: int) -> void:
 	_left.speech_line.fit_type(px)
 
 
-## The seat, the rules slip and the roster, in that order down the right edge.
+## Lays out the right column: the seat, the rules slip and the roster, top to bottom.
 func fit_right() -> void:
 	if _fitting:
 		return
@@ -152,36 +137,36 @@ func fit_right() -> void:
 	_place_strip()
 	_strip.allow_count = false
 	_strip.refit()
-	var size: int = _right.intel_size()
-	var least: int = TextSize.least(SeatPanel.INTEL_SIZE)
-	while _right.has_intel() and not _strip.fits() and size > least:
-		size -= 1
-		_right.fit_intel(size)
+	var intel_px: int = _right.intel_size()
+	var least_px: int = TextSize.least(SeatPanel.INTEL_SIZE)
+	while _right.has_intel() and not _strip.fits() and intel_px > least_px:
+		intel_px -= 1
+		_right.fit_intel(intel_px)
 		_place_strip()
 		_strip.refit()
 	if not _strip.fits():
 		_strip.allow_count = true
 		_strip.refit()
-	# The roster keeps clear of the slip's place though no rule is in force yet.
-	var slip: float = maxf(_strip.standing(), _strip.size.y)
-	_dressing.hang_roster(_strip_top() + slip + GAP, floor_top() - GAP)
+	# Keep the roster clear of the slip's space even when no rule is in force yet.
+	var strip_height: float = maxf(_strip.standing(), _strip.size.y)
+	_dressing.hang_roster(_strip_top() + strip_height + GAP, floor_top() - GAP)
 	_fitting = false
 
 
-## The action column's top with the prompt's box over its tallest row, playing or
-## bidding: never higher than at Standard (ADR 0034, rule 10). On the desk the slip lies
-## over the hand's right end, so the floor is also a lifted card's top (ADR 0046).
+## Returns the top of the action column with the prompt box over its tallest row (playing or
+## bidding), never higher than at Standard text size. Also limited to the top of a lifted
+## hand card, because the slip overlaps the hand's right end.
 func floor_top() -> float:
 	if _floor < 0.0:
-		var tall: float = 0.0
+		var column_height: float = 0.0
 		for bidding: bool in [false, true]:
-			tall = maxf(tall, _actions.tallest(bidding))
-		var lifted: float = TableDesk.DESK.hand.position.y - HandView.LIFT
-		_floor = minf(_actions.held().end.y - tall, lifted)
+			column_height = maxf(column_height, _actions.tallest(bidding))
+		var lifted_top: float = TableDesk.DESK.hand.position.y - HandView.LIFT
+		_floor = minf(_actions.held().end.y - column_height, lifted_top)
 	return _floor
 
 
-## The slip's room as the right seat stands now.
+## Returns the vertical room available for the slip below the right seat.
 func _strip_room() -> float:
 	return floor_top() - GAP - _strip_top()
 

@@ -1,17 +1,11 @@
 class_name SellDesk
 extends RefCounted
-## Selling back what the player holds, in either shop (ADR 0040): each held Cadre on the
-## board and each held Campaign in the tray carries a SellTag that names what this
-## counter pays for it. Its rules show in the shop's slip while the paper has the focus,
-## as the engine's tooltip shows them under the pointer. A sale goes through the run
-## controller; the screen hears of it from the run's CADRE_SOLD or CAMPAIGN_SOLD event,
-## counts the coupons up and shows the freed place. The tickets follow the tray: whenever
-## it lays out what is held again, as after a Campaign is bought or used here, every
-## ticket names the item now on its paper, and a question left on a paper whose item
-## changed is taken back.
+## Sell-back of held items in either shop. Each held Cadre on the board and each held
+## Campaign in the tray gets a SellTag showing its price. Sales go through the run
+## controller; the CADRE_SOLD and CAMPAIGN_SOLD events trigger `sold`. Tags are refreshed
+## whenever the tray lays out its items again.
 
-## A sale went through: the coupons and the board changed. campaign is set for a held
-## Campaign, clear for a held Cadre.
+## A sale went through. `campaign` is true for a Campaign, false for a Cadre.
 signal sold(campaign: bool)
 
 var _app: App
@@ -24,7 +18,7 @@ var _busy: Callable
 var _tags: Dictionary[Control, SellTag] = {}
 
 
-## Offers what board and tray hold.
+## Attaches tags to the items held on `board` and `tray`.
 func setup(shop: StallContext, board: NoticeBoard, tray: CampaignTray) -> void:
 	_app = shop.app
 	_market = shop.market
@@ -37,7 +31,7 @@ func setup(shop: StallContext, board: NoticeBoard, tray: CampaignTray) -> void:
 	tray.refreshed.connect(refresh)
 
 
-## Offers every held item for sale at this counter's price now.
+## Updates every held item's tag with its current sale price.
 func refresh() -> void:
 	var controller: RunController = _app.controller
 	var cadres: Array[String] = controller.run.held_cadres()
@@ -61,7 +55,7 @@ func refresh() -> void:
 			tag.withdraw()
 
 
-## The tag on a held item's paper, for tests: a board card or a tray leaflet.
+## The tag on a held item's paper (a board card or tray leaflet), for tests.
 func tag_on(paper: Control) -> SellTag:
 	return _tags.get(paper)
 
@@ -76,7 +70,7 @@ func _tag(paper: Control, campaign: bool) -> SellTag:
 	return tag
 
 
-## Where paper stands among the held items of its kind.
+## Index of `paper` among the held items of its kind, or -1.
 func _index(paper: Control, campaign: bool) -> int:
 	if campaign:
 		return (paper as CampaignLeaflet).slot
@@ -90,7 +84,7 @@ func _index(paper: Control, campaign: bool) -> int:
 
 
 func _sell(paper: Control, campaign: bool) -> void:
-	# The arrival teaches buying; it refuses a sale as it refuses any step it is not on.
+	# The tutorial refuses a sale unless it is on the sell step.
 	if bool(_busy.call()) or not _app.arrival.attempt("sell"):
 		return
 	var index: int = _index(paper, campaign)
@@ -100,7 +94,7 @@ func _sell(paper: Control, campaign: bool) -> void:
 		_app.controller.sell_cadre(index, _market)
 
 
-## The rules of a focused paper's item in the shop's slip, for keyboard and gamepad.
+## Shows the focused item's rules in the shop's slip, for keyboard and gamepad.
 func _explain(focused: bool, paper: Control, campaign: bool) -> void:
 	if not focused:
 		_slip.hide_for(paper)

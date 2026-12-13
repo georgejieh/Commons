@@ -1,18 +1,17 @@
 class_name TableSeatRow
 extends RefCounted
-## The two villagers' registration cards along the top of the desk glass (ADR 0046): seat
-## 1 acts after you, so it lies on your right; seat 2 on your left, the same distance from
-## the play's middle. It keeps each card's count, role and intel in step with the events
-## as the table plays them, without waiting for the queue to drain.
+## The two villagers' seat panels along the top of the desk glass. Seat 1 acts after the
+## player and sits on the right, seat 2 on the left. It keeps each panel's count, role and
+## intel in step with the events as the table plays them, without waiting for the queue to drain.
 
-## Each villager's card by seat.
+## Each villager's panel by seat.
 var seats: Dictionary[int, SeatPanel] = {}
-## Each villager's card count as the events played so far leave it.
+## Each villager's card count after the events played so far.
 var _counts: Dictionary[int, int] = {}
 
 
-## Lays both cards on screen, each with its villager's name, portrait and marks, and keeps
-## the marks in step with player's events.
+## Adds both panels to `screen`, each with its villager's name, portrait and marks, and keeps
+## the marks in step with `player`'s events.
 func build(screen: Control, app: App, player: EventPlayer) -> void:
 	for seat: int in [Seats.RIGHT, Seats.LEFT]:
 		var panel: SeatPanel = SeatPanel.new()
@@ -20,13 +19,13 @@ func build(screen: Control, app: App, player: EventPlayer) -> void:
 		TableDesk.place(screen, panel, TableDesk.seat_rect(seat))
 		seats[seat] = panel
 	show_marks(app.controller)
-	# A replay flushes the queue, so its marks are set with no stamping.
+	# A replay flushes the queue, so its marks are set without the stamp animation.
 	player.played.connect(
 		func(event: RunEvent) -> void: on_event(event, app.controller, player.flushing)
 	)
 
 
-## Each seat's name at the table, the player's "You".
+## Each seat's display name; the player's seat is "You".
 func names(app: App) -> Dictionary[int, String]:
 	return {
 		Seats.PLAYER: app.tr("ledger.you"),
@@ -35,15 +34,15 @@ func names(app: App) -> Dictionary[int, String]:
 	}
 
 
-## Each villager's face, for the moments that show it.
+## Each villager's portrait texture by seat.
 func faces(app: App) -> Dictionary[int, Texture2D]:
-	var made: Dictionary[int, Texture2D] = {}
+	var portraits: Dictionary[int, Texture2D] = {}
 	for seat: int in seats:
-		made[seat] = app.seat_portrait(seat, Vector2.ONE)
-	return made
+		portraits[seat] = app.seat_portrait(seat, Vector2.ONE)
+	return portraits
 
 
-## A fresh deal: every villager back to a full hand, no role and nothing said.
+## Resets for a new deal: a full hand for every villager, no role and no speech.
 func deal() -> void:
 	for seat: int in seats:
 		_counts[seat] = Dealer.HAND_SIZE
@@ -53,29 +52,29 @@ func deal() -> void:
 		panel.say("")
 
 
-## The cards take their roles as the round starts.
+## Marks each panel as landlord, teammate or neither, given the landlord's seat.
 func show_roles(landlord: int) -> void:
 	for seat: int in seats:
 		seats[seat].set_role(landlord == seat, Seats.teammate(Seats.PLAYER, landlord) == seat)
 
 
-## A villager's count ticks as cards are taken and played.
+## Adds `change` (negative when cards leave) to a villager's card count, never below 0.
 func count_cards(seat: int, change: int) -> void:
 	if seats.has(seat):
 		_counts[seat] = maxi(int(_counts.get(seat, Dealer.HAND_SIZE)) + change, 0)
 		seats[seat].set_count(_counts[seat])
 
 
-## A debuff's move of cards reaches its seat: the giver's count falls and the taker's rises
-## with it, as the hand is put right when the cards land. The player's own seat is not here.
+## Applies a debuff's card transfer: the giver's count falls and the taker's rises by the
+## number of cards moved. The player's own seat is not tracked here.
 func count_passed(event: RunEvent) -> void:
 	var moved: int = event.listed().size()
 	count_cards(event.seat, -moved)
 	count_cards(event.value, moved)
 
 
-## Every card as the run stands, once the queue has drained: counts, roles, intel and,
-## while the seat is open, each villager's bid. Returns the landlord's seat.
+## Sets every panel from the run once the queue has drained: counts, roles, intel and, while
+## no landlord is chosen, each villager's bid. Returns the landlord's seat.
 func refresh(controller: RunController, moments: TableMoments) -> int:
 	var view: SeatView = controller.table.seat_view()
 	var landlord: int = controller.run.landlord_seat()
@@ -97,8 +96,8 @@ func refresh(controller: RunController, moments: TableMoments) -> int:
 	return landlord
 
 
-## Each household's marks as the run stands (ADR 0048), set straight, with no stamping:
-## a household that sits down carrying a state has its marks from the start.
+## Sets each household's marks from the run without the stamp animation, so a household
+## that sits down already hungry or watched shows its marks from the start.
 func show_marks(controller: RunController) -> void:
 	for seat: int in seats:
 		var marks: HouseholdMarks = seats[seat].marks
@@ -107,9 +106,8 @@ func show_marks(controller: RunController) -> void:
 		)
 
 
-## Stamps a household's watch mark on as the audit that caught it is shown; quiet sets it
-## with no motion, as on a replay. Hunger moves only at a Quota's close, which the Set
-## summary tells, so its mark is set from the run as the cards are built (ADR 0048).
+## Stamps a household's watch mark when the audit that caught it is shown; `quiet` skips the
+## animation, as on a replay. Hunger changes only at a Quota's close, so it is not updated here.
 func on_event(event: RunEvent, controller: RunController, quiet: bool) -> void:
 	if event.type != RunEvent.Type.VILLAGER_DENOUNCED:
 		return

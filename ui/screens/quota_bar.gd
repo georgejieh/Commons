@@ -1,19 +1,17 @@
 class_name QuotaBar
 extends ProgressBar
-## The Quota as a bar of grain with the count written on it. It fills as work points
-## arrive, turns gold once the Quota is met and is sealed "met"; a Quota that ends short
-## is sealed in black. The table's top bar and the Quota report both show one. It shows
-## its figures as ShownFigures says (ADR 0022): as they are, without the target under a
-## dark norm (no fill and no seal, so nothing gives the target away), or as fulfilled at
-## the stage past the last.
+## Bar showing Quota progress with the count written on it. It fills as work points arrive,
+## turns gold and gets a "met" seal once the Quota is met, and gets a black seal if the Quota
+## ends short. Its figures follow ShownFigures: as they are, without the target (no fill or
+## seal), or as fulfilled.
 
-## Emitted when fill_to has shown its value, at once under reduced motion; the report waits on it.
+## Emitted when `fill_to` has shown its value, immediately with reduced motion.
 signal filled
 
 ## How the bar shows its figures: as they are, without the target, or as fulfilled.
 enum Shown { AS_IS, NO_TARGET, FULFILLED }
 
-## The seal pressed on the bar once the Quota is met.
+## Seal shown on the bar once the Quota is met.
 var seal: InkSeal = InkSeal.new()
 var _text: Label = Label.new()
 var _fill: StyleBoxFlat = StyleBoxFlat.new()
@@ -42,51 +40,50 @@ func _init() -> void:
 	add_child(seal)
 
 
-## Sizes the bar, its count and its seal, which overhangs the bar's right end.
+## Sizes the bar, its count text and its seal, which overhangs the bar's right end.
 func setup(bar_size: Vector2, seal_width: float, font_size: int) -> void:
 	_text.add_theme_font_size_override("font_size", TextSize.px(font_size))
-	# The bar is at least as tall as its count, so a larger text size never leaves the
-	# count hanging off the paper the bar lies on.
-	var tall: float = maxf(bar_size.y, ceilf(_text.get_combined_minimum_size().y))
-	custom_minimum_size = Vector2(bar_size.x, tall)
+	# The bar is at least as tall as its count so larger text does not overflow the paper.
+	var bar_height: float = maxf(bar_size.y, ceilf(_text.get_combined_minimum_size().y))
+	custom_minimum_size = Vector2(bar_size.x, bar_height)
 	seal.prepare(tr("table.quota_met"), ScreenKit.RED, seal_width)
-	seal.position = Vector2(bar_size.x - seal_width * 0.6, (tall - seal_width) / 2.0)
+	seal.position = Vector2(bar_size.x - seal_width * 0.6, (bar_height - seal_width) / 2.0)
 	show_value(_shown)
 
 
-## Sets the Quota the bar fills toward, at least 1, and draws the count and seal again.
+## Sets the Quota the bar fills toward (at least 1) and redraws the count and seal.
 func set_target(target: float) -> void:
 	_target = maxf(target, 1.0)
 	show_value(_shown)
 
 
-## How the bar shows its figures from now on.
+## Sets how the bar shows its figures.
 func show_as(mode: Shown) -> void:
 	if mode != _mode:
 		_mode = mode
 		show_value(_shown)
 
 
-## The bar's way of showing its figures for a run state, by ShownFigures.
+## The display mode for `state`, as decided by ShownFigures.
 static func mode_for(state: RunView) -> Shown:
 	if ShownFigures.all_success():
 		return Shown.FULFILLED
 	return Shown.AS_IS if ShownFigures.shows_target(state) else Shown.NO_TARGET
 
 
-## Shows a value at once: the fill, the count, and the seal once it reaches the target.
-func show_value(shown: float) -> void:
-	_shown = shown
-	var met: bool = shown >= _target
+## Shows `amount` immediately: the fill, the count, and the seal once it reaches the target.
+func show_value(amount: float) -> void:
+	_shown = amount
+	var met: bool = amount >= _target
 	max_value = _target
-	value = minf(shown, _target)
+	value = minf(amount, _target)
 	_fill.bg_color = ScreenKit.GLOW if met else ScreenKit.GRAIN_BAR
 	_text.text = tr("table.quota").format(
-		{"progress": Strings.score(shown), "target": Strings.score(_target)}
+		{"progress": Strings.score(amount), "target": Strings.score(_target)}
 	)
 	if _mode == Shown.NO_TARGET:
 		value = 0.0
-		_text.text = tr(ShownFigures.QUOTA_DARK).format({"progress": Strings.score(shown)})
+		_text.text = tr(ShownFigures.QUOTA_DARK).format({"progress": Strings.score(amount)})
 		seal.visible = false
 		return
 	if _mode == Shown.FULFILLED:
@@ -101,24 +98,24 @@ func show_value(shown: float) -> void:
 		seal.visible = false
 
 
-## Fills from what is shown to a value over seconds, after a delay, then says filled.
-## Reduced motion shows it at once.
-func fill_to(to: float, seconds: float, delay: float = 0.0) -> void:
+## Animates from the shown value to `target_value` over `seconds` after `delay`, then emits
+## `filled`. With reduced motion it shows the value at once.
+func fill_to(target_value: float, seconds: float, delay: float = 0.0) -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	if UiMotion.reduced() or seconds <= 0.0:
-		show_value(to)
+		show_value(target_value)
 		filled.emit()
 		return
 	_tween = create_tween()
 	_tween.tween_interval(delay)
 	_tween.tween_callback(Audio.fill.bind(AudioEvents.MOTION_COUNT))
-	var fill: MethodTweener = _tween.tween_method(show_value, _shown, to, seconds)
-	fill.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	var fill_tweener: MethodTweener = _tween.tween_method(show_value, _shown, target_value, seconds)
+	fill_tweener.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	_tween.tween_callback(filled.emit)
 
 
-## Seals a Quota that ended short, in black, unless the bar reads it as fulfilled.
+## Puts a black seal on a Quota that ended short, unless the bar shows it as fulfilled.
 func seal_short() -> void:
 	if _mode == Shown.FULFILLED:
 		return
@@ -126,16 +123,16 @@ func seal_short() -> void:
 	seal.press()
 
 
-## True once the value shown has reached the target.
+## True once the shown value has reached the target.
 func is_met() -> bool:
 	return _shown >= _target
 
 
-## The words written on the bar, for tests.
+## The text written on the bar, for tests.
 func text() -> String:
 	return _text.text
 
 
-## The word on the seal, or "" while there is none. For tests.
+## The seal's text, or "" while it is hidden, for tests.
 func seal_word() -> String:
 	return seal.word() if seal.visible else ""

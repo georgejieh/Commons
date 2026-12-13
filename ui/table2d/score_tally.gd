@@ -1,50 +1,47 @@
 class_name ScoreTally
 extends HBoxContainer
-## How a play's score is made, shown under the trick on four small paper chits: Grain ×
-## Rate × Zeal = the total. ScoreSequence drives it a figure at a time: Grain counts up as
-## the cards are counted, Rate and Zeal are stamped on, each change bumps its figure, then
-## the total rolls up and lands, and landed fires so the table can send it to the ledger.
-## Chits are made once; the tally only scales and fades its chits, and shakes as a whole,
-## so the table can keep all its motion inside the room it gives it.
+## Shows a play's score under the trick on four chits: Grain × Rate × Zeal = the total.
+## ScoreSequence drives it one figure at a time. The chits are created once; the tally only
+## scales and fades them and shakes as a whole, so its motion stays within a known area.
 
 ## Emitted when the total has landed, with its text, so the table can send it to the ledger.
 signal landed(total_text: String)
 
-## A chit's least size, in pixels.
+## Minimum size of a chit, in pixels.
 const TILE: Vector2 = Vector2(96, 70)
-## A chit's padding over and under its words, from the paper's edge, in pixels.
+## Vertical padding between a chit's paper edge and its text, in pixels.
 const PADDING: int = 18
-## A chit's padding beside its words, from the paper's edge, in pixels: the paper's printed
-## rule ends 17 px in, and the words keep 6 px and more off it at every text size.
+## Horizontal padding between a chit's paper edge and its text, in pixels. Keeps the text
+## clear of the paper's printed rule at every text size.
 const SIDE: int = 24
-## The figures' type at Standard.
+## Font size of the figures at Standard text size.
 const VALUE_SIZE: int = 26
-## The total's type at Standard.
+## Font size of the total at Standard text size.
 const TOTAL_SIZE: int = 30
-## The signs' type at Standard, the × and = between the chits.
+## Font size of the × and = signs between chits at Standard text size.
 const SIGN_SIZE: int = 24
-## The caption under each figure, smaller than the theme's eyebrow so the chit stays low.
+## Font size of the caption under each figure, smaller than the theme's eyebrow size.
 const CAPTION_SIZE: int = 14
-## The gap between the chits, in pixels.
+## Gap between chits, in pixels.
 const GAP: int = 6
-## How long the total stands once it lands before the tally fades, in seconds.
+## Seconds the total stays visible after landing before the tally fades.
 const LINGER: float = 0.9
-## The share of LINGER the table waits through, so the next play never starts over a total
-## not yet read.
+## Fraction of LINGER the table waits before the next play, so a new play does not start
+## over an unread total.
 const HELD: float = 0.5
-## Seconds the tally takes to fade.
+## Seconds the fade takes.
 const FADE: float = 0.2
-## The keywords the three figures are captioned with, in the order of the chits.
+## Keywords captioning the three figure chits, in chit order.
 const WORDS: PackedStringArray = ["grain", "rate", "zeal"]
-## A total that is the plain product, as a percent.
+## Percent value of an unmodified total (the plain product).
 const WHOLE: int = 100
-## The chits by place: Grain first.
+## Index of the Grain chit; chits are indexed in display order.
 const GRAIN: int = 0
-## The Rate's chit.
+## Index of the Rate chit.
 const RATE: int = 1
-## The Zeal's chit.
+## Index of the Zeal chit.
 const ZEAL: int = 2
-## The total's chit.
+## Index of the total chit.
 const TOTAL: int = 3
 
 var _values: Array[Label] = []
@@ -52,7 +49,7 @@ var _tiles: Array[Control] = []
 var _equals: Label
 var _tween: Tween = null
 var _shake: Tween = null
-## Where the tally rests; it shakes about this point.
+## Resting position; the shake oscillates around it.
 var _rest: Vector2 = Vector2.ZERO
 
 
@@ -71,8 +68,8 @@ func _ready() -> void:
 	visible = false
 
 
-## Shows the tally with its chits empty, about to be filled. A final Zeal of 1 changes
-## nothing, so its chit is inked quietly.
+## Shows the tally with empty chits. If `final_zeal` is 1 the Zeal chit is dimmed, since it
+## changes nothing.
 func begin(final_zeal: float) -> void:
 	_stop()
 	visible = true
@@ -88,8 +85,8 @@ func begin(final_zeal: float) -> void:
 		_tiles[index].modulate.a = 0.0
 
 
-## Keeps a chit wide enough for the widest of texts, every digit as wide as the widest, so
-## the tally holds its size and place while its figures change.
+## Widens chit `index` to fit the widest of `texts`, so the tally keeps its size while its
+## figures change.
 func reserve(index: int, texts: Array[String]) -> void:
 	var label: Label = _values[index]
 	for text: String in texts:
@@ -98,8 +95,8 @@ func reserve(index: int, texts: Array[String]) -> void:
 		)
 
 
-## Puts a figure on its chit. bump swells the chit and lets it settle, unless motion is
-## reduced; landing larger, for the total, takes score_total_scale.
+## Sets the text of chit `index`. If `bump` (and motion is not reduced) the chit swells and
+## settles; `big` uses score_total_scale, for the total.
 func figure(index: int, text: String, bump: bool, big: bool = false) -> void:
 	_values[index].text = text
 	var tile: Control = _tiles[index]
@@ -117,17 +114,17 @@ func figure(index: int, text: String, bump: bool, big: bool = false) -> void:
 	press.tween_property(tile, "scale", Vector2.ONE, UiMotion.PRESETS.score_stamp)
 
 
-## The equals sign says what share of Grain × Rate × Zeal a cut left the total.
+## Replaces the equals sign with the percent of Grain × Rate × Zeal that remains after a cut.
 func show_scale(percent: int) -> void:
 	_equals.text = "=" if percent == WHOLE else tr("tally.scaled").format({"percent": percent})
 
 
-## The total has landed: the table may send it on.
+## Announces that the total has landed, with its text.
 func land(total_text: String) -> void:
 	landed.emit(total_text)
 
 
-## Shakes the tally about its rest by up to pixels, dying away over seconds.
+## Shakes the tally around its resting position by up to `pixels`, fading out over `seconds`.
 func shake(pixels: float, seconds: float) -> void:
 	if pixels <= 0.0 or UiMotion.reduced():
 		return
@@ -142,18 +139,20 @@ func shake(pixels: float, seconds: float) -> void:
 	_shake.tween_property(self, "position", _rest, seconds / hops)
 
 
-## How far any motion here takes a chit past its resting box, on each side, in pixels.
+## Returns how far, in pixels per side, a chit's motion extends beyond its resting box.
 func reach() -> Vector2:
-	var most: float = (
+	var extra_scale: float = (
 		maxf(UiMotion.PRESETS.score_chit_scale, UiMotion.PRESETS.score_total_scale) - 1.0
 	)
 	var widest: float = 0.0
 	for tile: Control in _tiles:
 		widest = maxf(widest, tile.size.x)
-	return Vector2(widest * most / 2.0 + UiMotion.PRESETS.score_shake, size.y * most / 2.0)
+	return Vector2(
+		widest * extra_scale / 2.0 + UiMotion.PRESETS.score_shake, size.y * extra_scale / 2.0
+	)
 
 
-## Fades the tally away after a while.
+## Fades the tally out after `after` seconds.
 func fade_after(after: float) -> void:
 	_tween = create_tween()
 	_tween.tween_interval(after)
@@ -161,19 +160,19 @@ func fade_after(after: float) -> void:
 	_tween.tween_callback(hide)
 
 
-## Seconds after the total lands that the table waits before its next event.
+## Returns the seconds after the total lands that the table waits before its next event.
 static func read_time(pace: float) -> float:
 	return LINGER * HELD * minf(pace, 1.0)
 
 
-## Stops the tally and hides it at once.
+## Stops motion and hides the tally.
 func clear() -> void:
 	_stop()
 	visible = false
 
 
-## What a hook left of a play's total, in percent of Grain × Rate × Zeal: 100 when the
-## total is the plain product, 50 under a debuff that halves it, 0 when it scores nothing.
+## Returns `total` as a percent of Grain × Rate × Zeal: 100 for the plain product, 50 if
+## halved by a debuff, 0 if nothing is scored.
 static func scale_percent(grain: float, rate: float, zeal: float, total: float) -> int:
 	var product: float = grain * rate * zeal
 	if product <= 0.0 or is_equal_approx(product, total):
@@ -181,20 +180,19 @@ static func scale_percent(grain: float, rate: float, zeal: float, total: float) 
 	return roundi(WHOLE * total / product)
 
 
-## Where a chit sits on screen, its middle, as the tally's scale and the chit's own stamp
-## have it now (fix 18: its unscaled half size stood a tag 4 px left of the Zeal chit at
-## Standard, caught mid-stamp, and 8 px right at Larger, where the tally is scaled down).
+## Returns the screen position of chit `index`'s centre, including the tally's scale and the
+## chit's own stamp scale.
 func tile_center(index: int) -> Vector2:
 	var tile: Control = _tiles[index]
 	return tile.get_global_transform() * (tile.size / 2.0)
 
 
-## The total's chit on screen as it is drawn now, its scale included.
+## Returns the total chit's on-screen rect, including scale.
 func total_rect() -> Rect2:
 	return drawn_rects()[TOTAL]
 
 
-## Each chit's box on screen as it is drawn now, its scale included, for tests.
+## Returns each chit's on-screen rect, including scale. Used by tests.
 func drawn_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	for tile: Control in _tiles:
@@ -203,7 +201,7 @@ func drawn_rects() -> Array[Rect2]:
 	return rects
 
 
-## The chits as plain text, such as "54 × 7 × 1 = 378", for tests.
+## Returns the chits as text, such as "54 × 7 × 1 = 378". Used by tests.
 func shown() -> String:
 	if not visible:
 		return ""
@@ -256,11 +254,11 @@ func _add_tile(caption: String, ink: Color, value_size: int) -> void:
 
 
 func _sign(text: String) -> Label:
-	var made: Label = Label.new()
-	made.text = text
-	made.theme_type_variation = CommonsTheme.TITLE
-	made.add_theme_font_size_override("font_size", TextSize.px(SIGN_SIZE))
-	made.add_theme_color_override("font_color", ScreenKit.STYLE.paper_bright)
-	ScreenKit.paper_outline(made)
-	made.add_theme_color_override("font_outline_color", ScreenKit.INK)
-	return made
+	var label: Label = Label.new()
+	label.text = text
+	label.theme_type_variation = CommonsTheme.TITLE
+	label.add_theme_font_size_override("font_size", TextSize.px(SIGN_SIZE))
+	label.add_theme_color_override("font_color", ScreenKit.STYLE.paper_bright)
+	ScreenKit.paper_outline(label)
+	label.add_theme_color_override("font_outline_color", ScreenKit.INK)
+	return label

@@ -1,9 +1,9 @@
 class_name YearSummaryScreen
 extends Control
-## The end of the demo's one Year: what you hold and how the village stands.
+## Summary at the end of the demo's one Year: what the player holds and the village's state.
 
 
-## Builds the demo's Year summary, ending in a button on to the demo's close; call once when served.
+## Builds the summary with a button to the demo's end; call once.
 func open(app: App) -> void:
 	var state: RunView = app.controller.run
 	var column: VBoxContainer = SheetPad.column(

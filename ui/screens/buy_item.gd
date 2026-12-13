@@ -1,28 +1,27 @@
 class_name BuyItem
 extends RefCounted
-## One card for sale on a shop's stall: its real face, as the table draws it, with a Buy
-## ticket that names the price, or why it cannot be bought, or that the place is sold. The
-## black market's plot cards stand over their tickets at full size; the state store's
-## cards for the deck stand small beside theirs, in a row of buttons. Each stall keeps one
-## per offer and reaches the face and the ticket through it.
+## One card for sale on a shop stall: the card's face as the table draws it, plus a Buy ticket
+## showing the price, why it cannot be bought, or that the place is sold. Black market plot
+## cards show at full size over their tickets; the state store's deck cards show small beside
+## theirs. A stall keeps one per offer.
 
-## The scene each offer's card face is made from, the same face the table draws.
+## Scene the card face is made from, the same one the table uses.
 const CARD_SCENE: PackedScene = preload("res://ui/cards/card_view.tscn")
 
-## The card's face, which shows the card once the item is dressed.
+## The card face; it shows the card once the item is dressed.
 var view: CardView = CARD_SCENE.instantiate()
-## The Buy ticket, disabled and saying "Sold" until the item is dressed.
+## The Buy ticket; disabled and reading "Sold" until the item is dressed.
 var buy: Button = RoomKit.tag_button(RoomKit.ROOM.small_tag_inset)
 
 
-## Builds the item in row, so the face is in the tree before it shows card, which may be
-## null for a place sold this visit. At scale 1.0 the face stands over the ticket, which is
-## as wide as the face; under it, the face stands in a rack beside the ticket,
-## scaled from its corner into a place of its scaled size, gap away.
+## Builds the item in `row` so the face is in the tree before it shows `card`, which may be
+## null for a place sold this visit. At `scale` 1.0 the face sits over a ticket as wide as the
+## face. Otherwise the face sits in a rack beside the ticket, scaled from its corner to fill a
+## place of its scaled size, with `gap` pixels between them.
 func _init(row: Container, card: CardInstance, scale: float, gap: int) -> void:
-	var over: bool = is_equal_approx(scale, 1.0)
+	var is_over: bool = is_equal_approx(scale, 1.0)
 	var item: BoxContainer
-	if over:
+	if is_over:
 		item = VBoxContainer.new()
 	else:
 		item = HBoxContainer.new()
@@ -30,7 +29,7 @@ func _init(row: Container, card: CardInstance, scale: float, gap: int) -> void:
 	row.add_child(item)
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	buy.text = TranslationServer.translate("store.sold")
-	if over:
+	if is_over:
 		_stand_over(item, card)
 	else:
 		_stand_beside(item, card, scale)
@@ -39,9 +38,8 @@ func _init(row: Container, card: CardInstance, scale: float, gap: int) -> void:
 	item.add_child(buy)
 
 
-## A card keeps a card's proportions, as the table draws it: the ticket under it may be
-## wider, and the card stands centred over it, never stretched to its width. A sold place
-## keeps its room, its face clear.
+## Puts the face over the ticket, centred and at the table's proportions even if the ticket is
+## wider. A sold place keeps its space with the face hidden.
 func _stand_over(item: BoxContainer, card: CardInstance) -> void:
 	view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	view.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -52,7 +50,7 @@ func _stand_over(item: BoxContainer, card: CardInstance) -> void:
 	buy.custom_minimum_size = Vector2(view.custom_minimum_size.x, 0)
 
 
-## The face fills a place of its scaled size, which keeps the room when the place is sold.
+## Puts the face in a rack of its scaled size, which keeps the space when the place is sold.
 func _stand_beside(item: BoxContainer, card: CardInstance, scale: float) -> void:
 	var holder: CardRack = CardRack.new()
 	holder.custom_minimum_size = (view.custom_minimum_size * scale).floor()
