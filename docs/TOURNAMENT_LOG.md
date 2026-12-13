@@ -18,7 +18,7 @@ Each row covers one configuration in one role at one seat.
 
 `--wild N` makes 1 or 2 ranks wild in every game and `--big-bombs` lets five or more cards of a rank be a bomb, both for every seat ([ADR 0029](adr/0029-wild-ranks.md)). The wild ranks are drawn per deal from the deal's seed, so both games of a deal share them. Neither changes the columns.
 
-Every seat decides as the game's villagers do, through `PlayRanker`, with the ranking made blocking on the calling thread. Without the native library every seat plays its tier's policy play.
+Every seat decides as the game's villagers do, through `PlayRanker`, with the ranking made blocking on the calling thread. The decision time of a ranked decision includes the ranking. Without the native library every seat plays its tier's policy play.
 
 ## Game log, version 1
 

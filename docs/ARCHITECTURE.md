@@ -16,9 +16,12 @@ Dependencies run one way: `ui` → `game` → `core`. `core` may read definition
 | `ui/` | Scenes, screens, the table, themes and motion |
 | `art/`, `audio/`, `shaders/` | Assets. Art direction is in [../art/STYLE.md](../art/STYLE.md) |
 | `tests/` | gdUnit4 suites (see Tests) |
+| `native/` | The Rust search library and its bridge to the engine, built by `tools/build_native.sh` ([native/README.md](../native/README.md)). Sources never ship; the built library ships beside the game |
 | `tools/` | Headless harnesses, checks and asset scripts. Never shipped |
 
 `core/` has one folder per subject: `model/` (cards, deck, hands), `rules/`, `bots/`, `modifiers/`, `scoring/`, `campaigns/`, `reforms/` and `run/`.
+
+`core/` holds the arithmetic of a villager's ranking and never calls the native library; `game/bots/` makes the call. The game ships for Windows and Linux on x86_64 only, and `native_search.gdextension` lists those two.
 
 ### Rules that keep the layers apart
 
@@ -79,26 +82,31 @@ The player's view may also carry an `InfoView` from an item that reveals informa
 
 ## Bots
 
-`Bot` (`core/bots/`) is the only way the game asks for a decision, in the run, the tournament and the tutorial alike. Bots stay pure: a `BotBudget` carries an injected clock, worker threads live in `game/bots/`, and a `BotRationale` code stands in for debug text, whose words live in `tools/` ([ADR 0009](adr/0009-bots-and-the-core-boundary.md)).
+`Bot` (`core/bots/`) is the only way the game asks for a bid, a need or a tier's policy play, in the run, the tournament and the tutorial alike. A villager's play in the game and the tools goes through `PlayRanker` (`game/bots/`), which builds on that policy play and may take another from a ranking. Bots stay pure: nothing in `core/` calls the native library or touches a thread, a `BotBudget` carries an injected clock, and a `BotRationale` code stands in for debug text, whose words live in `tools/` ([ADR 0009](adr/0009-bots-and-the-core-boundary.md)).
 
 | Tier | Built from |
 | --- | --- |
 | Easy | `GreedyPolicy` |
 | Medium | `LeadPolicy`, `FollowPolicy` and `BidPolicy` over a `BotPosition`, with 2s and jokers as controls |
 | Hard | Medium plus card counting (`UnseenCards`, `Controls`), endgame blocking and seat roles (`SeatRole`) |
-| Expert | Hard plus `ExpertSearch`: sample the unseen cards and play each candidate out with `Rollout` |
+| Expert | The Hard policy, and a play above it when its ranking, on deals inferred from the plays so far, finds that play stronger |
 
 - `HandDecomposer` finds the fewest plays that empty a hand; `CandidateScorer` values a candidate by the hand it leaves, with numbers from `BotWeights` (`data/bots/default_weights.tres`).
 - `BotTable` holds the deciding seat's rules and every other seat's, so a bot reasons about rivals under their own rules (`BotTable.of_seat`, `as_seat`, `BombedSide`).
-- `BotConfig` holds a tier and traits, built from a `Personality` (a tier and five trait levels) through `PersonalityTable`.
+- `BotConfig` holds a tier and traits, built from a `Personality` (a tier, five trait levels, and the hand types the villager likes with a level for how much) through `PersonalityTable`. `PlayerStyle.mirror` sets a mirroring villager's liking from the player's hand types.
 - `SlackPolicy` is how a teammate free-rides; `AidChoice` picks what a teammate gives for the Mutual Aid Campaign. Bots never use Campaigns.
 - `SelfPlay` plays bots against each other through the real `RoundState`, so harnesses measure the game's own rules.
+- `SearchReference` is the rollout and the dealing of the unseen cards in GDScript, kept as what the native library is checked against.
 
-**Expert search off the main thread** ([ADR 0030](adr/0030-searched-decisions.md)). The loop stops at `RunLoop.Awaiting.VILLAGER_SEARCH` and hands out a `SearchRequest` of copies; `ExpertRunner` (`game/bots/`) runs the `BotSearchJob` on worker threads under the deadline in `BotWeights`, and the play returns through `RunLoop.villager_play`. The first sample runs alone before the rest are spread, because the engine can crash when threads first run the same script together ([ADR 0037](adr/0037-stability.md)). With `RunController.live_search = false`, as in tests and harnesses, a search has no deadline and stays repeatable.
+**Choosing from a ranking** ([ADR 0050](adr/0050-native-search.md)). Every villager that is not scripted ranks its plays and chooses from the ranking by its traits. `PlayRanking` (`core/bots/`) holds the decision: the tier's policy play first, then one play for each group of plays that differ only in their kickers, then a pass when following. Once the library has rolled the plays out, it reads each play's deals, wins and room and makes the win estimates. `PlayChoice` takes the play of highest worth: its win estimate, plus the villager's liking for its hand type (`BotConfig.liking`), plus, for a peasant, the room weight (`BotConfig.room_weight`, from cooperation, loyalty and the grudge against the teammate) times the room the play leaves its side. The policy's play wins ties, and a play that empties the hand is taken without a ranking. Only Expert takes a play whose estimate stands above the policy's, and only when it wins by `expert_margin` of the deals; for the other tiers no estimate counts above the policy's, so they leave their own play for a liked hand type or for room alone. A decision that no trait could change is not ranked. The rollouts are the library's: Expert deals the unseen cards weighed by the plays so far, the other tiers deal them uniformly, and the budget, first round and plays kept are in `BotWeights`.
+
+**The native library.** `native/search` is Rust with no engine dependency: move generation, the Medium policy, the rollout, dealing the unseen cards, ranking by halving the plays left, and the room a peasant's play leaves its side. `native/search_gd` exposes it to GDScript as `NativeSearch`, loaded through `native_search.gdextension` from `native/bin/`, which git ignores. `bash tools/build_native.sh` builds it; CI and the release build it before the tests and the export. Its tests replay rollouts recorded from `SearchReference`. `PlayRanker` finds the class by name with `ClassDB`, so every script compiles without the library. Without it the first ranking logs an error that names the build command, and villagers play their tiers' policy plays.
+
+**Ranking off the main thread** ([ADR 0030](adr/0030-searched-decisions.md)). The loop stops at `RunLoop.Awaiting.VILLAGER_SEARCH` for each villager that is not scripted and has a legal move, and hands out a `SearchRequest` of copies. In the tree, `RunController` has `VillagerRankings` start a `PlayRanker` on the request: `SearchEncoding` writes the decision as packed arrays and `NativeSearch.begin_rank` ranks on a thread of the library's own, which never calls into the engine. `_process` polls it, and the play returns through `RunLoop.villager_play`. GDScript calls the library from the main thread only; a tool that plays on worker threads sets `PlayRanker.relay`, and `WorkerPool` serves the workers' rankings from the calling thread. With `RunController.live_search = false`, as in tests and harnesses, or outside the tree, `PlayRanker.decide` blocks on the calling thread and gives the same play.
 
 Tier strength is measured as [ADR 0010](adr/0010-measuring-tiers.md) and [ADR 0011](adr/0011-tier-strength-bar.md) describe.
 
-**Invariants.** A search only chooses among the policy's own play, a pass and the moves its gates allow, so it never reopens a gate. A bot never reads the run's deck: unseen cards are counted from `SeatView.deck_counts`.
+**Invariants.** A ranking only chooses among the legal moves the bots consider, so it never reopens a gate. A bot never reads the run's deck: unseen cards are counted from `SeatView.deck_counts`.
 
 ## Modifiers and content
 
@@ -271,7 +279,7 @@ Envelope contents, the table's brigade notices and the work team's lines draw fr
 
 A run save holds a `RunRecord`: the `RunState` where the loop last stood at a checkpoint (a Set's start or end) and the player's commands since. The loop is deterministic, so `RunRecord.resume()` replays those commands and rebuilds any moment exactly, mid-round included, without serializing `RoundState`. A command that no longer applies makes `resume()` return null. `RunLoop.on_boundary` is called after every state move, and `RunController` saves after every boundary and accepted command, so quitting at any moment loses nothing.
 
-- **Searched decisions.** An Expert play depends on the clock, so `SearchedDecisions` records each one in `RunRecord.decisions` and a replay reuses them ([ADR 0030](adr/0030-searched-decisions.md)).
+- **Searched decisions.** A villager's ranked play can depend on the library's build, so `SearchedDecisions` records the play of every villager that is not scripted in `RunRecord.decisions`, and a replay reuses them without ranking again ([ADR 0030](adr/0030-searched-decisions.md)).
 - **Content changes.** Each save carries a `ContentStamp` (`game/run/`): the game's version and a hash of every pool a run draws by slot. A save whose stamp differs, or whose commands no longer apply, resumes at its checkpoint with the later commands dropped ([ADR 0033](adr/0033-saves-across-content-changes.md)).
 - **Migrations.** `RunRecordMigrations.migrate_from_N` brings a save from schema N to N + 1, one step per version, and `RunRecordCheck` validates the result. The current version is `SaveService.SCHEMA_VERSION`. The profile has its own steps in `Profile` (`game/save/profile.gd`).
 
@@ -460,14 +468,15 @@ A tool run with `--script` reads options through `ToolOptions`, writes reports t
 
 | Tool | Main classes | Job |
 | --- | --- | --- |
-| `tournament.gd` | `TournamentRun`, `TournamentLog` | Seeded bot games between tiers ([TOURNAMENT_LOG.md](TOURNAMENT_LOG.md), [ADR 0010](adr/0010-measuring-tiers.md)) |
-| `expert_deadline.gd`, `ladder_report.gd` | | Expert at its real deadline; debuff ladder tier shares |
+| `tournament.gd` | `TournamentRun`, `TournamentLog` | Seeded bot games between tiers, every seat deciding through `PlayRanker` ([TOURNAMENT_LOG.md](TOURNAMENT_LOG.md), [ADR 0010](adr/0010-measuring-tiers.md)) |
+| `ladder_report.gd` | | Debuff ladder tier shares |
 | `balance.gd` | `BalanceDriver`, `BalanceStrategy`, `BalanceReport` | Full runs with collective, private and mixed strategies ([ADR 0027](adr/0027-balance-harness.md)) |
 | `soak.gd` | `SoakDriver`, `SoakLog`, `SoakFaults` | Full runs saved and resumed at every Set's end ([ADR 0037](adr/0037-stability.md)) |
-| `perf_budget.gd` | `PerfCore`, `PerfSaves`, `PerfWindow`, `PerfLimits` | The performance budget ([ADR 0036](adr/0036-minimum-spec.md), [perf.md](perf.md)) |
+| `perf_budget.gd` | `PerfCore`, `PerfSaves`, `PerfWindow`, `PerfLimits` | The performance budget, with two rows for a villager's decision through the native ranking ([ADR 0036](adr/0036-minimum-spec.md), [perf.md](perf.md)) |
+| `search_strength.gd`, `search_styles.gd`, `search_fixtures.gd`, `native_search_bench.gd` | `SearchStrengthMatch`, `SearchStyle`, `SearchPositions` | Measure the native search: an Expert against another tier, each villager style and family against Hard, the recorded rollouts the library is tested on, and the library against `SearchReference` ([native/README.md](../native/README.md)) |
 | `playtest.gd` | `WalkBase`, `WalkProfile` | Plays the demo or the tutorial through the real UI |
 | `demo_screenshots.gd`, `board_states.gd` | `DisplayFlags` | Renders screens and board states |
 | `art_cleanup.py`, `pack_atlas.py`, `normal_map.py`, `make_sfx.py`, `make_ambience.py`, `make_families.py`, `tools/voice_proto/render_bank.py` | | Asset and data generation, deterministic |
 
-- `WorkerPool` runs the harnesses' worker threads, the first task alone first; `BalanceErrors` fails a run on any logged engine error.
+- `WorkerPool` runs the harnesses' worker threads, the first task alone first, and serves their rankings through `NativeRelay` on the calling thread; `BalanceErrors` fails a run on any logged engine error.
 - `WalkBase.member`, `invoke` and `assign` are the only way a tool reaches a private member of the game; a missing name fails the walk with a `MISS` line. Grep the walks before renaming a control they use.

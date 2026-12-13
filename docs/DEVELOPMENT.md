@@ -78,11 +78,13 @@ Each tool is a script run with `godot --headless --path . --script res://tools/<
 | Tool | What it does | Useful options |
 | --- | --- | --- |
 | `tournament.gd` | Plays seeded bot games between `easy`, `medium`, `hard` and `expert` and writes `reports/tournament.csv`. Exits 1 on an illegal action. Formats are in [TOURNAMENT_LOG.md](TOURNAMENT_LOG.md) | `--games 200 --a medium --b easy`, `--bidding`, `--seed N`, `--wild N`, `--big-bombs` |
-| `expert_deadline.gd` | Plays Expert against Hard at Expert's real 300 ms deadline and reports strength and p99. Takes hours | `--deals 1000`, `--limit-usec N`, `--wild N` |
 | `ladder_report.gd` | Draws seeded debuff ladders from the real pool and writes the tier share per Set type and round | `--ladders 100000`, `--seed N` |
-| `balance.gd` | Plays full runs with the collective, private and mixed strategies on the same seeds and writes `reports/balance.md` and two CSVs | `--runs 20 --jobs 4`, `--minutes M`, `--check`, `--expert-samples N` |
+| `balance.gd` | Plays full runs with the collective, private and mixed strategies on the same seeds and writes `reports/balance.md` and two CSVs | `--runs 20 --jobs 4`, `--minutes M`, `--check` |
 | `soak.gd` | Plays full runs, saving through the real save service and resuming at every Set's end, and writes `reports/soak.md`. Exits 1 on any fault | `--runs 100`, `--jobs J` |
-| `perf_budget.gd` | Measures the performance budget and writes a report; the results kept in the repository are in [perf.md](perf.md) | `--out reports/perf_budget.md`, `--windowed-rows` without `--headless` |
+| `perf_budget.gd` | Measures the performance budget and writes a report; the results kept in the repository are in [perf.md](perf.md) | `--out reports/perf_budget.md`, `--villager-deals N`, `--windowed-rows` without `--headless` |
+| `search_strength.gd` | Plays an Expert against another tier, every seat deciding through the native ranking, and writes the Expert's win rate to `reports/search_strength.csv` | `--deals 100`, `--against medium\|hard\|expert`, `--wild N`, `--check N` |
+| `search_styles.gd` | Plays villager styles, or one family's own config with `--family ID`, against Hard and writes a row each to `reports/search_styles.csv` | `--deals 20`, `--villager NAME\|all`, `--family ID`, `--tier TIER`, `--check N` |
+| `search_fixtures.gd`, `native_search_bench.gd` | Record the rollouts the native library's tests replay, and time the library against GDScript on them. Options and the rest of the search tools are in [native/README.md](../native/README.md) | `--deals N`, `--seed N` |
 
 A full run takes from seconds to several minutes, so give `balance.gd` and `soak.gd` a small `--runs` locally. The nightly workflow runs the full test suite, the soak and the balance check.
 

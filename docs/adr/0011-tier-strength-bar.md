@@ -1,6 +1,6 @@
 # ADR 0011: Strength bars for Hard and Expert
 
-- Status: Accepted (2026-11-01)
+- Status: Accepted (2026-11-01). Revised 2026-12-13: the Expert search, its deadline and the commands that measured them are superseded by [ADR 0050](0050-native-search.md); the time budgets of Easy, Medium and Hard still hold.
 
 ## Context
 

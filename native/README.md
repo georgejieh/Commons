@@ -1,6 +1,8 @@
 # Native search
 
-A Rust port of the rollout that the Expert bot's search runs, and a GDExtension that exposes it to GDScript. It is a measured prototype: the game does not load it. [ADR 0050](../docs/adr/0050-native-search.md) has the reasons and the measurements.
+The search every villager ranks its plays with: a Rust library, and a GDExtension that exposes it to GDScript as `NativeSearch`. [ADR 0050](../docs/adr/0050-native-search.md) has the reasons and the measurements.
+
+The game loads it through `native_search.gdextension`, which lists Windows and Linux on x86_64 and no other system. `PlayRanker` (`game/bots/`) writes a decision with `SearchEncoding`, calls `rank_inferred`, or `begin_rank` and `take_ranking` to rank on the library's own thread, and `PlayChoice` (`core/bots/`) chooses from the result by the villager's traits. `core/` never calls the library. Without it the game logs one error that names `bash tools/build_native.sh`, and villagers play their tiers' policy plays. Exports ship the built library beside the game's binary, never inside its pack.
 
 | Path | Contents |
 | --- | --- |
@@ -12,9 +14,9 @@ A Rust port of the rollout that the Expert bot's search runs, and a GDExtension 
 | `search/tests/room.rs` | Checks the room test against lean move generation and on hand-built deals |
 | `search/examples/bench.rs` | Times the recorded rollouts |
 | `search/examples/rank_bench.rs` | Times rankings of the recorded decisions |
-| `search_gd/` | The GDExtension class `NativeSearch`, with `roll_many`, `rank`, `rank_inferred`, `begin_rank`, `is_ranked`, `take_ranking`, `deals` and `rooms`, built with the `godot` crate |
+| `search_gd/` | The GDExtension class `NativeSearch`, with `roll_many`, `rank`, `rank_inferred`, `begin_rank`, `is_ranked`, `take_ranking`, `last_deals`, `last_rooms`, `last_cost`, `deals` and `rooms`, built with the `godot` crate |
 
-The folder holds a `.gdignore` file, so the editor does not import it. `native_search.gdextension` at the repository root loads the library from `native/bin/`, where `bash tools/build_native.sh` puts it.
+The folder holds a `.gdignore` file, so the editor does not import it. `native_search.gdextension` at the repository root loads the library from `native/bin/` (`search_gd.dll` on Windows, `libsearch_gd.so` on Linux), where `bash tools/build_native.sh` puts it and which git ignores.
 
 ## Build and test
 
@@ -25,6 +27,12 @@ godot --headless --path . --script res://tools/search_fixtures.gd -- --deals 2
 ```
 
 Plays seeded deals and writes the recorded rollouts, with what each decision's unseen cards are dealt from and the hands dealt, to `native/search/tests/fixtures/` (about 6 MB, not committed). Takes about five minutes. Add `--seed N`, `--variants a,b` or `--out DIR`.
+
+```bash
+bash tools/build_native.sh
+```
+
+Builds the library in release for the system it runs on and copies it to `native/bin/`. Run it after every change to `native/`. On Linux, `--windows` also cross-builds the Windows library, which needs the `x86_64-pc-windows-gnu` Rust target and MinGW-w64. On any other system it exits 1. CI and the release run it before the tests and the export.
 
 ```bash
 cargo test --workspace --release
@@ -43,7 +51,7 @@ bash tools/build_native.sh
 godot --headless --path . --script res://tools/native_search_bench.gd -- --deals 1
 ```
 
-Builds the extension, then runs the same decisions through GDScript and through the extension, checks the results match and prints both times. The GDScript side takes several minutes.
+Runs the same decisions through the GDScript reference (`SearchReference`) and through the extension, checks the results match and prints both times. The GDScript side takes several minutes. Add `--seed N`, `--variants a,b` or `--extension PATH`.
 
 ```bash
 godot --headless --path . --script res://tools/search_strength.gd -- --deals 100
@@ -69,10 +77,12 @@ An Expert's ranking deals by inference with the game's settings (`infer_oversamp
 
 For each ranked play of a peasant, the ranking counts the deals on which the play leaves room for its side: the landlord holds no play that beats the standing play without a bomb or the rocket, and the partner owns the standing play or holds one that beats it the same way. The standing play is the play, or for a pass the play on the table and its owner, so a pass on the landlord's play never has room. The landlord's rankings count none. The test reads per-rank counts, one pass over the ranks for each shape, and answers as lean move generation does; with wild ranks it lets wild cards stand in for a body as generation does and makes kickers of the cards' own ranks, without checking a kicker against the wild cards the body takes, and on recorded hands it differs from generation in about 0.2% of tests. `last_rooms` returns the counts, and `rooms` tests one deal, such as the true hands.
 
-A peasant villager's room weight adds that many win-rate points per unit of room to a play's worth: its room, raised by its loyalty up to the table's highest, and turned toward spite, a negative weight, as its grudge against its partner grows. `search_styles.gd` has `helpful` (0.1), `spiteful` and `helpful_chains`, which also likes chains. `--partner NAME` seats the villager under test in the first peasant seat on even deals and the second on odd, with NAME in the other; without it both peasants are the villager under test. `--liking F` and `--room F` replace those traits of the villagers under test, not the partner's. The rows add `room_true`, the share of ranked peasant decisions whose play taken has room on the true hands, `room_estimate`, the mean room the ranking gave it, and `own_out_share`, the share of side A's wins as the peasants in which the tested seat went out. Pushing a `coop/<name>` tag runs only the setups that measure the pool, cooperation and gentler traits.
+A peasant villager's room weight adds that many win-rate points per unit of room to a play's worth: its room, raised by its loyalty up to the table's highest, and turned toward spite, a negative weight, as its grudge against its partner grows. `search_styles.gd` has `helpful` (0.1), `spiteful` and `helpful_chains`, which also likes chains. `--partner NAME` seats the villager under test in the first peasant seat on even deals and the second on odd, with NAME in the other; without it both peasants are the villager under test. `--liking F` and `--room F` replace those traits of the villagers under test, not the partner's. The rows add `room_true`, the share of ranked peasant decisions whose play taken has room on the true hands, `room_estimate`, the mean room the ranking gave it, and `own_out_share`, the share of side A's wins as the peasants in which the tested seat went out.
 
 ## Ranking without waiting
 
 `begin_rank` takes the arguments of `rank_inferred`, copies them on the calling thread and ranks on a thread of its own, which never calls into the engine. `is_ranked` says, without waiting, whether the ranking has finished, and `take_ranking` returns what `rank_inferred` would have returned, waiting if it must, and fills `last_deals`, `last_rooms` and `last_cost`. Only one ranking per object runs at a time: `begin_rank` refuses another until the first is taken. An object freed while its ranking runs does not wait for it; the thread finishes on its own, its result is dropped, and the library waits for any such thread before it is unloaded.
+
+A `strength/<name>` or `families/<name>` tag, or a manual start of `.github/workflows/search-strength.yml`, builds the library on a GitHub runner, checks it against the recorded rollouts and runs `search_strength.gd` and `search_styles.gd` there, the second with each family's own config (`--family ID`) beside a plain config of its tier.
 
 `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --release -- -D warnings` must pass.

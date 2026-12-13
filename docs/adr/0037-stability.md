@@ -1,6 +1,6 @@
 # ADR 0037: Logs, an unclean exit, one game at a time, and stable saves
 
-- Status: Accepted (2026-11-19). Revised 2026-12-03: threads share script only after one thread has run it. Revised 2026-11-25 and 2026-11-27: saves from a newer version or that cannot be read are kept, never deleted.
+- Status: Accepted (2026-11-19). Revised 2026-12-03: threads share script only after one thread has run it. Revised 2026-11-25 and 2026-11-27: saves from a newer version or that cannot be read are kept, never deleted. Revised 2026-12-13: the part about `ExpertRunner` is superseded by [ADR 0050](0050-native-search.md); `WorkerPool` still plays its first task alone before it starts its threads.
 
 ## Context
 

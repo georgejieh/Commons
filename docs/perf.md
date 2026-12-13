@@ -110,62 +110,55 @@ The art library preloads backdrops, paper and card art. Cadre and ending picture
 
 The median cost is 0.266 ms, inside the 1 ms budget. Run 4 ran with the GPU at a lower clock state, which doubled its baseline, as in the post-process runs. Every run held 60 fps with a p99 frame time of 17.2 ms or less. The four normal maps add about 8 MB of texture memory, which leaves the full table near 97 MB of the 128 MB budget.
 
-## Expert decision time ([ADR 0030](adr/0030-searched-decisions.md))
+## The removed GDScript Expert search ([ADR 0030](adr/0030-searched-decisions.md))
 
-Development PC ([ADR 0016](adr/0016-measurement-machine.md)), 2026-11-15. The live game asks an Expert villager for its play through `ExpertRunner`, which spreads the samples over the worker pool and starts no more after the deadline in `BotWeights.expert_deadline_usec` (300 ms).
+These measurements are of the Expert search as it was written in GDScript, which the native search replaced on 2026-12-13 ([ADR 0050](adr/0050-native-search.md)). That search sampled the unseen cards, ran on worker threads and stopped at a deadline of 300 ms. Its code and the tool that timed it no longer exist, so none of this can be measured again. It is kept as the cost the native search was adopted to remove, and as a figure to compare the villager decision rows of the budget against. None of it is a result for the game as it is.
 
-```bash
-godot --headless --path . --script res://tools/expert_deadline.gd -- --deals 40 --seed 0
-```
+### Decision time at the deadline
+
+Development PC ([ADR 0016](adr/0016-measurement-machine.md)), 2026-11-15, 40 deals from seed 0. The search spread its samples over the worker pool and started no more after the deadline.
 
 | Path | Decisions | Mean | Worst or p99 | Samples finished, of 48 |
 | --- | --- | --- | --- | --- |
-| `ExpertRunner` at the 300 ms deadline | 601 | not recorded | p99 352.9 ms | mean 32.2; all 48 in 206 decisions; fewest 6 |
-| `Bot.decide_play` with no limit, one thread | 40 | 889 ms (median 632 ms) | worst 3,796 ms | all 48 |
+| At the 300 ms deadline | 601 | not recorded | p99 352.9 ms | mean 32.2; all 48 in 206 decisions; fewest 6 |
+| With no limit, one thread | 40 | 889 ms (median 632 ms) | worst 3,796 ms | all 48 |
 
-The 40-deal run took 166 seconds and Expert beat Hard in 0.525 of 80 games with no illegal action. The p99 is inside Expert's 400 ms budget (`tools/perf_limits.gd`). A decision that finishes fewer than 12 samples keeps the policy's play (`expert_min_samples`), so some decisions at the deadline are not searched at all.
+The 40-deal run took 166 seconds and Expert beat Hard in 0.525 of 80 games with no illegal action. A decision that finished fewer than 12 samples kept the policy's play, so some decisions at the deadline were not searched at all.
 
-The unlimited figures were taken over seeds 0 to 4 of `SelfPlay.deal_from_seed`, with Expert as landlord on even seeds and as both peasants on odd ones, Hard in the other seats, timing only decisions that had a choice to search. That path is what tests, the tournament and the balance harness use.
+The unlimited figures were taken over seeds 0 to 4 of `SelfPlay.deal_from_seed`, with Expert as landlord on even seeds and as both peasants on odd ones, Hard in the other seats, timing only decisions that had a choice to search.
 
-The wait runs on the thread that handles the player's command, so a play can be followed by two deadlines before the player's next turn. The next section measures the search with that wait moved off the thread.
+The wait ran on the thread that handled the player's command, so a play could be followed by two deadlines before the player's next turn.
 
-## Expert decisions off the command thread ([ADR 0030](adr/0030-searched-decisions.md))
+### Off the command thread
 
-Development PC ([ADR 0016](adr/0016-measurement-machine.md)), 2026-11-17, 8 logical processors, so the search has 7 worker threads.
+Development PC, 2026-11-17, 8 logical processors, so the search had 7 worker threads.
 
-### Frames while two Expert families think
-
-`tests/integration/test_search_frames.gd` runs the run controller in the scene tree, as the game does, with both villagers Expert, and times every frame that passes while a search is out. It runs headless with no table drawn, so it measures the loop and the scripts and not the renderer.
+A test ran the run controller in the scene tree, as the game does, with both villagers Expert, and timed every frame that passed while a search was out. It ran headless with no table drawn, so it measured the loop and the scripts and not the renderer. The budget was 50 ms a frame.
 
 | Run | Searches | Frames while thinking | Longest frame | Search time, median | Search time, slowest |
 | --- | --- | --- | --- | --- | --- |
 | Full suite, before the hard stop | not recorded | not recorded | 14.4 ms | 311 ms | 367 ms |
 | Full suite, with the hard stop | 41 | 1,270 | 7.0 ms | 310 ms | 365 ms |
 
-The budget is 50 ms a frame. The longest frame that handed a play back to the loop took 6.9 ms.
+The longest frame that handed a play back to the loop took 6.9 ms.
 
-### Decision time at the deadline
+### Decision time over 1,000 deals
 
-```bash
-godot --headless --path . --script res://tools/expert_deadline.gd -- --deals 1000 --seed 0
-godot --headless --path . --script res://tools/expert_deadline.gd -- --deals 1000 --seed 0 --wild 1
-```
-
-Without a hard stop, the deadline only stops new samples from starting, and a sample already running finishes however long it takes. The first table shows the p99 over Expert's 400 ms budget in that case.
+Without a hard stop, the deadline only stopped new samples from starting, and a sample already running finished however long it took. The p99 went over Expert's 400 ms budget:
 
 | 1,000 deals, before the hard stop | Expert against Hard | Illegal actions | p99 | Searched decisions | Samples finished, of 48 |
 | --- | --- | --- | --- | --- | --- |
 | No wild rank | 0.525 of 2,000 games | 0 | 401.0 ms | 16,407 | mean 26.6; all 48 in 3,861; fewest 2 |
 | One wild rank | 0.528 of 2,000 games | 0 | 426.1 ms | 11,222 | mean 25.7; all 48 in 2,897; fewest 0 |
 
-With the hard stop, a sample has `expert_grace_usec` (60 ms) past the deadline and is then abandoned between two steps of its rollout. The same command with `--deals 400` measured it:
+With the hard stop, a sample had 60 ms past the deadline and was then abandoned between two steps of its rollout. 400 deals measured it:
 
 | 400 deals, with the hard stop | Expert against Hard | Illegal actions | p99 | Searched decisions | Samples finished, of 48 |
 | --- | --- | --- | --- | --- | --- |
 | No wild rank | 0.519 of 800 games | 0 | 363.0 ms | 6,561 | mean 27.5; all 48 in 1,622; fewest 1 |
 | One wild rank | 0.530 of 800 games | 0 | 372.7 ms | 4,547 | mean 23.7; all 48 in 1,043; fewest 0 |
 
-Both are inside the 400 ms budget. The p99 is a little past the 360 ms ceiling on samples because it also covers building the search and choosing among the results. Expert stays ahead of Hard both ways. The runs with the hard stop are 400 deals, not 1,000, so their win rates are less exact than the first table's: over 800 games one standard error is about 0.018.
+Both were inside the 400 ms budget. The p99 was a little past the 360 ms ceiling on samples because it also covered building the search and choosing among the results. Expert stayed ahead of Hard both ways. The runs with the hard stop are 400 deals, not 1,000, so their win rates are less exact than the first table's: over 800 games one standard error is about 0.018.
 
 Part of the first no-wild run shared the machine with other work, which may have raised its p99. The other three runs had the machine to themselves.
 
@@ -189,7 +182,6 @@ This is not a minimum-spec machine. Intel Core i7-6700K, 8 logical processors, 3
 | Bot decision, Easy | median under 30 ms, p99 under 100 ms | median 0.21 ms, p99 0.55 ms | Pass | 2,363 decisions |
 | Bot decision, Medium | the same | median 0.40 ms, p99 3.02 ms | Pass | 1,674 decisions |
 | Bot decision, Hard | the same | median 0.59 ms, p99 3.56 ms | Pass | 1,789 decisions |
-| Bot decision, Expert | p99 under 400 ms | p99 355 ms, on 7 worker threads | Pass | 618 decisions over 20 deals |
 | Save file size | under 64 KB | 5.8 KB | Pass | the largest autosave of a run of 8 Sets |
 | Save time | under 50 ms | median 8.1 ms, worst 13.3 ms | Pass | 40 repetitions |
 | Load time, the file | under 50 ms | median 4.5 ms, worst 6.0 ms | Pass | 40 repetitions |
@@ -207,7 +199,7 @@ Notes on what the figures cover:
 - **Resume time** is what the Continue button costs: the file is loaded, then the run's record is replayed to where it was. It grows with the run; this run ended after 8 Sets of a possible 24. The budget's "load" means the file, so this row has no verdict.
 - **Run reads per table event** is the cost, in reads of the run, of an event that redraws the table's status, its small ledger and the room's dread, on the largest save of the played run, resumed. The screens read the run through the controller's `RunView`. When each read took a whole copy of the state (`state_copy()`, two per event), the same row measured a median of 889 us and a p99 of 1.9 ms on this machine (2026-11-25), so the threshold lies far between the two.
 - **Resident memory, headless** is the process's working set with no window and no textures on a GPU, so it is a floor. The windowed figure is the one that answers the budget.
-- **Expert** is a short sample. The long measurements are in the Expert sections above.
+- **Villager decisions.** The report also has two rows for a villager's decision through the native ranking, blocking: an Expert whose ranking infers the deals, and a Hard villager with a liking. The budget is a p99 under 400 ms. They are not in this table, which was measured before the native search. A report made without the library marks them not measured.
 - **Legal moves** is judged on the median, as the budget says. The p99 of 1.25 ms is over 1 ms.
 
 The windowed rows have not been run on any machine. They are to be run first on a reference machine.
