@@ -1,6 +1,6 @@
 # ADR 0050: The Expert search can run in a native library
 
-- Status: Proposed (2026-12-12). A measured prototype exists; the game does not use it.
+- Status: Proposed (2026-12-12, measurements added 2026-12-13). A measured prototype exists; the game does not use it.
 
 ## Context
 
@@ -10,7 +10,7 @@ The Expert tier decides by search: it deals the unseen cards up to 48 times and 
 - A decision depends on the clock, so every searched decision is written to the run record for replay.
 - The tools that play many games (balance, soak, tournament) spend most of their time in rollouts, and the nightly balance run lowers Expert to 12 samples to fit its time limit.
 
-Nothing else in the game is slow enough to matter: classification, move generation and the other tiers' decisions take microseconds to a few milliseconds ([docs/perf.md](../perf.md)).
+No other part of the game that was measured is slow: classification, move generation and the other tiers' decisions take microseconds to a few milliseconds ([docs/perf.md](../perf.md)).
 
 ## Decision
 
@@ -24,7 +24,14 @@ The prototype in `native/` does this without changing the game:
 - `tools/search_fixtures.gd` plays seeded deals and records every rollout of every searched decision: its inputs, its winner and each move. The library's tests replay the records and compare move by move.
 - `tools/native_search_bench.gd` loads the extension by path, runs the same decisions through `ExpertSearch.roll` and through the extension, checks the results match and times both.
 
-### Measurements
+The prototype also tries what the time saved can buy:
+
+- `rank` deals the unseen cards from the game's seeds and ranks the legal plays, not three candidates. Plays that differ only in their kickers count as one, and the best of them by the policy's score stands for the group. Each play gets a few deals, the lower half by wins is dropped, and the plays left get twice the deals, until a budget of rollouts is spent. The policy's play is never dropped, and `tools/search_ranking.gd` puts another play ahead of it only when that play beats it by the Expert's margin.
+- `rank_inferred` deals by how well a deal explains the plays made so far. It draws several times the deals it needs, replays the round on each, lowers a deal's weight for every past decision of another seat that the rollout policy would have made differently there, and keeps deals in proportion to their weights, so a likely deal can be kept more than once. `doubt` is the weight a deal keeps when the policy would have passed and the seat played, or the reverse; `partial` is the weight when both played but not the same cards. The model of every other seat is the rollout policy, Medium, whoever sits there.
+- `SearchStyle` in `tools/` chooses from a ranking as a villager with traits would: it adds a liking for some hand types to each play's win estimate, and may aim for a lower place among the plays whose estimates are within a band of the best; with no other play in the band it takes the first. A play that empties the hand is always taken.
+- `tools/search_strength.gd` and `tools/search_styles.gd` play seeded matches through the extension and report the win rate, the time per decision and what each villager plays.
+
+### Speed
 
 Development PC (Intel Core i7-6700K, Windows 10), one thread, 2026-12-12.
 
@@ -37,17 +44,91 @@ Development PC (Intel Core i7-6700K, Windows 10), one thread, 2026-12-12.
 | GDScript, a decision of 48 deals by 3 candidates | 1.2 to 1.4 s |
 | Extension, the same decision | 9.7 to 9.9 ms |
 | Speed-up through the extension | 120 to 150 times |
-| Encoding and the call, per decision | about 0.2 ms |
+| Encoding, per decision | about 0.2 ms |
 
 The records cover plain rules, one and two wild ranks, big bombs, an edited deck, Cadre tables that differ by seat, wild ranks for one seat, and the alternate rule switches, with Expert as landlord and as peasant in each. No recorded decision starts with a bomb already in the trick.
 
-The library is 1.45 MB on Windows and builds in about 75 seconds from clean with the GNU toolchain. Linux and macOS builds were not made.
+The library is 1.56 MB on Windows and builds in about a minute from clean with the GNU toolchain. It builds and passes its tests on Linux in CI. A macOS build was not made.
+
+### Strength
+
+GitHub-hosted Linux runners, one thread a match, 2026-12-13. A match plays each seeded deal twice: side A is the landlord in one game and both peasants in the other. Side B is Hard unless a row says otherwise. The standard error of a win rate is 0.5 to 0.7 points over 3,000 games and 0.8 to 1.0 over 2,000. Every match starts from the same seed. No match saw an illegal play. The matches of the first table each played 20 searches in GDScript as well and compared every rollout's result; the later matches each compared the first round of 5 rankings on uniform deals. Neither found a difference. The halving and the inferred deals have no GDScript counterpart to compare with.
+
+More samples for the present search, 3,000 games a row:
+
+| Side A | Win rate |
+| --- | --- |
+| 48 deals, 3 candidates: the present Expert with every sample finished | 53.5% |
+| 96 deals | 54.2% |
+| 192 deals | 54.3% |
+| 384 deals | 54.0% |
+| 768 deals | 54.2% |
+| 192 deals, 5 candidates | 54.6% |
+| 192 deals, 8 candidates | 54.9% |
+| 384 deals, margin 0.06 | 54.1% |
+| 384 deals, margin 0 | 53.1% |
+| 384 deals, against the 48-deal Expert | 50.6% |
+| 768 deals, 5 candidates, against the 48-deal Expert | 51.0% |
+| 48 deals, one wild rank | 55.1% |
+| 192 deals, one wild rank | 55.8% |
+
+Ranking the legal plays on uniform deals, 2,000 games a row. Time is the ranking of one decision, which is the native call and reading its results:
+
+| Budget in rollouts | Side B | Win rate | Mean | 95th percentile |
+| --- | --- | --- | --- | --- |
+| 500 | Hard | 57.5% | 19 ms | 52 ms |
+| 1,000 | Hard | 57.4% | 36 ms | 98 ms |
+| 2,000 | Hard | 57.6% | 77 ms | 202 ms |
+| 4,000 | Hard | 57.4% | 119 ms | 314 ms |
+| 1,000 | 48-deal Expert | 54.5% | 37 ms | 102 ms |
+| 4,000 | 48-deal Expert | 55.3% | 151 ms | 399 ms |
+
+The play ranked first is the Expert's play in 89% of ranked decisions.
+
+Choosing from the ranking by traits, budget 1,000, 2,000 games a row against Hard. A liking adds 0.3 to the win estimate of the liked types. The band is how far below the best estimate a play may be for a lower place to reach it:
+
+| Villager | Win rate | Leads of a liked type, when one was offered |
+| --- | --- | --- |
+| Takes the first place | 57.4% | |
+| Likes straights, pair chains and airplanes | 54.8% | 89% |
+| Likes bombs and the rocket | 53.3% | 45% |
+| Likes trios | 51.1% | 81% |
+| Likes pairs | 43.5% | 73% |
+| Aims below the first place 3 times in 10, band 0.2 | 38.9% | |
+| Aims for the second place, band 0.1 | 31.6% | |
+| Aims for the third place, band 0.1 | 22.2% | |
+| Aims below the first place 5 times in 10, band 0.3 | 21.9% | |
+
+The villager who aims for the second place still took the first in 29% of its ranked decisions, having no other play in its band.
+
+Dealing by the plays made so far, budget 1,000, 2,000 games a row, with `partial` equal to `doubt`. Times are from the matches against Hard:
+
+| Deals drawn for each deal kept | Doubt | Against Hard | Against Medium | Mean | 95th percentile |
+| --- | --- | --- | --- | --- | --- |
+| Uniform deals | | 57.4% | 65.6% | 37 ms | 99 ms |
+| 4 | 0.3 | 60.3% | 71.9% | 89 ms | 179 ms |
+| 4 | 0.1 | 61.6% | 74.5% | 89 ms | 179 ms |
+| 8 | 0.03 | 60.6% | 74.6% | 202 ms | 429 ms |
+
+Against Medium the same settings took 109 to 189 ms on average. The slowest single decision of a match took 0.7 to 1.1 s with 4 deals drawn for each kept and 1.3 to 1.4 s with 8. With 4 drawn and doubt 0.1 against Hard, 43% of the deals kept were distinct.
+
+How far the deals are from the true hands, against Hard, with 4 deals drawn and doubt 0.1. The distance compares how many cards of each rank a deal gives a hidden hand with what that hand holds: half the sum of the differences, as a share of the hand's size, so 0 is the same ranks and 1 is no card in common. It is averaged over a decision's deals:
+
+| Cards played | A peasant's deals of its partner, uniform | Inferred | The landlord's deals of a peasant, uniform | Inferred |
+| --- | --- | --- | --- | --- |
+| 0 to 9 | 0.31 | 0.29 | 0.33 | 0.32 |
+| 10 to 19 | 0.32 | 0.26 | 0.36 | 0.34 |
+| 20 to 29 | 0.34 | 0.20 | 0.39 | 0.33 |
+| 30 or more | 0.37 | 0.11 | 0.43 | 0.29 |
 
 ## Consequences
 
 If adopted:
 
-- A full search fits in about 10 ms on one thread, so every decision can finish all its samples on any supported processor, and the worker pool, the deadline and the grace period are no longer needed for strength.
+- A full search took about 10 ms on one thread of the development PC, 30 times under the deadline, so a decision should finish all its samples on a much slower processor, and the worker pool, the deadline and the grace period would no longer be needed for strength. No minimum-spec machine was measured.
+- More samples did little for the present search: from 48 deals to 768 the win rate moved by 0.7 points, about one standard error. Ranking the legal plays gained about 4 points against Hard and won 54.5% against the 48-deal Expert, and dealing by the plays so far gained about 4 points more against Hard and 9 against Medium. Budgets of 500 and 4,000 rollouts ranked within 0.2 points of each other.
+- A villager can choose from the ranking by traits at the cost of one sort. What a trait costs in strength is measured: a liking of 0.3 for a hand type cost 3 to 14 points, and aiming for the second place within a band of 0.1 cost 26.
+- Dealing by the plays so far took 2.4 to 3.5 times as long as uniform deals at 4 deals drawn for each kept, and its slowest decisions pass the Expert's 300 ms. It needs a limit on the deals it replays before a game can use it.
 - `core/` stops being GDScript only. The rule that `core/` is pure logic with no engine dependency still holds for the library, which has none.
 - The policy exists twice. Every change to a rule or to the Medium policy must be made in both, and the recorded-rollout test must run in CI to catch a difference. GDScript stays the reference: the game's own rules, legality checks and the other tiers do not use the library.
 - Releases build the library for Windows, Linux and macOS in CI and ship it with the game; the macOS library is signed before the app that bundles it. The pack check and the export presets need entries for it.
@@ -58,4 +139,5 @@ Open before adoption:
 
 - Whether a search that always finishes can replace the written record of searched decisions. That needs the same result on every platform, so the scoring arithmetic must be checked for operations whose results differ between platforms.
 - A decision that starts with a bomb in the trick has no record yet.
-- The win rate of an Expert that always finishes 48 samples against the present one, and whether to spend the time saved on more samples.
+- Rollouts play Medium at every seat. Rollouts in which each seat plays by its own traits, and the player's seat by the player's recorded habits, are not built.
+- Ranking with wild ranks, and dealing by the plays so far when a hand is exposed, were not measured.
