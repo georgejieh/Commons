@@ -1,12 +1,10 @@
 class_name BalanceReport
 extends RefCounted
-## Writes the harness's summary in Markdown (ADR 0027): per strategy its survival with
-## a 90% Wilson interval, each ending's share, deaths by meter and their Year, how far it
-## got and its final numbers; the villager households' own Quotas (ADR 0048); then the
-## ordering verdict, the runs that failed, and the
-## slowest and fastest run.
+## Builds the balance harness's Markdown summary: per strategy, survival with a 90% Wilson
+## interval, ending shares, deaths by meter and Year, progress and final numbers; villager
+## household Quotas; the ordering verdict; failed runs; and the slowest and fastest runs.
 
-## A result's field and the label its row shows.
+## Result field and row label, for each final-number row.
 const FINAL_NUMBERS: Array[Array] = [
 	["coupons", "Mean final coupons"],
 	["famine", "Mean final Famine"],
@@ -18,7 +16,7 @@ const FINAL_NUMBERS: Array[Array] = [
 	["deck_spent", "Mean coupons on deck cards"],
 	["marks_spent", "Mean coupons at the desks"],
 ]
-## The households' numbers a run, each a result's field and the label its row shows.
+## Result field and row label, for each household row.
 const HOUSEHOLD_NUMBERS: Array[Array] = [
 	["hungry_quotas", "Mean household Quotas closed hungry"],
 	["starving_quotas", "Mean household Quotas closed starving"],
@@ -30,7 +28,7 @@ const DEATHS: Array[Array] = [
 ]
 
 
-## The whole report of tally, opened by what setup says the run was.
+## Returns the whole report for `tally`, starting with the run described by `setup`.
 static func markdown(tally: BalanceTally, setup: BalanceSetup) -> String:
 	var lines: PackedStringArray = PackedStringArray(["# Balance harness", ""])
 	lines.append_array(_setup(tally, setup))
@@ -64,17 +62,17 @@ static func _setup(tally: BalanceTally, setup: BalanceSetup) -> PackedStringArra
 		)
 	)
 	lines.append("Strategies: %s." % ", ".join(tally.strategies))
-	var own: int = BotConfig.DEFAULT_WEIGHTS.expert_samples
+	var default_samples: int = BotConfig.DEFAULT_WEIGHTS.expert_samples
 	var samples: int = setup.expert_samples
 	if samples > 0:
 		lines.append(
 			(
 				"Expert villagers sample %d deals (--expert-samples), not the game's %d."
-				% [samples, own]
+				% [samples, default_samples]
 			)
 		)
 	else:
-		lines.append("Expert villagers sample the game's own %d deals." % own)
+		lines.append("Expert villagers sample the game's own %d deals." % default_samples)
 	lines.append("")
 	return lines
 
@@ -142,7 +140,7 @@ static func _endings(tally: BalanceTally) -> PackedStringArray:
 	return lines
 
 
-## How the seated villager households fared against their own Quotas, by strategy.
+## Returns the section on how seated villager households fared against their own Quotas.
 static func _households(tally: BalanceTally) -> PackedStringArray:
 	var lines: PackedStringArray = PackedStringArray(["## Villager households", ""])
 	lines.append("| | " + " | ".join(tally.strategies) + " |")

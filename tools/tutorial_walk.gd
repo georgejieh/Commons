@@ -1,29 +1,27 @@
 extends WalkBase
-## The playtest's --tutorial mode (ADR 0026): starts with no profile, names the family on
-## the surname page (ADR 0028), a village name refused first and then a ticket picked
-## with a real click, takes the Arrival page, then plays every step of the arrival with
-## real clicks on what each step rings, at the table's own pace, taking a frame at each
-## prompt, once after a refused action, and at run setup. A step that does not advance is
-## a misclick, which the cloud workflow fails on. Development only; tools/ never ships.
+## The playtest's --tutorial mode. Starts with no profile, enters a surname (a village name is
+## refused first, then a ticket is clicked), passes the Arrival page, then plays every arrival
+## step with real clicks on the highlighted control. Takes a frame at each prompt, after a
+## refused action and at run setup. A step that does not advance counts as a misclick.
 
-## The longest a step may take to come, or to be taken, in real seconds: the arrival
-## waits on its own beats, longer than the table's.
+## Longest time in seconds a step may take to appear or to be completed. The arrival has its
+## own pacing, slower than the table's.
 const STEP_SECONDS: float = 30.0
-## Frames the arrival is given after a click to answer it.
+## Frames to wait after a click for the arrival to respond.
 const CLICK_FRAMES: int = 4
-## Steps the walk may take before the arrival is failed as never ending.
+## Most steps the walk takes before it fails the arrival as never ending.
 const MOST_STEPS: int = 40
 
 var clicks: int = 0
 
 var _refused: bool = false
-## True once the pause menu has been opened over a step at the table and photographed.
+## True once the pause menu has been opened over a table step and a frame taken.
 var _paused: bool = false
-## The surname picked on the surname page, which the profile's first save must hold.
+## The surname picked on the surname page, which the profile's first save must contain.
 var _surname: String = ""
 
 
-## Plays the arrival through and returns when it has reached run setup or failed.
+## Plays the arrival until it reaches run setup or fails.
 func run(folder: String) -> void:
 	var saves: Node = tree.root.get_node("Saves")
 	saves.call("use_run_path", folder + WalkProfile.RUN_FILE)
@@ -70,8 +68,8 @@ func run(folder: String) -> void:
 	_expect(first.surname == _surname, "THE PROFILE HOLDS SURNAME %s" % first.surname)
 
 
-## The surname page: a village family's name is refused and the page stays; then a ticket
-## clicked fills the field and Confirm takes it to the Arrival page.
+## Enters a village family's name, which the page must refuse, then clicks a ticket to fill the
+## field and confirms to reach the Arrival page.
 func _surname_page() -> void:
 	var page: Node = _current()
 	await _shot("surname_page")
@@ -92,8 +90,7 @@ func _surname_page() -> void:
 	await _frames(20)
 
 
-## A disallowed action, once: Pass while a play is asked for. Nothing moves and the slip
-## pulses.
+## Tries a disallowed action once: Pass while a play is required. The step must not advance.
 func _try_refused() -> void:
 	_refused = true
 	var before: int = _index()
@@ -107,8 +104,8 @@ func _try_refused() -> void:
 	_clicked(held, "refused moved")
 
 
-## The pause menu opened over the first step at the table, Skip under its dim, then
-## closed with Resume: the step stands as it was.
+## Opens the pause menu over the first table step, then closes it with Resume. The step must
+## be unchanged.
 func _pause_over_step() -> void:
 	_paused = true
 	var before: int = _index()
@@ -122,7 +119,7 @@ func _pause_over_step() -> void:
 	_clicked(_index() == before and _prompting(), "the step moved under the pause menu")
 
 
-## Takes the step with clicks on what it rings.
+## Completes the step by clicking the control it highlights.
 func _take(step: Resource) -> void:
 	var action: int = int(step.get("action"))
 	var actions: Object = null
@@ -144,7 +141,7 @@ func _take(step: Resource) -> void:
 			await _button(step, actions)
 
 
-## Picks the ringed cards by hand, then presses Play.
+## Selects the highlighted cards, then presses Play.
 func _play(step: Resource, actions: Object) -> void:
 	var hand: Object = app.get("hand")
 	hand.call("clear")
@@ -178,7 +175,7 @@ func _button(step: Resource, actions: Object) -> void:
 			await _press(_target_button(step.get("highlight")))
 
 
-## The button inside what the screen shown rings for key.
+## Returns the button inside the screen's tutorial target for `key`.
 func _target_button(key: String) -> Button:
 	var target: Control = _current().call("tutorial_target", key)
 	if target == null:
@@ -206,9 +203,8 @@ func _index() -> int:
 	return -1 if director == null else int(director.call("index"))
 
 
-## Waits for the next prompt, taking "Got it" under each follow-up as a reader would once
-## it shows, and letting a round's result go: a follow-up and a result stay until they are
-## taken. False when no prompt comes in time.
+## Waits for the next prompt, pressing "Got it" on each follow-up and dismissing round results,
+## which stay until dismissed. Returns false if no prompt appears in time.
 func _reach_prompt() -> bool:
 	var deadline: int = Time.get_ticks_msec() + int(STEP_SECONDS * 1000.0)
 	while not _prompting():
@@ -247,13 +243,13 @@ func _buttons(screen: Node) -> Array[Button]:
 	return found
 
 
-## A click, then the frames the arrival takes to answer it.
-func _mouse_click(at: Vector2) -> void:
-	await super(at)
+## Clicks, then waits for the arrival to respond.
+func _mouse_click(screen_position: Vector2) -> void:
+	await super(screen_position)
 	await _frames(CLICK_FRAMES)
 
 
-## A misclick, unless held.
+## Records a misclick unless `held` is true.
 func _clicked(held: bool, failure: String) -> void:
 	if not held:
 		_misclick(failure)

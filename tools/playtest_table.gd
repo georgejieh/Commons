@@ -1,13 +1,12 @@
 extends WalkBase
-## The playtest's frames at the table (tools/playtest_demo.gd walks there): a tour that
-## presses every control once and acts out the big moments by hand, the hint's ticks, the
-## dice, the fan checked against the hand, leaving for the title and continuing, and a
-## Campaign's turn with real clicks in a sandbox put back after.
-## Development only; tools/ never ships.
+## Playtest frames at the table: a tour that presses every control once and stages the big
+## moments by hand, the hint's ticks, the dice, a check of the fan against the hand, leaving for
+## the title and continuing, and a Campaign's turn with real clicks in a sandbox that is
+## restored afterwards.
 
 ## Corruption stages the dice bowl is photographed at, settled on a 1 and a 4.
 const BOWL_STAGES: Array[int] = [0, 3, 6, 9]
-## What awaiting() says while the bid is the player's.
+## The controller's `awaiting()` value while the bid is the player's.
 const AWAIT_BID: int = 1
 
 const Title := preload("res://tools/playtest_title.gd")
@@ -47,13 +46,13 @@ func tour(table: Node) -> void:
 	await _press_text_in(pause, tr("pause.settings"))
 	await _frames(30)
 	await _shot("tour_menu_settings")
-	# The Controls page and back (ADR 0035): its Back is the only one showing.
+	# The Controls page and back; its Back is the only one showing.
 	await _press_text_in(pause, tr("controls.open"))
 	await _frames(30)
 	await _shot("tour_menu_controls")
 	await _press_text_in(pause, tr("settings.back"))
 	await _frames(10)
-	# The Window page and back, looked at and left as it is.
+	# The Window page and back; nothing is changed.
 	await _press_text_in(pause, tr("settings.window"))
 	await _frames(30)
 	await _shot("tour_menu_window")
@@ -65,28 +64,26 @@ func tour(table: Node) -> void:
 	await _frames(20)
 
 
-## The desk's own frames (ADR 0046): the stamp, the mug and the booklet each with the
-## focus on it, the booklet open at each of its three parts, the dish of husks and the
-## landlord's placard. Each staged look is put back after.
+## Takes the desk's frames: the stamp, mug and booklet each focused, the booklet open at each of
+## its three parts, the dish of husks and the landlord's placard. Staged looks are restored.
 func _desk_frames(table: Node) -> void:
 	var actions: Object = table.get("actions")
-	# A legal play chosen, so the stamp is on when the focus comes to it: the hint's, or a
-	# lone card that beats the trick. The hand is taken off the spectacles, so only the
-	# control with the focus glows.
+	# Choose a legal play (the hint's, or a lone card that beats the trick) so the stamp is on
+	# when it gets focus. The hint is then dropped, so only the focused control glows.
 	await _press(actions.get("hint"))
 	await _frames(10)
 	await _choose_a_play(actions)
 	await _mouse_move(Vector2(60, 1040), 0)
 	await _frames(2)
-	for named: String in ["play", "pass_turn", "rules"]:
-		var thing: Control = actions.get(named)
-		thing.grab_focus()
+	for action_name: String in ["play", "pass_turn", "rules"]:
+		var button: Control = actions.get(action_name)
+		button.grab_focus()
 		await _frames(10)
-		var holder: Control = thing.get_viewport().gui_get_focus_owner()
-		if holder != thing:
-			_fail("FOCUS ON %s, NOT %s" % [holder, named])
-		await _shot("table_focus_%s" % named.trim_suffix("_turn"))
-		thing.release_focus()
+		var focus_owner: Control = button.get_viewport().gui_get_focus_owner()
+		if focus_owner != button:
+			_fail("FOCUS ON %s, NOT %s" % [focus_owner, action_name])
+		await _shot("table_focus_%s" % action_name.trim_suffix("_turn"))
+		button.release_focus()
 	var hand: Object = app.get("hand")
 	hand.call("clear")
 	await _frames(4)
@@ -99,7 +96,7 @@ func _desk_frames(table: Node) -> void:
 		await _frames(6)
 		await _shot("rules_spread_%d" % (part + 1))
 	await _mouse_click(Vector2(60, 1040))
-	# The spread runs back into the booklet before it goes.
+	# The spread folds back into the booklet before it closes.
 	await _frames(30)
 	if bool(sheet.get("visible")):
 		_fail("THE RULES BOOKLET DID NOT CLOSE")
@@ -111,9 +108,9 @@ func _desk_frames(table: Node) -> void:
 	await Motion.new().frames(table)
 
 
-## Chooses a legal play, asked of the rules, when the hint left Play off, as when it says
-## to pass, so the stamp is on when the focus comes to it. MISS when the rules offer a play
-## and Play stays refused on it; a note when there is truly none.
+## Selects a legal play from the rules when the hint left Play disabled (for example when it
+## says to pass), so the stamp is on when focused. Reports MISS if Play stays refused for every
+## legal play, and a note if there is none.
 func _choose_a_play(actions: Object) -> void:
 	var play: BaseButton = actions.get("play")
 	if not play.disabled:
@@ -137,7 +134,7 @@ func _choose_a_play(actions: Object) -> void:
 		print("NOTE no legal play; the Play frame shows it refused")
 
 
-## The dish of husks, as while the player sits a trick out, staged and put back.
+## Takes a frame of the dish of husks as shown while the player sits a trick out, then restores it.
 func _sitting_out_frame(actions: Object) -> void:
 	var dish: Control = actions.get("sit_out")
 	var shown: bool = dish.visible
@@ -150,8 +147,8 @@ func _sitting_out_frame(actions: Object) -> void:
 	await _frames(4)
 
 
-## The landlord's placard on the right villager's card: theirs if they hold the seat, else
-## hung there for the frame and the cards set back as the run has them.
+## Takes a frame of the landlord's placard on the right villager's card. If that villager is not
+## the landlord, the placard is set for the frame and the cards are restored afterwards.
 func _placard_frame(table: Node) -> void:
 	var controller: Object = _controller()
 	var landlord: int = int(view(controller, "run").call("landlord_seat"))
@@ -167,10 +164,10 @@ func _placard_frame(table: Node) -> void:
 		await _frames(4)
 
 
-## The real Hint button on an empty pile, so its pencilled ticks show (ADR 0035); the
-## tour's own hint may have been a pass. A turn whose hint marks nothing is left for a
-## later one. The selection is cleared after, so the walk plays its own choice.
-func hint_cards_frame(table: Node, where: String) -> void:
+## Presses the real Hint button on an empty pile so its ticks show; the tour's own hint may have
+## been a pass. A turn whose hint marks nothing is retried later. The selection is cleared
+## afterwards so the walk plays its own choice.
+func hint_cards_frame(table: Node, turn_label: String) -> void:
 	var pile: Node = member(table, "pile")
 	if int(pile.call("play_count")) > 0:
 		return
@@ -182,8 +179,8 @@ func hint_cards_frame(table: Node, where: String) -> void:
 	await _frames(20)
 	var ticked: Array = hand.call("selected_ids")
 	if ticked.is_empty():
-		# No play suggested this turn: a later lead is tried.
-		print("HINT no cards %s" % where)
+		# No play suggested this turn; try a later lead.
+		print("HINT no cards %s" % turn_label)
 		return
 	hint_shot = true
 	await _shot("tour_hint_cards")
@@ -191,8 +188,8 @@ func hint_cards_frame(table: Node, where: String) -> void:
 	await _frames(4)
 
 
-## The fan must show exactly the cards the player holds, each once.
-func check_fan(table: Node, where: String) -> void:
+## Checks that the fan shows exactly the cards the player holds, each once.
+func check_fan(table: Node, turn_label: String) -> void:
 	var held: Array = view(_controller(), ScreenId.TABLE).call("player_cards")
 	var views: Array = member(member(table, "hand_view"), "_views")
 	var shown: Dictionary[int, bool] = {}
@@ -200,10 +197,10 @@ func check_fan(table: Node, where: String) -> void:
 		if card_view.visible:
 			shown[int(card_view.get("card_id"))] = true
 	if shown.size() != held.size() or views.size() != held.size():
-		_fail("FAN MISMATCH %s: holds %d, shows %d" % [where, held.size(), shown.size()])
+		_fail("FAN MISMATCH %s: holds %d, shows %d" % [turn_label, held.size(), shown.size()])
 
 
-## Menu, Return to title, then Continue: the run must pick up on the same bid.
+## Opens the menu, returns to the title, then continues. The run must resume on the same bid.
 func leave_and_continue(table: Node) -> void:
 	var hud: Object = member(table, "hud")
 	await _press(hud.get("menu"))
@@ -220,32 +217,31 @@ func leave_and_continue(table: Node) -> void:
 		_fail("RESUME WRONG STATE %d" % awaiting)
 
 
-## Photographs the audit dice as they tumble and once they have settled, when the bowl
-## drops in after a claim; the claims on the slip come first, a step apart.
+## Photographs the audit dice while they tumble and once settled, when the bowl drops in after a
+## claim.
 func dice_frames(table: Node, round_number: int) -> void:
 	var moments: Object = member(table, "moments")
-	# Held weakly: under reduced motion the round can end and take the table with it
-	# before the dice are looked at, and a gone bowl rolls no more.
+	# Held weakly: with reduced motion the round can end and free the table before the dice
+	# are checked, and a freed bowl no longer rolls.
 	var bowl: WeakRef = weakref(moments.get("dice"))
-	var rolling: Callable = func() -> bool:
+	var is_rolling: Callable = func() -> bool:
 		var held: Object = bowl.get_ref()
 		return held != null and bool(held.call("is_rolling"))
-	if not await _until(rolling, 4.0):
+	if not await _until(is_rolling, 4.0):
 		return
 	for frame: int in 3:
 		await _snap("round%d_dice_roll_%d" % [round_number, frame])
-	if not await _until(func() -> bool: return not bool(rolling.call())):
+	if not await _until(func() -> bool: return not bool(is_rolling.call())):
 		_fail("DICE NEVER SETTLED round %d" % round_number)
 	await _snap("round%d_dice_settled" % round_number)
 
 
-## On the first turn after a Campaign was bought, in a sandbox put back after: the tray
-## holding two leaflets, Model Harvest armed with cards chosen, its rosettes pressed on,
-## Registration Drive's chops after it, a court card among the marked, and then the tray
-## alone at the last corruption stage (the table's own art keeps the stage it was drawn
-## at, so the frame is named for the tray). The Campaigns are handed over through the
-## run's state, which only this development tool does; then the save taken before is
-## written back and resumed, so the run and its record go on as they were.
+## Takes the frames of the first turn after a Campaign was bought, in a sandbox: the tray with
+## two leaflets, Model Harvest armed with cards chosen and its rosettes applied, Registration
+## Drive's chops, a court card among the marked, and then the tray at the last corruption stage
+## (the table's art keeps the stage it was drawn at, so only the tray changes). The Campaigns
+## are written into the run state; the earlier save is then restored and resumed so the run and
+## its record continue unchanged.
 func campaign_turn(table: Node) -> void:
 	var loop: RunLoop = _loop()
 	var snapshot: Dictionary = loop.record.to_dict()
@@ -265,27 +261,27 @@ func campaign_turn(table: Node) -> void:
 	await _press(tray.get("use"))
 	await tree.create_timer(2.0).timeout
 	await _shot("table_campaign_marked")
-	var was: int = ArtStages.stage_override
+	var previous_stage: int = ArtStages.stage_override
 	ArtStages.stage_override = LAST_STAGE
 	loop.state.inventory.consumables.assign(["grain_loan", "anonymous_letter"])
 	campaigns.call("refresh")
 	for node: Node in table.find_children("*", "CanvasItem", true, false):
 		(node as CanvasItem).queue_redraw()
 	await _shot("table_campaign_tray_stage_9")
-	ArtStages.stage_override = was
+	ArtStages.stage_override = previous_stage
 	await _restore(snapshot)
 
 
-## Arms the tray's first leaflet and clicks the cards for it.
+## Arms the tray's first leaflet and clicks the cards `card_ids` for it.
 func _arm_and_choose(table: Node, tray: Object, card_ids: Array[int]) -> void:
 	await _mouse_click(tray.call("slot_center", 0))
 	for card_id: int in card_ids:
 		await _click_card(table, card_id)
 
 
-## Up to count cards of the hand to mark, court cards first, none of them already taken
-## and none already marked: a Campaign refuses a card that carries its mark, and the marks
-## walk may have marked this hand.
+## Returns up to `count` hand card IDs to mark, court cards first, excluding `taken` and cards
+## already marked. A Campaign refuses a card that already has a mark, and the marks walk may
+## have marked this hand.
 func _marking_picks(count: int, taken: Array[int]) -> Array[int]:
 	var hand: Object = app.get("hand")
 	var cards: Array = hand.call("cards")
@@ -308,8 +304,8 @@ func _is_marked(card: CardInstance) -> bool:
 	)
 
 
-## Plays the table's big moments by hand and photographs each a few frames apart, so their
-## look can be checked without watching them move; a banner, still under reduced motion, once.
+## Triggers the table's big moments by hand and photographs each a few frames apart, so their
+## look can be checked without watching them; with reduced motion the banner is taken once.
 func _moment_frames(table: Node) -> void:
 	var moments: Object = member(table, "moments")
 	var callout: Object = moments.get("callout")
@@ -346,8 +342,8 @@ func _moment_frames(table: Node) -> void:
 	for frame: int in 4:
 		await _snap("moment_tally_%d" % frame)
 	await tree.create_timer(2.0).timeout
-	# The same sum acted out as a play scores: the cards' Grain, the Rate and Zeal landing,
-	# a change to Zeal firing with its tag, then the total rolling and stamped.
+	# The same sum as a live play scores it: the cards' Grain, then the Rate and Zeal, a Zeal
+	# change with its tag, then the total rolling and stamped.
 	sequence.call("play", scored, 1.0)
 	for frame: int in 8:
 		await _snap("moment_score_%d" % frame)
@@ -355,29 +351,28 @@ func _moment_frames(table: Node) -> void:
 	await _bowl_frames(table)
 
 
-## The dice bowl settled on a 1 and a 4, so the red 1 and its audit ring show, at each of
-## BOWL_STAGES. The stage override is put back after.
+## Takes frames of the dice bowl settled on a 1 and a 4, so the red 1 and its audit ring show,
+## at each of `BOWL_STAGES`. The stage override is restored afterwards.
 func _bowl_frames(table: Node) -> void:
 	var moments: Object = member(table, "moments")
 	var bowl: Object = moments.get("dice")
 	var seats: Array[int] = [1, 2]
 	var faces: Array[int] = [1, 4]
 	var names: Array[String] = ["Wang", "Zhao"]
-	var was: int = ArtStages.stage_override
+	var previous_stage: int = ArtStages.stage_override
 	for stage: int in BOWL_STAGES:
 		ArtStages.stage_override = stage
 		var seconds: float = float(bowl.call("roll", seats, faces, 1, names))
 		await tree.create_timer(seconds + 0.2).timeout
 		await _snap("moment_bowl_stage_%d" % stage)
 		bowl.call("dismiss")
-	ArtStages.stage_override = was
+	ArtStages.stage_override = previous_stage
 
 
-## Under reduced motion the arrival's slip refuses a click with a red border and a cross
-## for 0.6 s in place of a pulse (ADR 0035). The demo skips the arrival, so the slip is
-## staged over the table with one of its lines, stood where the table stands it in the
-## arrival (its tutorial_place, in the board's top lane), refuses once, and is taken
-## inside that time.
+## With reduced motion the arrival's slip refuses a click with a red border and a cross for 0.6 s
+## instead of a pulse. The demo skips the arrival, so the slip is staged over the table with one
+## of its lines, placed where the table places it in the arrival (`tutorial_place`, in the
+## board's top lane), made to refuse once, and photographed within that time.
 func _refusal_frame(table: Object) -> void:
 	if not options.has(DisplayFlags.REDUCED_MOTION):
 		return

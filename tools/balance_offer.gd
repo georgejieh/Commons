@@ -1,6 +1,6 @@
 class_name BalanceOffer
 extends RefCounted
-## One thing a counter offers that the player can buy now, and its price.
+## An item a counter offers that the player can buy now, with its price.
 
 enum Kind {
 	CADRE,
@@ -16,16 +16,16 @@ enum Kind {
 }
 
 var kind: Kind
-## The slot on its shelf; for an upgrade, unused.
+## Slot on its shelf; unused for an upgrade.
 var slot: int
 var price: int
-## True at the black market.
+## True if the offer is at the black market.
 var market: bool
-## The Cadre's or Directive's ID, the upgrade's kind or the enhancement a desk gives;
-## empty otherwise, and at the desk that stamps.
+## ID of the Cadre or Directive, the upgrade's kind, or the enhancement a desk gives. Empty
+## for other kinds and for the desk that stamps.
 var item_id: String
-## The deck card a card for the deck takes the place of, or the one a desk marks;
-## RunController.NO_CARD for every other kind.
+## ID of the deck card that a new deck card replaces, or that a desk marks;
+## RunController.NO_CARD for other kinds.
 var card: int = RunController.NO_CARD
 
 
@@ -39,29 +39,29 @@ func _init(
 	item_id = id
 
 
-## The dearest offer of kind wanted at or under budget, the first on the shelf on a tie,
-## or null.
+## Returns the dearest offer of kind `wanted` costing at most `budget` (the first on the
+## shelf on a tie), or null.
 static func dearest(offers: Array[BalanceOffer], wanted: Kind, budget: int) -> BalanceOffer:
 	return _best(
 		offers.filter(func(offer: BalanceOffer) -> bool: return offer.kind == wanted), budget, true
 	)
 
 
-## The dearest offer of any kind at or under budget, the first on the shelf on a tie, or
+## Returns the dearest offer of any kind costing at most `budget` (the first on a tie), or
 ## null.
 static func dearest_of_any(offers: Array[BalanceOffer], budget: int) -> BalanceOffer:
 	return _best(offers, budget, true)
 
 
-## The cheapest offer of kind wanted at or under budget, the first on the shelf on a tie,
-## or null.
+## Returns the cheapest offer of kind `wanted` costing at most `budget` (the first on the
+## shelf on a tie), or null.
 static func cheapest(offers: Array[BalanceOffer], wanted: Kind, budget: int) -> BalanceOffer:
 	return _best(
 		offers.filter(func(offer: BalanceOffer) -> bool: return offer.kind == wanted), budget, false
 	)
 
 
-## The dearest offer, or the cheapest, at or under budget; the first on a tie.
+## Returns the dearest offer (or the cheapest if not `dearer`) costing at most `budget`.
 static func _best(offers: Array, budget: int, dearer: bool) -> BalanceOffer:
 	var best: BalanceOffer = null
 	for offer: BalanceOffer in offers:

@@ -1,7 +1,7 @@
 class_name PerfCore
 extends RefCounted
-## The rows of the budget that need no window and no run: hand classification, legal move
-## generation, and the bots' decisions. Every sample is seeded through RandomStream.
+## Builds the performance budget rows that need no window or run: hand classification, legal
+## move generation and bot decisions. Every sample is seeded through RandomStream.
 
 const FULL_HAND: int = 20
 const MAX_RANDOM_CARDS: int = 20
@@ -19,8 +19,8 @@ func _init(first_seed: int) -> void:
 	_seed = first_seed
 
 
-## Time per Classifier.classify call, over real plays taken from seeded games and over
-## random hands of 1 to 20 cards, half and half.
+## Returns the row for the time of `Classifier.classify` over `hands` calls, half on real
+## plays from seeded games and half on random hands of 1 to 20 cards.
 func classification(hands: int) -> PerfRow:
 	var stream: RandomStream = RandomStream.new(RandomStreams.derive_seed(_seed, "perf_classify"))
 	var plays: Array[PackedByteArray] = _real_plays()
@@ -34,11 +34,11 @@ func classification(hands: int) -> PerfRow:
 		var started: int = Time.get_ticks_usec()
 		Classifier.classify(counts, _rules, _map)
 		usec.append(Time.get_ticks_usec() - started)
-	var sorted: PackedFloat64Array = ToolStats.sorted_of(usec)
-	var p99: float = ToolStats.nearest_rank(sorted, 99)
+	var sorted_usec: PackedFloat64Array = ToolStats.sorted_of(usec)
+	var p99: float = ToolStats.nearest_rank(sorted_usec, 99)
 	var measured: String = (
 		"median %.1f us, p99 %.1f us, worst %.1f us"
-		% [ToolStats.nearest_rank(sorted, 50), p99, sorted[-1]]
+		% [ToolStats.nearest_rank(sorted_usec, 50), p99, sorted_usec[-1]]
 	)
 	return PerfRow.judged(
 		"Hand classification",
@@ -50,32 +50,33 @@ func classification(hands: int) -> PerfRow:
 	)
 
 
-## Time to generate every legal move for a random 20-card hand, leading and following.
+## Returns the row for the time to generate every legal move for a random 20-card hand,
+## leading and following.
 func move_generation(hands: int) -> PerfRow:
 	var stream: RandomStream = RandomStream.new(RandomStreams.derive_seed(_seed, "perf_movegen"))
 	var usec: PackedFloat64Array = PackedFloat64Array()
 	for index: int in hands:
 		var counts: PackedByteArray = _random_counts(stream, FULL_HAND)
 		var mask: int = _mask_of(counts)
-		var current: Pattern = null
+		var current_play: Pattern = null
 		if index % 2 == 1:
-			current = _random_lead(stream)
+			current_play = _random_lead(stream)
 		var started: int = Time.get_ticks_usec()
-		MoveGenerator.generate(counts, mask, current, _rules, _map)
+		MoveGenerator.generate(counts, mask, current_play, _rules, _map)
 		usec.append(Time.get_ticks_usec() - started)
-	var sorted: PackedFloat64Array = ToolStats.sorted_of(usec)
-	var median: float = ToolStats.nearest_rank(sorted, 50)
+	var sorted_usec: PackedFloat64Array = ToolStats.sorted_of(usec)
+	var median: float = ToolStats.nearest_rank(sorted_usec, 50)
 	return PerfRow.judged(
 		"Legal moves, 20-card hand",
 		"median under %.0f us" % PerfLimits.MOVEGEN_MEDIAN_MAX_USEC,
-		"median %.0f us, p99 %.0f us" % [median, ToolStats.nearest_rank(sorted, 99)],
+		"median %.0f us, p99 %.0f us" % [median, ToolStats.nearest_rank(sorted_usec, 99)],
 		median < PerfLimits.MOVEGEN_MEDIAN_MAX_USEC,
 		"%d hands, half leading and half following" % hands
 	)
 
 
-## One row per tier from Easy to Hard: each plays seeded deals with all three seats the
-## tier, through SelfPlay with a clock, so every decision is timed.
+## Returns one row per tier from Easy to Hard. Each tier plays seeded deals in all three
+## seats through SelfPlay with a clock, so every decision is timed.
 func bots(deals: int) -> Array[PerfRow]:
 	var rows: Array[PerfRow] = []
 	for tier_name: String in BOT_TIERS:
@@ -83,7 +84,7 @@ func bots(deals: int) -> Array[PerfRow]:
 	return rows
 
 
-## Expert through ExpertRunner at its real deadline, over a short sample.
+## Returns the row for Expert through ExpertRunner at its real deadline over `deals` deals.
 func expert(deals: int) -> PerfRow:
 	var play: ExpertPlay = ExpertPlay.new()
 	var limit: int = BotConfig.DEFAULT_WEIGHTS.expert_deadline_usec
@@ -127,13 +128,13 @@ func _bot_row(tier_name: String, deals: int) -> PerfRow:
 			SelfPlay.deal_from_seed(_seed + index), 0, seats, table, Time.get_ticks_usec
 		)
 		illegal += result.illegal_actions
-		for taken: int in result.decision_usec:
-			usec.append(taken)
-	var sorted: PackedFloat64Array = ToolStats.sorted_of(usec)
-	var median_ms: float = ToolStats.nearest_rank(sorted, 50) / USEC_PER_MSEC
-	var p99_ms: float = ToolStats.nearest_rank(sorted, 99) / USEC_PER_MSEC
-	var ok: bool = (
-		not sorted.is_empty()
+		for decision_time: int in result.decision_usec:
+			usec.append(decision_time)
+	var sorted_usec: PackedFloat64Array = ToolStats.sorted_of(usec)
+	var median_ms: float = ToolStats.nearest_rank(sorted_usec, 50) / USEC_PER_MSEC
+	var p99_ms: float = ToolStats.nearest_rank(sorted_usec, 99) / USEC_PER_MSEC
+	var within_budget: bool = (
+		not sorted_usec.is_empty()
 		and median_ms < PerfLimits.BOT_MEDIAN_MAX_MS
 		and p99_ms < PerfLimits.BOT_P99_MAX_MS
 		and illegal == 0
@@ -146,15 +147,19 @@ func _bot_row(tier_name: String, deals: int) -> PerfRow:
 		),
 		(
 			"median %.2f ms, p99 %.2f ms, worst %.2f ms"
-			% [median_ms, p99_ms, (sorted[-1] if not sorted.is_empty() else 0.0) / USEC_PER_MSEC]
+			% [
+				median_ms,
+				p99_ms,
+				(sorted_usec[-1] if not sorted_usec.is_empty() else 0.0) / USEC_PER_MSEC
+			]
 		),
-		ok,
-		"%d decisions over %d deals" % [sorted.size(), deals],
+		within_budget,
+		"%d decisions over %d deals" % [sorted_usec.size(), deals],
 		"" if illegal == 0 else "%d illegal actions" % illegal
 	)
 
 
-## The rank counts of every non-pass play in a few seeded Medium games.
+## Returns the rank counts of every non-pass play in a few seeded Medium games.
 func _real_plays() -> Array[PackedByteArray]:
 	var plays: Array[PackedByteArray] = []
 	var config: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM, _seed)

@@ -1,16 +1,17 @@
 class_name ExpertPlay
 extends RefCounted
-## Plays Expert through ExpertRunner, as players get it, against Hard over seeded deals,
-## and keeps what each Expert decision took. Shared by tools/expert_deadline.gd and
-## tools/perf_budget.gd. Pairs games as in ADR 0010.
+## Plays Expert through ExpertRunner against Hard over seeded deals, each deal twice with
+## sides swapped, and records how long each Expert decision took. Shared by the expert
+## deadline and performance budget tools.
 
 const LANDLORD: int = 0
 
-## Expert's actions the round refused.
+## Number of Expert actions the round refused.
 var illegal: int = 0
 ## Microseconds each Expert decision took.
 var times: PackedInt64Array = PackedInt64Array()
-## For each decision that searched: the samples it had, and those finished by the deadline.
+## For each decision that searched: the samples it had (x) and those finished by the
+## deadline (y).
 var samples: Array[Vector2i] = []
 
 var _rules: RuleSet = RuleSet.default_rules()
@@ -21,8 +22,8 @@ var _hard: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.H
 var _expert: BotConfig = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT)
 
 
-## Puts count wild ranks (0 to 2) in force for every seat, drawn from the deal's seed as
-## the tournament draws them (ADR 0029).
+## Puts `count` wild ranks (0 to 2) in force for every seat, drawn from `deal_seed` the way
+## the tournament draws them.
 func use_wild(deal_seed: int, count: int) -> void:
 	var params: RuleParams = RuleSet.DEFAULT_PARAMS.copy()
 	params.wild_ranks = TournamentRun.wild_ranks_for(deal_seed, count)
@@ -31,7 +32,8 @@ func use_wild(deal_seed: int, count: int) -> void:
 	_bot_table = BotTable.new(_rules, _map)
 
 
-## How many of the deal's two games Expert won: once as the landlord, once as the peasants.
+## Returns how many of the deal's two games Expert won: once as the landlord, once as the
+## peasants.
 func expert_wins(deal: DealResult, limit_usec: int) -> int:
 	var wins: int = 0
 	if landlord_won(deal, [LANDLORD], limit_usec):
@@ -41,32 +43,32 @@ func expert_wins(deal: DealResult, limit_usec: int) -> int:
 	return wins
 
 
-## The 99th percentile of the decision times, in microseconds.
+## Returns the 99th percentile of the decision times, in microseconds.
 func p99_usec() -> int:
-	var sorted: PackedInt64Array = times.duplicate()
-	sorted.sort()
-	return int(ToolStats.nearest_rank(PackedFloat64Array(Array(sorted)), 99))
+	var ordered: PackedInt64Array = times.duplicate()
+	ordered.sort()
+	return int(ToolStats.nearest_rank(PackedFloat64Array(Array(ordered)), 99))
 
 
-## How many samples the searched decisions finished by the deadline.
+## Returns a summary of how many samples the searched decisions finished by the deadline.
 func samples_line() -> String:
 	if samples.is_empty():
 		return "no decision searched"
 	var finished: int = 0
-	var whole: int = 0
+	var all_finished: int = 0
 	var fewest: int = samples[0].y
 	for counted: Vector2i in samples:
 		finished += counted.y
-		whole += 1 if counted.y == counted.x else 0
+		all_finished += 1 if counted.y == counted.x else 0
 		fewest = mini(fewest, counted.y)
 	return (
 		"%d searched decisions: %.1f of %d samples finished on average, all in %d, fewest %d"
-		% [samples.size(), float(finished) / samples.size(), samples[0].x, whole, fewest]
+		% [samples.size(), float(finished) / samples.size(), samples[0].x, all_finished, fewest]
 	)
 
 
-## Plays deal through with Expert in expert_seats at limit_usec a decision and Hard in the
-## others; true when the landlord's side won.
+## Plays `deal` with Expert in `expert_seats` (at `limit_usec` per decision) and Hard in the
+## other seats. Returns true if the landlord's side won.
 func landlord_won(deal: DealResult, expert_seats: Array[int], limit_usec: int) -> bool:
 	var round_state: RoundState = RoundState.new(deal, LANDLORD, _table)
 	while not round_state.is_over():

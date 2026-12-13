@@ -1,6 +1,6 @@
 class_name SoakFaults
 extends RefCounted
-## What the soak counts against a run (ADR 0037). A run is sound when every count is 0.
+## Counts of the faults a soak run can hit. A run is sound when every count is 0.
 
 const NAMES: Array[String] = [
 	"refused commands",
@@ -19,12 +19,12 @@ var load_failures: int = 0
 var mismatches: int = 0
 
 
-## The counts in the order NAMES gives them.
+## Returns the counts in the order of `NAMES`.
 func counts() -> Array[int]:
 	return [refused_commands, bot_actions, errors, save_failures, load_failures, mismatches]
 
 
-## Every fault counted, of every kind.
+## Returns the sum of all counts.
 func total() -> int:
 	var sum: int = 0
 	for count: int in counts():
@@ -32,7 +32,7 @@ func total() -> int:
 	return sum
 
 
-## Adds other's counts to these.
+## Adds the counts of `other` to these.
 func add(other: SoakFaults) -> void:
 	refused_commands += other.refused_commands
 	bot_actions += other.bot_actions

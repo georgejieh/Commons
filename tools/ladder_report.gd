@@ -1,6 +1,6 @@
 extends SceneTree
-## Draws seeded debuff ladders and writes the tier distribution per Set type and round
-## as CSV, from the real debuff pool. Run:
+## Draws seeded debuff ladders from the real debuff pool and writes the tier distribution
+## per Set type and round as CSV. Usage:
 ##   godot --headless --path . --script res://tools/ladder_report.gd -- --ladders 100000
 ## Options: --seed N, --out PATH.
 
@@ -16,7 +16,7 @@ func _initialize() -> void:
 		options.refuse("Needs --ladders N.")
 	var ladders: int = options.integer("ladders", 0, 1)
 	var seed_value: int = options.integer("seed", 0)
-	var out: String = options.path("out", DEFAULT_OUT)
+	var out_path: String = options.path("out", DEFAULT_OUT)
 	if options.failed():
 		quit(2)
 		return
@@ -37,8 +37,8 @@ func _initialize() -> void:
 		for round_index: int in ROUNDS:
 			var tier: int = tiers.get(ladder[round_index], 0)
 			counts[(set_type * ROUNDS + round_index) * (max_tier + 1) + tier] += 1
-	var saved: bool = ToolFiles.write(out, _csv(counts, ladders, max_tier)) == OK
-	print("%d ladders, CSV at %s" % [ladders, out])
+	var saved: bool = ToolFiles.write(out_path, _csv(counts, ladders, max_tier)) == OK
+	print("%d ladders, CSV at %s" % [ladders, out_path])
 	quit(0 if saved else 1)
 
 

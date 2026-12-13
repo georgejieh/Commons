@@ -1,6 +1,6 @@
 class_name TournamentRow
 extends RefCounted
-## One line of tournament results: a configuration in one role at one seat.
+## One row of tournament results: a configuration in one role at one seat.
 
 var games: int = 0
 var wins: int = 0
@@ -8,7 +8,7 @@ var illegal_actions: int = 0
 var _usec: PackedInt64Array = PackedInt64Array()
 
 
-## Adds one game played from seat, and whether that seat's side won.
+## Adds one game played from `seat`; `won` says whether that seat's side won.
 func add(result: SelfPlayResult, seat: int, won: bool) -> void:
 	games += 1
 	wins += 1 if won else 0
@@ -18,7 +18,7 @@ func add(result: SelfPlayResult, seat: int, won: bool) -> void:
 			_usec.append(result.decision_usec[decision])
 
 
-## This row's games, wins, win rate, decision times and illegal actions as CSV cells.
+## Returns the row's games, wins, win rate, decision times and illegal actions as CSV cells.
 func csv() -> String:
 	var sorted: PackedInt64Array = _usec.duplicate()
 	sorted.sort()

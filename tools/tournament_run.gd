@@ -1,8 +1,7 @@
 class_name TournamentRun
 extends RefCounted
-## Plays one tournament between two named configurations. wild ranks (ADR 0029), drawn
-## per deal from its own seeded stream so both games of a deal share them, and bigger
-## bombs are in force for every seat when set.
+## Plays a tournament between two named bot configurations. Optional wild ranks (drawn per deal
+## from a seeded stream, so both games of a deal share them) and bigger bombs apply to every seat.
 
 const DUPLICATE: String = "duplicate"
 const BIDDING: String = "bidding"
@@ -16,7 +15,7 @@ const MAX_WILD: int = 2
 const WILD_STREAM: String = "wild"
 
 var tally: TournamentTally = TournamentTally.new()
-## Ranks wild in each game, 0 to 2, and whether five or more cards of a rank are a bomb.
+## Number of wild ranks in each game (0 to 2), and whether five or more cards of a rank are a bomb.
 var wild: int = 0
 var big_bombs: bool = false
 ## One JSON line per game, kept only when asked for.
@@ -39,7 +38,7 @@ func _init(first: String, second: String, first_seed: int = 0, keep_log: bool = 
 		_configs[name] = BotConfig.new(BotConfig.DEFAULT_WEIGHTS, CONFIGS[name])
 
 
-## Plays each deal with the sides swapped, so games rounds down to an even number (ADR 0010).
+## Plays each deal twice with the sides swapped, so `games` rounds down to an even number.
 func play_duplicate(games: int) -> void:
 	@warning_ignore("integer_division")
 	for deal: int in games / 2:
@@ -48,8 +47,8 @@ func play_duplicate(games: int) -> void:
 		_play(DUPLICATE, deal_seed, 0, [_second, _first, _first])
 
 
-## Lets bidding pick the landlord, with the first config in each seat in turn. A deal
-## nobody claims is not a game, so this can play fewer than asked.
+## Plays `games` games where bidding picks the landlord, with the first config in each seat in
+## turn. A deal nobody claims is skipped, so fewer games may be played.
 func play_bidding(games: int) -> void:
 	for game: int in games:
 		var game_seed: int = _first_seed + game
@@ -79,7 +78,7 @@ func _play(mode: String, game_seed: int, landlord: int, names: Array[String]) ->
 		log_lines.append(TournamentLog.line(game_seed, deal, names, result))
 
 
-## The rules of one deal's games.
+## Returns the rules for the games of the deal with `game_seed`.
 func rules_for(game_seed: int) -> RuleSet:
 	if wild == 0 and not big_bombs:
 		return RuleSet.default_rules()
@@ -89,7 +88,7 @@ func rules_for(game_seed: int) -> RuleSet:
 	return RuleSet.new(params)
 
 
-## count different ranks from 3 to 2, drawn from the deal's own wild stream.
+## Returns `count` different ranks from 3 to 2, drawn from the deal's wild stream.
 static func wild_ranks_for(game_seed: int, count: int) -> Array[int]:
 	var stream: RandomStream = RandomStream.new(RandomStreams.derive_seed(game_seed, WILD_STREAM))
 	var ranks: Array[int] = []

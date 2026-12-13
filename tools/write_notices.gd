@@ -1,6 +1,6 @@
 extends SceneTree
-## Writes Godot's license and third-party notices to the file --out names. Exits 1 when it
-## cannot write it, 2 without --out. Run:
+## Writes Godot's license and third-party notices to the file named by --out. Exits 1 if it
+## cannot write the file, 2 without --out. Run:
 ##   godot --headless --path . --script res://tools/write_notices.gd -- --out PATH
 
 const USAGE: String = "write_notices.gd -- --out PATH"

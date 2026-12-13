@@ -1,9 +1,8 @@
 extends SceneTree
-## Plays Expert through ExpertRunner, as players get it, against Hard over seeded deals.
-## tools/tournament.gd gives Expert unlimited time on one thread, so it can't measure this.
-## Pairs games as in ADR 0010. Exits 1 on an illegal action. --wild N puts 0 to 2 wild
-## ranks in force for every seat, drawn per deal as the tournament draws them (ADR 0029).
-## The play itself is ExpertPlay, which tools/perf_budget.gd shares.
+## Plays Expert through ExpertRunner at its real deadline against Hard over seeded deals,
+## each deal played twice with sides swapped. Tournament runs give Expert unlimited time, so
+## they cannot measure this. --wild N puts 0 to 2 wild ranks in force, drawn per deal.
+## Exits 1 on an illegal action. The play itself is ExpertPlay.
 
 const USAGE: String = "expert_deadline.gd -- [--deals N] [--seed N] [--limit-usec N] [--wild N]"
 const DEFAULT_DEALS: int = 1000
@@ -16,7 +15,7 @@ func _initialize() -> void:
 	var options: ToolOptions = ToolOptions.new(USAGE)
 	var deals: int = options.integer("deals", DEFAULT_DEALS, 1)
 	var first_seed: int = options.integer("seed", 0)
-	# The live game's deadline unless asked otherwise (ADR 0030).
+	# Default to the live game's deadline.
 	var deadline: int = BotConfig.DEFAULT_WEIGHTS.expert_deadline_usec
 	var limit: int = options.integer("limit-usec", deadline, 1)
 	var wild: int = options.integer("wild", 0, 0, TournamentRun.MAX_WILD)

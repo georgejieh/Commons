@@ -1,7 +1,7 @@
 class_name BalanceTally
 extends RefCounted
-## Adds up the harness's runs by strategy, and writes them as CSV, one row per run, by
-## seed and then by strategy in the order they were asked for.
+## Collects the harness's run results by strategy and writes them as CSV, one row per run,
+## ordered by seed and then by strategy in the order requested.
 
 var strategies: Array[String] = []
 var _runs: Array[BalanceResult] = []
@@ -11,53 +11,53 @@ func _init(names: Array[String] = BalanceDriver.STRATEGIES) -> void:
 	strategies = names.duplicate()
 
 
-## Adds one run's result.
+## Adds one run's `result`.
 func add(result: BalanceResult) -> void:
 	_runs.append(result)
 
 
-## Every run, failed ones too, by seed and then strategy.
+## Returns every run, failed ones too, ordered by seed and then strategy.
 func runs() -> Array[BalanceResult]:
-	var sorted: Array[BalanceResult] = _runs.duplicate()
-	sorted.sort_custom(
+	var ordered: Array[BalanceResult] = _runs.duplicate()
+	ordered.sort_custom(
 		func(a: BalanceResult, b: BalanceResult) -> bool:
 			if a.seed_value != b.seed_value:
 				return a.seed_value < b.seed_value
 			return strategies.find(a.strategy) < strategies.find(b.strategy)
 	)
-	return sorted
+	return ordered
 
 
-## The runs of one strategy that played to their end.
+## Returns the runs of `strategy` that played to their end.
 func played(strategy: String) -> Array[BalanceResult]:
 	return runs().filter(
 		func(run: BalanceResult) -> bool: return run.strategy == strategy and not run.failed()
 	)
 
 
-## The runs that failed, in seed and strategy order.
+## Returns the failed runs, in seed and strategy order.
 func failures() -> Array[BalanceResult]:
 	return runs().filter(func(run: BalanceResult) -> bool: return run.failed())
 
 
-## Survived runs (x) out of runs played to their end (y), by strategy.
+## Returns, per strategy, the survived runs (x) and the runs played to their end (y).
 func survivals() -> Dictionary[String, Vector2i]:
-	var out: Dictionary[String, Vector2i] = {}
+	var by_strategy: Dictionary[String, Vector2i] = {}
 	for strategy: String in strategies:
 		var counted: Array[BalanceResult] = played(strategy)
 		var survived: int = (
 			counted.filter(func(run: BalanceResult) -> bool: return run.survived).size()
 		)
-		out[strategy] = Vector2i(survived, counted.size())
-	return out
+		by_strategy[strategy] = Vector2i(survived, counted.size())
+	return by_strategy
 
 
-## Whether the strategies' survival holds the order ADR 0027 asks for.
+## Returns whether the strategies' survival rates are in the required order.
 func verdict() -> BalanceVerdict:
 	return BalanceVerdict.judge(survivals())
 
 
-## The share of a strategy's runs with this outcome.
+## Returns the share of `strategy`'s runs that ended with `outcome`.
 func outcome_share(strategy: String, outcome: String) -> float:
 	var counted: Array[BalanceResult] = played(strategy)
 	if counted.is_empty():
@@ -68,7 +68,7 @@ func outcome_share(strategy: String, outcome: String) -> float:
 	return float(matched) / counted.size()
 
 
-## The mean of a result's field over a strategy's runs, or over those with an outcome.
+## Returns the mean of a result field over `strategy`'s runs, or only those with `outcome`.
 func mean(strategy: String, field: String, outcome: String = "") -> float:
 	var counted: Array[BalanceResult] = played(strategy)
 	if not outcome.is_empty():
@@ -81,7 +81,7 @@ func mean(strategy: String, field: String, outcome: String = "") -> float:
 	return total / counted.size()
 
 
-## Quotas met as a share of Quotas played, over a strategy's runs.
+## Returns Quotas met as a share of Quotas played, over `strategy`'s runs.
 func quotas_met_share(strategy: String) -> float:
 	var met: int = 0
 	var played_quotas: int = 0
@@ -91,7 +91,7 @@ func quotas_met_share(strategy: String) -> float:
 	return float(met) / played_quotas if played_quotas > 0 else 0.0
 
 
-## A strategy's rows for the Quota at index, over its runs played to their end.
+## Returns `strategy`'s rows for the Quota at `index`, over its runs played to their end.
 func quota_rows(strategy: String, index: int) -> Array[BalanceQuota]:
 	var rows: Array[BalanceQuota] = []
 	for run: BalanceResult in played(strategy):
@@ -101,7 +101,7 @@ func quota_rows(strategy: String, index: int) -> Array[BalanceQuota]:
 	return rows
 
 
-## Every Quota of every run played to its end, a row each, by seed and then strategy.
+## Returns every Quota of every completed run as CSV, ordered by seed and then strategy.
 func quotas_csv() -> String:
 	var lines: PackedStringArray = PackedStringArray([BalanceQuota.HEADER])
 	for run: BalanceResult in runs():
@@ -110,8 +110,8 @@ func quotas_csv() -> String:
 	return "\n".join(lines) + "\n"
 
 
-## Every run as a row of reports/balance_runs.csv; without with_seconds the time a run
-## took is left out, so two runs of the same seeds compare byte for byte.
+## Returns every run as a row of reports/balance_runs.csv. Without `with_seconds` the run
+## time is left out, so two runs of the same seeds compare byte for byte.
 func csv(with_seconds: bool = true) -> String:
 	var lines: PackedStringArray = PackedStringArray([BalanceResult.HEADER])
 	for run: BalanceResult in runs():

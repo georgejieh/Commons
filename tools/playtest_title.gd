@@ -1,45 +1,39 @@
 extends WalkBase
-## The playtest's frames of the title as its poster (ADR 0044), taken once a run from the
-## title a saved run is continued from, so its post holds every board: as it opens, with
-## the cloth lit, the focus on each board, the pointer over the cloth and a board, each held down,
-## the page being left down the road with its clock held at three points, the name being
-## pressed at three points, the cloth held down at the first and last stage, the title again
-## at each window, text size and corruption stage, the cloth at rest, lit and held down,
-## the boards' words on their wood, the demo's sticker over the sun at every stage its
-## sheet is painted for, and last the title as the full game shows it, without the
-## sticker. The walk's text size, window and stage are put back after. Development only;
-## tools/ never ships.
+## Playtest frames of the title poster, taken once per run from a title a saved run continues
+## from: focus and pointer states, page leaving, each window, text size and corruption stage,
+## and the demo sticker. The walk's text size, window and stage are restored afterwards.
 
-## The corruption stages the title is photographed at: each of its three paintings.
+## Corruption stages at which the title is photographed, one per painting.
 const STAGES: Array[int] = [0, 4, 9]
-## The windows it is photographed at: the 16:9 screen and the Steam Deck's 16:10.
+## Window sizes at which the title is photographed: 16:9 and the Steam Deck's 16:10.
 const WINDOWS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1280, 800)]
-## Where the leaving's clock is held for its frames: near its start, part way and nearly over.
+## Points of the leaving animation's clock (0 to 1) that are photographed.
 const HELD: Array[float] = [0.35, 0.7, 0.95]
-## Away from every control, where the pointer rests between frames.
+## Pointer position between frames, away from every control.
 const AWAY: Vector2 = Vector2(4.0, 4.0)
-## How far a board's words may be seen off the middle of its clear wood in a frame, across
-## and up and down, in pixels: the page's own limit and a pixel's edge.
+## Largest horizontal and vertical offset in pixels allowed between the centre of a board's words
+## and the centre of its clear wood in a frame.
 const TRUE: Vector2 = Vector2(2.5, 1.5)
-## Darker than this, as luminance, a pixel of a board's clear wood is its words' ink.
+## Luminance below which a pixel of a board's clear wood counts as the words' ink.
 const INK: float = 0.2
-## How far round where a board says its words are a frame is searched for their ink.
+## Margin in pixels around a board's expected word area that is searched for ink.
 const SEARCH: float = 6.0
-## The stages the demo's sticker is photographed at: each of its three sheets, and the last.
+## Corruption stages at which the demo's sticker is photographed: each of its three sheets and
+## the last.
 const STUCK: Array[int] = [0, 4, 7, 9]
-## Lighter than this, as luminance, a pixel of the sticker's field is its words' ink.
+## Luminance above which a pixel of the sticker counts as its words' ink.
 const PALE: float = 0.4
-## How far round where the sticker says a row is a frame is searched for its ink: less
-## than the field between two rows.
+## Margin in pixels around a sticker row's expected area that is searched for ink; smaller than
+## the gap between two rows.
 const ROUND: float = 2.0
-## Where the pressing of the name is held for its frames, as shares of its time: its first
-## letters coming down, half the word, and the last letters landing.
+## Points of the name-press clock (0 to 1) that are photographed: first letters coming down,
+## half the word, and the last letters landing.
 const PRESSED: Array[float] = [0.15, 0.4, 0.65]
 
 var _shown: bool = false
 
 
-## Every frame of the title, from the title, which is left showing as the walk had it.
+## Takes every title frame, starting from the title, and leaves it as the walk had it.
 func states() -> void:
 	if _shown or not _current().has_method("boards"):
 		return
@@ -53,8 +47,8 @@ func states() -> void:
 	await _demo_sticker()
 
 
-## The page as it opens, the cloth lit, then each board with the focus, and the cloth and
-## a board under the pointer and held down. One thing is lit in every frame, as in play.
+## Takes frames of the page as it opens with the cloth lit, each board focused, and the cloth and
+## a board under the pointer and held down. Exactly one control is lit in each frame, as in play.
 func _answers() -> void:
 	var title: Node = _current()
 	var cloth: Control = invoke(title, "cloth")
@@ -68,19 +62,19 @@ func _answers() -> void:
 		await _snap("title_focus_board_%d" % index)
 	for pair: Array in [["cloth", cloth], ["board", boards[1]]]:
 		var control: Control = pair[1]
-		var at: Vector2 = control.get_global_transform_with_canvas() * (control.size / 2.0)
-		await _mouse_move(at, 0)
+		var center: Vector2 = control.get_global_transform_with_canvas() * (control.size / 2.0)
+		await _mouse_move(center, 0)
 		await _snap("title_hover_%s" % pair[0])
-		await _mouse_button(at, true)
+		await _mouse_button(center, true)
 		await _snap("title_pressed_%s" % pair[0])
-		# Let go away from it, so the press is shown and nothing is chosen.
+		# Release away from the control, so the press is shown without choosing anything.
 		await _mouse_move(AWAY, MOUSE_BUTTON_MASK_LEFT)
 		await _mouse_button(AWAY, false)
 	_expect(_screen_id() == ScreenId.TITLE, "A HELD PRESS LEFT THE TITLE")
 
 
-## The page left for the collection, its clock held, and the way back to the title. Under
-## reduced motion nothing plays, and the collection is simply served.
+## Takes frames of the page being left for the collection, with its clock held, then returns to
+## the title. With reduced motion nothing plays and the collection shows immediately.
 func _leaving_frames() -> void:
 	var button: Button = _button_in(_current(), tr("title.collection"))
 	await _press(button)
@@ -100,7 +94,7 @@ func _leaving_frames() -> void:
 		_fail("THE COLLECTION DID NOT LEAD BACK TO THE TITLE")
 
 
-## The title at each window, text size and stage, then all three as the walk had them.
+## Takes the title at each window, text size and stage, then restores all three.
 func _sized() -> void:
 	var settings: SettingsStore = DisplayFlags.settings(tree.root)
 	var was_size: int = int(settings.value(DisplayFlags.TEXT_SIZE_KEY))
@@ -114,8 +108,8 @@ func _sized() -> void:
 				ArtStages.stage_override = stage
 				app.call("show_screen", ScreenId.TITLE, true)
 				await _frames(20)
-				var named: Array = [window.x, window.y, level, stage]
-				await _shot("title_%dx%d_size_%d_stage_%d" % named)
+				var frame_args: Array = [window.x, window.y, level, stage]
+				await _shot("title_%dx%d_size_%d_stage_%d" % frame_args)
 	tree.root.size = was_window
 	settings.set_value(DisplayFlags.TEXT_SIZE_KEY, was_size)
 	ArtStages.stage_override = was_stage
@@ -123,8 +117,8 @@ func _sized() -> void:
 	await _frames(30)
 
 
-## The cloth at rest at every stage, lit and held down at the first and the last, and at
-## rest and lit in the smaller window. Then the page as the walk had it.
+## Takes the cloth at rest at every stage, lit and held down at the first and last, and at rest
+## and lit in the smaller window. Then restores the page.
 func _cloth_pairs() -> void:
 	var was_window: Vector2i = tree.root.size
 	var was_stage: int = ArtStages.stage_override
@@ -134,11 +128,11 @@ func _cloth_pairs() -> void:
 		if stage != STAGES[0] and stage != STAGES[-1]:
 			continue
 		await _cloth_frame(true, "title_cloth_lit_stage_%d" % stage)
-		# Held down, from the lit frame.
+		# Hold it down, starting from the lit frame.
 		var cloth: Control = invoke(_current(), "cloth")
-		var at: Vector2 = cloth.get_global_transform_with_canvas() * (cloth.size / 2.0)
-		await _mouse_move(at, 0)
-		await _mouse_button(at, true)
+		var center: Vector2 = cloth.get_global_transform_with_canvas() * (cloth.size / 2.0)
+		await _mouse_move(center, 0)
+		await _mouse_button(center, true)
 		await _snap("title_cloth_held_stage_%d" % stage)
 		await _mouse_move(AWAY, MOUSE_BUTTON_MASK_LEFT)
 		await _mouse_button(AWAY, false)
@@ -152,11 +146,10 @@ func _cloth_pairs() -> void:
 	await _frames(30)
 
 
-## The demo says it is the demo on a sticker stuck over the poster's sun, and the full
-## game has none: the walk fails where the demo's title has no sticker, frames the
-## sticker at every stage its sheet is painted for, there and at the largest text in the
-## smaller window, and frames the title as the full game shows it, where it fails if the
-## sticker is there. Then the page as the walk had it.
+## The demo's title has a sticker over the poster's sun and the full game's has none. Fails if
+## the demo's title has no sticker, photographs it at every stage its sheet is painted for (also
+## at the largest text in the smaller window), then photographs the full game's title, failing if
+## the sticker is there. Then restores the page.
 func _demo_sticker() -> void:
 	if not bool(app.get("demo")):
 		return
@@ -188,9 +181,9 @@ func _demo_sticker() -> void:
 	await _frames(30)
 
 
-## Measures in the frame itself, at the first stage, whose sheet is clean, every row of
-## the sticker's words: the middle of its ink as it is seen against where the sticker
-## sets it, and the middle of all of it against the sticker's middle.
+## Measures the rendered frame at the first stage, whose sheet is clean: for every row of the
+## sticker's words, the centre of its ink against its expected position, and the centre of all
+## the ink against the sticker's centre.
 func _sticker_true(stage: int) -> void:
 	if headless or stage != STUCK[0]:
 		return
@@ -198,11 +191,11 @@ func _sticker_true(stage: int) -> void:
 	var sticker: Control = invoke(_current(), "sticker")
 	var rows: Array = invoke(sticker, "row_inks")
 	var words: PackedStringArray = invoke(sticker, "rows")
-	var whole: Rect2 = Rect2()
+	var all_ink: Rect2 = Rect2()
 	for index: int in rows.size():
 		var said: Rect2 = rows[index]
 		var seen: Rect2 = _pale_in(frame, sticker, said.grow(ROUND))
-		whole = seen if index == 0 else whole.merge(seen)
+		all_ink = seen if index == 0 else all_ink.merge(seen)
 		var off: Vector2 = seen.get_center() - said.get_center()
 		print(
 			(
@@ -212,23 +205,27 @@ func _sticker_true(stage: int) -> void:
 		)
 		var sits: bool = absf(off.x) <= TRUE.x and absf(off.y) <= TRUE.y
 		_expect(sits, "THE STICKER'S WORDS ARE OFF THEIR PLACE: %s" % words[index])
-	var from: Vector2 = whole.get_center()
+	var all_offset: Vector2 = all_ink.get_center()
 	print(
-		"TITLE STICKER all its words: ink %.1f across, %.1f down off its middle" % [from.x, from.y]
+		(
+			"TITLE STICKER all its words: ink %.1f across, %.1f down off its middle"
+			% [all_offset.x, all_offset.y]
+		)
 	)
 	_expect(
-		absf(from.x) <= TRUE.x and absf(from.y) <= TRUE.y, "THE STICKER'S WORDS ARE OFF ITS MIDDLE"
+		absf(all_offset.x) <= TRUE.x and absf(all_offset.y) <= TRUE.y,
+		"THE STICKER'S WORDS ARE OFF ITS MIDDLE"
 	)
 
 
-## The box of the pale ink seen in a frame within a box of the sticker, both given as
-## the sticker gives its rows: from its middle, before its lean.
+## Returns the bounding box of the pale ink in `frame` inside `box` of the sticker. `box` and
+## the result are in the sticker's own coordinates, from its middle, before its lean.
 func _pale_in(frame: Image, sticker: Control, box: Rect2) -> Rect2:
 	var lean: float = deg_to_rad(TitlePoster.PAGE.sticker_lean)
 	var to_frame: Transform2D = sticker.get_global_transform_with_canvas()
 	var back: Transform2D = to_frame.affine_inverse()
 	var middle: Vector2 = sticker.size / 2.0
-	# The box leans in the frame, so every pixel of the square about it is asked.
+	# The box is tilted in the frame, so check every pixel of the square around it.
 	var reach: float = box.position.length() + box.size.length()
 	var square: Rect2i = Rect2i(
 		Rect2(to_frame * middle, Vector2.ZERO).grow(reach * to_frame.get_scale().x)
@@ -237,16 +234,16 @@ func _pale_in(frame: Image, sticker: Control, box: Rect2) -> Rect2:
 	var found: bool = false
 	for y: int in range(square.position.y, square.end.y):
 		for x: int in range(square.position.x, square.end.x):
-			var at: Vector2 = (back * Vector2(x + 0.5, y + 0.5) - middle).rotated(-lean)
-			if box.has_point(at) and frame.get_pixel(x, y).get_luminance() > PALE:
-				ink = ink.expand(at) if found else Rect2(at, Vector2.ZERO)
+			var local: Vector2 = (back * Vector2(x + 0.5, y + 0.5) - middle).rotated(-lean)
+			if box.has_point(local) and frame.get_pixel(x, y).get_luminance() > PALE:
+				ink = ink.expand(local) if found else Rect2(local, Vector2.ZERO)
 				found = true
 	return ink
 
 
-## The boards' words on their wood: at every stage with the first board lit, at the
-## smallest and the largest text, with a board held down, and in the smaller window.
-## Then the page as the walk had it.
+## Takes frames of the boards' words on their wood at every stage with the first board lit, at
+## the smallest and largest text, with a board held down, and in the smaller window. Then
+## restores the page.
 func _board_frames() -> void:
 	var settings: SettingsStore = DisplayFlags.settings(tree.root)
 	var was_size: int = int(settings.value(DisplayFlags.TEXT_SIZE_KEY))
@@ -260,12 +257,12 @@ func _board_frames() -> void:
 		settings.set_value(DisplayFlags.TEXT_SIZE_KEY, 0)
 		await _cloth_frame(false, "title_boards_smallest_stage_%d" % stage)
 		_boards_true("smallest", stage)
-		# A board held down, from that frame: the one in the middle of the post.
+		# Hold down the board in the middle of the post, starting from that frame.
 		var boards: Array = invoke(_current(), "boards")
 		var held: Control = boards[int(boards.size() * 0.5)]
-		var at: Vector2 = held.get_global_transform_with_canvas() * (held.size / 2.0)
-		await _mouse_move(at, 0)
-		await _mouse_button(at, true)
+		var center: Vector2 = held.get_global_transform_with_canvas() * (held.size / 2.0)
+		await _mouse_move(center, 0)
+		await _mouse_button(center, true)
 		await _snap("title_boards_held_stage_%d" % stage)
 		await _mouse_move(AWAY, MOUSE_BUTTON_MASK_LEFT)
 		await _mouse_button(AWAY, false)
@@ -278,12 +275,11 @@ func _board_frames() -> void:
 	await _frames(30)
 
 
-## Measures in the frame itself, at the first stage, whose wood is clean, every board
-## that hangs level: the middle of its words' ink as it is seen against the middle of its
-## clear wood. The suite holds where a board says its words are; this holds what is drawn.
-## It prints where every board's clear wood lies in the frame, hung level, and the nails
-## it turns on, for rules to be drawn through it.
-func _boards_true(named: String, stage: int) -> void:
+## Measures the rendered frame at the first stage, whose wood is clean: for every board that
+## hangs level, the centre of its words' ink against the centre of its clear wood. This checks
+## what is drawn, while the test suite checks where a board says its words are. Also prints each
+## board's clear wood rectangle in the frame, hung level, and the nail position it turns on.
+func _boards_true(size_label: String, stage: int) -> void:
 	if headless or stage != STAGES[0]:
 		return
 	var frame: Image = tree.root.get_texture().get_image()
@@ -298,7 +294,10 @@ func _boards_true(named: String, stage: int) -> void:
 		var wood: Rect2 = level * clear
 		var turned: float = board.rotation_degrees
 		print(
-			"TITLE BOARD WOOD %s, %s: %s nails %s turned %.2f" % [named, words, wood, nails, turned]
+			(
+				"TITLE BOARD WOOD %s, %s: %s nails %s turned %.2f"
+				% [size_label, words, wood, nails, turned]
+			)
 		)
 		if board.rotation != 0.0:
 			continue
@@ -309,14 +308,14 @@ func _boards_true(named: String, stage: int) -> void:
 		print(
 			(
 				"TITLE BOARD %s, %s: ink %.1f across, %.1f down off its wood"
-				% [named, words, off.x, off.y]
+				% [size_label, words, off.x, off.y]
 			)
 		)
 		var sits: bool = absf(off.x) <= TRUE.x and absf(off.y) <= TRUE.y
 		_expect(sits, "A BOARD'S WORDS ARE OFF ITS WOOD: %s" % words)
 
 
-## The box of the ink in a box of a frame: every pixel dark enough to be a board's words.
+## Returns the bounding box of the dark pixels (a board's words) inside `box` of `frame`.
 func _ink_in(frame: Image, box: Rect2i) -> Rect2:
 	var ink: Rect2i = Rect2i()
 	for y: int in range(box.position.y, box.end.y):
@@ -327,29 +326,30 @@ func _ink_in(frame: Image, box: Rect2i) -> Rect2:
 	return Rect2(ink)
 
 
-## The name being pressed, held at three points of its time, then whole again. The page
-## has just been come back to and presses its name itself, which would move the clock
-## under a held frame, so the walk waits for that to end first.
+## Takes frames of the name being pressed, held at three points of its clock, then whole again.
+## The page presses its own name when it is returned to, which would move the clock under a held
+## frame, so the walk waits for that to finish first.
 func _name_frames() -> void:
 	var word: Control = invoke(_current(), "word")
 	await _frames(2)
 	if not await _until(func() -> bool: return bool(invoke(word, "is_printed"))):
 		_fail("THE TITLE'S NAME WAS NEVER PRESSED WHOLE")
-	var whole: float = invoke(word, "seconds")
+	var full_seconds: float = invoke(word, "seconds")
 	for index: int in PRESSED.size():
-		word.set("clock", whole * PRESSED[index])
+		word.set("clock", full_seconds * PRESSED[index])
 		await _snap("title_name_pressing_%d" % index)
-	word.set("clock", whole)
+	word.set("clock", full_seconds)
 	await _frames(2)
 
 
-## One frame of the title shown afresh, the cloth lit or the focus on the first board.
-func _cloth_frame(lit: bool, named: String) -> void:
+## Takes one frame of the freshly shown title, with the cloth focused if `lit`, else the first
+## board.
+func _cloth_frame(lit: bool, frame_name: String) -> void:
 	app.call("show_screen", ScreenId.TITLE, true)
 	await _frames(20)
 	var title: Node = _current()
 	var boards: Array = invoke(title, "boards")
-	var held: Control = invoke(title, "cloth") if lit else boards[0]
-	held.grab_focus()
+	var focus_target: Control = invoke(title, "cloth") if lit else boards[0]
+	focus_target.grab_focus()
 	await _frames(20)
-	await _shot(named)
+	await _shot(frame_name)

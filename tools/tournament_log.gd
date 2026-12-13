@@ -1,12 +1,12 @@
 class_name TournamentLog
 extends RefCounted
-## Writes one game as a line of JSON. docs/TOURNAMENT_LOG.md describes the format.
+## Writes one tournament game as a line of JSON.
 
 const VERSION: int = 1
 const SYMBOLS: String = "3456789TJQKA2XD"
 
 
-## One game, the seed, the deal, the seats' configs and every play, as a line of JSON.
+## Returns a game's seed, deal, seat configs and plays as a line of JSON.
 static func line(
 	game_seed: int, deal: DealResult, names: Array[String], result: SelfPlayResult
 ) -> String:

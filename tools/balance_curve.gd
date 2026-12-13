@@ -1,8 +1,7 @@
 class_name BalanceCurve
 extends RefCounted
-## The harness report's Quota by Quota sections (ADR 0027): for each strategy, how far
-## its runs got against each Quota's target; how the player's scoring per round grows;
-## and where the coupons came from and went.
+## Report sections for the balance harness: per strategy, progress against each Quota's
+## target; scoring per round by Quota; and where coupons came from and went.
 
 const EARNED_LABELS: Dictionary[String, String] = {
 	"rewards": "Earned: Quota rewards",
@@ -20,12 +19,11 @@ const SPENT_LABELS: Dictionary[String, String] = {
 	"market": "Spent: other black market goods",
 	"rerolls": "Spent: rerolls",
 }
-## The percentiles of progress shown, as fractions.
+## Percentiles of progress shown, as fractions.
 const QUARTILES: Array[float] = [0.25, 0.5, 0.75]
 
 
-## The report's sections on how far each strategy got: Quota by Quota, then growth and
-## coupons.
+## Returns the Quota-by-Quota section for each strategy, then the growth and coupon sections.
 static func sections(tally: BalanceTally) -> PackedStringArray:
 	var lines: PackedStringArray = PackedStringArray()
 	for strategy: String in tally.strategies:

@@ -1,10 +1,9 @@
 class_name BalanceWave
 extends RefCounted
-## What the harness knows of ADR 0032's second wave: the pieces whose purchases and uses
-## it counts, and when its two collective Campaigns help. Its strategies buy the wave's
-## pieces by the rules they buy everything by.
+## The second-wave content the harness counts (Cadre and Campaign IDs) and the rule for when
+## its two collective Campaigns help. Strategies buy these items by their usual rules.
 
-## The sixteen Cadres and three Campaigns.
+## The sixteen Cadres and three Campaigns of the second wave.
 const ITEMS: Array[String] = [
 	"night_school",
 	"iron_and_coal",
@@ -30,9 +29,9 @@ const RELIEF_GRAIN: String = "relief_grain"
 const SELF_CRITICISM: String = "self_criticism"
 
 
-## False for a Campaign that lowers a meter before there is enough to lower: Relief Grain
-## below its Famine, and Self-Criticism below its Resentment or when its Denunciation
-## would end the run. Every other Campaign helps whenever its rule allows.
+## Returns false for a Campaign that would lower a meter too early: Relief Grain below its
+## Famine threshold, Self-Criticism below its Resentment threshold or when its Denunciation
+## would end the run. Every other Campaign helps whenever its rules allow.
 static func helps(campaign_id: String, state: RunState, params: BalanceParams) -> bool:
 	match campaign_id:
 		RELIEF_GRAIN:

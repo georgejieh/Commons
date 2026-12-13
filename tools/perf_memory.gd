@@ -1,22 +1,21 @@
 class_name PerfMemory
 extends RefCounted
-## What this process holds in memory, as far as Godot and the operating system say.
-## Godot 4.7 has no call for the resident set: OS.get_memory_info() reports the machine's
-## RAM, and the Performance monitors report the engine's own static, texture and video
-## memory. The resident set is therefore read from the operating system's own tool for
-## this process (tasklist on Windows, ps elsewhere), and is -1 where that fails.
+## Memory figures for this process. Godot has no call for the resident set, so it is read
+## from the operating system's tool (tasklist on Windows, ps elsewhere) and is
+## `NOT_AVAILABLE` if that fails.
 
 const KIB: int = 1024
 const NOT_AVAILABLE: int = -1
 
 
-## Bytes the engine's allocators hold. Not the resident set: it leaves out the executable,
-## the graphics driver, thread stacks and anything the engine does not allocate itself.
+## Returns the bytes the engine's allocators hold. This is not the resident set: it excludes
+## the executable, the graphics driver, thread stacks and memory the engine does not allocate.
 static func static_bytes() -> int:
 	return OS.get_static_memory_usage()
 
 
-## The process's resident set (the working set on Windows) in bytes, or NOT_AVAILABLE.
+## Returns the process's resident set (the working set on Windows) in bytes, or
+## `NOT_AVAILABLE`.
 static func resident_bytes() -> int:
 	var pid: int = OS.get_process_id()
 	var output: Array = []
@@ -32,8 +31,8 @@ static func resident_bytes() -> int:
 	return kib * KIB if kib != NOT_AVAILABLE else NOT_AVAILABLE
 
 
-## The figure in a line of that tool's output, in KiB, or NOT_AVAILABLE. tasklist prints it
-## last, as "12,345 K", with the separator of the machine's language; ps prints bare KiB.
+## Returns the memory figure in a line of the tool's output, in KiB, or `NOT_AVAILABLE`.
+## tasklist prints it last, as "12,345 K", with the locale's separator; ps prints bare KiB.
 static func _kib_in(text: String, from_last_field: bool) -> int:
 	var field: String = text.strip_edges()
 	if from_last_field:
@@ -45,22 +44,22 @@ static func _kib_in(text: String, from_last_field: bool) -> int:
 	return int(digits) if not digits.is_empty() else NOT_AVAILABLE
 
 
-## The texture memory the renderer holds now, in bytes.
+## Returns the texture memory the renderer holds, in bytes.
 static func texture_bytes() -> int:
 	return int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 
 
-## The video memory the renderer holds now, in bytes.
+## Returns the video memory the renderer holds, in bytes.
 static func video_bytes() -> int:
 	return int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
 
 
-## The machine's physical memory in bytes, or -1 when the system gives no figure.
+## Returns the machine's physical memory in bytes, or -1 if the system gives no figure.
 static func total_ram_bytes() -> int:
 	var info: Dictionary = OS.get_memory_info()
 	return int(info.get("physical", -1))
 
 
-## bytes as megabytes, to one place.
+## Returns `bytes` as megabytes with one decimal.
 static func megabytes(bytes: int) -> String:
 	return "%.1f MB" % (float(bytes) / (KIB * KIB))

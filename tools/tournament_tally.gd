@@ -1,6 +1,6 @@
 class_name TournamentTally
 extends RefCounted
-## Adds up games by configuration, role and seat, and writes them as CSV.
+## Totals tournament games by configuration, role and seat, and writes them as CSV.
 
 const COLUMNS: String = "mean_usec,p99_usec,illegal_actions"
 const HEADER: String = "mode,config,role,seat,games,wins,win_rate," + COLUMNS
@@ -11,7 +11,7 @@ var illegal_actions: int = 0
 var _rows: Dictionary[String, TournamentRow] = {}
 
 
-## Adds one game of mode, with the seats' config names, to every row it counts for.
+## Adds one game of `mode`, with the seats' config names `names`, to every row it counts for.
 func add(mode: String, names: Array[String], result: SelfPlayResult) -> void:
 	illegal_actions += result.illegal_actions
 	for seat: int in Seats.COUNT:
@@ -23,8 +23,8 @@ func add(mode: String, names: Array[String], result: SelfPlayResult) -> void:
 		_rows[key].add(result, seat, result.landlord_won() == is_landlord)
 
 
-## A config's wins as a share of the sides it played in one mode. Peasants win as a pair,
-## so each game counts once per side.
+## Returns a config's wins as a share of the sides it played in `mode`. Peasants win as a
+## pair, so each game counts once per side.
 func win_rate(mode: String, config: String) -> float:
 	var sides: float = 0.0
 	var wins: float = 0.0
@@ -38,7 +38,7 @@ func win_rate(mode: String, config: String) -> float:
 	return wins / sides if sides > 0 else 0.0
 
 
-## Every row as reports/tournament.csv.
+## Returns every row as CSV text.
 func csv() -> String:
 	var lines: PackedStringArray = PackedStringArray([HEADER])
 	for key: String in _rows:

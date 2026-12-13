@@ -1,15 +1,10 @@
 extends SceneTree
-## The soak (ADR 0037): plays full runs headless, each saved through the real SaveService
-## as it plays and resumed from its save at every Set's end (SoakDriver), with the
-## collective, private and mixed strategies taken in turn and the stakes in turn under
-## each, every unlock tier open. Writes reports/soak.md with the count of each kind of
-## fault and the seeds of any run that failed, and exits 1 on any fault. Run:
+## Soak test: plays full runs headless, saving through SaveService and resuming from the save
+## at every Set's end (SoakDriver). Writes reports/soak.md; exits 1 on any fault, 2 on bad
+## options. Run:
 ##   godot --headless --path . --script res://tools/soak.gd -- --runs 100
-## Options: --runs N (100 unless set), --seed S the first seed, --jobs J worker threads,
-## --expert-samples N the deals an Expert villager samples (the game's own unless set;
-## never fewer than a search decides on), --out DIR. Exits 2 on bad options. Each run
-## keeps its save while it plays in a folder by seed under the tool's own folder in the
-## sandbox (WalkProfile), user://tools/soak/; a failed run's save is left there to be read.
+## Options: --runs N (default 100), --seed S, --jobs J, --expert-samples N, --out DIR. Saves
+## are kept in user://tools/soak/<seed>/; a failed run's save is left there.
 
 const USAGE: String = "soak.gd -- [--runs N] [--seed S] [--jobs J] [--expert-samples N] [--out DIR]"
 const DEFAULT_RUNS: int = 100
@@ -32,7 +27,7 @@ func _initialize() -> void:
 	var options: ToolOptions = ToolOptions.new(USAGE)
 	_runs = options.integer("runs", DEFAULT_RUNS, 1)
 	_first_seed = options.integer("seed", 0)
-	# Never fewer than a search decides on (ADR 0030); 0 keeps the game's own number.
+	# Never below the minimum a search needs; 0 keeps the game's number.
 	_expert_samples = options.integer(
 		"expert-samples", 0, BotConfig.DEFAULT_WEIGHTS.expert_min_samples
 	)
@@ -43,7 +38,7 @@ func _initialize() -> void:
 		return
 	_save_root = WalkProfile.folder(SAVE_BASE, options)
 	var began: int = Time.get_ticks_msec()
-	# Worked out once here: every save is stamped with it, from every worker.
+	# Computed once here, because every worker stamps its saves with it.
 	ContentStamp.current()
 	OS.add_logger(_log)
 	WorkerPool.run(_play_next, jobs)
@@ -56,7 +51,7 @@ func _initialize() -> void:
 	quit(0 if saved and _totals.total() == 0 and _failed.is_empty() else 1)
 
 
-## The strategy and stake of the run at index, in turn.
+## Returns the strategy index (x) and stake (y) of run number `index`.
 static func plan(index: int) -> Vector2i:
 	var strategies: int = BalanceDriver.STRATEGIES.size()
 	var stakes: int = RunStakes.last() + 1
@@ -64,8 +59,8 @@ static func plan(index: int) -> Vector2i:
 	return Vector2i(index % strategies, (index / strategies) % stakes)
 
 
-## The report: what was played from first_seed, with note on how, each count, and each
-## failed run's seed and reason.
+## Returns the Markdown report: runs played from `first_seed`, `note` on how, each fault
+## count and each failed run's seed and reason.
 static func markdown(
 	totals: SoakFaults, failed: Array[BalanceResult], runs: int, first_seed: int, note: String
 ) -> String:
@@ -78,8 +73,8 @@ static func markdown(
 	)
 	lines.append_array(["", "| Fault | Count |", "| --- | --- |"])
 	var counts: Array[int] = totals.counts()
-	for at: int in SoakFaults.NAMES.size():
-		lines.append("| %s | %d |" % [SoakFaults.NAMES[at], counts[at]])
+	for fault: int in SoakFaults.NAMES.size():
+		lines.append("| %s | %d |" % [SoakFaults.NAMES[fault], counts[fault]])
 	lines.append("")
 	if failed.is_empty():
 		lines.append("No run failed.")
@@ -106,8 +101,8 @@ func _report(seconds: float, jobs: int) -> String:
 	return markdown(_totals, _failed, _done, _first_seed, note)
 
 
-## Takes the next run and plays it; false once none are left. Each driver is made under
-## the lock: duplicating a Resource on many threads at once is not known to be safe.
+## Plays the next run; returns false once none are left. Each driver is created under the
+## lock because duplicating a Resource from several threads may not be safe.
 func _play_next() -> bool:
 	_mutex.lock()
 	if _next >= _runs:

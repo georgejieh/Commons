@@ -1,45 +1,35 @@
 extends RefCounted
-## Looks over everything on screen for layout faults a person would see, so the
-## playtest's walk finds them on every screen it visits and not only where a layout test
-## was written: text cut off by its box, a piece of text or a panel partly off the screen,
-## text that runs out of the paper it is on, text drawn over other text, text partly under
-## another paper, and type under the least the game sets any text at. It reads the tree
-## and never changes it. What is by design is left out, each known by what it is: what is
-## behind a dim over the page (a dialog, the deck sheet or an open envelope), or under a
-## large sheet; cards of one fan over one another; a slip over the row of the piece it
-## explains, or of the paper of the word it was opened from; a shout's banner, which takes
-## the screen for its moment; what a ScrollContainer cuts off, which is scrolled; and a
-## piece in flight, which moved, turned or swelled between look() and check().
-## A finding is meant to be a fault. Each is reported once a run.
-## Loaded at run time by playtest.gd; it names no ui/ class. Development only.
+## Finds layout faults on screen: clipped, off-screen, overflowing, overlapping or too small
+## text. It only reads the tree and skips intended layouts such as dims, fans and slips.
+## Each finding is reported once per run. Loaded at run time, so it names no ui/ class.
 
-## Two texts overlap when their boxes share at least this much, each way.
+## Two texts overlap when their boxes share at least this many pixels in each direction.
 const OVERLAP: float = 6.0
-## A paper covers a text when it hides between these shares of it: less is a touch, and
-## all of it is a text put away on purpose.
+## A panel covers a text when it hides a share of the text between these bounds; less is a
+## touch, and all of it means the text is hidden on purpose.
 const COVERED: Vector2 = Vector2(0.12, 0.92)
-## The least size the game sets text the player reads at, from the data TextSize reads.
+## Smallest text size the game uses for text the player reads, from the data TextSize reads.
 const LEAST_TYPE: int = SettingsStore.DEFAULTS.least_text_px
-## A piece this faint is still arriving or is put away.
+## A node with less alpha than this is fading in or hidden.
 const FAINT: float = 0.35
-## A full-screen piece covers at least this share of the screen.
+## Minimum share of the screen a full-screen dim covers.
 const CURTAIN: float = 0.95
-## A paper this share of the screen or more is a sheet laid over the page on purpose.
+## A panel covering at least this share of the screen is a sheet laid over the page.
 const SHEET: float = 0.12
 const SNIPPET: int = 28
 
 var _seen: Dictionary[String, bool] = {}
-## Where each piece stood at look(), by instance id; empty when look() was not called.
+## Transform of each control at `look()`, by instance ID; empty if `look()` was not called.
 var _rest: Dictionary[int, Transform2D] = {}
 var _screen: Rect2
-## One entry per text and per paper, in the order they are drawn.
+## One entry per text and per panel, in draw order.
 var _texts: Array[Dictionary] = []
 var _papers: Array[Dictionary] = []
 var _curtains: Array[int] = []
 var _count: int = 0
 
 
-## Notes where every piece stands now, so check() can leave out what moved since.
+## Records where every control is now, so `check()` can skip controls that moved since.
 func look(root: Window) -> void:
 	_rest.clear()
 	for node: Node in root.find_children("*", "Control", true, false):
@@ -47,7 +37,7 @@ func look(root: Window) -> void:
 		_rest[control.get_instance_id()] = control.get_global_transform()
 
 
-## Every new finding on the screen now, each as one line.
+## Returns each new finding on the screen now, one line each.
 func check(root: Window) -> PackedStringArray:
 	_screen = Rect2(Vector2.ZERO, root.get_visible_rect().size)
 	_texts.clear()
@@ -88,9 +78,8 @@ func _walk(
 	if control != null and _in_flight(control):
 		return
 	if control != null:
-		# Draw order as one number: the canvas layer first, then z (raised by 4096, the
-		# engine's lowest z, to stay positive), then tree order, each in a band wide
-		# enough for the one under it.
+		# Draw order as one number: canvas layer, then z (offset by 4096, the engine's lowest
+		# z, to stay positive), then tree order.
 		var order: int = layer * 100000000 + (z + 4096) * 10000 + _count
 		var box: Rect2 = LayoutMeasure.global_rect(control, Rect2(Vector2.ZERO, control.size))
 		if _is_paper(control):
@@ -124,52 +113,53 @@ func _check_text(text: Dictionary, found: PackedStringArray) -> void:
 	var box: Rect2 = text["whole"]
 	if box.size.x < 1.0 or box.size.y < 1.0:
 		return
-	var said: String = _said(control)
+	var snippet: String = _said(control)
 	if not bool(text["clipped"]) and not _screen.grow(LayoutMeasure.SLACK).encloses(box):
-		_add(found, "OFFSCREEN", said, "%s leaves the screen %s" % [_at(box), _at(_screen)])
-	var cut: String = LayoutMeasure.cut(control)
-	if not cut.is_empty():
-		_add(found, "CLIPPED", said, cut)
+		_add(found, "OFFSCREEN", snippet, "%s leaves the screen %s" % [_at(box), _at(_screen)])
+	var cut_detail: String = LayoutMeasure.cut(control)
+	if not cut_detail.is_empty():
+		_add(found, "CLIPPED", snippet, cut_detail)
 	var paper: Control = text["paper"]
 	if paper != null and not bool(text["clipped"]):
 		var sheet: Rect2 = LayoutMeasure.global_rect(paper, Rect2(Vector2.ZERO, paper.size))
 		if not sheet.grow(LayoutMeasure.SLACK).encloses(box):
-			_add(found, "OFF-PAPER", said, "%s leaves its paper %s" % [_at(box), _at(sheet)])
-	var type: float = LayoutMeasure.type_size(control)
-	if type > 0.0 and type < float(LEAST_TYPE):
-		_add(found, "SMALL", said, "%.1f px type" % type)
+			_add(found, "OFF-PAPER", snippet, "%s leaves its paper %s" % [_at(box), _at(sheet)])
+	var type_px: float = LayoutMeasure.type_size(control)
+	if type_px > 0.0 and type_px < float(LEAST_TYPE):
+		_add(found, "SMALL", snippet, "%.1f px type" % type_px)
 
 
-## Text drawn over other text: neither holds the other, both in front of the same dims.
+## Finds text drawn over other text: neither is an ancestor of the other and both are in
+## front of the same dims.
 func _check_pairs(found: PackedStringArray) -> void:
 	for first: int in _texts.size():
 		for second: int in range(first + 1, _texts.size()):
-			var under: Dictionary = _texts[first]
-			var over: Dictionary = _texts[second]
-			var a: Control = under["node"]
-			var b: Control = over["node"]
+			var first_text: Dictionary = _texts[first]
+			var second_text: Dictionary = _texts[second]
+			var a: Control = first_text["node"]
+			var b: Control = second_text["node"]
 			if a.is_ancestor_of(b) or b.is_ancestor_of(a):
 				continue
 			if _shouted(a) or _shouted(b):
 				continue
-			if _level(under["order"]) != _level(over["order"]):
+			if _level(first_text["order"]) != _level(second_text["order"]):
 				continue
-			# A text on a paper of its own hides what is under that paper: see covered.
-			if over["paper"] != under["paper"] and over["paper"] != null:
-				if int(over["order"]) > int(under["order"]):
+			# A text on its own panel hides what is under that panel; `_check_covered` handles it.
+			if second_text["paper"] != first_text["paper"] and second_text["paper"] != null:
+				if int(second_text["order"]) > int(first_text["order"]):
 					continue
-			if under["paper"] != over["paper"] and under["paper"] != null:
-				if int(under["order"]) > int(over["order"]):
+			if first_text["paper"] != second_text["paper"] and first_text["paper"] != null:
+				if int(first_text["order"]) > int(second_text["order"]):
 					continue
-			var under_box: Rect2 = under["box"]
-			var over_box: Rect2 = over["box"]
-			var shared: Rect2 = under_box.intersection(over_box)
+			var first_box: Rect2 = first_text["box"]
+			var second_box: Rect2 = second_text["box"]
+			var shared: Rect2 = first_box.intersection(second_box)
 			if shared.size.x < OVERLAP or shared.size.y < OVERLAP:
 				continue
 			_add(found, "OVERLAP", _said(a), "over %s at %s" % [_said(b), _at(shared)])
 
 
-## Text partly under a paper that is not its own and is drawn after it.
+## Finds text partly under a panel that is not its own and is drawn after it.
 func _check_covered(found: PackedStringArray) -> void:
 	for text: Dictionary in _texts:
 		var control: Control = text["node"]
@@ -193,32 +183,32 @@ func _check_covered(found: PackedStringArray) -> void:
 				continue
 			var hidden: float = box.intersection(paper["box"]).get_area() / area
 			if hidden > COVERED.x and hidden < COVERED.y:
-				var by: String = _name(sheet)
+				var covering: String = _name(sheet)
 				var share: int = roundi(hidden * 100.0)
-				_add(found, "COVERED", _said(control), "%d%% under %s" % [share, by])
+				_add(found, "COVERED", _said(control), "%d%% under %s" % [share, covering])
 
 
-## True when a piece stands elsewhere than at look(), or was not there: it is still
-## moving, turning or swelling, and is judged once it comes to rest.
+## Returns true if the control's transform differs from `look()` or it did not exist then:
+## it is still moving, rotating or scaling, and is judged once it rests.
 func _in_flight(control: Control) -> bool:
 	if _rest.is_empty():
 		return false
 	var id: int = control.get_instance_id()
 	if not _rest.has(id):
 		return true
-	var was: Transform2D = _rest[id]
-	return not was.is_equal_approx(control.get_global_transform())
+	var rest_transform: Transform2D = _rest[id]
+	return not rest_transform.is_equal_approx(control.get_global_transform())
 
 
-## A sheet laid over the page on purpose (the rules, the pause menu, the claim): what it
-## covers is behind it, as behind a dim.
+## Returns true if `box` is a sheet laid over the page on purpose (rules, pause menu,
+## claim); what it covers counts as behind a dim.
 func _is_sheet(box: Rect2) -> bool:
 	return box.get_area() >= _screen.get_area() * SHEET
 
 
-## A slip that explains a piece, and says which through anchor(), stands beside it and
-## may lie over the row the piece stands in: the cards beside the one it explains. A slip
-## that names its row, as one in a row at the screen's foot does, may lie over that.
+## Returns true if `sheet` is a slip that explains a piece (via `anchor()`) and may overlap
+## the row that piece is in, such as the cards beside the one explained. A slip that names
+## its own row (via `row()`) may overlap that row instead.
 static func _follows_row(sheet: Control, control: Control) -> bool:
 	if not sheet.has_method("anchor"):
 		return false
@@ -234,11 +224,9 @@ static func _follows_row(sheet: Control, control: Control) -> bool:
 	return row != null and row.is_ancestor_of(control)
 
 
-## A slip opened from a word, which names that text as its source, stands by the word and,
-## as a slip that explains a piece does, may lie over the row of the paper the word is
-## printed on: a card's name over its rules, the cards beside it, or the slip it was
-## opened from. A paper as large as a sheet is not one word's paper, and there the slip
-## may lie over the word's own row alone.
+## Returns true if `sheet` is a slip opened from a word (its `source`) and may overlap the
+## row of the panel that word is on, such as a card name over its rules or neighbouring
+## cards. If that panel is as large as a sheet, only the word's own row counts.
 func _over_its_word(sheet: Control, control: Control) -> bool:
 	var found: Variant = sheet.get("source")
 	if not found is Control:
@@ -254,9 +242,8 @@ func _over_its_word(sheet: Control, control: Control) -> bool:
 	return row != null and (row == control or row.is_ancestor_of(control))
 
 
-## A shout, which says what it is by shout(), takes the whole screen for its moment, about a
-## second while the table stands still, and hands it back: its words lie over the table on
-## purpose, and nothing under them is read until it is gone.
+## Returns true if `control` is inside a shout (a node with `shout()`), which takes the
+## whole screen for about a second; its words overlap the table on purpose.
 static func _shouted(control: Control) -> bool:
 	var node: Node = control
 	while node != null:
@@ -266,8 +253,8 @@ static func _shouted(control: Control) -> bool:
 	return false
 
 
-## Cards of one fan overlap on purpose: below the nearest node the paper and the text
-## share, they lie in two pieces of one kind, made by one script, as two cards are.
+## Returns true if `sheet` and `control` are in two sibling nodes of one script, such as two
+## cards of one fan, which overlap on purpose.
 static func _one_fan(sheet: Control, control: Control) -> bool:
 	var holder: Node = sheet
 	while holder.get_parent() != null and not holder.get_parent().is_ancestor_of(control):
@@ -281,14 +268,16 @@ static func _one_fan(sheet: Control, control: Control) -> bool:
 	return holder.get_script() != null and holder.get_script() == other.get_script()
 
 
-## Two papers of one kind, as cards in a fan or in the plays of a pile, overlap on purpose.
+## Returns true if both panels use the same script and class, such as cards in a fan, which
+## overlap on purpose.
 static func _alike(sheet: Control, other: Control) -> bool:
 	if other == null:
 		return false
 	return sheet.get_script() == other.get_script() and sheet.get_class() == other.get_class()
 
 
-## How many full-screen dims are drawn before a piece: pieces are compared within one.
+## Returns how many full-screen dims are drawn before `order`; only items at the same level
+## are compared.
 func _level(order: int) -> int:
 	var level: int = 0
 	for curtain: int in _curtains:
@@ -297,12 +286,12 @@ func _level(order: int) -> int:
 	return level
 
 
-func _add(found: PackedStringArray, kind: String, said: String, what: String) -> void:
-	var key: String = "%s|%s|%s" % [kind, said, what.get_slice(" at ", 0)]
+func _add(found: PackedStringArray, kind: String, snippet: String, detail: String) -> void:
+	var key: String = "%s|%s|%s" % [kind, snippet, detail.get_slice(" at ", 0)]
 	if _seen.has(key):
 		return
 	_seen[key] = true
-	found.append("%s %s: %s" % [kind, said, what])
+	found.append("%s %s: %s" % [kind, snippet, detail])
 
 
 static func _has_text(control: Control) -> bool:
@@ -316,7 +305,8 @@ static func _has_text(control: Control) -> bool:
 	return rich != null and not rich.get_parsed_text().strip_edges().is_empty()
 
 
-## A sheet with a ground of its own, which hides what is under it.
+## Returns true if `control` is a panel with a visible background, which hides what is
+## under it.
 static func _is_paper(control: Control) -> bool:
 	if not (control is PanelContainer or control is Panel):
 		return false
@@ -324,10 +314,9 @@ static func _is_paper(control: Control) -> bool:
 	return style != null and not style is StyleBoxEmpty
 
 
-## A dim over the page: a ColorRect dark enough to see by that covers the canvas the game
-## lays its pages out on. The canvas, not the window: a window taller than the canvas
-## (a headless run's is square) leaves a band no page fills, and a sheet that dims the
-## canvas, as the deck sheet does, is a dim all the same.
+## Returns true if `control` is a dim: a ColorRect with enough alpha that covers the game's
+## canvas. It measures the canvas, not the window, because a window taller than the canvas
+## (as in a headless run) leaves a band no page fills.
 static func _is_curtain(control: Control, box: Rect2) -> bool:
 	var rect: ColorRect = control as ColorRect
 	if rect == null or rect.color.a < 0.2:
@@ -336,7 +325,7 @@ static func _is_curtain(control: Control, box: Rect2) -> bool:
 	return box.intersection(canvas).get_area() >= canvas.get_area() * CURTAIN
 
 
-## The size of the canvas the game lays its pages out on, from the project's settings.
+## Returns the game's canvas size from the project settings.
 static func _canvas_size() -> Vector2:
 	return Vector2(
 		ProjectSettings.get_setting("display/window/size/viewport_width"),
@@ -356,7 +345,7 @@ static func _said(control: Control) -> String:
 	return '"%s"' % text
 
 
-## A piece by its script, or its class, with the first words on it.
+## Returns the control's script name, or its class, followed by its first label text.
 static func _name(control: Control) -> String:
 	var script: Script = control.get_script()
 	var kind: String = control.get_class()

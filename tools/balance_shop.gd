@@ -1,20 +1,19 @@
 class_name BalanceShop
 extends RefCounted
-## Reads both counters into a BalanceVisit through the controller's shelves, and buys an
-## offer through its commands. Only what can be bought now is offered, so every purchase
-## the harness sends is one the run accepts.
+## Reads both shop counters into a BalanceVisit and buys an offer through the controller's
+## commands. Only what can be bought now is offered, so the run accepts every purchase.
 
 
-## What both shops offer the player now, with the coupons to spend on it.
+## Returns what both shops offer the player now, with the coupons to spend.
 static func visit(controller: RunController, state: RunState) -> BalanceVisit:
-	var seen: BalanceVisit = BalanceVisit.new()
-	seen.coupons = state.coupons
-	seen.resentment = state.resentment
+	var shop_visit: BalanceVisit = BalanceVisit.new()
+	shop_visit.coupons = state.coupons
+	shop_visit.resentment = state.resentment
 	var deck: Array[CardInstance] = controller.store.deck_cards()
-	_store(controller, deck, seen.store)
-	_market(controller, deck, seen.market)
-	seen.can_reroll = controller.store.desk(true).can_reroll()
-	return seen
+	_store(controller, deck, shop_visit.store)
+	_market(controller, deck, shop_visit.market)
+	shop_visit.can_reroll = controller.store.desk(true).can_reroll()
+	return shop_visit
 
 
 static func _store(
@@ -58,27 +57,30 @@ static func _store(
 	_desk(controller, deck, false, offers)
 
 
-## The deck stall's cards that rank above the deck's weakest card in the plain order, each
-## to go in that card's place (ADR 0027): a card no better than the one it replaces would
-## only spend coupons.
+## Adds the deck stall cards that outrank the deck's weakest card, each to replace that
+## card. A card no better than the one it replaces would only waste coupons.
 static func _deck_stall(
 	controller: RunController, deck: Array[CardInstance], offers: Array[BalanceOffer]
 ) -> void:
 	var stall: DeckStallView = controller.store.deck_stall()
-	var out: int = weakest_slot(deck)
-	var weakest: int = deck[out].base_rank()
+	var replaced_id: int = weakest_slot(deck)
+	var weakest: int = deck[replaced_id].base_rank()
 	for slot: int in stall.count():
 		var card: CardInstance = stall.card(slot)
-		if card == null or card.base_rank() <= weakest or not stall.refusal(slot, out).is_empty():
+		if (
+			card == null
+			or card.base_rank() <= weakest
+			or not stall.refusal(slot, replaced_id).is_empty()
+		):
 			continue
 		var offer: BalanceOffer = BalanceOffer.new(
 			BalanceOffer.Kind.DECK_CARD, slot, stall.price(slot), false
 		)
-		offer.card = out
+		offer.card = replaced_id
 		offers.append(offer)
 
 
-## The desk's one use this visit, on the card mark_target names, when the desk takes it.
+## Adds the desk's one use this visit, on the card `mark_target` picks, if the desk accepts it.
 static func _desk(
 	controller: RunController, deck: Array[CardInstance], market: bool, offers: Array[BalanceOffer]
 ) -> void:
@@ -122,8 +124,8 @@ static func _market(
 	_desk(controller, deck, true, offers)
 
 
-## Sends the command that buys offer; rank is the pick for a Cadre that needs one.
-## Returns the controller's reason.
+## Sends the command that buys `offer`; `rank` is the rank pick for a Cadre that needs one.
+## Returns the controller's reason code.
 static func buy(controller: RunController, offer: BalanceOffer, rank: int) -> int:
 	match offer.kind:
 		BalanceOffer.Kind.CADRE:
@@ -149,25 +151,24 @@ static func buy(controller: RunController, offer: BalanceOffer, rank: int) -> in
 	return controller.upgrade(offer.item_id)
 
 
-## Keeps the open envelope's first item the player can keep, or nothing, and returns the
-## controller's answer. A card for the communal deck goes in place of the deck's weakest
-## card (ADR 0042).
+## Keeps the first item of the open envelope that the player can keep, or nothing, and
+## returns the controller's answer. A deck card replaces the deck's weakest card.
 static func keep_from(controller: RunController, shelf: EnvelopeShelf) -> int:
 	var pick: int = RunController.TAKE_NOTHING
 	for index: int in shelf.count():
 		if shelf.can_take(index):
 			pick = index
 			break
-	var out: int = RunController.NO_CARD
+	var replaced_id: int = RunController.NO_CARD
 	if pick != RunController.TAKE_NOTHING and shelf.is_deck_card(pick):
-		out = weakest_slot(controller.store.deck_cards())
-	return controller.envelope_pick(pick, out)
+		replaced_id = weakest_slot(controller.store.deck_cards())
+	return controller.envelope_pick(pick, replaced_id)
 
 
-## The deck card a desk marks (ADR 0027): the highest in the plain order that carries no
-## mark of the desk's kind, an enhancement or with stamps the player's stamp, so a use
-## never replaces an enhancement; the lowest slot on a tie. NO_CARD when every card
-## carries one. deck is in slot order, as RunStoreView.deck_cards() gives it.
+## Returns the ID of the deck card a desk marks: the highest-ranked card without a mark of
+## the desk's kind (an owner stamp if `stamps`, otherwise an enhancement), so a use never
+## replaces an enhancement. The lowest slot wins a tie; NO_CARD if every card is marked.
+## `deck` is in slot order, as RunStoreView.deck_cards() gives it.
 static func mark_target(deck: Array[CardInstance], stamps: bool) -> int:
 	var best: CardInstance = null
 	for card: CardInstance in deck:
@@ -181,9 +182,9 @@ static func mark_target(deck: Array[CardInstance], stamps: bool) -> int:
 	return RunController.NO_CARD if best == null else best.id()
 
 
-## The first slot of the lowest rank the deck holds, which every strategy trades away for
-## a card from an envelope or the deck stall. Never a joker's, which may not leave: the
-## jokers rank above every other card. deck is in slot order.
+## Returns the ID of the first card of the lowest rank in `deck`, which every strategy
+## trades away for an envelope or deck stall card. Never a joker, which may not leave.
+## `deck` is in slot order.
 static func weakest_slot(deck: Array[CardInstance]) -> int:
 	var weakest: CardInstance = deck[0]
 	for card: CardInstance in deck:

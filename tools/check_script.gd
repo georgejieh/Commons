@@ -1,6 +1,6 @@
 extends SceneTree
-## Exits 1 if the script --check names does not compile, 2 without --check. Tests use it
-## to prove the compile gate fails, in a process where a broken script can't fail them.
+## Exits 1 if the script named by --check does not compile, 2 without --check. Tests run it
+## in a separate process so a broken script cannot fail the test run itself.
 
 const USAGE: String = "check_script.gd -- --check PATH"
 

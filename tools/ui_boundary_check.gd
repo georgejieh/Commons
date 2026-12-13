@@ -1,10 +1,9 @@
 class_name UiBoundaryCheck
 extends RefCounted
-## Scans UI scripts for anything that could change run state without a command:
-## the core loop and round types, and the mutators on them, and the controller's way in
-## for tests and tools. The UI reaches a run only through RunController's commands and
-## the views it builds, which hand out copies. A script's comments are not read; its
-## strings are, a hash in one included.
+## Scans UI scripts and scenes for names that could change run state without a command: core
+## loop and round types, their mutators, and the controller's test hooks. The UI may reach a
+## run only through RunController commands and the views it builds. Comments are ignored;
+## strings are scanned.
 
 const FORBIDDEN_WORDS: PackedStringArray = [
 	"RunLoop",

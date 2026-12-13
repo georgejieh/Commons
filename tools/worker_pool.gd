@@ -1,16 +1,13 @@
 class_name WorkerPool
 extends RefCounted
-## Runs a tool's tasks on worker threads, as the balance harness and the soak do: each
-## worker calls play_next, which takes a task under the tool's own lock and plays it,
-## until it returns false for none left. The first task is played alone, on the calling
-## thread, before any thread starts: threads that start together on script no thread has
-## run yet can crash the engine (ADR 0037), and what the first task runs has then been
-## run. With one job every task runs on the calling thread. Development only; tools/
-## never ships.
+## Runs a tool's tasks on worker threads. Each worker calls `play_next`, which takes a task
+## under the tool's own lock and runs it, until it returns false. The first task runs alone
+## on the calling thread before any thread starts, because threads that first run the same
+## script at once can crash the engine. With one job, every task runs on the calling thread.
 
 
-## Plays the first task here, then the rest on jobs threads at once, and returns when
-## every one has returned.
+## Runs the first task on this thread, then the rest on `jobs` threads, and returns when
+## all of them finish.
 static func run(play_next: Callable, jobs: int) -> void:
 	if not play_next.call():
 		return

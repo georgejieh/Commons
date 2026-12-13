@@ -1,12 +1,11 @@
 class_name PerfReport
 extends RefCounted
-## Writes the budget report: the machine's facts without a date, then one table.
+## Builds the performance budget report: the machine's facts, then one table of rows.
 
 const GIT_ARGS: PackedStringArray = ["rev-parse", "--short", "HEAD"]
 
 
-## The date-free facts of this machine and build, each value under its label, in the
-## order the report lists them.
+## Returns facts about this machine and build, label to value, in report order.
 static func machine_facts() -> Dictionary[String, String]:
 	var facts: Dictionary[String, String] = {}
 	facts["OS"] = "%s %s" % [OS.get_name(), OS.get_version()]
@@ -25,7 +24,7 @@ static func machine_facts() -> Dictionary[String, String]:
 	return facts
 
 
-## The whole report: facts, the line that says how it was run, then the rows.
+## Returns the whole report: facts, a line describing how it was run, then the rows.
 static func markdown(
 	rows: Array[PerfRow], facts: Dictionary[String, String], run_line: String
 ) -> String:
@@ -50,7 +49,7 @@ static func markdown(
 	return "\n".join(lines) + "\n"
 
 
-## The count of rows of each verdict, as one line.
+## Returns the number of rows of each verdict, as one line.
 static func summary(rows: Array[PerfRow]) -> String:
 	var counts: Array[int] = [0, 0, 0, 0]
 	for row: PerfRow in rows:
@@ -66,7 +65,7 @@ static func summary(rows: Array[PerfRow]) -> String:
 	)
 
 
-## How many rows missed their budget.
+## Returns how many rows missed their budget.
 static func missed(rows: Array[PerfRow]) -> int:
 	var count: int = 0
 	for row: PerfRow in rows:

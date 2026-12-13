@@ -1,20 +1,17 @@
 class_name SoakDriver
 extends BalanceDriver
-## One run of the soak (ADR 0037): the balance harness's run, written through the real
-## SaveService into a folder of its own as the app writes it, after every command and
-## boundary. At every Set's end the save is loaded back into a new controller, which
-## must hold the same run, state for state and waiting on the same thing, and play goes
-## on from it. Refused commands, refused bot actions, errors, failed saves and loads,
-## and mismatches after a resume are counted in faults; any of them fails the run.
+## One soak run: a balance harness run that saves through the real SaveService after every
+## command and boundary. At every Set's end it reloads the save into a new controller, which
+## must hold the same state and await the same input, and continues from it.
+## Any counted fault in `faults` fails the run.
 
-## What the run hit.
+## Faults counted during the run.
 var faults: SoakFaults = SoakFaults.new()
 
 var _log: SoakLog
-## Bot actions refused by the loops already handed over, which the last loop's count
-## leaves out.
+## Bot actions refused by earlier run loops, which the current loop's count omits.
 var _refused_before: int = 0
-## True from a resume at a Set's end until the run moves past it.
+## True from a resume at a Set's end until the run moves on.
 var _resumed: bool = false
 
 
@@ -24,8 +21,8 @@ func _init(strategy: BalanceStrategy, stake: int, run_log: SoakLog, folder: Stri
 	saves = SaveService.for_run(folder.path_join("run.json"))
 
 
-## Plays the run of seed_value as the harness does, saving and resuming it, and fails it
-## on any fault it counted.
+## Plays the run for `seed_value` like the harness, saving and resuming, and fails it on any
+## counted fault.
 func play(seed_value: int) -> BalanceResult:
 	saves.delete()
 	_log.take_into(SoakFaults.new())
@@ -63,8 +60,8 @@ func _finish() -> void:
 	super()
 
 
-## Loads the save back into a new controller, checks it holds this run as it stands, and
-## plays on from it.
+## Loads the save into a new controller, checks it matches the current run, and continues
+## with it.
 func _resume() -> void:
 	var before: Dictionary = _controller.state_copy().to_dict()
 	var awaited: int = _controller.awaiting()

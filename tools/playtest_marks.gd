@@ -1,28 +1,18 @@
 extends WalkBase
-## The playtest's frames of marks on deck cards (ADR 0041), with real clicks. In the state
-## store the Deck button opens the deck sheet (deck_sheet) and Close shuts it; the desk's
-## ticket opens it again to choose, a click picks the first card the desk would mark
-## (deck_choose), the confirm marks it, and the Deck button shows the deck with the new
-## mark (deck_marked). The deck stall's first card is bought (deck_stall), a click picks
-## the first deck card it may replace (deck_exchange_choose), the confirm makes the
-## exchange, and the Deck button shows the deck with the card in (deck_exchanged), ADR
-## 0042. At the table the player's first four cards take Model, Sheaf, Pennant and Surplus
-## through the run's own path for a mark, and the hand is photographed with all four
-## (marks_hand); the marks stay for the rest of the walk. After the exchange the Deck key
-## opens the sheet over the table (deck_table) and Cancel shuts it.
-## Development only; tools/ never ships.
+## Playtest frames of marks on deck cards with real clicks: the deck sheet, choosing and
+## marking a card, the deck stall's exchange, and the hand with Model, Sheaf, Pennant and
+## Surplus marks. The marks stay for the rest of the walk.
 
-## Where on a fanned card a click lands, in its own pixels: on the strip the next card
-## leaves showing.
+## Click offset in a fanned card's own pixels, on the strip the next card leaves visible.
 const CARD_SPOT: Vector2 = Vector2(14.0, 84.0)
-## Frames a press of the store's buttons is given to open or close what it opens.
+## Frames to wait after pressing a store button for the sheet to open or close.
 const PRESS_FRAMES: int = 5
 
-## True once the walk made an exchange at the state store.
+## True once the walk has made an exchange at the state store.
 var exchanged: bool = false
 
 
-## The deck sheet read-only, then one use of the state store's desk, from the store.
+## Takes the deck sheet frames, then uses the state store's desk and deck stall once.
 func store() -> void:
 	var screen: Node = _current()
 	var sheet: Object = member(screen, "deck")
@@ -39,15 +29,15 @@ func store() -> void:
 	await _exchange(screen, sheet)
 
 
-## The player's first four cards in hand, each given one enhancement, photographed.
+## Gives each of the player's first four hand cards one enhancement and photographs the hand.
 func table() -> void:
 	var loop: RunLoop = _loop()
 	var cards: Array[CardInstance] = loop.player_cards()
 	var kinds: Array[String] = CardInstance.ENHANCEMENTS
 	for index: int in mini(kinds.size(), cards.size()):
-		var marked: Callable = func(card: CardInstance) -> void:
+		var apply_mark: Callable = func(card: CardInstance) -> void:
 			CardMarks.enhance(loop.state, card, kinds[index])
-		loop.round_state().mark(RunLoop.PLAYER, cards[index].id(), marked)
+		loop.round_state().mark(RunLoop.PLAYER, cards[index].id(), apply_mark)
 	var hand: Object = app.get("hand")
 	hand.call("refresh")
 	var hand_view: Object = member(_current(), "hand_view")
@@ -63,7 +53,7 @@ func table() -> void:
 	await _shot("marks_hand")
 
 
-## The deck sheet over the table, opened by the Deck key and shut by Cancel.
+## Opens the deck sheet over the table with the Deck key and shuts it with Cancel.
 func table_deck() -> void:
 	var sheet: Object = member(_current(), "deck")
 	await _key_action(KeyBindings.DECK)
@@ -101,16 +91,16 @@ func _desk(screen: Node, sheet: Object) -> void:
 	await _show_deck(screen, sheet, board, chosen, "deck_marked")
 
 
-## The deck stall's first card put in the deck in place of the first card it may replace.
+## Buys the deck stall's first card and exchanges it for the first deck card it may replace.
 func _exchange(screen: Node, sheet: Object) -> void:
 	var controller: Object = _controller()
 	var stall: Object = view(controller, "store").call("deck_stall")
 	await _afford(screen, int(stall.call("price", 0)))
 	var goods: Object = member(screen, "deck_goods")
-	var buy: Button = goods.call("card_button", 0)
-	var coming: CardInstance = stall.call("card", 0)
+	var buy_button: Button = goods.call("card_button", 0)
+	var incoming_card: CardInstance = stall.call("card", 0)
 	await _shot("deck_stall")
-	await _press_and_wait(buy)
+	await _press_and_wait(buy_button)
 	if not await _until(func() -> bool: return bool(sheet.call("is_open"))):
 		_misclick("deck stall did not open the deck sheet")
 		return
@@ -125,15 +115,20 @@ func _exchange(screen: Node, sheet: Object) -> void:
 	await _shot("deck_exchange_choose")
 	await _press_and_wait(sheet.call("confirm_button"))
 	var state: RunState = controller.call("state_copy")
-	var landed: bool = state.deck.rank_of(chosen) == coming.base_rank()
-	if bool(sheet.call("is_open")) or not landed or state.deck.suit_of(chosen) != coming.suit():
+	var landed: bool = state.deck.rank_of(chosen) == incoming_card.base_rank()
+	if (
+		bool(sheet.call("is_open"))
+		or not landed
+		or state.deck.suit_of(chosen) != incoming_card.suit()
+	):
 		_misclick("deck stall did not put its card in slot %d" % chosen)
 		return
 	exchanged = true
 	await _show_deck(screen, sheet, board, chosen, "deck_exchanged")
 
 
-## Clicks the card chosen on the deck sheet's board; false, said, when it was not picked.
+## Clicks the `chosen` card on the deck sheet's board. Returns false, after reporting a
+## misclick, if it was not picked.
 func _pick(board: Object, chosen: int) -> bool:
 	var card_view: Control = board.call("view_of", chosen)
 	await _mouse_click(card_view.get_global_transform_with_canvas() * CARD_SPOT)
@@ -143,16 +138,19 @@ func _pick(board: Object, chosen: int) -> bool:
 	return true
 
 
-## The deck sheet opened by the Deck button, pointing at card_id, photographed and shut.
-func _show_deck(screen: Node, sheet: Object, board: Object, card_id: int, name: String) -> void:
+## Opens the deck sheet with the Deck button, points at `card_id`, photographs it as `frame_name`
+## and closes it.
+func _show_deck(
+	screen: Node, sheet: Object, board: Object, card_id: int, frame_name: String
+) -> void:
 	await _press_and_wait(_button_in(screen, tr("deck.open")))
 	await _until(func() -> bool: return bool(sheet.call("is_open")))
 	board.call("point_at", card_id)
-	await _shot(name)
+	await _shot(frame_name)
 	await _press_and_wait(sheet.call("back_button"))
 
 
-## Tops the coupons up to price, in the record too, when the run is short of it.
+## Adds coupons, in the record too, when the run has fewer than `price`.
 func _afford(screen: Node, price: int) -> void:
 	var controller: Object = _controller()
 	var state: RunState = controller.call("state_copy")
@@ -171,12 +169,16 @@ func _press_and_wait(button: Button) -> void:
 	await _frames(PRESS_FRAMES)
 
 
-## Presses and lets go of the first key the action has, as a player at the keyboard does.
+## Presses and releases the first key bound to `action`, like a player at the keyboard.
 func _key_action(action: String) -> void:
 	var key: Key = KEY_NONE
 	for event: InputEvent in InputMap.action_get_events(action):
-		var bound: InputEventKey = event as InputEventKey
-		if bound != null:
-			key = bound.physical_keycode if bound.physical_keycode != KEY_NONE else bound.keycode
+		var key_event: InputEventKey = event as InputEventKey
+		if key_event != null:
+			key = (
+				key_event.physical_keycode
+				if key_event.physical_keycode != KEY_NONE
+				else key_event.keycode
+			)
 			break
 	await _press_key(key)

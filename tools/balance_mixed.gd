@@ -1,9 +1,9 @@
 class_name BalanceMixed
 extends BalanceStrategy
-## The player who takes what is cheap and stops before it costs (ADR 0027): calls but
-## never grabs, over-claims only while the audit is light, issues a Directive from all
-## it holds, then buys as collective while keeping coupons back, then one thing a visit
-## at the black market while Resentment is low, and swaps its plot in.
+## Strategy for a player who takes what is cheap: calls but never grabs, over-claims only
+## while the audit is light, buys a Directive, then shops as collective while keeping some
+## coupons back, buys one black market item per visit while Resentment is low, and swaps
+## in its plot.
 
 
 func name() -> String:
@@ -20,9 +20,9 @@ func need(true_need: int, _cap: int, audit_faces: int) -> int:
 	return true_need + roundi(true_need * params.over_claim_percent / 100.0)
 
 
-## A Directive first, from everything it holds; then the state store, spending only
-## what is above the coupons kept back; then the dearest thing the black market has
-## that the rest affords, once a visit.
+## Buys a Directive first, using all its coupons; then at the state store, spending only
+## coupons above the amount kept back; then the dearest affordable black market item, once
+## a visit.
 func purchase(visit: BalanceVisit) -> BalanceOffer:
 	var directive: BalanceOffer = directive_purchase(visit, visit.coupons)
 	if directive != null:

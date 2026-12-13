@@ -1,9 +1,7 @@
 class_name SoakLog
 extends BalanceErrors
-## Counts what BalanceErrors counts, and also, by thread, the game's own log lines for a
-## save that failed and a load that fell back to its backup (GameLog), so a run on any
-## worker can tell what it hit. A load that fails outright is counted by the driver that
-## asked.
+## BalanceErrors that also counts, per thread, the game's log lines for a failed save and for
+## a load that fell back to its backup. A load that fails outright is counted by the driver.
 
 const SAVE_FAILED: String = GameLog.PREFIX + "save of "
 const LOAD: String = GameLog.PREFIX + "load of "
@@ -19,8 +17,8 @@ func _log_message(message: String, _error: bool) -> void:
 		_count(_load_failures, OS.get_thread_caller_id())
 
 
-## Takes the calling thread's counts into faults and returns its first error's text, or
-## "" when it logged none; the thread starts again from none.
+## Moves the calling thread's counts into `faults` and resets them. Returns the text of the
+## thread's first error, or "" if there was none.
 func take_into(faults: SoakFaults) -> String:
 	var thread: int = OS.get_thread_caller_id()
 	faults.errors += _take(_counts, thread)

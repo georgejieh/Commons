@@ -1,10 +1,9 @@
 class_name PerfWindow
 extends RefCounted
-## The rows of the budget that need a real window and a GPU: startup to the title, frame
-## time while a Set is played, nodes made during a round, and resident memory with the
-## table open. Reaches the app by name at run time, because a --script tool compiles
-## before the autoloads exist. Nothing here writes the player's save or profile: the
-## run it plays is a demo started with no save and no profile.
+## Builds the budget rows that need a real window and a GPU: startup to the title, frame
+## time during a Set, nodes created during a round, and resident memory with the table open.
+## It reaches the app by name at run time, because a --script tool compiles before the
+## autoloads exist. The demo it plays has no save and no profile, so the player's are safe.
 
 const APP_SCENE: String = "res://ui/main.tscn"
 const WINDOWLESS: String = "headless"
@@ -23,22 +22,22 @@ func _init(tree: SceneTree, first_seed: int, seconds: float, options: ToolOption
 	_options = options
 
 
-## Every windowed row not measured, each saying why.
-static func unmeasured(why: String) -> Array[PerfRow]:
+## Returns every windowed row as not measured, each with `reason`.
+static func unmeasured(reason: String) -> Array[PerfRow]:
 	return [
-		PerfRow.unmeasured("Startup to title", PerfLimits.startup_budget(), why),
-		PerfRow.unmeasured("Frame time during play", PerfLimits.frame_budget(), why),
-		PerfRow.unmeasured("Nodes made during a round", "none", why),
-		PerfRow.unmeasured("Resident memory, table open", PerfLimits.memory_budget(), why),
+		PerfRow.unmeasured("Startup to title", PerfLimits.startup_budget(), reason),
+		PerfRow.unmeasured("Frame time during play", PerfLimits.frame_budget(), reason),
+		PerfRow.unmeasured("Nodes made during a round", "none", reason),
+		PerfRow.unmeasured("Resident memory, table open", PerfLimits.memory_budget(), reason),
 	]
 
 
-## True when the tool runs with a window and a GPU to measure.
+## Returns true if the tool runs with a window and a GPU to measure.
 static func has_window() -> bool:
 	return DisplayServer.get_name() != WINDOWLESS
 
 
-## Measures every windowed row, in the report's order.
+## Measures every windowed row and returns them in report order.
 func measure() -> Array[PerfRow]:
 	var rows: Array[PerfRow] = []
 	rows.append(await _startup())
@@ -54,7 +53,7 @@ func measure() -> Array[PerfRow]:
 	return rows
 
 
-## Starts the table's run as a demo, with no save and no profile to write.
+## Starts the table's run as a demo, with no save and no profile.
 func _start_demo(app: Node) -> void:
 	var controller: Node = app.get("controller")
 	var request: RunRequest = RunRequest.new(RunRequest.DEMO, _seed)
@@ -62,20 +61,19 @@ func _start_demo(app: Node) -> void:
 	controller.call("start", request, null, null)
 
 
-## Milliseconds from the engine's start (Time.get_ticks_msec counts from there) to the
-## first frame drawn after the app shows its title screen, with the app's main scene loaded
-## and added by this tool in place of the engine's own main-scene load.
+## Measures the milliseconds from engine start (as `Time.get_ticks_msec` counts) to the first
+## frame drawn after the title shows. The tool loads and adds the main scene itself.
 func _startup() -> PerfRow:
 	var scene: PackedScene = load(APP_SCENE)
 	var app: Node = scene.instantiate()
 	_tree.root.add_child(app)
 	var switcher: Object = app.get("switcher")
-	var opened: String = String(switcher.call("current_id"))
-	if opened != ScreenId.TITLE:
+	var opened_id: String = String(switcher.call("current_id"))
+	if opened_id != ScreenId.TITLE:
 		app.call("show_screen", ScreenId.TITLE, true)
 	await RenderingServer.frame_post_draw
 	var msec: int = Time.get_ticks_msec()
-	var shown: String = String(switcher.call("current_id"))
+	var shown_id: String = String(switcher.call("current_id"))
 	app.queue_free()
 	await _tree.process_frame
 	var note: String = (
@@ -83,9 +81,9 @@ func _startup() -> PerfRow:
 		+ " load of the main scene; the time before the engine's clock starts, the engine's own"
 		+ " main-scene load and a title screen still fading in are not in it"
 	)
-	if opened != ScreenId.TITLE:
-		note += "; the app opened on %s, so the title was shown by the tool" % opened
-	if shown != ScreenId.TITLE:
+	if opened_id != ScreenId.TITLE:
+		note += "; the app opened on %s, so the title was shown by the tool" % opened_id
+	if shown_id != ScreenId.TITLE:
 		return PerfRow.unmeasured(
 			"Startup to title", PerfLimits.startup_budget(), "the title was not shown"
 		)
@@ -100,22 +98,22 @@ func _startup() -> PerfRow:
 
 
 func _frame_row(play: TablePlay) -> PerfRow:
-	var sorted: PackedFloat64Array = ToolStats.sorted_of(play.frame_ms)
-	if sorted.is_empty():
+	var sorted_ms: PackedFloat64Array = ToolStats.sorted_of(play.frame_ms)
+	if sorted_ms.is_empty():
 		return PerfRow.unmeasured(
 			"Frame time during play", PerfLimits.frame_budget(), "no frames drawn"
 		)
-	var p99: float = ToolStats.nearest_rank(sorted, 99)
+	var p99: float = ToolStats.nearest_rank(sorted_ms, 99)
 	var measured: String = (
 		"p50 %.2f ms, p99 %.2f ms, worst %.2f ms"
-		% [ToolStats.nearest_rank(sorted, 50), p99, sorted[-1]]
+		% [ToolStats.nearest_rank(sorted_ms, 50), p99, sorted_ms[-1]]
 	)
 	return PerfRow.judged(
 		"Frame time during play",
 		PerfLimits.frame_budget(),
 		measured,
 		p99 < PerfLimits.FRAME_MAX_MS + PerfLimits.FRAME_SLACK_MS,
-		"%d frames over %.0f s of a bot-played Set" % [sorted.size(), _seconds],
+		"%d frames over %.0f s of a bot-played Set" % [sorted_ms.size(), _seconds],
 		(
 			"judged on p99 with %.1f ms of frame-clock slack; at the table's real pacing"
 			% PerfLimits.FRAME_SLACK_MS
@@ -137,7 +135,8 @@ func _node_row(play: TablePlay) -> PerfRow:
 	)
 
 
-## Resident memory after a Set at the table, with what the engine itself reports beside it.
+## Returns the resident memory after a Set at the table, with the engine's own figures
+## beside it.
 func _memory_row(frames: int) -> PerfRow:
 	var resident: int = PerfMemory.resident_bytes()
 	var engine: String = (

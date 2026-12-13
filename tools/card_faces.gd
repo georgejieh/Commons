@@ -1,9 +1,7 @@
 extends SceneTree
-## Renders every card face, composed from its parts, into one sheet for checking by eye,
-## then again under the table light, to compare with the unlit sheet. Needs a real
-## renderer; it runs in the cloud playtest so no window opens locally:
+## Renders every card face into one sheet, then again under the table light. Needs a real
+## renderer, so it runs in the cloud playtest:
 ##   godot --path . --script res://tools/card_faces.gd -- --out reports/card_faces
-## Development only; tools/ never ships.
 
 const USAGE: String = "card_faces.gd -- [--out DIR]"
 const DEFAULT_OUT: String = "reports/card_faces"
@@ -51,9 +49,9 @@ func _run() -> void:
 	quit(0 if saved else 1)
 
 
-## Saves the window's picture as name.png in the out folder; false when it could not.
-func _shot(name: String) -> bool:
-	print("FRAME %s" % name)
+## Saves the window's picture as `frame_name`.png in the out folder; returns false on failure.
+func _shot(frame_name: String) -> bool:
+	print("FRAME %s" % frame_name)
 	await RenderingServer.frame_post_draw
 	var image: Image = root.get_texture().get_image()
-	return ToolFiles.save_png(image, _out.path_join(name + ".png")) == OK
+	return ToolFiles.save_png(image, _out.path_join(frame_name + ".png")) == OK

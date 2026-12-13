@@ -1,37 +1,28 @@
 extends WalkBase
-## The playtest's frames of wild ranks (ADR 0029), in sandboxes put back after, the way
-## the playtest's debuff and Campaign frames are: at the table, two Model Workers and
-## Industrialization are handed over through the run's state and the first is used before
-## the first play, so the call-out, the rules strip with one rank, the hand's ribbons at
-## corruption stages 0, 4 and 9, the call-out and strip with two ranks and the Rules
-## sheet's section are the real path; the picker with three or more readings and a soft
-## bomb on the pile with its stand-ins, then a villager's pair of the wild rank landing
-## plain, are laid out from cards built here. In the state store each of the three items
-## is put on its counter in turn. In the collection, a profile of three finished runs
-## shows the wild tier locked. It also forces a Cadre of the top rarity onto either
-## shop's counter, for its Scarce stamp landing and at rest (scarce()).
-## Development only; tools/ never ships.
+## Playtest frames of wild ranks in sandboxes restored afterwards: the call-out, rules strip,
+## hand ribbons, picker, state store items and collection tier, built from the real code path
+## where possible. `scarce()` forces a top-rarity Cadre onto a counter.
 
-## The corruption stages the hand's ribbons are photographed at.
+## Corruption stages at which the hand's ribbons are photographed.
 const RIBBON_STAGES: Array[int] = [0, 4, 9]
 const STEPS: int = 400
-## Where a play on the pile is thrown from, the top of the play area.
+## Position a play on the pile is thrown from, at the top of the play area.
 const PILE_FROM: Vector2 = Vector2(790, 160)
 const ITEMS: Array[String] = ["model_worker", "mass_line", "industrialization"]
-## A Cadre of the top rarity from each shop's pool, and the pools they are looked up in.
+## A top-rarity Cadre from each shop's pool, and the pool resources they are looked up in.
 const SCARCE: Array[String] = ["seed_grain", "rent_book"]
 const POOLS: Array[String] = ["res://data/run/cadre_pool.tres", "res://data/run/market_pool.tres"]
 const PRESETS: MotionPresets = preload("res://data/ui/motion_presets.tres")
-## How far through its landing the Scarce stamp is photographed, as shares of its time.
+## Points of the Scarce stamp's landing (0 to 1) that are photographed.
 const LANDING: Array[float] = [0.3, 0.6]
 
 
-## The table's frames, from the round under way, put back as they were after.
+## Takes the table's frames during the current round, then restores the run.
 func table(driver: Object) -> void:
 	var controller: Object = _controller()
 	var loop: RunLoop = _loop()
 	var snapshot: Dictionary = loop.record.to_dict()
-	var was: int = ArtStages.stage_override
+	var previous_stage: int = ArtStages.stage_override
 	loop.state.inventory.consumables.assign(["model_worker", "model_worker"])
 	# No plot, so no swap waits between the bid and the opening.
 	loop.state.inventory.plot.clear()
@@ -46,17 +37,17 @@ func table(driver: Object) -> void:
 	await _frames(20)
 	if await _to_the_opening(controller, driver):
 		await _use_and_photograph(controller)
-	ArtStages.stage_override = was
+	ArtStages.stage_override = previous_stage
 	await _restore(snapshot)
 
 
-## Each of the three items on the state store's counter in turn, then the stock put back.
+## Puts each of the three items on the state store's counter in turn, then restores the stock.
 func store() -> void:
 	var loop: RunLoop = _loop()
 	var campaigns: Array[String] = loop.visit.shop.campaigns.stock()
 	var reforms: Array[String] = loop.visit.shop.reforms.stock()
-	# The demo's counters are drawn from the tiers below the wild ranks', so for these
-	# frames they look items up in the whole pools; both are put back after.
+	# The demo's counters draw from tiers below the wild items, so for these frames they use
+	# the whole pools. Both are restored afterwards.
 	var campaign_pool: Array[CampaignDef] = member(loop.visit.shop.campaigns, "_pool")
 	var reform_pool: Array[ReformDef] = member(loop.visit.shop.reforms, "_pool")
 	assign(loop.visit.shop.campaigns, "_pool", RunPools.STORE_CAMPAIGNS.campaigns.duplicate())
@@ -86,25 +77,25 @@ func store() -> void:
 	await _frames(10)
 
 
-## A Cadre of the top rarity on the first place of a shop's counter (the black market's
-## with market), stamped Scarce: the stamp part way through its landing, its clock held,
-## then at rest. The counter is put back after.
+## Puts a top-rarity Cadre, stamped Scarce, on the first place of a shop's counter (the black
+## market's if `market`). Photographs the stamp part way through landing, with its clock held,
+## then at rest. The counter is restored afterwards.
 func scarce(market: bool) -> void:
 	var loop: RunLoop = _loop()
 	var shop: RunShop = loop.visit.market if market else loop.visit.shop
 	var stock: Array[String] = shop.stock()
 	var pool: Array[ModifierDef] = member(shop, "_pool")
-	var whole: CadrePool = load(POOLS[int(market)])
+	var full_pool: CadrePool = load(POOLS[int(market)])
 	var forced: Array[String] = stock.duplicate()
 	if forced.is_empty():
 		forced.append(SCARCE[int(market)])
 	forced[0] = SCARCE[int(market)]
-	assign(shop, "_pool", whole.cadres.duplicate())
+	assign(shop, "_pool", full_pool.cadres.duplicate())
 	assign(shop, "_stock", forced)
 	var screen: Node = _current()
 	invoke(screen, "refresh")
 	await _frames(10)
-	var name: String = "market_scarce" if market else "store_scarce"
+	var frame_name: String = "market_scarce" if market else "store_scarce"
 	var stamp: Control = null
 	for node: Node in screen.find_children("*", "Control", true, false):
 		if node.has_method("land"):
@@ -116,22 +107,22 @@ func scarce(market: bool) -> void:
 		var landing: Tween = stamp.call("land")
 		if landing != null:
 			landing.pause()
-			var at: float = 0.0
+			var previous_share: float = 0.0
 			for index: int in LANDING.size():
-				landing.custom_step((LANDING[index] - at) * PRESETS.stamp_time)
-				at = LANDING[index]
+				landing.custom_step((LANDING[index] - previous_share) * PRESETS.stamp_time)
+				previous_share = LANDING[index]
 				await _frames(2)
-				await _picture("%s_landing_%d" % [name, index])
+				await _picture("%s_landing_%d" % [frame_name, index])
 			landing.custom_step(PRESETS.stamp_time)
-		await _shot(name)
+		await _shot(frame_name)
 	assign(shop, "_stock", stock)
 	assign(shop, "_pool", pool)
 	invoke(screen, "refresh")
 	await _frames(10)
 
 
-## The collection as a profile of three finished runs sees it, scrolled to the first
-## locked sheet: the wild tier's, saying it opens after one more run.
+## Takes a frame of the collection for a profile of three finished runs, focused on the first
+## locked sheet (the wild tier's), which says it opens after one more run.
 func collection(locked_index: int) -> void:
 	var screen: Node = _current()
 	var entries: Array = screen.call("entries")
@@ -144,8 +135,8 @@ func collection(locked_index: int) -> void:
 	await _shot("collection_wild_locked")
 
 
-## Plays on until a Model Worker may be used: a peasant's opening or the landlord
-## player's first turn. Every part of the table is looked up afresh each time.
+## Plays on until a Model Worker may be used: a peasant's opening or the landlord player's
+## first turn. Returns false if that never happens.
 func _to_the_opening(controller: Object, driver: Object) -> bool:
 	for _step: int in STEPS:
 		await _until(_idle)
@@ -179,18 +170,18 @@ func _use_and_photograph(controller: Object) -> void:
 	await _pile_frame(controller)
 
 
-## The call-out in motion, once it is on screen.
-func _callout_frames(name: String) -> void:
+## Takes frames of the call-out in motion once it is on screen.
+func _callout_frames(frame_name: String) -> void:
 	var moments: Object = _part("moments")
 	var callout: Object = moments.get("callout") if moments != null else null
 	if callout == null or not await _until(func() -> bool: return callout.call("is_showing")):
 		_fail("NO WILD CALL-OUT")
 		return
 	for frame: int in 2:
-		await _snap("%s_%d" % [name, frame])
+		await _snap("%s_%d" % [frame_name, frame])
 
 
-## The hand with its wild cards at each stage, drawn again at each.
+## Takes a frame of the hand with its wild cards at each stage, redrawing it for each.
 func _ribbon_frames() -> void:
 	for stage: int in RIBBON_STAGES:
 		ArtStages.stage_override = stage
@@ -215,7 +206,7 @@ func _rules_frame() -> void:
 	await _frames(10)
 	if str(sheet.call("wild_text")).is_empty():
 		_fail("NO WILD SECTION ON THE RULES SHEET")
-	# The wild ranks are with what is in play, the booklet's third part.
+	# The wild ranks are in the third part of the booklet, with what is in play.
 	sheet.call("show_part", 2)
 	await _frames(6)
 	await _shot("wild_rules_sheet")
@@ -223,8 +214,8 @@ func _rules_frame() -> void:
 	await _frames(4)
 
 
-## The picker over the table on cards that read three ways or more, built from the
-## player's rules now; it is photographed and closed, and nothing is played.
+## Opens the picker over the table for cards with three or more readings under the player's
+## rules, photographs it and closes it. Nothing is played.
 func _picker_frame(controller: Object) -> void:
 	var seat_table: Object = view(controller, "table").call("player_table")
 	var readings: Array[Pattern] = _three_readings(
@@ -235,7 +226,7 @@ func _picker_frame(controller: Object) -> void:
 		return
 	var wild: Object = _part("wild")
 	var picker: Object = wild.get("picker")
-	# Beside the fan, as over cards the player had chosen; nothing here is chosen.
+	# Placed beside the fan, as for chosen cards; no card is actually chosen here.
 	var hand: Control = _part("hand_view") as Control
 	picker.call("open", readings, hand.get_global_rect())
 	await _frames(10)
@@ -244,8 +235,8 @@ func _picker_frame(controller: Object) -> void:
 	await _frames(4)
 
 
-## A soft bomb on the pile: three of a rank and a wild card standing in, with the wild
-## card's ribbon and the rank it stands for beside its own.
+## Shows a soft bomb on the pile: three of a rank plus a wild card standing in, with the wild
+## card's ribbon and the rank it stands for.
 func _pile_frame(controller: Object) -> void:
 	var wild: Array[int] = view(controller, "table").call("wild_ranks")
 	var seat_table: Object = view(controller, "table").call("player_table")
@@ -267,7 +258,7 @@ func _pile_frame(controller: Object) -> void:
 	pile.call("show_play", cards, PILE_FROM, none, reading)
 	await _frames(30)
 	await _shot("wild_pile_soft_bomb")
-	# A villager's pair of the player's wild rank lands plain (ADR 0039): no ribbon.
+	# A villager's pair of the player's wild rank has no ribbon.
 	var pair: Array[CardInstance] = [
 		Deck.new().card(wild[0] * Deck.SUITS),
 		Deck.new().card(wild[0] * Deck.SUITS + 1),
@@ -278,8 +269,8 @@ func _pile_frame(controller: Object) -> void:
 	pile.call("clear")
 
 
-## The first set of cards, from a few shapes over the ranks that are not wild, that reads
-## three ways or more under these rules, strongest first; or the most found.
+## Returns the first card set, from a few shapes over the non-wild ranks, that has three or more
+## readings under `rules`, strongest first; otherwise the set with the most readings.
 func _three_readings(rules: RuleSet, rank_map: PackedByteArray) -> Array[Pattern]:
 	var wild: Array[int] = rules.wild_ranks()
 	var shapes: Array[Array] = [[4, 0], [3, 0], [3, 1], [2, 2], [3, 3], [4, 1]]

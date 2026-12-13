@@ -1,14 +1,11 @@
 class_name ToolOptions
 extends RefCounted
-## The command line of a tool run with --script, read one way. Each --name takes the word
-## after it as its value unless that word is itself a --flag, so a flag can stand alone.
-## A typed read checks what it reads and keeps the first fault; failed() prints that fault
-## with the tool's usage line, and the tool then exits 2. A path read here is under the
-## project folder when it is relative and used as given when it is absolute (res://,
-## user:// or the file system's own), for reports and pictures alike.
-## Development only; tools/ never ships.
+## Parses the command line of a tool run with --script. Each --name takes the next word as its
+## value unless that word is another --flag, so a flag can stand alone. Typed reads validate
+## and keep the first fault; `failed()` prints it with the usage line and the tool exits 2.
+## Relative paths resolve under the project folder; absolute paths are used as given.
 
-## Wide enough for any count or seed a tool takes, as the bound an unbounded read checks.
+## Default bound for integer reads; larger than any count or seed a tool takes.
 const LIMIT: int = 1 << 62
 
 var _values: Dictionary[String, String] = {}
@@ -16,34 +13,34 @@ var _usage: String
 var _problem: String = ""
 
 
-## Reads args, which are the tool's own arguments after "--" unless a test passes others.
+## Parses `args`, by default the tool's own arguments after "--".
 func _init(usage: String, args: PackedStringArray = OS.get_cmdline_user_args()) -> void:
 	_usage = usage
-	var at: int = 0
-	while at < args.size():
-		var name: String = args[at].trim_prefix("--")
-		var has_value: bool = at + 1 < args.size() and not args[at + 1].begins_with("--")
-		_values[name] = args[at + 1] if has_value else ""
-		at += 2 if has_value else 1
+	var index: int = 0
+	while index < args.size():
+		var name: String = args[index].trim_prefix("--")
+		var has_value: bool = index + 1 < args.size() and not args[index + 1].begins_with("--")
+		_values[name] = args[index + 1] if has_value else ""
+		index += 2 if has_value else 1
 
 
-## A path as a tool reads it: relative under the project folder, absolute as given.
+## Returns `given` as an absolute path: relative paths go under res://.
 static func resolve(given: String) -> String:
 	return given if given.is_absolute_path() else "res://" + given
 
 
-## True when --name was given, with or without a value.
+## Returns true when `--name` was given, with or without a value.
 func has(name: String) -> bool:
 	return _values.has(name)
 
 
-## The value given for --name, or fallback when it was not given.
+## Returns the value of `--name`, or `fallback` if it was not given.
 func text(name: String, fallback: String = "") -> String:
 	return _values.get(name, fallback)
 
 
-## The whole number given for --name, from lowest to highest, or fallback when it was not
-## given. Anything else is a fault, and fallback is returned.
+## Returns the integer value of `--name`, or `fallback` if it was not given. A non-integer or
+## a value outside `lowest` to `highest` is recorded as a fault and `fallback` is returned.
 func integer(name: String, fallback: int, lowest: int = -LIMIT, highest: int = LIMIT) -> int:
 	if not has(name):
 		return fallback
@@ -51,8 +48,8 @@ func integer(name: String, fallback: int, lowest: int = -LIMIT, highest: int = L
 	if not value.is_valid_int():
 		refuse("--%s takes a whole number, not '%s'." % [name, value])
 		return fallback
-	var read: int = value.to_int()
-	if read < lowest or read > highest:
+	var parsed: int = value.to_int()
+	if parsed < lowest or parsed > highest:
 		refuse(
 			_bounds(
 				name,
@@ -61,10 +58,11 @@ func integer(name: String, fallback: int, lowest: int = -LIMIT, highest: int = L
 			)
 		)
 		return fallback
-	return read
+	return parsed
 
 
-## The number given for --name, from lowest to highest, or fallback when it was not given.
+## Returns the float value of `--name`, or `fallback` if it was not given. A non-number or a
+## value outside `lowest` to `highest` is recorded as a fault and `fallback` is returned.
 func number(name: String, fallback: float, lowest: float = -INF, highest: float = INF) -> float:
 	if not has(name):
 		return fallback
@@ -72,29 +70,29 @@ func number(name: String, fallback: float, lowest: float = -INF, highest: float 
 	if not value.is_valid_float():
 		refuse("--%s takes a number, not '%s'." % [name, value])
 		return fallback
-	var read: float = value.to_float()
-	if read < lowest or read > highest:
+	var parsed: float = value.to_float()
+	if parsed < lowest or parsed > highest:
 		refuse(
 			_bounds(
 				name, "" if is_inf(lowest) else str(lowest), "" if is_inf(highest) else str(highest)
 			)
 		)
 		return fallback
-	return read
+	return parsed
 
 
-## The path given for --name, or fallback, by the rule in this file's comment.
+## Returns the path given for `--name`, or `fallback`, resolved by `resolve()`.
 func path(name: String, fallback: String) -> String:
 	return resolve(text(name, fallback))
 
 
-## Keeps a fault the tool found in its options itself; the first one kept is reported.
+## Records a fault found by the tool; only the first one is reported.
 func refuse(problem: String) -> void:
 	if _problem.is_empty():
 		_problem = problem
 
 
-## True when any read found a fault: prints it and the usage line, for the tool to exit 2.
+## Returns true when any read found a fault, after printing it and the usage line.
 func failed() -> bool:
 	if _problem.is_empty():
 		return false
@@ -103,7 +101,7 @@ func failed() -> bool:
 	return true
 
 
-## The fault for a value out of bounds; an empty bound is none.
+## Returns the out-of-bounds message; an empty bound means no limit on that side.
 func _bounds(name: String, lowest: String, highest: String) -> String:
 	if lowest.is_empty():
 		return "--%s takes at most %s." % [name, highest]

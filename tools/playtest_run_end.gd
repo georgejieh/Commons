@@ -1,17 +1,17 @@
 extends WalkBase
-## The playtest's frames after the demo's rounds, each in a sandbox put back after: every
-## ending and both deaths, then a full run once with the pages a profile changes (run
-## setup, the collection, the village history, the card backs, the table at each
-## corruption stage) and the pause menu's Abandon. Development only; tools/ never ships.
+## Playtest frames taken after the demo's rounds, each in a sandbox that is restored afterwards:
+## every ending and both deaths, then a full run with the pages a profile changes (run setup,
+## the collection, the village history, the card backs, the table at each corruption stage)
+## and the pause menu's Abandon.
 
 const FileWalk := preload("res://tools/playtest_file.gd")
 const Wild := preload("res://tools/playtest_wild.gd")
-## The seed of each run built here, so its frames are the same each time.
+## Seed of each run built here, so its frames are the same every time.
 const SEED: int = 4242
-## The profile corruption values the table is photographed at: stages 0, 3, 6 and 9.
+## Profile corruption values at which the table is photographed (stages 0, 3, 6 and 9).
 const CORRUPTION_VALUES: Array[int] = [5, 35, 65, 95]
-## Each ending and death the playtest finishes a run on (ADR 0024): Famine, Denunciation,
-## Resentment and rounds as landlord of the final Year's four.
+## Per ending or death that the playtest finishes a run on: Famine, Denunciation, Resentment,
+## and the number of the final Year's four rounds played as landlord.
 const ENDING_RUNS: Dictionary[String, Array] = {
 	"secret_contract": [30, 20, 40, 0],
 	"the_commons": [10, 10, 0, 0],
@@ -25,11 +25,11 @@ const ENDING_RUNS: Dictionary[String, Array] = {
 }
 
 
-## Every ending and both deaths, once: a finished run with a full village is saved at the
-## run's end and continued, so the ending screen opens the way a real run's end opens it.
-## The Secret Contract's epilogue is photographed as it arrives; every page is then shown
-## whole with an accept press, and Struggled once more at the last corruption stage. Last,
-## Return to title is clicked, the save taken before is written back and the run resumed.
+## Takes frames of every ending and both deaths. A finished run with a full village is saved
+## at the run's end and continued, so the ending screen opens as in a real run. The Secret
+## Contract's epilogue is photographed as it arrives; each page is then shown whole with an
+## accept press, and Struggled once more at the last corruption stage. Finally Return to title
+## is clicked, the earlier save is written back and the run resumed.
 func endings() -> void:
 	var snapshot: Dictionary = _loop().record.to_dict()
 	var saves: Object = tree.root.get_node("Saves").call("run_service")
@@ -41,26 +41,26 @@ func endings() -> void:
 				await _snap("ending_secret_contract_epilogue_%d" % frame)
 				await tree.create_timer(1.1).timeout
 		await _accept_epilogue(screen)
-		var death: bool = outcome.begins_with("death_")
-		await _shot(outcome if death else "ending_" + outcome)
-	var was: int = ArtStages.stage_override
+		var is_death: bool = outcome.begins_with("death_")
+		await _shot(outcome if is_death else "ending_" + outcome)
+	var previous_stage: int = ArtStages.stage_override
 	ArtStages.stage_override = LAST_STAGE
-	var worn: Node = await _open_ending("struggled", saves)
-	await _accept_epilogue(worn)
+	var struggled_screen: Node = await _open_ending("struggled", saves)
+	await _accept_epilogue(struggled_screen)
 	await _shot("ending_struggled_stage_9")
-	ArtStages.stage_override = was
-	await _press(worn.call("home_button"))
+	ArtStages.stage_override = previous_stage
+	await _press(struggled_screen.call("home_button"))
 	await _frames(20)
 	if _screen_id() != ScreenId.TITLE:
 		_misclick("the ending did not go home")
 	await _restore(snapshot)
 
 
-## A full run once (ADR 0025): New Run without --demo starts the eight-Year run, whose
-## first Set intro names the families at the table; the title then offers Continue for
-## it, and Continue picks it up as a full run; the pause menu's Abandon asks first, with
-## the focus on Keep playing, and clears the save. Then the demo's save is written back
-## and the demo flow resumed. file and wild_ranks are the walks of those frames.
+## Plays a full run once. New Run without --demo starts the eight-Year run, whose first Set
+## intro names the families at the table; the title then offers Continue, which resumes it as a
+## full run. The pause menu's Abandon asks first, focused on Keep playing, and clears the save.
+## Then the demo's save is written back and the demo flow resumed. `file` and `wild_ranks` take
+## the frames of their own screens.
 func full_run(file: FileWalk, wild_ranks: Wild) -> void:
 	var saves: Object = tree.root.get_node("Saves").call("run_service")
 	var controller: Object = _controller()
@@ -77,12 +77,12 @@ func full_run(file: FileWalk, wild_ranks: Wild) -> void:
 	app.call("show_screen", ScreenId.TITLE, true)
 	await _frames(20)
 	await _click_button_with_text(tr("title.new_run"))
-	var promised: String = _current().call("player_name")
+	var setup_name: String = _current().call("player_name")
 	await _click_button_with_text(tr("setup.start"))
 	await _frames(20)
 	_expect(bool(view(controller, "seats").call("has_village")), "FULL RUN NOT STARTED")
-	var named: String = view(controller, "seats").call("player_name")
-	_expect(named == promised, "RUN NAME %s IS NOT SETUP'S %s" % [named, promised])
+	var seated_name: String = view(controller, "seats").call("player_name")
+	_expect(seated_name == setup_name, "RUN NAME %s IS NOT SETUP'S %s" % [seated_name, setup_name])
 	await _shot("full_run_set_intro")
 	await _dossier_names()
 	var menu: Node = member(app, "menu")
@@ -104,7 +104,7 @@ func full_run(file: FileWalk, wild_ranks: Wild) -> void:
 	await _frames(30)
 
 
-## The dossier names each seated villager in full, given name first (ADR 0028).
+## Checks that the dossier names each seated villager in full, given name first.
 func _dossier_names() -> void:
 	app.call("show_screen", ScreenId.DOSSIER)
 	await _frames(20)
@@ -112,13 +112,13 @@ func _dossier_names() -> void:
 	var page: Node = _current()
 	for seat: int in [1, 2]:
 		var full: String = view(_controller(), "seats").call("seated_full_name", seat)
-		var whole: bool = full.split(" ").size() == 2 and _shows_text(page, full)
-		_expect(whole, "DOSSIER SEAT %d NAMED %s" % [seat, full])
+		var is_full_name: bool = full.split(" ").size() == 2 and _shows_text(page, full)
+		_expect(is_full_name, "DOSSIER SEAT %d NAMED %s" % [seat, full])
 	app.call("back")
 	await _frames(20)
 
 
-## True when a label under node shows text.
+## Returns true when a visible label under `node` contains `text`.
 func _shows_text(node: Node, text: String) -> bool:
 	for found: Node in node.find_children("*", "Label", true, false):
 		var shown: Label = found as Label
@@ -127,10 +127,10 @@ func _shows_text(node: Node, text: String) -> bool:
 	return false
 
 
-## Run setup and the collection for a fresh profile and for one handed three finished
-## runs, the third stake and an heirloom (ADR 0025): one household and one stake open,
-## then all four households, three stakes and the inherited line; every item locked but
-## tier 0's, then every item open. A click on The Old Family picks it.
+## Takes run setup and collection frames for a fresh profile (one household and one stake open,
+## every item locked but tier 0's) and for a profile with three finished runs, the third stake and
+## an heirloom (all four households, three stakes and the inherited line open, every item open).
+## A click on The Old Family picks it.
 func _meta_frames(profile: SaveService, wild_ranks: Wild) -> void:
 	Profile.write(profile, ProfileData.new())
 	app.call("show_screen", ScreenId.TITLE, true)
@@ -146,10 +146,10 @@ func _meta_frames(profile: SaveService, wild_ranks: Wild) -> void:
 	var player: String = setup.call("player_name")
 	var full: bool = player.split(" ").size() == 2 and _shows_text(setup, player)
 	_expect(full, "RUN SETUP SHOWS NO FULL NAME %s" % player)
-	var open: int = 0
+	var open_households: int = 0
 	for paper: Control in setup.call("papers"):
-		open += 1 if bool(paper.get("choosable")) else 0
-	_expect(open == 1, "FRESH SETUP OPENS %d HOUSEHOLDS" % open)
+		open_households += 1 if bool(paper.get("choosable")) else 0
+	_expect(open_households == 1, "FRESH SETUP OPENS %d HOUSEHOLDS" % open_households)
 	await _click_button_with_text(tr("setup.back"))
 	Profile.write(profile, _veteran())
 	await _click_button_with_text(tr("title.new_run"))
@@ -171,7 +171,7 @@ func _meta_frames(profile: SaveService, wild_ranks: Wild) -> void:
 	await _click_button_with_text(tr("coll.back"))
 
 
-## A profile handed three finished runs, the third stake and an heirloom.
+## Returns a profile with three finished runs, the third stake and an heirloom.
 func _veteran() -> ProfileData:
 	var veteran: ProfileData = ProfileData.new()
 	veteran.finished_runs = 3
@@ -182,8 +182,8 @@ func _veteran() -> ProfileData:
 	return veteran
 
 
-## Where in the collection of a profile with three finished runs the first locked sheet
-## stands, or -1: the wild tier's.
+## Returns the index of the first locked sheet (the wild tier's) in the collection for a
+## profile with three finished runs, or -1.
 func _first_locked_sheet() -> int:
 	var collection: CollectionView = CollectionView.for_runs(3)
 	var index: int = 0
@@ -195,8 +195,8 @@ func _first_locked_sheet() -> int:
 	return -1
 
 
-## The village history for a profile handed four finished runs, newest first: one with
-## families dead, one a death, both classes.
+## Takes a frame of the village history for a profile with four finished runs, newest first,
+## including runs with dead families, a death, and both classes.
 func _history_frames(profile: SaveService) -> void:
 	var data: ProfileData = ProfileData.new()
 	var runs: Array[Array] = [
@@ -226,7 +226,8 @@ func _history_frames(profile: SaveService) -> void:
 	await _click_button_with_text(tr("hist.back"))
 
 
-## Settings with the card back row: the open design chosen, the others blank sheets.
+## Takes a frame of Settings with the card back row: the open design is chosen and the others
+## are blank sheets.
 func _card_back_frames(profile: SaveService) -> void:
 	var data: ProfileData = ProfileData.new()
 	data.finished_runs = 2
@@ -241,8 +242,8 @@ func _card_back_frames(profile: SaveService) -> void:
 	await _click_button_with_text(tr("settings.back"))
 
 
-## The table at stages 0, 3, 6 and 9, each from a profile handed that corruption and read
-## the way a run's start reads it, with no stage override.
+## Takes frames of the table at stages 0, 3, 6 and 9, each from a profile with that corruption,
+## read as a run's start reads it, with no stage override.
 func _corruption_frames(profile: SaveService) -> void:
 	var saves: Object = tree.root.get_node("Saves").call("run_service")
 	for value: int in CORRUPTION_VALUES:
@@ -262,8 +263,8 @@ func _corruption_frames(profile: SaveService) -> void:
 	saves.call("delete")
 
 
-## The profile's files as they are, to put back after the sandbox; a missing file is kept
-## as missing.
+## Returns the profile's files' contents, to restore after the sandbox. A missing file is
+## recorded as empty.
 func _keep_files(profile: SaveService) -> Dictionary[String, String]:
 	var kept: Dictionary[String, String] = {}
 	var path: String = profile.path()
@@ -280,7 +281,7 @@ func _put_back_files(kept: Dictionary[String, String]) -> void:
 			_fail("PROFILE FILE %s NOT PUT BACK" % file)
 
 
-## The table's menu, Abandon run, and its question, then Abandon: the title, with no save.
+## Opens the table's menu, picks Abandon run, then confirms Abandon: the title shows with no save.
 func _abandon_frames(table: Node, saves: Object) -> void:
 	var hud: Object = member(table, "hud")
 	await _press(hud.get("menu"))
@@ -298,7 +299,7 @@ func _abandon_frames(table: Node, saves: Object) -> void:
 	_expect(not FileAccess.file_exists(str(saves.call("path"))), "ABANDON KEPT THE SAVE")
 
 
-## Saves a run finished as outcome and continues it, which opens its ending.
+## Saves a run finished as `outcome` and continues it, which opens its ending.
 func _open_ending(outcome: String, saves: Object) -> Node:
 	var record: RunRecord = RunRecord.new()
 	record.mark(_finished_run(ENDING_RUNS[outcome]))
@@ -310,9 +311,8 @@ func _open_ending(outcome: String, saves: Object) -> Node:
 	return _current()
 
 
-## A run at its end with the given meters, Resentment and rounds as landlord, and every
-## family of the village: some warm, some wary, some bitter, one in reeducation, one
-## deposed and two dead.
+## Returns a run at its end with the meters, Resentment and landlord rounds in `values`, and
+## every village family: some warm, some bitter, one in reeducation, one deposed, two dead.
 func _finished_run(values: Array) -> RunState:
 	var state: RunState = RunState.new(SEED)
 	state.phase = RunFlow.State.RUN_END
@@ -338,9 +338,8 @@ func _finished_run(values: Array) -> RunState:
 	return state
 
 
-## Presses Enter, as any accept press shows the whole epilogue, and checks that it did.
-## A page without an epilogue, or one already whole, is left alone: there Enter would
-## press Return to title.
+## Presses Enter, which shows the whole epilogue, and checks that it did. Pages without an
+## epilogue, or with it already shown, are skipped because Enter would press Return to title.
 func _accept_epilogue(screen: Node) -> void:
 	if screen.call("epilogue") == null or not bool(screen.call("is_revealing")):
 		return

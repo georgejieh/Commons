@@ -1,12 +1,7 @@
 extends WalkBase
-## The playtest's visit to the shops (tools/playtest_demo.gd walks there): the state
-## store's marks, file and wild-rank frames, a Cadre bought, a Directive issued, the
-## Campaign, Reform and envelope bought and photographed, a keyword's slip found with the
-## pointer, then the black market (tools/playtest_market.gd).
-## What a frame needs that the run did not deal, coupons, stock and Cadres, is handed over
-## through the run's state and its record, so the run still replays, or staged in a
-## sandbox and put back. Each part is taken once a run. Development only; tools/ never
-## ships.
+## Playtest visit to the shops: marks, file and wild-rank frames, purchases, a keyword slip,
+## then the black market (see playtest_market.gd). Staged coupons, stock and Cadres are written
+## into the run state and its record so the run still replays, or are restored afterwards.
 
 const Marks := preload("res://tools/playtest_marks.gd")
 const FileWalk := preload("res://tools/playtest_file.gd")
@@ -14,9 +9,9 @@ const Wild := preload("res://tools/playtest_wild.gd")
 const Market := preload("res://tools/playtest_market.gd")
 const Room := preload("res://tools/playtest_room.gd")
 
-## True once the state store's Campaign was bought, for the table's Campaign turn.
+## True once the state store's Campaign has been bought, for the table's Campaign turn.
 var campaign_bought: bool = false
-## True once the deck exchange was made at the state store, for the table's deck frame.
+## True once the deck exchange has been made at the state store, for the table's deck frame.
 var exchanged: bool = false
 
 var _room: Room = Room.new()
@@ -28,12 +23,12 @@ var _issued: bool = false
 var _reform_shot: bool = false
 var _keyword_shot: bool = false
 var _envelope_shot: bool = false
-## How many marked words the pointer has come to rest on, for a failure's report.
+## Number of marked words the pointer has rested on, for the failure report.
 var _words_rested: int = 0
 
 
-## The whole visit, from the state store to leaving it: marks, file, wild_ranks and market
-## are the walks of those frames.
+## Takes every shop frame, from the state store to leaving it. `marks`, `file`, `wild_ranks`
+## and `market` take the frames of their own parts.
 func visit(marks: Marks, file: FileWalk, wild_ranks: Wild, market: Market) -> void:
 	await _shot(ScreenId.STORE)
 	await _room.store()
@@ -61,7 +56,7 @@ func visit(marks: Marks, file: FileWalk, wild_ranks: Wild, market: Market) -> vo
 		_scarce_shot = true
 		await wild_ranks.scarce(true)
 	await market.parcel()
-	# The Parcel's sandbox resumes the saved run, which lands in the state store.
+	# The Parcel's sandbox resumes the saved run, which returns to the state store.
 	if _screen_id() != ScreenId.BLACK_MARKET:
 		await _room.go(tr("market.open"), ScreenId.BLACK_MARKET)
 	await market.counter()
@@ -69,13 +64,13 @@ func visit(marks: Marks, file: FileWalk, wild_ranks: Wild, market: Market) -> vo
 	await _room.go(tr("store.leave"), ScreenId.SET_INTRO, true)
 
 
-## Buys the first Cadre the store will sell, and photographs the store after.
+## Buys the first Cadre the store can sell and photographs the store afterwards.
 func _buy_one() -> void:
 	var screen: Node = _current()
 	for child: Node in screen.find_children("*", "Button", true, false):
 		var button: Button = child as Button
 		if button.theme_type_variation == "CouponButton" and not button.disabled:
-			# The seal as it lands on a card, pressed by hand so it can be photographed.
+			# Press the seal by hand on a card so its landing can be photographed.
 			var seal: Control = member(member(screen, "cadres"), "seal")
 			var counter: Control = member(member(screen, "cadres"), "row")
 			var card: Control = counter.get_child(0)
@@ -91,8 +86,8 @@ func _buy_one() -> void:
 			return
 
 
-## Photographs the Directive column, then issues the first Directive the coupons allow and
-## photographs the seal, the Rates ticking and the document leaving.
+## Photographs the Directive column, issues the first affordable Directive and photographs the
+## seal, the Rates ticking and the document leaving.
 func _issue_one() -> void:
 	if _issued:
 		return
@@ -112,8 +107,8 @@ func _issue_one() -> void:
 			return
 
 
-## Buys the state store's Campaign and photographs its offer with the slip that explains
-## it, then its leaflet flying into the tray on the board.
+## Buys the state store's Campaign and photographs its offer with its explanatory slip, then
+## its leaflet flying into the tray on the board.
 func _buy_campaign() -> void:
 	if campaign_bought:
 		return
@@ -125,12 +120,12 @@ func _buy_campaign() -> void:
 	invoke(screen, "refresh")
 	await _frames(10)
 	var offer: Control = stall.call("panel", 0)
-	var buy: Button = offer.get("buy")
-	if buy == null or not buy.visible or buy.disabled:
+	var buy_button: Button = offer.get("buy")
+	if buy_button == null or not buy_button.visible or buy_button.disabled:
 		return
 	await _hover(offer)
 	await _shot("store_campaign_offer")
-	await _press(buy)
+	await _press(buy_button)
 	for frame: int in 3:
 		await _snap("store_campaign_buying_%d" % frame)
 	await _frames(30)
@@ -138,8 +133,8 @@ func _buy_campaign() -> void:
 	await _shot("store_campaign_tray")
 
 
-## The state store's Reform: its decree on the counter with the slip, the "Enacted" stamp
-## and its flight, the strip it is pinned to and a pinned slip read out by focus.
+## Takes the state store's Reform frames: the decree on the counter with its slip, the "Enacted"
+## stamp and its flight, the strip it is pinned to and a pinned slip shown by focus.
 func _reform_frames() -> void:
 	if _reform_shot:
 		return
@@ -157,7 +152,7 @@ func _reform_frames() -> void:
 	await _press(offer.get("buy"))
 	for frame: int in 4:
 		await _snap("store_reform_enacting_%d" % frame)
-	# On the clock: the stamp and the flight take longer than a fast frame count.
+	# Wait on the clock: the stamp and the flight take longer than a fast frame count.
 	await tree.create_timer(1.2).timeout
 	await _shot("store_reform_strip")
 	var strip: Object = stall.get("strip")
@@ -167,30 +162,30 @@ func _reform_frames() -> void:
 		await _snap("store_reform_strip_slip")
 
 
-## A keyword's slip with the real pointer: it is swept over the store's rules text until
-## it rests on a keyword, the slip that opens is photographed, and the pointer then moves
-## onto the slip, which must still be there a second later.
+## Sweeps the real pointer over the store's rules text until it rests on a keyword, photographs
+## the slip that opens, then moves the pointer onto the slip, which must still be open a second
+## later.
 func _keyword_frames() -> void:
 	if _keyword_shot:
 		return
 	_keyword_shot = true
 	var tips: Object = null
-	var marked: int = 0
+	var keyword_texts: int = 0
 	for found: Node in _current().find_children("*", "RichTextLabel", true, false):
 		var text: RichTextLabel = found as RichTextLabel
 		if not text.is_visible_in_tree() or not text.text.contains("[url="):
 			continue
-		marked += 1
+		keyword_texts += 1
 		tips = await _rest_on_keyword(text)
 		if tips != null:
 			break
-	if marked == 0:
-		# The walk has bought what this store's counter held, and nothing left on the
-		# page names a keyword: the next store is asked.
+	if keyword_texts == 0:
+		# The walk has bought everything on this store's counter and no text left on the
+		# page has a keyword, so try again in the next store.
 		_keyword_shot = false
 		return
 	if tips == null:
-		var seen: Array[int] = [marked, _words_rested]
+		var seen: Array[int] = [keyword_texts, _words_rested]
 		_misclick("no keyword slip opened under the pointer (%d texts, %d words)" % seen)
 		return
 	await _shot("keyword_slip")
@@ -206,7 +201,7 @@ func _keyword_frames() -> void:
 	await tree.create_timer(0.8).timeout
 
 
-## Sweeps the pointer over text until a keyword's slip opens; null when none does.
+## Sweeps the pointer over `text` until a keyword's slip opens. Returns null if none does.
 func _rest_on_keyword(text: RichTextLabel) -> Object:
 	var area: Rect2 = text.get_global_rect()
 	var y: float = area.position.y + 8.0
@@ -220,17 +215,16 @@ func _rest_on_keyword(text: RichTextLabel) -> Object:
 			if tips != null and not str(member(tips, "_asked_id")).is_empty():
 				_words_rested += 1
 				await tree.create_timer(0.5).timeout
-				var open: Array = tips.call("slips")
-				if not open.is_empty():
+				var open_slips: Array = tips.call("slips")
+				if not open_slips.is_empty():
 					return tips
 			x += 8.0
 		y += 10.0
 	return null
 
 
-## The state store's envelope: its offer with the slip, a few frames through the opening
-## beat, the papers at rest, one focused, the same at the last corruption stage with the
-## override put back, and one kept under its seal.
+## Takes the state store's envelope frames: the offer with its slip, the opening beat, the papers
+## at rest, one focused, the papers at the last corruption stage, and one kept under its seal.
 func _envelope_frames() -> void:
 	if _envelope_shot:
 		return
@@ -256,9 +250,9 @@ func _envelope_frames() -> void:
 	await _shot("envelope_choices")
 	var papers: Array = overlay.call("papers")
 	if papers.size() > 1:
-		var second: Object = papers[1]
-		var focused: Button = second.get("keep")
-		focused.grab_focus()
+		var second_paper: Object = papers[1]
+		var keep_button: Button = second_paper.get("keep")
+		keep_button.grab_focus()
 		await _snap("envelope_choice_focused")
 	await _worn(overlay as Node, "envelope_choices_stage_9")
 	await _press(_first_keep(papers, overlay))
@@ -270,8 +264,8 @@ func _envelope_frames() -> void:
 		_fail("ENVELOPE STILL OPEN")
 
 
-## A Requisition's deck card asks for the card it replaces (ADR 0042): the first deck card
-## that may leave is clicked on the deck sheet, and the exchange confirmed.
+## Handles a Requisition's deck card, which asks for the card it replaces: clicks the first
+## deck card that may leave on the deck sheet and confirms the exchange.
 func _requisition_choice(screen: Node) -> void:
 	var sheet: Object = member(screen, "deck")
 	if not bool(sheet.call("is_open")):
@@ -289,17 +283,17 @@ func _requisition_choice(screen: Node) -> void:
 		_misclick("the requisition did not exchange")
 
 
-## Coupons for a frame's purchase, in the state and in the record's checkpoint at the
-## Set's end, so the purchase replays from the save.
+## Adds `amount` coupons for a frame's purchase, in the state and in the record's checkpoint at
+## the Set's end, so the purchase replays from the save.
 func _grant_coupons(amount: int) -> void:
 	var loop: RunLoop = _loop()
 	loop.state.coupons += amount
 	loop.record.checkpoint["coupons"] = int(loop.record.checkpoint["coupons"]) + amount
-	# Handed over by this tool, so the second book is told (ADR 0022).
+	# Set directly by this tool, so tell the second book.
 	_controller().call("reseal_book")
 
 
-## The first Keep that can be pressed, or Take Nothing.
+## Returns the first Keep button that is enabled, or the Take Nothing button.
 func _first_keep(papers: Array, overlay: Object) -> Button:
 	for paper: Object in papers:
 		var keep: Button = paper.get("keep")
@@ -308,14 +302,13 @@ func _first_keep(papers: Array, overlay: Object) -> Button:
 	return overlay.call("nothing_button")
 
 
-## A picture of whatever node shows at the last corruption stage, the override put back
-## after.
-func _worn(shown: Node, name: String) -> void:
-	var was: int = ArtStages.stage_override
+## Takes a picture of `shown` at the last corruption stage, then restores the stage override.
+func _worn(shown: Node, frame_name: String) -> void:
+	var previous_stage: int = ArtStages.stage_override
 	ArtStages.stage_override = LAST_STAGE
 	for node: Node in shown.find_children("*", "CanvasItem", true, false):
 		(node as CanvasItem).queue_redraw()
-	await _snap(name)
-	ArtStages.stage_override = was
+	await _snap(frame_name)
+	ArtStages.stage_override = previous_stage
 	for node: Node in shown.find_children("*", "CanvasItem", true, false):
 		(node as CanvasItem).queue_redraw()

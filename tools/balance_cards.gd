@@ -1,16 +1,16 @@
 class_name BalanceCards
 extends RefCounted
-## Card orderings the harness's choices share: by strength in the seat's rank order, then
-## base rank, then ID, so every choice is the same for the same cards.
+## Card orderings shared by the harness's choices: strength in the seat's rank order, then
+## base rank, then ID, so the same cards always sort the same way.
 
 
-## The card's strength in the seat's rank order, which wild ranks and debuffs change; its
-## base rank when the order has no place for it.
+## Returns the card's strength in `rank_map` (the seat's rank order, which wild ranks and
+## debuffs change), or its base rank if `rank_map` has no entry for it.
 static func strength(card: CardInstance, rank_map: PackedByteArray) -> int:
 	return rank_map[card.base_rank()] if card.base_rank() < rank_map.size() else card.base_rank()
 
 
-## A copy of cards, weakest first when ascending, strongest first otherwise.
+## Returns a copy of `cards`, weakest first if `ascending`, strongest first otherwise.
 static func sorted(
 	cards: Array[CardInstance], rank_map: PackedByteArray, ascending: bool
 ) -> Array[CardInstance]:
@@ -33,8 +33,8 @@ static func counts(cards: Array[CardInstance]) -> PackedByteArray:
 	return result
 
 
-## The plain rank held most often in counts, from 3 up to 2 in the game's order (jokers
-## left out), the higher on a tie, or 2 for none.
+## Returns the rank held most often in `counts_in`, among 3 up to 2 (jokers excluded). A tie
+## goes to the higher rank; with no cards it returns 2.
 static func most_held(counts_in: PackedByteArray) -> int:
 	var best: int = Ranks.TWO
 	var most: int = 0

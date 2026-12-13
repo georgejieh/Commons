@@ -1,12 +1,11 @@
 class_name ToolFiles
 extends RefCounted
-## The file work every tool shares: writing a report, saving a picture and listing the
-## files under a folder. A write says whether it happened, and a tool that could not write
-## its report exits 1 (docs/CODE_STANDARD.md). Development only; tools/ never ships.
+## File helpers shared by the tools: write a report, save a PNG, list files under a folder.
+## Writes return an Error so a tool that could not write its report can exit 1.
 
 
-## Writes text to path, making its folder first. Returns OK, or the error, said once on
-## stderr, when it could not.
+## Writes `text` to `path`, creating its folder first. Returns OK, or the error, which is
+## also printed to stderr.
 static func write(path: String, text: String) -> Error:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
@@ -18,8 +17,8 @@ static func write(path: String, text: String) -> Error:
 	return error
 
 
-## Saves image as a PNG at path, res:// or user:// or absolute, making its folder first.
-## Returns OK, or the error, said once on stderr, when it could not.
+## Saves `image` as a PNG at `path` (res://, user:// or absolute), creating its folder first.
+## Returns OK, or the error, which is also printed to stderr.
 static func save_png(image: Image, path: String) -> Error:
 	var target: String = ProjectSettings.globalize_path(path)
 	DirAccess.make_dir_recursive_absolute(target.get_base_dir())
@@ -29,8 +28,8 @@ static func save_png(image: Image, path: String) -> Error:
 	return error
 
 
-## Every file under root and its folders, a folder's own files before its subfolders',
-## with one of extensions (every file when it is empty), skipping the folders in skipped.
+## Returns every file under `root`, recursively, each folder's files before its subfolders'.
+## `extensions` filters by extension (empty means all); folders in `skipped` are not entered.
 static func under(
 	root: String, extensions: PackedStringArray = [], skipped: PackedStringArray = []
 ) -> PackedStringArray:

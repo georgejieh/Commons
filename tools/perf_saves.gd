@@ -1,24 +1,19 @@
 class_name PerfSaves
 extends RefCounted
-## The save rows of the budget, the reads one table event makes of a late run, and the
-## memory of a loaded run. It plays a real full run
-## through RunController for a few Sets, as a player would (the first Cadre it can afford
-## at each store), with the run's autosaves going to the tool's folder in the sandbox,
-## then measures the largest save the run wrote, and the time to write and to read it
-## back. The player's own run save and profile are never touched, and the folder is
-## removed after. Fewer repetitions than PerfLimits.MIN_SAVE_REPS, and the save and load
-## times are reported as not measured.
+## Builds the save-related budget rows and the loaded-run memory row. It plays a real run for a
+## few Sets with autosave in the tool's sandbox folder, then times writing and reading the
+## largest save. The player's save is never touched; the folder is removed afterwards.
 
-## A run that is still going after this many player turns is cut off.
+## A run still going after this many player turns is cut off.
 const MAX_TURNS: int = 200000
 const MSEC: float = 1000.0
-## Table events whose reads are timed, on the largest save resumed.
+## Number of table events whose reads are timed, on the largest save resumed.
 const EVENTS_TIMED: int = 2000
 
 var _sets_wanted: int
 var _reps: int
 var _seed: int
-## The folder the run saves into, with its trailing slash.
+## Folder the run saves into, with a trailing slash.
 var _folder: String
 var _largest: String = ""
 var _largest_bytes: int = 0
@@ -36,8 +31,8 @@ func _init(first_seed: int, sets: int, reps: int, folder: String) -> void:
 	_folder = folder
 
 
-## The rows: the largest save's size, the time to save, the time to load, the engine's
-## static memory with the run loaded, and the process's resident memory.
+## Returns the rows: largest save size, save time, load time, resume time, run reads per
+## table event, the engine's static memory with the run loaded, and resident memory.
 func rows() -> Array[PerfRow]:
 	_clear()
 	_play()
@@ -86,15 +81,16 @@ func _play() -> void:
 	controller.free()
 
 
-## The script's turn, but an honest claim on the Commons so the run is not ended early.
+## Takes the script's turn, except that the Commons claim is the true need, so the run is
+## not ended early.
 func _act(controller: RunController, script: ControllerScript) -> bool:
 	if controller.awaiting() == RunController.AWAIT_NEED:
 		return controller.declare_need(controller.figures.base_need()) == RunController.OK
 	return script.act(controller)
 
 
-## What the run waits on that is not a player turn. False when it waits on nothing the
-## script answers, such as the run's end.
+## Answers what the run waits on that is not a player turn. Returns false when it waits on
+## nothing the script answers, such as the run's end.
 func _between(controller: RunController) -> bool:
 	match controller.awaiting():
 		RunController.AWAIT_SET_OVER:
@@ -142,7 +138,8 @@ func _time_reads(service: SaveService) -> PackedFloat64Array:
 	return msec
 
 
-## The load a player waits for: the save read, checked and the run replayed to where it was.
+## Times the load a player waits for: reading and checking the save, then replaying the run
+## to where it was.
 func _time_resumes(service: SaveService) -> PackedFloat64Array:
 	var msec: PackedFloat64Array = PackedFloat64Array()
 	for _rep: int in _reps:
@@ -157,9 +154,9 @@ func _time_resumes(service: SaveService) -> PackedFloat64Array:
 	return msec
 
 
-## What one table event costs the screens in reads of the run, on the largest save
-## resumed: the reads an event that redraws the table's status, its small ledger and the
-## room's dread makes of the run (TableScreen's _refresh_status and DreadLayers.refresh).
+## Times the reads of the run that one table event causes, on the largest save resumed: the
+## reads that redraw the table's status, small ledger and the room's dread
+## (TableScreen's _refresh_status and DreadLayers.refresh).
 func _time_event_reads(service: SaveService) -> PackedFloat64Array:
 	var usec: PackedFloat64Array = PackedFloat64Array()
 	var controller: RunController = RunController.new()
@@ -173,10 +170,9 @@ func _time_event_reads(service: SaveService) -> PackedFloat64Array:
 	return usec
 
 
-## The run as the table reads it for one such event, through the controller's run view:
-## the status's place, coupons and meters shown or not (TableHud.show_state), the small
-## ledger's figures (SmallLedger.show_table), the room's dread (DreadLayers.refresh), and
-## the target.
+## Makes the reads of the run that one such event causes, through the controller's run view:
+## status (TableHud.show_state), small ledger figures (SmallLedger.show_table), dread
+## (DreadLayers.refresh) and the target.
 static func _event_reads(controller: RunController) -> void:
 	var run: RunView = controller.run
 	run.year()
@@ -204,23 +200,23 @@ func _size_row() -> PerfRow:
 	)
 
 
-## Judged on the worst of the timed repetitions; shown with the median. Too few
-## repetitions to judge a time, and it is not measured.
+## Judged on the worst timed repetition and shown with the median. With too few repetitions
+## the row is not measured.
 func _time_row(row_name: String, msec: PackedFloat64Array, note: String) -> PerfRow:
 	if msec.size() < PerfLimits.MIN_SAVE_REPS:
-		var why: String = (
+		var reason: String = (
 			"%d repetitions, fewer than the %d a time is judged on"
 			% [msec.size(), PerfLimits.MIN_SAVE_REPS]
 		)
-		return PerfRow.unmeasured(row_name, PerfLimits.save_time_budget(), why)
-	var sorted: PackedFloat64Array = ToolStats.sorted_of(msec)
-	var worst: float = sorted[-1]
+		return PerfRow.unmeasured(row_name, PerfLimits.save_time_budget(), reason)
+	var sorted_msec: PackedFloat64Array = ToolStats.sorted_of(msec)
+	var worst: float = sorted_msec[-1]
 	return PerfRow.judged(
 		row_name,
 		PerfLimits.save_time_budget(),
-		"median %.2f ms, worst %.2f ms" % [ToolStats.nearest_rank(sorted, 50), worst],
+		"median %.2f ms, worst %.2f ms" % [ToolStats.nearest_rank(sorted_msec, 50), worst],
 		worst < PerfLimits.SAVE_TIME_MAX_MS,
-		"%d repetitions of the largest save" % sorted.size(),
+		"%d repetitions of the largest save" % sorted_msec.size(),
 		note
 	)
 
@@ -255,16 +251,19 @@ func _memory_rows() -> Array[PerfRow]:
 	return [static_row, resident_row]
 
 
-## Continue replays the run's record after the file is loaded, so it grows with the run.
-## The budget's "load" is the file; this is reported and not judged.
+## Continue replays the run's record after the file loads, so its time grows with the run.
+## The budget's "load" covers the file only; this row is reported, not judged.
 func _resume_row(msec: PackedFloat64Array) -> PerfRow:
-	var sorted: PackedFloat64Array = ToolStats.sorted_of(msec)
+	var sorted_msec: PackedFloat64Array = ToolStats.sorted_of(msec)
 	return PerfRow.new(
 		"Resume time",
 		PerfLimits.resume_budget(),
-		"median %.2f ms, worst %.2f ms" % [ToolStats.nearest_rank(sorted, 50), sorted[-1]],
+		(
+			"median %.2f ms, worst %.2f ms"
+			% [ToolStats.nearest_rank(sorted_msec, 50), sorted_msec[-1]]
+		),
 		PerfRow.Verdict.INFO,
-		"%d repetitions of the largest save" % sorted.size(),
+		"%d repetitions of the largest save" % sorted_msec.size(),
 		"Continue: the load, then the run replayed to where it was; grows with the run"
 	)
 
@@ -276,24 +275,24 @@ func _reads_row(usec: PackedFloat64Array) -> PerfRow:
 			PerfLimits.event_reads_budget(),
 			"the largest save did not resume"
 		)
-	var sorted: PackedFloat64Array = ToolStats.sorted_of(usec)
-	var p99: float = ToolStats.nearest_rank(sorted, 99)
+	var sorted_usec: PackedFloat64Array = ToolStats.sorted_of(usec)
+	var p99: float = ToolStats.nearest_rank(sorted_usec, 99)
 	return PerfRow.judged(
 		"Run reads per table event",
 		PerfLimits.event_reads_budget(),
-		"median %.1f us, p99 %.1f us" % [ToolStats.nearest_rank(sorted, 50), p99],
+		"median %.1f us, p99 %.1f us" % [ToolStats.nearest_rank(sorted_usec, 50), p99],
 		p99 < PerfLimits.EVENT_READS_MAX_USEC,
-		"%d events on the largest save, resumed" % sorted.size(),
+		"%d events on the largest save, resumed" % sorted_usec.size(),
 		"what the table's status, small ledger and dread read of the run for one event"
 	)
 
 
-func _unmeasured(why: String) -> Array[PerfRow]:
+func _unmeasured(reason: String) -> Array[PerfRow]:
 	return [
-		PerfRow.unmeasured("Save file size", PerfLimits.save_size_budget(), why),
-		PerfRow.unmeasured("Save time", PerfLimits.save_time_budget(), why),
-		PerfRow.unmeasured("Load time", PerfLimits.save_time_budget(), why),
-		PerfRow.unmeasured("Resume time", PerfLimits.resume_budget(), why),
+		PerfRow.unmeasured("Save file size", PerfLimits.save_size_budget(), reason),
+		PerfRow.unmeasured("Save time", PerfLimits.save_time_budget(), reason),
+		PerfRow.unmeasured("Load time", PerfLimits.save_time_budget(), reason),
+		PerfRow.unmeasured("Resume time", PerfLimits.resume_budget(), reason),
 	]
 
 

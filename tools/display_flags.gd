@@ -1,26 +1,22 @@
 class_name DisplayFlags
 extends RefCounted
-## The display flags of the playtest tools (ADR 0035), shared by tools/playtest.gd and
-## tools/demo_screenshots.gd:
-##   --grayscale       a full-screen grayscale pass over everything the tool shows, on a
-##                     canvas layer above every other; a test fixture, never a setting
-##   --reduced-motion  the reduced-motion setting, for this run
-##   --text-size N     0 Standard, 1 Large, 2 Largest (ADR 0034), for this run
-## With any of them given, the settings save to the tool's own file in its sandbox folder
-## (WalkProfile) from then on, so what a run sets never reaches the player's.
-## Development only; tools/ never ships.
+## Display flags shared by the playtest and screenshot tools, for one run only:
+##   --grayscale       full-screen grayscale pass (a test fixture, not a setting)
+##   --reduced-motion  turns on the reduced-motion setting
+##   --text-size N     0 Standard, 1 Large, 2 Largest
+## Settings save to the tool's own file (WalkProfile), never the player's.
 
 const GRAYSCALE: String = "grayscale"
 const REDUCED_MOTION: String = "reduced-motion"
 const TEXT_SIZE: String = "text-size"
-## The reduced-motion setting's key. Its owner, UiMotion.SETTING, names the Settings
-## autoload, which a --script tool cannot compile against.
+## Key of the reduced-motion setting. Duplicated here because UiMotion.SETTING refers to the
+## Settings autoload, which a --script tool cannot compile against.
 const REDUCED_MOTION_KEY: String = "reduced_motion"
 const TEXT_SIZE_KEY: String = TextSize.SETTING
-## Above PostProcess.LAYER and every layer the game makes.
+## Canvas layer above PostProcess.LAYER and every layer the game makes.
 const LAYER: int = 128
 const SAVE_FILE: String = "tool_settings.cfg"
-## The sandbox folder the settings file goes in, as the playtest's own saves do.
+## Sandbox folder for the settings file, the same one the playtest's saves use.
 const PROFILE_BASE: String = "playtest"
 const SHADER: String = """
 shader_type canvas_item;
@@ -32,23 +28,24 @@ void fragment() {
 """
 
 
-## True when the tool was given any of the flags.
+## Returns true if the tool was given any of the flags.
 static func any(options: ToolOptions) -> bool:
 	return options.has(GRAYSCALE) or options.has(REDUCED_MOTION) or options.has(TEXT_SIZE)
 
 
-## The text size asked for, or -1 when none was; a size out of range is a fault in options.
+## Returns the text size requested, or -1 if none; an out-of-range size is recorded as a
+## fault in `options`.
 static func text_size(options: ToolOptions) -> int:
 	return options.integer(TEXT_SIZE, -1, 0, TextSize.count() - 1)
 
 
-## The Settings autoload under root.
+## Returns the Settings autoload under `root`.
 static func settings(root: Window) -> SettingsStore:
 	return root.get_node(SettingsStore.AUTOLOAD) as SettingsStore
 
 
-## Applies the flags in options to the running tool, before the app is made, and says
-## what it applied.
+## Applies the flags in `options` before the app is created and returns a line describing
+## what was applied.
 static func apply(root: Window, options: ToolOptions) -> String:
 	if not any(options):
 		return "display flags: none"

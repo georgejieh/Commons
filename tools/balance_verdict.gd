@@ -1,24 +1,24 @@
 class_name BalanceVerdict
 extends RefCounted
-## How ADR 0027 reads the target "mixed > private > collective > 0": on survival of the
-## eighth Year, each gap holds only when the lower end of one strategy's 90% interval
-## clears the upper end of the next, and collective's lower end clears 0.
+## Judges the target "mixed > private > collective > 0" on survival of the eighth Year. Each
+## gap holds only if the lower end of one strategy's 90% interval is above the upper end of
+## the next, and collective's lower end is above 0.
 
-## The two-sided 90% normal quantile.
+## Two-sided 90% normal quantile.
 const Z_90: float = 1.6448536269514722
-## The strategies from the one that should survive most to the one that should least.
+## Strategies from the one that should survive most to the one that should survive least.
 const ORDER: Array[String] = ["mixed", "private", "collective"]
-## The seeds a strategy needs before the nightly reading counts (ADR 0027).
+## Seeds per strategy needed before the result counts as a nightly reading.
 const NIGHTLY_SEEDS: int = 300
 
 var passed: bool = false
-## Each gap that fails, as "mixed > private", "private > collective" or "collective > 0".
+## Each gap that fails: "mixed > private", "private > collective" or "collective > 0".
 var failed_gaps: Array[String] = []
-## Strategies in ORDER the tally has no runs for; with any, the ordering is not judged.
+## Strategies in `ORDER` with no runs; if any, the ordering is not judged.
 var missing: Array[String] = []
 
 
-## The 90% Wilson score interval for survived runs out of runs, as lower and upper.
+## Returns the 90% Wilson score interval for `survived` out of `runs`, as (lower, upper).
 static func wilson(survived: int, runs: int) -> Vector2:
 	if runs <= 0:
 		return Vector2(0.0, 1.0)
@@ -35,7 +35,8 @@ static func wilson(survived: int, runs: int) -> Vector2:
 	return Vector2(lower, upper)
 
 
-## Judges survivals, keyed by strategy name, each as survived runs (x) out of runs (y).
+## Returns the verdict for `survivals`, keyed by strategy name, each as survived runs (x)
+## out of runs played (y).
 static func judge(survivals: Dictionary[String, Vector2i]) -> BalanceVerdict:
 	var verdict: BalanceVerdict = BalanceVerdict.new()
 	for strategy: String in ORDER:
@@ -55,7 +56,7 @@ static func judge(survivals: Dictionary[String, Vector2i]) -> BalanceVerdict:
 	return verdict
 
 
-## One line saying PASS or FAIL and which gaps fail.
+## Returns one line saying PASS or FAIL and which gaps fail.
 func line() -> String:
 	if not missing.is_empty():
 		return "FAIL: not judged, no runs for %s" % ", ".join(missing)

@@ -1,9 +1,9 @@
 extends SceneTree
-## Runs seeded bot games and writes CSV. Exits 1 on any illegal action. Run:
+## Plays seeded bot games and writes the results as CSV. Exits 1 on any illegal action. Run:
 ##   godot --headless --path . --script res://tools/tournament.gd -- --games 200 --a medium --b easy
-## Options: --seed N, --out PATH, --log PATH, --bidding (also plays games that bid),
-## --wild N (0 to 2 ranks wild in every game, drawn per deal) and --big-bombs (five or more
-## cards of a rank are a bomb), both for every seat (ADR 0029).
+## Options: --seed N, --out PATH, --log PATH, --bidding (also play games that bid),
+## --wild N (0 to 2 wild ranks in every game, drawn per deal) and --big-bombs (five or more
+## cards of a rank are a bomb); the last two apply to every seat.
 
 const USAGE: String = (
 	"tournament.gd -- --games N --a TIER --b TIER [--seed N] [--out PATH] [--log PATH]"

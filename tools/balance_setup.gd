@@ -1,14 +1,14 @@
 class_name BalanceSetup
 extends RefCounted
-## What a balance harness run was asked for and took, as its report's opening names it.
+## Settings and timing of a balance harness run, shown at the top of its report.
 
-## Seeds every strategy finished.
+## Seeds that every strategy finished.
 var seeds: int = 0
 var first_seed: int = 0
 var stake: int = 0
-## The time budget in minutes, or 0 for none.
+## Time budget in minutes; 0 for none.
 var minutes: float = 0.0
 var jobs: int = 1
 var wall_seconds: float = 0.0
-## The deals an Expert villager sampled, or 0 for the game's own number.
+## Deals an Expert villager sampled; 0 for the game's default.
 var expert_samples: int = 0

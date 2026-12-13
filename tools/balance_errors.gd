@@ -1,8 +1,7 @@
 class_name BalanceErrors
 extends Logger
-## Counts the errors Godot logs, script errors and failed asserts among them, by the
-## thread that raised them, so a run on any worker can tell that it hit one. Warnings
-## are not counted.
+## Logger that counts errors (script errors and failed asserts, not warnings) per thread, so
+## a run on any worker can tell whether it hit one.
 
 var _mutex: Mutex = Mutex.new()
 var _counts: Dictionary[int, int] = {}
@@ -30,8 +29,8 @@ func _log_error(
 	_mutex.unlock()
 
 
-## Takes the calling thread's count and first message, and starts it again from none.
-## Returns an empty string when the thread logged no error.
+## Returns the calling thread's error count and first message, then resets both. Returns ""
+## if the thread logged no error.
 func take() -> String:
 	var thread: int = OS.get_thread_caller_id()
 	var count: int = _take(_counts, thread)
@@ -41,14 +40,14 @@ func take() -> String:
 	return "%d script errors, first: %s" % [count, first]
 
 
-## Adds one to thread's count in counts, under the lock.
+## Adds one to `thread`'s count in `counts`, under the lock.
 func _count(counts: Dictionary[int, int], thread: int) -> void:
 	_mutex.lock()
 	counts[thread] = counts.get(thread, 0) + 1
 	_mutex.unlock()
 
 
-## Takes thread's count out of counts, leaving none.
+## Removes and returns `thread`'s count from `counts`.
 func _take(counts: Dictionary[int, int], thread: int) -> int:
 	_mutex.lock()
 	var count: int = counts.get(thread, 0)
@@ -57,7 +56,7 @@ func _take(counts: Dictionary[int, int], thread: int) -> int:
 	return count
 
 
-## Takes thread's first error's text, leaving none; "" when it logged none.
+## Removes and returns the text of `thread`'s first error; "" if it logged none.
 func _take_first(thread: int) -> String:
 	_mutex.lock()
 	var first: String = _first.get(thread, "")

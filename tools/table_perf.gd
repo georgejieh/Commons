@@ -1,16 +1,9 @@
 extends SceneTree
-## Measures the 2D table on this machine (ADR 0016): plays a Set by bot at the table's
-## real pacing, and reports the frame times and whether any node was made while a round
-## was in play. Needs a real window, not --headless:
+## Measures the table's performance: a bot plays a Set at real pacing and the tool reports
+## frame times and node counts. Needs a real window, not --headless. Run:
 ##   godot --path . --script res://tools/table_perf.gd -- --seconds 40
-## With --stress it instead shows the whole deck at once, moving every frame, from the
-## table's own pool, and reports the same measures. With --post-ab it also times the GPU
-## per frame, switching the post-process pass on and off every AB_BLOCK frames, and
-## reports the pass's cost as the difference. --horror-ab does the same with horror
-## intensity at 0 and 1, the table held still at its worst board state, both meters high
-## and the last corruption stage. --light-ab switches the table's 2D light, which lights
-## the normal-mapped table and cards.
-## Prints one result line per measure. Development only; tools/ never ships.
+## Add --stress (whole deck moving), --post-ab (post-process GPU cost), --horror-ab (horror
+## intensity 0 versus 1) or --light-ab (2D light). Prints one result line per measure.
 
 const USAGE: String = "table_perf.gd -- [--seconds S] [--stress|--post-ab|--horror-ab|--light-ab]"
 const SEED: int = 5151
@@ -23,12 +16,12 @@ const AB_BLOCK: int = 60
 const AB_SETTLE: int = 5
 
 var _seconds: float = 40.0
-## Opens the table and plays the Set, and keeps the frame times and node counts.
+## Opens the table, plays the Set and keeps the frame times and node counts.
 var _play: TablePlay = TablePlay.new()
 var _stress: bool = false
 ## True for any of the A/B runs.
 var _ab: bool = false
-## What the A/B run switches: post_process, horror_intensity or table_light.
+## The setting the A/B run switches: post_process, horror_intensity or table_light.
 var _ab_key: String = "post_process"
 var _gpu_on: PackedFloat64Array = []
 var _gpu_off: PackedFloat64Array = []
@@ -76,10 +69,10 @@ func _run() -> void:
 	quit(0)
 
 
-## Binds every deck card to a free pooled view on top of the table and sways them all.
+## Binds every deck card to a pooled view on the table and sways them all.
 func _run_stress(table: Node) -> void:
-	# The pool and its views are reached by name: a card view names the screens' kit, which
-	# needs the autoloads a --script tool compiles without.
+	# Reached by name: a card view references the screens' kit, which needs autoloads that a
+	# --script tool does not have when it compiles.
 	var pool: Object = WalkBase.member(table, "pool")
 	var parent: Control = Control.new()
 	table.add_child(parent)
@@ -94,7 +87,7 @@ func _run_stress(table: Node) -> void:
 		views.append(view)
 	print("visible_cards=%d pool_size=%d" % [views.size(), int(pool.call("size"))])
 	var started: int = Time.get_ticks_msec()
-	var last: int = Time.get_ticks_usec()
+	var previous_usec: int = Time.get_ticks_usec()
 	while Time.get_ticks_msec() - started < int(_seconds * 1000.0):
 		var phase: float = Time.get_ticks_msec() / 1000.0
 		for index: int in views.size():
@@ -103,15 +96,15 @@ func _run_stress(table: Node) -> void:
 			var sway: Vector2 = Vector2(sin(phase + index), cos(phase + index)) * STRESS_SWAY
 			views[index].position = STRESS_ORIGIN + cell * STRESS_STEP + sway
 		await process_frame
-		var now: int = Time.get_ticks_usec()
-		_play.frame_ms.append((now - last) / 1000.0)
-		last = now
+		var current_usec: int = Time.get_ticks_usec()
+		_play.frame_ms.append((current_usec - previous_usec) / 1000.0)
+		previous_usec = current_usec
 		_sample_ab()
 		_play.node_counts.append(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 
 
-## Times the GPU for this frame against whether the switched thing was on, then switches
-## it at each block's end.
+## Records this frame's GPU time under the current A/B state, and flips the state at the end
+## of each block.
 func _sample_ab() -> void:
 	if not _ab:
 		return
@@ -133,28 +126,28 @@ func _report_ab() -> void:
 	if not _ab:
 		return
 	_set_ab(true)
-	var on: float = ToolStats.nearest_rank(ToolStats.sorted_of(_gpu_on), 50)
-	var off: float = ToolStats.nearest_rank(ToolStats.sorted_of(_gpu_off), 50)
+	var median_on: float = ToolStats.nearest_rank(ToolStats.sorted_of(_gpu_on), 50)
+	var median_off: float = ToolStats.nearest_rank(ToolStats.sorted_of(_gpu_off), 50)
 	print("gpu_samples_on=%d off=%d" % [_gpu_on.size(), _gpu_off.size()])
-	print("gpu_median_ms_on=%.3f off=%.3f" % [on, off])
-	print("%s_gpu_ms=%.3f" % [_ab_key, on - off])
+	print("gpu_median_ms_on=%.3f off=%.3f" % [median_on, median_off])
+	print("%s_gpu_ms=%.3f" % [_ab_key, median_on - median_off])
 
 
-# The Settings autoload is looked up at run time; a --script tool can't name it.
+# Looked up at run time because a --script tool cannot name the Settings autoload.
 func _ab_on() -> bool:
 	if _light != null:
 		return _light.enabled
 	return float(root.get_node("Settings").call("value", _ab_key)) > 0.5
 
 
-func _set_ab(on: bool) -> void:
+func _set_ab(is_on: bool) -> void:
 	if _light != null:
-		_light.enabled = on
+		_light.enabled = is_on
 		return
-	# The post-process is a switch; every other setting compared is a level.
-	var value: Variant = on
+	# post_process is a boolean setting; the others are levels.
+	var value: Variant = is_on
 	if _ab_key != "post_process":
-		value = 1.0 if on else 0.0
+		value = 1.0 if is_on else 0.0
 	root.get_node("Settings").call("set_value", _ab_key, value)
 
 

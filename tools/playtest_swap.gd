@@ -1,26 +1,21 @@
 extends WalkBase
-## The playtest's walk through the private-plot swap (ADR 0038), with real clicks. At
-## the Quota's start the plot is stocked, in the run's state and its checkpoint so a save
-## replays it, with a Model card and a stamped one. The first swap is made by clicking a
-## hand card and then a plot card, and sent with Swap; the second by dragging a plot card
-## onto a hand card, then taken back with its Undo, and the hand kept; every later one
-## keeps the hand. Each time the sheet opens the plot must hold the same cards as it was
-## given, the cards swapped in last round back in it. A click that does not do what it
-## should is a misclick. Development only; tools/ never ships.
+## Playtest walk through the private-plot swap with real clicks: click and drag swaps, undo,
+## and a check that the plot holds the cards it was given. A click that does nothing counts as
+## a misclick.
 
 const AWAIT_SWAP: int = 2
-## Where a card is clicked, from its top left: on the strip an overlapped card shows.
+## Click offset from a card's top left, on the strip that stays visible when cards overlap.
 const CARD_SPOT: Vector2 = Vector2(22, 84)
 const DRAG_STEPS: int = 4
 
-## Swap sheets answered so far.
+## Number of swap sheets answered so far.
 var answered: int = 0
 
 var _plot_ids: Array[int] = []
 
 
-## Stocks the plot at the Quota's start, before any command, in the state and in the
-## record's checkpoint, so the run's save replays it.
+## Stocks the plot at the Quota's start, before any command, in the state and the record's
+## checkpoint, so a save replays it.
 func grant(loop: RunLoop) -> void:
 	var inventory: Dictionary = loop.record.checkpoint["inventory"]
 	var saved: Array = inventory["plot"]
@@ -38,7 +33,7 @@ func grant(loop: RunLoop) -> void:
 	loop.record.checkpoint["next_plot_id"] = loop.state.next_plot_id
 
 
-## Answers the swap the table waits on, with clicks, as the walk has reached it.
+## Answers the swap the table is waiting on, with clicks.
 func answer(table: Node, round_number: int) -> void:
 	var sheet: Object = member(table, "swap_sheet")
 	if not await _until(func() -> bool: return bool(sheet.call("is_open"))):
@@ -98,8 +93,7 @@ func _trade_by_drag(board: Control, trade: Object, round_number: int) -> void:
 	await _shot("round%d_swap_dragged" % round_number)
 
 
-## The plot holds the cards it was given, whatever the rounds before did with them: a
-## card swapped in last round is back in it.
+## Checks that the plot holds the cards it was given; cards swapped in last round must be back.
 func _check_plot() -> void:
 	var controller: Object = _controller()
 	var state: RunState = controller.call("state_copy")
@@ -109,13 +103,14 @@ func _check_plot() -> void:
 	_expect(held == _plot_ids, "PLOT NOT RETURNED %s" % [held])
 
 
-## Where to click a card on the board: its strip a neighbour leaves showing.
+## Returns the screen position to click `card_id` on the board: the strip a neighbouring card
+## leaves visible.
 func _spot(board: Control, card_id: int) -> Vector2:
 	var rect: Rect2 = board.call("card_rect", card_id)
 	return board.get_global_transform_with_canvas() * (rect.position + CARD_SPOT)
 
 
-## A misclick on the swap sheet, unless held.
+## Records a misclick on the swap sheet unless `held` is true.
 func _clicked(held: bool, failure: String) -> void:
 	if not held:
 		_misclick("swap: %s" % failure)

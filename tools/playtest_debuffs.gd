@@ -1,22 +1,21 @@
 extends WalkBase
-## The playtest's frames of the debuffs at the table (ADR 0023), each in a sandbox put back
-## after: every table beat, then the rules slip under the right seat.
-## Development only; tools/ never ships.
+## Playtest frames of the debuffs at the table, each in a sandbox restored afterwards: every
+## table beat, then the rules slip under the right seat.
 
-## How many rounds the Night Shift sandbox's Quota may run, so its refusal comes.
+## Rounds the Night Shift sandbox's Quota may run, so the refusal comes up.
 const NIGHT_SHIFT_ROUNDS: int = 12
-## What awaiting() says while the bid is the player's.
+## Value of `awaiting()` while the bid is the player's.
 const AWAIT_BID: int = 1
 const BEATS: Array[String] = [
 	"levy", "redistribution", "confiscation", "glass_walls", "plot_seized", "night_shift"
 ]
 
 
-## Each table beat of the debuffs, at a round's bid: the debuff is put in force for the rest
-## of the Quota through the run's state, with the Cadres or plot cards it needs, in a Quota
-## no one can meet so the sandbox plays on as long as a beat needs; the bid is declined so
-## the round starts after the kitty and the beat plays; then the save taken before is
-## written back and resumed. driver plays the player's turns where a beat needs them.
+## Plays each debuff's table beat at a round's bid. The debuff is forced for the rest of the
+## Quota, with any Cadres or plot cards it needs, in a Quota nobody can meet so the sandbox
+## lasts as long as the beat needs. The bid is declined so the round starts and the beat
+## plays; then the earlier save is written back and resumed. `driver` plays the player's
+## turns where a beat needs them.
 func beats(driver: Object) -> void:
 	for debuff_id: String in BEATS:
 		var loop: RunLoop = _loop()
@@ -34,8 +33,8 @@ func beats(driver: Object) -> void:
 		params.targets = params.targets.duplicate()
 		params.targets.fill(1e9)
 		if debuff_id == "night_shift":
-			# Night Shift needs a round where the player's first chance to pass meets a play
-			# they can beat; a long Quota makes sure one comes.
+			# Night Shift needs a round where the player's first chance to pass faces a play
+			# they can beat; a long Quota makes one likely.
 			params.max_rounds = NIGHT_SHIFT_ROUNDS
 			while loop.state.debuff_ladder.size() < NIGHT_SHIFT_ROUNDS:
 				loop.state.debuff_ladder.append(RunState.NO_DEBUFF)
@@ -45,9 +44,9 @@ func beats(driver: Object) -> void:
 		await _restore(snapshot)
 
 
-## The rules slip under the right seat (ADR 0034, rules 6 and 7), staged in a sandbox put
-## back after: one short debuff in force, which it shows in full, then the three that
-## stand tallest, which it names at most sizes, each with a play on the trick.
+## Captures the rules slip under the right seat in a sandbox restored afterwards: first with
+## one short debuff in force, which it shows in full, then with the three longest, which it
+## names at most text sizes, each with a play on the trick.
 func rules() -> void:
 	var cases: Dictionary[String, Array] = {
 		"table_rules_one": ["", "straightened_lines", "", ""],
@@ -72,12 +71,10 @@ func rules() -> void:
 		await _restore(snapshot)
 
 
-## Puts a debuff in force from the round under way to the Quota's end, as if it had
-## arrived with this round. A Set's first round is always clean, so no player meets a debuff
-## there: a sandbox that starts in one, as a redeal in round 1 leaves it, stands in the
-## second round instead, where the table shows the debuff in force, its note, its beat and
-## under reduced motion its still (fix 19: render 22's access walk showed the beats with no
-## Debuffs note). The save taken before puts the round back.
+## Puts a debuff in force from the current round to the Quota's end. A Set's first round is
+## always clean, so a sandbox that starts in round 1 moves to round 2, where the table shows
+## the debuff, its note, its beat and, under reduced motion, its still frame. The earlier
+## save restores the round.
 func _force_debuff(loop: RunLoop, debuff_id: String) -> void:
 	loop.state.round_index = maxi(loop.state.round_index, 1)
 	loop.state.debuff_ladder[loop.state.round_index] = debuff_id
@@ -94,15 +91,14 @@ func _beat(debuff_id: String, driver: Object) -> void:
 		await _shot("table_confiscation")
 		return
 	var before: Array[int] = _beats_now()
-	var said: Array[int] = _notes_now()
+	var notes_before: Array[int] = _notes_now()
 	await _decline_bids(controller, debuff_id)
 	match debuff_id:
 		"levy", "redistribution":
-			# Each note of the player's two moves once at rest, its cards landed, with motion
-			# or without (fix 20: under reduced motion no note stood, and the walk framed
-			# only the hand it left).
+			# Capture each of the player's two notes once it is at rest with its cards landed,
+			# with or without motion.
 			for note: int in 2:
-				if not await _until(_note_at_rest.bind(said, note + 1)):
+				if not await _until(_note_at_rest.bind(notes_before, note + 1)):
 					_fail("NO NOTE %s %d" % [debuff_id, note])
 					return
 				await _snap("table_%s_%d" % [debuff_id, note])
@@ -119,8 +115,8 @@ func _beat(debuff_id: String, driver: Object) -> void:
 			await _night_shift_frame(controller, driver)
 
 
-## Declines every bid put to the player until the round is in play, each once the bid
-## bar shows, waiting on conditions in real seconds.
+## Declines every bid put to the player until the round is in play, each once the bid bar
+## shows. Waits are in real seconds.
 func _decline_bids(controller: Object, debuff_id: String) -> void:
 	var deadline: int = Time.get_ticks_msec() + int(WAIT_SECONDS * 1000.0)
 	while int(controller.call("awaiting")) == AWAIT_BID and Time.get_ticks_msec() < deadline:
@@ -133,7 +129,8 @@ func _decline_bids(controller: Object, debuff_id: String) -> void:
 		_misclick("bid not declined %s" % debuff_id)
 
 
-## True once the bid is no longer the player's, or its bar shows with the table at rest.
+## Returns true once the bid is no longer the player's, or its bar shows with the table at
+## rest.
 func _decline_ready(controller: Object) -> bool:
 	if int(controller.call("awaiting")) != AWAIT_BID:
 		return true
@@ -144,8 +141,8 @@ func _decline_ready(controller: Object) -> bool:
 	return decline != null and decline.is_visible_in_tree()
 
 
-## The table on screen and how many debuff beats it has acted out: [its ID, the count],
-## or [0, 0] off the table.
+## Returns [instance ID of the table on screen, debuff beats it has played], or [0, 0] off
+## the table.
 func _beats_now() -> Array[int]:
 	var beats_part: Object = _part("debuff_beats")
 	if beats_part == null:
@@ -153,8 +150,8 @@ func _beats_now() -> Array[int]:
 	return [_current().get_instance_id(), int(beats_part.get("beats_played"))]
 
 
-## The table on screen and how many debuff notes it has put up: [its ID, the count], or
-## [0, 0] off the table.
+## Returns [instance ID of the table on screen, debuff notes it has shown], or [0, 0] off
+## the table.
 func _notes_now() -> Array[int]:
 	var beats_part: Object = _part("debuff_beats")
 	if beats_part == null:
@@ -162,29 +159,30 @@ func _notes_now() -> Array[int]:
 	return [_current().get_instance_id(), int(beats_part.get("notes_said"))]
 
 
-## True while the wanted-th note since before was taken stands with no card in flight.
+## Returns true while the `wanted`-th note since `before` was taken is visible and no card
+## is in flight.
 func _note_at_rest(before: Array[int], wanted: int) -> bool:
-	var now: Array[int] = _notes_now()
-	if now[0] == 0:
+	var current: Array[int] = _notes_now()
+	if current[0] == 0:
 		return false
-	var said: int = now[1] - (before[1] if now[0] == before[0] else 0)
+	var new_notes: int = current[1] - (before[1] if current[0] == before[0] else 0)
 	var beats_part: Object = _part("debuff_beats")
 	var note: CanvasItem = beats_part.get("note")
-	return said == wanted and note.visible and not bool(beats_part.call("is_playing"))
+	return new_notes == wanted and note.visible and not bool(beats_part.call("is_playing"))
 
 
-## True once a beat has played since before was taken, on that table or a new one. A beat
-## counts when it starts, so one that has already ended is still seen.
+## Returns true once a beat has played since `before` was taken, on that table or a new one.
+## A beat counts when it starts, so one that has already ended is still seen.
 func _beat_counted(before: Array[int]) -> bool:
-	var now: Array[int] = _beats_now()
-	if now[0] == 0:
+	var current: Array[int] = _beats_now()
+	if current[0] == 0:
 		return false
-	return now[1] > (before[1] if now[0] == before[0] else 0)
+	return current[1] > (before[1] if current[0] == before[0] else 0)
 
 
-## Plays on, round after round, until the player's first chance to pass meets something
-## they hold that beats the table, then presses Pass and photographs the refusal. Every
-## part of the table is looked up afresh on every turn, as each round builds it anew.
+## Plays on, round after round, until the player's first chance to pass faces a play they
+## can beat, then presses Pass and photographs the refusal. Table parts are looked up every
+## turn because each round builds them anew.
 func _night_shift_frame(controller: Object, driver: Object) -> void:
 	for _turn: int in 400:
 		await _until(_idle)
@@ -199,7 +197,7 @@ func _night_shift_frame(controller: Object, driver: Object) -> void:
 	_fail("NO NIGHT SHIFT REFUSAL")
 
 
-## True while a Cadre on the notice board is struck out for the round.
+## Returns true while a Cadre on the notice board is struck out for the round.
 func _struck_on_board() -> bool:
 	var board: Object = _part("board")
 	if board == null:

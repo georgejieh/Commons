@@ -1,15 +1,9 @@
 extends SceneTree
-## Measures the texture memory of a full table scene: a seeded run on the table with
-## every Cadre slot filled and every card face shown (so every court and joker
-## picture is loaded), at corruption stages 0, 4 and 9 in turn, reading the profiler's
-## texture-memory monitor each time. Stage art loads on demand, so this also catches
-## art from an earlier stage that stays resident. Cadre pictures load only when shown
-## (ScreenKit.cadre_art), so the board holds what a real table can: one picture per
-## Cadre slot, never the whole pool. Reports the peak and exits 1 when it
-## is over budget. Needs a real renderer, not --headless; it runs in the cloud playtest
-## so no window opens locally:
+## Measures texture memory of a full table scene: a seeded run with every Cadre slot filled and
+## every card face shown, at corruption stages 0, 4 and 9, reading the texture-memory monitor
+## each time. This also catches art from an earlier stage that stays loaded. Reports the peak
+## and exits 1 when over budget. Needs a real renderer, not --headless. Run:
 ##   godot --path . --script res://tools/texture_budget.gd -- [--budget-mb 128]
-## Development only; tools/ never ships.
 
 const SEED: int = 4242
 const SETTLE_FRAMES: int = 30
@@ -33,7 +27,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	WalkProfile.keep_run(root, "texture_budget", _options)
-	# Loaded at run time: the demo names autoloads, which a --script tool can't see.
+	# Loaded at run time: the scene uses autoloads, which a --script tool cannot see when compiling.
 	var scene: PackedScene = load("res://ui/main.tscn")
 	var app: Node = scene.instantiate()
 	root.add_child(app)
@@ -55,12 +49,11 @@ func _run() -> void:
 	quit(0 if peak <= _budget_mb else 1)
 
 
-## Puts a Cadre's art in every slot of the notice board, as a full board would show it:
-## as many pictures as the player can hold.
+## Fills every slot of the notice board with Cadre art, one picture per slot.
 func _show_all_cadres(board: Node) -> void:
-	var store: CadrePool = load("res://data/run/cadre_pool.tres")
-	var market: CadrePool = load("res://data/run/market_pool.tres")
-	var cadres: Array[ModifierDef] = store.cadres + market.cadres
+	var store_pool: CadrePool = load("res://data/run/cadre_pool.tres")
+	var market_pool: CadrePool = load("res://data/run/market_pool.tres")
+	var cadres: Array[ModifierDef] = store_pool.cadres + market_pool.cadres
 	var pictures: Array[TextureRect] = []
 	pictures.assign(WalkBase.member(board, "pictures"))
 	var kit: GDScript = load("res://ui/screens/screen_kit.gd")
@@ -68,9 +61,9 @@ func _show_all_cadres(board: Node) -> void:
 		pictures[index].texture = kit.call("cadre_art", cadres[index].id)
 
 
-## Binds the whole deck to free views from the table's own pool.
+## Binds every card of the deck to a view acquired from the table's pool.
 func _show_all_cards(table: Node) -> void:
-	# Reached by name: a card view names the screens' kit, which needs the autoloads.
+	# Reached by name: a card view references the screens' kit, which needs the autoloads.
 	var pool: Object = WalkBase.member(table, "pool")
 	for deck_id: int in Deck.SIZE:
 		var view: Control = pool.call("acquire")

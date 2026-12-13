@@ -1,9 +1,8 @@
 class_name BalanceLedger
 extends RefCounted
-## A harness run Quota by Quota (ADR 0027): one row for each Quota it played to its end,
-## and where its coupons came from and went. Coupons a Set paid that were neither its
-## reward nor its overfulfilment bonus are the Cadres' and Campaigns' (Grain Loan), as is
-## any rise at the shops.
+## A harness run Quota by Quota: one row per Quota played to its end, and where its coupons
+## came from and went. Coupons a Set paid beyond its reward and overfulfilment bonus count
+## as Cadre and Campaign income (Grain Loan), as does any coupon gain at the shops.
 
 const EARNED: Array[String] = ["rewards", "overfulfilment", "cadres_and_campaigns"]
 const SPENT: Array[String] = [
@@ -18,7 +17,7 @@ const SPENT: Array[String] = [
 	"rerolls",
 ]
 const OTHER: String = "cadres_and_campaigns"
-## Where a purchase's coupons go by its kind, away from the black market.
+## Spending category of a purchase by kind, for purchases outside the black market.
 const USES: Dictionary[BalanceOffer.Kind, String] = {
 	BalanceOffer.Kind.DIRECTIVE: "directives",
 	BalanceOffer.Kind.CADRE: "cadres",
@@ -32,16 +31,15 @@ const USES: Dictionary[BalanceOffer.Kind, String] = {
 var quotas: Array[BalanceQuota] = []
 var earned: Dictionary[String, int] = {}
 var spent: Dictionary[String, int] = {}
-## The run's own SET_STARTED and SET_ENDED events, in order, for the tests.
+## The run's SET_STARTED and SET_ENDED events, in order.
 var events: Array[RunEvent] = []
-## Over the run, the households a close left hungry or starving, each counted once a
-## Quota (ADR 0048).
+## Households left hungry or starving at a Quota's close, summed over the run.
 var hungry_quotas: int = 0
 var starving_quotas: int = 0
 
-## Coupons as the Set under way started.
+## Coupons when the current Set started.
 var _set_start: int = 0
-## Households that met and missed their own Quota at the close under way (ADR 0048).
+## Households that met, and that missed, their own Quota at the current close.
 var _met: int = 0
 var _missed: int = 0
 
@@ -53,16 +51,16 @@ func _init() -> void:
 		spent[use] = 0
 
 
-## Where an offer's coupons go. A desk's mark is "marks" at either counter, so the
-## desks' spending reads in one place; every other black market purchase is "market".
+## Returns the spending category of `offer`. A desk mark is "marks" at either counter;
+## every other black market purchase is "market".
 static func category(offer: BalanceOffer) -> String:
 	if offer.market and offer.kind != BalanceOffer.Kind.MARK:
 		return "market"
 	return USES[offer.kind]
 
 
-## Takes a Set's start and end as the run announces them, and the households' hunger
-## moved at its close; the controller still stands where the event was added.
+## Records a Set's start and end events and the households' hunger changes at its close.
+## Called as each event is emitted, so `controller` still holds the state at that point.
 func heard(event: RunEvent, controller: RunController) -> void:
 	if event.type == RunEvent.Type.SET_STARTED:
 		events.append(event)
@@ -85,7 +83,7 @@ func heard(event: RunEvent, controller: RunController) -> void:
 		earned[OTHER] += state.coupons - _set_start - reward - bonus
 
 
-## Counts a household's close: whether it met its own Quota, and the band it was left in.
+## Counts a household's close: whether it met its own Quota and which hunger band it ended in.
 func _count_household(event: RunEvent) -> void:
 	if BalanceQuota.met_own(event):
 		_met += 1
@@ -98,21 +96,21 @@ func _count_household(event: RunEvent) -> void:
 			starving_quotas += 1
 
 
-## One step at the shops, by what it was for and the coupons before and after it.
-func shop_step(use: String, before: int, after: int) -> void:
+## Records one step at the shops: its spending category and the coupons before and after.
+func shop_step(category_key: String, before: int, after: int) -> void:
 	if after > before:
 		earned[OTHER] += after - before
 	else:
-		spent[use] += before - after
+		spent[category_key] += before - after
 
 
-## The player leaves the shops with these coupons.
+## Records the coupons the player leaves the shops with.
 func left_store(coupons: int) -> void:
 	if not quotas.is_empty():
 		quotas[-1].coupons_after_shop = coupons
 
 
-## Every Quota row of the run, as CSV lines.
+## Returns every Quota row of the run as CSV lines.
 func csv(seed_value: int, strategy: String) -> PackedStringArray:
 	var lines: PackedStringArray = PackedStringArray()
 	for row: BalanceQuota in quotas:

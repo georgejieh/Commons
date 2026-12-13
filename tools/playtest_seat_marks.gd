@@ -1,11 +1,10 @@
 extends WalkBase
-## The households' marks on the seat cards (ADR 0048), forced for frames since the demo
-## seats no village and never moves a household: each state on a card, the left card bare
-## of a placard and the right card with the landlord's placard on, the fullest pair, and a
-## mark hovered so its words show. The cards are set back as the run has them after.
-## Development only; tools/ never ships.
+## Playtest frames of the household marks on the seat cards. The marks are forced because the
+## demo has no village: each state, the left card without a placard and the right with the
+## landlord's placard, the fullest pair, and a hovered mark showing its tooltip.
+## The cards are restored afterwards.
 
-## Each frame's name and the hunger and watch shown on the left card, then the right.
+## Per frame: its name, then the hunger and watch levels shown on the left card and the right.
 const STATES: Array[Array] = [
 	["table_seat_marks_hungry_watched", [1, 0], [0, 1]],
 	["table_seat_marks_starving_marked", [2, 0], [0, 2]],
@@ -13,12 +12,12 @@ const STATES: Array[Array] = [
 ]
 
 
-## Every frame of the marks, then the cards put back.
+## Takes every frame of the marks, then restores the cards.
 func frames(table: Node) -> void:
 	var seats: Dictionary = member(table, "seats")
 	var right: Object = seats[Seats.RIGHT]
-	# One placard, on the right card: the round's own may stand on the left, so the left
-	# card is set as the player's teammate under the right's land, as the strip says.
+	# One placard, on the right card. The round may have left one on the left card, so set the
+	# left card as the player's teammate of the right card's landlord.
 	right.call("set_role", true, false)
 	var left: Object = seats[Seats.LEFT]
 	left.call("set_role", false, true)

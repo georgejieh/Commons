@@ -1,13 +1,10 @@
 extends SceneTree
-## The balance harness (ADR 0027): plays full runs headless with each strategy on the same
-## seeds and writes reports/balance_runs.csv, reports/balance_quotas.csv (a row per
-## Quota) and reports/balance.md. Run:
+## Balance harness: plays full headless runs with each strategy on the same seeds and writes
+## reports/balance_runs.csv, reports/balance_quotas.csv and reports/balance.md. Usage:
 ##   godot --headless --path . --script res://tools/balance.gd -- --runs 20
-## Options: --runs N seeds a strategy, --seed S the first, --strategies a,b,c, --minutes M
-## a time budget, --out DIR, --stake K, --jobs J worker threads, --expert-samples N the
-## deals an Expert villager samples (never fewer than a search decides on, ADR 0030),
-## --check (exit 1 when the ordering does not hold). Exits 1 on any failed run, 2 on bad
-## options.
+## Options: --runs N, --seed S, --strategies a,b,c, --minutes M, --out DIR, --stake K, --jobs J,
+## --expert-samples N, --check (exit 1 unless the strategy ordering holds). Exits 1 on any
+## failed run, 2 on bad options.
 
 const USAGE: String = (
 	"balance.gd -- [--runs N] [--seed S] [--strategies a,b] [--minutes M] [--out DIR]"
@@ -22,15 +19,15 @@ var _seeds: int = 0
 var _deadline_msec: int = 0
 var _strategies: Array[String] = []
 var _stake: int = 0
-## The deals an Expert villager samples, or 0 for the game's own number.
+## Deals an Expert villager samples; 0 keeps the game's default.
 var _expert_samples: int = 0
 var _errors: BalanceErrors = BalanceErrors.new()
 var _mutex: Mutex = Mutex.new()
 var _next: int = 0
 var _finished: int = 0
-## Runs waiting for a worker, as seed and strategy index.
+## Runs waiting for a worker, as (seed, strategy index).
 var _queue: Array[Vector2i] = []
-## The runs played so far of each seed not yet finished by every strategy.
+## Results so far for each seed that not every strategy has finished yet.
 var _played: Dictionary[int, Array] = {}
 var _tally: BalanceTally
 
@@ -40,7 +37,7 @@ func _initialize() -> void:
 	_read(options)
 	var minutes: float = options.number("minutes", 0.0, 0.0)
 	var jobs: int = options.integer("jobs", 1, 1)
-	var out: String = options.path("out", DEFAULT_OUT)
+	var out_dir: String = options.path("out", DEFAULT_OUT)
 	if options.failed():
 		quit(2)
 		return
@@ -60,17 +57,18 @@ func _initialize() -> void:
 	setup.expert_samples = _expert_samples
 	print(_wild_line())
 	print(_wave_line())
-	var saved: bool = ToolFiles.write(out.path_join("balance_runs.csv"), _tally.csv()) == OK
+	var saved: bool = ToolFiles.write(out_dir.path_join("balance_runs.csv"), _tally.csv()) == OK
 	saved = (
-		ToolFiles.write(out.path_join("balance_quotas.csv"), _tally.quotas_csv()) == OK and saved
+		ToolFiles.write(out_dir.path_join("balance_quotas.csv"), _tally.quotas_csv()) == OK
+		and saved
 	)
 	var report: String = BalanceReport.markdown(_tally, setup)
-	saved = ToolFiles.write(out.path_join("balance.md"), report) == OK and saved
+	saved = ToolFiles.write(out_dir.path_join("balance.md"), report) == OK and saved
 	quit(_exit_code(saved, options.has("check")))
 
 
-## How often each of the wild ranks' items was bought, and the runs that played a rank
-## wild (ADR 0029).
+## Returns a summary line: purchases of each wild-rank item, Model Workers used, and runs
+## that had a wild rank.
 func _wild_line() -> String:
 	var bought: Dictionary[String, int] = {}
 	var runs: int = 0
@@ -91,8 +89,8 @@ func _wild_line() -> String:
 	return bought_line + "; runs with a wild rank: %d, ranks drawn: %d" % [runs, draws]
 
 
-## How often each of ADR 0032's pieces was bought, each of its Campaigns used, and the
-## runs that reached The Commons, by strategy.
+## Returns a summary line: purchases and uses of each second-wave item, and runs that
+## reached The Commons, by strategy.
 func _wave_line() -> String:
 	var bought: Dictionary[String, int] = {}
 	var used: Dictionary[String, int] = {}
@@ -116,7 +114,7 @@ func _wave_line() -> String:
 	)
 
 
-## Reads the options into the run's fields; a fault is kept in options.
+## Reads `options` into the run's fields; a bad option is recorded in `options`.
 func _read(options: ToolOptions) -> void:
 	_first_seed = options.integer("seed", 0)
 	_stake = options.integer("stake", 0, 0, RunStakes.last())
@@ -132,16 +130,14 @@ func _read(options: ToolOptions) -> void:
 		_strategies.append(strategy)
 	if _strategies.is_empty():
 		options.refuse("Needs at least one strategy.")
-	# Never fewer than a search decides on (ADR 0030); 0 keeps the game's own number.
+	# A search needs a minimum number of samples; 0 keeps the game's default.
 	var fewest: int = BotConfig.DEFAULT_WEIGHTS.expert_min_samples
 	_expert_samples = options.integer("expert-samples", 0, fewest)
 
 
-## Takes the next run and plays it; false once the seeds or the time have run out. A
-## seed is taken only while time is left, and every strategy's run of it is queued at
-## once, so each one taken is played by every strategy, which keeps the seeds the same
-## for all; workers share its runs, so a seed taken late runs over the budget by about
-## one run, not by all of them.
+## Plays the next queued run; returns false once the seeds or the time budget run out.
+## All strategies' runs of a seed are queued together, so every strategy plays the same
+## seeds. A seed taken just before the deadline overruns the budget by about one run.
 func _play_next() -> bool:
 	_mutex.lock()
 	if _queue.is_empty() and not _take_seed():
@@ -151,8 +147,8 @@ func _play_next() -> bool:
 	var driver: BalanceDriver = BalanceDriver.new(
 		BalanceDriver.strategy_named(_strategies[task.y]), _stake, _errors
 	)
-	# Each run gets its own copy, made under the lock: duplicating a Resource on many
-	# threads at once is not known to be safe.
+	# Each run gets its own copy, made under the lock: duplicating a Resource on several
+	# threads at once may not be safe.
 	if _expert_samples > 0:
 		driver.search_weights = BalanceDriver.sampling(_expert_samples)
 	_mutex.unlock()
@@ -170,8 +166,8 @@ func _play_next() -> bool:
 	return true
 
 
-## Queues every strategy's run of the next seed, while seeds and time are left. The
-## caller holds the mutex.
+## Queues every strategy's run of the next seed while seeds and time remain. The caller
+## holds the mutex.
 func _take_seed() -> bool:
 	var out_of_time: bool = _deadline_msec > 0 and Time.get_ticks_msec() >= _deadline_msec
 	if _next >= _seeds or out_of_time:

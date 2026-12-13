@@ -1,5 +1,5 @@
 extends SceneTree
-## Fails if core/ or data/ breaks the layer rules. Run:
+## Exits 1 if core/ or data/ breaks the layer rules. Usage:
 ##   godot --headless --path . --script res://tools/check_layers.gd
 
 
