@@ -50,6 +50,7 @@ var stopped: int = 0
 var played_rollouts: int = 0
 
 var _seat_biases: Array[PackedFloat32Array] = []
+var _seat_leads: Array[PackedFloat32Array] = []
 var _rules: PackedInt64Array
 var _weights: PackedFloat64Array
 var _encoded: PackedInt64Array
@@ -95,7 +96,8 @@ static func grouped(
 ## The decision of the seat at `view` over its `legal` moves, read with `config`'s weights,
 ## seeded with its search seed and encoded for the native search. `outrank_margin` sets
 ## `margin`. `seat_biases`, one row per seat indexed by Pattern.Type or empty for none, is
-## the bonus each seat adds to the plays it scores in the rollouts, and in the replay that
+## the bonus each seat adds to the plays it scores in the rollouts, and `seat_leads`, laid out
+## the same way, each seat's liking for the hand types it leads; both hold in the replay that
 ## weighs dealt worlds too unless `biased_replay` is false.
 func _init(
 	view: SeatView,
@@ -104,7 +106,8 @@ func _init(
 	config: BotConfig,
 	outrank_margin: float,
 	seat_biases: Array[PackedFloat32Array] = [],
-	biased_replay: bool = true
+	biased_replay: bool = true,
+	seat_leads: Array[PackedFloat32Array] = []
 ) -> void:
 	var scorer: CandidateScorer = CandidateScorer.new(
 		view.own_counts, table, config.weights, config.type_bias
@@ -121,11 +124,8 @@ func _init(
 	_rules = SearchEncoding.rules(table)
 	_weights = SearchEncoding.weights(config.weights)
 	_seat_biases = seat_biases
-	if not seat_biases.is_empty():
-		_weights.append_array(SearchEncoding.type_biases(seat_biases))
-		if not biased_replay:
-			var none: Array[PackedFloat32Array] = []
-			_weights.append_array(SearchEncoding.type_biases(none))
+	_seat_leads = seat_leads
+	_weights.append_array(_habit_tables(seat_biases, seat_leads, biased_replay))
 	_encoded = SearchEncoding.position(position, plays)
 	_deal = SearchEncoding.deal(position)
 
@@ -278,6 +278,12 @@ func rollouts() -> int:
 	return total
 
 
+## Returns true when `first_round_agrees` can check the ranking: GDScript has no lead habit,
+## so a ranking whose rollouts give a seat one cannot be checked.
+func is_checkable() -> bool:
+	return _seat_leads.is_empty()
+
+
 ## Returns true when a ranking of one round of `first` deals gives each play the results
 ## ExpertSearch.roll gives on the deals ExpertSearch.deal_unseen deals, or with seat biases,
 ## those of GDScript rollouts in which each seat plays with its bias.
@@ -337,6 +343,31 @@ func _outranks_policy(index: int) -> bool:
 # play's index.
 func _native_results(native: Object, halving: Array[int]) -> PackedInt32Array:
 	return native.call(NATIVE_METHOD, _rules, _weights, _encoded, _deal, PackedInt64Array(halving))
+
+
+# The tables the weights end with: none without habits, the bonuses for the rollouts and,
+# when they differ, for the replay, and with lead likings all four.
+static func _habit_tables(
+	seat_biases: Array[PackedFloat32Array],
+	seat_leads: Array[PackedFloat32Array],
+	biased_replay: bool
+) -> PackedFloat64Array:
+	var values: PackedFloat64Array = PackedFloat64Array()
+	if seat_biases.is_empty() and seat_leads.is_empty():
+		return values
+	var no_rows: Array[PackedFloat32Array] = []
+	var none: PackedFloat64Array = SearchEncoding.type_biases(no_rows)
+	var biases: PackedFloat64Array = SearchEncoding.type_biases(seat_biases)
+	values.append_array(biases)
+	if seat_leads.is_empty():
+		if not biased_replay:
+			values.append_array(none)
+		return values
+	values.append_array(biases if biased_replay else none)
+	var leads: PackedFloat64Array = SearchEncoding.type_biases(seat_leads)
+	values.append_array(leads)
+	values.append_array(leads if biased_replay else none)
+	return values
 
 
 static func _group(play: Pattern) -> String:

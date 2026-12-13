@@ -48,14 +48,19 @@ func likes(play: Pattern) -> bool:
 	return liking[play.type] != 0.0
 
 
-## Returns a copy with `reach` as its band, `size` as the liking of every type it likes and
-## `helping` as its cooperation.
-func retuned(reach: float, size: float, helping: float) -> SearchStyle:
+## Returns the hand types this villager likes.
+func liked_types() -> Array[Pattern.Type]:
 	var liked: Array[Pattern.Type] = []
 	for type: int in liking.size():
 		if liking[type] != 0.0:
 			liked.append(type as Pattern.Type)
-	return SearchStyle.new(name, slot, wobble, reach, liked, size, helping)
+	return liked
+
+
+## Returns a copy with `reach` as its band, `size` as the liking of every type it likes and
+## `helping` as its cooperation.
+func retuned(reach: float, size: float, helping: float) -> SearchStyle:
+	return SearchStyle.new(name, slot, wobble, reach, liked_types(), size, helping)
 
 
 ## Returns the index in `plays` of the play taken. `plays` come in the ranking's order, best

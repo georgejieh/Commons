@@ -3,13 +3,14 @@ extends RefCounted
 ## Writes the CSV row of one villager's match for tools/search_styles.gd: its traits, the
 ## settings of the run with side B's habit and A's model of it, A's results, what each
 ## ranking cost, the plays it took by hand type, how close the dealt hands were to the true
-## ones, how often its peasant plays left room for its side, and B's share of plays of the
-## types it likes.
+## ones, how often its peasant plays left room for its side, B's share of plays of the types
+## it adds a bonus to, B's leads of the types it leads by habit, and how a habitual B seat's
+## native policy compared with Medium.
 
 const CSV_HEAD: String = (
 	"villager,slot,wobble,band,liked,liking,cooperation,deals,seed,budget,first,keep,margin,"
 	+ "oversample,doubt,partial,pool,cutoff,against,partner_villager,wild,"
-	+ "their_liked,their_size,model,model_size,"
+	+ "their_liked,their_size,model,model_size,their_lead,their_villager,model_lead,"
 	+ "games,wins,win_rate,std_error,landlord_win_rate,peasant_win_rate,ranked,rollouts_mean,"
 	+ "played_rollouts_mean,replays_mean,replayed_decisions_mean,stopped_mean,"
 	+ "prep_ms_mean,prep_ms_p95,prep_ms_max,native_ms_mean,native_ms_p95,native_ms_max,"
@@ -21,6 +22,8 @@ const CSV_HEAD: String = (
 const CSV_TAIL: String = (
 	"partner_uniform,partner_inferred,opponent_uniform,opponent_inferred,distinct_share,"
 	+ "peasant_ranked,room_true,room_estimate,own_out_share,their_plays,their_liked_share,"
+	+ "their_leads,their_liked_lead_share,their_liked_open,their_liked_open_share,"
+	+ "their_policy_checked,their_policy_differences,"
 	+ "checked,differences,refused,illegal,seconds"
 )
 const P95: float = 0.95
@@ -37,14 +40,16 @@ static func header() -> String:
 
 
 ## Returns the row of `player`'s match `played`, whose deals start at `first_seed`.
-## `settings` holds the run's values from `deals` to `model_size` in the header's order, and
-## `seconds` the match's time.
+## `settings` holds the run's values from `deals` to `model_lead` in the header's order,
+## `seconds` the match's time and `their_checks` the habitual B decisions compared with Medium
+## and those that differed.
 static func row(
 	player: SearchStylePlayer,
 	played: SearchStrengthMatch,
 	settings: Array,
 	first_seed: int,
-	seconds: float
+	seconds: float,
+	their_checks: Vector2i = Vector2i.ZERO
 ) -> String:
 	var style: SearchStyle = player.style
 	var liked: PackedStringArray = PackedStringArray()
@@ -78,6 +83,11 @@ static func row(
 	values.append("%.4f" % own_out_share(played, first_seed))
 	values.append(_total(played.b_type_counts))
 	values.append("%.4f" % player.habits.liked_share(played.b_type_counts))
+	values.append(played.b_leads)
+	values.append("%.4f" % rate(played.b_liked_leads, played.b_leads))
+	values.append(played.b_liked_open)
+	values.append("%.4f" % rate(played.b_liked_open_taken, played.b_liked_open))
+	values.append_array([their_checks.x, their_checks.y])
 	values.append_array([player.checked, player.differences, player.refused, played.illegal])
 	values.append("%.1f" % seconds)
 	var cells: PackedStringArray = PackedStringArray()
