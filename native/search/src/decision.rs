@@ -1,11 +1,11 @@
 //! One searched decision as a rollout needs it, read from integer arrays: the position, the
-//! seat tables, the candidates and the sampled deals.
+//! seat tables, the candidates, each seat's bonus per play kind and the sampled deals.
 
-use crate::pattern::{Kind, Pattern};
+use crate::pattern::{KIND_COUNT, Kind, Pattern};
 use crate::ranks::{self, Counts};
 use crate::rules::RuleSet;
 use crate::table::{SEATS, SeatTable, Table};
-use crate::weights::Weights;
+use crate::weights::{self, Weights};
 
 /// Integers in an encoded play.
 pub const PATTERN_LENGTH: usize = 8;
@@ -13,6 +13,11 @@ pub const PATTERN_LENGTH: usize = 8;
 const POSITION_HEADER: usize = 7 + PATTERN_LENGTH;
 /// Integers in an encoded seat table.
 const SEAT_TABLE_LENGTH: usize = 1 + 2 * ranks::COUNT;
+/// Values in an encoded table of each seat's bonus per play kind.
+pub const TYPE_BIAS_LENGTH: usize = SEATS * KIND_COUNT;
+
+/// Each seat's bonus per play kind, seat by seat.
+pub type TypeBias = [[f64; KIND_COUNT]; SEATS];
 
 /// Everything the rollouts of one decision start from.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,6 +26,12 @@ pub struct Decision {
     pub rules: Vec<RuleSet>,
     /// The weights rollouts play by.
     pub weights: Weights,
+    /// Each seat's bonus per play kind, added to every play the seat scores in a rollout, as
+    /// `BotConfig.type_bias` is; zeros for none.
+    pub type_bias: TypeBias,
+    /// Each seat's bonus per play kind when the round so far is replayed to weigh a dealt
+    /// world (`infer`); zeros for none.
+    pub replay_type_bias: TypeBias,
     /// The seat tables.
     pub table: Table,
     /// The landlord's seat.
@@ -39,13 +50,18 @@ pub struct Decision {
 
 impl Decision {
     /// Reads a decision. `rules` holds the rule-set count, then each rule set
-    /// (`RuleSet::decode`). `position` holds the landlord, the seat, the trick owner, the
+    /// (`RuleSet::decode`). `weights` holds the weights (`Weights::decode`), then optionally
+    /// a table of each seat's bonus per play kind for rollouts, seat by seat, and optionally
+    /// another for the replay; with one table the replay uses it too, with none every bonus
+    /// is zero. `position` holds the landlord, the seat, the trick owner, the
     /// passes, the bomb flag, the number of seat tables (1 or 6), a flag for a play on the
     /// table, that play (`decode_pattern`, zeros when there is none), the candidate count,
     /// the candidates, then each seat table: its rule-set index, rank order and standings.
     pub fn decode(rules: &[i64], weights: &[f64], position: &[i64]) -> Option<Self> {
         let rule_sets = decode_rules(rules)?;
+        let (weights, biases) = weights.split_at_checked(weights::ENCODED_LENGTH)?;
         let weights = Weights::decode(weights)?;
+        let (type_bias, replay_type_bias) = decode_type_biases(biases)?;
         let header = position.get(..POSITION_HEADER)?;
         let seat_of = |value: i64| usize::try_from(value).ok().filter(|&seat| seat < SEATS);
         let landlord = seat_of(header[0])?;
@@ -88,6 +104,8 @@ impl Decision {
         Some(Self {
             rules: rule_sets,
             weights,
+            type_bias,
+            replay_type_bias,
             table: Table { seats, bombed },
             landlord,
             seat,
@@ -109,6 +127,26 @@ fn decode_rules(values: &[i64]) -> Option<Vec<RuleSet>> {
         offset += used;
     }
     (offset == values.len() && count > 0).then_some(rule_sets)
+}
+
+// Reads no table, one, or a rollout table and a replay table.
+fn decode_type_biases(values: &[f64]) -> Option<(TypeBias, TypeBias)> {
+    let read = |table: &[f64]| {
+        let mut bias = [[0.0; KIND_COUNT]; SEATS];
+        for (row, values) in bias.iter_mut().zip(table.as_chunks::<KIND_COUNT>().0) {
+            *row = *values;
+        }
+        bias
+    };
+    match values.len() {
+        0 => Some(([[0.0; KIND_COUNT]; SEATS], [[0.0; KIND_COUNT]; SEATS])),
+        TYPE_BIAS_LENGTH => Some((read(values), read(values))),
+        length if length == 2 * TYPE_BIAS_LENGTH => {
+            let (rollouts, replay) = values.split_at(TYPE_BIAS_LENGTH);
+            Some((read(rollouts), read(replay)))
+        }
+        _ => None,
+    }
 }
 
 fn decode_counts(values: &[i64]) -> Option<Counts> {

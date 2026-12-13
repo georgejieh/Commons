@@ -24,6 +24,9 @@ pub enum Kind {
     Rocket,
 }
 
+/// Number of play kinds, the length of a table indexed by `Kind`.
+pub const KIND_COUNT: usize = Kind::ALL.len();
+
 impl Kind {
     const ALL: [Kind; 15] = [
         Kind::Pass,

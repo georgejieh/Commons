@@ -31,8 +31,10 @@ struct NativeSearch {
 impl NativeSearch {
     /// Plays every candidate on every sample and returns one byte per sample and candidate,
     /// sample by sample: 1 when the searching seat's side wins. The arrays are laid out as
-    /// `tools/search_encoding.gd` writes them. Returns an empty array for input it cannot
-    /// read.
+    /// `tools/search_encoding.gd` writes them; `weights` may end with a table of each seat's
+    /// bonus per play kind, which every method here plays rollouts with, and another the
+    /// replay of `rank_inferred` and `deals` plays with in its place. Returns an empty array
+    /// for input it cannot read.
     #[func]
     fn roll_many(
         &self,

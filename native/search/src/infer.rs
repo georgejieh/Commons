@@ -5,9 +5,10 @@
 //! A world is weighed by replaying the round from the first lead on the hands it gives each
 //! seat at the start of play (the hand dealt now plus every card the seat has played). At
 //! each past decision of a seat other than the searching one, the rollout policy decides
-//! from that hand; a decision it makes as the seat did keeps the weight, one where it plays
-//! another play multiplies it by `partial`, and one where it passes and the seat played, or
-//! the other way round, by `doubt`.
+//! from that hand, with the seat's bonus per play kind from `Decision::replay_type_bias`; a
+//! decision it makes as the seat did keeps the weight, one where it plays another play
+//! multiplies it by `partial`, and one where it passes and the seat played, or the other way
+//! round, by `doubt`.
 //!
 //! `pool` bounds the worlds kept, and so the replays; `cutoff` ends a replay once its weight
 //! falls below that share of the best weight found so far for the decision, since a weight
@@ -163,7 +164,8 @@ pub struct Weighing {
 
 /// Returns the weight of `world`, the hands as dealt now, for the searching seat `seat`:
 /// the product of the factors of every past decision of the other seats. `rollout` is any
-/// rollout of the same decision; its buffers are reused.
+/// rollout of the same decision; its buffers are reused, and its seats decide with the
+/// bonuses it was started with (`Rollout::for_replay` for the replay table).
 pub fn weigh(
     rollout: &mut Rollout,
     world: &[Counts; SEATS],
@@ -258,7 +260,7 @@ pub fn worlds(
     let mut weights = Vec::with_capacity(count);
     let mut first_seen: HashMap<[Counts; SEATS], usize> = HashMap::with_capacity(count);
     let mut best: f64 = 0.0;
-    let mut rollout = Rollout::new(decision, &deal.deal(0)?);
+    let mut rollout = Rollout::for_replay(decision, &deal.deal(0)?);
     for sample in 0..count {
         let hands = deal.deal(sample)?;
         let weight = match first_seen.get(&hands) {

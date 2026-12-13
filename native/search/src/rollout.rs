@@ -1,7 +1,8 @@
 //! Plays one sampled deal to the end on per-rank counts, with the rollout policy at every
-//! seat under that seat's own rules and order, as `Rollout` does.
+//! seat under that seat's own rules and order and with that seat's bonus per play kind, as
+//! `Rollout` does.
 
-use crate::decision::Decision;
+use crate::decision::{Decision, TypeBias};
 use crate::decomposer::HandDecomposer;
 use crate::move_generator;
 use crate::pattern::{Kind, Pattern};
@@ -17,6 +18,8 @@ const NO_SEAT: i32 = -1;
 /// One rollout in progress.
 pub struct Rollout<'a> {
     decision: &'a Decision,
+    // Each seat's bonus per play kind: the decision's rollout table or its replay table.
+    type_bias: &'a TypeBias,
     hands: [Counts; SEATS],
     turn: usize,
     current: Option<Pattern>,
@@ -31,10 +34,22 @@ pub struct Rollout<'a> {
 }
 
 impl<'a> Rollout<'a> {
-    /// Starts a rollout of `decision` on the dealt `hands`.
+    /// Starts a rollout of `decision` on the dealt `hands`, each seat playing with its bonus
+    /// from `Decision::type_bias`.
     pub fn new(decision: &'a Decision, hands: &[Counts; SEATS]) -> Self {
+        Self::with_bias(decision, hands, &decision.type_bias)
+    }
+
+    /// Starts a rollout as `new` does for replaying the round so far, each seat playing with
+    /// its bonus from `Decision::replay_type_bias`.
+    pub fn for_replay(decision: &'a Decision, hands: &[Counts; SEATS]) -> Self {
+        Self::with_bias(decision, hands, &decision.replay_type_bias)
+    }
+
+    fn with_bias(decision: &'a Decision, hands: &[Counts; SEATS], type_bias: &'a TypeBias) -> Self {
         Self {
             decision,
+            type_bias,
             hands: *hands,
             turn: decision.seat,
             current: decision.current,
@@ -174,6 +189,7 @@ impl<'a> Rollout<'a> {
             &mut self.legal,
             seat_table,
             weights,
+            &self.type_bias[self.turn],
             decomposer,
             &mut self.scratch,
         )
