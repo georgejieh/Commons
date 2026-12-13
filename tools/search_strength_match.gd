@@ -3,7 +3,7 @@ extends RefCounted
 ## Plays seeded duplicate deals between side A and side B under the real round rules and
 ## tallies A's results. A searching seat's decisions are searched in full, every sample
 ## played, by one call to the native extension; every other decision goes to Bot.decide_play,
-## unless `decide_a` decides for side A or `decide_b` for side B.
+## unless `decide_a` decides for side A.
 
 const NATIVE_METHOD: String = "roll_many"
 ## Side B's choices, by name.
@@ -37,19 +37,6 @@ var peasant_wins: int = 0
 var deal_scores: PackedFloat64Array = PackedFloat64Array()
 ## Deal by deal, the seat that went out when A won as the peasants, else Seats.NONE.
 var peasant_out_seats: PackedInt32Array = PackedInt32Array()
-## Side B's plays by Pattern.Type, passes not counted.
-var b_type_counts: PackedInt32Array = PackedInt32Array()
-## The hand types whose leads by side B are counted in `b_liked_leads` and `b_liked_open`.
-var b_lead_types: Array[Pattern.Type] = []
-## Side B's leads.
-var b_leads: int = 0
-## B's leads of a type in `b_lead_types`.
-var b_liked_leads: int = 0
-## B's leads on which one of the plays it weighs (Bot.considered) is of a type in
-## `b_lead_types`.
-var b_liked_open: int = 0
-## Of those, the leads on which it led a play of such a type.
-var b_liked_open_taken: int = 0
 ## Actions the round refused, or plays not among the legal moves.
 var illegal: int = 0
 ## A's decisions the search played out.
@@ -68,9 +55,6 @@ var differences: int = 0
 ## When valid, decides side A's plays in place of `decide`: takes the RoundState, the
 ## SeatRules and A's BotConfig seeded for the deal, and returns a BotPlay.
 var decide_a: Callable = Callable()
-## When valid, decides side B's plays in place of `decide`, taking what `decide_a` takes with
-## B's BotConfig.
-var decide_b: Callable = Callable()
 
 var _native: Object
 var _side_a: BotConfig
@@ -99,7 +83,6 @@ func _init(native: Object, side_a: BotConfig, side_b: BotConfig, check: int) -> 
 	_side_a = side_a
 	_side_b = side_b
 	_check_left = check
-	b_type_counts.resize(Pattern.Type.size())
 
 
 ## Plays the deal of `deal_seed` twice: A as landlord against two B, then B as landlord
@@ -195,17 +178,11 @@ func _play(deal: DealResult, table: SeatRules, configs: Array[BotConfig], a_land
 		var play: BotPlay
 		if is_a and decide_a.is_valid():
 			play = decide_a.call(round_state, table, configs[seat])
-		elif not is_a and decide_b.is_valid():
-			play = decide_b.call(round_state, table, configs[seat])
 		else:
 			play = decide(round_state, table, configs[seat], is_a)
-		if not is_a and round_state.current_play() == null:
-			_tally_b_lead(legal, play)
 		var action: RoundAction = RoundAction.new(seat)
 		if not play.is_pass():
 			action = round_state.action_for(play.pattern)
-			if not is_a:
-				b_type_counts[play.pattern.type] += 1
 		if (
 			not SelfPlay.is_offered(play, legal)
 			or round_state.apply(action) != RoundState.Reason.OK
@@ -215,22 +192,6 @@ func _play(deal: DealResult, table: SeatRules, configs: Array[BotConfig], a_land
 	var winner: int = round_state.winner()
 	_last_winner = winner
 	return winner != Seats.NONE and (winner == LANDLORD) == a_landlord
-
-
-func _tally_b_lead(legal: Array[Pattern], play: BotPlay) -> void:
-	b_leads += 1
-	if b_lead_types.is_empty():
-		return
-	var liked: bool = not play.is_pass() and b_lead_types.has(play.pattern.type)
-	if liked:
-		b_liked_leads += 1
-	var open: bool = Bot.considered(legal).any(
-		func(move: Pattern) -> bool: return b_lead_types.has(move.type)
-	)
-	if open:
-		b_liked_open += 1
-		if liked:
-			b_liked_open_taken += 1
 
 
 func _check(decision: SearchDecision, results: PackedByteArray) -> void:

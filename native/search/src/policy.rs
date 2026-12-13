@@ -1,22 +1,10 @@
 //! The play every seat makes inside a rollout: `Bot.decide_play` for the config rollouts play
-//! by (`BotConfig.rollout_config`), a Medium bot with a new config's traits and the seat's
-//! bonus per play kind as its `type_bias`. Medium does not read the table, so the Hard
-//! branches of the lead and follow policies never run here, and a new config neither slacks
-//! nor plays greedily.
-//!
-//! A seat may also have a lead habit, which no GDScript bot has: a liking per play kind. When
-//! it leads and neither going out, a forced win nor feeding a teammate decides the lead, it
-//! leads the weakest of the groups of its hand whose kind it likes best, if that liking is
-//! above zero; otherwise it leads as Medium does. The groups are those the weakest-group rule
-//! weighs: the hand's best split into plays, controls left out, so a habit never breaks a
-//! group up and never leads a 2, a joker or a bomb early. A group's kind is the kind of the
-//! play it is led as: a trio or airplane the split gave kickers is a trio with a single or a
-//! pair, or an airplane with wings, unless a kicker is a 2 or a joker, in which case the group
-//! is led bare and is a trio or an airplane. With every liking at zero or below the policy
-//! plays exactly as Medium does.
+//! by (`BotConfig.rollout_config`), a Medium bot with a new config's traits. Medium does not
+//! read the table, so the Hard branches of the lead and follow policies never run here, and
+//! a new config neither slacks nor plays greedily.
 
 use crate::decomposer::HandDecomposer;
-use crate::pattern::{KIND_COUNT, Kind, Pattern};
+use crate::pattern::{Kind, Pattern};
 use crate::random::{self, Pcg32};
 use crate::ranks::{self, Counts};
 use crate::scorer::Scorer;
@@ -68,22 +56,12 @@ pub struct Scratch {
     kept: Vec<Pattern>,
 }
 
-/// The deciding seat's habits.
-#[derive(Clone, Copy)]
-pub struct Habit<'a> {
-    /// Added to the score of every play of its kind, as `BotConfig.type_bias` is.
-    pub type_bias: &'a [f64; KIND_COUNT],
-    /// Liking per play kind for the group the seat leads; zero or below for none.
-    pub lead_liking: &'a [f64; KIND_COUNT],
-}
-
 /// Returns the play for `legal` (from lean generation); a pass only when following.
 pub fn decide(
     view: &View,
     legal: &mut Vec<Pattern>,
     table: &SeatTable,
     weights: &Weights,
-    habit: Habit,
     decomposer: &mut HandDecomposer,
     scratch: &mut Scratch,
 ) -> Pattern {
@@ -96,15 +74,8 @@ pub fn decide(
         scored,
         kept,
     } = scratch;
-    let scorer = Scorer::new(
-        view.own,
-        table.rank_map,
-        weights,
-        habit.type_bias,
-        decomposer,
-        scored,
-    );
-    let mut position = Position::new(view, table, weights, scorer, groups, habit.lead_liking);
+    let scorer = Scorer::new(view.own, table.rank_map, weights, decomposer, scored);
+    let mut position = Position::new(view, table, weights, scorer, groups);
     if view.current.is_none() {
         position.lead(legal)
     } else {
@@ -135,7 +106,6 @@ struct Position<'v, 'd, 'r> {
     groups: &'d Vec<Pattern>,
     controls: u64,
     effective_hands: i32,
-    lead_liking: &'d [f64; KIND_COUNT],
 }
 
 impl<'v, 'd, 'r> Position<'v, 'd, 'r> {
@@ -145,7 +115,6 @@ impl<'v, 'd, 'r> Position<'v, 'd, 'r> {
         weights: &'d Weights,
         mut scorer: Scorer<'d, 'r>,
         groups: &'d mut Vec<Pattern>,
-        lead_liking: &'d [f64; KIND_COUNT],
     ) -> Self {
         let teammate = teammate_of(view.seat, view.landlord);
         let mut opponent_cards = NO_CARDS;
@@ -178,7 +147,6 @@ impl<'v, 'd, 'r> Position<'v, 'd, 'r> {
             groups,
             controls,
             effective_hands,
-            lead_liking,
         }
     }
 
@@ -225,35 +193,10 @@ impl<'v, 'd, 'r> Position<'v, 'd, 'r> {
         {
             return play;
         }
-        if let Some(play) = self.liked_group(legal) {
-            return play;
-        }
-        if let Some(play) = self.weakest_group(legal, |_| true) {
+        if let Some(play) = self.weakest_group(legal) {
             return play;
         }
         self.best_scored(legal)
-    }
-
-    // The weakest of the groups whose kind the seat likes best, when it likes one it holds.
-    fn liked_group(&self, moves: &[Pattern]) -> Option<Pattern> {
-        if self.lead_liking.iter().all(|&liking| liking <= 0.0) {
-            return None;
-        }
-        let mut best_liking = 0.0;
-        for (index, group) in self.groups.iter().enumerate() {
-            if self.is_control(index) {
-                continue;
-            }
-            if let Some(play) = self.usable(group, moves) {
-                best_liking = f64::max(best_liking, self.lead_liking[play.kind as usize]);
-            }
-        }
-        if best_liking <= 0.0 {
-            return None;
-        }
-        self.weakest_group(moves, |play| {
-            self.lead_liking[play.kind as usize] == best_liking
-        })
     }
 
     fn feed_teammate(&self, moves: &[Pattern]) -> Option<Pattern> {
@@ -278,20 +221,16 @@ impl<'v, 'd, 'r> Position<'v, 'd, 'r> {
         lowest
     }
 
-    // The weakest group that is not a control and whose play `wanted` accepts: the one with
-    // the most low cards, then the lowest.
-    fn weakest_group(
-        &self,
-        moves: &[Pattern],
-        wanted: impl Fn(&Pattern) -> bool,
-    ) -> Option<Pattern> {
+    // The weakest group that is not a control: the one with the most low cards, then the
+    // lowest.
+    fn weakest_group(&self, moves: &[Pattern]) -> Option<Pattern> {
         let mut best: Option<Pattern> = None;
         let mut best_low = -1;
         for (index, group) in self.groups.iter().enumerate() {
             if self.is_control(index) {
                 continue;
             }
-            let Some(play) = self.usable(group, moves).filter(&wanted) else {
+            let Some(play) = self.usable(group, moves) else {
                 continue;
             };
             let low_count = self.low_cards(&play);

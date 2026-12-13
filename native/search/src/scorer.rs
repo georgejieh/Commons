@@ -1,9 +1,8 @@
 //! Scores a candidate play by the hand it leaves, as `CandidateScorer` does: the sum of
-//! group values minus a penalty per play still needed, plus the seat's bonus for the play's
-//! kind.
+//! group values minus a penalty per play still needed.
 
 use crate::decomposer::HandDecomposer;
-use crate::pattern::{KIND_COUNT, Pattern};
+use crate::pattern::Pattern;
 use crate::ranks::Counts;
 use crate::weights::Weights;
 
@@ -13,19 +12,16 @@ pub struct Scorer<'d, 'r> {
     pub counts: Counts,
     rank_map: Counts,
     weights: &'d Weights,
-    type_bias: &'d [f64; KIND_COUNT],
     decomposer: &'d mut HandDecomposer<'r>,
     groups: &'d mut Vec<Pattern>,
 }
 
 impl<'d, 'r> Scorer<'d, 'r> {
-    /// Returns a scorer for `counts` under the seat's rank order that adds `type_bias`, a
-    /// bonus per play kind, to every play it scores. `groups` is scratch space.
+    /// Returns a scorer for `counts` under the seat's rank order. `groups` is scratch space.
     pub fn new(
         counts: Counts,
         rank_map: Counts,
         weights: &'d Weights,
-        type_bias: &'d [f64; KIND_COUNT],
         decomposer: &'d mut HandDecomposer<'r>,
         groups: &'d mut Vec<Pattern>,
     ) -> Self {
@@ -33,18 +29,13 @@ impl<'d, 'r> Scorer<'d, 'r> {
             counts,
             rank_map,
             weights,
-            type_bias,
             decomposer,
             groups,
         }
     }
 
-    /// Returns the score of playing `play`, its kind's bonus included.
+    /// Returns the score of playing `play`.
     pub fn score_play(&mut self, play: &Pattern) -> f64 {
-        self.hand_left_value(play) + self.type_bias[play.kind as usize]
-    }
-
-    fn hand_left_value(&mut self, play: &Pattern) -> f64 {
         let mut left = self.counts;
         let used = play.spent_counts();
         let mut cards_left = 0;

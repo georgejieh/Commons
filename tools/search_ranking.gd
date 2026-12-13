@@ -14,9 +14,9 @@ const COST_METHOD: String = "last_cost"
 const ROOMS_ON_METHOD: String = "rooms"
 ## Inference settings that deal the unseen cards uniformly: candidate deals per deal kept,
 ## the factor for a past decision the policy would have passed or played otherwise, the
-## factor for one where it would have played another play, the most deals kept (0 for no
-## limit) and the share of the best weight below which a replay stops (0 for none).
-const NO_INFERENCE: Array[float] = [0.0, 1.0, 1.0, 0.0, 0.0]
+## factor for one where it would have played another play, and the most deals kept (0 for no
+## limit).
+const NO_INFERENCE: Array[float] = [0.0, 1.0, 1.0, 0.0]
 ## Integers per play the native search returns for rooms: room, landlord above, partner above.
 const ROOM_PARTS: int = 3
 ## The index of the policy's play in `plays`.
@@ -43,14 +43,10 @@ var room_deals: PackedInt32Array = PackedInt32Array()
 var replays: int = 0
 ## Past decisions those replays asked the rollout policy about, after `rank_inferred`.
 var replayed_decisions: int = 0
-## Replays stopped below the cutoff, after `rank_inferred`.
-var stopped: int = 0
 ## Rollouts the ranking played, a play given a deal again not being rolled out again, after
 ## `rank_inferred`.
 var played_rollouts: int = 0
 
-var _seat_biases: Array[PackedFloat32Array] = []
-var _seat_leads: Array[PackedFloat32Array] = []
 var _rules: PackedInt64Array
 var _weights: PackedFloat64Array
 var _encoded: PackedInt64Array
@@ -95,19 +91,9 @@ static func grouped(
 
 ## The decision of the seat at `view` over its `legal` moves, read with `config`'s weights,
 ## seeded with its search seed and encoded for the native search. `outrank_margin` sets
-## `margin`. `seat_biases`, one row per seat indexed by Pattern.Type or empty for none, is
-## the bonus each seat adds to the plays it scores in the rollouts, and `seat_leads`, laid out
-## the same way, each seat's liking for the hand types it leads; both hold in the replay that
-## weighs dealt worlds too unless `biased_replay` is false.
+## `margin`.
 func _init(
-	view: SeatView,
-	legal: Array[Pattern],
-	table: BotTable,
-	config: BotConfig,
-	outrank_margin: float,
-	seat_biases: Array[PackedFloat32Array] = [],
-	biased_replay: bool = true,
-	seat_leads: Array[PackedFloat32Array] = []
+	view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig, outrank_margin: float
 ) -> void:
 	var scorer: CandidateScorer = CandidateScorer.new(
 		view.own_counts, table, config.weights, config.type_bias
@@ -123,9 +109,6 @@ func _init(
 	plays = grouped(plays_for(view, legal), policy.pattern, scorer)
 	_rules = SearchEncoding.rules(table)
 	_weights = SearchEncoding.weights(config.weights)
-	_seat_biases = seat_biases
-	_seat_leads = seat_leads
-	_weights.append_array(_habit_tables(seat_biases, seat_leads, biased_replay))
 	_encoded = SearchEncoding.position(position, plays)
 	_deal = SearchEncoding.deal(position)
 
@@ -161,8 +144,7 @@ func rank_inferred(
 		room_deals[index] = room_parts[ROOM_PARTS * index]
 	replays = cost[0]
 	replayed_decisions = cost[1]
-	stopped = cost[2]
-	played_rollouts = cost[3]
+	played_rollouts = cost[2]
 	return true
 
 
@@ -278,15 +260,8 @@ func rollouts() -> int:
 	return total
 
 
-## Returns true when `first_round_agrees` can check the ranking: GDScript has no lead habit,
-## so a ranking whose rollouts give a seat one cannot be checked.
-func is_checkable() -> bool:
-	return _seat_leads.is_empty()
-
-
 ## Returns true when a ranking of one round of `first` deals gives each play the results
-## ExpertSearch.roll gives on the deals ExpertSearch.deal_unseen deals, or with seat biases,
-## those of GDScript rollouts in which each seat plays with its bias.
+## ExpertSearch.roll gives on the deals ExpertSearch.deal_unseen deals.
 func first_round_agrees(native: Object, first: int) -> bool:
 	var results: PackedInt32Array = _native_results(
 		native, [first * plays.size(), first, plays.size(), NO_PLAY]
@@ -301,15 +276,10 @@ func first_round_agrees(native: Object, first: int) -> bool:
 			return false
 		for index: int in plays.size():
 			expected[2 * index] += 1
-			expected[2 * index + 1] += _roll(hands, plays[index])
+			expected[2 * index + 1] += ExpertSearch.roll(
+				position, hands, plays[index], BotBudget.unlimited()
+			)
 	return expected == results
-
-
-# The result of one rollout of `play` on `hands`, each seat playing with its bias.
-func _roll(hands: Array[PackedByteArray], play: Pattern) -> int:
-	if _seat_biases.is_empty():
-		return ExpertSearch.roll(position, hands, play, BotBudget.unlimited())
-	return RecordedRollout.played(position, hands, play, _seat_biases).result(position)
 
 
 # Reads two integers per play, the deals and the wins; false when there are not as many.
@@ -343,31 +313,6 @@ func _outranks_policy(index: int) -> bool:
 # play's index.
 func _native_results(native: Object, halving: Array[int]) -> PackedInt32Array:
 	return native.call(NATIVE_METHOD, _rules, _weights, _encoded, _deal, PackedInt64Array(halving))
-
-
-# The tables the weights end with: none without habits, the bonuses for the rollouts and,
-# when they differ, for the replay, and with lead likings all four.
-static func _habit_tables(
-	seat_biases: Array[PackedFloat32Array],
-	seat_leads: Array[PackedFloat32Array],
-	biased_replay: bool
-) -> PackedFloat64Array:
-	var values: PackedFloat64Array = PackedFloat64Array()
-	if seat_biases.is_empty() and seat_leads.is_empty():
-		return values
-	var no_rows: Array[PackedFloat32Array] = []
-	var none: PackedFloat64Array = SearchEncoding.type_biases(no_rows)
-	var biases: PackedFloat64Array = SearchEncoding.type_biases(seat_biases)
-	values.append_array(biases)
-	if seat_leads.is_empty():
-		if not biased_replay:
-			values.append_array(none)
-		return values
-	values.append_array(biases if biased_replay else none)
-	var leads: PackedFloat64Array = SearchEncoding.type_biases(seat_leads)
-	values.append_array(leads)
-	values.append_array(leads if biased_replay else none)
-	return values
 
 
 static func _group(play: Pattern) -> String:

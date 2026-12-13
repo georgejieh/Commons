@@ -5,15 +5,12 @@
 //! A world is weighed by replaying the round from the first lead on the hands it gives each
 //! seat at the start of play (the hand dealt now plus every card the seat has played). At
 //! each past decision of a seat other than the searching one, the rollout policy decides
-//! from that hand, with the seat's bonus per play kind from `Decision::replay_type_bias` and
-//! its lead liking from `Decision::replay_lead_liking`; a
-//! decision it makes as the seat did keeps the weight, one where it plays another play
-//! multiplies it by `partial`, and one where it passes and the seat played, or the other way
-//! round, by `doubt`.
+//! from that hand; a decision it makes as the seat did keeps the weight, one where it plays
+//! another play multiplies it by `partial`, and one where it passes and the seat played, or
+//! the other way round, by `doubt`.
 //!
-//! `pool` bounds the worlds kept, and so the replays; `cutoff` ends a replay once its weight
-//! falls below that share of the best weight found so far for the decision, since a weight
-//! only falls as the replay goes on. A candidate dealt twice is replayed once.
+//! `pool` bounds the worlds kept, and so the replays. A candidate dealt twice is replayed
+//! once.
 //!
 //! Cost: one replay a distinct candidate world, about one rollout each, so at most
 //! `oversample * wanted` replays a decision, `wanted` being bounded by `pool`. The replay
@@ -32,7 +29,7 @@ use crate::table::SEATS;
 /// Integers in an encoded past play: the seat, the play, and the counts of the cards spent.
 pub const PAST_PLAY_LENGTH: usize = 1 + PATTERN_LENGTH + ranks::COUNT;
 /// Values in encoded inference settings.
-pub const SETTINGS_LENGTH: usize = 5;
+pub const SETTINGS_LENGTH: usize = 4;
 /// Separates the resampling draws from the deals' own.
 const RESAMPLE_SALT: u64 = 0x1f3a_9c5d_77e1_b024;
 
@@ -49,9 +46,6 @@ pub struct Inference {
     /// Most worlds kept for a decision, and so most deals any play is rolled out on; 0 for no
     /// limit.
     pub pool: usize,
-    /// Share, from 0 to 1, of the best weight found so far below which a replay stops; 0
-    /// replays every candidate to the end.
-    pub cutoff: f64,
 }
 
 impl Inference {
@@ -61,14 +55,12 @@ impl Inference {
         doubt: 1.0,
         partial: 1.0,
         pool: 0,
-        cutoff: 0.0,
     };
 
-    /// Reads the oversampling, the doubt, the partial factor, the pool and the cutoff.
-    /// Returns `None` for an oversampling or a pool that is not a whole number, or a factor
-    /// or cutoff outside 0 to 1.
+    /// Reads the oversampling, the doubt, the partial factor and the pool. Returns `None` for
+    /// an oversampling or a pool that is not a whole number, or a factor outside 0 to 1.
     pub fn decode(values: &[f64]) -> Option<Self> {
-        let [oversample, doubt, partial, pool, cutoff] = values else {
+        let [oversample, doubt, partial, pool] = values else {
             return None;
         };
         let factor = |value: f64| (0.0..=1.0).contains(&value).then_some(value);
@@ -78,7 +70,6 @@ impl Inference {
             doubt: factor(*doubt)?,
             partial: factor(*partial)?,
             pool: whole(*pool)?,
-            cutoff: factor(*cutoff)?,
         })
     }
 
@@ -154,19 +145,16 @@ pub fn decode_history(values: &[i64]) -> Option<Vec<PastPlay>> {
 /// The result of weighing one world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Weighing {
-    /// The product of the factors of the past decisions replayed; when the replay stopped
-    /// early, at least the world's full weight.
+    /// The product of the factors of the past decisions replayed.
     pub weight: f64,
-    /// Past decisions of the other seats the policy was asked about.
+    /// Past decisions of the other seats the policy was asked about; the replay ends at the
+    /// first that makes the weight 0.
     pub decisions: u32,
-    /// True when the replay stopped below the floor before the end of the history.
-    pub stopped: bool,
 }
 
 /// Returns the weight of `world`, the hands as dealt now, for the searching seat `seat`:
 /// the product of the factors of every past decision of the other seats. `rollout` is any
-/// rollout of the same decision; its buffers are reused, and its seats decide with the
-/// bonuses it was started with (`Rollout::for_replay` for the replay table).
+/// rollout of the same decision; its buffers are reused.
 pub fn weigh(
     rollout: &mut Rollout,
     world: &[Counts; SEATS],
@@ -174,23 +162,20 @@ pub fn weigh(
     seat: usize,
     inference: &Inference,
 ) -> f64 {
-    weigh_until(rollout, world, history, seat, inference, 0.0).weight
+    weighing(rollout, world, history, seat, inference).weight
 }
 
-/// Weighs `world` as `weigh` does, but stops the replay once the weight falls below `floor`,
-/// keeping the weight reached so far, or reaches 0.
-pub fn weigh_until(
+/// Weighs `world` as `weigh` does and counts the past decisions replayed.
+pub fn weighing(
     rollout: &mut Rollout,
     world: &[Counts; SEATS],
     history: &[PastPlay],
     seat: usize,
     inference: &Inference,
-    floor: f64,
 ) -> Weighing {
     let mut weighing = Weighing {
         weight: 1.0,
         decisions: 0,
-        stopped: false,
     };
     let Some(first) = history.first() else {
         return weighing;
@@ -202,16 +187,12 @@ pub fn weigh_until(
         }
     }
     rollout.restart_at_lead(&start, first.seat);
-    for (index, past) in history.iter().enumerate() {
+    for past in history {
         if past.seat != seat {
             let chosen = rollout.decide();
             weighing.decisions += 1;
             weighing.weight *= inference.factor(&chosen, &past.play);
             if weighing.weight == 0.0 {
-                return weighing;
-            }
-            if weighing.weight < floor {
-                weighing.stopped = index + 1 < history.len();
                 return weighing;
             }
         }
@@ -229,17 +210,13 @@ pub struct Drawn {
     pub replays: u32,
     /// Past decisions the policy was asked about over every replay.
     pub decisions: u32,
-    /// Replays stopped below the cutoff.
-    pub stopped: u32,
 }
 
 /// Returns the worlds for the decision: the first `wanted` deals when inference is off or
 /// nothing has been played, else `inference.kept(wanted)` worlds drawn by weight from
 /// `oversample` times as many candidate deals and put in an order drawn with the same
-/// stream. A candidate dealt before takes the earlier one's weight without a replay. A
-/// replay stopped below the cutoff keeps the weight it reached, which is below `cutoff`
-/// times the best weight found by then and at least its full weight. Returns `None` when
-/// the unseen cards cannot be dealt.
+/// stream. A candidate dealt before takes the earlier one's weight without a replay. Returns
+/// `None` when the unseen cards cannot be dealt.
 pub fn worlds(
     decision: &Decision,
     deal: &Deal,
@@ -260,26 +237,15 @@ pub fn worlds(
     let mut candidates = Vec::with_capacity(count);
     let mut weights = Vec::with_capacity(count);
     let mut first_seen: HashMap<[Counts; SEATS], usize> = HashMap::with_capacity(count);
-    let mut best: f64 = 0.0;
-    let mut rollout = Rollout::for_replay(decision, &deal.deal(0)?);
+    let mut rollout = Rollout::new(decision, &deal.deal(0)?);
     for sample in 0..count {
         let hands = deal.deal(sample)?;
         let weight = match first_seen.get(&hands) {
             Some(&earlier) => weights[earlier],
             None => {
-                let floor = inference.cutoff * best;
-                let weighing = weigh_until(
-                    &mut rollout,
-                    &hands,
-                    history,
-                    decision.seat,
-                    inference,
-                    floor,
-                );
+                let weighing = weighing(&mut rollout, &hands, history, decision.seat, inference);
                 drawn.replays += 1;
                 drawn.decisions += weighing.decisions;
-                drawn.stopped += u32::from(weighing.stopped);
-                best = best.max(weighing.weight);
                 first_seen.insert(hands, sample);
                 weighing.weight
             }

@@ -13,6 +13,18 @@ use crate::table::SEATS;
 
 /// The file of random floats among the fixtures.
 pub const RANDOM_FILE: &str = "random.txt";
+/// The variants the tool records, one decision file each, named after the variant; other
+/// files in the folder are not read.
+pub const VARIANTS: [&str; 8] = [
+    "plain",
+    "wild1",
+    "wild2",
+    "big_bombs",
+    "deck",
+    "seats",
+    "household",
+    "rules",
+];
 
 /// One rollout as the GDScript rollout played it.
 #[derive(Clone, Debug)]
@@ -57,17 +69,12 @@ pub fn folder() -> PathBuf {
     )
 }
 
-/// Returns the decision fixture files in `folder`, sorted by name.
+/// Returns the decision fixture files of `VARIANTS` found in `folder`, sorted by name.
 pub fn decision_files(folder: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return Vec::new();
-    };
-    let mut files: Vec<PathBuf> = entries
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| {
-            path.extension().is_some_and(|extension| extension == "txt")
-                && path.file_name().is_some_and(|name| name != RANDOM_FILE)
-        })
+    let mut files: Vec<PathBuf> = VARIANTS
+        .iter()
+        .map(|variant| folder.join(format!("{variant}.txt")))
+        .filter(|path| path.is_file())
         .collect();
     files.sort();
     files

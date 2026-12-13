@@ -1,11 +1,11 @@
 //! Plays one sampled deal to the end on per-rank counts, with the rollout policy at every
-//! seat under that seat's own rules and order and with that seat's habits, as `Rollout` does.
+//! seat under that seat's own rules and order, as `Rollout` does.
 
-use crate::decision::{Decision, LeadLiking, TypeBias};
+use crate::decision::Decision;
 use crate::decomposer::HandDecomposer;
 use crate::move_generator;
 use crate::pattern::{Kind, Pattern};
-use crate::policy::{self, Habit, Scratch, View};
+use crate::policy::{self, Scratch, View};
 use crate::ranks::{self, Counts};
 use crate::table::{self, SEATS};
 
@@ -17,10 +17,6 @@ const NO_SEAT: i32 = -1;
 /// One rollout in progress.
 pub struct Rollout<'a> {
     decision: &'a Decision,
-    // Each seat's bonus per play kind and lead liking: the decision's rollout tables or its
-    // replay tables.
-    type_bias: &'a TypeBias,
-    lead_liking: &'a LeadLiking,
     hands: [Counts; SEATS],
     turn: usize,
     current: Option<Pattern>,
@@ -35,34 +31,10 @@ pub struct Rollout<'a> {
 }
 
 impl<'a> Rollout<'a> {
-    /// Starts a rollout of `decision` on the dealt `hands`, each seat playing with its bonus
-    /// from `Decision::type_bias` and its lead liking from `Decision::lead_liking`.
+    /// Starts a rollout of `decision` on the dealt `hands`.
     pub fn new(decision: &'a Decision, hands: &[Counts; SEATS]) -> Self {
-        Self::with_habits(decision, hands, &decision.type_bias, &decision.lead_liking)
-    }
-
-    /// Starts a rollout as `new` does for replaying the round so far, each seat playing with
-    /// its bonus from `Decision::replay_type_bias` and its lead liking from
-    /// `Decision::replay_lead_liking`.
-    pub fn for_replay(decision: &'a Decision, hands: &[Counts; SEATS]) -> Self {
-        Self::with_habits(
-            decision,
-            hands,
-            &decision.replay_type_bias,
-            &decision.replay_lead_liking,
-        )
-    }
-
-    fn with_habits(
-        decision: &'a Decision,
-        hands: &[Counts; SEATS],
-        type_bias: &'a TypeBias,
-        lead_liking: &'a LeadLiking,
-    ) -> Self {
         Self {
             decision,
-            type_bias,
-            lead_liking,
             hands: *hands,
             turn: decision.seat,
             current: decision.current,
@@ -202,10 +174,6 @@ impl<'a> Rollout<'a> {
             &mut self.legal,
             seat_table,
             weights,
-            Habit {
-                type_bias: &self.type_bias[self.turn],
-                lead_liking: &self.lead_liking[self.turn],
-            },
             decomposer,
             &mut self.scratch,
         )
