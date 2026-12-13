@@ -1,5 +1,6 @@
 //! Exposes the search rollouts to GDScript as the `NativeSearch` class: one `roll_many`,
-//! `rank` or `rank_inferred` call per decision, packed arrays in and out.
+//! `rank` or `rank_inferred` call per decision, or one `decide` call for the rollout policy's
+//! play, packed arrays in and out.
 
 use godot::prelude::*;
 use search::deal::Deal;
@@ -33,8 +34,9 @@ impl NativeSearch {
     /// sample by sample: 1 when the searching seat's side wins. The arrays are laid out as
     /// `tools/search_encoding.gd` writes them; `weights` may end with a table of each seat's
     /// bonus per play kind, which every method here plays rollouts with, and another the
-    /// replay of `rank_inferred` and `deals` plays with in its place. Returns an empty array
-    /// for input it cannot read.
+    /// replay of `rank_inferred` and `deals` plays with in its place, then two tables of each
+    /// seat's liking per play kind for the groups it leads, the first for the rollouts and
+    /// the second for the replay. Returns an empty array for input it cannot read.
     #[func]
     fn roll_many(
         &self,
@@ -54,6 +56,30 @@ impl NativeSearch {
             return PackedByteArray::new();
         };
         PackedByteArray::from(search::roll_many(&decision, &samples).as_slice())
+    }
+
+    /// Returns the play the rollout policy makes for the position's seat on the one deal
+    /// `hands` (three hands of per-rank counts in seat order), with the seat's bonus per play
+    /// kind and lead liking from the rollout tables `weights` ends with: Medium's play, or
+    /// the play of a Medium with those habits. The play is laid out as
+    /// `tools/search_encoding.gd` writes one, a pass being type 0. The position's candidates
+    /// are not read. Returns an empty array for input it cannot read.
+    #[func]
+    fn decide(
+        &self,
+        rules: PackedInt64Array,
+        weights: PackedFloat64Array,
+        position: PackedInt64Array,
+        hands: PackedByteArray,
+    ) -> PackedInt64Array {
+        let decision = Decision::decode(rules.as_slice(), weights.as_slice(), position.as_slice());
+        let samples = decision::decode_hands(hands.as_slice());
+        let (Some(decision), Some([hands])) = (decision, samples.as_deref()) else {
+            godot_error!("NativeSearch.decide: cannot read the decision or the hands");
+            return PackedInt64Array::new();
+        };
+        let play = search::policy_play(&decision, hands);
+        PackedInt64Array::from(decision::encode_pattern(&play).as_slice())
     }
 
     /// Ranks the position's candidates, which are every play the seat considers, by

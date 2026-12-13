@@ -1,5 +1,6 @@
 //! One searched decision as a rollout needs it, read from integer arrays: the position, the
-//! seat tables, the candidates, each seat's bonus per play kind and the sampled deals.
+//! seat tables, the candidates, each seat's bonus per play kind and liking per lead kind, and
+//! the sampled deals.
 
 use crate::pattern::{KIND_COUNT, Kind, Pattern};
 use crate::ranks::{self, Counts};
@@ -18,6 +19,9 @@ pub const TYPE_BIAS_LENGTH: usize = SEATS * KIND_COUNT;
 
 /// Each seat's bonus per play kind, seat by seat.
 pub type TypeBias = [[f64; KIND_COUNT]; SEATS];
+/// Each seat's liking per play kind for its leads, seat by seat (`policy::Habit`).
+pub type LeadLiking = [[f64; KIND_COUNT]; SEATS];
+const NO_TABLE: TypeBias = [[0.0; KIND_COUNT]; SEATS];
 
 /// Everything the rollouts of one decision start from.
 #[derive(Clone, Debug, PartialEq)]
@@ -32,6 +36,11 @@ pub struct Decision {
     /// Each seat's bonus per play kind when the round so far is replayed to weigh a dealt
     /// world (`infer`); zeros for none.
     pub replay_type_bias: TypeBias,
+    /// Each seat's liking per play kind for the groups it leads in a rollout; zeros for none.
+    pub lead_liking: LeadLiking,
+    /// Each seat's liking per play kind for its leads when the round so far is replayed;
+    /// zeros for none.
+    pub replay_lead_liking: LeadLiking,
     /// The seat tables.
     pub table: Table,
     /// The landlord's seat.
@@ -50,10 +59,12 @@ pub struct Decision {
 
 impl Decision {
     /// Reads a decision. `rules` holds the rule-set count, then each rule set
-    /// (`RuleSet::decode`). `weights` holds the weights (`Weights::decode`), then optionally
-    /// a table of each seat's bonus per play kind for rollouts, seat by seat, and optionally
-    /// another for the replay; with one table the replay uses it too, with none every bonus
-    /// is zero. `position` holds the landlord, the seat, the trick owner, the
+    /// (`RuleSet::decode`). `weights` holds the weights (`Weights::decode`), then no table,
+    /// one, two or four, each `TYPE_BIAS_LENGTH` values, seat by seat: with one, each seat's
+    /// bonus per play kind for the rollouts and the replay; with two, the bonuses for the
+    /// rollouts, then for the replay; with four, those two, then each seat's liking per play
+    /// kind for its leads in the rollouts, then in the replay. A table not given is zeros.
+    /// `position` holds the landlord, the seat, the trick owner, the
     /// passes, the bomb flag, the number of seat tables (1 or 6), a flag for a play on the
     /// table, that play (`decode_pattern`, zeros when there is none), the candidate count,
     /// the candidates, then each seat table: its rule-set index, rank order and standings.
@@ -61,7 +72,7 @@ impl Decision {
         let rule_sets = decode_rules(rules)?;
         let (weights, biases) = weights.split_at_checked(weights::ENCODED_LENGTH)?;
         let weights = Weights::decode(weights)?;
-        let (type_bias, replay_type_bias) = decode_type_biases(biases)?;
+        let habits = decode_habits(biases)?;
         let header = position.get(..POSITION_HEADER)?;
         let seat_of = |value: i64| usize::try_from(value).ok().filter(|&seat| seat < SEATS);
         let landlord = seat_of(header[0])?;
@@ -104,8 +115,10 @@ impl Decision {
         Some(Self {
             rules: rule_sets,
             weights,
-            type_bias,
-            replay_type_bias,
+            type_bias: habits[0],
+            replay_type_bias: habits[1],
+            lead_liking: habits[2],
+            replay_lead_liking: habits[3],
             table: Table { seats, bombed },
             landlord,
             seat,
@@ -129,22 +142,30 @@ fn decode_rules(values: &[i64]) -> Option<Vec<RuleSet>> {
     (offset == values.len() && count > 0).then_some(rule_sets)
 }
 
-// Reads no table, one, or a rollout table and a replay table.
-fn decode_type_biases(values: &[f64]) -> Option<(TypeBias, TypeBias)> {
+// Reads no table, one, two or four, and returns the rollout bonuses, the replay bonuses, the
+// rollout lead likings and the replay lead likings.
+fn decode_habits(values: &[f64]) -> Option<[TypeBias; 4]> {
     let read = |table: &[f64]| {
-        let mut bias = [[0.0; KIND_COUNT]; SEATS];
-        for (row, values) in bias.iter_mut().zip(table.as_chunks::<KIND_COUNT>().0) {
+        let mut rows = NO_TABLE;
+        for (row, values) in rows.iter_mut().zip(table.as_chunks::<KIND_COUNT>().0) {
             *row = *values;
         }
-        bias
+        rows
     };
-    match values.len() {
-        0 => Some(([[0.0; KIND_COUNT]; SEATS], [[0.0; KIND_COUNT]; SEATS])),
-        TYPE_BIAS_LENGTH => Some((read(values), read(values))),
-        length if length == 2 * TYPE_BIAS_LENGTH => {
-            let (rollouts, replay) = values.split_at(TYPE_BIAS_LENGTH);
-            Some((read(rollouts), read(replay)))
-        }
+    let (tables, rest) = values.as_chunks::<TYPE_BIAS_LENGTH>();
+    if !rest.is_empty() {
+        return None;
+    }
+    match tables {
+        [] => Some([NO_TABLE; 4]),
+        [both] => Some([read(both), read(both), NO_TABLE, NO_TABLE]),
+        [rollouts, replay] => Some([read(rollouts), read(replay), NO_TABLE, NO_TABLE]),
+        [rollouts, replay, leads, replay_leads] => Some([
+            read(rollouts),
+            read(replay),
+            read(leads),
+            read(replay_leads),
+        ]),
         _ => None,
     }
 }

@@ -52,6 +52,12 @@ pub fn side_won(decision: &Decision, winner: i32) -> u8 {
     u8::from(landlord_won == (decision.seat == decision.landlord))
 }
 
+/// Returns the play the rollout policy makes for the decision's seat on the deal `hands`,
+/// with the seat's habits from the decision's rollout tables; a pass only when following.
+pub fn policy_play(decision: &Decision, hands: &[Counts; SEATS]) -> Pattern {
+    Rollout::new(decision, hands).decide()
+}
+
 /// Plays every candidate on every sample and returns the results by sample, then by
 /// candidate: 1 for a win of the searching seat's side, 0 otherwise.
 pub fn roll_many(decision: &Decision, samples: &[[Counts; SEATS]]) -> Vec<u8> {

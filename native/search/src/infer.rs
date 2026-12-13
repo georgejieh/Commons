@@ -5,7 +5,8 @@
 //! A world is weighed by replaying the round from the first lead on the hands it gives each
 //! seat at the start of play (the hand dealt now plus every card the seat has played). At
 //! each past decision of a seat other than the searching one, the rollout policy decides
-//! from that hand, with the seat's bonus per play kind from `Decision::replay_type_bias`; a
+//! from that hand, with the seat's bonus per play kind from `Decision::replay_type_bias` and
+//! its lead liking from `Decision::replay_lead_liking`; a
 //! decision it makes as the seat did keeps the weight, one where it plays another play
 //! multiplies it by `partial`, and one where it passes and the seat played, or the other way
 //! round, by `doubt`.
