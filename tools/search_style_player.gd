@@ -119,7 +119,7 @@ func decide(round_state: RoundState, table: SeatRules, seeded: BotConfig) -> Bot
 	_tally_room(ranking, chosen, arguments, round_state)
 	prep_ms.append((call_started - started) / USEC_PER_MSEC)
 	native_ms.append((finished - call_started) / USEC_PER_MSEC)
-	if _check_left > 0 and not ranking.position.unseen.is_empty():
+	if _check_left > 0:
 		_check(ranking, arguments)
 	return _taken(ranking.plays[chosen])
 
@@ -224,7 +224,7 @@ func _check(ranking: PlayRanking, arguments: Array) -> void:
 	var expected: PackedInt32Array = PackedInt32Array()
 	expected.resize(2 * count)
 	for sample: int in first:
-		var hands: Array[PackedByteArray] = SearchReference.deal_unseen(position, sample)
+		var hands: Array[PackedByteArray] = _reference_deal(ranking, sample)
 		if hands.is_empty():
 			expected.clear()
 			break
@@ -236,6 +236,17 @@ func _check(ranking: PlayRanking, arguments: Array) -> void:
 	if expected != results:
 		differences += 1
 		printerr("ranked decision %d: native first round differs from SearchReference" % checked)
+
+
+# SearchReference's deal of the cards the ranking deals. A tier that does not count cards
+# keeps none in its position, so the ranking's are lent to it for the deal.
+static func _reference_deal(ranking: PlayRanking, sample: int) -> Array[PackedByteArray]:
+	var position: BotPosition = ranking.position
+	var kept: PackedByteArray = position.unseen
+	position.unseen = ranking.unseen
+	var hands: Array[PackedByteArray] = SearchReference.deal_unseen(position, sample)
+	position.unseen = kept
+	return hands
 
 
 # The index of `play` among the ranking's plays: the policy's for its own play.
