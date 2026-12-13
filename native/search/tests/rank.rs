@@ -71,6 +71,7 @@ fn a_ranking_over_every_sample_counts_the_recorded_results() {
             budget: plays * samples,
             first: samples,
             keep: plays,
+            protect: None,
         };
         let tallies = rank::rank(decision, deal, &halving);
         assert_eq!(tallies, Some(expected), "{file}: {}", recorded.header);
@@ -89,6 +90,7 @@ fn a_play_that_empties_the_hand_ends_the_ranking() {
         budget: 1000,
         first: 8,
         keep: 1,
+        protect: None,
     };
     let tallies = rank::rank(&recorded.decision, &deal, &halving).expect("a ranking");
     assert!(
@@ -107,6 +109,7 @@ fn halving_spends_the_budget_and_keeps_the_most_wins() {
         budget: 40 * plays,
         first: 4,
         keep: 1,
+        protect: None,
     };
     let tallies = rank::rank(&recorded.decision, deal, &halving).expect("a ranking");
     let spent: u32 = tallies.iter().map(|tally| tally.deals).sum();
@@ -117,4 +120,43 @@ fn halving_spends_the_budget_and_keeps_the_most_wins() {
     );
     let most = tallies.iter().map(|tally| tally.deals).max().unwrap_or(0);
     assert!(most > 4, "{file}: no play reached a second round");
+}
+
+#[test]
+fn a_protected_play_reaches_the_last_round() {
+    let mut protected_checked = 0;
+    for (file, recorded) in recorded() {
+        let Some(deal) = recorded.deal.as_ref() else {
+            continue;
+        };
+        let plays = recorded.decision.candidates.len();
+        let open = Halving {
+            budget: 40 * plays,
+            first: 4,
+            keep: 1,
+            protect: None,
+        };
+        let Some(tallies) = rank::rank(&recorded.decision, deal, &open) else {
+            continue;
+        };
+        let most = tallies.iter().map(|tally| tally.deals).max().unwrap_or(0);
+        let Some(dropped) = tallies.iter().position(|tally| tally.deals < most) else {
+            continue;
+        };
+        let kept = Halving {
+            protect: Some(dropped),
+            ..open
+        };
+        let tallies = rank::rank(&recorded.decision, deal, &kept).expect("a ranking");
+        let most = tallies.iter().map(|tally| tally.deals).max().unwrap_or(0);
+        assert_eq!(
+            tallies[dropped].deals, most,
+            "{file}: {}: play {dropped} was dropped",
+            recorded.header
+        );
+        let spent: u32 = tallies.iter().map(|tally| tally.deals).sum();
+        assert!(spent as usize <= kept.budget, "{file}: {spent} rollouts");
+        protected_checked += 1;
+    }
+    assert!(protected_checked > 0, "no ranking dropped a play");
 }

@@ -1,7 +1,8 @@
 //! Ranks every play of a decision by how often the searching seat's side wins after it, by
 //! sequential halving: every play is rolled out on the same first deals, the lower half by
 //! wins is dropped, and the survivors get twice the deals in the next round, until the plays
-//! left are few enough to keep, which share the rest of the budget.
+//! left are few enough to keep, which share the rest of the budget. One play may be
+//! protected: it survives every halving in place of the last survivor.
 //!
 //! Cost: about `plays * first` rollouts per round, one round per halving, so reaching `keep`
 //! plays takes about `plays * first * log2(plays / keep)` rollouts; the budget caps the
@@ -22,6 +23,8 @@ pub struct Halving {
     pub first: usize,
     /// Fewest plays left after a halving; these share what the budget has left.
     pub keep: usize,
+    /// The index of a play that is never dropped, such as the seat's own policy play.
+    pub protect: Option<usize>,
 }
 
 /// One play's results.
@@ -82,6 +85,11 @@ pub fn rank(decision: &Decision, deal: &Deal, halving: &Halving) -> Option<Vec<T
         // A stable sort keeps the earlier candidate first among equal wins.
         alive.sort_by(|&a, &b| tallies[b].wins.cmp(&tallies[a].wins));
         alive.truncate(alive.len().div_ceil(2).max(keep));
+        if let Some(kept) = halving.protect.filter(|&kept| kept < plays.len())
+            && !alive.contains(&kept)
+        {
+            *alive.last_mut()? = kept;
+        }
         alive.sort_unstable();
         batch *= 2;
     }

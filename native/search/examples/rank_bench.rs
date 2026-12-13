@@ -1,5 +1,6 @@
 //! Times rankings of the fixtures' decisions: each recorded decision's candidates ranked by
-//! `rank::rank` on samples the library deals. Run with
+//! `rank::rank` on samples the library deals, the first candidate (the policy's play)
+//! protected. Run with
 //! `cargo run --release --example rank_bench -- [budget] [first] [keep]`.
 
 use std::hint::black_box;
@@ -17,6 +18,7 @@ fn main() {
         budget: numbers.first().copied().unwrap_or(1000),
         first: numbers.get(1).copied().unwrap_or(4),
         keep: numbers.get(2).copied().unwrap_or(2),
+        protect: Some(0),
     };
     let files = fixtures::decision_files(&fixtures::folder());
     if files.is_empty() {

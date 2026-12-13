@@ -12,11 +12,6 @@ const USAGE: String = (
 )
 const DEFAULT_EXTENSION: String = "native/search_gd/search_gd.gdextension"
 const DEFAULT_OUT: String = "reports/search_strength.csv"
-## Side B's choices, by name.
-const OPPONENTS: Dictionary[String, BotConfig.Tier] = {
-	"hard": BotConfig.Tier.HARD,
-	"expert": BotConfig.Tier.EXPERT,
-}
 const CSV_HEADER: String = (
 	"deals,seed,samples,candidates,margin,against,wild,big_bombs,games,wins,win_rate,"
 	+ "std_error,landlord_win_rate,peasant_win_rate,searched,overturned,prep_ms,native_ms,"
@@ -40,7 +35,7 @@ func _initialize() -> void:
 	)
 	weights.expert_margin = options.number("margin", stock.expert_margin, 0.0, 1.0)
 	var against: String = options.text("against", "hard")
-	if not OPPONENTS.has(against):
+	if not SearchStrengthMatch.OPPONENTS.has(against):
 		options.refuse("--against takes hard or expert, not '%s'." % against)
 	var check: int = options.integer("check", 0, 0)
 	var extension: String = options.path("extension", DEFAULT_EXTENSION)
@@ -54,7 +49,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var side_a: BotConfig = BotConfig.new(weights, BotConfig.Tier.EXPERT)
-	var side_b: BotConfig = BotConfig.new(stock, OPPONENTS[against])
+	var side_b: BotConfig = BotConfig.new(stock, SearchStrengthMatch.OPPONENTS[against])
 	var match_play: SearchStrengthMatch = SearchStrengthMatch.new(native, side_a, side_b, check)
 	match_play.wild = wild
 	match_play.big_bombs = options.has("big-bombs")

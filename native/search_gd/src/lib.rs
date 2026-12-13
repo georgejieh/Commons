@@ -46,11 +46,12 @@ impl NativeSearch {
 
     /// Ranks the position's candidates, which are every play the seat considers, by
     /// sequential halving over samples the library deals from `deal` (laid out as
-    /// `tools/search_encoding.gd` writes it): at most `budget` rollouts, `first` deals each
-    /// in the first round, never fewer than `keep` plays left after a halving. Returns two
-    /// integers per candidate, in order: the deals it was rolled out on and the deals its
-    /// side won. All are zero when a candidate empties the hand. Returns an empty array for
-    /// input it cannot read or cards it cannot deal.
+    /// `tools/search_encoding.gd` writes it). `halving` holds the most rollouts, the deals
+    /// each play gets in the first round, the fewest plays left after a halving, and the
+    /// index of a play never dropped or -1 for none. Returns two integers per candidate, in
+    /// order: the deals it was rolled out on and the deals its side won. All are zero when a
+    /// candidate empties the hand. Returns an empty array for input it cannot read or cards
+    /// it cannot deal.
     #[func]
     fn rank(
         &self,
@@ -86,9 +87,10 @@ impl NativeSearch {
     }
 }
 
-// Reads the budget, the first round's deals and the plays to keep, each at least 1.
+// Reads the budget, the first round's deals and the plays to keep, each at least 1, and the
+// protected play's index or -1.
 fn decode_halving(values: &[i64]) -> Option<Halving> {
-    let [budget, first, keep] = values else {
+    let [budget, first, keep, protect] = values else {
         return None;
     };
     let read = |value: &i64| usize::try_from(*value).ok().filter(|&value| value > 0);
@@ -96,5 +98,6 @@ fn decode_halving(values: &[i64]) -> Option<Halving> {
         budget: read(budget)?,
         first: read(first)?,
         keep: read(keep)?,
+        protect: usize::try_from(*protect).ok(),
     })
 }
