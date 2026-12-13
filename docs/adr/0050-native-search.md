@@ -29,6 +29,10 @@ The prototype also tries what the time saved can buy:
 - `rank` deals the unseen cards from the game's seeds and ranks the legal plays, not three candidates. Plays that differ only in their kickers count as one, and the best of them by the policy's score stands for the group. Each play gets a few deals, the lower half by wins is dropped, and the plays left get twice the deals, until a budget of rollouts is spent. The policy's play is never dropped, and `tools/search_ranking.gd` puts another play ahead of it only when that play beats it by the Expert's margin.
 - `rank_inferred` deals by how well a deal explains the plays made so far. It draws several times the deals it needs, replays the round on each, lowers a deal's weight for every past decision of another seat that the rollout policy would have made differently there, and keeps deals in proportion to their weights, so a likely deal can be kept more than once. `doubt` is the weight a deal keeps when the policy would have passed and the seat played, or the reverse; `partial` is the weight when both played but not the same cards. The model of every other seat is the rollout policy, Medium, whoever sits there.
 - `SearchStyle` in `tools/` chooses from a ranking as a villager with traits would: it adds a liking for some hand types to each play's win estimate, and may aim for a lower place among the plays whose estimates are within a band of the best; with no other play in the band it takes the first. A play that empties the hand is always taken.
+- A ranking rolls a play out at most once on each distinct deal. Within a decision a rollout is decided by its deal and its first play, so when the resampling repeats a deal the earlier result is counted again.
+- When deals are inferred, `pool` limits the deals kept for a decision, and with them the deals replayed against the plays so far and the deals any play is given.
+- For a peasant, each play's tally counts the deals on which the play leaves its side room: the landlord neither owns the trick nor holds a play that beats it without a bomb or the rocket, and the partner owns the trick or holds such a play. For a pass the trick is the play on the table. `SearchStyle` has a cooperation that adds that share to a play's worth; a negative cooperation is spite.
+- A decision can give each seat a bonus per hand type, which the rollouts and the replay add where the game's scorer adds a villager's `type_bias`, so the search can model a seat that favours some hand types.
 - `tools/search_strength.gd` and `tools/search_styles.gd` play seeded matches through the extension and report the win rate, the time per decision and what each villager plays.
 
 ### Speed
@@ -121,6 +125,57 @@ How far the deals are from the true hands, against Hard, with 4 deals drawn and 
 | 20 to 29 | 0.34 | 0.20 | 0.39 | 0.33 |
 | 30 or more | 0.37 | 0.11 | 0.43 | 0.29 |
 
+Limiting the deals kept, 2,000 games a row against Hard with 4 deals drawn for each kept and doubt 0.1, after repeated deals stopped being rolled out again. Deals tested are the distinct candidate deals replayed for one ranked decision, and the times are the ranking call. The rows ran on different runners, so the times compare only roughly:
+
+| Deals | Win rate | Deals tested | Rollouts played | Mean | 95th percentile | Slowest |
+| --- | --- | --- | --- | --- | --- | --- |
+| Uniform | 57.4% | 0 | 751 | 21 ms | 65 ms | 274 ms |
+| Inferred, no limit | 61.6% | 1,135 | 440 | 82 ms | 197 ms | 596 ms |
+| Inferred, 150 kept | 59.5% | 415 | 200 | 28 ms | 72 ms | 208 ms |
+| Inferred, 100 kept | 58.8% | 288 | 162 | 28 ms | 77 ms | 276 ms |
+| Inferred, 50 kept | 57.9% | 154 | 120 | 11 ms | 36 ms | 186 ms |
+| Inferred, 50 kept of 8 drawn each | 58.7% | 288 | 127 | 17 ms | 49 ms | 188 ms |
+| Inferred, no limit, budget 500 | 58.7% | 602 | 236 | 38 ms | 90 ms | 294 ms |
+
+Against Medium, 100 kept won 71.8%, between the uniform deals' 65.6% and 74.5% with no limit.
+
+Cooperation and spite, 2,000 games a row against Hard on inferred deals with 100 kept. Room is the share of the villager's ranked peasant decisions whose chosen play left room on the true hands. Each win rate is over 1,000 games, a standard error of about 1.5 points:
+
+| Villager | Win rate as peasants | Room |
+| --- | --- | --- |
+| No cooperation | 62.2% | 15.5% |
+| Cooperation 0.1 | 60.7% | 23.0% |
+| Cooperation 0.2 | 60.0% | 23.2% |
+| Cooperation 0.4 | 55.1% | 24.4% |
+| Cooperation 0.2, the partner without | 59.2% | 21.0% |
+| Cooperation 0.2 on uniform deals | 56.0% | 22.8% |
+| Spite 0.2 | 45.4% | 5.7% |
+| Spite 0.2, the partner without | 53.9% | 7.7% |
+
+On uniform deals a peasant side without cooperation won 60.0% with a room of 15.4%.
+
+Weaker traits, 2,000 games a row against Hard on uniform deals, where taking the first place wins 57.4%:
+
+| Villager | Win rate | Leads of a liked type, when one was offered |
+| --- | --- | --- |
+| Likes trios by 0.1 | 54.8% | 55% |
+| Likes trios by 0.2 | 53.4% | 70% |
+| Likes pairs by 0.1 | 52.9% | 49% |
+| Likes pairs by 0.2 | 47.6% | 62% |
+| Aims for the second place, band 0.03 | 49.4% | |
+| Aims for the second place, band 0.05 | 44.1% | |
+| Aims below the first place 3 times in 10, band 0.05 | 49.4% | |
+
+An opponent with a habit, 2,000 games a row on inferred deals with 100 kept. Side B is Medium with a `type_bias` for pairs; 2.0 is the most the game gives a villager that copies the player. The model is whether side A's ranking gives B's seats that bias. The share of pairs is from the match without a model, and for no bias from the match with one:
+
+| B's bias for pairs | Pairs among B's plays | A, no model | A, model in rollouts | A, model in rollouts and replay |
+| --- | --- | --- | --- | --- |
+| 0 | 30.8% | 71.8% | | 71.6% with a bias of 2.0 modelled |
+| 2.0 | 31.3% | 71.5% | 71.5% | 71.8% |
+| 8.0 | 32.5% | 71.7% | 72.5% | 72.1% |
+
+Against Hard with a bias of 8.0, A won 58.3% with no model and 58.6% with the model in both.
+
 ## Consequences
 
 If adopted:
@@ -128,7 +183,9 @@ If adopted:
 - A full search took about 10 ms on one thread of the development PC, 30 times under the deadline, so a decision should finish all its samples on a much slower processor, and the worker pool, the deadline and the grace period would no longer be needed for strength. No minimum-spec machine was measured.
 - More samples did little for the present search: from 48 deals to 768 the win rate moved by 0.7 points, about one standard error. Ranking the legal plays gained about 4 points against Hard and won 54.5% against the 48-deal Expert, and dealing by the plays so far gained about 4 points more against Hard and 9 against Medium. Budgets of 500 and 4,000 rollouts ranked within 0.2 points of each other.
 - A villager can choose from the ranking by traits at the cost of one sort. What a trait costs in strength is measured: a liking of 0.3 for a hand type cost 3 to 14 points, and aiming for the second place within a band of 0.1 cost 26.
-- Dealing by the plays so far took 2.4 to 3.5 times as long as uniform deals at 4 deals drawn for each kept, and its slowest decisions pass the Expert's 300 ms. It needs a limit on the deals it replays before a game can use it.
+- Dealing by the plays so far took 2.4 to 3.5 times as long as uniform deals at 4 deals drawn for each kept, and its slowest decisions pass the Expert's 300 ms. Limiting the deals kept brings the time to that of uniform deals and gives up strength with it: against Hard at a budget of 1,000 the win rate rose with the number of deals tested against the plays so far, from 57.9% at about 150 to 61.6% at about 1,100. In these matches the limit traded strength for time.
+- Cooperation changed how a peasant plays and did not make its side win more in these matches: plays that leave room went from 15.5% to 23%, and the side's win rate fell by 1.5 points at 0.1, 2.2 at 0.2 and 7 at 0.4. On uniform deals a cooperation of 0.2 cost 4 points. Spite of 0.2 cost the side 8 points in one peasant and 17 in both. Cooperation acts on the choice from the ranking, not on which plays the ranking keeps.
+- The game's `type_bias` hardly changed what Medium played: its usual lead, the weakest group, is chosen without the score the bias is added to. A bias of 2.0 for pairs raised Medium's share of pairs by half a point, and modelling it in the search moved no win rate by more than one standard error. A villager's style shows in the choice from a ranking: with a liking of 0.1 a villager led a liked type about half the times it could, and with 0.3 four times in five for trios and nine in ten for chains.
 - `core/` stops being GDScript only. The rule that `core/` is pure logic with no engine dependency still holds for the library, which has none.
 - The policy exists twice. Every change to a rule or to the Medium policy must be made in both, and the recorded-rollout test must run in CI to catch a difference. GDScript stays the reference: the game's own rules, legality checks and the other tiers do not use the library.
 - Releases build the library for Windows, Linux and macOS in CI and ship it with the game; the macOS library is signed before the app that bundles it. The pack check and the export presets need entries for it.
@@ -139,5 +196,6 @@ Open before adoption:
 
 - Whether a search that always finishes can replace the written record of searched decisions. That needs the same result on every platform, so the scoring arithmetic must be checked for operations whose results differ between platforms.
 - A decision that starts with a bomb in the trick has no record yet.
-- Rollouts play Medium at every seat. Rollouts in which each seat plays by its own traits, and the player's seat by the player's recorded habits, are not built.
+- Rollouts can give a seat the game's `type_bias`, which hardly changes its play. A rollout policy whose leads follow a seat's liking, so that a villager's or the player's habit can be modelled, is not built.
+- Dealing by the plays so far replays the round from its first lead on each distinct candidate deal, at every decision. Keeping the deals from a seat's last decision and replaying only the new plays is not built.
 - Ranking with wild ranks, and dealing by the plays so far when a hand is exposed, were not measured.
