@@ -47,6 +47,23 @@ impl<'a> Rollout<'a> {
         }
     }
 
+    /// Starts again from the decision's position on the dealt `hands`, as a new rollout
+    /// would, but keeps the move buffers and the decomposers' storage. The memos are emptied:
+    /// one shared across rollouts fills to its cap and then stores nothing, which makes the
+    /// later rollouts several times slower.
+    pub fn restart(&mut self, hands: &[Counts; SEATS]) {
+        let decision = self.decision;
+        for decomposer in self.decomposers.iter_mut().flatten() {
+            decomposer.clear_memo();
+        }
+        self.hands = *hands;
+        self.turn = decision.seat;
+        self.current = decision.current;
+        self.owner = decision.owner;
+        self.passes = decision.passes;
+        self.bombed = decision.table.bombed;
+    }
+
     /// Applies `play` for the seat to act; a pass passes.
     pub fn step(&mut self, play: &Pattern) {
         if play.kind == Kind::Pass {

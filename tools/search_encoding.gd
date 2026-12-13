@@ -96,6 +96,40 @@ static func position(bot_position: BotPosition, candidates: Array[Pattern]) -> P
 	return values
 
 
+## Returns what the native search deals the unseen cards from, as ExpertSearch.deal_unseen
+## reads it: the search seed, the length of the play history, each seat's hand size, a flag
+## per seat for an exposed hand, then per-rank counts of the seat's own hand, the unseen
+## cards, the kitty, every card the landlord has played, and each seat's exposed hand.
+static func deal(bot_position: BotPosition) -> PackedInt64Array:
+	var view: SeatView = bot_position.view
+	var public: PublicView = view.public
+	var values: PackedInt64Array = PackedInt64Array(
+		[bot_position.config.search_seed, public.history.size()]
+	)
+	for seat: int in Seats.COUNT:
+		values.append(public.remaining[seat])
+	for seat: int in Seats.COUNT:
+		values.append(1 if view.exposed.has(seat) else 0)
+	var landlord_played: PackedByteArray = PackedByteArray()
+	landlord_played.resize(Ranks.COUNT)
+	for play: PublicPlay in public.history:
+		if play.seat == public.landlord and play.pattern.type != Pattern.Type.PASS:
+			for rank: int in Ranks.COUNT:
+				landlord_played[rank] += play.counts[rank]
+	for counts: PackedByteArray in [
+		view.own_counts, bot_position.unseen, public.kitty_counts, landlord_played
+	]:
+		values.append_array(PackedInt64Array(Array(counts)))
+	var none: PackedInt64Array = PackedInt64Array()
+	none.resize(Ranks.COUNT)
+	for seat: int in Seats.COUNT:
+		if view.exposed.has(seat):
+			values.append_array(PackedInt64Array(Array(view.exposed[seat])))
+		else:
+			values.append_array(none)
+	return values
+
+
 ## Returns the sampled deals, each three hands of per-rank counts in seat order.
 static func hands(samples: Array[Array]) -> PackedByteArray:
 	var bytes: PackedByteArray = PackedByteArray()

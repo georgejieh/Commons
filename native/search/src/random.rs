@@ -35,6 +35,30 @@ impl Pcg32 {
         shifted.rotate_right(rotation)
     }
 
+    /// Returns an integer from `low` to `high` inclusive, as `randi_range` draws it.
+    pub fn next_int(&mut self, low: i32, high: i32) -> i32 {
+        if low == high {
+            return low;
+        }
+        let bound = low.abs_diff(high).wrapping_add(1);
+        low.min(high).wrapping_add(self.bounded(bound) as i32)
+    }
+
+    // Draws below `bound` without bias, by dropping the draws under the remainder of 2^32
+    // over `bound`, as PCG's bounded draw does.
+    fn bounded(&mut self, bound: u32) -> u32 {
+        if bound == 0 {
+            return self.next_u32();
+        }
+        let threshold = bound.wrapping_neg() % bound;
+        loop {
+            let drawn = self.next_u32();
+            if drawn >= threshold {
+                return drawn % bound;
+            }
+        }
+    }
+
     /// Returns a float from 0 to 1 as `randf` makes it: a 32-bit float, widened.
     pub fn next_float(&mut self) -> f64 {
         let exponent_source = self.next_u32();
