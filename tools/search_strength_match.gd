@@ -2,9 +2,12 @@ class_name SearchStrengthMatch
 extends RefCounted
 ## Plays seeded duplicate deals between side A and side B under the real round rules and
 ## tallies A's results. A searching seat's decisions are searched in full, every sample
-## played, by one call to the native extension; every other decision goes to Bot.decide_play.
+## played, by one call to the native extension; every other decision goes to Bot.decide_play,
+## unless `decide_a` decides for side A.
 
 const NATIVE_METHOD: String = "roll_many"
+## The extension's class.
+const NATIVE_CLASS: String = "NativeSearch"
 ## The landlord's seat in every game; bidding is not played.
 const LANDLORD: int = 0
 
@@ -41,11 +44,27 @@ var native_usec: int = 0
 var checked: int = 0
 ## Checked decisions whose native results differ from ExpertSearch.roll.
 var differences: int = 0
+## When valid, decides side A's plays in place of `decide`: takes the RoundState, the
+## SeatRules and A's BotConfig seeded for the deal, and returns a BotPlay.
+var decide_a: Callable = Callable()
 
 var _native: Object
 var _side_a: BotConfig
 var _side_b: BotConfig
 var _check_left: int
+
+
+## Loads the extension at `extension` by path and returns a NativeSearch object, or null
+## after printing why it could not.
+static func load_native(extension: String) -> Object:
+	var status: GDExtensionManager.LoadStatus = GDExtensionManager.load_extension(extension)
+	var loaded: bool = (
+		status in [GDExtensionManager.LOAD_STATUS_OK, GDExtensionManager.LOAD_STATUS_ALREADY_LOADED]
+	)
+	if not loaded or not ClassDB.class_exists(NATIVE_CLASS):
+		printerr("Can't load %s (status %d)" % [extension, status])
+		return null
+	return ClassDB.instantiate(NATIVE_CLASS)
 
 
 ## `native` is the extension's NativeSearch object; the first `check` searched decisions of
@@ -102,30 +121,9 @@ func standard_error() -> float:
 	return sqrt(squares / (count - 1) / count)
 
 
-# Returns true when side A won the game. `a_landlord` says which side holds the landlord seat.
-func _play(deal: DealResult, table: SeatRules, configs: Array[BotConfig], a_landlord: bool) -> bool:
-	var round_state: RoundState = RoundState.new(deal, LANDLORD, table)
-	for _action: int in SelfPlay.MAX_ACTIONS:
-		if round_state.is_over():
-			break
-		var seat: int = round_state.seat_to_act()
-		var legal: Array[Pattern] = round_state.legal_moves()
-		var is_a: bool = (seat == LANDLORD) == a_landlord
-		var play: BotPlay = _decide(round_state, table, configs[seat], is_a)
-		var action: RoundAction = RoundAction.new(seat)
-		if not play.is_pass():
-			action = round_state.action_for(play.pattern)
-		if (
-			not SelfPlay.is_offered(play, legal)
-			or round_state.apply(action) != RoundState.Reason.OK
-		):
-			illegal += 1
-			return false
-	var winner: int = round_state.winner()
-	return winner != Seats.NONE and (winner == LANDLORD) == a_landlord
-
-
-func _decide(round_state: RoundState, table: SeatRules, config: BotConfig, is_a: bool) -> BotPlay:
+## Returns the play `config` makes for the seat to act: searched through the extension when
+## the tier searches, else Bot.decide_play. Counts toward A's tallies when `is_a`.
+func decide(round_state: RoundState, table: SeatRules, config: BotConfig, is_a: bool) -> BotPlay:
 	var seat: int = round_state.seat_to_act()
 	var legal: Array[Pattern] = round_state.legal_moves()
 	var view: SeatView = round_state.view_for(seat)
@@ -154,6 +152,33 @@ func _decide(round_state: RoundState, table: SeatRules, config: BotConfig, is_a:
 		if play != decision.fallback:
 			overturned += 1
 	return play
+
+
+# Returns true when side A won the game. `a_landlord` says which side holds the landlord seat.
+func _play(deal: DealResult, table: SeatRules, configs: Array[BotConfig], a_landlord: bool) -> bool:
+	var round_state: RoundState = RoundState.new(deal, LANDLORD, table)
+	for _action: int in SelfPlay.MAX_ACTIONS:
+		if round_state.is_over():
+			break
+		var seat: int = round_state.seat_to_act()
+		var legal: Array[Pattern] = round_state.legal_moves()
+		var is_a: bool = (seat == LANDLORD) == a_landlord
+		var play: BotPlay
+		if is_a and decide_a.is_valid():
+			play = decide_a.call(round_state, table, configs[seat])
+		else:
+			play = decide(round_state, table, configs[seat], is_a)
+		var action: RoundAction = RoundAction.new(seat)
+		if not play.is_pass():
+			action = round_state.action_for(play.pattern)
+		if (
+			not SelfPlay.is_offered(play, legal)
+			or round_state.apply(action) != RoundState.Reason.OK
+		):
+			illegal += 1
+			return false
+	var winner: int = round_state.winner()
+	return winner != Seats.NONE and (winner == LANDLORD) == a_landlord
 
 
 func _check(decision: SearchDecision, results: PackedByteArray) -> void:

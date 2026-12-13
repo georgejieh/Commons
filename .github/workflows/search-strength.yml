@@ -1,7 +1,8 @@
 name: Search strength
 
 # Builds the native search on Linux, checks it against the recorded GDScript rollouts, then
-# plays seeded duplicate deals for each search size below and gathers A's win rates.
+# plays seeded duplicate deals for each search size below and gathers A's win rates, and
+# plays each prototype villager that chooses from a ranking of every play against Hard.
 on:
   workflow_dispatch:
   push:
@@ -137,3 +138,91 @@ jobs:
         with:
           name: search-strength
           path: search_strength.csv
+
+  styles:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    container:
+      image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
+    strategy:
+      fail-fast: false
+      matrix:
+        villager: [best, trios, pairs, chains, bombs, second, third, careless]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: search-gd-linux
+          path: native/target/release
+      - run: godot --headless --path . --import
+      - name: Play
+        shell: bash
+        run: |
+          mkdir -p reports
+          godot --headless --path . --script res://tools/search_styles.gd -- \
+            --deals 1000 --budget 1000 --first 4 --keep 2 --check 5 \
+            --villager "${{ matrix.villager }}" \
+            --out "reports/search_styles_${{ matrix.villager }}.csv" 2>&1 \
+            | head -c 1000000 | tee "reports/search_styles_${{ matrix.villager }}.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: search-styles-${{ matrix.villager }}
+          path: |
+            reports/search_styles_${{ matrix.villager }}.csv
+            reports/search_styles_${{ matrix.villager }}.log
+
+  styles-summary:
+    needs: styles
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: search-styles-*
+          path: results
+          merge-multiple: true
+      - name: Gather the rows
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(results/*.csv)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No villager wrote a CSV." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          head -n 1 "${files[0]}" > search_styles.csv
+          for file in "${files[@]}"; do sed -n 2p "$file" >> search_styles.csv; done
+          {
+            echo "| $(head -n 1 search_styles.csv | sed 's/,/ | /g') |"
+            echo "|$(head -n 1 search_styles.csv | sed 's/[^,]*/---/g; s/,/|/g')|"
+            tail -n +2 search_styles.csv | sed 's/,/ | /g; s/^/| /; s/$/ |/'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Distance between the villagers' hand-type shares
+        shell: python
+        run: |
+          import csv, os
+          with open("search_styles.csv", newline="") as source:
+              rows = list(csv.DictReader(source))
+          shares = [key for key in rows[0] if key.startswith("share_")]
+          names = [row["villager"] for row in rows]
+          lines = ["", "Total variation distance between hand-type shares", ""]
+          lines.append("| | " + " | ".join(names) + " |")
+          lines.append("|---" * (len(names) + 1) + "|")
+          for row in rows:
+              cells = [
+                  "%.3f" % (sum(abs(float(row[k]) - float(other[k])) for k in shares) / 2)
+                  for other in rows
+              ]
+              lines.append("| " + row["villager"] + " | " + " | ".join(cells) + " |")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\n".join(lines) + "\n")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: search-styles
+          path: search_styles.csv

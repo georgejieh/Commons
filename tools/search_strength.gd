@@ -12,7 +12,6 @@ const USAGE: String = (
 )
 const DEFAULT_EXTENSION: String = "native/search_gd/search_gd.gdextension"
 const DEFAULT_OUT: String = "reports/search_strength.csv"
-const NATIVE_CLASS: String = "NativeSearch"
 ## Side B's choices, by name.
 const OPPONENTS: Dictionary[String, BotConfig.Tier] = {
 	"hard": BotConfig.Tier.HARD,
@@ -50,7 +49,7 @@ func _initialize() -> void:
 	if options.failed():
 		quit(2)
 		return
-	var native: Object = _load_native(extension)
+	var native: Object = SearchStrengthMatch.load_native(extension)
 	if native == null:
 		quit(1)
 		return
@@ -71,17 +70,6 @@ func _initialize() -> void:
 	var saved: bool = ToolFiles.write(out, CSV_HEADER + "\n" + row + "\n") == OK
 	var faults: int = match_play.illegal + match_play.differences
 	quit(0 if faults == 0 and saved else 1)
-
-
-static func _load_native(extension: String) -> Object:
-	var status: GDExtensionManager.LoadStatus = GDExtensionManager.load_extension(extension)
-	var loaded: bool = (
-		status in [GDExtensionManager.LOAD_STATUS_OK, GDExtensionManager.LOAD_STATUS_ALREADY_LOADED]
-	)
-	if not loaded or not ClassDB.class_exists(NATIVE_CLASS):
-		printerr("Can't load %s (status %d)" % [extension, status])
-		return null
-	return ClassDB.instantiate(NATIVE_CLASS)
 
 
 static func _row(settings: Array, played: SearchStrengthMatch, seconds: float) -> String:
