@@ -4,12 +4,14 @@ name: Search strength
 # plays seeded duplicate deals for each search size below and gathers A's win rates, and
 # plays each prototype villager that chooses from a ranking of every play against Hard, and
 # the villager that takes the best play at other budgets, against Expert and Medium, and with
-# the unseen cards dealt by how well they explain the plays so far. Each setup's
-# time limit is about three times what it takes on the development PC.
+# the unseen cards dealt by how well they explain the plays so far. A coop/ tag plays only
+# the setups that bound what inferred deals cost, give peasants a cooperation or a spite,
+# and soften the traits. Each setup's time limit is about three times what it takes on the
+# development PC.
 on:
   workflow_dispatch:
   push:
-    tags: ["strength/*", "styles/*", "infer/*"]
+    tags: ["strength/*", "styles/*", "infer/*", "coop/*"]
 
 permissions:
   contents: read
@@ -58,7 +60,7 @@ jobs:
 
   strength:
     needs: build
-    if: ${{ !startsWith(github.ref_name, 'styles/') && !startsWith(github.ref_name, 'infer/') }}
+    if: ${{ !startsWith(github.ref_name, 'styles/') && !startsWith(github.ref_name, 'infer/') && !startsWith(github.ref_name, 'coop/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     container:
@@ -110,7 +112,7 @@ jobs:
 
   summary:
     needs: strength
-    if: ${{ always() && !startsWith(github.ref_name, 'styles/') && !startsWith(github.ref_name, 'infer/') }}
+    if: ${{ always() && !startsWith(github.ref_name, 'styles/') && !startsWith(github.ref_name, 'infer/') && !startsWith(github.ref_name, 'coop/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -149,8 +151,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.minutes }}
     env:
-      # An infer/ tag plays only the setups that compare dealing with and without inference.
-      PLAYS: ${{ matrix.group == 'infer' || !startsWith(github.ref_name, 'infer/') }}
+      # An infer/ tag plays only the setups that compare dealing with and without inference,
+      # and a coop/ tag only the coop group, which no other run plays.
+      PLAYS: ${{ (matrix.group == 'coop') == startsWith(github.ref_name, 'coop/') && (matrix.group == 'infer' || !startsWith(github.ref_name, 'infer/')) }}
     container:
       image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
     strategy:
@@ -178,6 +181,30 @@ jobs:
           - { group: infer, name: best-medium-infer-o4-d0.3, minutes: 180, args: "--villager best --against medium --oversample 4 --doubt 0.3" }
           - { group: infer, name: best-medium-infer-o4-d0.1, minutes: 180, args: "--villager best --against medium --oversample 4 --doubt 0.1" }
           - { group: infer, name: best-medium-infer-o8-d0.03, minutes: 300, args: "--villager best --against medium --oversample 8 --doubt 0.03" }
+          - { group: coop, name: best-o4-d0.1, minutes: 120, args: "--villager best --oversample 4 --doubt 0.1" }
+          - { group: coop, name: best-o4-d0.1-pool150, minutes: 60, args: "--villager best --oversample 4 --doubt 0.1 --pool 150" }
+          - { group: coop, name: best-o4-d0.1-pool100, minutes: 60, args: "--villager best --oversample 4 --doubt 0.1 --pool 100" }
+          - { group: coop, name: best-o4-d0.1-pool50, minutes: 60, args: "--villager best --oversample 4 --doubt 0.1 --pool 50" }
+          - { group: coop, name: best-o4-d0.1-pool100-cutoff0.001, minutes: 60, args: "--villager best --oversample 4 --doubt 0.1 --pool 100 --cutoff 0.001" }
+          - { group: coop, name: best-o8-d0.1-pool50, minutes: 60, args: "--villager best --oversample 8 --doubt 0.1 --pool 50" }
+          - { group: coop, name: best-medium-o4-d0.1-pool100, minutes: 75, args: "--villager best --against medium --oversample 4 --doubt 0.1 --pool 100" }
+          - { group: coop, name: best-budget-500-o4-d0.1, minutes: 120, args: "--villager best --budget 500 --oversample 4 --doubt 0.1" }
+          - { group: coop, name: best-uniform, minutes: 90, args: "--villager best" }
+          - { group: coop, name: helpful-pool100, minutes: 60, args: "--villager helpful --oversample 4 --doubt 0.1 --pool 100" }
+          - { group: coop, name: helpful-pool100-partner-best, minutes: 60, args: "--villager helpful --partner best --oversample 4 --doubt 0.1 --pool 100" }
+          - { group: coop, name: spiteful-pool100, minutes: 60, args: "--villager spiteful --oversample 4 --doubt 0.1 --pool 100" }
+          - { group: coop, name: spiteful-pool100-partner-best, minutes: 60, args: "--villager spiteful --partner best --oversample 4 --doubt 0.1 --pool 100" }
+          - { group: coop, name: helpful-0.1-pool100, minutes: 60, args: "--villager helpful --cooperation 0.1 --oversample 4 --doubt 0.1 --pool 100" }
+          - { group: coop, name: helpful-0.4-pool100, minutes: 60, args: "--villager helpful --cooperation 0.4 --oversample 4 --doubt 0.1 --pool 100" }
+          - { group: coop, name: helpful_chains-pool100, minutes: 60, args: "--villager helpful_chains --oversample 4 --doubt 0.1 --pool 100" }
+          - { group: coop, name: helpful-uniform, minutes: 90, args: "--villager helpful" }
+          - { group: coop, name: trios-liking-0.1, minutes: 90, args: "--villager trios --liking 0.1" }
+          - { group: coop, name: trios-liking-0.2, minutes: 90, args: "--villager trios --liking 0.2" }
+          - { group: coop, name: pairs-liking-0.1, minutes: 90, args: "--villager pairs --liking 0.1" }
+          - { group: coop, name: pairs-liking-0.2, minutes: 90, args: "--villager pairs --liking 0.2" }
+          - { group: coop, name: second-band-0.03, minutes: 90, args: "--villager second --band 0.03" }
+          - { group: coop, name: second-band-0.05, minutes: 90, args: "--villager second --band 0.05" }
+          - { group: coop, name: careless-band-0.05, minutes: 90, args: "--villager careless --band 0.05" }
     steps:
       - if: env.PLAYS == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
