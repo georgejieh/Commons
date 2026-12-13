@@ -4,10 +4,12 @@ A Rust port of the rollout that the Expert bot's search runs, and a GDExtension 
 
 | Path | Contents |
 | --- | --- |
-| `search/` | The library, with no engine dependency: patterns, move generation, the Medium policy, the rollout and `roll_many` |
+| `search/` | The library, with no engine dependency: patterns, move generation, the Medium policy, the rollout, `roll_many`, dealing the unseen cards and ranking every play by sequential halving |
 | `search/tests/replay.rs` | Replays rollouts recorded from GDScript and compares every move |
+| `search/tests/rank.rs` | Deals every recorded sample and compares it with the hands GDScript dealt, and checks the ranking against the recorded results |
 | `search/examples/bench.rs` | Times the recorded rollouts |
-| `search_gd/` | The GDExtension class `NativeSearch`, built with the `godot` crate, and its `.gdextension` file |
+| `search/examples/rank_bench.rs` | Times rankings of the recorded decisions |
+| `search_gd/` | The GDExtension class `NativeSearch`, with `roll_many` and `rank`, built with the `godot` crate, and its `.gdextension` file |
 
 The folder holds a `.gdignore` file, so the editor does not import it, and nothing in the game loads the extension. `tools/native_search_bench.gd` loads it by path.
 
@@ -19,7 +21,7 @@ You need a stable Rust toolchain (built here with 1.100.1) and Godot 4.7.2. Run 
 godot --headless --path . --script res://tools/search_fixtures.gd -- --deals 2
 ```
 
-Plays seeded deals and writes the recorded rollouts to `native/search/tests/fixtures/` (about 6 MB, not committed). Takes about five minutes. Add `--seed N`, `--variants a,b` or `--out DIR`.
+Plays seeded deals and writes the recorded rollouts, with what each decision's unseen cards are dealt from and the hands dealt, to `native/search/tests/fixtures/` (about 6 MB, not committed). Takes about five minutes. Add `--seed N`, `--variants a,b` or `--out DIR`.
 
 ```bash
 cargo test --workspace --release
@@ -31,7 +33,7 @@ Replays every recorded rollout. It fails with the name of the tool above when no
 cargo run --release --example bench -- 5
 ```
 
-Times the recorded rollouts in plain Rust, best of five.
+Times the recorded rollouts in plain Rust, best of five. `cargo run --release --example rank_bench -- 1000 4 2` times rankings of the recorded decisions with a budget of 1,000 rollouts, 4 deals a play in the first round and 2 plays kept.
 
 ```bash
 cargo build --release -p search_gd
@@ -45,5 +47,11 @@ godot --headless --path . --script res://tools/search_strength.gd -- --deals 100
 ```
 
 Plays seeded deals twice with sides swapped, an Expert with the given search size against Hard, and writes its win rate to `reports/search_strength.csv`. Add `--candidates N`, `--margin F`, `--against expert`, `--wild N`, `--big-bombs`, `--seed S`, `--check N` to compare the first N searched decisions with GDScript, or `--out PATH`. Pushing a `strength/<name>` tag runs a set of search sizes at 1,500 deals each on GitHub Actions.
+
+```bash
+godot --headless --path . --script res://tools/search_styles.gd -- --deals 20 --villager all --check 5
+```
+
+Plays seeded duplicate deals for each prototype villager against Hard. The villager ranks every play it may make through `rank`, then picks from the ranking by its traits: a liking per hand type added to each play's win estimate, the place it takes in that order, and a chance of taking a lower one. Writes a row per villager to `reports/search_styles.csv` and prints the distance between the villagers' hand-type shares. Add `--villager NAME`, `--budget N` (rollouts a decision, 1,000 unless set), `--first N` (4), `--keep N` (2), `--wild N`, `--seed S`, `--check N` to compare the first round of N rankings with GDScript, `--extension PATH` or `--out PATH`. The same tag runs every villager at 1,000 deals.
 
 `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --release -- -D warnings` must pass.
