@@ -2,24 +2,35 @@ class_name SearchStyle
 extends RefCounted
 ## A villager's way of choosing from a ranking of its plays: a liking per hand type added to
 ## each play's win estimate, the place it takes in the order that gives, and a chance of
-## taking a lower place. Choosing costs one sort of the plays.
+## taking a lower place, both only among plays whose estimate is close to the best. Choosing
+## costs one sort of the plays.
 
 ## The villager's name in reports.
 var name: String
-## The place taken in the order by worth, 0 being the best; clamped to the plays offered.
+## The place taken in the order by worth, 0 being the best; clamped to the plays in the band.
 var slot: int = 0
-## Chance, from 0 to 1, of taking a place below `slot`, drawn evenly from those below it.
+## Chance, from 0 to 1, of taking a place below `slot`, drawn evenly from those below it in
+## the band.
 var wobble: float = 0.0
+## How far below the best estimate, in win-rate units, a play's estimate may be for `slot`
+## and `wobble` to reach it. The play first by worth is always in the band.
+var band: float = 0.0
 ## Worth added to a play of each type, indexed by Pattern.Type, in win-rate units.
 var liking: PackedFloat64Array = PackedFloat64Array()
 
 
 func _init(
-	style_name: String, place: int, careless: float, liked: Array[Pattern.Type], size: float
+	style_name: String,
+	place: int,
+	careless: float,
+	reach: float,
+	liked: Array[Pattern.Type],
+	size: float
 ) -> void:
 	name = style_name
 	slot = place
 	wobble = careless
+	band = reach
 	liking.resize(Pattern.Type.size())
 	for type: Pattern.Type in liked:
 		liking[type] = size
@@ -41,10 +52,15 @@ func choose(
 		if plays[index].card_count == hand_size:
 			return index
 	var order: Array[int] = by_worth(plays, estimates)
-	var place: int = clampi(slot, 0, order.size() - 1)
-	if careless and place < order.size() - 1:
-		place = stream.next_int(place + 1, order.size() - 1)
-	return order[place]
+	var lowest: float = Array(estimates).max() - band
+	var within: Array[int] = [order[0]]
+	for index: int in order.slice(1):
+		if estimates[index] >= lowest:
+			within.append(index)
+	var place: int = clampi(slot, 0, within.size() - 1)
+	if careless and place < within.size() - 1:
+		place = stream.next_int(place + 1, within.size() - 1)
+	return within[place]
 
 
 ## Returns the indexes of `plays` from the highest worth to the lowest, where worth is the

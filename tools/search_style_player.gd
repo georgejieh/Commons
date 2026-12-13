@@ -18,6 +18,8 @@ var budget: int
 var first: int
 ## Fewest plays left after a halving.
 var keep: int
+## Share of the deals, in wins, by which a play must beat the policy's to outrank it.
+var margin: float
 ## Decisions ranked.
 var ranked: int = 0
 ## Milliseconds per ranked decision in GDScript: the plays, the position and the encoding.
@@ -26,14 +28,20 @@ var prep_ms: PackedFloat64Array = PackedFloat64Array()
 var native_ms: PackedFloat64Array = PackedFloat64Array()
 ## Rollouts per ranked decision.
 var rollouts: PackedInt32Array = PackedInt32Array()
-## Plays offered per ranked decision on the lead.
+## Lean legal plays per ranked decision on the lead, before kicker variants are grouped.
+var lead_legal: PackedInt32Array = PackedInt32Array()
+## Lean legal plays per ranked decision when following, the pass included, before grouping.
+var follow_legal: PackedInt32Array = PackedInt32Array()
+## Plays ranked per ranked decision on the lead, one per kicker group.
 var lead_plays: PackedInt32Array = PackedInt32Array()
-## Plays offered per ranked decision when following, the pass included.
+## Plays ranked per ranked decision when following, one per kicker group and the pass.
 var follow_plays: PackedInt32Array = PackedInt32Array()
 ## A's plays by Pattern.Type over its decisions with more than one play.
 var type_counts: PackedInt32Array = PackedInt32Array()
 ## Ranked decisions whose play taken is the one with the best estimate.
 var top_taken: int = 0
+## Ranked decisions whose play taken is the policy's own.
+var policy_taken: int = 0
 ## Ranked decisions where the best share of won deals belongs to a play dropped before the
 ## last round, which the estimates lower below the plays that outlasted it.
 var top_dropped: int = 0
@@ -55,17 +63,24 @@ var _expert: Callable
 var _check_left: int
 
 
-## `native` is the extension's NativeSearch object. `expert` returns a stock Expert's play
-## for the same arguments as SearchStrengthMatch.decide_a. The first `check` ranked
-## decisions are also compared with ExpertSearch.roll.
+## `native` is the extension's NativeSearch object; `halving` holds the budget, the first
+## round's deals and the plays kept; `outrank_margin` sets `margin`. `expert` returns a stock
+## Expert's play for the same arguments as SearchStrengthMatch.decide_a. The first `check`
+## ranked decisions are also compared with ExpertSearch.roll.
 func _init(
-	native: Object, villager: SearchStyle, halving: Vector3i, expert: Callable, check: int
+	native: Object,
+	villager: SearchStyle,
+	halving: Vector3i,
+	outrank_margin: float,
+	expert: Callable,
+	check: int
 ) -> void:
 	_native = native
 	style = villager
 	budget = halving.x
 	first = halving.y
 	keep = halving.z
+	margin = outrank_margin
 	_expert = expert
 	_check_left = check
 	type_counts.resize(Pattern.Type.size())
@@ -77,7 +92,8 @@ func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> Bot
 	var seat: int = round_state.seat_to_act()
 	var view: SeatView = round_state.view_for(seat)
 	var started: int = Time.get_ticks_usec()
-	var plays: Array[Pattern] = SearchRanking.plays_for(view, round_state.legal_moves())
+	var legal: Array[Pattern] = round_state.legal_moves()
+	var plays: Array[Pattern] = SearchRanking.plays_for(view, legal)
 	if plays.size() == 1:
 		return BotPlay.new(plays[0])
 	var hand_size: int = view.public.remaining[seat]
@@ -90,25 +106,27 @@ func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> Bot
 		none.resize(plays.size())
 		return _taken(plays[style.choose(plays, none, hand_size, stream)])
 	var bot_table: BotTable = BotTable.of_seat(table, seat)
-	var ranking: SearchRanking = SearchRanking.new(view, plays, bot_table, config)
+	var ranking: SearchRanking = SearchRanking.new(view, legal, bot_table, config, margin)
+	if ranking.plays.size() == 1:
+		return _taken(ranking.plays[0])
 	var call_started: int = Time.get_ticks_usec()
 	if not ranking.rank(_native, budget, first, keep):
 		refused += 1
-		return _taken(plays[0])
+		return _taken(ranking.plays[SearchRanking.POLICY])
 	var finished: int = Time.get_ticks_usec()
 	var order: Array[int] = ranking.order()
 	var chosen: int = order[style.choose(
-		_in_order(plays, order), _estimates_in(ranking, order), hand_size, stream
+		_in_order(ranking.plays, order), _estimates_in(ranking, order), hand_size, stream
 	)]
-	_tally(ranking, order, chosen, view.public.current_play == null)
+	_tally(ranking, order, chosen, plays.size())
 	prep_ms.append((call_started - started) / USEC_PER_MSEC)
 	native_ms.append((finished - call_started) / USEC_PER_MSEC)
 	var expert_play: BotPlay = _expert.call(round_state, table, config)
-	if expert_play.pattern.equals(plays[order[0]]):
+	if expert_play.pattern.equals(ranking.plays[order[0]]):
 		expert_same += 1
 	if _check_left > 0:
 		_check(ranking)
-	return _taken(plays[chosen])
+	return _taken(ranking.plays[chosen])
 
 
 ## Returns each hand type's share of A's plays, indexed by Pattern.Type.
@@ -122,19 +140,24 @@ func type_shares() -> PackedFloat64Array:
 	return shares
 
 
-func _tally(ranking: SearchRanking, order: Array[int], chosen: int, leading: bool) -> void:
+# `legal_count` is the plays offered before kicker variants were grouped.
+func _tally(ranking: SearchRanking, order: Array[int], chosen: int, legal_count: int) -> void:
 	ranked += 1
 	rollouts.append(ranking.rollouts())
-	if leading:
+	if ranking.position.view.public.current_play == null:
+		lead_legal.append(legal_count)
 		lead_plays.append(ranking.plays.size())
 		if ranking.plays.any(style.likes):
 			liked_offered += 1
 			if style.likes(ranking.plays[chosen]):
 				liked_taken += 1
 	else:
+		follow_legal.append(legal_count)
 		follow_plays.append(ranking.plays.size())
 	if chosen == order[0]:
 		top_taken += 1
+	if chosen == SearchRanking.POLICY:
+		policy_taken += 1
 	var most: int = Array(ranking.deals).max()
 	if ranking.deals[ranking.best_share()] < most:
 		top_dropped += 1

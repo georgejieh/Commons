@@ -6,6 +6,11 @@ extends RefCounted
 ## unless `decide_a` decides for side A.
 
 const NATIVE_METHOD: String = "roll_many"
+## Side B's choices, by name.
+const OPPONENTS: Dictionary[String, BotConfig.Tier] = {
+	"hard": BotConfig.Tier.HARD,
+	"expert": BotConfig.Tier.EXPERT,
+}
 ## The extension's class.
 const NATIVE_CLASS: String = "NativeSearch"
 ## The landlord's seat in every game; bidding is not played.

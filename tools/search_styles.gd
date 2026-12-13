@@ -1,14 +1,16 @@
 extends SceneTree
 ## Measures how villagers who choose from a ranking of every play differ: for each prototype
 ## villager, plays seeded duplicate deals between side A, that villager deciding by the
-## native search's ranking and its own traits, and side B, the Hard tier. Writes one CSV row
+## native search's ranking and its own traits, and side B, Hard or a stock Expert searched
+## natively. Writes one CSV row
 ## per villager and prints the distance between every two villagers' hand-type shares.
 ## Exits 1 on an illegal action, a ranking the native search refuses, a first round that
 ## differs from GDScript under --check, or when the extension does not load.
 
 const USAGE: String = (
 	"search_styles.gd -- [--deals N] [--seed S] [--villager NAME|all] [--budget N]"
-	+ " [--first N] [--keep N] [--wild N] [--check N] [--extension PATH] [--out PATH]"
+	+ " [--first N] [--keep N] [--margin F] [--against hard|expert] [--wild N] [--check N]"
+	+ " [--extension PATH] [--out PATH]"
 )
 const DEFAULT_EXTENSION: String = "native/search_gd/search_gd.gdextension"
 const DEFAULT_OUT: String = "reports/search_styles.csv"
@@ -28,11 +30,13 @@ const CHAINS: Array[Pattern.Type] = [
 ]
 const BOMBS: Array[Pattern.Type] = [Pattern.Type.BOMB, Pattern.Type.ROCKET]
 const CSV_HEAD: String = (
-	"villager,slot,wobble,liked,liking,deals,seed,budget,first,keep,wild,games,wins,win_rate,"
-	+ "std_error,landlord_win_rate,peasant_win_rate,ranked,rollouts_mean,prep_ms_mean,"
-	+ "prep_ms_p95,prep_ms_max,native_ms_mean,native_ms_p95,native_ms_max,lead_plays_median,"
-	+ "lead_plays_p95,lead_plays_max,follow_plays_median,follow_plays_p95,follow_plays_max,"
-	+ "top_taken,top_dropped,expert_same,liked_leads,liked_lead_share"
+	"villager,slot,wobble,band,liked,liking,deals,seed,budget,first,keep,margin,against,wild,"
+	+ "games,wins,win_rate,std_error,landlord_win_rate,peasant_win_rate,ranked,rollouts_mean,"
+	+ "prep_ms_mean,prep_ms_p95,prep_ms_max,native_ms_mean,native_ms_p95,native_ms_max,"
+	+ "lead_legal_median,lead_legal_p95,lead_legal_max,follow_legal_median,follow_legal_p95,"
+	+ "follow_legal_max,lead_plays_median,lead_plays_p95,lead_plays_max,follow_plays_median,"
+	+ "follow_plays_p95,follow_plays_max,top_taken,top_dropped,policy_taken,expert_same,"
+	+ "liked_leads,liked_lead_share"
 )
 const CSV_TAIL: String = "checked,differences,refused,illegal,seconds"
 const P95: float = 0.95
@@ -49,6 +53,10 @@ func _initialize() -> void:
 		options.integer("first", 4, 1),
 		options.integer("keep", 2, 1)
 	)
+	var margin: float = options.number("margin", BotConfig.DEFAULT_WEIGHTS.expert_margin, 0.0, 1.0)
+	var against: String = options.text("against", "hard")
+	if not SearchStrengthMatch.OPPONENTS.has(against):
+		options.refuse("--against takes hard or expert, not '%s'." % against)
 	var check: int = options.integer("check", 0, 0)
 	var wild: int = options.integer("wild", 0, 0, TournamentRun.MAX_WILD)
 	var extension: String = options.path("extension", DEFAULT_EXTENSION)
@@ -65,23 +73,18 @@ func _initialize() -> void:
 	var all_shares: Array[PackedFloat64Array] = []
 	var faults: int = 0
 	print(lines[0])
+	var settings: Array = [deals, first_seed, halving.x, halving.y, halving.z, margin]
+	settings.append_array([against, wild])
 	for villager: SearchStyle in chosen:
 		var started: int = Time.get_ticks_msec()
-		var match_play: SearchStrengthMatch = SearchStrengthMatch.new(
-			native,
-			BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT),
-			BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.HARD),
-			0
-		)
-		match_play.wild = wild
+		var match_play: SearchStrengthMatch = _match(native, against, wild)
 		var player: SearchStylePlayer = SearchStylePlayer.new(
-			native, villager, halving, match_play.decide.bind(false), check
+			native, villager, halving, margin, match_play.decide.bind(false), check
 		)
 		match_play.decide_a = player.decide
 		for deal_seed: int in range(first_seed, first_seed + deals):
 			match_play.play_deal(deal_seed)
 		var seconds: float = (Time.get_ticks_msec() - started) / MSEC_PER_SEC
-		var settings: Array = [deals, first_seed, halving.x, halving.y, halving.z, wild]
 		lines.append(_row(player, match_play, settings, seconds))
 		print(lines[-1])
 		all_shares.append(player.type_shares())
@@ -95,14 +98,15 @@ func _initialize() -> void:
 static func villagers() -> Array[SearchStyle]:
 	var none: Array[Pattern.Type] = []
 	return [
-		SearchStyle.new("best", 0, 0.0, none, 0.0),
-		SearchStyle.new("trios", 0, 0.0, TRIOS, LIKING),
-		SearchStyle.new("pairs", 0, 0.0, PAIRS, LIKING),
-		SearchStyle.new("chains", 0, 0.0, CHAINS, LIKING),
-		SearchStyle.new("bombs", 0, 0.0, BOMBS, LIKING),
-		SearchStyle.new("second", 1, 0.0, none, 0.0),
-		SearchStyle.new("third", 2, 0.0, none, 0.0),
-		SearchStyle.new("careless", 0, 0.3, none, 0.0),
+		SearchStyle.new("best", 0, 0.0, 0.0, none, 0.0),
+		SearchStyle.new("trios", 0, 0.0, 0.0, TRIOS, LIKING),
+		SearchStyle.new("pairs", 0, 0.0, 0.0, PAIRS, LIKING),
+		SearchStyle.new("chains", 0, 0.0, 0.0, CHAINS, LIKING),
+		SearchStyle.new("bombs", 0, 0.0, 0.0, BOMBS, LIKING),
+		SearchStyle.new("second", 1, 0.0, 0.1, none, 0.0),
+		SearchStyle.new("third", 2, 0.0, 0.1, none, 0.0),
+		SearchStyle.new("careless", 0, 0.3, 0.2, none, 0.0),
+		SearchStyle.new("loose", 0, 0.5, 0.3, none, 0.0),
 	]
 
 
@@ -121,6 +125,19 @@ static func quantile(values: Array, share: float) -> float:
 	var sorted: Array = values.duplicate()
 	sorted.sort()
 	return float(sorted[clampi(ceili(share * sorted.size()) - 1, 0, sorted.size() - 1)])
+
+
+# A stock Expert's config for side A, whose search seed and weights the ranking uses, and
+# side B's tier by name.
+static func _match(native: Object, against: String, wild: int) -> SearchStrengthMatch:
+	var match_play: SearchStrengthMatch = SearchStrengthMatch.new(
+		native,
+		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT),
+		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, SearchStrengthMatch.OPPONENTS[against]),
+		0
+	)
+	match_play.wild = wild
+	return match_play
 
 
 static func _chosen(options: ToolOptions, wanted: String) -> Array[SearchStyle]:
@@ -150,7 +167,7 @@ static func _row(
 		if style.liking[type] != 0.0:
 			var type_name: String = Pattern.Type.keys()[type]
 			liked.append(type_name.to_lower())
-	var values: Array = [style.name, style.slot, style.wobble, "+".join(liked)]
+	var values: Array = [style.name, style.slot, style.wobble, style.band, "+".join(liked)]
 	values.append(Array(style.liking).max())
 	values.append_array(settings)
 	(
@@ -170,12 +187,15 @@ static func _row(
 	)
 	for times: PackedFloat64Array in [player.prep_ms, player.native_ms]:
 		values.append_array(_spread(Array(times), "%.3f"))
-	for counts: PackedInt32Array in [player.lead_plays, player.follow_plays]:
+	for counts: PackedInt32Array in [
+		player.lead_legal, player.follow_legal, player.lead_plays, player.follow_plays
+	]:
 		values.append_array(
 			[quantile(Array(counts), MEDIAN), quantile(Array(counts), P95), _top(Array(counts))]
 		)
 	values.append("%.4f" % _rate(player.top_taken, player.ranked))
 	values.append("%.4f" % _rate(player.top_dropped, player.ranked))
+	values.append("%.4f" % _rate(player.policy_taken, player.ranked))
 	values.append("%.4f" % _rate(player.expert_same, player.ranked))
 	values.append(player.liked_offered)
 	values.append("%.4f" % _rate(player.liked_taken, player.liked_offered))

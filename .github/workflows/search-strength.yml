@@ -2,11 +2,13 @@ name: Search strength
 
 # Builds the native search on Linux, checks it against the recorded GDScript rollouts, then
 # plays seeded duplicate deals for each search size below and gathers A's win rates, and
-# plays each prototype villager that chooses from a ranking of every play against Hard.
+# plays each prototype villager that chooses from a ranking of every play against Hard, and
+# the villager that takes the best play at other budgets and against Expert. Each setup's
+# time limit is about three times what it takes on the development PC.
 on:
   workflow_dispatch:
   push:
-    tags: ["strength/*"]
+    tags: ["strength/*", "styles/*"]
 
 permissions:
   contents: read
@@ -55,6 +57,7 @@ jobs:
 
   strength:
     needs: build
+    if: ${{ !startsWith(github.ref_name, 'styles/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     container:
@@ -106,7 +109,7 @@ jobs:
 
   summary:
     needs: strength
-    if: always()
+    if: ${{ always() && !startsWith(github.ref_name, 'styles/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -141,14 +144,29 @@ jobs:
 
   styles:
     needs: build
+    if: ${{ !startsWith(github.ref_name, 'strength/') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: ${{ matrix.minutes }}
     container:
       image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
     strategy:
       fail-fast: false
       matrix:
-        villager: [best, trios, pairs, chains, bombs, second, third, careless]
+        include:
+          - { name: best, minutes: 90, args: "--villager best" }
+          - { name: trios, minutes: 90, args: "--villager trios" }
+          - { name: pairs, minutes: 90, args: "--villager pairs" }
+          - { name: chains, minutes: 90, args: "--villager chains" }
+          - { name: bombs, minutes: 90, args: "--villager bombs" }
+          - { name: second, minutes: 90, args: "--villager second" }
+          - { name: third, minutes: 90, args: "--villager third" }
+          - { name: careless, minutes: 90, args: "--villager careless" }
+          - { name: loose, minutes: 90, args: "--villager loose" }
+          - { name: best-budget-500, minutes: 60, args: "--villager best --budget 500" }
+          - { name: best-budget-2000, minutes: 120, args: "--villager best --budget 2000" }
+          - { name: best-budget-4000, minutes: 210, args: "--villager best --budget 4000" }
+          - { name: best-expert-1000, minutes: 90, args: "--villager best --against expert" }
+          - { name: best-expert-4000, minutes: 220, args: "--villager best --budget 4000 --against expert" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -164,21 +182,20 @@ jobs:
         run: |
           mkdir -p reports
           godot --headless --path . --script res://tools/search_styles.gd -- \
-            --deals 1000 --budget 1000 --first 4 --keep 2 --check 5 \
-            --villager "${{ matrix.villager }}" \
-            --out "reports/search_styles_${{ matrix.villager }}.csv" 2>&1 \
-            | head -c 1000000 | tee "reports/search_styles_${{ matrix.villager }}.log"
+            --deals 1000 --budget 1000 --first 4 --keep 2 --check 5 ${{ matrix.args }} \
+            --out "reports/search_styles_${{ matrix.name }}.csv" 2>&1 \
+            | head -c 1000000 | tee "reports/search_styles_${{ matrix.name }}.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: search-styles-${{ matrix.villager }}
+          name: search-styles-${{ matrix.name }}
           path: |
-            reports/search_styles_${{ matrix.villager }}.csv
-            reports/search_styles_${{ matrix.villager }}.log
+            reports/search_styles_${{ matrix.name }}.csv
+            reports/search_styles_${{ matrix.name }}.log
 
   styles-summary:
     needs: styles
-    if: always()
+    if: ${{ always() && !startsWith(github.ref_name, 'strength/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -196,8 +213,11 @@ jobs:
             echo "No villager wrote a CSV." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          head -n 1 "${files[0]}" > search_styles.csv
-          for file in "${files[@]}"; do sed -n 2p "$file" >> search_styles.csv; done
+          echo "setup,$(head -n 1 "${files[0]}")" > search_styles.csv
+          for file in "${files[@]}"; do
+            setup=$(basename "$file" .csv)
+            echo "${setup#search_styles_},$(sed -n 2p "$file")" >> search_styles.csv
+          done
           {
             echo "| $(head -n 1 search_styles.csv | sed 's/,/ | /g') |"
             echo "|$(head -n 1 search_styles.csv | sed 's/[^,]*/---/g; s/,/|/g')|"
@@ -210,7 +230,7 @@ jobs:
           with open("search_styles.csv", newline="") as source:
               rows = list(csv.DictReader(source))
           shares = [key for key in rows[0] if key.startswith("share_")]
-          names = [row["villager"] for row in rows]
+          names = [row["setup"] for row in rows]
           lines = ["", "Total variation distance between hand-type shares", ""]
           lines.append("| | " + " | ".join(names) + " |")
           lines.append("|---" * (len(names) + 1) + "|")
@@ -219,7 +239,7 @@ jobs:
                   "%.3f" % (sum(abs(float(row[k]) - float(other[k])) for k in shares) / 2)
                   for other in rows
               ]
-              lines.append("| " + row["villager"] + " | " + " | ".join(cells) + " |")
+              lines.append("| " + row["setup"] + " | " + " | ".join(cells) + " |")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               summary.write("\n".join(lines) + "\n")
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
