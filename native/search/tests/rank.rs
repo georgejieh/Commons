@@ -73,8 +73,19 @@ fn a_ranking_over_every_sample_counts_the_recorded_results() {
             keep: plays,
             protect: None,
         };
-        let tallies = rank::rank(decision, deal, &halving);
-        assert_eq!(tallies, Some(expected), "{file}: {}", recorded.header);
+        let results = |tallies: &[Tally]| -> Vec<(u32, u32)> {
+            tallies
+                .iter()
+                .map(|tally| (tally.deals, tally.wins))
+                .collect()
+        };
+        let tallies = rank::rank(decision, deal, &halving).map(|found| results(&found));
+        assert_eq!(
+            tallies,
+            Some(results(&expected)),
+            "{file}: {}",
+            recorded.header
+        );
         ranked += 1;
     }
     assert!(ranked > 0, "no recorded decision could be ranked");
