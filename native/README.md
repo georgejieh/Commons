@@ -40,4 +40,10 @@ godot --headless --path . --script res://tools/native_search_bench.gd -- --deals
 
 Builds the extension, then runs the same decisions through GDScript and through the extension, checks the results match and prints both times. The GDScript side takes several minutes.
 
+```bash
+godot --headless --path . --script res://tools/search_strength.gd -- --deals 100 --samples 192
+```
+
+Plays seeded deals twice with sides swapped, an Expert with the given search size against Hard, and writes its win rate to `reports/search_strength.csv`. Add `--candidates N`, `--margin F`, `--against expert`, `--wild N`, `--big-bombs`, `--seed S`, `--check N` to compare the first N searched decisions with GDScript, or `--out PATH`. Pushing a `strength/<name>` tag runs a set of search sizes at 1,500 deals each on GitHub Actions.
+
 `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --release -- -D warnings` must pass.
