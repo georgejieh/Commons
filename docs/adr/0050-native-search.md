@@ -1,40 +1,58 @@
-# ADR 0050: The Expert search can run in a native library
+# ADR 0050: Villagers choose their plays from a ranking made by a native library
 
-- Status: Proposed (2026-12-12, measurements added 2026-12-13). A measured prototype exists; the game does not use it.
+- Status: Accepted (2026-12-13). Proposed 2026-12-12 as a measured prototype. Supersedes the search, the deadline and the worker pool of [ADR 0030](0030-searched-decisions.md), and the parts of [ADR 0009](0009-bots-and-the-core-boundary.md), [ADR 0011](0011-tier-strength-bar.md) and [ADR 0037](0037-stability.md) that describe them.
 
 ## Context
 
-The Expert tier decides by search: it deals the unseen cards up to 48 times and plays each deal out for up to three candidate plays, with the Medium policy at every seat ([ADR 0030](0030-searched-decisions.md)). In GDScript one full search takes about a second on one thread of the development PC, against a deadline of 300 ms. The game therefore spreads samples over worker threads, stops at the deadline, and decides on the samples that finished. Three costs follow:
+The Expert tier decided by search: it dealt the unseen cards up to 48 times and played each deal out for up to three candidate plays, with the Medium policy at every seat ([ADR 0030](0030-searched-decisions.md)). In GDScript one full search took about a second on one thread of the development PC, against a deadline of 300 ms. The game therefore spread samples over worker threads, stopped at the deadline, and decided on the samples that finished. Three costs followed:
 
-- How well Expert plays depends on the player's processor. A decision that finishes fewer than 12 samples keeps the unsearched play.
-- A decision depends on the clock, so every searched decision is written to the run record for replay.
-- The tools that play many games (balance, soak, tournament) spend most of their time in rollouts, and the nightly balance run lowers Expert to 12 samples to fit its time limit.
+- How well Expert played depended on the player's processor. A decision that finished fewer than 12 samples kept the unsearched play.
+- A decision depended on the clock, so every searched decision was written to the run record for replay.
+- The tools that play many games (balance, soak, tournament) spent most of their time in rollouts, and the nightly balance run lowered Expert to 12 samples to fit its time limit.
 
 No other part of the game that was measured is slow: classification, move generation and the other tiers' decisions take microseconds to a few milliseconds ([docs/perf.md](../perf.md)).
 
+The villagers were also meant to differ in how they play, not only in how well. Their one trait for hand types, a bonus the scorer added to a play's score, hardly changed what they played (see the measurements).
+
 ## Decision
 
-Proposed: keep the rules and the policy in GDScript as the reference, and run the rollouts of a search in a Rust library called once per decision.
+A Rust library ranks a villager's plays by rollouts, and the villager chooses from the ranking by its traits. The rules, the legality checks and the tiers' policies stay in GDScript, which remains the reference.
 
-The prototype in `native/` does this without changing the game:
+The library:
 
-- `native/search` is a Rust library with no engine dependency. It holds the parts a rollout reaches: patterns, the comparator, lean move generation, rule sets, wild ranks, the per-seat tables, the hand decomposer with its memo, and the Medium lead and follow policy. Its entry point, `roll_many`, takes one position, the sampled deals and the candidate plays, and returns a win or a loss for each pair.
-- `native/search_gd` wraps `roll_many` as a GDExtension class with the `godot` crate (gdext 0.5.6, API level 4.7). Inputs and results cross as packed arrays, so a decision is one call.
-- Choosing the candidates, dealing the unseen cards and picking the best play stay in GDScript. Weights and rules are read from the loaded Resources and passed in.
-- `tools/search_fixtures.gd` plays seeded deals and records every rollout of every searched decision: its inputs, its winner and each move. The library's tests replay the records and compare move by move.
-- `tools/native_search_bench.gd` loads the extension by path, runs the same decisions through `ExpertSearch.roll` and through the extension, checks the results match and times both.
+- `native/search` is Rust with no engine dependency. It holds what a rollout reaches (patterns, the comparator, lean move generation, rule sets, wild ranks, the per-seat tables, the hand decomposer and the Medium lead and follow policy), the dealing of the unseen cards, and the ranking.
+- `native/search_gd` exposes it to GDScript as the class `NativeSearch` with the `godot` crate (gdext 0.5.6, API level 4.7). A decision crosses as packed arrays in one call.
+- A ranking gives each play a few deals, drops the lower half by wins and gives the plays left twice the deals, until a budget of rollouts is spent. The tier's policy play is never dropped. Plays that differ only in their kickers are ranked as one.
+- Deals are uniform over the unseen cards, or inferred: several candidate deals are drawn for each one kept, the round so far is replayed on each, a deal loses weight for every past decision of another seat that the Medium policy would have made differently, and deals are kept in proportion to their weights. A limit on the deals kept bounds the time.
+- For a peasant, the ranking also counts the deals on which a play leaves its side room: the landlord cannot beat the standing play without a bomb or the rocket, and the partner owns it or can beat it the same way.
+- A ranking can run on a thread the library owns, which never calls into the engine, so the game's frame does not wait for it.
 
-The prototype also tries what the time saved can buy:
+The choice:
 
-- `rank` deals the unseen cards from the game's seeds and ranks the legal plays, not three candidates. Plays that differ only in their kickers count as one, and the best of them by the policy's score stands for the group. Each play gets a few deals, the lower half by wins is dropped, and the plays left get twice the deals, until a budget of rollouts is spent. The policy's play is never dropped, and `tools/search_ranking.gd` puts another play ahead of it only when that play beats it by the Expert's margin.
-- `rank_inferred` deals by how well a deal explains the plays made so far. It draws several times the deals it needs, replays the round on each, lowers a deal's weight for every past decision of another seat that the rollout policy would have made differently there, and keeps deals in proportion to their weights, so a likely deal can be kept more than once. `doubt` is the weight a deal keeps when the policy would have passed and the seat played, or the reverse; `partial` is the weight when both played but not the same cards. The model of every other seat is the rollout policy, Medium, whoever sits there.
-- `SearchStyle` in `tools/` chooses from a ranking as a villager with traits would: it adds a liking for some hand types to each play's win estimate, and may aim for a lower place among the plays whose estimates are within a band of the best; with no other play in the band it takes the first. A play that empties the hand is always taken.
-- A ranking rolls a play out at most once on each distinct deal. Within a decision a rollout is decided by its deal and its first play, so when the resampling repeats a deal the earlier result is counted again.
-- When deals are inferred, `pool` limits the deals kept for a decision, and with them the deals replayed against the plays so far and the deals any play is given.
-- For a peasant, each play's tally counts the deals on which the play leaves its side room: the landlord neither owns the trick nor holds a play that beats it without a bomb or the rocket, and the partner owns the trick or holds such a play. For a pass the trick is the play on the table. `SearchStyle` has a cooperation that adds that share to a play's worth; a negative cooperation is spite.
-- A decision can give each seat a bonus per hand type, which the rollouts and the replay add where the game's scorer adds a villager's `type_bias`, so the search can model a seat that favours some hand types.
-- A seat can have a lead habit, a liking per hand type. When it leads and none of going out, a forced win or feeding its partner decides the lead, it leads the weakest of its groups of the type it likes best: the groups are those of the hand's split into plays with the 2s, jokers and bombs left out, and the weakest has the most cards below 10. Rollouts and the replay each take their own habits, and the extension returns the policy's play for one seat, so a match can seat a Medium with a habit.
-- `tools/search_strength.gd` and `tools/search_styles.gd` play seeded matches through the extension and report the win rate, the time per decision and what each villager plays.
+- Every villager that is not scripted and is not slacking ranks its plays. A play's worth is its win estimate, plus the villager's liking for its hand type, plus, for a peasant, a room weight times the play's room. The villager takes the play of highest worth, its tier's policy play on a tie. A play that empties the hand is taken without a ranking.
+- Expert ranks on inferred deals (4 drawn for each kept, doubt and partial 0.1, 150 kept) and counts a play above its policy play when it wins more of the same deals by a margin of 0.125. Easy, Medium and Hard rank on uniform deals, and a play's estimate never counts for more than their policy play's. They leave their own play only for a type they like or for room, so the tiers keep their strength order.
+- A family likes some hand types at one of three levels, worth 0.1, 0.2 or 0.3 of win estimate. A villager that copies the player takes its likings from the hand types the player has played, 0.3 for the most played and the rest in proportion.
+- The room weight comes from the cooperation trait (0, 0.05 or 0.1) and rises with loyalty. A grudge against the partner turns it toward a negative weight of 0.2, so a villager with a grudge takes plays its partner cannot follow.
+- A ranking is skipped when it could not change the play: the tier is not Expert, the room weight is 0 and no ranked play is of a type liked more than the policy play's.
+- The numbers are in `BotWeights` and `PersonalityTable`. The budget is 1,000 rollouts, 4 deals in the first round and 2 plays kept.
+
+Where it runs:
+
+- `core/bots` holds the ranking's data and arithmetic (`PlayRanking`, `PlayChoice`) and never calls the library. `game/bots` makes the call (`PlayRanker`), finding the class by name so that every script loads without it.
+- The run loop stands still for each such villager, as it does for the player. In the game the controller starts the ranking on the library's thread and polls it each frame. Tools and tests rank blocking on the calling thread, with the same result.
+- Every such villager's play is written to the run record and a resume replays it without ranking again, so a resume does not depend on the library's build or platform.
+- Without the library the game logs one error that names the build command, and villagers play their tiers' policy plays.
+- The library is built from source by `bash tools/build_native.sh` into a folder git ignores. CI builds it before the tests and the exports, and each package carries it beside the game's binary.
+- The Linux library that ships is linked against glibc 2.28, from 2018, because the engine asks for a Linux distribution released after 2018; built plainly in the CI container it needed 2.34.
+- The game is built for Windows and Linux on x86_64. There is no macOS build: no Mac is at hand to test one on, and an untested build would be a claim nobody has checked.
+
+Removed: the GDScript search with its candidates, samples, deadline and grace period, the worker-pool runner, the tool that measured Expert at its deadline, the scorer's bonus per hand type, and the option that lowered Expert's samples in the balance and soak runs. `SearchReference` keeps the GDScript rollout and uniform deal, which the library is checked against.
+
+Tried in the prototype and not adopted, with their measurements below: more samples for the old search, aiming for a lower place in the ranking, and telling the search an opponent's habit.
+
+## Measurements
+
+The matches below were played with the prototype on 2026-12-12 and 2026-12-13. They name some things that were not adopted: `type_bias` is the scorer's bonus per hand type, a lead habit is a model of what a seat likes to lead, and cooperation is the room weight.
 
 ### Speed
 
@@ -187,27 +205,67 @@ An opponent with a lead habit, 2,000 games a row on inferred deals with no limit
 | Villager that likes pairs | 72.4% | 68.3% | | 67.7% | 0.306, 0.302 |
 | Villager that likes chains | 88.2% | 57.5% | | 57.1% | 0.331, 0.330 |
 
+### The game's settings
+
+GitHub-hosted Linux runners, one thread a match, 2026-12-13, played through the game's own ranking and choice after adoption: 1,000 seeded deals, 2,000 games a row, against Hard unless a row says otherwise. The standard error of a win rate is 0.8 to 0.9 points. Each match compared the first round of its first rankings with GDScript and found no difference, and no match saw an illegal play or a ranking refused.
+
+An Expert with no traits. Time is the mean for one decision, with encoding:
+
+| Ranking | Side B | Win rate | Mean |
+| --- | --- | --- | --- |
+| The game's: budget 1,000, 4 deals drawn for each kept, 150 kept | Hard | 59.5% | 24 ms |
+| The same | Medium | 72.3% | 15 ms |
+| Uniform deals | Hard | 57.4% | 23 ms |
+| No limit on the deals kept | Hard | 61.6% | 57 ms |
+| 100 kept | Hard | 58.8% | 18 ms |
+| Budget 500 | Hard | 59.4% | 17 ms |
+| The game's, one wild rank | Hard | 60.3% | 43 ms |
+| The game's, one wild rank and big bombs | Hard | 60.4% | 53 ms |
+
+A config of each tier with no traits, and each family's own config with no drift. A family differs from its tier by its other traits too, so the difference is not the cost of its liking alone. Leads of a liked type are counted among the leads where one was offered; room is the share of ranked peasant decisions whose play left room on the true hands; the times are the ranking call:
+
+| Villager | Tier | Likes | Liking | Room weight | Win rate | Leads of a liked type | Room | Mean | 95th percentile | Slowest |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No traits | Easy | | | | 27.5% | | | not ranked | | |
+| Chen | Easy | bombs | 0.3 | 0 | 21.9% | 75% | 1% | 81 ms | 138 ms | 233 ms |
+| Gao | Easy | pairs | 0.2 | 0 | 24.2% | 75% | 7% | 35 ms | 94 ms | 197 ms |
+| Liu | Easy | pairs | 0.3 | 0 | 23.7% | 84% | 7% | 45 ms | 115 ms | 234 ms |
+| Xu | Easy | trios | 0.1 | 0.1 | 33.1% | 69% | 19% | 36 ms | 109 ms | 288 ms |
+| No traits | Medium | | | | 43.7% | | | not ranked | | |
+| Li | Medium | trios | 0.3 | 0.05 | 40.7% | 87% | 21% | 32 ms | 99 ms | 280 ms |
+| Qin | Medium | chains | 0.2 | 0.05 | 44.9% | 86% | 21% | 29 ms | 94 ms | 280 ms |
+| Sun | Medium | chains | 0.3 | 0.1 | 44.1% | 93% | 22% | 32 ms | 106 ms | 298 ms |
+| Wang | Medium | pairs | 0.1 | 0.1 | 43.6% | 59% | 21% | 26 ms | 82 ms | 531 ms |
+| No traits | Hard | | | | 50.0% | | | not ranked | | |
+| Deng | Hard | | | 0 | 49.4% | | | not ranked | | |
+| Feng | Hard | chains | 0.1 | 0.1 | 49.2% | 66% | 23% | 32 ms | 101 ms | 285 ms |
+| Zhao | Hard | bombs | 0.2 | 0.05 | 46.6% | 53% | 19% | 37 ms | 107 ms | 301 ms |
+| Zhou | Hard | trios | 0.2 | 0.05 | 46.7% | 76% | 20% | 33 ms | 99 ms | 279 ms |
+| No traits | Expert | | | | 59.5% | | 16% | 22 ms | 57 ms | 176 ms |
+| Ma | Expert | | | 0.05 | 59.3% | | 21% | 30 ms | 78 ms | 234 ms |
+| Tang | Expert | chains | 0.2 | 0 | 57.9% | 78% | 14% | 32 ms | 86 ms | 267 ms |
+
+Trios are a trio alone or with a single or a pair; chains are straights, pair chains and airplanes; bombs include the rocket. The two youths were not played.
+
 ## Consequences
 
-If adopted:
+- An Expert decision no longer depends on the player's processor finishing in time. On a GitHub runner an Expert's ranking took 22 ms on average and 176 ms at its slowest; a family's took 26 to 81 ms on average and, at its slowest, 531 ms once and about 200 to 300 ms otherwise. The ranking runs on the library's thread, so a slow one delays that villager's play and not the frame. No minimum-spec machine was measured.
+- Expert is stronger. Against Hard the old search with every sample finished won 53.5%, and the adopted ranking won 59.5%, and 60.3% with a wild rank.
+- A villager's style costs little strength, and the tiers keep their order. Against Hard the families won 22% to 33% at Easy, 41% to 45% at Medium, 47% to 49% at Hard and 58% to 59% at Expert, where the tiers with no traits won 27.5%, 43.7%, 50.0% and 59.5%. The largest loss was 5.6 points, for an Easy villager that likes bombs by 0.3; an Easy villager with a room weight gained 5.6. A villager with a liking led a liked type in 53% to 93% of the leads that offered one.
+- Cooperation changes how a peasant plays without making its side win more: at a weight of 0.1 the plays that leave room rose from 15.5% to 23% and the side's win rate fell by 1.5 points. A spite of 0.2 in one peasant cost its side 8 points.
+- Every villager's decision now takes a ranking, where only Expert's took a search. The loop waits for each.
+- More plays are written to the run record: every unscripted villager's, not only Expert's. A save made before this change holds fewer decisions than a replay asks for, so it resumes at its last checkpoint, as a save whose content changed does ([ADR 0033](0033-saves-across-content-changes.md)).
+- The Medium policy and the rules a rollout reaches exist twice. A change to either must be made in both, and CI records rollouts from GDScript and replays them in the library on every run to catch a difference.
+- Anyone who runs the game from source needs a Rust toolchain (1.100.1) to build the library, or the villagers play without styles. A change to the searched policy needs it too.
+- `core/` stays GDScript with no engine dependency; the library has none either.
+- macOS players get no build. Adding one needs a Mac to build, sign and test on.
+- gdext is at version 0.5 and announces occasional breaking changes. The library is called from the engine's main thread only; a tool that plays on worker threads hands its rankings to the main thread.
 
-- A full search took about 10 ms on one thread of the development PC, 30 times under the deadline, so a decision should finish all its samples on a much slower processor, and the worker pool, the deadline and the grace period would no longer be needed for strength. No minimum-spec machine was measured.
-- More samples did little for the present search: from 48 deals to 768 the win rate moved by 0.7 points, about one standard error. Ranking the legal plays gained about 4 points against Hard and won 54.5% against the 48-deal Expert, and dealing by the plays so far gained about 4 points more against Hard and 9 against Medium. Budgets of 500 and 4,000 rollouts ranked within 0.2 points of each other.
-- A villager can choose from the ranking by traits at the cost of one sort. What a trait costs in strength is measured: a liking of 0.3 for a hand type cost 3 to 14 points, and aiming for the second place within a band of 0.1 cost 26.
-- Dealing by the plays so far took 2.4 to 3.5 times as long as uniform deals at 4 deals drawn for each kept, and its slowest decisions pass the Expert's 300 ms. Limiting the deals kept brings the time to that of uniform deals and gives up strength with it: against Hard at a budget of 1,000 the win rate rose with the number of deals tested against the plays so far, from 57.9% at about 150 to 61.6% at about 1,100. In these matches the limit traded strength for time.
-- Cooperation changed how a peasant plays and did not make its side win more in these matches: plays that leave room went from 15.5% to 23%, and the side's win rate fell by 1.5 points at 0.1, 2.2 at 0.2 and 7 at 0.4. On uniform deals a cooperation of 0.2 cost 4 points. Spite of 0.2 cost the side 8 points in one peasant and 17 in both. Cooperation acts on the choice from the ranking, not on which plays the ranking keeps.
-- The game's `type_bias` hardly changed what Medium played: its usual lead, the weakest group, is chosen without the score the bias is added to. A bias of 2.0 for pairs raised Medium's share of pairs by half a point, and modelling it in the search moved no win rate by more than one standard error. A villager's style shows in the choice from a ranking: with a liking of 0.1 a villager led a liked type about half the times it could, and with 0.3 four times in five for trios and nine in ten for chains.
-- Telling the search an opponent's lead habit moved its win rate by no more than about one standard error of a win rate, in either direction. Against a Medium that led pairs 58% of the times it could, where a plain Medium led them 35%, the model changed the win rate by -1.0 points in the rollouts and by +0.9 in the rollouts and the replay; against chains by 0.0 and +0.2; against the two villagers by -0.6 and -0.4. With the habit in both, the deals were slightly closer to the true hands. Modelling a pairs habit that Medium did not have lowered the win rate by 2.8 points and left the deals further from the true hands. Against Medium without a model, A won 74.5% with no habit, 74.9% against the pairs habit and 73.3% against the chains habit, so these matches show no cost of the habit to Medium.
-- `core/` stops being GDScript only. The rule that `core/` is pure logic with no engine dependency still holds for the library, which has none.
-- The policy exists twice. Every change to a rule or to the Medium policy must be made in both, and the recorded-rollout test must run in CI to catch a difference. GDScript stays the reference: the game's own rules, legality checks and the other tiers do not use the library.
-- Releases build the library for Windows, Linux and macOS in CI and ship it with the game; the macOS library is signed before the app that bundles it. The pack check and the export presets need entries for it.
-- Anyone changing the searched policy needs a Rust toolchain as well as Godot.
-- gdext is at version 0.5 and announces occasional breaking changes. Its support for calls from several engine threads is marked experimental, so the extension is called from one thread.
+Still open:
 
-Open before adoption:
-
-- Whether a search that always finishes can replace the written record of searched decisions. That needs the same result on every platform, so the scoring arithmetic must be checked for operations whose results differ between platforms.
-- A decision that starts with a bomb in the trick has no record yet.
-- The matches told the search its opponent's habit. The game counts the hand types the player plays; turning a seat's plays into a lead habit is not built, and habits other than the type a seat leads, such as when it passes or spends a bomb, were not modelled.
-- Dealing by the plays so far replays the round from its first lead on each distinct candidate deal, at every decision. Keeping the deals from a seat's last decision and replaying only the new plays is not built.
-- Ranking with wild ranks, and dealing by the plays so far when a hand is exposed, were not measured.
+- A decision that starts with a bomb in the trick has no recorded rollout.
+- Dealing by the plays so far when a hand is exposed was not measured for strength, and the families were not played with wild ranks.
+- The two youths and a villager that copies the player were not played.
+- The families were measured with no drift: what famine, denunciation, loyalty and a grudge do to a villager's win rate was not measured.
+- Dealing by the plays so far replays the round from its first lead on each candidate deal, at every decision. Keeping deals between a seat's decisions is not built.
+- The room a play leaves is not what makes a side win. A cooperation that helps the side, by feeding the partner a lead it can finish on, is not built.
