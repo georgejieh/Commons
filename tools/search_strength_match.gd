@@ -1,0 +1,174 @@
+class_name SearchStrengthMatch
+extends RefCounted
+## Plays seeded duplicate deals between side A and side B under the real round rules and
+## tallies A's results. A searching seat's decisions are searched in full, every sample
+## played, by one call to the native extension; every other decision goes to Bot.decide_play.
+
+const NATIVE_METHOD: String = "roll_many"
+## The landlord's seat in every game; bidding is not played.
+const LANDLORD: int = 0
+
+## Number of wild ranks in each game (0 to 2), drawn per deal as the tournament draws them.
+var wild: int = 0
+## True when five or more cards of a rank are a bomb.
+var big_bombs: bool = false
+## Games played.
+var games: int = 0
+## Games side A won.
+var wins: int = 0
+## Games A played as the landlord.
+var landlord_games: int = 0
+## Games A won as the landlord.
+var landlord_wins: int = 0
+## Games A played as the peasants.
+var peasant_games: int = 0
+## Games A won as the peasants.
+var peasant_wins: int = 0
+## A's share of the two games of each deal, 0, 0.5 or 1, deal by deal.
+var deal_scores: PackedFloat64Array = PackedFloat64Array()
+## Actions the round refused, or plays not among the legal moves.
+var illegal: int = 0
+## A's decisions the search played out.
+var searched: int = 0
+## A's searched decisions whose play is not the policy's.
+var overturned: int = 0
+## Microseconds A's searched decisions spent in GDScript: policy play, candidates, dealing
+## the samples and encoding.
+var prep_usec: int = 0
+## Microseconds A's searched decisions spent in the native call.
+var native_usec: int = 0
+## Searched decisions also played through ExpertSearch.roll.
+var checked: int = 0
+## Checked decisions whose native results differ from ExpertSearch.roll.
+var differences: int = 0
+
+var _native: Object
+var _side_a: BotConfig
+var _side_b: BotConfig
+var _check_left: int
+
+
+## `native` is the extension's NativeSearch object; the first `check` searched decisions of
+## either side are also rolled in GDScript and compared.
+func _init(native: Object, side_a: BotConfig, side_b: BotConfig, check: int) -> void:
+	_native = native
+	_side_a = side_a
+	_side_b = side_b
+	_check_left = check
+
+
+## Plays the deal of `deal_seed` twice: A as landlord against two B, then B as landlord
+## against two A. Each side's search seeds its sampled deals with `deal_seed`.
+func play_deal(deal_seed: int) -> void:
+	var deal: DealResult = SelfPlay.deal_from_seed(deal_seed)
+	var table: SeatRules = table_for(deal_seed)
+	var first: BotConfig = _seeded(_side_a, deal_seed)
+	var second: BotConfig = _seeded(_side_b, deal_seed)
+	var won: int = 0
+	if _play(deal, table, [first, second, second], true):
+		won += 1
+		landlord_wins += 1
+	if _play(deal, table, [second, first, first], false):
+		won += 1
+		peasant_wins += 1
+	landlord_games += 1
+	peasant_games += 1
+	games += 2
+	wins += won
+	deal_scores.append(won / 2.0)
+
+
+## Returns the seat rules every game of the deal plays under.
+func table_for(deal_seed: int) -> SeatRules:
+	var params: RuleParams = RuleSet.DEFAULT_PARAMS.copy()
+	params.wild_ranks = TournamentRun.wild_ranks_for(deal_seed, wild)
+	params.five_plus_is_bomb = params.five_plus_is_bomb or big_bombs
+	return SeatRules.uniform(RuleSet.new(params), Ranks.identity_map())
+
+
+## Returns the standard error of A's win rate, from the spread of its score per deal, since
+## the two games of a deal share their cards.
+func standard_error() -> float:
+	var count: int = deal_scores.size()
+	if count < 2:
+		return 0.0
+	var mean: float = 0.0
+	for score: float in deal_scores:
+		mean += score
+	mean /= count
+	var squares: float = 0.0
+	for score: float in deal_scores:
+		squares += (score - mean) * (score - mean)
+	return sqrt(squares / (count - 1) / count)
+
+
+# Returns true when side A won the game. `a_landlord` says which side holds the landlord seat.
+func _play(deal: DealResult, table: SeatRules, configs: Array[BotConfig], a_landlord: bool) -> bool:
+	var round_state: RoundState = RoundState.new(deal, LANDLORD, table)
+	for _action: int in SelfPlay.MAX_ACTIONS:
+		if round_state.is_over():
+			break
+		var seat: int = round_state.seat_to_act()
+		var legal: Array[Pattern] = round_state.legal_moves()
+		var is_a: bool = (seat == LANDLORD) == a_landlord
+		var play: BotPlay = _decide(round_state, table, configs[seat], is_a)
+		var action: RoundAction = RoundAction.new(seat)
+		if not play.is_pass():
+			action = round_state.action_for(play.pattern)
+		if (
+			not SelfPlay.is_offered(play, legal)
+			or round_state.apply(action) != RoundState.Reason.OK
+		):
+			illegal += 1
+			return false
+	var winner: int = round_state.winner()
+	return winner != Seats.NONE and (winner == LANDLORD) == a_landlord
+
+
+func _decide(round_state: RoundState, table: SeatRules, config: BotConfig, is_a: bool) -> BotPlay:
+	var seat: int = round_state.seat_to_act()
+	var legal: Array[Pattern] = round_state.legal_moves()
+	var view: SeatView = round_state.view_for(seat)
+	var bot_table: BotTable = BotTable.of_seat(table, seat)
+	var started: int = Time.get_ticks_usec()
+	var decision: SearchDecision = null
+	if config.searches():
+		decision = SearchDecision.of(view, legal, bot_table, config)
+	if decision == null:
+		return Bot.decide_play(view, legal, bot_table, config, BotBudget.unlimited())
+	var position: BotPosition = decision.position
+	var rules: PackedInt64Array = SearchEncoding.rules(position.table)
+	var weights: PackedFloat64Array = SearchEncoding.weights(config.weights)
+	var encoded: PackedInt64Array = SearchEncoding.position(position, decision.candidates)
+	var hands: PackedByteArray = SearchEncoding.hands(decision.samples)
+	var call_started: int = Time.get_ticks_usec()
+	var results: PackedByteArray = _native.call(NATIVE_METHOD, rules, weights, encoded, hands)
+	var finished: int = Time.get_ticks_usec()
+	if _check_left > 0:
+		_check(decision, results)
+	var play: BotPlay = decision.play_for(results)
+	if is_a:
+		searched += 1
+		prep_usec += call_started - started
+		native_usec += finished - call_started
+		if play != decision.fallback:
+			overturned += 1
+	return play
+
+
+func _check(decision: SearchDecision, results: PackedByteArray) -> void:
+	_check_left -= 1
+	checked += 1
+	var expected: PackedByteArray = PackedByteArray()
+	for sample: int in decision.samples.size():
+		for candidate: int in decision.candidates.size():
+			expected.append(decision.roll(sample, candidate))
+	if expected != results:
+		differences += 1
+		printerr("searched decision %d: native results differ from ExpertSearch.roll" % checked)
+
+
+static func _seeded(config: BotConfig, deal_seed: int) -> BotConfig:
+	var seeded: BotConfig = config.copy()
+	seeded.search_seed = deal_seed
+	return seeded
