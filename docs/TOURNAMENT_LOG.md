@@ -8,7 +8,7 @@ Each row covers one configuration in one role at one seat.
 
 | Column | Meaning |
 | --- | --- |
-| `mode` | `duplicate`, the measure in ADR 0010, or `bidding`, where bids pick the landlord |
+| `mode` | `duplicate`, the measure in [ADR 0010](adr/0010-measuring-tiers.md), or `bidding`, where bids pick the landlord |
 | `config` | `easy`, `medium`, `hard` or `expert` |
 | `role` | `landlord` or `peasant` |
 | `seat` | 0 to 2 |
