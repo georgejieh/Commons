@@ -1,0 +1,41 @@
+name: Build the native search
+description: >
+  Installs a C toolchain and Rust in the godot-ci container and builds the native search
+  library into native/bin/ with tools/build_native.sh, for Linux and, when asked, Windows.
+
+inputs:
+  windows:
+    description: Also cross-build the Windows library with MinGW-w64 ("true" or "false").
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Install a C toolchain and Rust
+      shell: bash
+      env:
+        WINDOWS: ${{ inputs.windows }}
+      run: |
+        packages="build-essential curl ca-certificates"
+        targets=""
+        if [ "$WINDOWS" = "true" ]; then
+          packages="$packages gcc-mingw-w64-x86-64"
+          targets="--target x86_64-pc-windows-gnu"
+        fi
+        apt-get update
+        apt-get install -y --no-install-recommends $packages
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+          | sh -s -- -y --profile minimal --default-toolchain 1.100.1 \
+            --component rustfmt,clippy $targets
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+    - name: Build the library
+      shell: bash
+      env:
+        WINDOWS: ${{ inputs.windows }}
+      run: |
+        export PATH="$HOME/.cargo/bin:$PATH"
+        if [ "$WINDOWS" = "true" ]; then
+          bash tools/build_native.sh --windows
+        else
+          bash tools/build_native.sh
+        fi

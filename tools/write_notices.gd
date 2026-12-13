@@ -1,9 +1,11 @@
 extends SceneTree
-## Writes Godot's license and third-party notices to the file named by --out. Exits 1 if it
-## cannot write the file, 2 without --out. Run:
+## Writes Godot's license and third-party notices, then the native search library's, to the
+## file named by --out. Exits 1 if it cannot read the library's notices or write the file, 2
+## without --out. Run:
 ##   godot --headless --path . --script res://tools/write_notices.gd -- --out PATH
 
 const USAGE: String = "write_notices.gd -- --out PATH"
+const NATIVE_NOTICES: String = "res://native/NOTICES.txt"
 
 
 func _initialize() -> void:
@@ -24,4 +26,10 @@ func _initialize() -> void:
 	for license_name: String in licenses:
 		text += "\n\n%s\n\n%s" % [license_name, licenses[license_name]]
 
+	var native: String = FileAccess.get_file_as_string(NATIVE_NOTICES)
+	if native.is_empty():
+		printerr("Cannot read %s." % NATIVE_NOTICES)
+		quit(1)
+		return
+	text += "\n\n\n" + native
 	quit(0 if ToolFiles.write(out, text) == OK else 1)

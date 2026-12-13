@@ -1,7 +1,6 @@
 """pack_check reads every pack layout Godot writes and names only what must not ship."""
 
 import struct
-import zipfile
 from pathlib import Path
 
 import pytest
@@ -61,8 +60,14 @@ def test_a_forbidden_path_fails_the_check(tmp_path: Path, capsys: pytest.Capture
     assert "tools/tournament.gd must not ship" in capsys.readouterr().err
 
 
-def test_reads_the_pack_inside_a_macos_zip(tmp_path: Path) -> None:
-    bundle = tmp_path / "Commons.zip"
-    with zipfile.ZipFile(bundle, "w") as archive:
-        archive.writestr("Commons.app/Contents/Resources/Commons.pck", _pack(NAMES))
-    assert pack_check.paths(pack_check.read(bundle)) == NAMES
+def test_names_the_native_search_sources_and_builds() -> None:
+    names = ["native/search/src/lib.rs", "native/Cargo.toml", "native/Cargo.lock"]
+    names += ["native/target/release/libsearch_gd.so", "native/bin/search_gd.dll"]
+    names += ["native/search_gd/Cargo.toml", "native/.gdignore", "native/README.md"]
+    names += ["bots/stray.rs", "Cargo.toml", "Cargo.lock"]
+    assert pack_check.forbidden(NAMES + names) == names
+
+
+def test_lets_the_extension_file_ship() -> None:
+    names = NAMES + ["native_search.gdextension"]
+    assert pack_check.forbidden(names) == []

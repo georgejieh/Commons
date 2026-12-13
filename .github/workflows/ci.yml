@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,8 +28,9 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    # The suite takes 25 to 29 minutes; the limit leaves room for a slow runner.
-    timeout-minutes: 45
+    # The suite takes 25 to 29 minutes and the native build a few more; the limit leaves
+    # room for a slow runner.
+    timeout-minutes: 50
     container:
       image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
     steps:
@@ -36,6 +38,12 @@ jobs:
         with:
           lfs: true
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: ./.github/actions/build-native
+      - name: Format and lint the native search
+        working-directory: native
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --release -- -D warnings
       - run: bash tools/test.sh
       - name: Smoke tournament
         timeout-minutes: 2
@@ -43,13 +51,16 @@ jobs:
 
   export:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     container:
       image: barichello/godot-ci:4.7.2@sha256:cdcca31e9194fd59a68a63f4b1b9c3981716819c520cd6f7966c5d72ca7246bd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
+      - uses: ./.github/actions/build-native
+        with:
+          windows: "true"
       - name: Move export templates to the runner's home
         run: |
           mkdir -p ~/.local/share/godot/export_templates ~/.config
@@ -62,6 +73,8 @@ jobs:
           godot --headless --path . --export-release Windows build/windows/Commons.exe
           godot --headless --path . --export-release Linux build/linux/Commons.x86_64
           test -s build/windows/Commons.exe
+          test -s build/windows/search_gd.dll
+          test -s build/linux/libsearch_gd.so
           bash tools/packaging/smoke.sh build/linux/Commons.x86_64
       - name: Check nothing ships that should not
         run: |
