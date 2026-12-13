@@ -356,3 +356,18 @@ func test_an_expert_play_off_the_frame_then_a_command_is_no_offence() -> void:
 	assert_array(_kit.entries()).is_empty()
 	assert_bool(FileWatchKit.has_books_command(controller)).is_false()
 	assert_int(FileWatchKit.corrections(controller)).is_equal(0)
+
+
+func test_a_play_for_a_request_the_loop_no_longer_waits_for_is_discarded() -> void:
+	var controller: RunController = _in_tree()
+	controller.start_run(SEED, _fast(), SetConfig.new())
+	await _to_a_villager(controller)
+	var loop: RunLoop = _loop_of(controller)
+	var rankings: VillagerRankings = VillagerRankings.new()
+	rankings.serve(loop)
+	rankings.finish()
+	assert_object(rankings.poll(null)).is_null()
+	assert_object(rankings.poll(loop)).is_null()
+	rankings.serve(loop)
+	rankings.finish()
+	assert_object(rankings.poll(loop)).is_not_null()

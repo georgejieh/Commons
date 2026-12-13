@@ -102,6 +102,9 @@ func decide(view: SeatView, legal: Array[Pattern], table: BotTable, config: BotC
 ## A play that needs no ranking is known at once. A decision begun earlier and not taken is
 ## dropped.
 func begin(request: SearchRequest) -> void:
+	if _begun != null:
+		# The library's object lets a ranking it still runs end on its own when freed.
+		_native = null
 	_begun = null
 	_play = null
 	var config: BotConfig = request.config

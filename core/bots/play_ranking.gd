@@ -10,7 +10,7 @@ extends RefCounted
 const POLICY: int = 0
 
 ## The play decided without a ranking: a pass with nothing to play, a slacking bot's play,
-## the policy's play when nothing could change it, or a play that empties the hand. Null
+## a play that empties the hand, or the policy's play when nothing could change it. Null
 ## while the ranking waits for a search's results.
 var decided: BotPlay = null
 ## The decision's position, read with the seat's own config.
@@ -44,12 +44,12 @@ func _init(view: SeatView, legal: Array[Pattern], table: BotTable, config: BotCo
 	position = BotPosition.new(view, table, config, scorer)
 	policy = Bot.by_policy(position, considered)
 	plays = grouped(plays_for(view, legal), policy.pattern, scorer)
-	if plays.size() < 2 or not PlayChoice.can_differ(self):
-		decided = policy
-		return
 	var out: Pattern = _out_play(view)
 	if out != null:
-		decided = BotPlay.new(out, BotRationale.Code.GO_OUT)
+		decided = policy if out == policy.pattern else BotPlay.new(out, BotRationale.Code.GO_OUT)
+		return
+	if plays.size() < 2 or not PlayChoice.can_differ(self):
+		decided = policy
 		return
 	unseen = position.unseen if not position.unseen.is_empty() else UnseenCards.from_view(view)
 
@@ -202,13 +202,16 @@ func _per_deal(counts: PackedInt32Array) -> PackedFloat64Array:
 	return found
 
 
+# Kickers never change a type's card count, so the count only tells bombs of one rank and
+# different sizes apart.
 static func _group(play: Pattern) -> String:
 	return (
-		"%d %d %d %d %d"
+		"%d %d %d %d %d %d"
 		% [
 			play.type,
 			play.main_rank,
 			play.chain_length,
+			play.card_count,
 			1 if play.main_wild else 0,
 			play.stand_ins()
 		]
