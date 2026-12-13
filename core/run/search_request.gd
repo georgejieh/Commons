@@ -1,8 +1,8 @@
 class_name SearchRequest
 extends RefCounted
-## Everything a searching villager needs to decide a play: the seat and copies of its view,
-## legal moves, rules and config. It shares nothing with the live round, so a search may read
-## it on another thread and cannot affect the run.
+## Everything a villager needs to decide a play: the seat and copies of its view, legal moves,
+## rules and config. It shares nothing with the live round, so deciding from it cannot affect
+## the run.
 
 ## The seat whose play is being decided.
 var seat: int

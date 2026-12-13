@@ -53,7 +53,7 @@ impl Drop for NativeSearch {
 impl NativeSearch {
     /// Plays every candidate on every sample and returns one byte per sample and candidate,
     /// sample by sample: 1 when the searching seat's side wins. The arrays are laid out as
-    /// `tools/search_encoding.gd` writes them. Returns an empty array for input it cannot
+    /// `game/bots/search_encoding.gd` writes them. Returns an empty array for input it cannot
     /// read.
     #[func]
     fn roll_many(
@@ -78,7 +78,7 @@ impl NativeSearch {
 
     /// Ranks the position's candidates, which are every play the seat considers, by
     /// sequential halving over samples the library deals from `deal` (laid out as
-    /// `tools/search_encoding.gd` writes it). `halving` holds the most rollouts, the deals
+    /// `game/bots/search_encoding.gd` writes it). `halving` holds the most rollouts, the deals
     /// each play gets in the first round, the fewest plays left after a halving, and the
     /// index of a play never dropped or -1 for none. Returns two integers per candidate, in
     /// order: the deals it was rolled out on and the deals its side won. All are zero when a
@@ -112,7 +112,7 @@ impl NativeSearch {
 
     /// Ranks as `rank` does on deals drawn by how well they explain the plays so far.
     /// `deal` holds the deal as `rank` reads it, then the plays and passes of the round in
-    /// order, each as the seat, the play as `tools/search_encoding.gd` writes it and the
+    /// order, each as the seat, the play as `game/bots/search_encoding.gd` writes it and the
     /// counts of the cards spent. `inference` holds the candidate deals dealt per deal kept
     /// (0 or 1 for none), the factor for a past decision where the rollout policy passes
     /// and the seat played or the other way round, the factor for one where both play but

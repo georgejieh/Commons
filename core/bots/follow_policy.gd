@@ -26,8 +26,8 @@ static func choose(position: BotPosition, legal: Array[Pattern]) -> BotPlay:
 	return _best_response(position, _gated(position, moves))
 
 
-## Returns the moves a search may weigh: those the gates leave open, or none when the bot
-## leaves its teammate's trick alone.
+## Returns the moves the policy's gates leave open, or none when the bot leaves its
+## teammate's trick alone.
 static func open_moves(position: BotPosition, legal: Array[Pattern]) -> Array[Pattern]:
 	if _leaves_it_to_teammate(position):
 		return []

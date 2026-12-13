@@ -10,7 +10,6 @@ const TIERS: Array[BotConfig.Tier] = [
 ]
 const PROPERTY_SEEDS: int = 12
 const STEP_LIMIT: int = 1200
-const EXPERT_SAMPLES: int = 4
 
 
 ## Returns a config with targets no Set can meet, so every Set plays all its rounds.
@@ -167,12 +166,7 @@ func _configs(seed_value: int) -> Array[BotConfig]:
 	]
 	for seat: int in [1, 2]:
 		var tier: BotConfig.Tier = TIERS[(seed_value + seat * 3) % TIERS.size()]
-		var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS
-		if tier == BotConfig.Tier.EXPERT:
-			weights = BotConfig.DEFAULT_WEIGHTS.duplicate()
-			weights.expert_samples = EXPERT_SAMPLES
-			weights.expert_min_samples = 2
-		configs.append(BotConfig.new(weights, tier))
+		configs.append(BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier))
 	return configs
 
 

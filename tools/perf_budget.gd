@@ -3,12 +3,13 @@ extends SceneTree
 ## misses, 2 on bad options; an unmeasured row is never a pass. Usage:
 ##   godot --headless --path . --script res://tools/perf_budget.gd -- --out reports/perf_budget.md
 ## Without --headless and with --windowed-rows it also measures startup, frame time, nodes and
-## memory. Options: --seed N, --hands N, --movegen-hands N, --bot-deals N, --expert-deals N
-## (0 skips Expert), --save-sets N, --save-reps N, --frame-seconds S, --profile NAME, --out PATH.
+## memory. Options: --seed N, --hands N, --movegen-hands N, --bot-deals N, --villager-deals N
+## (0 skips the villager rows), --save-sets N, --save-reps N, --frame-seconds S, --profile NAME,
+## --out PATH.
 
 const USAGE: String = (
 	"perf_budget.gd -- [--seed N] [--hands N] [--movegen-hands N] [--bot-deals N]"
-	+ " [--expert-deals N] [--save-sets N] [--save-reps N] [--frame-seconds S]"
+	+ " [--villager-deals N] [--save-sets N] [--save-reps N] [--frame-seconds S]"
 	+ " [--windowed-rows] [--profile NAME] [--out PATH]"
 )
 
@@ -26,7 +27,9 @@ func _run() -> void:
 	var hands: int = _options.integer("hands", PerfLimits.DEFAULT_HANDS, 1)
 	var movegen_hands: int = _options.integer("movegen-hands", PerfLimits.DEFAULT_MOVEGEN_HANDS, 1)
 	var bot_deals: int = _options.integer("bot-deals", PerfLimits.DEFAULT_BOT_DEALS, 1)
-	var expert_deals: int = _options.integer("expert-deals", PerfLimits.DEFAULT_EXPERT_DEALS, 0)
+	var villager_deals: int = _options.integer(
+		"villager-deals", PerfLimits.DEFAULT_VILLAGER_DEALS, 0
+	)
 	var sets: int = _options.integer("save-sets", PerfLimits.DEFAULT_SAVE_SETS, 1)
 	var reps: int = _options.integer("save-reps", PerfLimits.DEFAULT_SAVE_REPS, 1)
 	var frame_seconds: float = _options.number(
@@ -41,14 +44,8 @@ func _run() -> void:
 	_add(core.move_generation(movegen_hands))
 	for row: PerfRow in core.bots(bot_deals):
 		_add(row)
-	if expert_deals > 0:
-		_add(core.expert(expert_deals))
-	else:
-		_add(
-			PerfRow.unmeasured(
-				"Bot decision, Expert", PerfLimits.expert_budget(), "--expert-deals 0"
-			)
-		)
+	for row: PerfRow in core.villagers(villager_deals):
+		_add(row)
 	var folder: String = WalkProfile.folder(PerfLimits.SAVE_BASE, _options)
 	for row: PerfRow in PerfSaves.new(first_seed, sets, reps, folder).rows():
 		_add(row)

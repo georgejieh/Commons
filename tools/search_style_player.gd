@@ -1,28 +1,26 @@
 class_name SearchStylePlayer
 extends RefCounted
-## Decides side A's plays for a SearchStrengthMatch by ranking every play through the native
-## search and letting a SearchStyle choose from the ranking, and tallies how A played: its
-## plays by hand type, the cost of each ranking, how the choice relates to the ranking and,
-## as a peasant, whether the play taken left room for its side.
+## Decides side A's plays for a SearchStrengthMatch as the game decides a villager's, through
+## PlayRanking and PlayChoice with the ranking made by the native search on PlayRanker's
+## arguments, and tallies how A played: its plays by hand type, the cost of each ranking, how
+## the choice relates to the ranking and, as a peasant, whether the play taken left room for
+## its side.
 
-## Separates the choice's roll from the other rolls made at the same decision.
-const CHOICE_SALT: int = 0x5ea4c4
-## Bit offset of the history length in a decision's roll seed, as BotPosition.roll_for has it.
-const HISTORY_SHIFT: int = 8
 const USEC_PER_MSEC: float = 1000.0
+const _RANK: StringName = &"rank_inferred"
+const _UNIFORM_RANK: StringName = &"rank"
+const _ROOMS: StringName = &"last_rooms"
+const _COST: StringName = &"last_cost"
+const _PLAYED: StringName = &"last_deals"
+const _DEALS: StringName = &"deals"
+const _ROOMS_ON: StringName = &"rooms"
+## Integers per play the native search returns for rooms.
+const ROOM_PARTS: int = 3
+## The protected index sent to the native search for none.
+const NO_PLAY: int = -1
 
 ## The villager that chooses.
 var style: SearchStyle
-## Most rollouts per ranking.
-var budget: int
-## Deals per play in a ranking's first round.
-var first: int
-## Fewest plays left after a halving.
-var keep: int
-## Share of the deals, in wins, by which a play must beat the policy's to outrank it.
-var margin: float
-## How the ranking deals the unseen cards, as SearchRanking.NO_INFERENCE lays it out.
-var inference: PackedFloat64Array
 ## How close the deals the rankings played are to the true hands, uniform and, when
 ## inference is on, inferred, on the same decisions.
 var accuracy: SearchHandAccuracy = SearchHandAccuracy.new()
@@ -63,21 +61,18 @@ var policy_taken: int = 0
 ## Ranked decisions where the best share of won deals belongs to a play dropped before the
 ## last round, which the estimates lower below the plays that outlasted it.
 var top_dropped: int = 0
-## Ranked decisions where the play with the best estimate is the one a stock Expert plays.
-var expert_same: int = 0
 ## Ranked leads on which the villager was offered a play of a type it likes.
 var liked_offered: int = 0
 ## Ranked leads on which it was offered a liked play and took one.
 var liked_taken: int = 0
-## Ranked decisions also checked against ExpertSearch.roll.
+## Ranked decisions whose first round was also played through SearchReference.roll.
 var checked: int = 0
-## Checked decisions whose first round differs from ExpertSearch.roll.
+## Checked decisions whose first round differs from SearchReference.roll.
 var differences: int = 0
 ## Decisions the native search could not rank.
 var refused: int = 0
 
 var _native: Object
-var _expert: Callable
 var _check_left: int
 
 
@@ -88,78 +83,44 @@ static func tested_seat(deal_seed: int) -> int:
 	return (SearchStrengthMatch.LANDLORD + 1 + posmod(deal_seed, 2)) % Seats.COUNT
 
 
-## `native` is the extension's NativeSearch object; `halving` holds the budget, the first
-## round's deals and the plays kept; `outrank_margin` sets `margin` and `dealing` sets
-## `inference`. `expert` returns a stock Expert's play for the same arguments as
-## SearchStrengthMatch.decide_a. The first `check` ranked decisions are also compared with
-## ExpertSearch.roll.
-func _init(
-	native: Object,
-	villager: SearchStyle,
-	halving: Vector3i,
-	outrank_margin: float,
-	dealing: PackedFloat64Array,
-	expert: Callable,
-	check: int
-) -> void:
+## `native` is the extension's NativeSearch object. The first `check` ranked decisions are
+## also compared with SearchReference.roll.
+func _init(native: Object, villager: SearchStyle, check: int) -> void:
 	_native = native
 	style = villager
-	budget = halving.x
-	first = halving.y
-	keep = halving.z
-	margin = outrank_margin
-	inference = dealing
-	_expert = expert
 	_check_left = check
 	type_counts.resize(Pattern.Type.size())
 
 
 ## Returns the play the villager makes for the seat to act, as SearchStrengthMatch.decide_a
-## asks.
-func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> BotPlay:
+## asks; `seeded` is side A's config, whose search seed the villager takes.
+func decide(round_state: RoundState, table: SeatRules, seeded: BotConfig) -> BotPlay:
+	var config: BotConfig = style.config.copy()
+	config.search_seed = seeded.search_seed
 	var seat: int = round_state.seat_to_act()
 	var view: SeatView = round_state.view_for(seat)
 	var started: int = Time.get_ticks_usec()
 	var legal: Array[Pattern] = round_state.legal_moves()
-	var plays: Array[Pattern] = SearchRanking.plays_for(view, legal)
-	if plays.size() == 1:
-		return BotPlay.new(plays[0])
-	var hand_size: int = view.public.remaining[seat]
-	var stream: RandomStream = RandomStream.new(_roll_seed(view, config))
-	var going_out: bool = plays.any(
-		func(play: Pattern) -> bool: return play.card_count == hand_size
-	)
-	if going_out:
-		var none: PackedFloat64Array = PackedFloat64Array()
-		none.resize(plays.size())
-		return _taken(plays[style.choose(plays, none, none, hand_size, stream)])
 	var bot_table: BotTable = BotTable.of_seat(table, seat)
-	var ranking: SearchRanking = SearchRanking.new(view, legal, bot_table, config, margin)
-	if ranking.plays.size() == 1:
-		return _taken(ranking.plays[0])
+	var ranking: PlayRanking = PlayRanking.new(view, legal, bot_table, config)
+	if ranking.decided != null:
+		return _taken(ranking.decided.pattern)
+	var arguments: Array = PlayRanker.arguments(ranking)
 	var call_started: int = Time.get_ticks_usec()
-	if not ranking.rank_inferred(_native, budget, first, keep, inference):
-		refused += 1
-		return _taken(ranking.plays[SearchRanking.POLICY])
+	var results: PackedInt32Array = _native.callv(_RANK, arguments)
 	var finished: int = Time.get_ticks_usec()
-	_measure(ranking, round_state)
-	var order: Array[int] = ranking.order()
-	var chosen: int = order[style.choose(
-		_in_order(ranking.plays, order),
-		_in(ranking.estimates(), order),
-		_in(ranking.rooms(), order),
-		hand_size,
-		stream
-	)]
-	_tally(ranking, order, chosen, plays.size())
-	_tally_room(ranking, chosen, round_state)
+	if not ranking.read(results, _native.call(_ROOMS)):
+		refused += 1
+		return _taken(ranking.policy.pattern)
+	var cost: PackedInt32Array = _native.call(_COST)
+	_measure(ranking, arguments, round_state)
+	var chosen: int = _index_of(ranking, PlayChoice.choose(ranking))
+	_tally(ranking, chosen, PlayRanking.plays_for(view, legal).size(), cost)
+	_tally_room(ranking, chosen, arguments, round_state)
 	prep_ms.append((call_started - started) / USEC_PER_MSEC)
 	native_ms.append((finished - call_started) / USEC_PER_MSEC)
-	var expert_play: BotPlay = _expert.call(round_state, table, config)
-	if expert_play.pattern.equals(ranking.plays[order[0]]):
-		expert_same += 1
-	if _check_left > 0:
-		_check(ranking)
+	if _check_left > 0 and not ranking.position.unseen.is_empty():
+		_check(ranking, arguments)
 	return _taken(ranking.plays[chosen])
 
 
@@ -174,13 +135,14 @@ func type_shares() -> PackedFloat64Array:
 	return shares
 
 
-# `legal_count` is the plays offered before kicker variants were grouped.
-func _tally(ranking: SearchRanking, order: Array[int], chosen: int, legal_count: int) -> void:
+# `legal_count` is the plays offered before kicker variants were grouped; `cost` is what
+# the library's last ranking cost.
+func _tally(ranking: PlayRanking, chosen: int, legal_count: int, cost: PackedInt32Array) -> void:
 	ranked += 1
 	rollouts.append(ranking.rollouts())
-	played_rollouts.append(ranking.played_rollouts)
-	replays.append(ranking.replays)
-	replayed_decisions.append(ranking.replayed_decisions)
+	replays.append(cost[0])
+	replayed_decisions.append(cost[1])
+	played_rollouts.append(cost[2])
 	if ranking.position.view.public.current_play == null:
 		lead_legal.append(legal_count)
 		lead_plays.append(ranking.plays.size())
@@ -191,41 +153,53 @@ func _tally(ranking: SearchRanking, order: Array[int], chosen: int, legal_count:
 	else:
 		follow_legal.append(legal_count)
 		follow_plays.append(ranking.plays.size())
-	if chosen == order[0]:
+	if chosen == ranking.order()[0]:
 		top_taken += 1
-	if chosen == SearchRanking.POLICY:
+	if chosen == PlayRanking.POLICY:
 		policy_taken += 1
 	var most: int = Array(ranking.deals).max()
-	if ranking.deals[ranking.best_share()] < most:
+	if ranking.deals[_best_share(ranking)] < most:
 		top_dropped += 1
 
 
 # For a peasant, whether the play taken leaves room on the true hands and the room the
 # ranking gave it.
-func _tally_room(ranking: SearchRanking, chosen: int, round_state: RoundState) -> void:
+func _tally_room(
+	ranking: PlayRanking, chosen: int, arguments: Array, round_state: RoundState
+) -> void:
 	var public: PublicView = ranking.position.view.public
 	if ranking.position.view.seat == public.landlord:
 		return
 	peasant_ranked += 1
 	room_estimate_sum += ranking.rooms()[chosen]
-	if ranking.rooms_on(_native, _truth(round_state))[chosen]:
+	var hands: PackedByteArray = PackedByteArray()
+	for hand: PackedByteArray in _truth(round_state):
+		hands.append_array(hand)
+	var flags: PackedByteArray = _native.call(
+		_ROOMS_ON, arguments[0], arguments[1], arguments[2], hands
+	)
+	if flags.size() == ROOM_PARTS * ranking.plays.size() and flags[ROOM_PARTS * chosen] == 1:
 		room_true += 1
 
 
 # Adds the distance of the deals the ranking played from the true hands to `accuracy`, and
 # when they were drawn by inference, that of the deals a uniform ranking would have played.
-func _measure(ranking: SearchRanking, round_state: RoundState) -> void:
-	var count: int = ranking.deals[SearchRanking.POLICY]
+func _measure(ranking: PlayRanking, arguments: Array, round_state: RoundState) -> void:
+	var count: int = ranking.deals[PlayRanking.POLICY]
 	if count == 0:
 		return
 	var truth: Array[PackedByteArray] = _truth(round_state)
 	var view: SeatView = ranking.position.view
-	var played: PackedByteArray = SearchRanking.played_worlds(_native)
-	if not SearchRanking.infers(inference):
+	var played: PackedByteArray = _native.call(_PLAYED)
+	var inference: PackedFloat64Array = PlayRanker.inference(ranking.position.config)
+	if inference[0] <= 1.0:
 		accuracy.add(view, truth, played, false)
 		return
-	var uniform: PackedFloat64Array = PackedFloat64Array(SearchRanking.NO_INFERENCE)
-	accuracy.add(view, truth, ranking.worlds(_native, uniform, count), false)
+	var uniform: PackedFloat64Array = PackedFloat64Array(PlayRanker.UNIFORM)
+	var worlds: PackedByteArray = _native.call(
+		_DEALS, arguments[0], arguments[1], arguments[2], arguments[3], uniform, count
+	)
+	accuracy.add(view, truth, worlds, false)
 	accuracy.add(view, truth, played, true)
 
 
@@ -234,33 +208,57 @@ func _taken(play: Pattern) -> BotPlay:
 	return BotPlay.new(play)
 
 
-func _check(ranking: SearchRanking) -> void:
+# Compares one round of the library's uniform ranking, `first` deals a play with none
+# protected, with SearchReference on the deals it deals.
+func _check(ranking: PlayRanking, arguments: Array) -> void:
 	_check_left -= 1
 	checked += 1
-	if not ranking.first_round_agrees(_native, first):
-		differences += 1
-		printerr("ranked decision %d: native first round differs from ExpertSearch.roll" % checked)
-
-
-static func _roll_seed(view: SeatView, config: BotConfig) -> int:
-	var state: int = (
-		CountKey.encode(view.own_counts) ^ (view.public.history.size() << HISTORY_SHIFT)
+	var position: BotPosition = ranking.position
+	var first: int = position.config.weights.rank_first
+	var count: int = ranking.plays.size()
+	var halving: PackedInt64Array = PackedInt64Array([first * count, first, count, NO_PLAY])
+	var deal: PackedInt64Array = SearchEncoding.deal(position, ranking.unseen)
+	var results: PackedInt32Array = _native.call(
+		_UNIFORM_RANK, arguments[0], arguments[1], arguments[2], deal, halving
 	)
-	return config.search_seed ^ state ^ CHOICE_SALT
+	var expected: PackedInt32Array = PackedInt32Array()
+	expected.resize(2 * count)
+	for sample: int in first:
+		var hands: Array[PackedByteArray] = SearchReference.deal_unseen(position, sample)
+		if hands.is_empty():
+			expected.clear()
+			break
+		for index: int in count:
+			expected[2 * index] += 1
+			expected[2 * index + 1] += SearchReference.roll(
+				position, hands, ranking.plays[index], BotBudget.unlimited()
+			)
+	if expected != results:
+		differences += 1
+		printerr("ranked decision %d: native first round differs from SearchReference" % checked)
 
 
-static func _in_order(plays: Array[Pattern], order: Array[int]) -> Array[Pattern]:
-	var found: Array[Pattern] = []
-	for index: int in order:
-		found.append(plays[index])
-	return found
+# The index of `play` among the ranking's plays: the policy's for its own play.
+static func _index_of(ranking: PlayRanking, play: BotPlay) -> int:
+	if play == ranking.policy:
+		return PlayRanking.POLICY
+	for index: int in ranking.plays.size():
+		if ranking.plays[index].equals(play.pattern):
+			return index
+	return PlayRanking.POLICY
 
 
-static func _in(values: PackedFloat64Array, order: Array[int]) -> PackedFloat64Array:
-	var found: PackedFloat64Array = PackedFloat64Array()
-	for index: int in order:
-		found.append(values[index])
-	return found
+# The play with the best share of won deals; among equals the one with more deals.
+static func _best_share(ranking: PlayRanking) -> int:
+	var found: PackedFloat64Array = ranking.shares()
+	var best: int = 0
+	for index: int in found.size():
+		if (
+			found[index] > found[best]
+			or (found[index] == found[best] and ranking.deals[index] > ranking.deals[best])
+		):
+			best = index
+	return best
 
 
 static func _truth(round_state: RoundState) -> Array[PackedByteArray]:

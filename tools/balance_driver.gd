@@ -2,8 +2,8 @@ class_name BalanceDriver
 extends RefCounted
 ## Plays one full run through RunController: no profile, every unlock tier open, the Poor
 ## Peasants household. The Hard bot plays the player's cards; the strategy makes every other
-## choice. Expert villagers search with no time limit, so a seed plays the same each time. A
-## refused command, refused bot action, script error or run past the command limit fails
+## choice. Villagers rank their plays as in the game, blocking, so a seed plays the same each
+## time. A refused command, refused bot action, script error or run past the command limit fails
 ## the run, and the result names the failure.
 
 const STRATEGIES: Array[String] = ["collective", "private", "mixed"]
@@ -12,8 +12,6 @@ const PARAMS: BalanceParams = preload("res://tools/balance_params.tres")
 const WILD_ITEMS: Array[String] = ["model_worker", "mass_line", "industrialization"]
 
 var result: BalanceResult = BalanceResult.new()
-## Weights Expert villagers search with, from `sampling()`; null keeps the game's default.
-var search_weights: BotWeights = null
 ## Save service the run is written to as it plays; null for no save.
 var saves: SaveService = null
 
@@ -57,21 +55,10 @@ static func strategy_named(
 	return null
 
 
-## Returns a copy of the bots' default weights in which Expert samples `samples` deals and
-## needs at most that many finished. The shared default is not modified.
-static func sampling(samples: int) -> BotWeights:
-	var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS.duplicate()
-	weights.expert_samples = samples
-	weights.expert_min_samples = mini(weights.expert_min_samples, samples)
-	return weights
-
-
-## Returns the controller a run plays through: no time limit on searches, and
-## `search_weights` when set.
+## Returns the controller a run plays through, which decides villagers' plays itself.
 func new_controller() -> RunController:
 	var controller: RunController = RunController.new()
 	controller.live_search = false
-	controller.search_weights = search_weights
 	return controller
 
 
@@ -149,7 +136,7 @@ func _step() -> void:
 		RunController.AWAIT_REEDUCATION:
 			_send("leave_reeducation", _controller.leave_reeducation())
 		RunController.AWAIT_VILLAGER:
-			# Not reached with live_search off; this waits for a villager's search to finish.
+			# Not reached with live_search off; this waits for a villager's play.
 			_controller.settle_search()
 		var other:
 			_fail("the run awaits %d, which no command answers" % other)

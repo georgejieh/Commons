@@ -1,18 +1,19 @@
 class_name SearchedDecisions
 extends RefCounted
-## Decides the plays of a run's searching villagers and records them. Live, a searching seat
-## asks `searcher`, or searches with no limit if none is set. Each play is written to the run
-## record; a replay reads them back in order and fails if one no longer fits. A decision list
-## that ends inside the record's last command comes from a save made before those villagers
-## played, so they decide live.
+## Decides the plays of a run's villagers and records them. Live, a villager asks
+## `searcher`, which ranks its plays through the native search, or plays its tier's policy
+## play if none is set. The play can depend on the library's build, so each is written to the
+## run record; a replay reads them back in order and fails if one no longer fits. A decision
+## list that ends inside the record's last command comes from a save made before those
+## villagers played, so they decide live. Scripted villagers are neither asked nor written.
 
-## How a searching seat's play is decided.
+## How a villager's play is decided.
 enum Mode {
-	## Decided by the searcher, or with no limit when there is none.
+	## Decided by the searcher, or by the tier's policy when there is none.
 	LIVE,
 	## Replays the record's written decisions.
 	WRITTEN,
-	## Replays a record from before decisions were written, with no limit.
+	## Replays a record from before decisions were written, by the tier's policy.
 	UNWRITTEN,
 }
 
@@ -21,14 +22,11 @@ enum Mode {
 const DECISION_FIELDS: Array[String] = ["seat", "cards"]
 
 ## Callable taking a SeatView, the legal moves, a BotTable and a BotConfig, as
-## Bot.decide_play does but without a budget, and returning a BotPlay. Unset, a searching seat
-## searches with no limit.
+## Bot.decide_play does but without a budget, and returning a BotPlay. Unset, a villager plays
+## its tier's policy play.
 var searcher: Callable = Callable()
-## Weights a searching seat uses in place of its own, so a tool can sample fewer deals; null
-## uses the seat's own. The seat's config gets its own back after each decision.
-var weights: BotWeights = null
-## True when the game answers a searching seat's live plays from outside the loop: the loop
-## then waits for the play, as it does for the player. Off for tools and tests, which call the
+## True when the game answers a villager's live plays from outside the loop: the loop then
+## waits for the play, as it does for the player. Off for tools and tests, which call the
 ## searcher directly.
 var answered_outside: bool = false
 
@@ -45,9 +43,10 @@ func _init(record: RunRecord) -> void:
 	_record = record
 
 
-## True when the seat's plays are searched: a searching tier that is not a scripted villager.
-static func searches(config: BotConfig) -> bool:
-	return config.scripted == null and config.searches()
+## True when the seat's plays are decided here and written: every villager that is not
+## scripted.
+static func writes(config: BotConfig) -> bool:
+	return config.scripted == null
 
 
 ## True when `decisions` and the `written` marker have the shape a record writes: a boolean
@@ -87,8 +86,8 @@ func failed() -> bool:
 	return _failed
 
 
-## Replays `written` decisions instead of searching until end_replay(), over a record of
-## `commands` commands. If not `is_written`, the record replays with no limit.
+## Replays `written` decisions instead of deciding until end_replay(), over a record of
+## `commands` commands. If not `is_written`, the record replays by the tiers' policies.
 func begin_replay(written: Array[Dictionary], is_written: bool, commands: int) -> void:
 	_mode = Mode.WRITTEN if is_written else Mode.UNWRITTEN
 	_written = written
@@ -111,7 +110,7 @@ func end_replay() -> bool:
 
 ## True when this seat's next play comes from the record.
 func replays(config: BotConfig) -> bool:
-	return _mode == Mode.WRITTEN and not _past_the_record() and searches(config)
+	return _mode == Mode.WRITTEN and not _past_the_record() and writes(config)
 
 
 ## True once the decision list has ended inside the record's last command. A save made there
@@ -140,47 +139,27 @@ func replay(round_state: RoundState, seat: int) -> bool:
 	return true
 
 
-## Returns the seat's play: from the searcher for a live searching seat, otherwise decided
-## with no limit.
+## Returns the seat's play: from the searcher for a live villager, otherwise its tier's
+## policy play.
 func decide(view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig) -> BotPlay:
-	if not searches(config):
-		return Bot.decide_play(view, legal, table, config, BotBudget.unlimited())
-	var own: BotWeights = config.weights
-	if weights != null:
-		config.weights = weights
-	var play: BotPlay
-	if _live() and searcher.is_valid() and not legal.is_empty():
-		play = searcher.call(view, legal, table, config)
-	else:
-		play = Bot.decide_play(view, legal, table, config, BotBudget.unlimited())
-	config.weights = own
-	return play
+	if writes(config) and _live() and searcher.is_valid() and not legal.is_empty():
+		return searcher.call(view, legal, table, config)
+	return Bot.decide_play(view, legal, table, config, BotBudget.unlimited())
 
 
-## True when the loop waits for this seat's play from outside: a searching seat deciding live
-## with legal moves, while searches are answered outside.
+## True when the loop waits for this seat's play from outside: a villager deciding live with
+## legal moves, while plays are answered outside.
 func stands_for(config: BotConfig, legal: Array[Pattern]) -> bool:
-	return answered_outside and searches(config) and _live() and not legal.is_empty()
+	return answered_outside and writes(config) and _live() and not legal.is_empty()
 
 
-## Returns the search request for a seat the loop waits on, using `weights` in place of the
-## seat's own if set.
-func request(
-	seat: int, view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig
-) -> SearchRequest:
-	var search_request: SearchRequest = SearchRequest.new(seat, view, legal, table, config)
-	if weights != null:
-		search_request.config.weights = weights
-	return search_request
-
-
-## True when a searching seat's play is decided now rather than read from the record.
+## True when a villager's play is decided now rather than read from the record.
 func _live() -> bool:
 	return _mode == Mode.LIVE or (_mode == Mode.WRITTEN and _past_the_record())
 
 
-## Records the cards a searching seat played (empty for a pass), with `reading` if the cards
-## can be read more than one way.
+## Records the cards a villager played (empty for a pass), with `reading` if the cards can be
+## read more than one way.
 func write(seat: int, config: BotConfig, card_ids: Array[int], reading: Pattern = null) -> void:
-	if searches(config):
+	if writes(config):
 		_record.decide(seat, card_ids, reading)

@@ -88,33 +88,13 @@ func test_the_new_landlord_takes_the_players_hand_types_and_bid_rate() -> void:
 	var styles: Array[PlayerStyle] = [_style(6, 2, 3, 3), _style(6, 2, 2, 2), _style(3, 1, 3, 3)]
 	var config: BotConfig = BotConfig.new()
 	PlayerStyle.mirror(config, styles, POOL)
-	assert_float(config.type_bias[Pattern.Type.PAIR]).is_equal_approx(0.75 * POOL.style_bias, 1e-5)
-	assert_float(config.type_bias[Pattern.Type.SINGLE]).is_equal_approx(
-		0.25 * POOL.style_bias, 1e-5
-	)
-	assert_float(config.type_bias[Pattern.Type.BOMB]).is_equal(0.0)
+	assert_float(config.liking[Pattern.Type.PAIR]).is_equal_approx(POOL.style_liking, 1e-5)
+	assert_float(config.liking[Pattern.Type.SINGLE]).is_equal_approx(POOL.style_liking / 3.0, 1e-5)
+	assert_float(config.liking[Pattern.Type.BOMB]).is_equal(0.0)
 	assert_float(config.ambition).is_equal_approx(0.5 * POOL.ambition_span, 1e-6)
 	var shy: BotConfig = BotConfig.new()
 	PlayerStyle.mirror(shy, [_style(1, 1, 0, 4)], POOL)
 	assert_float(shy.ambition).is_equal_approx(-0.5 * POOL.ambition_span, 1e-6)
-
-
-func test_a_bias_raises_only_its_hand_types_score() -> void:
-	var rules: RuleSet = RuleSet.default_rules()
-	var map: PackedByteArray = Ranks.identity_map()
-	var table: BotTable = BotTable.new(rules, map)
-	var counts: PackedByteArray = RankText.counts("33456789TJ")
-	var bias: PackedFloat32Array = PackedFloat32Array()
-	bias.resize(Pattern.Type.size())
-	bias[Pattern.Type.PAIR] = 2.0
-	var plain: CandidateScorer = CandidateScorer.new(counts, table, BotConfig.DEFAULT_WEIGHTS)
-	var biased: CandidateScorer = CandidateScorer.new(
-		counts, table, BotConfig.DEFAULT_WEIGHTS, bias
-	)
-	var pair: Pattern = Classifier.classify(RankText.counts("33"), rules, map).pattern
-	var single: Pattern = Classifier.classify(RankText.counts("9"), rules, map).pattern
-	assert_float(biased.score_play(pair) - plain.score_play(pair)).is_equal_approx(2.0, 1e-6)
-	assert_float(biased.score_play(single)).is_equal_approx(plain.score_play(single), 1e-6)
 
 
 func test_the_players_style_is_read_from_a_sets_log() -> void:

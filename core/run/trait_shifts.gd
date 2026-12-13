@@ -3,8 +3,8 @@ extends RefCounted
 ## Family traits that change with a run meter. While a meter is in a shift's band or above, a
 ## seated family plays with the shift's trait level instead of its own; below it, the family's
 ## own drifted level applies. The family's hunger and Denunciation then adjust the levels
-## (VillagerStates), except on a boss's seat, where only honesty changes. Tier, ambition and
-## type bias are never touched (BotConfig.take_traits).
+## (VillagerStates), except on a boss's seat, where only honesty changes. Tier is never
+## touched, nor are a mirrored family's ambition and liking (BotConfig.take_traits).
 
 ## The honesty trait, whose shifted seats apply() reports.
 const HONESTY: String = "honesty"

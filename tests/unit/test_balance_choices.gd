@@ -125,15 +125,6 @@ func test_the_percentile_reads_between_values() -> void:
 	assert_float(ToolStats.interpolated(PackedFloat64Array([0.7]), 0.75)).is_equal(0.7)
 
 
-func test_the_sampled_weights_are_a_copy() -> void:
-	var original_samples: int = BotConfig.DEFAULT_WEIGHTS.expert_samples
-	var copy: BotWeights = BalanceDriver.sampling(12)
-	assert_int(copy.expert_samples).is_equal(12)
-	assert_int(copy.expert_min_samples).is_less_equal(12)
-	assert_object(copy).is_not_same(BotConfig.DEFAULT_WEIGHTS)
-	assert_int(BotConfig.DEFAULT_WEIGHTS.expert_samples).is_equal(original_samples)
-
-
 func test_the_seat_by_strategy() -> void:
 	for is_grab: bool in [false, true]:
 		for bot_calls: bool in [false, true]:

@@ -1,8 +1,8 @@
 class_name Bot
 extends RefCounted
-## Entry point for every bot decision: bid, play and declared need, each under a time
-## budget. A bot sees its SeatView and the legal moves, never another hand. A config with a
-## scripted villager is answered from its script.
+## Entry point for every bot decision: bid, play by policy and declared need. A bot sees its
+## SeatView and the legal moves, never another hand. A config with a scripted villager is
+## answered from its script.
 
 
 ## Returns true to claim the landlord seat. `counts` is the bot's dealt hand. The budget is
@@ -21,14 +21,17 @@ static func decide_bid(
 	return points >= BidPolicy.threshold(is_grab, is_last, config.weights) - config.ambition
 
 
-## Returns the play for `legal` (from MoveGenerator); a pass only when following. A caller
-## deciding many times under one table may pass a `decomposer` to share its memo.
+## Returns the tier's policy play for `legal` (from MoveGenerator); a pass only when
+## following. Every tier answers from its policy here: a slacking bot slacks, Easy plays
+## greedily, the others lead or follow by the scored policy. A caller deciding many times
+## under one table may pass a `decomposer` to share its memo. The budget is unused because
+## a policy decides at once.
 static func decide_play(
 	view: SeatView,
 	legal: Array[Pattern],
 	table: BotTable,
 	config: BotConfig,
-	budget: BotBudget,
+	_budget: BotBudget,
 	decomposer: HandDecomposer = null
 ) -> BotPlay:
 	if config.scripted != null:
@@ -40,21 +43,10 @@ static func decide_play(
 		return SlackPolicy.choose(view, legal)
 	if config.tier == BotConfig.Tier.EASY:
 		return GreedyPolicy.choose(view, legal, table, config)
-	var job: BotSearchJob = _job(view, legal, table, config, decomposer)
-	if not config.searches():
-		return job.fallback
-	return ExpertSearch.run(job, budget)
-
-
-## Returns the search job for one decision, so a runner can spread it over threads.
-static func search_job(
-	view: SeatView, legal: Array[Pattern], table: BotTable, config: BotConfig
-) -> BotSearchJob:
-	legal = considered(legal)
-	if SlackPolicy.slacks(view, config):
-		var none: Array[Pattern] = []
-		return BotSearchJob.new(null, none, SlackPolicy.choose(view, legal))
-	return _job(view, legal, table, config)
+	var scorer: CandidateScorer = CandidateScorer.new(
+		view.own_counts, table, config.weights, decomposer
+	)
+	return by_policy(BotPosition.new(view, table, config, scorer), legal)
 
 
 ## Returns the legal moves a bot weighs: all of them minus wild plays that are not lean
@@ -67,26 +59,12 @@ static func considered(legal: Array[Pattern]) -> Array[Pattern]:
 	return legal if kept.size() == legal.size() or kept.is_empty() else kept
 
 
-## Builds the job holding the policy's play and, for a searching bot, the candidates.
-static func _job(
-	view: SeatView,
-	legal: Array[Pattern],
-	table: BotTable,
-	config: BotConfig,
-	decomposer: HandDecomposer = null
-) -> BotSearchJob:
-	var scorer: CandidateScorer = CandidateScorer.new(
-		view.own_counts, table, config.weights, config.type_bias, decomposer
-	)
-	var position: BotPosition = BotPosition.new(view, table, config, scorer)
-	var play: BotPlay = _by_policy(position, legal)
-	var candidates: Array[Pattern] = []
-	if config.searches():
-		candidates = legal
-	return BotSearchJob.new(position, candidates, play)
-
-
-static func _by_policy(position: BotPosition, legal: Array[Pattern]) -> BotPlay:
+## Returns the tier's policy play at `position` from the moves `legal`, which must not be
+## empty when leading.
+static func by_policy(position: BotPosition, legal: Array[Pattern]) -> BotPlay:
+	var config: BotConfig = position.config
+	if config.tier == BotConfig.Tier.EASY:
+		return GreedyPolicy.choose(position.view, legal, position.table, config)
 	if position.view.public.current_play == null:
 		return LeadPolicy.choose(position, legal)
 	return FollowPolicy.choose(position, legal)

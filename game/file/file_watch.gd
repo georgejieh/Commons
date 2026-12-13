@@ -58,7 +58,7 @@ func resumed(loop: RunLoop, loaded: SaveLoad = null) -> bool:
 
 ## Called before the controller handles a command: compares the book, reads the ledger and
 ## checks the profile's seal. Returns true when it changed the run. While a villager's play
-## is being searched nothing can be corrected, so only the profile is checked.
+## is being decided nothing can be corrected, so only the profile is checked.
 func check(loop: RunLoop) -> bool:
 	var changed: bool = false
 	if loop.awaiting() == RunLoop.Awaiting.VILLAGER_SEARCH:

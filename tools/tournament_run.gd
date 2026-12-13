@@ -1,7 +1,8 @@
 class_name TournamentRun
 extends RefCounted
-## Plays a tournament between two named bot configurations. Optional wild ranks (drawn per deal
-## from a seeded stream, so both games of a deal share them) and bigger bombs apply to every seat.
+## Plays a tournament between two named bot configurations, every seat deciding as the game's
+## villagers do, through PlayRanker. Optional wild ranks (drawn per deal from a seeded stream,
+## so both games of a deal share them) and bigger bombs apply to every seat.
 
 const DUPLICATE: String = "duplicate"
 const BIDDING: String = "bidding"
@@ -26,6 +27,7 @@ var _second: String
 var _first_seed: int
 var _keep_log: bool
 var _table: SeatRules = SeatRules.uniform(RuleSet.default_rules(), Ranks.identity_map())
+var _ranker: PlayRanker = PlayRanker.new()
 var _configs: Dictionary[String, BotConfig] = {}
 
 
@@ -71,7 +73,7 @@ func _play(mode: String, game_seed: int, landlord: int, names: Array[String]) ->
 	if wild > 0 or big_bombs:
 		table = SeatRules.uniform(rules_for(game_seed), Ranks.identity_map())
 	var result: SelfPlayResult = SelfPlay.play_round(
-		deal, landlord, seats, table, Time.get_ticks_usec
+		deal, landlord, seats, table, Time.get_ticks_usec, _ranker.decide
 	)
 	tally.add(mode, names, result)
 	if _keep_log:

@@ -1,19 +1,18 @@
 extends GdUnitTestSuite
-## Expert search through the controller in the tree: an Expert villager's search runs on the
-## worker pool while frames continue, and its play is handed in, saved and sealed into the second
-## book. A save taken mid-search loads and searches again, and a run abandoned or replaced
-## mid-search leaves nothing behind.
+## Rankings through the controller in the tree: a villager's ranking runs on the native
+## library's thread while frames continue, and its play is handed in, saved and sealed into the
+## second book. A save taken mid-ranking loads and ranks again, and a run abandoned or replaced
+## mid-ranking leaves nothing behind.
 
 const SEED: int = 5021
 ## Rounds played by frames in the frame test.
 const ROUNDS: int = 3
 ## The longest a frame may take while a villager thinks.
 const FRAME_LIMIT_USEC: int = 50_000
-## The search's own time must be well above that for the frame test to be meaningful.
+## The ranking's own time must be well above that for the frame test to be meaningful.
 const SEARCH_FLOOR_USEC: int = 3 * FRAME_LIMIT_USEC
-## Deals each slow search would sample: more than its deadline lets finish, so every search
-## with a choice runs to its deadline.
-const SLOW_SAMPLES: int = 480
+## Rollouts each slow ranking gives its plays, so a ranking takes several frames.
+const SLOW_BUDGET: int = 20000
 ## A test that goes wrong stops after this long.
 const TIME_LIMIT_MSEC: int = 180_000
 ## Seeds tried for a full run that seats an Expert family in its first Quota.
@@ -73,26 +72,22 @@ func after_test() -> void:
 	ArtStages.latch_value(0.0)
 
 
-## Seats 1 and 2 are Expert, sampling the given number of deals.
-static func _configs(samples: int) -> Array[BotConfig]:
+## Seats 1 and 2 are Expert, ranking with the given budget of rollouts.
+static func _configs(budget: int) -> Array[BotConfig]:
+	var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS.duplicate()
+	weights.rank_budget = budget
 	return [
 		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM),
-		BotConfig.new(_weights(samples), BotConfig.Tier.EXPERT, SEED),
-		BotConfig.new(_weights(samples), BotConfig.Tier.EXPERT, SEED + 1),
+		BotConfig.new(weights, BotConfig.Tier.EXPERT, SEED),
+		BotConfig.new(weights, BotConfig.Tier.EXPERT, SEED + 1),
 	]
 
 
-static func _weights(samples: int) -> BotWeights:
-	var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS.duplicate()
-	weights.expert_samples = samples
-	return weights
-
-
 static func _fast() -> Array[BotConfig]:
-	return _configs(BotConfig.DEFAULT_WEIGHTS.expert_min_samples)
+	return _configs(BotConfig.DEFAULT_WEIGHTS.rank_budget)
 
 
-## A controller in the tree that searches live, watched by the handlers below.
+## A controller in the tree that ranks live, watched by the handlers below.
 func _in_tree() -> RunController:
 	var controller: RunController = auto_free(RunController.new())
 	add_child(controller)
@@ -207,7 +202,7 @@ static func _state_text(controller: RunController) -> String:
 func test_frames_go_on_while_two_experts_think() -> void:
 	var controller: RunController = _in_tree()
 	get_tree().process_frame.connect(_on_frame)
-	var configs: Array[BotConfig] = _configs(SLOW_SAMPLES)
+	var configs: Array[BotConfig] = _configs(SLOW_BUDGET)
 	controller.start_run(SEED, configs, SetConfig.new())
 	var player_waits: Callable = func() -> bool:
 		var over: bool = controller.awaiting() == RunController.AWAIT_SET_OVER
@@ -228,7 +223,7 @@ func test_frames_go_on_while_two_experts_think() -> void:
 	# No play was lost: the record replays to exactly where the run is.
 	var resumed: RunLoop = RunRecord.resume(
 		loop.record.to_dict(),
-		_configs(SLOW_SAMPLES),
+		_configs(SLOW_BUDGET),
 		SetConfig.new(),
 		RunDefaults.PARAMS,
 		RunPools.DEBUFFS.debuffs,
@@ -242,13 +237,13 @@ func test_frames_go_on_while_two_experts_think() -> void:
 	assert_str(resumed_text).is_equal(_state_text(controller))
 
 
-func test_a_save_taken_while_a_villager_thinks_loads_and_searches_again() -> void:
+func test_a_save_taken_while_a_villager_thinks_loads_and_ranks_again() -> void:
 	var first: RunController = _in_tree()
 	first.start_run(SEED, _fast(), SetConfig.new(), _saves)
 	await _to_a_villager(first)
 	assert_int(first.searches_running()).is_equal(1)
 	var shown: String = _state_text(first)
-	# Leaving the tree stops the search and keeps the run paused for it.
+	# Leaving the tree finishes the ranking and keeps the run paused for its play.
 	remove_child(first)
 	assert_int(first.searches_running()).is_equal(0)
 	assert_int(first.awaiting()).is_equal(RunController.AWAIT_VILLAGER)
@@ -260,7 +255,7 @@ func test_a_save_taken_while_a_villager_thinks_loads_and_searches_again() -> voi
 	var decisions: int = _loop_of(second).record.decisions.size()
 	assert_bool(await _wait_until(func() -> bool: return _hand_ins > 0)).is_true()
 	assert_int(_loop_of(second).record.decisions.size()).is_greater(decisions)
-	# Outside the tree a resumed villager is searched at once, as headless callers need.
+	# Outside the tree a resumed villager is ranked at once, as headless callers need.
 	var headless: RunController = auto_free(RunController.new())
 	assert_bool(headless.resume_saved(_saves, _fast(), SetConfig.new())).is_true()
 	assert_int(headless.awaiting()).is_not_equal(RunController.AWAIT_VILLAGER)
@@ -282,7 +277,7 @@ func test_a_run_replaced_or_dropped_mid_search_leaves_nothing_behind() -> void:
 	var settled: Callable = func() -> bool:
 		return controller.searches_running() == (1 if _thinking(controller) else 0)
 	assert_bool(await _wait_until(settled)).is_true()
-	# The search of the abandoned run finished and was discarded.
+	# The ranking of the abandoned run finished and was discarded.
 	assert_int(old.awaiting()).is_equal(RunLoop.Awaiting.VILLAGER_SEARCH)
 	assert_object(old.search_request()).is_same(request)
 	assert_int(old.record.decisions.size()).is_equal(written)
@@ -291,7 +286,7 @@ func test_a_run_replaced_or_dropped_mid_search_leaves_nothing_behind() -> void:
 	assert_bool(controller.has_run()).is_false()
 	var idle: Callable = func() -> bool: return controller.searches_running() == 0
 	assert_bool(await _wait_until(idle)).is_true()
-	# Freed mid-search: leaving the tree waits for the search, so no worker outlives it.
+	# Freed mid-ranking: leaving the tree waits for the ranking, so none outlives it.
 	var freed: RunController = RunController.new()
 	add_child(freed)
 	freed.start_run(SEED + 2, _fast(), SetConfig.new())
@@ -304,7 +299,7 @@ func test_a_run_replaced_or_dropped_mid_search_leaves_nothing_behind() -> void:
 
 
 ## A full run with a profile and the file's detectors on, starting at the first seed from SEED
-## that seats an Expert family, so that villager's plays are searched off the frame, including
+## that seats an Expert family, so that villager's plays are ranked off the frame, including
 ## ones that end a round.
 func _full_run_with_an_expert() -> RunController:
 	for seed_value: int in range(SEED, SEED + EXPERT_SEEDS):
@@ -312,7 +307,6 @@ func _full_run_with_an_expert() -> RunController:
 		var controller: RunController = _in_tree()
 		controller.file_watch.release = true
 		controller.file_watch.report = func(line: String) -> void: _kit.lines.append(line)
-		controller.search_weights = _weights(BotConfig.DEFAULT_WEIGHTS.expert_min_samples)
 		(
 			assert_bool(controller.start(FileWatchKit.full(seed_value), _kit.saves, _kit.profile))
 			. is_true()

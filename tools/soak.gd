@@ -3,17 +3,16 @@ extends SceneTree
 ## at every Set's end (SoakDriver). Writes reports/soak.md; exits 1 on any fault, 2 on bad
 ## options. Run:
 ##   godot --headless --path . --script res://tools/soak.gd -- --runs 100
-## Options: --runs N (default 100), --seed S, --jobs J, --expert-samples N, --out DIR. Saves
-## are kept in user://tools/soak/<seed>/; a failed run's save is left there.
+## Options: --runs N (default 100), --seed S, --jobs J, --out DIR. Saves are kept in
+## user://tools/soak/<seed>/; a failed run's save is left there.
 
-const USAGE: String = "soak.gd -- [--runs N] [--seed S] [--jobs J] [--expert-samples N] [--out DIR]"
+const USAGE: String = "soak.gd -- [--runs N] [--seed S] [--jobs J] [--out DIR]"
 const DEFAULT_RUNS: int = 100
 const DEFAULT_OUT: String = "reports"
 const SAVE_BASE: String = "soak"
 
 var _runs: int = DEFAULT_RUNS
 var _first_seed: int = 0
-var _expert_samples: int = 0
 var _log: SoakLog = SoakLog.new()
 var _totals: SoakFaults = SoakFaults.new()
 var _failed: Array[BalanceResult] = []
@@ -27,10 +26,6 @@ func _initialize() -> void:
 	var options: ToolOptions = ToolOptions.new(USAGE)
 	_runs = options.integer("runs", DEFAULT_RUNS, 1)
 	_first_seed = options.integer("seed", 0)
-	# Never below the minimum a search needs; 0 keeps the game's number.
-	_expert_samples = options.integer(
-		"expert-samples", 0, BotConfig.DEFAULT_WEIGHTS.expert_min_samples
-	)
 	var jobs: int = options.integer("jobs", 1, 1)
 	var out: String = options.path("out", DEFAULT_OUT)
 	if options.failed():
@@ -92,12 +87,7 @@ static func markdown(
 
 
 func _report(seconds: float, jobs: int) -> String:
-	var samples: String = (
-		"Expert villagers sampled %d deals" % _expert_samples
-		if _expert_samples > 0
-		else "Expert villagers sampled the game's own number of deals"
-	)
-	var note: String = "%s; %d jobs; %.0f seconds" % [samples, jobs, seconds]
+	var note: String = "%d jobs; %.0f seconds" % [jobs, seconds]
 	return markdown(_totals, _failed, _done, _first_seed, note)
 
 
@@ -115,8 +105,6 @@ func _play_next() -> bool:
 	var strategy: BalanceStrategy = BalanceDriver.strategy_named(BalanceDriver.STRATEGIES[turn.x])
 	var folder: String = _save_root.path_join(str(seed_value))
 	var driver: SoakDriver = SoakDriver.new(strategy, turn.y, _log, folder)
-	if _expert_samples > 0:
-		driver.search_weights = BalanceDriver.sampling(_expert_samples)
 	_mutex.unlock()
 	var result: BalanceResult = driver.play(seed_value)
 	_mutex.lock()

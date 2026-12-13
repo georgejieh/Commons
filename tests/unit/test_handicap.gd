@@ -8,7 +8,6 @@ const HANDICAP: ModifierDef = preload("res://data/modifiers/bosses/the_handicap.
 const TIERS: Array[BotConfig.Tier] = [
 	BotConfig.Tier.EASY, BotConfig.Tier.MEDIUM, BotConfig.Tier.HARD, BotConfig.Tier.EXPERT
 ]
-const EXPERT_SAMPLES: int = 4
 ## The number of cards set aside in each Year from 1 to 7, from the data.
 const COUNTS: Array[int] = [1, 1, 1, 2, 2, 2, 3]
 ## The card IDs that deal stream 7 sets aside in Year 4 (golden values).
@@ -109,9 +108,4 @@ func test_every_tier_plays_a_short_hand_legally() -> void:
 
 
 func _config(tier: BotConfig.Tier, seed_value: int) -> BotConfig:
-	var weights: BotWeights = BotConfig.DEFAULT_WEIGHTS
-	if tier == BotConfig.Tier.EXPERT:
-		weights = BotConfig.DEFAULT_WEIGHTS.duplicate()
-		weights.expert_samples = EXPERT_SAMPLES
-		weights.expert_min_samples = 2
-	return BotConfig.new(weights, tier, seed_value)
+	return BotConfig.new(BotConfig.DEFAULT_WEIGHTS, tier, seed_value)

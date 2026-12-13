@@ -1,7 +1,7 @@
 class_name RecordedRollout
 extends Rollout
 ## A Rollout that keeps every move it applies, in order, for comparing another
-## implementation move for move. Started the way ExpertSearch.roll starts one.
+## implementation move for move. Started the way SearchReference.roll starts one.
 
 ## The moves applied so far, the searched candidate first.
 var moves: Array[Pattern] = []
@@ -9,7 +9,7 @@ var moves: Array[Pattern] = []
 var winner: int = Seats.NONE
 
 
-## Plays `move` on the deal `hands` from `position` to the end, as ExpertSearch.roll does.
+## Plays `move` on the deal `hands` from `position` to the end, as SearchReference.roll does.
 static func played(
 	position: BotPosition, hands: Array[PackedByteArray], move: Pattern
 ) -> RecordedRollout:
@@ -39,7 +39,7 @@ func step(move: Pattern) -> void:
 	super(move)
 
 
-## Returns 1 if `position`'s side won, else 0, as ExpertSearch.roll scores a rollout.
+## Returns 1 if `position`'s side won, else 0, as SearchReference.roll scores a rollout.
 func result(position: BotPosition) -> int:
 	var landlord_won: bool = winner == position.view.public.landlord
 	return 1 if winner != Seats.NONE and landlord_won == position.is_landlord() else 0

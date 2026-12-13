@@ -1,7 +1,7 @@
 class_name Personality
 extends Resource
-## One villager's way of playing: a tier plus five parameters. `Personality.Level` values become
-## numbers through a `PersonalityTable`.
+## One villager's way of playing: a tier, five parameters and the hand types it likes.
+## `Personality.Level` values become numbers through a `PersonalityTable`.
 
 ## How strongly a parameter applies; `PersonalityTable` maps each level to a number.
 enum Level { LOW, MID, HIGH }
@@ -18,3 +18,7 @@ enum Level { LOW, MID, HIGH }
 @export var ambition: Level
 ## How much the villager holds a grudge: a level of `PersonalityTable.grudge`.
 @export var grudge: Level
+## The hand types the villager prefers to play when it chooses from a ranking; empty for none.
+@export var liked: Array[Pattern.Type] = []
+## How much the villager prefers its liked types: a level of `PersonalityTable.liking`.
+@export var liking: Level

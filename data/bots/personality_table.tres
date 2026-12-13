@@ -6,6 +6,10 @@
 script = ExtResource("1")
 bomb_aggression = PackedFloat32Array(-3, 0, 12)
 cooperation = PackedFloat32Array(0.5, 0.85, 1)
+room = PackedFloat32Array(0, 0.05, 0.1)
+loyalty_room = 0.3
+spite_room = 0.2
+liking = PackedFloat32Array(0.1, 0.2, 0.3)
 honesty = PackedFloat32Array(0.3, 0.7, 1)
 ambition = PackedFloat32Array(-2, 0, 3)
 grudge = PackedFloat32Array(0, 2, 6)

@@ -1,19 +1,23 @@
 class_name SelfPlay
 extends RefCounted
 ## Plays bots against each other under the real round rules. An illegal action is counted
-## and replaced so one bad decision cannot end a run. Pass a clock to time decisions.
+## and replaced so one bad decision cannot end a run. Pass a clock to time decisions, and a
+## decider to decide plays as the game's villagers do.
 
 ## Action limit per round; no legal round reaches it.
 const MAX_ACTIONS: int = 1000
 
 
-## Plays one round; `configs` has one entry per seat.
+## Plays one round; `configs` has one entry per seat. `decide` takes the arguments of
+## Bot.decide_play without the budget and returns a BotPlay; unset, every seat plays its
+## tier's policy play.
 static func play_round(
 	deal: DealResult,
 	landlord: int,
 	configs: Array[BotConfig],
 	table: SeatRules,
-	clock: Callable = Callable()
+	clock: Callable = Callable(),
+	decide: Callable = Callable()
 ) -> SelfPlayResult:
 	var round_state: RoundState = RoundState.new(deal, landlord, table)
 	var result: SelfPlayResult = SelfPlayResult.new()
@@ -22,7 +26,7 @@ static func play_round(
 	for _action: int in MAX_ACTIONS:
 		if round_state.is_over():
 			break
-		_take_turn(round_state, configs, table, clock, result)
+		_take_turn(round_state, configs, table, clock, decide, result)
 	result.winner = round_state.winner()
 	result.history = round_state.public_view().history
 	return result
@@ -84,15 +88,19 @@ static func _take_turn(
 	configs: Array[BotConfig],
 	table: SeatRules,
 	clock: Callable,
+	decide: Callable,
 	result: SelfPlayResult
 ) -> void:
 	var seat: int = round_state.seat_to_act()
 	var legal: Array[Pattern] = round_state.legal_moves()
 	var seat_table: BotTable = BotTable.of_seat(table, seat)
 	var started: int = clock.call() if clock.is_valid() else 0
-	var play: BotPlay = Bot.decide_play(
-		round_state.view_for(seat), legal, seat_table, configs[seat], BotBudget.unlimited()
-	)
+	var view: SeatView = round_state.view_for(seat)
+	var play: BotPlay
+	if decide.is_valid():
+		play = decide.call(view, legal, seat_table, configs[seat])
+	else:
+		play = Bot.decide_play(view, legal, seat_table, configs[seat], BotBudget.unlimited())
 	if clock.is_valid():
 		result.decision_usec.append(clock.call() - started)
 		result.decision_seats.append(seat)

@@ -51,20 +51,25 @@ extends Resource
 @export var bid_rate_low: float
 ## Highest share of deals (0 to 1) that should find a landlord.
 @export var bid_rate_high: float
-## How many top candidate plays an Expert search rolls out.
-@export var expert_candidates: int
-## How many sampled deals of the unseen cards an Expert search rolls out each candidate over.
-@export var expert_samples: int
-## Share of the samples by which a rival must beat the policy's play to overturn it, so noise
-## cannot.
+## Share of the deals, in wins, by which a ranked play must beat the policy's for an Expert
+## to take it, so noise cannot.
 @export var expert_margin: float
-## Fewer finished samples than this keep the policy's play.
-@export var expert_min_samples: int
-## Time the live game gives one Expert decision, in microseconds. At the deadline the search
-## starts no more samples.
-@export var expert_deadline_usec: int
-## How long past the deadline a running sample may continue, in microseconds. After that it is
-## abandoned, which keeps a decision under 400 ms on any machine.
-@export var expert_grace_usec: int
+## Most rollouts a ranking of one villager decision plays.
+@export var rank_budget: int
+## Deals each play is rolled out on in a ranking's first round.
+@export var rank_first: int
+## Fewest plays a ranking keeps after halving the plays left.
+@export var rank_keep: int
+## Candidate deals an Expert's ranking draws for each deal it keeps, weighed by how well they
+## explain the plays so far.
+@export var infer_oversample: int
+## Weight a candidate deal keeps for each past decision where the rollout policy passes and
+## the seat played, or the other way round.
+@export var infer_doubt: float
+## Weight a candidate deal keeps for each past decision where the rollout policy and the seat
+## both played, but not the same play.
+@export var infer_partial: float
+## Most deals an Expert's ranking keeps for one decision.
+@export var infer_pool: int
 ## Number of actions (plays and passes) after which a rollout counts as a loss.
 @export var search_step_limit: int

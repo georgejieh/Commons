@@ -3,7 +3,7 @@ extends RefCounted
 ## Settings that make one bot play differently from another: tier, weights and traits.
 
 ## How a bot decides: Easy plays greedily, Medium uses the scored policy, Hard also reads
-## the table, Expert also searches.
+## the table, Expert also takes a play its rollouts find stronger than its policy's.
 enum Tier { EASY, MEDIUM, HARD, EXPERT }
 
 ## Default scoring and decision weights.
@@ -17,7 +17,8 @@ const MAX_COOPERATION: float = 1.0
 var weights: BotWeights
 ## How this bot decides; fixed at construction.
 var tier: Tier
-## Seed for a search's deals of the unseen cards; set by the run from its ai stream.
+## Seed for the rolls of a decision and the deals of the unseen cards a ranking plays; set by
+## the run from its ai stream.
 var search_seed: int
 ## Added to the card count at which this bot treats a landlord as running away; higher
 ## means it bombs sooner. 0 until a personality sets it.
@@ -40,14 +41,18 @@ var grudge: float = 0.0
 var memory: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
 ## Probability (0 to 1) that this bot tries on a decision; otherwise it slacks.
 var effort: float = 1.0
-## Bonus per Pattern.Type added to every play the bot scores, so it favors hand types
-## someone else played. Empty for none.
-var type_bias: PackedFloat32Array = PackedFloat32Array()
+## Win-rate points added to a ranked play's worth by its type, indexed by Pattern.Type.
+## Empty for none.
+var liking: PackedFloat32Array = PackedFloat32Array()
+## Win-rate points added to a peasant's ranked play per unit of room it leaves its side: the
+## landlord cannot beat the standing play without a bomb or the rocket, and the partner owns
+## it or can. 0 until a personality sets it.
+var room: float = 0.0
 ## Authored villager that answers every decision instead of the tiers, or null. Set by the
 ## run that holds the script.
 var scripted: ScriptedVillager = null
-## True once PlayerStyle.mirror has set ambition and type bias to copy the player;
-## take_traits then keeps that ambition.
+## True once PlayerStyle.mirror has set ambition and liking to copy the player; take_traits
+## then keeps them.
 var mirrored: bool = false
 
 
@@ -67,20 +72,27 @@ static func from_personality(personality: Personality, seed_value: int = 0) -> B
 	return config
 
 
-## Applies the personality's five traits. The tier is unchanged, and so is the ambition of
-## a mirrored bot.
+## Applies the personality's traits and the hand types it likes. The tier is unchanged, and
+## so are the ambition and liking of a mirrored bot.
 func take_traits(personality: Personality) -> void:
 	bomb_shift = TABLE.bomb_aggression[personality.bomb_aggression]
 	cooperation = TABLE.cooperation[personality.cooperation]
+	room = TABLE.room[personality.cooperation]
 	honesty = TABLE.honesty[personality.honesty]
 	lie_share = TABLE.lie_share[personality.honesty]
-	if not mirrored:
-		ambition = TABLE.ambition[personality.ambition]
 	grudge = TABLE.grudge[personality.grudge]
+	if mirrored:
+		return
+	ambition = TABLE.ambition[personality.ambition]
+	liking = PackedFloat32Array()
+	if not personality.liked.is_empty():
+		liking.resize(Pattern.Type.size())
+		for type: Pattern.Type in personality.liked:
+			liking[type] = TABLE.liking[personality.liking]
 
 
-## Returns a copy for a search on another thread. Weights and script are shared because
-## nothing changes them during play.
+## Returns a copy that shares nothing the run changes. Weights and script are shared
+## because nothing changes them during play.
 func copy() -> BotConfig:
 	var clone: BotConfig = BotConfig.new(weights, tier, search_seed)
 	clone.bomb_shift = bomb_shift
@@ -92,7 +104,8 @@ func copy() -> BotConfig:
 	clone.grudge = grudge
 	clone.memory = memory.duplicate()
 	clone.effort = effort
-	clone.type_bias = type_bias.duplicate()
+	clone.liking = liking.duplicate()
+	clone.room = room
 	clone.scripted = scripted
 	clone.mirrored = mirrored
 	return clone
@@ -103,19 +116,31 @@ func team_cooperation() -> float:
 	return maxf(cooperation, minf(cooperation + loyalty, MAX_COOPERATION))
 
 
-## Returns true for a tier that searches before it plays.
-func searches() -> bool:
+## Returns room plus loyalty times the table's loyalty room, never above the room of the
+## highest cooperation level.
+func team_room() -> float:
+	var highest: float = TABLE.room[Personality.Level.HIGH]
+	return minf(highest, room + loyalty * TABLE.loyalty_room)
+
+
+## Returns the win-rate points a ranked play of this bot gains per unit of room when it sits
+## as a peasant beside `teammate`: the team room, turned toward spite as the grudge against
+## the teammate grows.
+func room_weight(teammate: int) -> float:
+	var spite: float = grudge * memory[teammate]
+	var turned: float = spite / (1.0 + spite)
+	return team_room() * (1.0 - turned) - TABLE.spite_room * turned
+
+
+## Returns the win-rate points a ranked play of `type` gains from this bot's liking.
+func liking_for(type: Pattern.Type) -> float:
+	return 0.0 if liking.is_empty() else liking[type]
+
+
+## Returns true for a tier that takes a play its rollouts find stronger than its policy's
+## (Expert). The other tiers count no play as winning more than their policy's.
+func takes_stronger_plays() -> bool:
 	return tier == Tier.EXPERT
-
-
-## Returns how many candidate plays an Expert search weighs.
-func search_candidates() -> int:
-	return weights.expert_candidates
-
-
-## Returns how many deals of the unseen cards an Expert search plays each candidate on.
-func search_samples() -> int:
-	return weights.expert_samples
 
 
 ## Returns the config rollouts play by.

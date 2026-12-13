@@ -6,6 +6,16 @@ extends Resource
 @export var bomb_aggression: PackedFloat32Array
 ## Chance of passing on a teammate's play.
 @export var cooperation: PackedFloat32Array
+## Win-rate points a peasant's ranked play gains per unit of room it leaves its side, by
+## cooperation level.
+@export var room: PackedFloat32Array
+## Room weight added per point of loyalty while the player is the villager's teammate.
+@export var loyalty_room: float
+## Win-rate points a peasant's ranked play loses per unit of room at full spite against its
+## teammate.
+@export var spite_room: float
+## Win-rate points a ranked play of a liked hand type gains, by liking level.
+@export var liking: PackedFloat32Array
 ## Chance of declaring true need.
 @export var honesty: PackedFloat32Array
 ## Subtracted from the bid thresholds.

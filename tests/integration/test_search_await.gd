@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## The loop pauses for a searching villager when searches are answered from outside, hands the
-## search what it needs, takes the play back as a bot's, and pauses again when it resumes a save
+## The loop pauses for a villager when its plays are answered from outside, hands the ranking
+## what it needs, takes the play back as a bot's, and pauses again when it resumes a save
 ## written while one was thinking. With that off it plays as before.
 
 const GOLDEN_PATH: String = "res://tests/golden/searched_turns.golden"
@@ -24,14 +24,12 @@ func after_test() -> void:
 	SaveService.for_run(_dir + "run.json").delete()
 
 
-## Seats 1 and 2 are Expert, sampling the fewest deals a search may decide on.
+## Seats 1 and 2 are Expert.
 static func configs() -> Array[BotConfig]:
-	var fast: BotWeights = BotConfig.DEFAULT_WEIGHTS.duplicate()
-	fast.expert_samples = fast.expert_min_samples
 	return [
 		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.MEDIUM),
-		BotConfig.new(fast, BotConfig.Tier.EXPERT, SEED),
-		BotConfig.new(fast, BotConfig.Tier.EXPERT, SEED + 1),
+		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT, SEED),
+		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT, SEED + 1),
 	]
 
 
@@ -46,24 +44,22 @@ static func log_of(loop: RunLoop) -> String:
 	return "\n".join(lines) + "\n"
 
 
-## The play a searching seat makes with no limit, as the loop makes it when nothing is
-## handed in.
+## The play a villager makes with nothing to rank by, as the loop makes it when no ranker is
+## handed in: its tier's policy play.
 static func unlimited(request: SearchRequest) -> BotPlay:
 	return Bot.decide_play(
 		request.view, request.legal, request.table, request.config, BotBudget.unlimited()
 	)
 
 
-## The first legal move the policy would not play, so a resume that searched again would not
+## The first legal move the policy would not play, so a resume that decided again would not
 ## land where the run did.
 static func overturn(request: SearchRequest) -> BotPlay:
-	var job: BotSearchJob = Bot.search_job(
-		request.view, request.legal, request.table, request.config
-	)
+	var policy: BotPlay = unlimited(request)
 	for move: Pattern in request.legal:
-		if not move.equals(job.fallback.pattern):
+		if not move.equals(policy.pattern):
 			return BotPlay.new(move, BotRationale.Code.SEARCHED)
-	return job.fallback
+	return policy
 
 
 func _outside() -> RunLoop:
@@ -73,8 +69,8 @@ func _outside() -> RunLoop:
 	return loop
 
 
-## One step: the searched play of a villager the loop is paused for, if there is an answer,
-## else one player command. False when the loop waits on neither.
+## One step: the play of a villager the loop is paused for, if there is an answer, else one
+## player command. False when the loop waits on neither.
 func _step(loop: RunLoop, script: RunScript, answer: Callable) -> bool:
 	if loop.awaiting() == RunLoop.Awaiting.VILLAGER_SEARCH:
 		var play: BotPlay = answer.call(loop.search_request())
@@ -115,8 +111,8 @@ func _text(data: Dictionary) -> String:
 	return JSON.stringify(data, "", true)
 
 
-## With nothing answered from outside, a searching seat searches with no limit inside the
-## loop, and the events are those of a loop nobody answers from outside.
+## With nothing answered from outside and no ranker, every villager plays its tier's policy
+## play inside the loop.
 func test_the_flag_off_plays_as_before() -> void:
 	var loop: RunLoop = RunLoop.new(RunState.new(SEED), configs(), SetConfig.new())
 	loop.start_set()
@@ -128,7 +124,7 @@ func test_the_flag_off_plays_as_before() -> void:
 	assert_str(GoldenFile.text(GOLDEN_PATH, text)).is_equal(text)
 
 
-## Answered at once with the search the loop would make itself, pausing changes nothing: the
+## Answered at once with the play the loop would make itself, pausing changes nothing: the
 ## same events and the same written decisions.
 func test_answered_at_once_it_plays_as_the_flag_off_does() -> void:
 	var loop: RunLoop = _outside()
@@ -148,7 +144,7 @@ func test_answered_at_once_it_plays_as_the_flag_off_does() -> void:
 	assert_str(log_of(loop)).is_equal(FileAccess.get_file_as_string(GOLDEN_PATH))
 
 
-func test_the_loop_stands_still_for_a_searching_villager() -> void:
+func test_the_loop_stands_still_for_a_villager() -> void:
 	var loop: RunLoop = _outside()
 	_to_a_villager(loop)
 	var request: SearchRequest = loop.search_request()
@@ -157,8 +153,8 @@ func test_the_loop_stands_still_for_a_searching_villager() -> void:
 	assert_int(request.seat).is_equal(seat)
 	assert_int(request.view.seat).is_equal(seat)
 	assert_array(request.legal).is_not_empty()
-	assert_bool(SearchedDecisions.searches(request.config)).is_true()
-	# What the search was handed is what the seat may play next.
+	assert_bool(SearchedDecisions.writes(request.config)).is_true()
+	# What the ranking was handed is what the seat may play next.
 	var legal: Array[Pattern] = loop.round_state().legal_moves()
 	assert_int(request.legal.size()).is_equal(legal.size())
 	for index: int in legal.size():
@@ -221,7 +217,7 @@ func test_a_play_it_was_not_offered_is_refused_as_a_bots() -> void:
 	assert_int(loop.search_request().seat).is_equal(request.seat)
 
 
-## Saves taken all through a run whose searches were answered from outside, some while a
+## Saves taken all through a run whose villager plays were answered from outside, some while a
 ## villager was awaited; each resumes where the run was and plays on to the same end.
 func test_saves_taken_anywhere_resume_where_the_run_was() -> void:
 	var loop: RunLoop = _outside()

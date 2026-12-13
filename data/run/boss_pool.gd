@@ -12,8 +12,9 @@ extends Resource
 @export var new_landlord: ModifierDef
 ## Number of recent Sets of the player's play the New Landlord copies.
 @export var style_sets: int = 3
-## Bonus toward a hand type the player always played, scaled by its share.
-@export var style_bias: float = 2.0
+## Win-rate points a copy of the player adds to a ranked play of the type the player played
+## most; other types get a share of it in proportion to how often the player played them.
+@export var style_liking: float = 0.3
 ## Ambition at a bid rate of 1; a rate of 0 gives the negative, one half gives none.
 @export var ambition_span: float = 4.0
 

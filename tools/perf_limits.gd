@@ -7,7 +7,8 @@ const CLASSIFY_MAX_USEC: float = 50.0
 const MOVEGEN_MEDIAN_MAX_USEC: float = 1000.0
 const BOT_MEDIAN_MAX_MS: float = 30.0
 const BOT_P99_MAX_MS: float = 100.0
-const EXPERT_P99_MAX_MS: float = 400.0
+## A villager decision through the native ranking, made blocking.
+const VILLAGER_P99_MAX_MS: float = 400.0
 ## One frame at 60 fps is 16.67 ms; the budget says 16.6. A vsynced frame clock lands a few
 ## tenths of a millisecond either side of the refresh, so the verdict allows some slack.
 const FRAME_MAX_MS: float = 16.6
@@ -27,7 +28,8 @@ const DEFAULT_HANDS: int = 20000
 const DEFAULT_MOVEGEN_HANDS: int = 2000
 ## Seeded deals each of Easy, Medium and Hard plays, with all three seats at that tier.
 const DEFAULT_BOT_DEALS: int = 60
-const DEFAULT_EXPERT_DEALS: int = 20
+## Seeded deals each villager row plays, with all three seats that villager.
+const DEFAULT_VILLAGER_DEALS: int = 20
 ## Sets (Quotas) a run plays before its save is measured, and the number of timed saves and
 ## loads.
 const DEFAULT_SAVE_SETS: int = 8
@@ -41,9 +43,9 @@ const DEFAULT_OUT: String = "reports/perf_budget.md"
 const SAVE_BASE: String = "perf_budget"
 
 
-## Returns the budget column text of the Expert row.
-static func expert_budget() -> String:
-	return "p99 under %.0f ms, worker thread with deadline" % EXPERT_P99_MAX_MS
+## Returns the budget column text of the villager rows.
+static func villager_budget() -> String:
+	return "p99 under %.0f ms, ranked blocking" % VILLAGER_P99_MAX_MS
 
 
 ## Returns the budget column text of the save size row.

@@ -4,8 +4,6 @@ extends RefCounted
 ## per round still needed. One instance serves one decision; a caller may pass a shared
 ## decomposer so its memo is reused.
 
-# Bonus per Pattern.Type added to every play's score. Empty for none.
-var _bias: PackedFloat32Array = PackedFloat32Array()
 var _counts: PackedByteArray
 var _weights: BotWeights
 var _rank_map: PackedByteArray
@@ -14,13 +12,8 @@ var _scores: Dictionary[Pattern, float] = {}
 
 
 func _init(
-	counts: PackedByteArray,
-	table: BotTable,
-	weights: BotWeights,
-	bias: PackedFloat32Array = PackedFloat32Array(),
-	decomposer: HandDecomposer = null
+	counts: PackedByteArray, table: BotTable, weights: BotWeights, decomposer: HandDecomposer = null
 ) -> void:
-	_bias = bias
 	_counts = counts
 	_weights = weights
 	_rank_map = table.rank_map
@@ -33,8 +26,7 @@ func _init(
 func score_play(move: Pattern) -> float:
 	if _scores.has(move):
 		return _scores[move]
-	var bonus: float = 0.0 if _bias.is_empty() else _bias[move.type]
-	var value: float = _score_play(move) + bonus
+	var value: float = _score_play(move)
 	_scores[move] = value
 	return value
 

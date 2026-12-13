@@ -104,21 +104,19 @@ func test_each_quota_played_has_its_row() -> void:
 			assert_int(lines.size()).is_equal(rows.size())
 
 
-func test_lowered_expert_samples_play_the_same_twice_and_leave_the_game_alone() -> void:
-	var first: BalanceResult = _sampled(SEEDS[0])
-	var again: BalanceResult = _sampled(SEEDS[0])
+## The villagers rank their plays as in the game, seeded, so a run plays the same twice.
+func test_a_run_plays_the_same_twice() -> void:
+	var first: BalanceResult = _played(SEEDS[0])
+	var again: BalanceResult = _played(SEEDS[0])
 	assert_str(again.csv(false)).is_equal(first.csv(false))
 	var rows: PackedStringArray = first.ledger.csv(first.seed_value, first.strategy)
 	assert_array(again.ledger.csv(again.seed_value, again.strategy)).is_equal(rows)
-	assert_int(BotConfig.DEFAULT_WEIGHTS.expert_samples).is_equal(48)
-	assert_int(BotConfig.DEFAULT_WEIGHTS.expert_min_samples).is_equal(12)
 
 
-func _sampled(seed_value: int) -> BalanceResult:
+func _played(seed_value: int) -> BalanceResult:
 	var driver: BalanceDriver = BalanceDriver.new(
 		BalanceDriver.strategy_named("collective"), STAKE, _errors
 	)
-	driver.search_weights = BalanceDriver.sampling(12)
 	return driver.play(seed_value)
 
 
