@@ -35,6 +35,8 @@ var peasant_games: int = 0
 var peasant_wins: int = 0
 ## A's share of the two games of each deal, 0, 0.5 or 1, deal by deal.
 var deal_scores: PackedFloat64Array = PackedFloat64Array()
+## Deal by deal, the seat that went out when A won as the peasants, else Seats.NONE.
+var peasant_out_seats: PackedInt32Array = PackedInt32Array()
 ## Actions the round refused, or plays not among the legal moves.
 var illegal: int = 0
 ## A's decisions the search played out.
@@ -58,6 +60,7 @@ var _native: Object
 var _side_a: BotConfig
 var _side_b: BotConfig
 var _check_left: int
+var _last_winner: int = Seats.NONE
 
 
 ## Loads the extension at `extension` by path and returns a NativeSearch object, or null
@@ -96,6 +99,9 @@ func play_deal(deal_seed: int) -> void:
 	if _play(deal, table, [second, first, first], false):
 		won += 1
 		peasant_wins += 1
+		peasant_out_seats.append(_last_winner)
+	else:
+		peasant_out_seats.append(Seats.NONE)
 	landlord_games += 1
 	peasant_games += 1
 	games += 2
@@ -184,6 +190,7 @@ func _play(deal: DealResult, table: SeatRules, configs: Array[BotConfig], a_land
 			illegal += 1
 			return false
 	var winner: int = round_state.winner()
+	_last_winner = winner
 	return winner != Seats.NONE and (winner == LANDLORD) == a_landlord
 
 

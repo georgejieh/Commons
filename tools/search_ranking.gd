@@ -9,10 +9,16 @@ const NATIVE_METHOD: String = "rank"
 const INFERRED_METHOD: String = "rank_inferred"
 const DEALS_METHOD: String = "deals"
 const PLAYED_METHOD: String = "last_deals"
+const ROOMS_METHOD: String = "last_rooms"
+const COST_METHOD: String = "last_cost"
+const ROOMS_ON_METHOD: String = "rooms"
 ## Inference settings that deal the unseen cards uniformly: candidate deals per deal kept,
-## the factor for a past decision the policy would have passed or played otherwise, and the
-## factor for one where it would have played another play.
-const NO_INFERENCE: Array[float] = [0.0, 1.0, 1.0]
+## the factor for a past decision the policy would have passed or played otherwise, the
+## factor for one where it would have played another play, the most deals kept (0 for no
+## limit) and the share of the best weight below which a replay stops (0 for none).
+const NO_INFERENCE: Array[float] = [0.0, 1.0, 1.0, 0.0, 0.0]
+## Integers per play the native search returns for rooms: room, landlord above, partner above.
+const ROOM_PARTS: int = 3
 ## The index of the policy's play in `plays`.
 const POLICY: int = 0
 ## The protected index sent to the native search for none.
@@ -30,6 +36,18 @@ var wins: PackedInt32Array = PackedInt32Array()
 ## Share of the deals, in wins, by which another play must beat the policy's to stand above
 ## it; 0 lets any lead do.
 var margin: float = 0.0
+## Deals on which each play leaves room for a peasant's side, in the order of `plays`; zeros
+## for the landlord. Filled by `rank_inferred`.
+var room_deals: PackedInt32Array = PackedInt32Array()
+## Candidate deals the ranking replayed to weigh them, after `rank_inferred`.
+var replays: int = 0
+## Past decisions those replays asked the rollout policy about, after `rank_inferred`.
+var replayed_decisions: int = 0
+## Replays stopped below the cutoff, after `rank_inferred`.
+var stopped: int = 0
+## Rollouts the ranking played, a play given a deal again not being rolled out again, after
+## `rank_inferred`.
+var played_rollouts: int = 0
 
 var _rules: PackedInt64Array
 var _weights: PackedFloat64Array
@@ -119,7 +137,40 @@ func rank_inferred(
 		PackedInt64Array([budget, first, keep, POLICY]),
 		inference
 	)
-	return _read(results)
+	if not _read(results):
+		return false
+	var room_parts: PackedInt32Array = native.call(ROOMS_METHOD)
+	var cost: PackedInt32Array = native.call(COST_METHOD)
+	room_deals.resize(plays.size())
+	for index: int in plays.size():
+		room_deals[index] = room_parts[ROOM_PARTS * index]
+	replays = cost[0]
+	replayed_decisions = cost[1]
+	stopped = cost[2]
+	played_rollouts = cost[3]
+	return true
+
+
+## Returns each play's room after `rank_inferred`: the share of its deals on which it leaves
+## room for a peasant's side, 0 for a play never rolled out.
+func rooms() -> PackedFloat64Array:
+	var found: PackedFloat64Array = PackedFloat64Array()
+	for index: int in plays.size():
+		found.append(float(room_deals[index]) / deals[index] if deals[index] > 0 else 0.0)
+	return found
+
+
+## Returns true for each play, through `native`, when it leaves room for a peasant's side
+## on the hands `truth` (one per seat, per-rank counts).
+func rooms_on(native: Object, truth: Array[PackedByteArray]) -> Array[bool]:
+	var hands: PackedByteArray = PackedByteArray()
+	for hand: PackedByteArray in truth:
+		hands.append_array(hand)
+	var flags: PackedByteArray = native.call(ROOMS_ON_METHOD, _rules, _weights, _encoded, hands)
+	var found: Array[bool] = []
+	for index: int in plays.size():
+		found.append(flags.size() == ROOM_PARTS * plays.size() and flags[ROOM_PARTS * index] == 1)
+	return found
 
 
 ## Returns the `count` deals a ranking of `count` deals under `inference` plays, each three
