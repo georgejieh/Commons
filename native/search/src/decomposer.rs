@@ -65,6 +65,11 @@ impl<'a> HandDecomposer<'a> {
         }
     }
 
+    /// Forgets every stored score, as a new decomposer would have none.
+    pub fn clear_memo(&mut self) {
+        self.memo.clear();
+    }
+
     /// Returns the hand's score, without building its groups.
     pub fn score(&mut self, counts: &Counts) -> i64 {
         self.counts = *counts;

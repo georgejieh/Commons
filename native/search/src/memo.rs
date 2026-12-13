@@ -50,6 +50,12 @@ impl Memo {
         self.scores.get(&(code, key)).copied()
     }
 
+    /// Empties the memo and its count of stores, keeping its storage.
+    pub fn clear(&mut self) {
+        self.scores.clear();
+        self.stored = 0;
+    }
+
     /// Stores a score unless the memo is full.
     pub fn store(&mut self, code: u64, key: u64, score: i64) {
         if self.stored < self.cap {

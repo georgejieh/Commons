@@ -1,9 +1,11 @@
 //! Reads the rollout fixtures `tools/search_fixtures.gd` writes: per searched decision, the
-//! encoded input and, per rollout, the GDScript rollout's result, winner and moves.
+//! encoded input, what its unseen cards are dealt from, the hands GDScript dealt and, per
+//! rollout, the GDScript rollout's result, winner and moves.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::deal::Deal;
 use crate::decision::{self, Decision};
 use crate::pattern::{Kind, Pattern};
 use crate::ranks::{self, Counts};
@@ -34,6 +36,8 @@ pub struct RecordedDecision {
     pub header: String,
     /// The decision's input.
     pub decision: Decision,
+    /// What the decision's unseen cards are dealt from.
+    pub deal: Option<Deal>,
     /// The sampled deals.
     pub samples: Vec<[Counts; SEATS]>,
     /// The rollouts, sample by sample, candidate by candidate.
@@ -89,9 +93,16 @@ pub fn read_decisions(path: &Path) -> Result<Vec<RecordedDecision>, String> {
                 decisions.push(RecordedDecision {
                     header: header.clone(),
                     decision,
+                    deal: None,
                     samples: Vec::new(),
                     rolls: Vec::new(),
                 });
+            }
+            "deal" => {
+                let values = integers(rest).ok_or_else(fault)?;
+                let current = decisions.last_mut().ok_or_else(fault)?;
+                let (seat, landlord) = (current.decision.seat, current.decision.landlord);
+                current.deal = Some(Deal::decode(&values, seat, landlord).ok_or_else(fault)?);
             }
             "hands" => {
                 let bytes = hex_bytes(rest).ok_or_else(fault)?;

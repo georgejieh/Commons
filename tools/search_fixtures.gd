@@ -1,9 +1,10 @@
 extends SceneTree
 ## Plays seeded deals with Expert against Hard under every variant in SearchPositions and
-## writes, for each searched decision, the input of every rollout and the GDScript
-## rollout's winner and moves in order: one file per variant, plus the engine's random
-## floats for the seeds the rollout policy rolls with. native/search's tests replay them.
-## Checks each decision's first sample against ExpertSearch.roll and exits 1 on a mismatch.
+## writes, for each searched decision, the input of every rollout, what its unseen cards are
+## dealt from and the GDScript rollout's winner and moves in order: one file per variant,
+## plus the engine's random floats for the seeds the rollout policy rolls with.
+## native/search's tests replay them. Checks each decision's first sample against
+## ExpertSearch.roll and exits 1 on a mismatch.
 
 const USAGE: String = "search_fixtures.gd -- [--deals N] [--seed N] [--variants a,b] [--out DIR]"
 const DEFAULT_OUT: String = "native/search/tests/fixtures"
@@ -95,6 +96,7 @@ func _record(decision: SearchDecision, deal_seed: int) -> PackedByteArray:
 	_store("weights " + " ".join(_float_bits(weights)))
 	var encoded: PackedInt64Array = SearchEncoding.position(position, decision.candidates)
 	_store("position " + _ints(encoded))
+	_store("deal " + _ints(SearchEncoding.deal(position)))
 	_store("hands " + SearchEncoding.hands(decision.samples).hex_encode())
 	var results: PackedByteArray = PackedByteArray()
 	for sample: int in decision.samples.size():
