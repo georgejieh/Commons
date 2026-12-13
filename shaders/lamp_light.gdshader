@@ -1,7 +1,8 @@
-// The table under one weak bulb: a soft pool of light over the play area, the desk's
-// wood in its light at first and falling into the dark as the corruption stage climbs
-// (the dread layers drive darkness), a little warmth inside it, and a slow, uneven
-// breathing in the brightness, like a lamp on a failing line. Drawn over the table surface and under the cards and seats.
+// The table under one weak bulb: a soft pool of light over the play area. The wood is lit
+// at first and falls into the dark as the corruption stage climbs (the dread layers drive
+// darkness). It adds a little warmth inside the pool and a slow, uneven flicker in the
+// brightness, like a lamp on a failing line. Drawn over the table surface and under the
+// cards and seats.
 // dread (0 to 1) shrinks the pool and deepens the dark.
 shader_type canvas_item;
 

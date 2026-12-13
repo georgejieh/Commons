@@ -1,8 +1,8 @@
 """Makes a tangent-space normal map from an image's brightness.
 
-Brightness is read as height: paper grain, folds and ink ridges become a gentle
-surface for 2D lights. Height is blurred once, then Sobel gradients give the normal,
-packed as RGB. Deterministic, so the same image always gives the same file.
+Brightness is read as height: paper grain, folds and ink ridges become a gentle surface
+for 2D lights. The height is blurred once, then Sobel gradients give the normal, packed as
+RGB. The output is deterministic: the same image always gives the same file.
 
     python tools/normal_map.py IN.png OUT.png [--strength 2.0] [--size 512]
 """
@@ -44,8 +44,8 @@ def normal_map(height: Image.Image, strength: float) -> Image.Image:
             dy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1)) - (
                 at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1)
             )
-            # Green points up the image (OpenGL convention, as Godot's canvas lighting
-            # expects); image y runs down, so a height rising downward tilts it up.
+            # Green points up the image (OpenGL convention, as Godot's canvas lighting expects);
+            # image y runs down, so a height rising downward tilts it up.
             nx, ny, nz = -dx * strength, dy * strength, 1.0
             length = math.sqrt(nx * nx + ny * ny + nz * nz)
             pixels[x, y] = tuple(

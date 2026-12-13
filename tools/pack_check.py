@@ -1,9 +1,9 @@
 """Lists what a Godot pack holds and fails if anything in it should never ship.
 
 Reads a .pck, a Windows .exe with its pack embedded, or a macOS .zip holding one, in the
-pack formats Godot 4 writes (versions 2 to 4) when the directory is not encrypted. Prints
-every path, one a line, with --list, and exits 1 naming each path under FORBIDDEN. The
-release and CI exports run it on every preset's build, so a filter that lets a tool, a
+pack formats Godot 4 writes (versions 2 to 4) when the directory is not encrypted. With
+--list it prints every path, one per line. It exits 1 and names each path under FORBIDDEN.
+The release and CI exports run it on every preset's build, so a filter that lets a tool, a
 test, a development add-on or a working file into the game fails the build.
 
     python tools/pack_check.py PACK [PACK ...] [--list]
@@ -21,7 +21,7 @@ RELATIVE_FILE_BASE = 2
 RESERVED_WORDS = 16
 
 # Path prefixes, relative to res://, that never ship: development add-ons, tools, tests,
-# documents, reports, the art and sound working files, and the agents' own folders.
+# documents, reports, the art and sound working files, and local tooling folders.
 FORBIDDEN = (
     ".claude/",
     ".github/",
@@ -51,7 +51,7 @@ class PackError(Exception):
 
 
 def _start(data: bytes) -> int:
-    """Where the pack starts: at 0 for a .pck, or before the trailer of an embedded one."""
+    """Where the pack starts: 0 for a .pck, or before the trailer of an embedded one."""
     if len(data) >= 4 and struct.unpack_from("<I", data, 0)[0] == MAGIC:
         return 0
     if len(data) >= 12 and struct.unpack_from("<I", data, len(data) - 4)[0] == MAGIC:

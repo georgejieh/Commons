@@ -1,4 +1,4 @@
-"""Renders the board's ambience loops from their patches, the same bytes every time.
+"""Renders the board's ambience loops from their patches, with the same bytes every time.
 
     python tools/make_ambience.py            # writes every loop in BEDS to audio/sfx/
     python tools/make_ambience.py --check    # renders to memory and fails if a file differs
@@ -6,7 +6,7 @@
 Each patch in audio/patches/ has a fixed duration, so the vendored sfx.py renders it as a
 loop: tails wrap to the start, and the master high-pass and room run round the loop. A
 steady layer is four copies a quarter-loop apart, each fading in and out over the whole
-loop, so its level holds at the wrap; a tonal one is tuned to steps of 4 / duration Hz so
+loop, so its level holds at the wrap. A tonal layer is tuned to steps of 4 / duration Hz so
 the copies stay in phase. The loop is then low-passed round the wrap and decimated to the
 bed's rate, mono 16-bit. Every file is logged in audio/sources/manifest.csv.
 """
@@ -50,13 +50,13 @@ def renders(names: list[str] | None = None) -> list[tuple[str, int, list[float],
 
 
 def decimate(sfx: ModuleType, loop: list[float], factor: int) -> list[float]:
-    """The loop at 1 / factor of its rate, low-passed round the wrap so the seam stays whole."""
+    """The loop at 1 / factor of its rate, low-passed round the wrap so the seam holds."""
     if factor == 1:
         return loop
     n = len(loop)
     cutoff = [ANTIALIAS * sfx.SR / factor] * (2 * n)
     for _ in range(ANTIALIAS_PASSES):
-        # Filtering two copies and keeping the second starts the filter from the loop's end.
+        # Filtering two copies and keeping the second starts the filter at the loop's end.
         loop = sfx.svf(loop + loop, "lowpass", cutoff, 0.707)[n:]
     out = loop[::factor]
     peak = max(abs(v) for v in out) or 1.0

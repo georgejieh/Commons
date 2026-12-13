@@ -29,8 +29,8 @@ jobs:
         with:
           name: tournament
           path: reports/tournament.csv
-  # ADR 0027: full runs by the three strategies on the same seeds, for five hours on a
-  # job of its own. It prints how many seeds finished, and fails when mixed > private >
+  # Balance harness: full runs by the three strategies on the same seeds, for five hours
+  # on a job of its own. It prints how many seeds finished, and fails when mixed > private >
   # collective > 0 does not hold past the 90% intervals, or when any run made an illegal
   # move. Expert villagers sample 12 deals so more seeds finish; the report says so.
   balance:
@@ -54,7 +54,7 @@ jobs:
             reports/balance.md
             reports/balance_runs.csv
             reports/balance_quotas.csv
-  # ADR 0037: 100 full runs, each saved through the real SaveService as it plays and
+  # Soak test: 100 full runs, each saved through the real SaveService as it plays and
   # resumed from its save at every Set's end, on a job of its own. It fails on any
   # refused command, refused bot action, error, failed save or load, or a resumed run
   # that is not the run saved. Expert villagers sample 12 deals so the runs finish in

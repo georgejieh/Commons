@@ -14,5 +14,5 @@ def test_every_file_it_writes_is_the_committed_file(tmp_path: Path) -> None:
     assert len(written) == families + youth + 2
     for path in written:
         committed = make_families.DATA / path.relative_to(tmp_path)
-        # A Windows checkout may turn the committed file's line ends to CRLF.
+        # A Windows checkout may convert the committed file's line ends to CRLF.
         assert committed.read_bytes().replace(CRLF, LF) == path.read_bytes(), committed

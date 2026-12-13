@@ -1,4 +1,4 @@
-"""Proves the rule remover: a ruled page comes back unruled, an unruled page unchanged."""
+"""Tests the rule remover: a ruled page comes back unruled, an unruled page unchanged."""
 
 import random
 from pathlib import Path

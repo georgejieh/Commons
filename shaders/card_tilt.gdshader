@@ -1,5 +1,5 @@
 // A soft sheen across a card that moves with its tilt toward the cursor. The tilt
-// itself is a small rotation and lift from the motion system; this sells the light.
+// itself is a small rotation and lift from the motion system; this adds the light.
 shader_type canvas_item;
 
 // -1 to 1 on each axis: where the cursor is over the card.

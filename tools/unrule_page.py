@@ -2,14 +2,15 @@
 
     python tools/unrule_page.py IN.png OUT.png --box 58,48,330,592
 
-The table's ledger page was cleaned in place this way, both its painted page and its stage-0
-page, and then the table's two atlases re-packed with tools/pack_atlas.py; its rules are
-drawn in code from the ledger's rows. A page cut again from its source sheet comes back
-ruled, and needs this run again.
+The table's ledger page was cleaned this way, both its painted page and its stage-0 page,
+and the table's two atlases were then re-packed with tools/pack_atlas.py. The game draws
+the rules in code from the ledger's rows. A page cut again from its source sheet comes back
+ruled and needs this run again.
 
-Inside the box every thin rule that runs the box's width or height is painted out from the
+Inside the box, every thin rule that runs the box's width or height is painted out from the
 paper just beside it, a column or a row at a time, so the grain and the stains carry
-across. Deterministic and idempotent: a page with no rules left comes back unchanged.
+across. The output is deterministic and idempotent: a page with no rules left comes back
+unchanged.
 """
 
 import argparse
@@ -17,9 +18,9 @@ import statistics
 
 from PIL import Image
 
-# How many pixels either side of a rule its paper is read from.
+# How many pixels on either side of a rule its paper is read from.
 REACH = 4
-# How much darker (or redder) than the paper round it a line of pixels is to count as a rule.
+# How much darker (or redder) than the paper around it a line of pixels must be to count as a rule.
 DEPTH = 1.5
 # How far along the box a rule must run to count as one, 0 to 1.
 RUN = 0.6
@@ -60,7 +61,7 @@ def _spread(found: list[int], limit: int) -> list[int]:
 def _fill(
     values: list[tuple[int, int, int, int]], marked: set[int], index: int
 ) -> tuple[int, int, int, int]:
-    """The paper for a marked pixel: the nearest clean pixels either side, weighed by nearness."""
+    """The paper for a marked pixel: the nearest clean pixels either side, by distance."""
     below = next((other for other in range(index - 1, -1, -1) if other not in marked), None)
     above = next((other for other in range(index + 1, len(values)) if other not in marked), None)
     if below is None and above is None:

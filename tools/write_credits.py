@@ -1,12 +1,12 @@
-"""Writes data/credits/credits.json, what the credits screen shows from the project's records.
+"""Writes data/credits/credits.json, which the credits screen shows, from the project's records.
 
 The records it reads are working files that never ship (audio/sources/manifest.csv,
-art/sources/manifest.csv, docs/DEPENDENCIES.md, LICENSE), so their credits are carried
-into the game as this one file, written here and committed. tools/test_write_credits.py
-fails while the committed file differs from what this writes, so a new sound, picture,
-font or licence line cannot ship uncredited. The engine's own notices and the fonts'
-licence texts are not copied: the game reads them as it shows the screen, from the engine
-and from art/fonts/, which every export carries.
+art/sources/manifest.csv, docs/DEPENDENCIES.md, LICENSE), so their credits are carried into
+the game as this one committed file. tools/test_write_credits.py fails while the committed
+file differs from what this writes, so a new sound, picture, font or licence line cannot
+ship uncredited. The engine's own notices and the fonts' licence texts are not copied: the
+game reads them when it shows the screen, from the engine and from art/fonts/, which every
+export carries.
 
     python tools/write_credits.py [--check]
 """
@@ -26,7 +26,7 @@ DEPENDENCIES = ROOT / "docs" / "DEPENDENCIES.md"
 LICENCE = ROOT / "LICENSE"
 LF = "\n"
 CRLF = "\r\n"
-# A sound or voice the project made itself, which is counted, not credited by name.
+# A sound or voice the project made itself is counted, not credited by name.
 ORIGINAL = "Original"
 URL = re.compile(r"https?://[^\s)]+")
 LINK = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
@@ -67,7 +67,7 @@ def sounds(rows: list[dict[str, str]]) -> dict:
 
 
 def pictures(rows: list[dict[str, str]]) -> list[dict]:
-    """How many pictures each image model made, the ones cut from them counted with them."""
+    """How many pictures each image model made, counting the ones cut from them."""
     counts = {}
     derived = []
     for row in rows:
@@ -150,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="exit 1 if the file is not current")
     args = parser.parse_args(argv)
     if args.check:
-        # A Windows checkout may turn the file's line ends to CRLF.
+        # A Windows checkout may convert the file's line ends to CRLF.
         current = OUT.read_bytes().decode("utf-8").replace(CRLF, LF) == text()
         if not current:
             print("data/credits/credits.json is out of date: run tools/write_credits.py")

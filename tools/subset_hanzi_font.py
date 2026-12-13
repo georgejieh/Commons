@@ -1,10 +1,10 @@
 """Cuts the decorative Chinese face down to the characters the game draws.
 
-The game is English only; Chinese appears as decoration (ADR 0024). The full Noto Serif
-SC is 25 MB, so the repository ships a heavy-weight subset holding only the characters
-found in the data: each family's hanzi and the endings' seals. Run it again whenever
-those change, with the variable font from the google/fonts repository (the pinned hash
-is in docs/DEPENDENCIES.md):
+The game is English only; Chinese appears as decoration. The full Noto Serif SC is 25 MB,
+so the repository ships a heavy-weight subset holding only the characters found in the
+data: each family's hanzi and the endings' seals. Run the tool again whenever those
+change, with the variable font from the google/fonts repository (the pinned hash is in
+docs/DEPENDENCIES.md):
 
     python tools/subset_hanzi_font.py PATH/TO/NotoSerifSC[wght].ttf
 
@@ -65,7 +65,7 @@ def main(arguments: list[str]) -> int:
         return 2
     characters = collect_characters()
     write_subset(Path(arguments[0]), OUTPUT, characters)
-    # The characters themselves are left out: a Windows console may not hold them.
+    # The characters themselves are left out: a Windows console may not display them.
     print(f"{OUTPUT.relative_to(ROOT).as_posix()}: {len(characters)} characters")
     return 0
 

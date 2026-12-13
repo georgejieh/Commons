@@ -1,10 +1,10 @@
 """Packs a folder of sprites into one atlas and writes a Godot AtlasTexture per sprite.
 
 Sprites are placed on shelves, the tallest first and those of one height in name order, so
-the same input always gives the same atlas and regions and little of it is empty. The
-atlas is named `atlas_<category>.png`, and each AtlasTexture is named after its sprite,
-following the `category_name_variant` convention in art/STYLE.md. Atlases are at most
-4096 x 4096.
+the same input always gives the same atlas and regions, and little of the atlas is empty.
+The atlas is named `atlas_<category>.png`, and each AtlasTexture is named after its
+sprite, following the `category_name_variant` convention in art/STYLE.md. Atlases are at
+most 4096 x 4096.
 
     python tools/pack_atlas.py art/ui/table art/atlases/atlas_table.png data/ui/atlas/table
 """

@@ -5,9 +5,9 @@
 Writes data/villagers/families/*.tres, data/villagers/youth/*.tres,
 data/villagers/village.tres and the surnames and speech lines it owns in
 data/strings/strings.csv. A portrait is linked only when its PNG exists. DIR stands for
-the data folder (the default is the project's own); tools/test_make_families.py runs it
-into a temporary one and requires every file to equal the committed one, so the table here
-and the files never part.
+the data folder (the default is the project's own). tools/test_make_families.py runs the
+tool into a temporary folder and requires every file to equal the committed one, so the
+table here and the files never differ.
 """
 
 import argparse
@@ -41,7 +41,7 @@ FAMILIES = [
     ("tang", "唐", "X", "MLHHH", "runs", 5, False, False, (104.0, 0.9, 3.9, 0.3)),
     ("deng", "邓", "H", "MLMMH", "landlord", 0, False, True, (200.0, 1.06, 5.2, 0.1)),
 ]
-# Traits that change with a run meter (ADR 0043): (meter, band, trait, level, dossier key).
+# Traits that change with a run meter: (meter, band, trait, level, dossier key).
 # Bands are MeterBands.Band (3 is HIGH); levels are LEVEL's.
 SHIFTS = {
     "qin": [("famine", 3, "honesty", "L", "dossier.shift.famine")],
@@ -201,7 +201,7 @@ VILLAGE_SETTINGS = {
 
 
 def tres_string(text: str) -> str:
-    """The text as a quoted resource string, Chinese characters left as they are."""
+    """The text as a quoted resource string, with Chinese characters left as they are."""
     return json.dumps(text, ensure_ascii=False)
 
 
@@ -267,7 +267,7 @@ def _has_portrait(fid: str) -> bool:
 
 
 def _externals(fid: str, voice: str | tuple) -> list[tuple[str, str]]:
-    """The file's external resources as (type, path), in the order their ids are given."""
+    """The file's external resources as (type, path), in the order of their ids."""
     exts = [
         ("Script", "res://data/villagers/family_def.gd"),
         ("Script", "res://data/bots/personality.gd"),

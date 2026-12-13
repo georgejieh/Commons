@@ -1,5 +1,5 @@
-// A photograph drained of its colour, as a starving household's is on its record card
-// (ADR 0048): keep is the share of its colour left, dark how much of its light.
+// Drains a photograph of its colour, as a starving household's is on its record card:
+// keep is the share of its colour left, dark how much of its light.
 shader_type canvas_item;
 
 uniform float keep : hint_range(0.0, 1.0) = 1.0;

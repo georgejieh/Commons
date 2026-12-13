@@ -1,4 +1,4 @@
-"""The ambience loops match their patches, wrap without a seam and sit in the effects' loudness."""
+"""The ambience loops match their patches, wrap without a seam and keep to the effects' loudness."""
 
 import math
 
@@ -8,7 +8,7 @@ import make_ambience
 import make_sfx
 
 MANIFEST = make_sfx.ROOT / "audio" / "sources" / "manifest.csv"
-# The wrap may be no sharper than all but this share of the loop's own sample moves.
+# The wrap may be no sharper than all but this share of the loop's own sample steps.
 SHARPEST = 0.999
 # Hann windows this long are compared across the wrap and all through the loop.
 WINDOW = 1024
@@ -68,7 +68,7 @@ def test_every_loop_sits_within_the_loudness_of_the_other_effects() -> None:
         samples, rate, _ = _shipped(name)
         lufs = sfx.doctor.loudness(samples, rate)
         assert min(others) <= lufs <= max(others), (name, lufs, min(others), max(others))
-        # -1 dBFS, as every effect.
+        # -1 dBFS, as for every effect.
         assert max(abs(v) for v in samples) <= 0.892, name
 
 
@@ -100,7 +100,7 @@ def _seam_faults(x: list[float], rate: int) -> list[str]:
     ):
         faults.append("step")
     seam = _band_energies(x, 0)
-    # Every window that keeps clear of the wrap, so a tick or a gust anywhere is among them.
+    # Every window that stays clear of the wrap, so a tick or a gust anywhere is among them.
     inside = [_band_energies(x, centre) for centre in range(WINDOW, n - WINDOW + 1, WINDOW // 2)]
     for band in range(len(BANDS)):
         if _db(seam[band]) > max(_db(window[band]) for window in inside) + SEAM_MARGIN_DB:

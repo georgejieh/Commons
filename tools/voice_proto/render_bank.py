@@ -1,10 +1,10 @@
 """Renders each villager's letter bank from its voice profile.
 
 Each of the 26 letters becomes one WAV per voice, at the voice's base pitch and pace. The
-in-game player sequences these and shifts their pitch for the line's contour, so nothing
-is synthesized live. Uses the synthesis in voice_synth.py, so a change there changes the
-bank too. Standard library only, and deterministic: the same profile always gives
-byte-identical files.
+in-game player sequences these and shifts their pitch for the line's contour, so nothing is
+synthesized live. The tool uses the synthesis in voice_synth.py, so a change there changes
+the bank too. It uses only the standard library and is deterministic: the same profile
+always gives byte-identical files.
 
     python tools/voice_proto/render_bank.py
 

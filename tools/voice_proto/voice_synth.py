@@ -1,11 +1,11 @@
 """Villager babble synthesis: the sounds behind every letter of a spoken line.
 
-Each letter of a line plays one short sound as it would type out, in the way of
-Animalese-style babble: a consonant onset and a vowel taken from how the letter sounds in
-English, by formant synthesis (a buzzing glottal source shaped by three vowel resonators).
-No TTS and no recordings. Standard library only. `render_bank.py` renders each villager's
-letter bank from `render_letter`; `events_for` and `render_line` lay a whole line out in
-pitch and pauses, which the in-game player (data/ui/voice_timing.gd) follows.
+Each letter of a line plays one short sound as it types out, in the manner of Animalese
+babble: a consonant onset and a vowel taken from how the letter sounds in English, made by
+formant synthesis (a buzzing glottal source shaped by three vowel resonators). It uses no
+text-to-speech and no recordings, and only the standard library. `render_bank.py` renders
+each villager's letter bank from `render_letter`. `events_for` and `render_line` lay a whole
+line out in pitch and pauses, which the in-game player (data/ui/voice_timing.gd) follows.
 
 A line's pitch is shaped so it reads as speech and not as imitation Mandarin: each word
 steps its own pitch and the sentence drifts down. Only the last word carries the ending:
@@ -135,8 +135,8 @@ def sentences(text: str) -> list[tuple[str, str]]:
 def contour(ending: str) -> tuple[float, float, float, float]:
     """The last word's pitch at its start and end, and the sentence's loudness and pace.
 
-    Only the last word carries the ending, as in speech: a long question stays level
-    until its last word rises.
+    Only the last word carries the ending, as in speech: a long question stays level until
+    its last word rises.
     """
     if ending == "...":
         return (0.95, 0.6, 0.8, 0.75)
@@ -175,8 +175,8 @@ def _words(sentence: str) -> list[tuple[str, list[float]]]:
 def events_for(text: str) -> list[Event]:
     """The line as ("letter", letter, bend, ending) and ("pause", lengths, 1.0, ending).
 
-    Bend is the letter's pitch multiplier before the mood's range is applied: a slow
-    drift down across the sentence, a step per word, and the ending on the last word.
+    Bend is the letter's pitch multiplier before the mood's range is applied: a slow drift
+    down across the sentence, a step per word, and the ending on the last word.
     """
     events: list[Event] = []
     for sentence, ending in sentences(spoken_text(text)):
@@ -289,7 +289,7 @@ def render_line(
 
 
 def write_wav(path: Path, samples: list[float], peak: float) -> None:
-    """Writes with one shared peak, so louder and softer lines stay that way."""
+    """Writes the samples with one shared peak, so louder and softer lines stay that way."""
     scale = 0.8 * 32767 / peak
     with wave.open(str(path), "wb") as handle:
         handle.setnchannels(1)

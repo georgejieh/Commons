@@ -1,30 +1,34 @@
-"""States and lettering of a thing that is part of a page's painting (ADR 0045).
+"""Cuts the other states and the lettering of a thing that is part of a page's painting.
 
-A thing that is part of a page's painting, as the title's cloth is, has its other states
-painted as edits of a crop of that painting (`paintings` in the data). Each is cut by the
-thing's outline on the painting, a little inside its ink and soft at its edge, to the box
-that holds the outline, so the game lays it over the painting where the thing is. An edit
-that came back a few pixels off its crop is moved by its `shift` first, and where part of
-the thing is torn off in one state (`torn`), the cut is clear there and keeps its box, so
-the painting under it shows through the tear. Where an edit
-only letters or marks the thing (`ink_over` names the painting it edited, or `paint_over`
-where the paint may be lighter than its ground), the cut keeps
-only what the edit darkened: the ink's own colour, and as much of it as it took to darken
-the painting that far, so the game lays the lettering over the thing in any of its states
-and the cloth under it still shows through. Only ink joined to a heavy stroke is kept, so a
-fold the edit happened to redraw darker is not lettering; and the ink can be drawn a
-little smaller about its middle (`scale`) and moved a few pixels on the thing (`move`), to
-stand clear of its edge and of what else is on it, and is cut to the thing again. Paint that
-ran from it toward the thing's edge can be made to end short of the edge (`clear`).
+A thing that is part of a page's painting, such as the title's cloth, gets its other
+states from edits of a crop of that painting (`paintings` in the data). Each state is cut
+by the thing's outline on the painting, a little inside its ink and soft at its edge, to
+the box that holds the outline. The game lays the cut over the painting where the thing is.
 
-A lit state stays the same thing with light in it: where a state names the painting it was
-edited from (`shade`), whatever that painting holds darker than the cloth beside it, its
-folds, creases and stains, is multiplied back into the state, and the painting's own picture
-can be kept in it, lifted lighter (`keep`), so the state is that thing and not another laid
-in its place. And lettering that lies on a
-lit state can have that state's weave drawn through it (`lit`): where the cloth is lighter
-than the cloth beside it, between its threads, the ink is thinner, as light comes through
-inked cloth.
+- `shift` moves an edit that came back a few pixels off its crop.
+- `torn` names an outline where part of the thing is torn off in one state. The cut is
+  clear there and keeps its box, so the painting shows through the tear.
+
+Lettering: where an edit only letters or marks the thing (`ink_over` names the painting it
+edited, or `paint_over` where the paint may be lighter than its ground), the cut keeps only
+what the edit darkened: the ink's own colour, and as much of it as it took to darken the
+painting that far. The game lays the lettering over the thing in any of its states, and the
+cloth under it still shows through.
+
+- Only ink joined to a heavy stroke is kept, so a fold the edit redrew darker is not
+  lettering.
+- `scale` draws the ink smaller about its middle and `move` shifts it a few pixels on the
+  thing, to clear its edge and what else is on it. The ink is cut to the thing again.
+- `clear` makes paint that ran toward the thing's edge end short of the edge.
+
+Lit states: where a state names the painting it was edited from (`shade`), whatever that
+painting holds darker than the cloth beside it (folds, creases, stains) is multiplied back
+into the state. The painting's own picture can be kept in the state, lifted lighter
+(`keep`), so the state reads as the same thing and not another laid in its place.
+
+Lettering on a lit state can have that state's weave drawn through it (`lit`): where the
+cloth is lighter than the cloth beside it, between its threads, the ink is thinner, as
+light comes through inked cloth.
 
 `tools/cut_store_parts.py` runs these over what its data names.
 """
@@ -35,19 +39,19 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 # A pixel fainter than this is dropped.
 LEAST_ALPHA = 24
-# An edit redraws its whole crop a little: a pixel left this share of the painting's
-# lightness or more holds no ink, and one left this share or less is all ink.
+# An edit redraws its whole crop a little: a pixel left at least this share of the
+# painting's lightness holds no ink, and one left at most this share is all ink.
 INK_NONE, INK_FULL = 0.86, 0.34
 # Paint may be lighter than its ground or darker. A pixel whose strongest channel moved
-# this share of the scale or less holds none of it, and one that moved this much is all paint.
+# this share of the scale or less holds none, and one that moved this much is all paint.
 PAINT_NONE, PAINT_FULL = 0.12, 0.3
-# Ink this strong, and at least this many pixels through, is a heavy stroke.
+# Ink at least this strong and this many pixels through is a heavy stroke.
 HEAVY, HEAVY_THROUGH = 153, 5
 # The cloth beside a pixel is the lightest within SHADE_NEAR pixels, softened over
 # SHADE_SOFT; a pixel is never shaded to less than SHADE_LEAST of the state's own light.
 SHADE_NEAR, SHADE_SOFT, SHADE_LEAST = 9, 6.0, 0.45
-# A weave's threads are told from the cloth within WEAVE_NEAR pixels; a pixel this much
-# lighter than that, as a share of it, is wholly a gap between threads.
+# A weave's threads are told from the cloth within WEAVE_NEAR pixels; a pixel lighter
+# than that by this share is wholly a gap between threads.
 WEAVE_NEAR, WEAVE_GAP = 2.5, 0.06
 
 Box = tuple[int, int, int, int]
@@ -63,9 +67,9 @@ def painted_state(
 
     spec holds the crop's box on the painting, the thing's outline in the painting's
     pixels, how far inside the outline the cut is whole (inset) and how soft its edge is
-    (feather). torn is what is torn off the thing in this state, an outline in the
-    painting's pixels: the cut is clear inside it. The result is the box that holds the
-    thing's outline, torn or not, at the painting's own scale.
+    (feather). torn is an outline, in the painting's pixels, of what is torn off in this
+    state: the cut is clear inside it. The result is the box that holds the thing's
+    outline, torn or not, at the painting's own scale.
     """
     left, top, right, bottom = spec["crop"]
     whole = edit.convert("RGB").resize((right - left, bottom - top), Image.Resampling.LANCZOS)
@@ -87,7 +91,7 @@ def inked(state: Image.Image, under: Image.Image) -> Image.Image:
 
     Both are the same box of the painting. Where the state is darker, the result holds the
     ink's colour and how much of it lies there, so that laid over the painting it gives the
-    state again; where it is not, nothing. The state's own edge is kept.
+    state again; where it is not darker, nothing. The state's own edge is kept.
     """
     made = Image.new("RGBA", state.size, (0, 0, 0, 0))
     out = made.load()
@@ -113,8 +117,8 @@ def inked(state: Image.Image, under: Image.Image) -> Image.Image:
 def painted_over(state: Image.Image, under: Image.Image) -> Image.Image:
     """What a painted state painted on the painting under it, as paint of its own.
 
-    As inked, for lettering in a paint lighter than its ground, as gold on a red banner is,
-    with a darker shadow beside it: how much paint lies on a pixel is how far its strongest
+    As inked, for lettering in a paint lighter than its ground (gold on a red banner) with
+    a darker shadow beside it: how much paint lies on a pixel is how far its strongest
     channel moved from the painting's.
     """
     made = Image.new("RGBA", state.size, (0, 0, 0, 0))
@@ -141,9 +145,9 @@ def painted_over(state: Image.Image, under: Image.Image) -> Image.Image:
 def lightened(paint: Image.Image, light: float | list[float]) -> Image.Image:
     """Paint lifted by light, never past white.
 
-    For lettering that came back too near its ground to be read on it. light is one
-    number for the whole of the paint, or one each for its red, green and blue, which
-    also brings its colour toward another's: a gold toward the gold beside it.
+    For lettering that came back too near its ground to be read on it. light is one number
+    for all of the paint, or one each for red, green and blue, which also brings its colour
+    toward another's: a gold toward the gold beside it.
     """
     red, green, blue, alpha = paint.split()
     each = light if isinstance(light, list) else [light] * 3
@@ -157,13 +161,13 @@ def lightened(paint: Image.Image, light: float | list[float]) -> Image.Image:
 def joined(ink: Image.Image) -> Image.Image:
     """Ink with only what is joined to a heavy stroke kept.
 
-    A stroke's thin runs and dry edges stay, and marks that stand apart from every stroke go.
+    A stroke's thin runs and dry edges stay; marks that stand apart from every stroke go.
     """
     alpha = ink.getchannel("A")
     any_ink = alpha.point(lambda value: 255 if value >= LEAST_ALPHA else 0)
     kept = alpha.point(lambda value: 255 if value >= HEAVY else 0)
     kept = kept.filter(ImageFilter.MinFilter(HEAVY_THROUGH))
-    # Grown through the ink a pixel at a time until it grows no more.
+    # Grown through the ink one pixel at a time until it grows no more.
     while True:
         grown = ImageChops.darker(kept.filter(ImageFilter.MaxFilter(3)), any_ink)
         if grown.tobytes() == kept.tobytes():
@@ -184,7 +188,7 @@ def moved(
     made = Image.new("RGBA", ink.size, (0, 0, 0, 0))
     if scale != 1.0:
         size = (round(ink.width * scale), round(ink.height * scale))
-        # Scaled with its alpha multiplied in, so a clear pixel's colour never bleeds in.
+        # Scaled with alpha multiplied in, so a clear pixel's colour never bleeds in.
         ink = ink.convert("RGBa").resize(size, Image.Resampling.LANCZOS).convert("RGBA")
         by = (by[0] + (made.width - size[0]) // 2, by[1] + (made.height - size[1]) // 2)
     made.paste(ink, by)
@@ -195,16 +199,16 @@ def moved(
 def kept_clear(ink: Image.Image, edge: Image.Image, clear: int, soft: int) -> Image.Image:
     """Ink that ends clear of its thing's edge.
 
-    None of it is left within clear pixels of where edge, the thing's own cut, ends, and
-    over the soft pixels before that it thins to nothing, so paint that ran toward the
-    edge tapers off short of it and is not cut across.
+    None of it is left within clear pixels of where edge, the thing's own cut, ends, and it
+    thins to nothing over the soft pixels before that, so paint that ran toward the edge
+    tapers off short of it and is not cut across.
     """
     whole = edge.point(lambda value: 255 if value >= 128 else 0)
     inside = whole.filter(ImageFilter.MinFilter(2 * clear + 1))
     ramp = whole.filter(ImageFilter.MinFilter(2 * clear + soft + 1 - soft % 2))
     ramp = ImageChops.darker(ramp.filter(ImageFilter.GaussianBlur(soft / 2.0)), inside)
     alpha = ink.getchannel("A")
-    # Well inside the thing the ink is left exactly as it was.
+    # Well inside the thing, the ink is left exactly as it was.
     untouched = ramp.point(lambda value: 255 if value >= 250 else 0)
     made = ink.copy()
     made.putalpha(Image.composite(alpha, ImageChops.multiply(alpha, ramp), untouched))
@@ -214,10 +218,9 @@ def kept_clear(ink: Image.Image, edge: Image.Image, clear: int, soft: int) -> Im
 def shaded(state: Image.Image, under: Image.Image, share: float, light: float = 1.0) -> Image.Image:
     """A painted state with the shading of the painting under it multiplied back in.
 
-    What the painting holds darker than the lightest cloth near it, its folds, creases and
-    stains, darkens the state by share of as much, so the state is the same thing lit.
-    light then lifts the whole state, for an edit that came back no lighter than its
-    painting.
+    What the painting holds darker than the lightest cloth near it (folds, creases, stains)
+    darkens the state by share of as much, so the state is the same thing lit. light then
+    lifts the whole state, for an edit that came back no lighter than its painting.
     """
     tone = under.convert("L")
     near = tone.filter(ImageFilter.MaxFilter(2 * SHADE_NEAR + 1))
@@ -242,8 +245,8 @@ def kept(state: Image.Image, under: Image.Image, share: float, light: float) -> 
     """A painted state with the painting under it, lifted by light, kept in it by share.
 
     A lit state painted as a new surface reads as another thing laid in the first one's
-    place. With the painting's own picture mixed back in, lighter, it is the thing itself
-    with the state's light and marks in it: at share 1 the painting lifted, at 0 the edit.
+    place. With the painting's own picture mixed back in, lighter, it is the same thing with
+    the state's light and marks in it: at share 1 the painting lifted, at 0 the edit.
     """
     lit = lightened(under.convert("RGBA"), light).convert("RGB")
     made = Image.blend(state.convert("RGB"), lit, share)
@@ -255,8 +258,8 @@ def threaded(ink: Image.Image, cloth: Image.Image, share: float) -> Image.Image:
     """Ink with a lit cloth's weave drawn through it.
 
     Where the cloth is lighter than the cloth just beside it, between its threads, the ink
-    is thinner by up to share, so the light that comes through the cloth comes through the
-    ink too. cloth is the lit state the ink lies on, of the ink's own size.
+    is thinner by up to share, so light that comes through the cloth comes through the ink
+    too. cloth is the lit state the ink lies on, of the ink's own size.
     """
     light = cloth.convert("L")
     beside = light.filter(ImageFilter.GaussianBlur(WEAVE_NEAR)).load()

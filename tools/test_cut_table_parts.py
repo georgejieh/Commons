@@ -1,4 +1,4 @@
-"""Proves the table's cutting: clear lenses, a tamed glare, several crops, a feathered repair."""
+"""Tests the table's cutting: clear lenses, a tamed glare, several crops, a feathered repair."""
 
 import filecmp
 import json

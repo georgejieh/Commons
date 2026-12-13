@@ -1,43 +1,42 @@
-"""Cuts a painted page and its parts out of the painted concept sheets (ADR 0044).
+"""Cuts a page's parts and backdrops out of painted concept sheets.
 
-The parts are painted on sheets of one flat key colour, each sheet twice: as it looks at
-corruption stage 0, and decayed. A data file says where each part lies, how large the game
-draws it and what is done to it, which painting becomes which backdrop, and what the
-parts' files are named after (`prefix`): `tools/store_parts.json` for the state store,
-`tools/title_parts.json` for the title.
+Each part is painted on a sheet of one flat key colour, twice: at corruption stage 0 and
+decayed. A data file says where each part lies, the size the game draws it, how it is
+processed, which painting becomes which backdrop, and the prefix of the part file names
+(`prefix`): `tools/store_parts.json` for the state store, `tools/title_parts.json` for the
+title.
 
 For each part:
 
 1. Cut its box from both versions of its sheet.
-2. Key the sheet's colour out by how magenta a pixel is, since the painted key is never
-   exact, with the key's share taken back out of every edge pixel, so no pink fringe is
-   left. Only pixels within reach of the key are touched, so a faded rose stays.
-3. Copy or calm a patch, or several, where the part says so: a nine-slice middle that must
-   not hold a clip (a copy may `feather` its edge in by that many pixels, so a repair among
-   stains has no seam), or a ground a price is printed on, which stays quiet however worn
-   the part is. A part with lenses (`glass`: a list of `{"centre": [x, y], "radii": [rx, ry]}`
-   in sheet pixels) has everything inside each lens made clear glass, a faint warm tint with
-   a little more alpha where the painting has a highlight or a crack, since the key colour
-   shows through painted glass and no colour of the painting is kept there.
-4. Warm what the key has bled into the dark of a part, unless the part is meant to hold a
+2. Key the sheet colour out by how magenta a pixel is, since the painted key is never
+   exact, and take the key's share out of every edge pixel so no pink fringe is left. Only
+   pixels near the key are touched, so a faded rose stays.
+3. Copy or calm patches where the part says so. A copy fills a nine-slice middle that must
+   not hold a clip; it may `feather` its edge in by that many pixels so the repair has no
+   seam. A calm patch quiets a ground that a price is printed on. A part with lenses
+   (`glass`: a list of `{"centre": [x, y], "radii": [rx, ry]}` in sheet pixels) has the
+   inside of each lens made clear glass: a faint warm tint with a little more alpha where
+   the painting has a highlight or a crack.
+4. Warm the key's bleed out of the dark parts of the part, unless it is meant to hold a
    rose (`rose`): where red and blue run together over green, and where a dark maroon has
-   blue beside its green, both come down to what the browns round it have. A thing of wire
-   (`iron`) has its ink brought to near black too.
-5. Trim both versions to the one box that holds either, so a part keeps its place, and its
-   nine-slice margins, from stage to stage, with CLEAR pixels of clear edge.
+   blue beside its green, both come down to the values of the browns around them. A part
+   made of wire (`iron`) also has its ink brought to near black.
+5. Trim both versions to the one box that holds either, so the part keeps its place and
+   its nine-slice margins from stage to stage, with CLEAR pixels of clear margin.
 6. Scale to the size it is drawn at, and save.
 
-A thing that is part of a page's painting, as the title's cloth is, has its other states
-and its lettering cut from edits of that painting (`paintings` in the data): see
+A thing that is part of a page's painting, such as the title's cloth, gets its other states
+and its lettering from edits of that painting (`paintings` in the data); see
 `tools/painted_states.py`.
 
-A page's backdrops are cut from paintings by `rooms`: one crop of each painting, or a list
-of entries, each with its `crop` and its `from` (target file: painting), so a page can keep
-only what shows. An entry may carry `tone`, a glare brought down before it is cropped:
-`box` (where the whole of it applies, in the painting's pixels), `feather` (how far it
-fades out past the box), `knee` (the luma up to which wood is left as it is) and `amount`
-(the share of the excess over the knee taken off, the hue of what is taken off going over
-to the wood's own). A side of the box on the painting's edge does not fade.
+Backdrops are cut from paintings by `rooms`: one crop of each painting, or a list of
+entries, each with a `crop` and a `from` (target file: painting), so a page can keep only
+what shows. An entry may carry `tone`, which brings a glare down before the crop: `box`
+(where it applies in full, in the painting's pixels), `feather` (how far it fades out past
+the box), `knee` (the luma up to which wood is left as it is) and `amount` (the share of
+the excess over the knee that is taken off; the hue of what is taken off moves toward the
+wood's own). A side of the box on the painting's edge does not fade.
 
 The output is deterministic: the same sheets always give byte-identical files.
 
@@ -52,7 +51,7 @@ from typing import Any
 from PIL import Image, ImageChops, ImageFilter
 
 from glass_and_glare import glass, toned
-from painted_states import (  # noqa: F401, the tests reach them here
+from painted_states import (  # noqa: F401, re-exported for the tests
     inked,
     joined,
     kept,
@@ -67,34 +66,34 @@ from painted_states import (  # noqa: F401, the tests reach them here
 )
 
 DATA_PATH = Path(__file__).resolve().parent / "store_parts.json"
-# What a part's file is named after, unless the data says otherwise.
+# The prefix of a part's file name, unless the data says otherwise.
 PREFIX = "ui_store_"
-# Clear pixels kept round a part.
+# Clear pixels kept around a part.
 CLEAR = 2
-# A pixel this magenta (the lesser of red and blue, less green) or more is all key.
+# A pixel at least this magenta (lesser of red and blue, minus green) is all key.
 KEY_FULL = 190
-# A pixel this magenta or less is all part.
+# A pixel at most this magenta is all part.
 KEY_NONE = 60
-# How far from a pixel of key a pixel may lie and still hold some of it, in sheet pixels.
+# How far from a key pixel, in sheet pixels, a pixel can lie and still hold some key.
 KEY_REACH = 3
-# A pixel this magenta or more, with no rose meant, holds some of the key's bleed.
+# A pixel at least this magenta, in a part with no rose, holds some of the key's bleed.
 BLED = 3
-# What blue comes down to where the key has bled, as a share of green, and how much of the
-# red over green goes with it.
+# Where the key has bled, blue comes down to this share of green, and this share of the
+# red over green is removed.
 WARM_BLUE, WARM_RED = 0.9, 0.5
-# A dark maroon: not brighter than this, and this many times as red as green. Past it is
-# red paint, and short of it grey iron.
+# A dark maroon: not brighter than this, and between these multiples of green in red.
+# Redder is red paint; less red is grey iron.
 MAROON_LUMA = 135
 MAROON = (1.25, 2.4)
-# The blue and the red a brown of its green has at the most, as shares of green.
+# The most blue and red a brown has, as shares of green.
 BROWN_BLUE, BROWN_RED = 0.62, 1.6
-# Over how much more blue than a brown's, as a share of green, the whole of it is taken.
+# Blue above a brown's by this share of green is taken out in full.
 BROWN_FADE = 0.2
-# A pixel no channel of which reaches this is ink, and ink is warm: this much redder than
-# its green at the most, and this share as blue.
+# A pixel with no channel at or above this is ink. Ink is warm: at most this much redder
+# than its green, and at most this share as much blue.
 INK = 72
 INK_RED, INK_BLUE = 12, 0.8
-# An edge pixel is left no more magenta than this once the key is taken out of it.
+# An edge pixel keeps no more magenta than this once the key is taken out.
 SPILL_LEFT = 24
 # A pixel fainter than this is dropped.
 LEAST_ALPHA = 24
@@ -104,12 +103,12 @@ RGBA = tuple[int, int, int, int]
 
 
 def magenta(red: int, green: int, blue: int) -> int:
-    """How much of the key a colour holds: the lesser of red and blue, less green."""
+    """How magenta a colour is: the lesser of red and blue, minus green."""
     return min(red, blue) - green
 
 
 def key_out(sheet: Image.Image) -> Image.Image:
-    """The sheet with its key clear and no key left in the edges of what is on it."""
+    """The sheet with its key made clear and the key's share removed from the edges."""
     image = sheet.convert("RGB")
     red, green, blue = image.split()
     strength = ImageChops.subtract(ImageChops.darker(red, blue), green)
@@ -127,7 +126,7 @@ def key_out(sheet: Image.Image) -> Image.Image:
 
 
 def middle_colour(image: Image.Image, mask: Image.Image) -> RGB:
-    """The middle value of each channel over the pixels mask holds."""
+    """The median of each channel over the pixels the mask holds."""
     channels = []
     for channel in image.split():
         counts = channel.histogram(mask=mask)
@@ -142,7 +141,7 @@ def middle_colour(image: Image.Image, mask: Image.Image) -> RGB:
 
 
 def _unmixed(colour: RGB, key: RGB) -> RGBA:
-    """A pixel near the key as what it is made of: the part's own colour, and how much."""
+    """A pixel near the key split into the part's own colour and the key's share."""
     held = (magenta(*colour) - KEY_NONE) / (KEY_FULL - KEY_NONE)
     alpha = 1.0 - min(max(held, 0.0), 1.0)
     if alpha * 255 < LEAST_ALPHA:
@@ -155,7 +154,7 @@ def _unmixed(colour: RGB, key: RGB) -> RGBA:
 
 
 def _despilled(pixel: RGBA) -> RGBA:
-    """A see-through pixel left no more magenta than SPILL_LEFT."""
+    """A see-through pixel with no more magenta than SPILL_LEFT."""
     red, green, blue, alpha = pixel
     over = magenta(red, green, blue) - SPILL_LEFT
     if over <= 0 or alpha == 255:
@@ -164,13 +163,13 @@ def _despilled(pixel: RGBA) -> RGBA:
 
 
 def warmed(pixel: RGBA) -> RGBA:
-    """A pixel with the key's bleed out of it: a brown where it leant magenta or mauve."""
+    """A pixel with the key's bleed removed: brown where it leaned magenta or mauve."""
     red, green, blue, alpha = pixel
     over = magenta(red, green, blue)
     if over > BLED:
         red, blue = max(round(red - over * WARM_RED), green), round(green * WARM_BLUE)
     if is_maroon(red, green, blue):
-        # As far as blue stands over a brown's, so a red with none of it is left as it is.
+        # Scaled by how far blue exceeds a brown's, so a red with no excess is left as it is.
         bled = min(max((blue / green - BROWN_BLUE) / BROWN_FADE, 0.0), 1.0)
         red = round(red + (min(red, green * BROWN_RED) - red) * bled)
         blue = min(blue, round(green * BROWN_BLUE))
@@ -178,7 +177,7 @@ def warmed(pixel: RGBA) -> RGBA:
 
 
 def iron(pixel: RGBA) -> RGBA:
-    """A pixel of a thing of wire, whose ink is nearly black and holds no wine."""
+    """A pixel of a wire part, whose ink is near black with no wine tint."""
     red, green, blue, alpha = pixel
     if max(red, green, blue) >= INK:
         return pixel
@@ -186,16 +185,16 @@ def iron(pixel: RGBA) -> RGBA:
 
 
 def is_maroon(red: int, green: int, blue: int) -> bool:
-    """True for a dark dull red, which reads as mauve when blue stands beside its green."""
+    """True for a dark dull red, which reads as mauve when blue sits beside its green."""
     dark = 0.299 * red + 0.587 * green + 0.114 * blue <= MAROON_LUMA
     return dark and green * MAROON[0] < red < green * MAROON[1]
 
 
 def copy_patch(image: Image.Image, source: tuple[int, int], target: Box, feather: int = 0) -> None:
-    """Paints target over with the patch of its size whose corner is at source.
+    """Paints target over with the patch of the same size whose corner is at source.
 
-    With a feather, the patch is all there from that many pixels in from its edges and fades
-    out to them, so a repair among stains has no seam.
+    With a feather, the patch is fully opaque from that many pixels in from its edges and
+    fades out to them, so a repair among stains has no seam.
     """
     left, top, right, bottom = target
     end = (source[0] + right - left, source[1] + bottom - top)
@@ -210,7 +209,7 @@ def copy_patch(image: Image.Image, source: tuple[int, int], target: Box, feather
 
 
 def calm(image: Image.Image, quiet: dict[str, Any]) -> None:
-    """Quiets the ground inside a box to its own middle colour, for words to be read on.
+    """Quiets the ground inside a box to its median colour, so text can be read on it.
 
     quiet holds the box, the share of the grain kept, how far the quiet fades in, in pixels
     (feather), and for a ground too dark for ink the colour it is tinted to and how far.
@@ -262,9 +261,9 @@ def cut(sheets: list[Image.Image], spec: dict[str, Any]) -> list[Image.Image]:
 
 
 def _sized(piece: Image.Image, scale: float) -> Image.Image:
-    """A trimmed part at the size it is drawn, with CLEAR pixels round it."""
+    """A trimmed part at the size it is drawn, with CLEAR pixels around it."""
     size = (max(1, round(piece.width * scale)), max(1, round(piece.height * scale)))
-    # Scaled with its alpha multiplied in, so a clear pixel's colour never bleeds in.
+    # Scaled with alpha multiplied in, so a clear pixel's colour never bleeds in.
     small = piece.convert("RGBa").resize(size, Image.Resampling.LANCZOS).convert("RGBA")
     # What the filter rings past the edge is too faint to see and holds no true colour.
     clean = [
@@ -277,7 +276,7 @@ def _sized(piece: Image.Image, scale: float) -> Image.Image:
 
 
 def run(data: dict[str, Any], sheets: Path, root: Path) -> None:
-    """Cuts every backdrop and part data names out of the sheets folder, under root."""
+    """Cuts every backdrop and part the data names from the sheets folder, under root."""
     rooms = data["rooms"]
     for room in rooms if isinstance(rooms, list) else [rooms]:
         for target, source in room["from"].items():

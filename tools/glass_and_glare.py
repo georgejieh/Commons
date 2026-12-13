@@ -1,7 +1,7 @@
 """Edits the cutter makes to one painted sheet or painting: clear glass and a tamed glare.
 
-Both are data-driven by `tools/cut_store_parts.py`, which says what they do in its own
-account of the cut.
+Both are driven by data in `tools/cut_store_parts.py`, whose module docstring describes
+them.
 """
 
 from typing import Any
@@ -10,7 +10,7 @@ from PIL import Image, ImageFilter, ImageStat
 
 RGB = tuple[int, int, int]
 
-# The colour of clear glass, and the alpha it has at the least and, where the painting has a
+# The colour of clear glass, its alpha at the least and, where the painting has a
 # highlight or a crack, at the most; a highlight is this much brighter than the glass.
 GLASS_TINT = (236, 228, 206)
 GLASS_ALPHA = (0.10, 0.22)
@@ -67,7 +67,7 @@ def toned(image: Image.Image, tone: dict[str, Any]) -> Image.Image:
             mask.height if bottom >= height else mask.height - reach,
         ),
     )
-    # Doubled, so the whole of the box is at full strength and the fade lies outside it.
+    # Doubled, so the whole box is at full strength and the fade lies outside it.
     mask = mask.filter(ImageFilter.GaussianBlur(feather / 2)).point(lambda v: min(v * 2, 255))
     mask = mask.crop(
         (region[0] - origin[0], region[1] - origin[1], region[2] - origin[0], region[3] - origin[1])
@@ -85,7 +85,7 @@ def toned(image: Image.Image, tone: dict[str, Any]) -> Image.Image:
 
 
 def _wood(image: Image.Image, box: tuple[int, int, int, int], span: int) -> RGB:
-    """The middle colour of the wood in a band of span pixels each side of the box."""
+    """The median colour of the wood in a band of span pixels on each side of the box."""
     left, top, right, bottom = box
     width = image.width
     bands = [
@@ -99,8 +99,8 @@ def _wood(image: Image.Image, box: tuple[int, int, int, int], span: int) -> RGB:
 def _brought_down(pixel: RGB, weight: float, knee: float, amount: float, wood: RGB) -> RGB:
     """A pixel with the excess of its luma over the knee cut by amount, by weight.
 
-    What is cut is also taken from the pixel's own hue, a yellow-white that would go olive as it
-    darkens, and given the wood's, in the same measure.
+    What is cut is also taken from the pixel's own hue (a yellow-white would go olive as it
+    darkens) and given the wood's hue in the same measure.
     """
     luma = _luma(pixel)
     if luma <= knee or weight <= 0.0:

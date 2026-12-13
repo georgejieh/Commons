@@ -1,7 +1,7 @@
-// The glow behind a thing in a room that the hand is on or that has the focus: whatever
-// is drawn with it keeps only its shape (its texture's alpha, times the draw's own
-// alpha) and takes the glow's gold. RoomGlow draws the thing's shape a few times round
-// itself with this, so the glow follows the shape, never a box.
+// The glow behind an object in a room that the cursor is on or that has focus. Whatever
+// is drawn with it keeps only its shape (its texture's alpha times the draw's own alpha)
+// and takes the glow's gold. RoomGlow draws the object's shape a few times around itself
+// with this, so the glow follows the shape, never a box.
 shader_type canvas_item;
 render_mode unshaded;
 

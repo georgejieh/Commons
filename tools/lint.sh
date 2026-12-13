@@ -9,7 +9,7 @@ while IFS= read -r file; do
 	files+=("$file")
 done < <(git ls-files --cached --others --exclude-standard '*.gd' ':!:addons/*')
 
-# In batches: the whole list is longer than a Windows command line may be.
+# In batches, because the whole list is longer than a Windows command line allows.
 over_files() {
 	printf '%s\n' "${files[@]}" | xargs -n 200 "$@"
 }

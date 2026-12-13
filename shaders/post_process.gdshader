@@ -1,5 +1,5 @@
-// The one full-screen pass: pulls colors toward aged poster ink, adds still
-// print grain and a slight ink misregistration, and darkens the edges.
+// The one full-screen pass: pulls colors toward aged poster ink, adds still print grain
+// and a slight ink misregistration, and darkens the edges.
 // dread (0 to 1) desaturates, closes the vignette and strengthens the grain, so the
 // board decays as the meters rise. It never moves or hides anything the player reads,
 // and the papers the player reads keep their light (reading).
@@ -14,8 +14,8 @@ uniform float flicker : hint_range(0.0, 0.1) = 0.0;
 uniform float dread : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 paper_tint : source_color = vec3(0.94, 0.87, 0.72);
 // The papers whose words the player must read (ReadingLight), in screen UV as (left,
-// top, right, foot): the dark reaches them no lower than reading_light, and the grain and
-// misregistration no further than at a clean board, so their words keep their contrast.
+// top, right, bottom): the dark reaches them no lower than reading_light, and the grain
+// and misregistration no further than at a clean board, so their words keep their contrast.
 uniform vec4 reading[16];
 uniform int reading_count = 0;
 uniform float reading_light = 0.6;
@@ -50,7 +50,7 @@ void fragment() {
 	float luma = dot(color, vec3(0.299, 0.587, 0.114));
 	color = mix(color, color * paper_tint * 1.08, warmth);
 	color = mix(color, vec3(luma) * vec3(0.92, 0.9, 0.86), dread * 0.7);
-	// Still grain, fixed to the screen like paper fibre; it never crawls.
+	// Still grain, fixed to the screen like paper fibre; it never moves.
 	float noise = hash(floor(FRAGCOORD.xy / 2.0)) - 0.5;
 	float grains = grain + dread * 0.08;
 	color += noise * mix(grains, min(grains, reading_grain), kept);

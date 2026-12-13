@@ -1,4 +1,4 @@
-"""Proves the store's cutter: no fringe, one size for both versions, calm grounds, no drift."""
+"""Tests the store's cutter: no fringe, one size for both versions, calm grounds, no drift."""
 
 import filecmp
 import json
@@ -190,7 +190,7 @@ def test_a_painted_state_is_cut_by_its_outline_to_the_box_that_holds_it() -> Non
     edit, spec = _painted()
     state = cutter.painted_state(edit, spec, (0, 0))
     assert state.size == (20, 20)
-    # Whole in its middle and the edit's own colour there; clear at the edge its outline
+    # Whole in its middle, in the edit's own colour; clear at the edge its outline
     # starts from, and faint at the far one, which the outline's last pixel lies just past.
     assert state.getpixel((10, 10)) == (250, 200, 60, 255)
     for edge in [(0, 10), (10, 0), (0, 0)]:
@@ -215,7 +215,7 @@ def test_a_state_with_a_part_torn_off_is_clear_there_and_keeps_its_box() -> None
 
 def test_an_edit_that_came_back_off_its_crop_is_moved_first() -> None:
     edit, spec = _painted()
-    # The same edit, drawn three pixels left and two up of where its crop has the thing.
+    # The same edit, drawn three pixels left and two up from where its crop has the thing.
     moved = Image.new("RGB", edit.size, (200, 40, 30))
     moved.paste(edit.crop((6, 4, 80, 60)), (0, 0))
     off = cutter.painted_state(moved, spec, (0, 0))
@@ -268,7 +268,7 @@ def test_inked_keeps_only_what_an_edit_darkened() -> None:
 def test_paint_lighter_than_its_ground_is_lifted_with_its_shadow() -> None:
     ground = (230, 20, 12)
     under = Image.new("RGB", (30, 20), ground)
-    # An edit redraws the cloth a little, and letters gold with a dark shadow beside it.
+    # An edit redraws the cloth a little, and letters it in gold with a dark shadow beside it.
     state = Image.new("RGBA", (30, 20), (224, 26, 16, 255))
     state.paste((250, 190, 60, 255), (5, 5, 15, 15))
     state.paste((110, 14, 10, 255), (15, 5, 18, 15))
@@ -277,7 +277,7 @@ def test_paint_lighter_than_its_ground_is_lifted_with_its_shadow() -> None:
     assert paint.getpixel((2, 2)) == (0, 0, 0, 0)
     assert paint.getpixel((10, 10)) == (250, 190, 60, 255)
     assert paint.getpixel((16, 10)) == (110, 14, 10, 255)
-    # Thin paint: laid over the ground it gives the edit's colour again.
+    # Thin paint laid over the ground gives the edit's colour again.
     red, green, blue, alpha = paint.getpixel((22, 10))
     assert 0 < alpha < 255
     share = alpha / 255
@@ -291,7 +291,7 @@ def test_paint_is_lifted_and_never_past_white() -> None:
     lifted = cutter.lightened(paint, 1.4)
     assert lifted.getpixel((1, 1)) == (255, 210, 56, 128)
     assert cutter.lightened(paint, 1.0).tobytes() == paint.tobytes()
-    # One number for each of red, green and blue warms or cools the paint as it lifts it.
+    # One number each for red, green and blue warms or cools the paint as it lifts it.
     assert cutter.lightened(paint, [1.4, 1.2, 1.0]).getpixel((1, 1)) == (255, 180, 40, 128)
     assert cutter.lightened(paint, [1.4, 1.4, 1.4]).tobytes() == lifted.tobytes()
 
@@ -318,13 +318,13 @@ def test_moved_ink_is_cut_to_its_thing_again() -> None:
     up = cutter.moved(ink, (0, -6), edge)
     assert up.getpixel((10, 8)) == (40, 25, 18, 255)
     assert up.getpixel((10, 15))[3] == 0
-    # Moved the other way it would leave its thing, and is cut where the thing ends.
+    # Moved the other way, it would leave its thing and is cut where the thing ends.
     down = cutter.moved(ink, (0, 4), edge)
     assert down.getpixel((10, 17))[3] == 255
     assert down.getpixel((10, 19))[3] == 0
     whole = Image.new("L", (20, 20), 255)
     assert cutter.moved(ink, (0, 0), whole).tobytes() == ink.tobytes()
-    # Drawn at half its size about the picture's middle: a stroke at the foot comes in.
+    # Drawn at half its size about the picture's middle, so a stroke at the foot comes in.
     small = cutter.moved(ink, (0, 0), whole, 0.5)
     assert small.getpixel((10, 13))[3] > 200
     assert small.getpixel((10, 18))[3] == 0
@@ -337,7 +337,7 @@ def test_a_lit_state_keeps_the_folds_of_the_painting_under_it() -> None:
     state = Image.new("RGBA", (60, 40), (250, 240, 200, 255))
     state.putpixel((5, 5), (250, 240, 200, 0))
     lit = cutter.shaded(state, under, 1.0)
-    # Plain cloth is left as the state has it, and the fold comes through, darker.
+    # Plain cloth is left as the state has it, and the fold comes through darker.
     assert lit.getpixel((10, 20)) == (250, 240, 200, 255)
     fold = lit.getpixel((29, 20))
     assert fold[0] < 200 and fold[3] == 255
@@ -346,14 +346,14 @@ def test_a_lit_state_keeps_the_folds_of_the_painting_under_it() -> None:
     assert cutter.shaded(state, under, 0.0).getpixel((29, 20)) == (250, 240, 200, 255)
     assert lit.getpixel((5, 5))[3] == 0
     assert lit.tobytes() == cutter.shaded(state, under, 1.0).tobytes()
-    # Lifted, the whole state is lighter, and never past white.
+    # Lifted, the whole state is lighter and never past white.
     dim = Image.new("RGBA", (60, 40), (200, 180, 120, 255))
     assert cutter.shaded(dim, under, 0.0, 1.2).getpixel((10, 20)) == (240, 216, 144, 255)
     assert cutter.shaded(state, under, 0.0, 1.2).getpixel((10, 20)) == (255, 255, 240, 255)
 
 
 def test_a_weave_is_drawn_through_ink_where_the_cloth_is_lighter() -> None:
-    # A lit cloth of dark threads every fourth column, and ink over the whole of it.
+    # A lit cloth with dark threads every fourth column, and ink over all of it.
     cloth = Image.new("RGB", (40, 20), (240, 230, 190))
     for x in range(0, 40, 4):
         cloth.paste((190, 180, 140), (x, 0, x + 1, 20))
@@ -407,11 +407,11 @@ def test_a_lit_state_keeps_the_painting_under_it_lifted() -> None:
     under.paste((100, 90, 80), (28, 0, 31, 40))  # a fold
     state = Image.new("RGBA", (60, 40), (240, 240, 240, 255))
     state.putpixel((5, 5), (240, 240, 240, 0))
-    # At no share the state is the edit, and at a full share the painting lifted.
+    # At no share the state is the edit, and at full share the painting lifted.
     assert cutter.kept(state, under, 0.0, 1.2).getpixel((10, 20)) == (240, 240, 240, 255)
     assert cutter.kept(state, under, 1.0, 1.2).getpixel((10, 20)) == (240, 216, 180, 255)
     assert cutter.kept(state, under, 1.0, 1.2).getpixel((29, 20)) == (120, 108, 96, 255)
-    # Between them it is both: the painting's fold shows through the edit's flat light.
+    # Between the two it is both: the painting's fold shows through the edit's flat light.
     half = cutter.kept(state, under, 0.5, 1.2)
     assert half.getpixel((10, 20)) == (240, 228, 210, 255)
     assert half.getpixel((29, 20))[0] < half.getpixel((10, 20))[0] - 40

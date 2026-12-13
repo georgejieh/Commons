@@ -1,6 +1,6 @@
 // The eyes in the dark beyond the lamp: an eyes-on-black texture added onto the
-// darkness, fading slowly in and out, never moving. presence (0 to 1) sets how many you
-// can make out; it rises with the meters but never quite reaches zero.
+// darkness, fading slowly in and out without moving. presence (0 to 1) sets how many are
+// visible; it rises with the meters but never quite reaches zero.
 shader_type canvas_item;
 render_mode blend_add;
 
