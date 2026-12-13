@@ -65,12 +65,13 @@ impl Decision {
         };
         let candidate_count = usize::try_from(*position.get(POSITION_HEADER)?).ok()?;
         let mut offset = POSITION_HEADER + 1;
-        let mut candidates = Vec::with_capacity(candidate_count);
+        // The counts come from the caller, so nothing is reserved before the entries are read.
+        let mut candidates = Vec::new();
         for _ in 0..candidate_count {
             candidates.push(decode_pattern(position.get(offset..)?)?);
             offset += PATTERN_LENGTH;
         }
-        let mut seats = Vec::with_capacity(table_count);
+        let mut seats = Vec::new();
         for _ in 0..table_count {
             let values = position.get(offset..offset + SEAT_TABLE_LENGTH)?;
             let rules_index = usize::try_from(values[0])
@@ -103,7 +104,7 @@ impl Decision {
 fn decode_rules(values: &[i64]) -> Option<Vec<RuleSet>> {
     let count = usize::try_from(*values.first()?).ok()?;
     let mut offset = 1;
-    let mut rule_sets = Vec::with_capacity(count);
+    let mut rule_sets = Vec::new();
     for _ in 0..count {
         let (rules, used) = RuleSet::decode(values.get(offset..)?)?;
         rule_sets.push(rules);
