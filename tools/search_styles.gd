@@ -5,14 +5,18 @@ extends SceneTree
 ## searched natively. Writes one CSV row per villager and prints the distance between every
 ## two villagers' hand-type shares.
 ## The ranking deals the unseen cards uniformly, or by how well they explain the plays so far
-## under --oversample, --doubt and --partial; each ranked decision's deals are compared with
-## the true hands, and the distances by stage of the game go to a second CSV beside --out.
+## under --oversample, --doubt, --partial, --pool and --cutoff; each ranked decision's deals
+## are compared with the true hands, and the distances by stage of the game go to a second
+## CSV beside --out. With --partner NAME, A's two peasants are the villager under test and
+## NAME, the villager taking the first peasant seat on even deals and the second on odd.
+## --band, --liking and --cooperation replace those traits of the villagers under test.
 ## Exits 1 on an illegal action, a ranking the native search refuses, a first round that
 ## differs from GDScript under --check, or when the extension does not load.
 
 const USAGE: String = (
-	"search_styles.gd -- [--deals N] [--seed S] [--villager NAME|all] [--budget N]"
-	+ " [--first N] [--keep N] [--margin F] [--oversample N] [--doubt F] [--partial F]"
+	"search_styles.gd -- [--deals N] [--seed S] [--villager NAME|all] [--partner NAME]"
+	+ " [--band F] [--liking F] [--cooperation F] [--budget N] [--first N] [--keep N]"
+	+ " [--margin F] [--oversample N] [--doubt F] [--partial F] [--pool N] [--cutoff F]"
 	+ " [--against medium|hard|expert] [--wild N] [--check N] [--extension PATH] [--out PATH]"
 )
 const DEFAULT_EXTENSION: String = "native/search_gd/search_gd.gdextension"
@@ -22,6 +26,8 @@ const HANDS_SUFFIX: String = "_hands"
 const ALL: String = "all"
 ## Worth a liked hand type adds to a play's win estimate.
 const LIKING: float = 0.3
+## Worth a helpful villager adds per unit of a play's room; a spiteful one subtracts it.
+const COOPERATION: float = 0.2
 const TRIOS: Array[Pattern.Type] = [
 	Pattern.Type.TRIO, Pattern.Type.TRIO_SINGLE, Pattern.Type.TRIO_PAIR
 ]
@@ -34,92 +40,68 @@ const CHAINS: Array[Pattern.Type] = [
 	Pattern.Type.AIRPLANE_PAIRS,
 ]
 const BOMBS: Array[Pattern.Type] = [Pattern.Type.BOMB, Pattern.Type.ROCKET]
-const CSV_HEAD: String = (
-	"villager,slot,wobble,band,liked,liking,deals,seed,budget,first,keep,margin,oversample,"
-	+ "doubt,partial,against,wild,"
-	+ "games,wins,win_rate,std_error,landlord_win_rate,peasant_win_rate,ranked,rollouts_mean,"
-	+ "prep_ms_mean,prep_ms_p95,prep_ms_max,native_ms_mean,native_ms_p95,native_ms_max,"
-	+ "lead_legal_median,lead_legal_p95,lead_legal_max,follow_legal_median,follow_legal_p95,"
-	+ "follow_legal_max,lead_plays_median,lead_plays_p95,lead_plays_max,follow_plays_median,"
-	+ "follow_plays_p95,follow_plays_max,top_taken,top_dropped,policy_taken,expert_same,"
-	+ "liked_leads,liked_lead_share"
-)
-const CSV_TAIL: String = (
-	"partner_uniform,partner_inferred,opponent_uniform,opponent_inferred,distinct_share,"
-	+ "checked,differences,refused,illegal,seconds"
-)
-const P95: float = 0.95
-const MEDIAN: float = 0.5
 const MSEC_PER_SEC: float = 1000.0
+
+var _native: Object
+var _halving: Vector3i
+var _margin: float
+var _inference: PackedFloat64Array
+var _against: String
+var _wild: int
+var _check: int
+var _partner: SearchStyle = null
 
 
 func _initialize() -> void:
 	var options: ToolOptions = ToolOptions.new(USAGE)
 	var deals: int = options.integer("deals", 20, 1)
 	var first_seed: int = options.integer("seed", 0, 0)
-	var halving: Vector3i = Vector3i(
+	_halving = Vector3i(
 		options.integer("budget", 1000, 1),
 		options.integer("first", 4, 1),
 		options.integer("keep", 2, 1)
 	)
-	var margin: float = options.number("margin", BotConfig.DEFAULT_WEIGHTS.expert_margin, 0.0, 1.0)
-	var inference: PackedFloat64Array = _inference(options)
-	var against: String = options.text("against", "hard")
-	if not SearchStrengthMatch.OPPONENTS.has(against):
-		options.refuse("--against takes medium, hard or expert, not '%s'." % against)
-	var check: int = options.integer("check", 0, 0)
-	var wild: int = options.integer("wild", 0, 0, TournamentRun.MAX_WILD)
+	_margin = options.number("margin", BotConfig.DEFAULT_WEIGHTS.expert_margin, 0.0, 1.0)
+	_inference = _inference_of(options)
+	_against = options.text("against", "hard")
+	if not SearchStrengthMatch.OPPONENTS.has(_against):
+		options.refuse("--against takes medium, hard or expert, not '%s'." % _against)
+	_check = options.integer("check", 0, 0)
+	_wild = options.integer("wild", 0, 0, TournamentRun.MAX_WILD)
 	var extension: String = options.path("extension", DEFAULT_EXTENSION)
 	var out: String = options.path("out", DEFAULT_OUT)
-	var chosen: Array[SearchStyle] = _chosen(options, options.text("villager", ALL))
+	var chosen: Array[SearchStyle] = _retuned(
+		options, _chosen(options, options.text("villager", ALL))
+	)
+	if options.has("partner"):
+		var named: Array[SearchStyle] = _chosen(options, options.text("partner"))
+		_partner = named[0] if named.size() == 1 else null
 	if options.failed():
 		quit(2)
 		return
-	var native: Object = SearchStrengthMatch.load_native(extension)
-	if native == null:
+	_native = SearchStrengthMatch.load_native(extension)
+	if _native == null:
 		quit(1)
 		return
-	var lines: PackedStringArray = PackedStringArray([_header()])
-	var all_shares: Array[PackedFloat64Array] = []
-	var faults: int = 0
-	print(lines[0])
-	var settings: Array = [deals, first_seed, halving.x, halving.y, halving.z, margin]
-	settings.append_array(Array(inference))
-	settings.append_array([against, wild])
-	var hand_lines: PackedStringArray = PackedStringArray()
-	for villager: SearchStyle in chosen:
-		var started: int = Time.get_ticks_msec()
-		var match_play: SearchStrengthMatch = _match(native, against, wild)
-		var player: SearchStylePlayer = SearchStylePlayer.new(
-			native, villager, halving, margin, inference, match_play.decide.bind(false), check
-		)
-		match_play.decide_a = player.decide
-		for deal_seed: int in range(first_seed, first_seed + deals):
-			match_play.play_deal(deal_seed)
-		var seconds: float = (Time.get_ticks_msec() - started) / MSEC_PER_SEC
-		lines.append(_row(player, match_play, settings, seconds))
-		print(lines[-1])
-		all_shares.append(player.type_shares())
-		hand_lines.append_array(_hand_lines(villager.name, player.accuracy, hand_lines.is_empty()))
-		faults += match_play.illegal + player.differences + player.refused
-	_print_distances(chosen, all_shares)
-	print("\n".join(hand_lines))
-	quit(0 if faults == 0 and _save(out, lines, hand_lines) else 1)
+	quit(_run(chosen, deals, first_seed, out))
 
 
 ## Returns the prototype villagers.
 static func villagers() -> Array[SearchStyle]:
 	var none: Array[Pattern.Type] = []
 	return [
-		SearchStyle.new("best", 0, 0.0, 0.0, none, 0.0),
-		SearchStyle.new("trios", 0, 0.0, 0.0, TRIOS, LIKING),
-		SearchStyle.new("pairs", 0, 0.0, 0.0, PAIRS, LIKING),
-		SearchStyle.new("chains", 0, 0.0, 0.0, CHAINS, LIKING),
-		SearchStyle.new("bombs", 0, 0.0, 0.0, BOMBS, LIKING),
-		SearchStyle.new("second", 1, 0.0, 0.1, none, 0.0),
-		SearchStyle.new("third", 2, 0.0, 0.1, none, 0.0),
-		SearchStyle.new("careless", 0, 0.3, 0.2, none, 0.0),
-		SearchStyle.new("loose", 0, 0.5, 0.3, none, 0.0),
+		SearchStyle.new("best", 0, 0.0, 0.0, none, 0.0, 0.0),
+		SearchStyle.new("trios", 0, 0.0, 0.0, TRIOS, LIKING, 0.0),
+		SearchStyle.new("pairs", 0, 0.0, 0.0, PAIRS, LIKING, 0.0),
+		SearchStyle.new("chains", 0, 0.0, 0.0, CHAINS, LIKING, 0.0),
+		SearchStyle.new("bombs", 0, 0.0, 0.0, BOMBS, LIKING, 0.0),
+		SearchStyle.new("second", 1, 0.0, 0.1, none, 0.0, 0.0),
+		SearchStyle.new("third", 2, 0.0, 0.1, none, 0.0, 0.0),
+		SearchStyle.new("careless", 0, 0.3, 0.2, none, 0.0, 0.0),
+		SearchStyle.new("loose", 0, 0.5, 0.3, none, 0.0, 0.0),
+		SearchStyle.new("helpful", 0, 0.0, 0.0, none, 0.0, COOPERATION),
+		SearchStyle.new("spiteful", 0, 0.0, 0.0, none, 0.0, -COOPERATION),
+		SearchStyle.new("helpful_chains", 0, 0.0, 0.0, CHAINS, LIKING, COOPERATION),
 	]
 
 
@@ -131,21 +113,97 @@ static func distance(first: PackedFloat64Array, second: PackedFloat64Array) -> f
 	return total / 2.0
 
 
-## Returns the value below which `share` of `values` fall, by the nearest rank; 0 for none.
-static func quantile(values: Array, share: float) -> float:
-	if values.is_empty():
-		return 0.0
-	var sorted: Array = values.duplicate()
-	sorted.sort()
-	return float(sorted[clampi(ceili(share * sorted.size()) - 1, 0, sorted.size() - 1)])
+# Plays every villager in `chosen` and writes the reports; returns the exit code.
+func _run(chosen: Array[SearchStyle], deals: int, first_seed: int, out: String) -> int:
+	var lines: PackedStringArray = PackedStringArray([SearchStyleReport.header()])
+	var hand_lines: PackedStringArray = PackedStringArray()
+	var all_shares: Array[PackedFloat64Array] = []
+	var faults: int = 0
+	print(lines[0])
+	for villager: SearchStyle in chosen:
+		var started: int = Time.get_ticks_msec()
+		var match_play: SearchStrengthMatch = _match()
+		var player: SearchStylePlayer = _player(villager, match_play)
+		var partner: SearchStylePlayer = player
+		match_play.decide_a = player.decide
+		if _partner != null:
+			partner = _player(_partner, match_play)
+			match_play.decide_a = _seated.bind(player, partner)
+		for deal_seed: int in range(first_seed, first_seed + deals):
+			match_play.play_deal(deal_seed)
+		if partner != player:
+			faults += partner.differences + partner.refused
+		var seconds: float = (Time.get_ticks_msec() - started) / MSEC_PER_SEC
+		var settings: Array = _settings(villager, deals, first_seed)
+		lines.append(SearchStyleReport.row(player, match_play, settings, first_seed, seconds))
+		print(lines[-1])
+		all_shares.append(player.type_shares())
+		hand_lines.append_array(_hand_lines(villager.name, player.accuracy, hand_lines.is_empty()))
+		faults += match_play.illegal + player.differences + player.refused
+	_print_distances(chosen, all_shares)
+	print("\n".join(hand_lines))
+	return 0 if faults == 0 and _save(out, lines, hand_lines) else 1
 
 
-# Candidate deals per deal kept, the doubt and the partial factor, as SearchRanking reads
-# them; the partial factor is the doubt unless given.
-static func _inference(options: ToolOptions) -> PackedFloat64Array:
+# The run's settings in the report's order, from the deals to the wild ranks.
+func _settings(villager: SearchStyle, deals: int, first_seed: int) -> Array:
+	var settings: Array = [deals, first_seed, _halving.x, _halving.y, _halving.z, _margin]
+	settings.append_array(Array(_inference))
+	settings.append(_against)
+	settings.append(_partner.name if _partner != null else villager.name)
+	settings.append(_wild)
+	return settings
+
+
+func _player(villager: SearchStyle, match_play: SearchStrengthMatch) -> SearchStylePlayer:
+	return SearchStylePlayer.new(
+		_native, villager, _halving, _margin, _inference, match_play.decide.bind(false), _check
+	)
+
+
+# A stock Expert's config for side A, whose search seed and weights the ranking uses, and
+# side B's tier by name.
+func _match() -> SearchStrengthMatch:
+	var match_play: SearchStrengthMatch = SearchStrengthMatch.new(
+		_native,
+		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT),
+		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, SearchStrengthMatch.OPPONENTS[_against]),
+		0
+	)
+	match_play.wild = _wild
+	return match_play
+
+
+# Side A's play with a partner: the landlord's seat and the tested peasant seat go to
+# `tested`, the other peasant seat to `partner`. A's config carries the deal's seed.
+func _seated(
+	round_state: RoundState,
+	table: SeatRules,
+	config: BotConfig,
+	tested: SearchStylePlayer,
+	partner: SearchStylePlayer
+) -> BotPlay:
+	var seat: int = round_state.seat_to_act()
+	if (
+		seat == SearchStrengthMatch.LANDLORD
+		or seat == SearchStylePlayer.tested_seat(config.search_seed)
+	):
+		return tested.decide(round_state, table, config)
+	return partner.decide(round_state, table, config)
+
+
+# Candidate deals per deal kept, the doubt, the partial factor, the pool and the cutoff, as
+# SearchRanking reads them; the partial factor is the doubt unless given.
+static func _inference_of(options: ToolOptions) -> PackedFloat64Array:
 	var doubt: float = options.number("doubt", 1.0, 0.0, 1.0)
 	return PackedFloat64Array(
-		[options.integer("oversample", 0, 0), doubt, options.number("partial", doubt, 0.0, 1.0)]
+		[
+			options.integer("oversample", 0, 0),
+			doubt,
+			options.number("partial", doubt, 0.0, 1.0),
+			options.integer("pool", 0, 0),
+			options.number("cutoff", 0.0, 0.0, 1.0),
+		]
 	)
 
 
@@ -158,91 +216,30 @@ static func _save(out: String, lines: PackedStringArray, hand_lines: PackedStrin
 	)
 
 
-# A stock Expert's config for side A, whose search seed and weights the ranking uses, and
-# side B's tier by name.
-static func _match(native: Object, against: String, wild: int) -> SearchStrengthMatch:
-	var match_play: SearchStrengthMatch = SearchStrengthMatch.new(
-		native,
-		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, BotConfig.Tier.EXPERT),
-		BotConfig.new(BotConfig.DEFAULT_WEIGHTS, SearchStrengthMatch.OPPONENTS[against]),
-		0
-	)
-	match_play.wild = wild
-	return match_play
-
-
+# The villagers named `wanted`, or all of them.
 static func _chosen(options: ToolOptions, wanted: String) -> Array[SearchStyle]:
 	var found: Array[SearchStyle] = []
 	for villager: SearchStyle in villagers():
 		if wanted == ALL or wanted == villager.name:
 			found.append(villager)
 	if found.is_empty():
-		options.refuse("--villager takes all or a prototype's name, not '%s'." % wanted)
+		options.refuse("--villager and --partner take a prototype's name, not '%s'." % wanted)
 	return found
 
 
-static func _header() -> String:
-	var names: PackedStringArray = PackedStringArray([CSV_HEAD])
-	for type_name: String in Pattern.Type.keys():
-		names.append("share_" + type_name.to_lower())
-	names.append(CSV_TAIL)
-	return ",".join(names)
-
-
-static func _row(
-	player: SearchStylePlayer, played: SearchStrengthMatch, settings: Array, seconds: float
-) -> String:
-	var style: SearchStyle = player.style
-	var liked: PackedStringArray = PackedStringArray()
-	for type: int in style.liking.size():
-		if style.liking[type] != 0.0:
-			var type_name: String = Pattern.Type.keys()[type]
-			liked.append(type_name.to_lower())
-	var values: Array = [style.name, style.slot, style.wobble, style.band, "+".join(liked)]
-	values.append(Array(style.liking).max())
-	values.append_array(settings)
-	(
-		values
-		. append_array(
-			[
-				played.games,
-				played.wins,
-				"%.4f" % _rate(played.wins, played.games),
-				"%.4f" % played.standard_error(),
-				"%.4f" % _rate(played.landlord_wins, played.landlord_games),
-				"%.4f" % _rate(played.peasant_wins, played.peasant_games),
-				player.ranked,
-				"%.1f" % _mean(Array(player.rollouts)),
-			]
+# `chosen`, each with the traits --band, --liking and --cooperation give in place of its own.
+static func _retuned(options: ToolOptions, chosen: Array[SearchStyle]) -> Array[SearchStyle]:
+	var found: Array[SearchStyle] = []
+	for villager: SearchStyle in chosen:
+		var liking: float = float(Array(villager.liking).max())
+		found.append(
+			villager.retuned(
+				options.number("band", villager.band, 0.0, 1.0),
+				options.number("liking", liking, 0.0, 1.0),
+				options.number("cooperation", villager.cooperation, -1.0, 1.0)
+			)
 		)
-	)
-	for times: PackedFloat64Array in [player.prep_ms, player.native_ms]:
-		values.append_array(_spread(Array(times), "%.3f"))
-	for counts: PackedInt32Array in [
-		player.lead_legal, player.follow_legal, player.lead_plays, player.follow_plays
-	]:
-		values.append_array(
-			[quantile(Array(counts), MEDIAN), quantile(Array(counts), P95), _top(Array(counts))]
-		)
-	values.append("%.4f" % _rate(player.top_taken, player.ranked))
-	values.append("%.4f" % _rate(player.top_dropped, player.ranked))
-	values.append("%.4f" % _rate(player.policy_taken, player.ranked))
-	values.append("%.4f" % _rate(player.expert_same, player.ranked))
-	values.append(player.liked_offered)
-	values.append("%.4f" % _rate(player.liked_taken, player.liked_offered))
-	for share: float in player.type_shares():
-		values.append("%.4f" % share)
-	var accuracy: SearchHandAccuracy = player.accuracy
-	for relation: int in [SearchHandAccuracy.PARTNER, SearchHandAccuracy.OPPONENT]:
-		for dealing: int in [SearchHandAccuracy.UNIFORM, SearchHandAccuracy.INFERRED]:
-			values.append("%.4f" % accuracy.mean(dealing, relation))
-	values.append("%.4f" % accuracy.distinct_share())
-	values.append_array([player.checked, player.differences, player.refused, played.illegal])
-	values.append("%.1f" % seconds)
-	var cells: PackedStringArray = PackedStringArray()
-	for value: Variant in values:
-		cells.append(str(value))
-	return ",".join(cells)
+	return found
 
 
 # The accuracy rows for `villager_name`, headed when `with_head`.
@@ -273,23 +270,3 @@ static func _print_distances(
 		for column: int in villagers_played.size():
 			cells.append("%9.3f" % distance(all_shares[row], all_shares[column]))
 		print(" ".join(cells))
-
-
-# Mean, 95th percentile and largest of `values`, each formatted with `format`.
-static func _spread(values: Array, format: String) -> Array:
-	return [format % _mean(values), format % quantile(values, P95), format % _top(values)]
-
-
-static func _mean(values: Array) -> float:
-	var total: float = 0.0
-	for value: Variant in values:
-		total += float(value)
-	return total / values.size() if not values.is_empty() else 0.0
-
-
-static func _top(values: Array) -> float:
-	return float(values.max()) if not values.is_empty() else 0.0
-
-
-static func _rate(count: int, total: int) -> float:
-	return float(count) / total if total > 0 else 0.0

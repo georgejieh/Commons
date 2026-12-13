@@ -2,7 +2,8 @@ class_name SearchStylePlayer
 extends RefCounted
 ## Decides side A's plays for a SearchStrengthMatch by ranking every play through the native
 ## search and letting a SearchStyle choose from the ranking, and tallies how A played: its
-## plays by hand type, the cost of each ranking and how the choice relates to the ranking.
+## plays by hand type, the cost of each ranking, how the choice relates to the ranking and,
+## as a peasant, whether the play taken left room for its side.
 
 ## Separates the choice's roll from the other rolls made at the same decision.
 const CHOICE_SALT: int = 0x5ea4c4
@@ -31,8 +32,22 @@ var ranked: int = 0
 var prep_ms: PackedFloat64Array = PackedFloat64Array()
 ## Milliseconds per ranked decision in the native call.
 var native_ms: PackedFloat64Array = PackedFloat64Array()
-## Rollouts per ranked decision.
+## Deals given to the plays per ranked decision, a deal given twice counted twice.
 var rollouts: PackedInt32Array = PackedInt32Array()
+## Rollouts played per ranked decision; a play given a deal again is not rolled out again.
+var played_rollouts: PackedInt32Array = PackedInt32Array()
+## Candidate deals replayed per ranked decision to weigh them.
+var replays: PackedInt32Array = PackedInt32Array()
+## Past decisions those replays asked the rollout policy about, per ranked decision.
+var replayed_decisions: PackedInt32Array = PackedInt32Array()
+## Replays stopped below the cutoff per ranked decision.
+var stopped: PackedInt32Array = PackedInt32Array()
+## Ranked decisions as a peasant.
+var peasant_ranked: int = 0
+## Ranked peasant decisions whose play taken leaves room for the side on the true hands.
+var room_true: int = 0
+## Sum over ranked peasant decisions of the room the ranking gave the play taken.
+var room_estimate_sum: float = 0.0
 ## Lean legal plays per ranked decision on the lead, before kicker variants are grouped.
 var lead_legal: PackedInt32Array = PackedInt32Array()
 ## Lean legal plays per ranked decision when following, the pass included, before grouping.
@@ -66,6 +81,13 @@ var refused: int = 0
 var _native: Object
 var _expert: Callable
 var _check_left: int
+
+
+## Returns the peasant seat the villager under test holds on the deal of `deal_seed` when a
+## partner villager holds the other: the seat after the landlord on even deals, the one
+## before it on odd deals.
+static func tested_seat(deal_seed: int) -> int:
+	return (SearchStrengthMatch.LANDLORD + 1 + posmod(deal_seed, 2)) % Seats.COUNT
 
 
 ## `native` is the extension's NativeSearch object; `halving` holds the budget, the first
@@ -112,7 +134,7 @@ func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> Bot
 	if going_out:
 		var none: PackedFloat64Array = PackedFloat64Array()
 		none.resize(plays.size())
-		return _taken(plays[style.choose(plays, none, hand_size, stream)])
+		return _taken(plays[style.choose(plays, none, none, hand_size, stream)])
 	var bot_table: BotTable = BotTable.of_seat(table, seat)
 	var ranking: SearchRanking = SearchRanking.new(view, legal, bot_table, config, margin)
 	if ranking.plays.size() == 1:
@@ -125,9 +147,14 @@ func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> Bot
 	_measure(ranking, round_state)
 	var order: Array[int] = ranking.order()
 	var chosen: int = order[style.choose(
-		_in_order(ranking.plays, order), _estimates_in(ranking, order), hand_size, stream
+		_in_order(ranking.plays, order),
+		_in(ranking.estimates(), order),
+		_in(ranking.rooms(), order),
+		hand_size,
+		stream
 	)]
 	_tally(ranking, order, chosen, plays.size())
+	_tally_room(ranking, chosen, round_state)
 	prep_ms.append((call_started - started) / USEC_PER_MSEC)
 	native_ms.append((finished - call_started) / USEC_PER_MSEC)
 	var expert_play: BotPlay = _expert.call(round_state, table, config)
@@ -153,6 +180,10 @@ func type_shares() -> PackedFloat64Array:
 func _tally(ranking: SearchRanking, order: Array[int], chosen: int, legal_count: int) -> void:
 	ranked += 1
 	rollouts.append(ranking.rollouts())
+	played_rollouts.append(ranking.played_rollouts)
+	replays.append(ranking.replays)
+	replayed_decisions.append(ranking.replayed_decisions)
+	stopped.append(ranking.stopped)
 	if ranking.position.view.public.current_play == null:
 		lead_legal.append(legal_count)
 		lead_plays.append(ranking.plays.size())
@@ -172,15 +203,25 @@ func _tally(ranking: SearchRanking, order: Array[int], chosen: int, legal_count:
 		top_dropped += 1
 
 
+# For a peasant, whether the play taken leaves room on the true hands and the room the
+# ranking gave it.
+func _tally_room(ranking: SearchRanking, chosen: int, round_state: RoundState) -> void:
+	var public: PublicView = ranking.position.view.public
+	if ranking.position.view.seat == public.landlord:
+		return
+	peasant_ranked += 1
+	room_estimate_sum += ranking.rooms()[chosen]
+	if ranking.rooms_on(_native, _truth(round_state))[chosen]:
+		room_true += 1
+
+
 # Adds the distance of the deals the ranking played from the true hands to `accuracy`, and
 # when they were drawn by inference, that of the deals a uniform ranking would have played.
 func _measure(ranking: SearchRanking, round_state: RoundState) -> void:
 	var count: int = ranking.deals[SearchRanking.POLICY]
 	if count == 0:
 		return
-	var truth: Array[PackedByteArray] = []
-	for seat: int in Seats.COUNT:
-		truth.append(round_state.view_for(seat).own_counts)
+	var truth: Array[PackedByteArray] = _truth(round_state)
 	var view: SeatView = ranking.position.view
 	var played: PackedByteArray = SearchRanking.played_worlds(_native)
 	if not SearchRanking.infers(inference):
@@ -218,9 +259,15 @@ static func _in_order(plays: Array[Pattern], order: Array[int]) -> Array[Pattern
 	return found
 
 
-static func _estimates_in(ranking: SearchRanking, order: Array[int]) -> PackedFloat64Array:
-	var all: PackedFloat64Array = ranking.estimates()
+static func _in(values: PackedFloat64Array, order: Array[int]) -> PackedFloat64Array:
 	var found: PackedFloat64Array = PackedFloat64Array()
 	for index: int in order:
-		found.append(all[index])
+		found.append(values[index])
 	return found
+
+
+static func _truth(round_state: RoundState) -> Array[PackedByteArray]:
+	var truth: Array[PackedByteArray] = []
+	for seat: int in Seats.COUNT:
+		truth.append(round_state.view_for(seat).own_counts)
+	return truth
