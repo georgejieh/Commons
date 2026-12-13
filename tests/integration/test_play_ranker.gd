@@ -40,6 +40,33 @@ func _request(round_state: RoundState, config: BotConfig) -> SearchRequest:
 	)
 
 
+func _decided_on_a_thread(request: SearchRequest) -> BotPlay:
+	var relay: NativeRelay = NativeRelay.new()
+	PlayRanker.relay = relay
+	var found: Array[BotPlay] = []
+	var thread: Thread = Thread.new()
+	thread.start(
+		func() -> void:
+			found.append(
+				PlayRanker.new().decide(request.view, request.legal, _table, request.config)
+			)
+	)
+	while thread.is_alive():
+		relay.step(PlayRanker.LIBRARY_CLASS)
+	thread.wait_to_finish()
+	PlayRanker.relay = null
+	return found[0]
+
+
+func _needs_a_ranking(request: SearchRequest) -> bool:
+	var ranking: PlayRanking = PlayRanking.new(request.view, request.legal, _table, request.config)
+	return ranking.decided == null and ranking.plays.size() >= 2
+
+
+func after_test() -> void:
+	PlayRanker.relay = null
+
+
 func _offered(play: BotPlay, round_state: RoundState) -> bool:
 	return SelfPlay.is_offered(play, round_state.legal_moves())
 
@@ -130,3 +157,55 @@ func test_villagers_ranking_every_play_finish_whole_games() -> void:
 		)
 		assert_int(result.illegal_actions).is_equal(0)
 		assert_int(result.winner).is_not_equal(Seats.NONE)
+
+
+func test_a_decision_begun_over_an_earlier_one_is_ranked() -> void:
+	var ranker: PlayRanker = PlayRanker.new()
+	var requests: Array[SearchRequest] = []
+	for index: int in POSITIONS.size():
+		requests.append(_request(_round(POSITIONS[index]), _expert()))
+		assert_bool(_needs_a_ranking(requests[index])).is_true()
+	ranker.begin(requests[0])
+	ranker.begin(requests[1])
+	var second: BotPlay = ranker.take()
+	var expected: BotPlay = PlayRanker.new().decide(
+		requests[1].view, requests[1].legal, _table, requests[1].config
+	)
+	assert_bool(second.pattern.equals(expected.pattern)).is_true()
+	assert_int(second.rationale).is_equal(expected.rationale)
+	ranker.begin(requests[2])
+	var third: BotPlay = ranker.take()
+	expected = PlayRanker.new().decide(
+		requests[2].view, requests[2].legal, _table, requests[2].config
+	)
+	assert_bool(third.pattern.equals(expected.pattern)).is_true()
+
+
+func test_a_decision_made_on_a_worker_thread_through_the_relay_is_the_main_threads() -> void:
+	for config: BotConfig in [_expert(), _liking()]:
+		for position: Array in POSITIONS:
+			var request: SearchRequest = _request(_round(position), config)
+			var main: BotPlay = PlayRanker.new().decide(request.view, request.legal, _table, config)
+			var worker: BotPlay = _decided_on_a_thread(request)
+			assert_bool(worker.pattern.equals(main.pattern)).is_true()
+			assert_int(worker.rationale).is_equal(main.rationale)
+	assert_object(PlayRanker.relay).is_null()
+
+
+func test_a_worker_thread_with_no_relay_plays_its_tiers_policy() -> void:
+	var request: SearchRequest = _request(_round(POSITIONS[0]), _expert())
+	assert_bool(_needs_a_ranking(request)).is_true()
+	var policy: BotPlay = Bot.decide_play(
+		request.view, request.legal, _table, request.config, BotBudget.unlimited()
+	)
+	var found: Array[BotPlay] = []
+	var thread: Thread = Thread.new()
+	thread.start(
+		func() -> void:
+			found.append(
+				PlayRanker.new().decide(request.view, request.legal, _table, request.config)
+			)
+	)
+	thread.wait_to_finish()
+	assert_bool(found[0].pattern.equals(policy.pattern)).is_true()
+	assert_int(found[0].rationale).is_not_equal(BotRationale.Code.SEARCHED)

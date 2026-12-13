@@ -69,7 +69,8 @@ extends Resource
 ## Weight a candidate deal keeps for each past decision where the rollout policy and the seat
 ## both played, but not the same play.
 @export var infer_partial: float
-## Most deals an Expert's ranking keeps for one decision.
+## Most deals an Expert's ranking keeps for one decision once a play has been made. Before
+## the first play there is nothing to weigh deals by, and none are dropped.
 @export var infer_pool: int
 ## Number of actions (plays and passes) after which a rollout counts as a loss.
 @export var search_step_limit: int

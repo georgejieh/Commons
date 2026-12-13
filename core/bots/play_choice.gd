@@ -3,6 +3,8 @@ extends RefCounted
 ## How a villager chooses from a ranking of its plays by its traits. A play's worth is its
 ## win estimate, plus the villager's liking for its hand type, plus, for a peasant, its room
 ## weight times the play's room. The play of highest worth is taken, the policy's on ties.
+## A liking never counts for a bomb on the partner's play: only a win estimate or spite
+## takes the trick from the partner that way.
 
 
 ## Returns true when a ranking could take a play other than the policy's: the tier takes
@@ -12,11 +14,20 @@ static func can_differ(ranking: PlayRanking) -> bool:
 	var config: BotConfig = ranking.position.config
 	if config.takes_stronger_plays() or room_weight(ranking.position) != 0.0:
 		return true
-	var policy_liking: float = config.liking_for(ranking.plays[PlayRanking.POLICY].type)
+	var policy_liking: float = liking(ranking.position, ranking.plays[PlayRanking.POLICY])
 	for play: Pattern in ranking.plays:
-		if config.liking_for(play.type) > policy_liking:
+		if liking(ranking.position, play) > policy_liking:
 			return true
 	return false
+
+
+## Returns what the seat at `position` adds to the worth of `play` for liking its hand type:
+## nothing for a bomb on its partner's play.
+static func liking(position: BotPosition, play: Pattern) -> float:
+	if play.is_bomb() and position.teammate != Seats.NONE:
+		if position.trick_owner() == position.teammate:
+			return 0.0
+	return position.config.liking_for(play.type)
 
 
 ## Returns the room weight of the seat at `position`: the config's for a peasant beside its
@@ -29,14 +40,13 @@ static func room_weight(position: BotPosition) -> float:
 
 ## Returns each ranked play's worth, in the order of the ranking's plays.
 static func worths(ranking: PlayRanking) -> PackedFloat64Array:
-	var config: BotConfig = ranking.position.config
 	var weight: float = room_weight(ranking.position)
 	var estimates: PackedFloat64Array = ranking.estimates()
 	var rooms: PackedFloat64Array = ranking.rooms()
 	var found: PackedFloat64Array = PackedFloat64Array()
 	for index: int in ranking.plays.size():
-		var liking: float = config.liking_for(ranking.plays[index].type)
-		found.append(estimates[index] + liking + weight * rooms[index])
+		var liked: float = liking(ranking.position, ranking.plays[index])
+		found.append(estimates[index] + liked + weight * rooms[index])
 	return found
 
 

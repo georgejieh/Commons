@@ -106,7 +106,7 @@ The player's view may also carry an `InfoView` from an item that reveals informa
 
 Tier strength is measured as [ADR 0010](adr/0010-measuring-tiers.md) and [ADR 0011](adr/0011-tier-strength-bar.md) describe.
 
-**Invariants.** A ranking only chooses among the legal moves the bots consider, so it never reopens a gate. A bot never reads the run's deck: unseen cards are counted from `SeatView.deck_counts`.
+**Invariants.** A ranking chooses among the legal moves the bots consider and a pass. A trait can take a play the policy's gates hold back, such as a bomb the policy would save, but a liking never counts for a bomb on the partner's play: only a win estimate or spite takes the trick from the partner that way. A bot never reads the run's deck: unseen cards are counted from `SeatView.deck_counts`.
 
 ## Modifiers and content
 
