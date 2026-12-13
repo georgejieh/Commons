@@ -33,6 +33,7 @@ The prototype also tries what the time saved can buy:
 - When deals are inferred, `pool` limits the deals kept for a decision, and with them the deals replayed against the plays so far and the deals any play is given.
 - For a peasant, each play's tally counts the deals on which the play leaves its side room: the landlord neither owns the trick nor holds a play that beats it without a bomb or the rocket, and the partner owns the trick or holds such a play. For a pass the trick is the play on the table. `SearchStyle` has a cooperation that adds that share to a play's worth; a negative cooperation is spite.
 - A decision can give each seat a bonus per hand type, which the rollouts and the replay add where the game's scorer adds a villager's `type_bias`, so the search can model a seat that favours some hand types.
+- A seat can have a lead habit, a liking per hand type. When it leads and none of going out, a forced win or feeding its partner decides the lead, it leads the weakest of its groups of the type it likes best: the groups are those of the hand's split into plays with the 2s, jokers and bombs left out, and the weakest has the most cards below 10. Rollouts and the replay each take their own habits, and the extension returns the policy's play for one seat, so a match can seat a Medium with a habit.
 - `tools/search_strength.gd` and `tools/search_styles.gd` play seeded matches through the extension and report the win rate, the time per decision and what each villager plays.
 
 ### Speed
@@ -176,6 +177,16 @@ An opponent with a habit, 2,000 games a row on inferred deals with 100 kept. Sid
 
 Against Hard with a bias of 8.0, A won 58.3% with no model and 58.6% with the model in both.
 
+An opponent with a lead habit, 2,000 games a row on inferred deals with no limit on the deals kept. Side B is Medium with a lead habit, or a villager that likes pairs, or straights, pair chains and airplanes, by 0.3 and chooses from its own ranking on uniform deals. The model is whether side A's ranking gives B's seats the habit; for a villager it is a Medium with that lead habit, which is not how the villager chooses. The share of leads is from the match without a model, and for no habit from the match that models one for pairs. The distance is from A's deals to the hands of its opponents, without a model and with the model in both:
+
+| Side B | Leads of the liked type, when B could | A, no model | A, model in rollouts | A, model in rollouts and replay | Distance |
+| --- | --- | --- | --- | --- | --- |
+| Medium, no habit | 34.8% for pairs | 74.5% | | 71.8% with a pairs habit modelled | 0.272, 0.302 |
+| Medium that leads pairs | 58.2% | 74.9% | 73.9% | 75.8% | 0.277, 0.262 |
+| Medium that leads chains | 85.7% | 73.3% | 73.3% | 73.5% | 0.293, 0.286 |
+| Villager that likes pairs | 72.4% | 68.3% | | 67.7% | 0.306, 0.302 |
+| Villager that likes chains | 88.2% | 57.5% | | 57.1% | 0.331, 0.330 |
+
 ## Consequences
 
 If adopted:
@@ -186,6 +197,7 @@ If adopted:
 - Dealing by the plays so far took 2.4 to 3.5 times as long as uniform deals at 4 deals drawn for each kept, and its slowest decisions pass the Expert's 300 ms. Limiting the deals kept brings the time to that of uniform deals and gives up strength with it: against Hard at a budget of 1,000 the win rate rose with the number of deals tested against the plays so far, from 57.9% at about 150 to 61.6% at about 1,100. In these matches the limit traded strength for time.
 - Cooperation changed how a peasant plays and did not make its side win more in these matches: plays that leave room went from 15.5% to 23%, and the side's win rate fell by 1.5 points at 0.1, 2.2 at 0.2 and 7 at 0.4. On uniform deals a cooperation of 0.2 cost 4 points. Spite of 0.2 cost the side 8 points in one peasant and 17 in both. Cooperation acts on the choice from the ranking, not on which plays the ranking keeps.
 - The game's `type_bias` hardly changed what Medium played: its usual lead, the weakest group, is chosen without the score the bias is added to. A bias of 2.0 for pairs raised Medium's share of pairs by half a point, and modelling it in the search moved no win rate by more than one standard error. A villager's style shows in the choice from a ranking: with a liking of 0.1 a villager led a liked type about half the times it could, and with 0.3 four times in five for trios and nine in ten for chains.
+- Telling the search an opponent's lead habit moved its win rate by no more than about one standard error of a win rate, in either direction. Against a Medium that led pairs 58% of the times it could, where a plain Medium led them 35%, the model changed the win rate by -1.0 points in the rollouts and by +0.9 in the rollouts and the replay; against chains by 0.0 and +0.2; against the two villagers by -0.6 and -0.4. With the habit in both, the deals were slightly closer to the true hands. Modelling a pairs habit that Medium did not have lowered the win rate by 2.8 points and left the deals further from the true hands. Against Medium without a model, A won 74.5% with no habit, 74.9% against the pairs habit and 73.3% against the chains habit, so these matches show no cost of the habit to Medium.
 - `core/` stops being GDScript only. The rule that `core/` is pure logic with no engine dependency still holds for the library, which has none.
 - The policy exists twice. Every change to a rule or to the Medium policy must be made in both, and the recorded-rollout test must run in CI to catch a difference. GDScript stays the reference: the game's own rules, legality checks and the other tiers do not use the library.
 - Releases build the library for Windows, Linux and macOS in CI and ship it with the game; the macOS library is signed before the app that bundles it. The pack check and the export presets need entries for it.
@@ -196,6 +208,6 @@ Open before adoption:
 
 - Whether a search that always finishes can replace the written record of searched decisions. That needs the same result on every platform, so the scoring arithmetic must be checked for operations whose results differ between platforms.
 - A decision that starts with a bomb in the trick has no record yet.
-- Rollouts can give a seat the game's `type_bias`, which hardly changes its play. A rollout policy whose leads follow a seat's liking, so that a villager's or the player's habit can be modelled, is not built.
+- The matches told the search its opponent's habit. The game counts the hand types the player plays; turning a seat's plays into a lead habit is not built, and habits other than the type a seat leads, such as when it passes or spends a bomb, were not modelled.
 - Dealing by the plays so far replays the round from its first lead on each distinct candidate deal, at every decision. Keeping the deals from a seat's last decision and replaying only the new plays is not built.
 - Ranking with wild ranks, and dealing by the plays so far when a hand is exposed, were not measured.
