@@ -14,6 +14,10 @@ libc 0.2.191 (the Linux library only)
 Copyright (c) The Rust Project Developers
 License: MIT (offered as MIT or Apache-2.0)
 
+Zig 0.17.1 compiler runtime (the Linux library only, where the linker takes routines from it)
+Copyright (c) Zig contributors
+License: MIT
+
 Rust standard library 1.100.1
 Copyright (c) The Rust Project Contributors
 License: MIT (offered as MIT or Apache-2.0)

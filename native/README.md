@@ -32,7 +32,7 @@ Plays seeded deals and writes the recorded rollouts, with what each decision's u
 bash tools/build_native.sh
 ```
 
-Builds the library in release for the system it runs on and copies it to `native/bin/`. Run it after every change to `native/`. On Linux, `--windows` also cross-builds the Windows library, which needs the `x86_64-pc-windows-gnu` Rust target and MinGW-w64. On any other system it exits 1. CI and the release run it before the tests and the export.
+Builds the library in release for the system it runs on and copies it to `native/bin/`. Run it after every change to `native/`. On Linux, `--windows` also cross-builds the Windows library, which needs the `x86_64-pc-windows-gnu` Rust target and MinGW-w64. `--glibc VERSION` links the Linux library against that glibc version with cargo-zigbuild and fails if the library binds a newer symbol; the builds that ship use 2.28, released in 2018, since the engine asks for a Linux distribution released after 2018. On any other system it exits 1. CI and the release run it before the tests and the export.
 
 ```bash
 cargo test --workspace --release

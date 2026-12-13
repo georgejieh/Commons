@@ -9,6 +9,8 @@
 | [glam](https://github.com/bitshifter/glam-rs) | 0.32.1, unmodified, pinned in `native/Cargo.lock` | MIT OR Apache-2.0 | Vector types gdext uses; linked into the native search library, which ships | Nothing |
 | [libc](https://github.com/rust-lang/libc) | 0.2.191, unmodified, pinned in `native/Cargo.lock` | MIT OR Apache-2.0 | C types gdext uses on Linux; linked into the Linux native search library, which ships | Nothing |
 | [Rust standard library](https://github.com/rust-lang/rust) | 1.100.1, the toolchain CI builds with | MIT OR Apache-2.0 | Linked into the native search library, which ships | Nothing |
+| [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild) | 0.25.0, pinned in `.github/actions/build-native` | MIT | Links the shipped Linux native search library against glibc 2.28 in CI; not shipped | Building in an older container |
+| [Zig](https://ziglang.org) (the `ziglang` package) | 0.17.1, pinned in `.github/actions/build-native` | MIT | The linker cargo-zigbuild runs; routines of its compiler runtime may be linked into the Linux native search library, which ships | Nothing |
 | [Pillow](https://github.com/python-pillow/Pillow) | 12.0.0 | MIT-CMU | Image work in the art cleanup script; development only | Nothing |
 | [pytest](https://github.com/pytest-dev/pytest) | 8.4.1 | MIT | Tests for the Python tools in `tools/`; development only | Nothing |
 | [Ruff](https://github.com/astral-sh/ruff) | 0.12.9 | MIT | Lint and format for the Python tools, configured in `ruff.toml`; development only | Nothing |
