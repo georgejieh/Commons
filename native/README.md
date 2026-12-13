@@ -9,7 +9,7 @@ A Rust port of the rollout that the Expert bot's search runs, and a GDExtension 
 | `search/examples/bench.rs` | Times the recorded rollouts |
 | `search_gd/` | The GDExtension class `NativeSearch`, built with the `godot` crate, and its `.gdextension` file |
 
-The folder holds a `.gdignore` file, so Godot does not scan it and the game never loads the extension. `tools/native_search_bench.gd` loads it by path.
+The folder holds a `.gdignore` file, so the editor does not import it, and nothing in the game loads the extension. `tools/native_search_bench.gd` loads it by path.
 
 ## Build and test
 
