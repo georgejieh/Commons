@@ -111,7 +111,14 @@ impl Running {
         let mut abandoned = ABANDONED
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        abandoned.retain(|handle| !handle.is_finished());
+        // A finished job is joined, not dropped: its thread may still be leaving the library.
+        let (finished, running): (Vec<_>, Vec<_>) = std::mem::take(&mut *abandoned)
+            .into_iter()
+            .partition(|handle| handle.is_finished());
+        for handle in finished {
+            let _ = handle.join();
+        }
+        *abandoned = running;
         abandoned.push(self.0);
     }
 }
@@ -149,6 +156,35 @@ mod tests {
     use super::*;
     use search::fixtures;
     use search::midround;
+
+    // The abandoned list is shared by every test that touches it.
+    static ABANDONED_LOCK: Mutex<()> = Mutex::new(());
+
+    fn rules() -> Vec<i64> {
+        let mut rules = vec![1];
+        rules.extend([3, 2, 2, 0, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0]);
+        rules.push(0);
+        rules
+    }
+
+    fn weights() -> Vec<f64> {
+        vec![0.0; search::weights::ENCODED_LENGTH]
+    }
+
+    // A position of one seat table that announces `candidates` plays and holds none.
+    fn position(candidates: i64) -> Vec<i64> {
+        let mut position = vec![0, 0, -1, 0, 0, 1, 0];
+        position.extend([0; search::decision::PATTERN_LENGTH]);
+        position.push(candidates);
+        position.push(0);
+        position.extend(0..search::ranks::COUNT as i64);
+        position.extend([0; search::ranks::COUNT]);
+        position
+    }
+
+    fn read(rules: &[i64], position: &[i64]) -> Result<RankJob, &'static str> {
+        RankJob::read(rules, &weights(), position, &[], &[400, 4, 2, 0], &[0.0; 4])
+    }
 
     const HALVING: Halving = Halving {
         budget: 400,
@@ -207,9 +243,52 @@ mod tests {
 
     #[test]
     fn an_abandoned_job_finishes_and_is_joined() {
+        let _lock = ABANDONED_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         for job in jobs().into_iter().take(4) {
             Running::start(job).expect("a thread").abandon();
         }
+        join_abandoned();
+        assert!(ABANDONED.lock().expect("the lock").is_empty());
+    }
+
+    #[test]
+    fn the_decision_is_read_before_the_deal() {
+        assert_eq!(read(&rules(), &position(0)).err(), Some("the deal"));
+    }
+
+    #[test]
+    fn a_rule_count_without_entries_is_refused() {
+        assert_eq!(read(&[1 << 56], &position(0)).err(), Some("the decision"));
+    }
+
+    #[test]
+    fn a_candidate_count_without_entries_is_refused() {
+        for count in [1 << 56, i64::MAX] {
+            assert_eq!(read(&rules(), &position(count)).err(), Some("the decision"));
+        }
+    }
+
+    #[test]
+    fn an_abandoned_job_that_finished_is_joined_by_the_next_abandon() {
+        let _lock = ABANDONED_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        join_abandoned();
+        let first = Running(thread::spawn(|| None));
+        while !first.is_finished() {
+            thread::yield_now();
+        }
+        first.abandon();
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let second = Running(thread::spawn(move || {
+            let _ = held.recv();
+            None
+        }));
+        second.abandon();
+        assert_eq!(ABANDONED.lock().expect("the lock").len(), 1);
+        release.send(()).expect("the job waits");
         join_abandoned();
         assert!(ABANDONED.lock().expect("the lock").is_empty());
     }
