@@ -130,6 +130,22 @@ static func deal(bot_position: BotPosition) -> PackedInt64Array:
 	return values
 
 
+## Returns every play and pass of the round so far, in order, each as the seat, the play
+## (`pattern`) and the per-rank counts of the cards it spent, zeros for a pass.
+static func history(public: PublicView) -> PackedInt64Array:
+	var values: PackedInt64Array = PackedInt64Array()
+	var none: PackedInt64Array = PackedInt64Array()
+	none.resize(Ranks.COUNT)
+	for play: PublicPlay in public.history:
+		values.append(play.seat)
+		values.append_array(pattern(play.pattern))
+		if play.counts.size() == Ranks.COUNT:
+			values.append_array(PackedInt64Array(Array(play.counts)))
+		else:
+			values.append_array(none)
+	return values
+
+
 ## Returns the sampled deals, each three hands of per-rank counts in seat order.
 static func hands(samples: Array[Array]) -> PackedByteArray:
 	var bytes: PackedByteArray = PackedByteArray()

@@ -1,13 +1,15 @@
 //! The rollouts of the Expert villager's search, ported from the game's GDScript so they play
 //! the same moves. A rollout plays a sampled deal to the end with the rollout policy at
 //! every seat; `roll_many` plays every candidate on every sample of one decision, and
-//! `rank::rank` deals its own samples and ranks every play by sequential halving.
+//! `rank::rank` deals its own samples and ranks every play by sequential halving, and
+//! `rank::rank_inferred` deals them by how well they explain the plays so far.
 
 pub mod comparator;
 pub mod deal;
 pub mod decision;
 pub mod decomposer;
 pub mod fixtures;
+pub mod infer;
 pub mod leaf;
 pub mod memo;
 pub mod move_generator;

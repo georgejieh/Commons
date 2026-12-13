@@ -20,6 +20,11 @@ var first: int
 var keep: int
 ## Share of the deals, in wins, by which a play must beat the policy's to outrank it.
 var margin: float
+## How the ranking deals the unseen cards, as SearchRanking.NO_INFERENCE lays it out.
+var inference: PackedFloat64Array
+## How close the deals the rankings played are to the true hands, uniform and, when
+## inference is on, inferred, on the same decisions.
+var accuracy: SearchHandAccuracy = SearchHandAccuracy.new()
 ## Decisions ranked.
 var ranked: int = 0
 ## Milliseconds per ranked decision in GDScript: the plays, the position and the encoding.
@@ -64,14 +69,16 @@ var _check_left: int
 
 
 ## `native` is the extension's NativeSearch object; `halving` holds the budget, the first
-## round's deals and the plays kept; `outrank_margin` sets `margin`. `expert` returns a stock
-## Expert's play for the same arguments as SearchStrengthMatch.decide_a. The first `check`
-## ranked decisions are also compared with ExpertSearch.roll.
+## round's deals and the plays kept; `outrank_margin` sets `margin` and `dealing` sets
+## `inference`. `expert` returns a stock Expert's play for the same arguments as
+## SearchStrengthMatch.decide_a. The first `check` ranked decisions are also compared with
+## ExpertSearch.roll.
 func _init(
 	native: Object,
 	villager: SearchStyle,
 	halving: Vector3i,
 	outrank_margin: float,
+	dealing: PackedFloat64Array,
 	expert: Callable,
 	check: int
 ) -> void:
@@ -81,6 +88,7 @@ func _init(
 	first = halving.y
 	keep = halving.z
 	margin = outrank_margin
+	inference = dealing
 	_expert = expert
 	_check_left = check
 	type_counts.resize(Pattern.Type.size())
@@ -110,10 +118,11 @@ func decide(round_state: RoundState, table: SeatRules, config: BotConfig) -> Bot
 	if ranking.plays.size() == 1:
 		return _taken(ranking.plays[0])
 	var call_started: int = Time.get_ticks_usec()
-	if not ranking.rank(_native, budget, first, keep):
+	if not ranking.rank_inferred(_native, budget, first, keep, inference):
 		refused += 1
 		return _taken(ranking.plays[SearchRanking.POLICY])
 	var finished: int = Time.get_ticks_usec()
+	_measure(ranking, round_state)
 	var order: Array[int] = ranking.order()
 	var chosen: int = order[style.choose(
 		_in_order(ranking.plays, order), _estimates_in(ranking, order), hand_size, stream
@@ -161,6 +170,25 @@ func _tally(ranking: SearchRanking, order: Array[int], chosen: int, legal_count:
 	var most: int = Array(ranking.deals).max()
 	if ranking.deals[ranking.best_share()] < most:
 		top_dropped += 1
+
+
+# Adds the distance of the deals the ranking played from the true hands to `accuracy`, and
+# when they were drawn by inference, that of the deals a uniform ranking would have played.
+func _measure(ranking: SearchRanking, round_state: RoundState) -> void:
+	var count: int = ranking.deals[SearchRanking.POLICY]
+	if count == 0:
+		return
+	var truth: Array[PackedByteArray] = []
+	for seat: int in Seats.COUNT:
+		truth.append(round_state.view_for(seat).own_counts)
+	var view: SeatView = ranking.position.view
+	var played: PackedByteArray = SearchRanking.played_worlds(_native)
+	if not SearchRanking.infers(inference):
+		accuracy.add(view, truth, played, false)
+		return
+	var uniform: PackedFloat64Array = PackedFloat64Array(SearchRanking.NO_INFERENCE)
+	accuracy.add(view, truth, ranking.worlds(_native, uniform, count), false)
+	accuracy.add(view, truth, played, true)
 
 
 func _taken(play: Pattern) -> BotPlay:

@@ -61,9 +61,12 @@ pub const TRIO_WIDTH: i32 = 3;
 pub const MIN_BOMB_WIDTH: i32 = 4;
 
 const KEY_RANK_BITS: u32 = 8;
-const KEY_CHAIN_SHIFT: u32 = 8;
-const KEY_COUNT_SHIFT: u32 = 16;
-const KEY_TYPE_SHIFT: u32 = 24;
+/// Bit offset of the chain length in a play key.
+pub const KEY_CHAIN_SHIFT: u32 = 8;
+/// Bit offset of the card count in a play key.
+pub const KEY_COUNT_SHIFT: u32 = 16;
+/// Bit offset of the play type in a play key.
+pub const KEY_TYPE_SHIFT: u32 = 24;
 const IDENTITY_TYPE_SHIFT: u32 = 60;
 
 /// One play. Kickers are kept as counts per rank, which is all a rollout reads of them.

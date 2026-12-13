@@ -6,6 +6,13 @@ extends RefCounted
 ## samples itself; the policy's play is never dropped and is outranked only by a margin.
 
 const NATIVE_METHOD: String = "rank"
+const INFERRED_METHOD: String = "rank_inferred"
+const DEALS_METHOD: String = "deals"
+const PLAYED_METHOD: String = "last_deals"
+## Inference settings that deal the unseen cards uniformly: candidate deals per deal kept,
+## the factor for a past decision the policy would have passed or played otherwise, and the
+## factor for one where it would have played another play.
+const NO_INFERENCE: Array[float] = [0.0, 1.0, 1.0]
 ## The index of the policy's play in `plays`.
 const POLICY: int = 0
 ## The protected index sent to the native search for none.
@@ -28,6 +35,7 @@ var _rules: PackedInt64Array
 var _weights: PackedFloat64Array
 var _encoded: PackedInt64Array
 var _deal: PackedInt64Array
+var _history: PackedInt64Array = PackedInt64Array()
 
 
 ## Returns the plays the seat at `view` may make: the lean legal moves, as the search's
@@ -37,6 +45,12 @@ static func plays_for(view: SeatView, legal: Array[Pattern]) -> Array[Pattern]:
 	if view.public.current_play != null:
 		found.append(Pattern.pass_play())
 	return found
+
+
+## Returns true when `inference` (as NO_INFERENCE lays it out) draws deals by weight rather
+## than dealing them uniformly.
+static func infers(inference: PackedFloat64Array) -> bool:
+	return inference[0] > 1.0 and (inference[1] < 1.0 or inference[2] < 1.0)
 
 
 ## Returns `policy` followed by one play of each group of `moves` that differ only in their
@@ -88,15 +102,38 @@ func _init(
 ## after a halving, the policy's play never dropped. Returns false when the native search
 ## refuses the input or cannot deal.
 func rank(native: Object, budget: int, first: int, keep: int) -> bool:
-	var results: PackedInt32Array = _native_results(native, [budget, first, keep, POLICY])
-	if results.size() != 2 * plays.size():
-		return false
-	deals.resize(plays.size())
-	wins.resize(plays.size())
-	for index: int in plays.size():
-		deals[index] = results[2 * index]
-		wins[index] = results[2 * index + 1]
-	return true
+	return _read(_native_results(native, [budget, first, keep, POLICY]))
+
+
+## Ranks as `rank` does, on deals the native search draws by how well they explain the
+## plays so far under `inference` (as NO_INFERENCE lays it out).
+func rank_inferred(
+	native: Object, budget: int, first: int, keep: int, inference: PackedFloat64Array
+) -> bool:
+	var results: PackedInt32Array = native.call(
+		INFERRED_METHOD,
+		_rules,
+		_weights,
+		_encoded,
+		_deal_and_history(),
+		PackedInt64Array([budget, first, keep, POLICY]),
+		inference
+	)
+	return _read(results)
+
+
+## Returns the `count` deals a ranking of `count` deals under `inference` plays, each three
+## hands of per-rank counts in seat order; empty when the native search refuses the input.
+func worlds(native: Object, inference: PackedFloat64Array, count: int) -> PackedByteArray:
+	return native.call(
+		DEALS_METHOD, _rules, _weights, _encoded, _deal_and_history(), inference, count
+	)
+
+
+## Returns the deals the last `rank_inferred` through `native` played, as `worlds` lays them
+## out.
+static func played_worlds(native: Object) -> PackedByteArray:
+	return native.call(PLAYED_METHOD)
 
 
 ## Returns each play's share of won deals, 0 for a play never rolled out.
@@ -195,6 +232,26 @@ func first_round_agrees(native: Object, first: int) -> bool:
 				position, hands, plays[index], BotBudget.unlimited()
 			)
 	return expected == results
+
+
+# Reads two integers per play, the deals and the wins; false when there are not as many.
+func _read(results: PackedInt32Array) -> bool:
+	if results.size() != 2 * plays.size():
+		return false
+	deals.resize(plays.size())
+	wins.resize(plays.size())
+	for index: int in plays.size():
+		deals[index] = results[2 * index]
+		wins[index] = results[2 * index + 1]
+	return true
+
+
+func _deal_and_history() -> PackedInt64Array:
+	if _history.is_empty():
+		_history = SearchEncoding.history(position.view.public)
+	var values: PackedInt64Array = _deal.duplicate()
+	values.append_array(_history)
+	return values
 
 
 # The policy's play survives every halving, so a play with as many deals saw the same ones.

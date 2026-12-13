@@ -8,6 +8,7 @@ extends RefCounted
 const NATIVE_METHOD: String = "roll_many"
 ## Side B's choices, by name.
 const OPPONENTS: Dictionary[String, BotConfig.Tier] = {
+	"medium": BotConfig.Tier.MEDIUM,
 	"hard": BotConfig.Tier.HARD,
 	"expert": BotConfig.Tier.EXPERT,
 }

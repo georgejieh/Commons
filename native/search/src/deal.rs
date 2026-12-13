@@ -74,6 +74,11 @@ impl Deal {
         })
     }
 
+    /// Returns the seed the samples are drawn under, for draws that must follow them.
+    pub fn seed(&self) -> u64 {
+        self.seed
+    }
+
     /// Returns the hands of sample `sample`, seat by seat, or `None` when the hand sizes
     /// cannot be met from the pool.
     pub fn deal(&self, sample: usize) -> Option<[Counts; SEATS]> {

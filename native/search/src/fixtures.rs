@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::deal::Deal;
 use crate::decision::{self, Decision};
-use crate::pattern::{Kind, Pattern};
+use crate::pattern::{KEY_CHAIN_SHIFT, KEY_COUNT_SHIFT, KEY_TYPE_SHIFT, Kind, Pattern};
 use crate::ranks::{self, Counts};
 use crate::table::SEATS;
 
@@ -161,6 +161,38 @@ pub fn move_token(play: &Pattern) -> String {
         token.push('w');
     }
     token
+}
+
+/// Reads a play written by `move_token`. Returns `None` for a token it cannot read.
+pub fn read_move(token: &str) -> Option<Pattern> {
+    if token == "p" {
+        return Some(Pattern::pass());
+    }
+    let main_wild = token.ends_with('w');
+    let token = token.trim_end_matches('w');
+    let (token, spent) = match token.split_once('s') {
+        Some((head, spent)) => (head, Some(u64::from_str_radix(spent, 16).ok()?)),
+        None => (token, None),
+    };
+    let (token, kickers) = match token.split_once('k') {
+        Some((head, kickers)) => (head, u64::from_str_radix(kickers, 16).ok()?),
+        None => (token, 0),
+    };
+    let (key, main_rank) = token.split_once('.')?;
+    let key = i64::from_str_radix(key, 16).ok()?;
+    let field = |shift: u32| i32::try_from((key >> shift) & 0xFF).ok();
+    let mut play = Pattern::new(
+        Kind::from_index(key >> KEY_TYPE_SHIFT)?,
+        main_rank.parse().ok()?,
+        field(KEY_CHAIN_SHIFT)?,
+        field(KEY_COUNT_SHIFT)?,
+        ranks::counts_of_key(kickers),
+        field(0)?,
+    );
+    play.key = key;
+    play.spent = spent.map(ranks::counts_of_key);
+    play.main_wild = main_wild;
+    Some(play)
 }
 
 fn read_roll(text: &str) -> Option<RecordedRoll> {
