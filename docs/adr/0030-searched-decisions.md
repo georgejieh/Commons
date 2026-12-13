@@ -1,6 +1,6 @@
 # ADR 0030: Expert decisions run under a deadline and are written down
 
-- Status: Accepted (2026-11-15). Revised 2026-11-17: the search runs off the command thread and a running sample has a grace period.
+- Status: Accepted (2026-11-15). Revised 2026-11-17: the search runs off the command thread and a running sample has a grace period. Revised 2026-12-13: the search, the deadline and the worker pool are superseded by [ADR 0050](0050-native-search.md); every villager's play is still written to the run record and replayed from it, and the loop still stands still for a play answered outside it.
 
 ## Context
 

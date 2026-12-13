@@ -1,6 +1,6 @@
 # ADR 0009: Bots and the core boundary
 
-- Status: Accepted (2026-10-31)
+- Status: Accepted (2026-10-31). Revised 2026-12-13: the search, the deadline and the worker pool are superseded by [ADR 0050](0050-native-search.md); bots in `core/` still see no thread, and the call into the native library is made in `game/bots/`.
 
 ## Context
 
