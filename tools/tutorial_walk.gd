@@ -89,13 +89,13 @@ func _surname_page() -> void:
 	await _hover(seals[0])
 	await _shot("surname_seal_hovered")
 	var field: LineEdit = page.call("field")
-	field.text = tr("villager.wang")
+	_type(field, tr("villager.wang"))
 	await _press(page.call("confirm_button"))
 	await _frames(4)
 	var refused: bool = not str(page.call("note")).is_empty() and _screen_id() == ScreenId.SURNAME
 	_clicked(refused, "a village surname was taken")
 	await _shot("surname_refused")
-	field.text = LONGEST_NAME
+	_type(field, LONGEST_NAME)
 	await _shot("surname_longest")
 	var cup: Button = page.call("random_button")
 	await _press(cup)
@@ -110,6 +110,12 @@ func _surname_page() -> void:
 	await _stamp_held(page)
 	await _press(page.call("confirm_button"))
 	await _frames(20)
+
+
+## Puts `typed` on the register's line as the keyboard would, so the page answers it.
+func _type(field: LineEdit, typed: String) -> void:
+	field.text = typed
+	field.text_changed.emit(typed)
 
 
 ## Builds the register again at each of STAGES' art, takes a frame of each, then at the stage

@@ -13,8 +13,13 @@ const SCREENS: Array[String] = [
 	ScreenId.SET_SUMMARY,
 	ScreenId.SETTINGS,
 	ScreenId.CONTROLS,
-	ScreenId.DEMO_COMPLETE
+	ScreenId.DEMO_COMPLETE,
+	ScreenId.CONTENT_NOTE,
+	ScreenId.SURNAME,
+	ScreenId.ARRIVAL
 ]
+## The family name sealed in the register on the Arrival page.
+const FAMILY: String = "Huang"
 const SETTLE_FRAMES: int = 110
 const NOTICE: String = "res://ui/screens/session_notice.gd"
 const GATE: String = "res://ui/launch_gate.gd"
@@ -58,6 +63,8 @@ func _run() -> void:
 	await _shot(ScreenId.TITLE)
 	await _notices(app)
 	app.call("new_run", SEED)
+	var arrival: Object = app.get("arrival")
+	arrival.set("surname", FAMILY)
 	for screen_id: String in SCREENS.slice(1):
 		if screen_id == ScreenId.STORE:
 			_finish_set(app)
