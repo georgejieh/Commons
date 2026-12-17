@@ -19,11 +19,13 @@ This file records the games Commons looked at, the problem each one solves, and 
 
 The art reads as Mao-era propaganda at a glance and as something worse the longer you look ([ADR 0015](adr/0015-art-direction.md)). The sun every poster turns toward is a vast lidless eye; its rays end in pale hands; crowds share one blank, smiling face; shadows have too many arms. Nothing names a real nation: no emblems on the flags, no stars, no leaders, no slogans, no characters. The interface stays plain ink and paper so the art carries the dread, and the dark room around the table (one weak lamp, eyes beyond it) carries it during play.
 
-Four pages are the exception. On them the interface is part of the painted room:
+Five pages are the exception. On them the interface is part of the painted room:
 
 - The state store and the black market are rooms with a sign, frames, clipboards, a bell, a curtain and a door ([ADR 0044](adr/0044-the-store-is-a-room.md)). The words stay the engine's, in dark ink on calm paper.
 - The title is built as its poster. On its red banner the words are gold and paper inside a line of ink, as a banner's are ([ADR 0045](adr/0045-the-title-is-its-poster.md)).
 - The table is a brigade office desk under glass ([ADR 0046](adr/0046-the-table-is-a-desk-under-glass.md)). What the office tells you is pressed under the glass; what is in play lies on it. Every control is an object at the player's right hand with its words on a label. The meters are paper gauges in brass holders along the desk's rack, with a grain sack by Famine and a suggestion box by Denunciation.
+
+- The first-launch pages (the content note, the family's name and the Arrival page) happen at that same desk, before the game, at the household register ([ADR 0051](adr/0051-the-arrival-begins-at-the-register.md)). The name is written on the register's line, the offered names are seals in a tray, the lot cup is Random, the stamp is Confirm, and the content note is a notice folded under the paperweight.
 
 On these pages a control moves as its object when used and never holds back its command. The desk's loose objects answer a click with a small motion and do nothing else.
 

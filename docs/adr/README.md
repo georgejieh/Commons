@@ -54,3 +54,4 @@ Each record states one design or engineering decision: the context, what was dec
 | [0048](0048-villagers-go-hungry-and-are-watched.md) | Villagers go hungry, are watched, and show it | 2026-12-09 |
 | [0049](0049-a-villagers-state-shows-in-its-play.md) | A villager's state shows in its play | 2026-12-11 |
 | [0050](0050-native-search.md) | The Expert search can run in a native library (proposed) | 2026-12-12 |
+| [0051](0051-the-arrival-begins-at-the-register.md) | The arrival begins at the register | 2026-12-16 |
