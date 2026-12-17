@@ -53,7 +53,7 @@ extends Resource
 @export var lit_rule: float = 3.0
 ## Height of the wash over the line, above and below the rule.
 @export var wash_reach: Vector2 = Vector2(50.0, 10.0)
-## Width of the cross marked beside a refused family's entry.
+## Width of the cross marked before a refused family's seal mark.
 @export var cross_wide: float = 14.0
 
 @export_group("Seal tray")

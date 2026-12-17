@@ -192,24 +192,35 @@ func _draw_rules(line_lit: bool) -> void:
 	var page: Rect2 = _layout.right_page
 	for row: int in range(_layout.name_rule, _layout.rules):
 		var line: float = rule_y(row)
-		var weight: float = _layout.lit_rule if line_lit and row == _layout.name_rule else width
-		var colour: Color = ScreenKit.INK if weight > width else rule_ink
 		var from: Vector2 = Vector2(page.position.x, line)
-		LedgerRules.ink(self, from, Vector2(page.end.x, line), colour, weight, SEED + 97 + row)
+		if line_lit and row == _layout.name_rule:
+			from.y += _heavy_drop()
+			var to: Vector2 = Vector2(page.end.x, from.y)
+			LedgerRules.ink(self, from, to, ScreenKit.INK, _layout.lit_rule, SEED + 97 + row)
+			continue
+		LedgerRules.ink(self, from, Vector2(page.end.x, line), rule_ink, width, SEED + 97 + row)
 
 
-## Marks entry `index` as holding the refused name: a heavier underline and a small cross.
+## How far under a ruled line a heavier stroke is centred, so its upper edge lies where the
+## line's does and words keep their distance from it.
+func _heavy_drop() -> float:
+	return (_layout.lit_rule - TableDesk.DESK.ledger_rule_width.x) / 2.0
+
+
+## Marks entry `index` as holding the refused name: a heavier underline, and a small cross
+## before its seal mark, level with it.
 func _draw_refused(index: int) -> void:
 	var span: Vector2 = column_span(floori(float(index) / _layout.column_rows))
-	var line: float = rule_y(index % _layout.column_rows) + _layout.lit_rule
-	var ink: Color = BowlGrime.faded(ScreenKit.INK, BowlGrime.wear())
-	var end: float = span.y - _layout.entry_mark - _layout.mark_gap
-	LedgerRules.ink(self, Vector2(span.x, line), Vector2(end, line), ink, _layout.lit_rule, SEED)
+	var line: float = rule_y(index % _layout.column_rows)
+	var mark: Rect2 = entry_mark(index)
+	var end: float = mark.position.x - _layout.mark_gap
+	var under: float = line + _heavy_drop()
+	draw_line(Vector2(span.x, under), Vector2(end, under), _ink(), _layout.lit_rule, true)
 	var arm: float = _layout.cross_wide / 2.0
-	var centre: Vector2 = Vector2(end - arm, line - _layout.rule_pitch / 2.0 - arm)
+	var centre: Vector2 = Vector2(end - arm, mark.get_center().y)
 	for turn: float in [1.0, -1.0]:
 		var reach: Vector2 = Vector2(arm, arm * turn)
-		draw_line(centre - reach, centre + reach, ink, _layout.lit_rule, true)
+		draw_line(centre - reach, centre + reach, _ink(), _layout.lit_rule, true)
 
 
 ## Draws a small worn seal mark filling `rect`, turned a little by `key`.
