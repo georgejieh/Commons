@@ -1,8 +1,9 @@
 extends WalkBase
-## The playtest's --tutorial mode. Starts with no profile, enters a surname (a village name is
-## refused first, then a ticket is clicked), passes the Arrival page, then plays every arrival
-## step with real clicks on the highlighted control. Takes a frame at each prompt, after a
-## refused action and at run setup. A step that does not advance counts as a misclick.
+## The playtest's --tutorial mode. Starts with no profile, enters a surname at the register (a
+## village name is refused first, then a seal is clicked and stamped), asks to skip on the
+## Arrival page and stays, then plays every arrival step with real clicks on the highlighted
+## control. Takes a frame at each prompt, after a refused action and at run setup. A step that
+## does not advance counts as a misclick.
 
 ## Longest time in seconds a step may take to appear or to be completed. The arrival has its
 ## own pacing, slower than the table's.
@@ -11,6 +12,10 @@ const STEP_SECONDS: float = 30.0
 const CLICK_FRAMES: int = 4
 ## Most steps the walk takes before it fails the arrival as never ending.
 const MOST_STEPS: int = 40
+## Corruption stages the register is also shown at, as the store's room is.
+const STAGES: Array[int] = [4, 9]
+## The widest name the register's line takes: twelve of its widest letters.
+const LONGEST_NAME: String = "Wmwmwmwmwmwm"
 
 var clicks: int = 0
 
@@ -27,18 +32,22 @@ func run(folder: String) -> void:
 	saves.call("use_run_path", folder + WalkProfile.RUN_FILE)
 	for service: Object in [saves.call("run_service"), saves.call("profile_service")]:
 		service.call("delete")
+	# A first launch shows the content note; the tool's own settings may hold it as seen.
+	tree.root.get_node("Settings").call("set_value", App.CONTENT_NOTE_SEEN, false)
 	app = (load("res://ui/main.tscn") as PackedScene).instantiate()
 	app.set("demo", true)
 	tree.root.add_child(app)
 	await _frames(20)
-	if _screen_id() == ScreenId.CONTENT_NOTE:
-		await _shot("tutorial_content_note")
-		await _press(_buttons(_current())[0])
-		await _frames(20)
+	_expect(_screen_id() == ScreenId.CONTENT_NOTE, "NO CONTENT NOTE ON A FIRST LAUNCH")
+	await _shot("tutorial_content_note")
+	var notice: Object = _current().call("notice")
+	await _press(notice.get("go_on"))
+	await _frames(20)
 	_expect(_screen_id() == ScreenId.SURNAME, "NO SURNAME PAGE WITH NO PROFILE")
 	await _surname_page()
 	_clicked(_screen_id() == ScreenId.ARRIVAL, "no Arrival page after the surname page")
 	await _shot("tutorial_arrival")
+	await _skip_asked()
 	await _press(_current().call("sit_in_button"))
 	await _frames(20)
 	var arrival: Object = app.get("arrival")
@@ -68,11 +77,17 @@ func run(folder: String) -> void:
 	_expect(first.surname == _surname, "THE PROFILE HOLDS SURNAME %s" % first.surname)
 
 
-## Enters a village family's name, which the page must refuse, then clicks a ticket to fill the
-## field and confirms to reach the Arrival page.
+## Walks the register: hovers a seal, enters a village family's name, which the page must
+## refuse, shows the longest name the line takes, draws a lot from the cup, reopens the content
+## note from its slip, then clicks a seal and seals its name with the stamp to reach the
+## Arrival page. Takes a frame at each.
 func _surname_page() -> void:
-	var page: Node = _current()
 	await _shot("surname_page")
+	await _register_stages()
+	var page: Node = _current()
+	var seals: Array = page.call("tickets")
+	await _hover(seals[0])
+	await _shot("surname_seal_hovered")
 	var field: LineEdit = page.call("field")
 	field.text = tr("villager.wang")
 	await _press(page.call("confirm_button"))
@@ -80,14 +95,74 @@ func _surname_page() -> void:
 	var refused: bool = not str(page.call("note")).is_empty() and _screen_id() == ScreenId.SURNAME
 	_clicked(refused, "a village surname was taken")
 	await _shot("surname_refused")
-	var tickets: Array = page.call("tickets")
-	var ticket: Button = tickets[int(tickets.size() / 2.0)]
-	await _press(ticket)
+	field.text = LONGEST_NAME
+	await _shot("surname_longest")
+	var cup: Button = page.call("random_button")
+	await _press(cup)
+	_clicked(bool(cup.call("shows_open")), "the cup drew no lot")
+	await _shot("surname_cup_drawn")
+	await _reopen_note(page)
+	var seal: Button = seals[int(seals.size() / 2.0)]
+	await _press(seal)
 	clicks += 1
 	_surname = field.text
-	_clicked(_surname == ticket.get("surname"), "the ticket left %s" % _surname)
+	_clicked(_surname == seal.get("surname"), "the seal left %s" % _surname)
+	await _stamp_held(page)
 	await _press(page.call("confirm_button"))
 	await _frames(20)
+
+
+## Builds the register again at each of STAGES' art, takes a frame of each, then at the stage
+## in force.
+func _register_stages() -> void:
+	var previous_stage: int = ArtStages.stage_override
+	for stage: int in STAGES:
+		ArtStages.stage_override = stage
+		app.call("reopen")
+		await _frames(10)
+		await _shot("surname_stage_%d" % stage)
+	ArtStages.stage_override = previous_stage
+	app.call("reopen")
+	await _frames(10)
+
+
+## Opens the content note from its slip on the register, takes a frame, and puts it back.
+func _reopen_note(page: Node) -> void:
+	await _press(page.call("note_button"))
+	await _frames(20)
+	var desk: Object = page.call("desk")
+	var notice: Control = desk.get("notice")
+	_clicked(notice.visible, "the slip opened no note")
+	await _shot("surname_note_again")
+	await _press(notice.get("go_on"))
+	await _frames(20)
+	_clicked(not notice.visible, "Continue left the note open")
+
+
+## Holds the stamp where it lands with the name's seal mark on the line, takes a frame, then
+## lets it stand again.
+func _stamp_held(page: Node) -> void:
+	var stamp: Object = page.call("confirm_button")
+	var mover: Object = stamp.get("mover")
+	var desk: Object = page.call("desk")
+	var book: Object = desk.get("book")
+	mover.call("at", ThingMotion.Kind.STAMP, ThingMotion.STRIKE)
+	book.set("sealed", true)
+	await _shot("surname_stamp_lands")
+	mover.call("at", ThingMotion.Kind.STAMP, 1.0)
+	book.set("sealed", false)
+
+
+## Asks to skip the arrival from its page, takes a frame of the question, and stays.
+func _skip_asked() -> void:
+	await _press(_current().call("skip_button"))
+	await _frames(10)
+	var confirm: Object = _current().call("confirm")
+	_clicked(bool(confirm.call("is_asking")), "Skip asked nothing")
+	await _shot("tutorial_skip_confirm")
+	await _press(confirm.call("stay_button"))
+	await _frames(10)
+	_clicked(not bool(confirm.call("is_asking")), "Stay left the question up")
 
 
 ## Tries a disallowed action once: Pass while a play is required. The step must not advance.
@@ -233,14 +308,6 @@ func _moved_past(step: Resource) -> bool:
 func _slip_line() -> String:
 	var slip: Object = _layer().call("slip")
 	return slip.call("line")
-
-
-func _buttons(screen: Node) -> Array[Button]:
-	var found: Array[Button] = []
-	for node: Node in screen.find_children("*", "Button", true, false):
-		if (node as Button).is_visible_in_tree():
-			found.append(node as Button)
-	return found
 
 
 ## Clicks, then waits for the arrival to respond.
