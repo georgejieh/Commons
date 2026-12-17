@@ -1,15 +1,11 @@
 extends GdUnitTestSuite
-## Arrival page before the arrival: its text and buttons keep clear of the sheet's printed
-## border, the line is centred between the border's sides, and the buttons, heading and line
-## are centred on the sheet, at every text size and window shape. The padding above the
-## heading and below the buttons matches the page's constants, so the block does not sit low.
+## Arrival page before the arrival, at every text size and window shape: the register shows
+## the family's name sealed on its line, the tray is put away, Wang's slip lies in its place
+## centred on the desk's centre line with Sit in focused, and Skip stands where it stands at
+## the table during the arrival. The cup, the stamp and the folded notice lie still, with no
+## labels, and take no input.
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion"]
-## Minimum distance between anything on the sheet and the paper's edge, in pixels. The
-## printed border is about 18 px in; text stays 24 px inside it.
-const CLEAR: float = 40.0
-## Largest allowed difference between two gaps that should match, in pixels.
-const EVEN: float = 2.0
 
 static var _save_path: String = TestFolder.of("test_arrival_page") + "run.json"
 
@@ -37,7 +33,7 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 
 
-func test_the_page_keeps_clear_of_its_border_and_stands_even() -> void:
+func test_the_page_lies_on_the_register_desk() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
 			Settings.set_value(TextSize.SETTING, level)
@@ -49,40 +45,48 @@ func test_the_page_keeps_clear_of_its_border_and_stands_even() -> void:
 				await await_idle_frame()
 			var page: ArrivalScreen = app.switcher.current() as ArrivalScreen
 			assert_object(page).is_not_null()
-			_check(page, "text %d at %s" % [level, screen])
+			_check(page, app.arrival.surname, "text %d at %s" % [level, screen])
 			app.free()
 
 
-func _check(page: ArrivalScreen, where: String) -> void:
-	# Found by node type, so the check works however the page is built.
-	var panel: Control = page.find_children("*", "PanelContainer", true, false)[0]
-	var paper: Rect2 = panel.get_global_rect()
-	var line: Rect2 = Rect2()
-	for node: Node in page.find_children("*", "Label", true, false):
-		if (node as Label).text == page.text():
-			line = (node as Label).get_global_rect()
-	var row: Rect2 = page.sit_in_button().get_global_rect().merge(
-		page.skip_button().get_global_rect()
+func _check(page: ArrivalScreen, surname: String, where: String) -> void:
+	var desk: ArrivalDesk = page.desk()
+	assert_str(desk.book.field.text).override_failure_message(where).is_equal(surname)
+	assert_bool(desk.book.sealed).override_failure_message(where).is_true()
+	assert_bool(desk.tray.visible).override_failure_message(where).is_false()
+	assert_object(page.get_viewport().gui_get_focus_owner()).is_same(page.sit_in_button())
+	assert_str(page.slip().line()).override_failure_message(where).is_equal(page.text())
+	var slip: Rect2 = page.slip().get_global_rect()
+	var tray: Rect2 = desk.tray.painted()
+	tray.position += desk.tray.global_position
+	var off: float = absf(slip.get_center().x - TableDesk.centre_x())
+	assert_float(off).override_failure_message("%s slip %s" % [where, slip]).is_less_equal(
+		ClipCheck.SLACK
 	)
-	for piece: Rect2 in [line, row]:
-		var message: String = "%s: %s in %s" % [where, piece, paper]
-		assert_bool(paper.grow(-CLEAR).encloses(piece)).override_failure_message(message).is_true()
-	var left: float = line.position.x - paper.position.x
-	var right: float = paper.end.x - line.end.x
-	assert_float(left).override_failure_message("%s line" % where).is_equal_approx(right, EVEN)
-	assert_float(row.get_center().x).override_failure_message("%s buttons" % where).is_equal_approx(
-		paper.get_center().x, EVEN
+	var in_place: bool = tray.has_point(slip.get_center())
+	(
+		assert_bool(in_place)
+		. override_failure_message("%s slip %s, tray %s" % [where, slip, tray])
+		. is_true()
 	)
-	# Guards against an empty line above the heading and left-aligned text, which left the
-	# block low and off-centre from the buttons.
-	for label: Label in [page.title_label(), page.line_label()]:
-		var alignment: int = label.horizontal_alignment
-		assert_int(alignment).override_failure_message(where).is_equal(HORIZONTAL_ALIGNMENT_CENTER)
-	var head: float = page.title_label().get_global_rect().position.y - paper.position.y
-	var foot: float = paper.end.y - row.end.y
-	assert_float(head).override_failure_message("%s head" % where).is_equal_approx(
-		float(ArrivalScreen.PADDING), EVEN
+	var book: Rect2 = desk.book.painted()
+	book.position += desk.book.global_position
+	(
+		assert_bool(slip.intersects(book))
+		. override_failure_message("%s slip %s on the book %s" % [where, slip, book])
+		. is_false()
 	)
-	assert_float(foot - head).override_failure_message("%s foot" % where).is_equal_approx(
-		float(ArrivalScreen.FOOT), EVEN
+	assert_bool(TableDesk.DESK.glass.encloses(slip)).override_failure_message(where).is_true()
+	var skip: Button = page.skip_button()
+	var font: Font = skip.get_theme_font("font")
+	var kept: Rect2 = RackLine.arrival_skip(skip.size, font)
+	var at: Vector2 = skip.get_global_rect().position
+	assert_vector(at).override_failure_message("%s skip %s" % [where, at]).is_equal_approx(
+		kept.position, Vector2.ONE * ClipCheck.SLACK
 	)
+	for prop: PropButton in desk.props():
+		assert_bool(prop.visible).override_failure_message(where).is_false()
+		var still: TextureRect = desk.still_of(prop)
+		assert_bool(still.is_visible_in_tree()).override_failure_message(where).is_true()
+		assert_int(still.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	assert_bool(desk.book.field.editable).override_failure_message(where).is_false()

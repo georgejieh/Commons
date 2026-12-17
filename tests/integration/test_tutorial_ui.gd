@@ -74,9 +74,8 @@ func test_the_content_note_leads_to_the_arrival_on_a_first_launch() -> void:
 	Settings.set_value("content_note_seen", false)
 	await _launch()
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.CONTENT_NOTE)
-	for node: Node in _app.switcher.current().find_children("*", "Button", true, false):
-		(node as Button).pressed.emit()
-		break
+	var note: ContentNoteScreen = _app.switcher.current() as ContentNoteScreen
+	note.notice().go_on.pressed.emit()
 	await await_idle_frame()
 	await _past_surname()
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.ARRIVAL)

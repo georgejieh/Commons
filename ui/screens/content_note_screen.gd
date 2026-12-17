@@ -1,33 +1,45 @@
 class_name ContentNoteScreen
 extends Control
 ## Content note shown once on first launch, before the title: the themes the game shows and
-## how to turn the horror down. Continue records that it was seen, then goes to the Arrival
-## page on a first launch or the title.
+## how to turn the horror down, as a notice lying open over the darkened desk at the register.
+## Continue records that it was seen and folds the notice back under its paperweight, then
+## opens the register in place on a first launch, or goes to the title.
 
-## Size of the note's lines at standard text.
-const LINE_SIZE: int = 26
+var _desk: ArrivalDesk = ArrivalDesk.new()
 
 
 ## Builds the note for `app`. Continue records that the note was seen before moving on.
 func open(app: App) -> void:
-	var sheet: VBoxContainer = ScreenKit.centered_sheet(self, ScreenKit.ART.title_night)
-	sheet.add_child(ScreenKit.header(tr("note.eyebrow"), tr("note.title")))
-	for key: String in ["note.themes", "note.board", "note.settings"]:
-		var line: Label = ScreenKit.label(tr(key), LINE_SIZE)
-		line.custom_minimum_size = Vector2(900, 0)
-		sheet.add_child(line)
-	var continue_button: Button = ScreenKit.button(tr("note.continue"), CommonsTheme.PRIMARY)
-	continue_button.pressed.connect(
-		func() -> void:
-			Settings.set_value(App.CONTENT_NOTE_SEEN, true)
-			Settings.save()
-			app.show_screen(app.arrival.next_screen(), true)
-	)
-	sheet.add_child(continue_button)
-	ScreenKit.reveal(sheet)
-	continue_button.grab_focus()
+	add_child(_desk)
+	_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_desk.hold_still(true)
+	_desk.notice.go_on.pressed.connect(_go_on.bind(app))
+	_desk.notice.open_now()
+
+
+## The notice, for tests and the walks.
+func notice() -> NoticeSheet:
+	return _desk.notice
+
+
+## The desk under the notice, for tests.
+func desk() -> ArrivalDesk:
+	return _desk
 
 
 ## The note's whole text, for tests.
 func text() -> String:
-	return "\n".join([tr("note.themes"), tr("note.board"), tr("note.settings")])
+	return _desk.notice.text()
+
+
+func _go_on(app: App) -> void:
+	Settings.set_value(App.CONTENT_NOTE_SEEN, true)
+	Settings.save()
+	var next: String = app.arrival.next_screen()
+	var moved: Callable = func() -> void:
+		if next == ScreenId.SURNAME or next == ScreenId.ARRIVAL:
+			app.show_in_place(next)
+		else:
+			app.show_screen(next, true)
+	_desk.notice.go_on.disabled = true
+	_desk.notice.put_away(_desk.slip, moved)

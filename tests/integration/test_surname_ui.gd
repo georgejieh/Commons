@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
-## The surname step: shown on a first launch before the Arrival page, never with a profile.
-## It opens focused with a default name, accepts only Latin letters (at most 12, capitalised),
-## refuses a village family's surname and can be finished from a gamepad alone. Settings
-## changes the name between runs, and full names fit their pages at both window sizes.
+## The surname step at the household register: shown on a first launch before the Arrival
+## page, never with a profile. It opens focused with a default name on the line, accepts only
+## Latin letters (at most 12, capitalised), refuses a village family's surname and can be
+## finished from a gamepad alone. Settings changes the name between runs, and full names fit
+## their pages at both window sizes.
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion"]
 const LEAST_TYPE: int = 20
@@ -142,18 +143,19 @@ func test_a_village_surname_is_refused_and_the_page_stays() -> void:
 	assert_str(page.note()).is_equal(tr("surname.length"))
 
 
-func test_a_gamepad_finishes_with_a_ticket_and_confirm() -> void:
+func test_a_gamepad_finishes_with_a_seal_and_the_stamp() -> void:
 	await _launch()
 	var page: SurnameScreen = _page()
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(page.tickets()[0])
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
-	var ticket: SurnameTicket = page.tickets()[1]
-	assert_object(get_viewport().gui_get_focus_owner()).is_same(ticket)
+	var seal: NameSeal = page.tickets()[1]
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(seal)
 	await _pad(JOY_BUTTON_A)
-	var chosen: String = ticket.surname
+	var chosen: String = seal.surname
 	assert_str(page.field().text).is_equal(chosen)
-	assert_bool(ticket.picked).is_true()
+	assert_bool(seal.picked).is_true()
+	assert_float(seal.lift()).is_equal(ArrivalDesk.LAYOUT.seal_lift.y)
 	for _row: int in 3:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(page.confirm_button())
@@ -244,8 +246,8 @@ func test_settings_will_not_change_it_while_a_run_is_saved() -> void:
 	assert_array(shown).contains([tr("settings.name_locked"), "Pan"])
 
 
-## The field is ink on the village's paper, not a clean white box: its boxes draw nothing, the
-## page draws the paper under it, and its ink is the tickets' ink, faded by the stage.
+## The field is ink written on the register's page, not a clean white box: its boxes draw
+## nothing, the page lies under it, and its ink is the tickets' ink, faded by the stage.
 func test_the_field_is_written_on_paper() -> void:
 	await _launch()
 	var page: SurnameScreen = _page()
@@ -254,11 +256,6 @@ func test_the_field_is_written_on_paper() -> void:
 		assert_object(field.get_theme_stylebox(style)).is_instanceof(StyleBoxEmpty)
 	var paper: Control = page.field_paper()
 	assert_object(field.get_parent()).is_same(paper)
-	var drawers: Array[Object] = []
-	for connection: Dictionary in paper.draw.get_connections():
-		var drawer: Callable = connection["callable"]
-		drawers.append(drawer.get_object())
-	assert_array(drawers).contains([page])
 	await await_idle_frame()
 	var holds: bool = paper.get_global_rect().encloses(field.get_global_rect())
 	var rects: String = "%s %s" % [paper.get_global_rect(), field.get_global_rect()]
@@ -277,8 +274,8 @@ func test_the_page_fits_both_screens() -> void:
 		var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 		var page: SurnameScreen = _page()
 		var parts: Array[Control] = [page.field(), page.confirm_button(), page.random_button()]
-		for ticket: SurnameTicket in page.tickets():
-			parts.append(ticket)
+		for seal: NameSeal in page.tickets():
+			parts.append(seal)
 		for part: Control in parts:
 			(
 				assert_bool(screen.encloses(part.get_global_rect()))

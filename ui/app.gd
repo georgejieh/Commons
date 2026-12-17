@@ -176,6 +176,12 @@ func show_screen(screen_id: String, replace: bool = false, veil: Color = ScreenK
 	return _opened(switcher.replace(screen_id) if replace else switcher.push(screen_id))
 
 
+## Replaces the current screen with `screen_id` with no wipe and no sound, for pages that
+## happen in one place, as the first-launch pages do at the register.
+func show_in_place(screen_id: String) -> Node:
+	return _opened(switcher.replace(screen_id))
+
+
 ## Rebuilds the current screen, keeping the back stack, and passes it the app.
 func reopen() -> void:
 	_opened(switcher.reload())

@@ -1218,7 +1218,6 @@ tutorial.step.21.say,That is all I can show you. Press the button and your first
 tip.plot,"Your private plot. Before the first play you may swap plot cards into your hand, up to the number shown, and each one goes back to your plot when the round ends."
 tip.debuffs,"From round 2, each round of a Quota adds a debuff. They stack until the Quota ends."
 tip.memory,"Families you fed, bombed or denounced remember it. The memory fades a little each run, and it changes how they play with you and against you."
-tutorial.arrival.title,Arrival
 tutorial.arrival.sit_in,Sit in
 tutorial.skip,Skip
 tutorial.skip.confirm,Skip the arrival?
