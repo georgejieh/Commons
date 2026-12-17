@@ -81,6 +81,7 @@ func test_the_content_note_lies_open_over_the_desk() -> void:
 			var page: ContentNoteScreen = app.switcher.current() as ContentNoteScreen
 			var where: String = "note, text %d at %s" % [level, screen]
 			_check_notice(page.notice(), where)
+			_check_seals(page.desk().tray, where)
 			var focus: Control = get_viewport().gui_get_focus_owner()
 			assert_object(focus).override_failure_message(where).is_same(page.notice().go_on)
 			for seal: NameSeal in page.desk().tray.seals:
@@ -135,6 +136,12 @@ func _check_desk(desk: ArrivalDesk, where: String) -> void:
 	for gap: float in gaps:
 		var message: String = "%s gaps %s" % [where, gaps]
 		assert_float(gap).override_failure_message(message).is_greater_equal(_layout.tray_gap - 0.5)
+	var poster: Rect2 = desk.poster.surface.get_global_rect()
+	(
+		assert_bool(poster.encloses(glass))
+		. override_failure_message("%s poster %s leaves the glass %s bare" % [where, poster, glass])
+		. is_true()
+	)
 	var taken: Array[Rect2] = [book, tray]
 	for prop: PropButton in desk.props():
 		var thing: Rect2 = _thing(prop)

@@ -22,6 +22,11 @@ func _init(desk: DeskTop) -> void:
 	resized.connect(_cover)
 
 
+# A poster sized before it entered the tree is not told of its size again.
+func _ready() -> void:
+	_cover()
+
+
 ## Screen pixels per pixel of the poster.
 func zoom() -> float:
 	var paper: Vector2 = _desk.poster_paper.size

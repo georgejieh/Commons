@@ -34,6 +34,8 @@ var slip: PropButton = ArrivalDesk._thing(
 var notice: NoticeSheet = NoticeSheet.new()
 ## The paperweight and the pencil, which answer a touch.
 var toys: Array[DeskToy] = []
+## The table's poster under the glass.
+var poster: DeskPoster = DeskPoster.new(TableDesk.DESK)
 ## The sheet of glass everything on the desk but the stamp and the folded notice lies on.
 var glass: DeskGlass = DeskGlass.new(TableDesk.DESK)
 
@@ -50,7 +52,7 @@ func _init() -> void:
 	var backdrop: DeskBackdrop = DeskBackdrop.new(_desk)
 	add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	TableDesk.place(self, DeskPoster.new(_desk), _desk.glass)
+	TableDesk.place(self, poster, _desk.glass)
 	add_child(_atmosphere)
 	_atmosphere.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	TableDesk.place(self, glass, _desk.glass)

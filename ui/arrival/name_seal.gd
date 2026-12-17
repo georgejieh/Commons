@@ -46,6 +46,11 @@ func _init(offered: String) -> void:
 	resized.connect(_fit_words)
 
 
+# A seal sized before it entered the tree is not told of its size again.
+func _ready() -> void:
+	_fit_words()
+
+
 ## The paper face the name is written on, in the seal's own pixels, at rest.
 func face_rect() -> Rect2:
 	var part: RoomPart = RoomKit.part(RoomParts.SEAL)
