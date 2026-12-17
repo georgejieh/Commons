@@ -158,6 +158,15 @@ static func part(path: String) -> Texture2D:
 	return _parts[path]
 
 
+## Lets go of the held parts whose files lie under `folder`, for a page whose parts no other
+## page shows, so they are freed with it.
+static func forget_parts(folder: String) -> void:
+	for held: Dictionary[String, Texture2D] in [_parts, _parts_before]:
+		for path: String in held.keys():
+			if path.begins_with(folder):
+				held.erase(path)
+
+
 ## Drops every held picture and stage file, so none outlives the app.
 static func release() -> void:
 	_pictures.clear()

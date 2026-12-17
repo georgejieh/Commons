@@ -8,6 +8,11 @@ extends Control
 
 ## Layout and look of the register, its tray and the things around it.
 const LAYOUT: RegisterLayout = preload("res://data/ui/register_layout.tres")
+## Folder of the parts only this desk shows.
+const PARTS: String = "res://data/ui/atlas/arrival/"
+
+## Desks in the tree now; one page's desk enters as the last page's leaves.
+static var _open: int = 0
 
 ## The register open on the glass.
 var book: RegisterBook = RegisterBook.new()
@@ -62,6 +67,16 @@ func _init() -> void:
 	for prop: PropButton in props():
 		prop.minimum_size_changed.connect(_lay)
 	resized.connect(_lay)
+
+
+func _enter_tree() -> void:
+	_open += 1
+
+
+func _exit_tree() -> void:
+	_open -= 1
+	if _open == 0:
+		ArtStages.forget_parts(PARTS)
 
 
 func _ready() -> void:

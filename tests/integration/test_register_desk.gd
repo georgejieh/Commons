@@ -44,6 +44,18 @@ func after_test() -> void:
 	Saves.profile_service().delete()
 
 
+## The register's art is shown nowhere else, so it is not kept loaded once the desk is gone.
+func test_the_registers_art_is_freed_with_the_last_desk() -> void:
+	var desk: ArrivalDesk = ArrivalDesk.new()
+	add_child(desk)
+	await await_idle_frame()
+	var register_file: String = RoomKit.art(RoomParts.REGISTER).resource_path
+	assert_bool(ResourceLoader.has_cached(register_file)).is_true()
+	desk.free()
+	await await_idle_frame()
+	assert_bool(ResourceLoader.has_cached(register_file)).is_false()
+
+
 func test_the_register_page_holds_its_fullest_state() -> void:
 	for level: int in TextSize.count():
 		for screen: Vector2i in ClipCheck.SIZES:
