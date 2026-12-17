@@ -209,16 +209,37 @@ func _check_book(book: RegisterBook, where: String) -> void:
 	message = "%s note %s page %s" % [where, note, pages[1]]
 	assert_bool(pages[1].encloses(note)).override_failure_message(message).is_true()
 	assert_bool(Rect2(note.position + origin, note.size).intersects(pencil)).is_false()
-	for head: Label in book.heads():
-		var words: Rect2 = _words(head)
-		var held: bool = pages[0].encloses(words) or pages[1].encloses(words)
-		assert_bool(held).override_failure_message("%s head %s" % [where, words]).is_true()
+	_check_heads(book, where)
 	for entry: Label in book.entries:
 		assert_int(entry.get_theme_font_size("font_size")).is_equal(TextSize.px(_layout.entry_size))
 
 
-## Each seal inside its compartment's floor, its name inside its paper face, never under the
-## standard size.
+## Each page's head inside its page, its baseline the same distance over the first words under
+## it at every text size.
+func _check_heads(book: RegisterBook, where: String) -> void:
+	var pages: Array[Rect2] = book.pages()
+	var firsts: Array[Control] = [book.entries[0], book.field]
+	var gaps: Array[float] = [_layout.head_gap.x, _layout.head_gap.y]
+	for index: int in book.heads().size():
+		var head: Label = book.heads()[index]
+		var words: Rect2 = _words(head)
+		var held: bool = pages[0].encloses(words) or pages[1].encloses(words)
+		assert_bool(held).override_failure_message("%s head %s" % [where, words]).is_true()
+		var ascent: float = head.get_theme_font("font").get_ascent(
+			head.get_theme_font_size("font_size")
+		)
+		var over: float = firsts[index].position.y - (head.position.y + ascent)
+		(
+			assert_float(over)
+			. override_failure_message(
+				"%s head %d stands %.1f over its page" % [where, index, over]
+			)
+			. is_equal_approx(gaps[index], 0.5)
+		)
+
+
+## Each seal inside its compartment's floor even when raised, its name inside its paper face,
+## never under the standard size.
 func _check_seals(tray: SealTray, where: String) -> void:
 	for index: int in tray.seals.size():
 		var seal: NameSeal = tray.seals[index]
@@ -229,6 +250,10 @@ func _check_seals(tray: SealTray, where: String) -> void:
 			assert_bool(floor_rect.grow(ClipCheck.SLACK).encloses(stand))
 			. override_failure_message(message)
 			. is_true()
+		)
+		var raised: float = stand.position.y - _layout.seal_lift.y
+		assert_float(raised).override_failure_message(message).is_greater_equal(
+			floor_rect.position.y
 		)
 		var centre: Vector2 = (stand.get_center() - floor_rect.get_center()).abs()
 		assert_bool(centre.x <= 0.5 and centre.y <= 0.5).override_failure_message(message).is_true()

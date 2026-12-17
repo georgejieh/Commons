@@ -128,10 +128,6 @@ func _set_up_field() -> void:
 func _lay() -> void:
 	var page: Rect2 = _layout.left_page
 	var right: Rect2 = _layout.right_page
-	_head.position = page.position
-	_head.size = Vector2(page.size.x, _head.get_combined_minimum_size().y)
-	_title.position = right.position
-	_title.size = Vector2(right.size.x, _title.get_combined_minimum_size().y)
 	for index: int in entries.size():
 		var span: Vector2 = column_span(floori(float(index) / _layout.column_rows))
 		var wide: float = span.y - span.x - _layout.entry_mark - _layout.mark_gap
@@ -139,6 +135,8 @@ func _lay() -> void:
 	var line: float = rule_y(_layout.name_rule)
 	var room: float = right.size.x - _layout.name_mark - _layout.mark_gap
 	_on_rule(field, right.position.x, line, room)
+	_above(_head, entries[0], page, _layout.head_gap.x)
+	_above(_title, field, right, _layout.head_gap.y)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var font: Font = note.get_theme_font("font")
 	var px: int = note.get_theme_font_size("font_size")
@@ -154,6 +152,15 @@ func _on_rule(words: Control, left: float, line: float, wide: float) -> void:
 	var baseline: float = line - TableDesk.DESK.ledger_rule_drop
 	words.position = Vector2(left, baseline - font.get_ascent(px))
 	words.size = Vector2(wide, font.get_height(px))
+
+
+## Places the head `words` across `page` with its baseline `gap` above the top of `under`, so
+## the two keep their distance at every text size.
+func _above(words: Label, under: Control, page: Rect2, gap: float) -> void:
+	var font: Font = words.get_theme_font("font")
+	var px: int = words.get_theme_font_size("font_size")
+	words.position = Vector2(page.position.x, under.position.y - gap - font.get_ascent(px))
+	words.size = Vector2(page.size.x, font.get_height(px))
 
 
 func _draw() -> void:

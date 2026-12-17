@@ -81,15 +81,12 @@ func text() -> String:
 	return tr("tutorial.arrival.text")
 
 
-## Lays Wang's slip where the tray stood, centred on the centre line, and Skip on the rack's
-## line where it stands at the table.
+## Lays Wang's slip where the tray stood, its top where the tray's was and its middle on the
+## centre line, and Skip on the rack's line where it stands at the table.
 func _lay() -> void:
 	_slip.reset_size()
-	var tray: Rect2 = _desk.tray.painted()
-	var middle: Vector2 = _desk.tray.position + tray.get_center()
-	_slip.position = Vector2(
-		TableDesk.centre_x() - _slip.size.x / 2.0, middle.y - _slip.size.y / 2.0
-	)
+	var tray_top: float = _desk.tray.position.y + _desk.tray.painted().position.y
+	_slip.position = Vector2(TableDesk.centre_x() - _slip.size.x / 2.0, tray_top)
 	var font: Font = _skip.get_theme_font("font")
 	var plate: Vector2 = RackLine.plate_size(font)
 	_skip.plate_least = plate

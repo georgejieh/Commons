@@ -63,11 +63,10 @@ func _check(page: ArrivalScreen, surname: String, where: String) -> void:
 	assert_float(off).override_failure_message("%s slip %s" % [where, slip]).is_less_equal(
 		ClipCheck.SLACK
 	)
-	var in_place: bool = tray.has_point(slip.get_center())
 	(
-		assert_bool(in_place)
+		assert_float(slip.position.y)
 		. override_failure_message("%s slip %s, tray %s" % [where, slip, tray])
-		. is_true()
+		. is_equal_approx(tray.position.y, ClipCheck.SLACK)
 	)
 	var book: Rect2 = desk.book.painted()
 	book.position += desk.book.global_position

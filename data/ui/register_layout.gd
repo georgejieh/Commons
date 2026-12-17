@@ -14,15 +14,18 @@ extends Resource
 ## Column of the register's gutter, in art pixels; it stands on the glass's centre line.
 @export var gutter: float = 463.5
 ## The left page's writing room, in art pixels, clear of the foxed edges and the gutter.
-@export var left_page: Rect2 = Rect2(80.0, 58.0, 354.0, 438.0)
+@export var left_page: Rect2 = Rect2(80.0, 38.0, 354.0, 458.0)
 ## The right page's writing room, in art pixels.
-@export var right_page: Rect2 = Rect2(494.0, 58.0, 372.0, 438.0)
+@export var right_page: Rect2 = Rect2(494.0, 38.0, 372.0, 458.0)
 ## Distance between two ruled lines.
 @export var rule_pitch: float = 52.0
 ## Lines ruled on each page, counted from the top one.
 @export var rules: int = 7
 ## Distance from the writing room's top to the first ruled line, under the page's head.
-@export var head_room: float = 74.0
+@export var head_room: float = 94.0
+## Gap from each page's head's baseline to the top of the first line of words under it: the
+## left page's, then the right page's.
+@export var head_gap: Vector2 = Vector2(21.0, 28.0)
 ## Font size of the left page's head at the standard text size.
 @export var head_size: int = 18
 ## Font size of the right page's head, in display type.
@@ -60,7 +63,7 @@ extends Resource
 
 @export_group("Seal tray")
 ## Least gap between the register's painted foot and the tray's painted top.
-@export var tray_gap: float = 24.0
+@export var tray_gap: float = 20.0
 ## The compartments' floors in the tray's art pixels: left and right edge of each column.
 @export var floors_x: Array[Vector2] = [
 	Vector2(26, 148),
@@ -75,9 +78,10 @@ extends Resource
 ## The compartments' floors in the tray's art pixels: top and bottom edge of each row.
 @export var floors_y: Array[Vector2] = [Vector2(21, 101), Vector2(110, 185), Vector2(193, 270)]
 ## Size a seal is drawn at, inside its compartment's floor.
-@export var seal_size: Vector2 = Vector2(98.0, 70.0)
-## How far a seal rises when hovered or focused, and when it is the one picked.
-@export var seal_lift: Vector2 = Vector2(3.0, 7.0)
+@export var seal_size: Vector2 = Vector2(98.0, 66.0)
+## How far a seal rises when hovered or focused, and when it is the one picked; never past its
+## compartment's upper rail.
+@export var seal_lift: Vector2 = Vector2(2.0, 4.0)
 ## Font size of a seal's name at the standard text size.
 @export var seal_name_size: int = 24
 
