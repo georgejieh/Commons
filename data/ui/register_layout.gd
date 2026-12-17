@@ -7,7 +7,10 @@ extends Resource
 
 @export_group("Register")
 ## Top of the register's box on the canvas.
-@export var book_top: float = 150.0
+@export var book_top: float = 158.0
+## Least gap between the glass's upper and lower edges and the paint of the register and the
+## tray.
+@export var glass_clear: float = 16.0
 ## Column of the register's gutter, in art pixels; it stands on the glass's centre line.
 @export var gutter: float = 463.5
 ## The left page's writing room, in art pixels, clear of the foxed edges and the gutter.
@@ -72,16 +75,15 @@ extends Resource
 ## Size a seal is drawn at, inside its compartment's floor.
 @export var seal_size: Vector2 = Vector2(98.0, 70.0)
 ## How far a seal rises when hovered or focused, and when it is the one picked.
-@export var seal_lift: Vector2 = Vector2(4.0, 9.0)
+@export var seal_lift: Vector2 = Vector2(3.0, 7.0)
 ## Font size of a seal's name at the standard text size.
 @export var seal_name_size: int = 24
 
 @export_group("Things")
 ## The lot cup: centre column, its foot's row, and the height of its taller state.
 @export var cup: Vector3 = Vector3(183.0, 620.0, 250.0)
-## The stamp: centre column and the row of its foot, where Play's stamp stands at the table;
-## moved right when its label would reach the glass.
-@export var stamp: Vector2 = Vector2(1597.0, 740.0)
+## The row of the stamp's foot, as Play's stamp stands at the table.
+@export var stamp_foot: float = 740.0
 ## Least gap between the glass's right edge and anything lying on the wood beside it.
 @export var wood_clear: float = 8.0
 ## The folded notice: centre column, its foot's row and its height.

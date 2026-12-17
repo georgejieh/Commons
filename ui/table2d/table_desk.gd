@@ -297,6 +297,12 @@ static func control_cell(box: Rect2) -> float:
 	return floorf((box.size.x - DESK.things_from - DESK.thing_gap.x) / 2.0)
 
 
+## Returns the x position of the middle of the controls' first cell, where Play's stamp stands.
+static func stamp_column() -> float:
+	var box: Rect2 = DESK.actions
+	return box.position.x + DESK.things_from + TableDesk.control_cell(box) / 2.0
+
+
 ## Returns the x position where the Pass, Hint and Rules labels end. The arrival's Skip
 ## button ends there on a page with no rack (see RackLine.page_corner).
 static func plates_right() -> float:

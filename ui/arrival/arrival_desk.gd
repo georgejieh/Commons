@@ -137,7 +137,7 @@ func _lay() -> void:
 		book_foot + LAYOUT.tray_gap - tray.painted().position.y
 	)
 	_stand(cup, LAYOUT.cup.x, LAYOUT.cup.y)
-	_stand(stamp, LAYOUT.stamp.x, LAYOUT.stamp.y)
+	_stand(stamp, TableDesk.stamp_column(), LAYOUT.stamp_foot)
 	_stand(slip, LAYOUT.slip.x, LAYOUT.slip.y)
 	# A label wider than its thing stays on the wood, clear of the glass's clips.
 	for prop: PropButton in [stamp, slip]:

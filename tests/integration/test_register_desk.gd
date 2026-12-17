@@ -132,15 +132,24 @@ func _check_desk(desk: ArrivalDesk, where: String) -> void:
 	_on_centre(desk.book.global_position.x + desk.book.gutter(), where + " gutter")
 	_on_centre(tray.get_center().x, where + " tray")
 	var glass: Rect2 = TableDesk.DESK.glass
-	var gaps: Array[float] = [tray.position.y - book.end.y, glass.end.y - tray.end.y]
-	for gap: float in gaps:
-		var message: String = "%s gaps %s" % [where, gaps]
-		assert_float(gap).override_failure_message(message).is_greater_equal(_layout.tray_gap - 0.5)
+	var between: float = tray.position.y - book.end.y
+	var edges: Array[float] = [book.position.y - glass.position.y, glass.end.y - tray.end.y]
+	var spacing: String = "%s between %.1f, to the glass's edges %s" % [where, between, edges]
+	assert_float(between).override_failure_message(spacing).is_greater_equal(_layout.tray_gap - 0.5)
+	for edge: float in edges:
+		assert_float(edge).override_failure_message(spacing).is_greater_equal(_layout.glass_clear)
 	var poster: Rect2 = desk.poster.surface.get_global_rect()
 	(
 		assert_bool(poster.encloses(glass))
 		. override_failure_message("%s poster %s leaves the glass %s bare" % [where, poster, glass])
 		. is_true()
+	)
+	var column: float = _thing(desk.stamp).get_center().x
+	var kept_off: float = glass.end.x + _layout.wood_clear + desk.stamp.size.x / 2.0
+	(
+		assert_float(column)
+		. override_failure_message("%s stamp at %.1f" % [where, column])
+		. is_equal_approx(maxf(TableDesk.stamp_column(), kept_off), ClipCheck.SLACK)
 	)
 	var taken: Array[Rect2] = [book, tray]
 	for prop: PropButton in desk.props():
