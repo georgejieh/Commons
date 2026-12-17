@@ -32,11 +32,15 @@ var _layout: RegisterLayout = ArrivalDesk.LAYOUT
 var _art: Texture2D = RoomKit.art(RoomParts.REGISTER)
 var _head: Label
 var _title: Label
+## Draws only its soft shadow, which is the lit line's wash.
+var _wash: StyleBoxFlat = StyleBoxFlat.new()
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = _art.get_size()
+	_wash.bg_color = Color.TRANSPARENT
+	_wash.set_corner_radius_all(roundi(_layout.wash_feather))
 	_head = ScreenKit.label(tr("surname.eyebrow").to_upper(), _layout.head_size, _ink())
 	_title = ScreenKit.label(tr("surname.title"), _layout.title_size, _red())
 	_title.add_theme_font_override("font", ScreenKit.DISPLAY_BOLD)
@@ -167,14 +171,18 @@ func _draw() -> void:
 		_mark(name_mark(), entries.size())
 
 
-## Lays the lit line's wash on the paper under the name.
+## Lays the lit line's wash on the paper under the name, fading out at its edges.
 func _draw_wash() -> void:
 	var page: Rect2 = _layout.right_page
 	var line: float = rule_y(_layout.name_rule)
 	var reach: Vector2 = _layout.wash_reach
-	var wash: Rect2 = Rect2(page.position.x, line - reach.x, page.size.x, reach.x + reach.y)
-	var wash_colour: Color = BowlGrime.faded(_layout.wash, BowlGrime.wear())
-	draw_rect(wash, wash_colour)
+	var feather: float = _layout.wash_feather
+	var full: Rect2 = Rect2(
+		page.position.x, line - reach.x + feather, page.size.x, reach.x + reach.y - 2.0 * feather
+	)
+	_wash.shadow_color = BowlGrime.faded(_layout.wash, BowlGrime.wear())
+	_wash.shadow_size = roundi(feather)
+	_wash.draw(get_canvas_item(), full)
 
 
 func _draw_rules(line_lit: bool) -> void:
@@ -218,9 +226,20 @@ func _draw_refused(index: int) -> void:
 	draw_line(Vector2(span.x, under), Vector2(end, under), _ink(), _layout.lit_rule, true)
 	var arm: float = _layout.cross_wide / 2.0
 	var centre: Vector2 = Vector2(end - arm, mark.get_center().y)
+	# Two pen strokes, neither quite straight nor the same weight.
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = SEED + index
 	for turn: float in [1.0, -1.0]:
 		var reach: Vector2 = Vector2(arm, arm * turn)
-		draw_line(centre - reach, centre + reach, _ink(), _layout.lit_rule, true)
+		var from: Vector2 = centre - reach + _nudge(rng)
+		var weight: float = _layout.lit_rule * rng.randf_range(0.7, 1.0)
+		draw_line(from, centre + reach + _nudge(rng), _ink(), weight, true)
+
+
+## A pen's unsteadiness at one end of a short stroke.
+func _nudge(rng: RandomNumberGenerator) -> Vector2:
+	var most: float = _layout.cross_wide / 8.0
+	return Vector2(rng.randf_range(-most, most), rng.randf_range(-most, most))
 
 
 ## Draws a small worn seal mark filling `rect`, turned a little by `key`.
