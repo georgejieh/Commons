@@ -237,7 +237,8 @@ func test_the_calendars_place_is_centred_on_its_leaf() -> void:
 ## The worst case: the largest text, longest place and three-digit coupons in both windows,
 ## with no Skip and with Skip's room kept before Menu's keys. With no Skip the gaps are even
 ## and none is under rack_gap; with Skip the Quota's bar shrinks before any gap narrows under
-## rack_gap, Skip sits in the row with the same gaps, and nothing overlaps or leaves the shelf.
+## rack_gap, the row ends one of its gaps before Skip, Skip stands rack_gap before the keys, and
+## nothing overlaps or leaves the shelf.
 func test_the_fullest_rack_keeps_even_gaps_on_the_shelf() -> void:
 	_app.controller.run_loop().state.coupons = MANY_COUPONS
 	for screen: Vector2i in ClipCheck.SIZES:
@@ -258,7 +259,12 @@ func test_the_fullest_rack_keeps_even_gaps_on_the_shelf() -> void:
 		prints("RACK WORST", where, "gaps", _gaps(hud, skip))
 		# A gap narrows under rack_gap only once the bar has shrunk as far as it can.
 		var least: float = LEAST_GAP if given <= hud.rack().gives_least else TableDesk.DESK.rack_gap
-		_check_even(_gaps(hud, skip), least, where)
+		var gaps: Array[float] = _gaps(hud, skip)
+		var to_keys: float = gaps.pop_back()
+		_check_even(gaps, least, where)
+		assert_float(to_keys).override_failure_message(where).is_equal_approx(
+			TableDesk.DESK.rack_gap, ClipCheck.SLACK
+		)
 		_check_on_the_shelf(hud, skip, where)
 		var others: Array[Rect2] = _paint(hud)
 		others.append(_keys(hud))

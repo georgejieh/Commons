@@ -1,9 +1,10 @@
 extends GdUnitTestSuite
 ## The tutorial's Skip matches Menu: the same plate, size and text size, centred on the rack's
-## line. At the table it sits in the rack row before Menu's keys with the row's own gaps; on a
-## page with no rack it sits in the top right corner (RackLine.page_corner). Checked at every
-## text size and window size. It overlaps nothing on the rack, and in both shops it stays clear
-## of the head row's rails and everything hanging from them.
+## line. At the table it stands rack_gap before Menu's keys (RackLine.arrival_skip) with the
+## row ending one of its own gaps before it; on a page with no rack it sits in the top right
+## corner (RackLine.page_corner). Checked at every text size and window size. It overlaps
+## nothing on the rack, and in both shops it stays clear of the head row's rails and everything
+## hanging from them.
 
 const SETTINGS: Array[String] = ["content_note_seen", "reduced_motion"]
 ## Longest any wait may take, in milliseconds.
@@ -94,8 +95,8 @@ func _check_at_the_table(context: String) -> void:
 	assert_vector(skip.get_global_rect().size).override_failure_message(message).is_equal_approx(
 		skip_rect.size, Vector2.ONE * SLACK
 	)
-	# The row shares its room between its gaps, so the gap before the keys is the row's own
-	# gap rather than rack_gap; the gap before Skip is the same.
+	# Skip holds its place rack_gap before the keys whatever the rack holds, and the row ends
+	# one of its own gaps before Skip.
 	var keys: Rect2 = ArtSilhouette.in_rect(menu.rest_face(), menu.thing_rect())
 	var gap: float = menu.global_position.x + keys.position.x - skip_rect.end.x
 	var row: RackRow = table.hud.rack()
@@ -106,8 +107,15 @@ func _check_at_the_table(context: String) -> void:
 	var ahead: float = skip_rect.position.x - row_end
 	message += ", gaps %.1f before and %.1f after, the row's %.1f" % [ahead, gap, row.gap]
 	prints("SKIP AT THE TABLE", message)
-	assert_float(gap).override_failure_message(message).is_between(row.gap - SLACK, row.gap + 2.0)
+	var rack_gap: float = TableDesk.DESK.rack_gap
+	assert_float(gap).override_failure_message(message).is_equal_approx(rack_gap, SLACK)
 	assert_float(ahead).override_failure_message(message).is_between(row.gap - SLACK, row.gap + 2.0)
+	var kept: Rect2 = RackLine.arrival_skip(skip_rect.size, menu.get_theme_font("font"))
+	(
+		assert_vector(skip.get_global_rect().position)
+		. override_failure_message(message)
+		. is_equal_approx(kept.position, Vector2.ONE * SLACK)
+	)
 	assert_int(skip.get_theme_font_size("font_size")).is_equal(
 		menu.get_theme_font_size("font_size")
 	)

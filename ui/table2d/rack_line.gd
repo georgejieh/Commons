@@ -1,7 +1,7 @@
 class_name RackLine
 extends RefCounted
 ## Layout positions along the desk's rack: the line the rack's items are centred on, the
-## Menu plate at the right end, and the matching Skip plate (in the rack's row at the table,
+## Menu plate at the right end, and the matching Skip plate (before Menu's keys in the arrival,
 ## or top right on a page with no rack).
 
 ## Plate painting, used to find where its paint lies in a box.
@@ -46,6 +46,29 @@ static func menu_plate(font: Font) -> Rect2:
 	var size: Vector2 = RackLine.plate_size(font)
 	var box: Rect2 = Rect2(Vector2(0.0, RackLine.rail_line() - size.y / 2.0), size)
 	box.position.x = RackLine.menu_end() - RackLine.plate_paint(box).end.x
+	return box
+
+
+## Screen x where the paint of Menu's keys starts, with Menu's words in `font`: the keys
+## hang left of Menu's plate, as tall as `DeskTop.keys_tall`.
+static func keys_left(font: Font) -> float:
+	var rest: Texture2D = RoomKit.art(RoomParts.KEYS)
+	var swung: Texture2D = RoomKit.art(RoomParts.KEYS_SWUNG)
+	var scale: float = TableDesk.DESK.keys_tall / maxf(rest.get_height(), swung.get_height())
+	var keys_x: float = (
+		RackLine.menu_plate(font).position.x - rest.get_width() * scale - RoomKit.ROOM.label_gap
+	)
+	return keys_x + ArtSilhouette.used(rest).position.x * scale
+
+
+## Screen rect of the arrival's Skip plate of size `extent`, on the rack's line with its paint
+## ending `rack_gap` before the paint of Menu's keys, whatever the rack holds. The pages before
+## the table and the table during the arrival both put it here, so it stays put as the table
+## opens. `font` is Menu's.
+static func arrival_skip(extent: Vector2, font: Font) -> Rect2:
+	var box: Rect2 = Rect2(Vector2(0.0, RackLine.rail_line() - extent.y / 2.0), extent)
+	var paint_end: float = RackLine.plate_paint(box).end.x
+	box.position.x = RackLine.keys_left(font) - TableDesk.DESK.rack_gap - paint_end
 	return box
 
 

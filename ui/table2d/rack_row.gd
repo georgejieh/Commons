@@ -12,11 +12,6 @@ var room: float = 0.0:
 	set(value):
 		room = value
 		queue_sort()
-## Width reserved at the row's end for a control the row does not own, in pixels; 0 for none.
-var tail: float = 0.0:
-	set(value):
-		tail = value
-		queue_sort()
 ## Gap target while `gives` can still shrink, in pixels.
 var widest: float = 18.0
 ## Y of the rack's line, from the row's top, in pixels.
@@ -29,8 +24,6 @@ var gives_full: float = 0.0
 var gives_least: float = 0.0
 ## The gap used in the last layout.
 var gap: float = 18.0
-## X where the reserved end space starts, from the row's left, in the last layout.
-var tail_at: float = 0.0
 
 
 func _notification(what: int) -> void:
@@ -41,7 +34,7 @@ func _notification(what: int) -> void:
 func _lay() -> void:
 	var things: Array[Control] = []
 	var paint: Array[Rect2] = []
-	var total_width: float = tail
+	var total_width: float = 0.0
 	for child: Node in get_children():
 		var thing: Control = child as Control
 		if thing == null or not thing.visible:
@@ -51,8 +44,8 @@ func _lay() -> void:
 		things.append(thing)
 		paint.append(seen)
 		total_width += seen.size.x
-	# One gap after each item (the last before the Menu plate), and one after the reserved space.
-	var gaps: int = things.size() + (1 if tail > 0.0 else 0)
+	# One gap after each item, the last before whatever ends the row.
+	var gaps: int = things.size()
 	if gaps == 0:
 		return
 	if _give(total_width + gaps * widest - room):
@@ -67,7 +60,6 @@ func _lay() -> void:
 		var seen: Rect2 = paint[index]
 		things[index].position = Vector2(x - seen.position.x, line - seen.get_center().y)
 		x += seen.size.x + gap + (1.0 if index < extra_pixels else 0.0)
-	tail_at = x
 
 
 ## Shrinks `gives` by up to `shortfall` pixels, no further than `gives_least`, or restores

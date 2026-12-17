@@ -85,7 +85,7 @@ func _ready() -> void:
 
 
 ## Positions Menu's plate per RackLine.menu_plate() with its keys beside it, and sizes the
-## rack row to end at the keys, leaving room for Skip when requested.
+## rack row to end at the keys, or at Skip's paint when its room is kept.
 func _pin_corner() -> void:
 	menu.size = menu.get_combined_minimum_size()
 	var plate: Rect2 = menu.plate_rect()
@@ -93,8 +93,10 @@ func _pin_corner() -> void:
 	menu.position = Vector2(
 		RackLine.menu_end() - paint_end, RackLine.rail_line() - plate.get_center().y
 	)
-	_row.tail = _skip_paint().size.x if _corner_wide > 0.0 else 0.0
-	_row.room = _keys_left() - _desk.rack.position.x
+	var row_end: float = _keys_left()
+	if _corner_wide > 0.0:
+		row_end = RackLine.plate_paint(_corner()).position.x
+	_row.room = row_end - _desk.rack.position.x
 
 
 ## Returns the screen x position where the keys' paint starts at rest.
@@ -364,19 +366,18 @@ func _lay_meter(meter: String, bar: MeterStrip, thing: String) -> void:
 	toys[meter] = _meters[meter].toy
 
 
-## Reserves `room_width` in the rack's row before Menu's keys for a corner control the rack
-## does not own, such as the arrival's Skip; 0 for none. Returns the screen rect of that
-## control's plate, as tall as Menu's plate and on the rack's line.
+## Reserves `room_width` before Menu's keys for a corner control the rack does not own, the
+## arrival's Skip, and ends the rack's row a gap before it; 0 for none. Returns the screen
+## rect of that control's plate (RackLine.arrival_skip), as tall as Menu's plate.
 func keep_corner(room_width: float) -> Rect2:
 	if not is_equal_approx(room_width, _corner_wide):
 		_corner_wide = room_width
 		_pin_corner()
-	var plate: Rect2 = menu.plate_rect()
-	var x: float = _row.position.x + _row.tail_at - _skip_paint().position.x
-	var plate_pos: Vector2 = Vector2(x, menu.position.y + plate.position.y)
-	return Rect2(global_position + plate_pos, Vector2(room_width, plate.size.y))
+	var kept: Rect2 = _corner()
+	return Rect2(global_position + kept.position, kept.size)
 
 
-## Returns the kept plate's paint rect in its own box, as tall as Menu's.
-func _skip_paint() -> Rect2:
-	return RackLine.plate_paint(Rect2(0.0, 0.0, _corner_wide, menu.plate_rect().size.y))
+## Returns the kept plate's rect in the rack's pixels, as tall as Menu's.
+func _corner() -> Rect2:
+	var extent: Vector2 = Vector2(_corner_wide, menu.plate_rect().size.y)
+	return RackLine.arrival_skip(extent, menu.get_theme_font("font"))
