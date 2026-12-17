@@ -1,0 +1,29 @@
+{
+  "prefix": "ui_arrival_",
+  "rooms": [],
+  "sheets": {
+    "art/ui/arrival/stages": {"suffix": "_s0", "a": "parts_a.png", "b": "parts_b.png", "c": "parts_c.png"},
+    "art/ui/arrival": {"suffix": "", "a": "parts_a_s6.png", "b": "parts_b_s6.png", "c": "parts_c_s6.png"}
+  },
+  "parts": {
+    "register": {
+      "sheet": "a", "box": [30, 64, 1506, 964], "scale": 0.63,
+      "calm": [
+        {"box": [150, 150, 730, 850], "keep": 0.3, "feather": 24},
+        {"box": [800, 150, 1400, 850], "keep": 0.3, "feather": 24}
+      ]
+    },
+    "seal_tray": {"sheet": "b", "box": [45, 22, 1491, 456], "scale": 0.7},
+    "seal": {
+      "sheet": "b", "box": [54, 610, 355, 940], "scale": 0.36,
+      "calm": {"box": [104, 656, 306, 852], "keep": 0.3, "feather": 10}
+    },
+    "lot_cup": {"sheet": "b", "box": [433, 546, 623, 953], "scale": 0.63},
+    "lot_cup_drawn": {"sheet": "b", "box": [704, 469, 893, 953], "scale": 0.63},
+    "notice_slip": {"sheet": "b", "box": [977, 581, 1488, 955], "scale": 0.42},
+    "notice": {
+      "sheet": "c", "box": [77, 30, 1459, 993], "scale": 0.72,
+      "calm": {"box": [240, 180, 1300, 850], "keep": 0.3, "feather": 16}
+    }
+  }
+}

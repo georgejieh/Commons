@@ -89,11 +89,11 @@
 	"pictures": [
 		{
 			"model": "GPT Image via Codex image_gen",
-			"count": 296
+			"count": 310
 		},
 		{
 			"model": "tools/pack_atlas.py",
-			"count": 6
+			"count": 8
 		},
 		{
 			"model": "tools/cut_store_parts.py",

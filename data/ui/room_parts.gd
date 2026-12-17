@@ -124,5 +124,20 @@ const STRIP: String = "strip"
 ## A torn scrap of paper, for what a villager says.
 const SCRAP: String = "scrap"
 
+## The household register lying open on two blank pages.
+const REGISTER: String = "register"
+## The wooden tray of name seals: three rows of eight empty compartments.
+const SEAL_TRAY: String = "seal_tray"
+## A name seal seen from above: a paper face in a red rim, the block's front face below it.
+const SEAL: String = "seal"
+## The cup of lot sticks (Random).
+const LOT_CUP: String = "lot_cup"
+## The lot cup with one stick drawn up.
+const LOT_CUP_DRAWN: String = "lot_cup_drawn"
+## The content note folded away: a small slip with a printed red rule.
+const NOTICE_SLIP: String = "notice_slip"
+## The content note open: a sheet with a printed red border.
+const NOTICE: String = "notice"
+
 ## Every part by its name.
 @export var parts: Dictionary[String, RoomPart] = {}
