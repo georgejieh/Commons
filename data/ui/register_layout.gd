@@ -90,6 +90,16 @@ extends Resource
 @export var carry_times: Vector3 = Vector3(0.38, 0.14, 0.34)
 ## How high the stamp's path arcs between its pad and the line.
 @export var carry_arc: float = 70.0
+## How much larger the stamp is drawn at the top of its arc, as a share of its size.
+@export var carry_grow: float = 0.2
+## The carried stamp's shadow at the top of its arc: how far under the stamp it falls, as a
+## share of the arc's height, and how much of its strength it loses.
+@export var carry_shadow: Vector2 = Vector2(0.35, 0.5)
+## The stamp's block in the lifted stamp's picture: its left and right edges as shares of the
+## picture's width.
+@export var stamp_block: Vector2 = Vector2(0.25, 0.81)
+## Turn of the stamp as it strikes, in radians, bringing its tilted block down flat.
+@export var strike_turn: float = -0.08
 ## How far under the seal mark's lower edge the stamp's picture comes down, so its block covers
 ## the mark.
 @export var strike_under: float = 5.0

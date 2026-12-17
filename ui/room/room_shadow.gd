@@ -16,11 +16,14 @@ static var _foot: StyleBoxFlat = _soft()
 
 
 ## Draws the shadow of a prop occupying `box` on `canvas_item`. `lift`, from 0 to 1, is how
-## far it has tipped toward the pointer.
-static func draw(canvas_item: RID, box: Rect2, kind: Kind, lift: float = 0.0) -> void:
+## far it has tipped toward the pointer. `strength`, from 0 to 1, thins the shadow of a prop
+## held above what its shadow falls on.
+static func draw(
+	canvas_item: RID, box: Rect2, kind: Kind, lift: float = 0.0, strength: float = 1.0
+) -> void:
 	var room: StoreRoom = RoomKit.ROOM
 	var shade: Color = room.shadow
-	shade.a = minf(shade.a + WORN * BowlGrime.wear(), 1.0)
+	shade.a = minf(shade.a + WORN * BowlGrime.wear(), 1.0) * strength
 	if kind == Kind.HANGS:
 		_hung.shadow_color = shade
 		_hung.shadow_size = roundi(room.hang_soft.x + room.hang_soft.y * lift)
