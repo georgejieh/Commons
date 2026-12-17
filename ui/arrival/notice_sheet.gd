@@ -9,8 +9,8 @@ extends Control
 ## String keys of the notice's lines, in order.
 const LINES: Array[String] = ["note.themes", "note.board", "note.settings"]
 
-## The Continue plate at the notice's foot.
-var go_on: PropButton = TutorialSlip.brass_plate("", ["note.continue"])
+## The Continue plate at the notice's foot, its words the size of the desk's labels.
+var go_on: PropButton = TutorialSlip.brass_plate("", ["note.continue"], PropButton.WORDS_SIZE)
 ## The notice's words, heads first, for tests.
 var words: Array[Label] = []
 
@@ -127,7 +127,7 @@ func _lay() -> void:
 	_rise.set_home(home().position)
 	if _rise.share >= 1.0:
 		_rise.at(1.0)
-	TutorialSlip.fit_plate(go_on, ["note.continue"])
+	TutorialSlip.fit_plate(go_on, ["note.continue"], PropButton.WORDS_SIZE)
 	go_on.size = go_on.get_combined_minimum_size()
 	var inside: Rect2 = _layout.notice_border.grow(-_layout.notice_pad)
 	var room: float = inside.size.y - go_on.size.y - _layout.notice_gap

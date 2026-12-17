@@ -136,24 +136,29 @@ static func scrap() -> PanelContainer:
 
 
 ## A brass plate button showing `words`, sized to the widest label in `keys` (see fit_plate).
-static func brass_plate(words: String, keys: Array[String]) -> PropButton:
+static func brass_plate(
+	words: String, keys: Array[String], words_size: int = GO_ON_SIZE
+) -> PropButton:
 	var plate: PropButton = PropButton.new("", "", PropButton.Opens.ON_HOVER, false)
 	plate.text = words
-	TutorialSlip.fit_plate(plate, keys)
+	TutorialSlip.fit_plate(plate, keys, words_size)
 	return plate
 
 
-## Sets the plate's font size for the current text size and its width to the widest of `keys`.
-static func fit_plate(plate: PropButton, keys: Array[String]) -> void:
-	RoomKit.set_words([plate] as Array[Control], GO_ON_SIZE)
-	plate.plate_least = TutorialSlip.plate_size(plate.get_theme_font("font"), keys)
+## Sets the plate's font size to `words_size` at the current text size and its width to the
+## widest of `keys`.
+static func fit_plate(plate: PropButton, keys: Array[String], words_size: int = GO_ON_SIZE) -> void:
+	RoomKit.set_words([plate] as Array[Control], words_size)
+	plate.plate_least = TutorialSlip.plate_size(plate.get_theme_font("font"), keys, words_size)
 
 
-## Plate size at the current text size: the widest label in `keys` plus the desk label's
-## insets, as for the Play and Pass plates.
-static func plate_size(font: Font, keys: Array[String] = LABELS) -> Vector2:
+## Plate size at the current text size: the widest label in `keys` at `words_size` plus the
+## desk label's insets, as for the Play and Pass plates.
+static func plate_size(
+	font: Font, keys: Array[String] = LABELS, words_size: int = GO_ON_SIZE
+) -> Vector2:
 	var inset_words: Vector4 = RoomKit.ROOM.label_inset
-	var px: int = TextSize.px(GO_ON_SIZE)
+	var px: int = TextSize.px(words_size)
 	var widest: float = 0.0
 	for key: String in keys:
 		var words: String = TranslationServer.translate(key)
