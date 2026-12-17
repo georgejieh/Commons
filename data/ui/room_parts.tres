@@ -318,6 +318,7 @@ path = "res://data/ui/atlas/arrival/ui_arrival_seal_tray.tres"
 script = ExtResource("2")
 path = "res://data/ui/atlas/arrival/ui_arrival_seal.tres"
 slice = Vector4(15, 15, 16, 26)
+drawn = 0.6
 
 [sub_resource type="Resource" id="lot_cup"]
 script = ExtResource("2")

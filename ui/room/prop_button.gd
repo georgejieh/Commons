@@ -37,6 +37,11 @@ var plate_least: Vector2 = Vector2.ZERO:
 	set(value):
 		plate_least = value
 		_take_margins()
+## True to show the prop open whatever the pointer does, until set false again.
+var kept_open: bool = false:
+	set(value):
+		kept_open = value
+		_show_state()
 
 var _rest: Texture2D = null
 var _opened: Texture2D = null
@@ -121,8 +126,8 @@ func _draw() -> void:
 func shows_open() -> bool:
 	if disabled or _rest == null:
 		return false
-	if _opens == Opens.ON_PRESS:
-		return _held
+	if kept_open or _opens == Opens.ON_PRESS:
+		return kept_open or _held
 	return (_hovered or has_focus()) and not (sets_down and _held)
 
 
