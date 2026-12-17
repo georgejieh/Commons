@@ -58,7 +58,7 @@ func test_a_village_name_marks_its_family_and_is_not_sealed() -> void:
 			holder = index
 	assert_int(book.refused).is_equal(holder)
 	assert_bool(book.sealed).is_false()
-	page.tickets()[0].pressed.emit()
+	page.seals()[0].pressed.emit()
 	assert_int(book.refused).is_equal(-1)
 	assert_str(page.note()).is_empty()
 
@@ -71,12 +71,12 @@ func test_the_cup_keeps_its_stick_drawn_until_the_name_changes() -> void:
 	assert_bool(cup.shows_open()).is_false()
 	cup.pressed.emit()
 	assert_bool(cup.shows_open()).is_true()
-	var raised: Array[NameSeal] = page.tickets().filter(
+	var raised: Array[NameSeal] = page.seals().filter(
 		func(seal: NameSeal) -> bool: return seal.picked
 	)
 	assert_int(raised.size()).is_equal(1)
 	assert_str(raised[0].surname).is_equal(page.field().text)
-	page.tickets()[3].pressed.emit()
+	page.seals()[3].pressed.emit()
 	assert_bool(cup.shows_open()).is_false()
 
 
@@ -103,7 +103,7 @@ func test_the_folded_notice_opens_the_note_again() -> void:
 	var notice: NoticeSheet = page.desk().notice
 	assert_bool(notice.visible).is_true()
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(notice.go_on)
-	for seal: NameSeal in page.tickets():
+	for seal: NameSeal in page.seals():
 		assert_int(seal.focus_mode).is_equal(Control.FOCUS_NONE)
 	await _pad(JOY_BUTTON_DPAD_UP)
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(notice.go_on)

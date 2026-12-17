@@ -85,7 +85,7 @@ func _surname_page() -> void:
 	await _shot("surname_page")
 	await _register_stages()
 	var page: Node = _current()
-	var seals: Array = page.call("tickets")
+	var seals: Array = page.call("seals")
 	await _hover(seals[0])
 	await _shot("surname_seal_hovered")
 	var field: LineEdit = page.call("field")

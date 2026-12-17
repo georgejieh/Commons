@@ -39,7 +39,7 @@ Labels lie under their things as on the table; the seals carry their names. Skip
 
 ## Consequences
 
-- `SurnameTicket` is gone; `SurnameScreen.tickets()` returns the seals. `tutorial.arrival.title` is no longer used and is removed.
+- `SurnameTicket` is gone; `SurnameScreen.seals()` returns the name seals. `tutorial.arrival.title` is no longer used and is removed.
 - `PropButton.kept_open` holds a prop's open picture, for the cup's drawn stick.
 - The parts are cut by `tools/cut_store_parts.py` from `tools/arrival_parts.json` and packed into `art/atlases/atlas_arrival.png` and its stage 0 twin.
 - Tests: `tests/integration/test_register_desk.gd` holds the desk at every text size in both windows in its fullest state; `test_register_page.gd`, `test_surname_ui.gd`, `test_arrival_page.gd` and `test_skip_confirm_layout.gd` hold the pages' behaviour. The tutorial walk frames the note, the register at rest and at two corruption stages, a hovered seal, a refusal, the longest name, the drawn cup, the stamp landing, the note reopened, the Arrival page and Skip's question.

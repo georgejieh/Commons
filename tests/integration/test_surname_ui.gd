@@ -147,9 +147,9 @@ func test_a_gamepad_finishes_with_a_seal_and_the_stamp() -> void:
 	await _launch()
 	var page: SurnameScreen = _page()
 	await _pad(JOY_BUTTON_DPAD_DOWN)
-	assert_object(get_viewport().gui_get_focus_owner()).is_same(page.tickets()[0])
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(page.seals()[0])
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
-	var seal: NameSeal = page.tickets()[1]
+	var seal: NameSeal = page.seals()[1]
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(seal)
 	await _pad(JOY_BUTTON_A)
 	var chosen: String = seal.surname
@@ -181,7 +181,7 @@ func test_never_shown_with_a_profile() -> void:
 func test_the_first_profile_write_holds_the_surname() -> void:
 	await _launch()
 	var page: SurnameScreen = _page()
-	page.tickets()[5].pressed.emit()
+	page.seals()[5].pressed.emit()
 	var chosen: String = page.field().text
 	page.confirm()
 	await await_idle_frame()
@@ -274,7 +274,7 @@ func test_the_page_fits_both_screens() -> void:
 		var screen: Rect2 = get_tree().root.get_visible_rect().grow(ClipCheck.SLACK)
 		var page: SurnameScreen = _page()
 		var parts: Array[Control] = [page.field(), page.confirm_button(), page.random_button()]
-		for seal: NameSeal in page.tickets():
+		for seal: NameSeal in page.seals():
 			parts.append(seal)
 		for part: Control in parts:
 			(

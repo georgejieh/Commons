@@ -89,7 +89,7 @@ func field_paper() -> Control:
 
 
 ## The name seals in the order offered, for tests.
-func tickets() -> Array[NameSeal]:
+func seals() -> Array[NameSeal]:
 	return _desk.tray.seals.duplicate()
 
 
@@ -193,28 +193,28 @@ func _relight() -> void:
 ## Connects focus neighbours: the line, then the seals as a grid, then the cup, the stamp and
 ## the folded notice, each able to reach the others.
 func _wire_focus() -> void:
-	var seals: Array[NameSeal] = _desk.tray.seals
+	var offered: Array[NameSeal] = _desk.tray.seals
 	var columns: int = SealTray.COLUMNS
-	var last_row: int = seals.size() - columns
-	for index: int in seals.size():
-		var seal: NameSeal = seals[index]
+	var last_row: int = offered.size() - columns
+	for index: int in offered.size():
+		var seal: NameSeal = offered[index]
 		var column: int = index % columns
 		var above: Control = field()
 		if index >= columns:
-			above = seals[index - columns]
+			above = offered[index - columns]
 		var below: Control = _desk.stamp
 		if index < last_row:
-			below = seals[index + columns]
+			below = offered[index + columns]
 		var before: Control = _desk.cup
 		if column > 0:
-			before = seals[index - 1]
+			before = offered[index - 1]
 		var after: Control = _desk.stamp
 		if column < columns - 1:
-			after = seals[index + 1]
+			after = offered[index + 1]
 		_link(seal, before, above, after, below)
-	_link(field(), _desk.cup, _desk.slip, _desk.slip, seals[0])
-	_link(_desk.cup, _desk.stamp, field(), seals[columns], seals[last_row])
-	_link(_desk.stamp, seals[seals.size() - 1], _desk.slip, _desk.cup, _desk.cup)
+	_link(field(), _desk.cup, _desk.slip, _desk.slip, offered[0])
+	_link(_desk.cup, _desk.stamp, field(), offered[columns], offered[last_row])
+	_link(_desk.stamp, offered[offered.size() - 1], _desk.slip, _desk.cup, _desk.cup)
 	_link(_desk.slip, field(), _desk.stamp, _desk.cup, _desk.stamp)
 	var order: Array[Control] = _controls()
 	for index: int in order.size():
