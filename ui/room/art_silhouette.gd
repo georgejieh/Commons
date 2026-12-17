@@ -4,15 +4,16 @@ extends RefCounted
 ## margin, so rows of props can be spaced and centred by their paint rather than their
 ## controls.
 
-## Cache of each sprite's painted rectangle, in the sprite's pixels.
-static var _found: Dictionary[Texture2D, Rect2] = {}
-## Cache of each sprite's edge depths, as returned by edge().
-static var _edges: Dictionary[Texture2D, Array] = {}
+## Cache of each sprite's painted rectangle, in the sprite's pixels, by _key().
+static var _found: Dictionary[Variant, Rect2] = {}
+## Cache of each sprite's edge depths, as returned by edge(), by _key().
+static var _edges: Dictionary[Variant, Array] = {}
 
 
 ## The rectangle of `texture`'s painted pixels, in its own pixels.
 static func used(texture: Texture2D) -> Rect2:
-	if not _found.has(texture):
+	var key: Variant = ArtSilhouette._key(texture)
+	if not _found.has(key):
 		var image: Image = texture.get_image()
 		var box: Rect2 = Rect2(Vector2.ZERO, texture.get_size())
 		if image != null and not image.is_empty():
@@ -22,22 +23,31 @@ static func used(texture: Texture2D) -> Rect2:
 			var ratio: Vector2 = texture.get_size() / Vector2(image.get_size())
 			var found: Rect2 = Rect2(image.get_used_rect())
 			box = Rect2(found.position * ratio, found.size * ratio)
-		_found[texture] = box
-	return _found[texture]
+		_found[key] = box
+	return _found[key]
 
 
 ## For each line across `side`, how far in from that side the paint starts, in the sprite's
 ## pixels. Paint starts at the first pixel at least half opaque.
 static func edge(texture: Texture2D, side: Side) -> PackedFloat32Array:
-	if not _edges.has(texture):
+	var key: Variant = ArtSilhouette._key(texture)
+	if not _edges.has(key):
 		var depths_by_side: Array[PackedFloat32Array] = []
 		var image: Image = texture.get_image()
 		if image != null and image.is_compressed():
 			image.decompress()
 		for each_side: int in 4:
 			depths_by_side.append(ArtSilhouette._depths(image, each_side, texture.get_size()))
-		_edges[texture] = depths_by_side
-	return _edges[texture][side]
+		_edges[key] = depths_by_side
+	return _edges[key][side]
+
+
+## What a sprite's measurements are cached under: its file, so the cache does not keep the
+## sprite loaded after its page closes, or the sprite itself when it has no file.
+static func _key(texture: Texture2D) -> Variant:
+	if texture.resource_path.is_empty():
+		return texture
+	return texture.resource_path
 
 
 ## Like edge(), measured in the pixels of the sprite drawn at `drawn_size`, whatever size the
