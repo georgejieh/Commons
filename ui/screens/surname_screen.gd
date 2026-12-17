@@ -3,7 +3,8 @@ extends Control
 ## The household register, where the family's name is written: the name on the right page's
 ## line, the offered names as seals in the tray, the lot cup for a random name, the stamp to
 ## confirm and the folded notice to read the content note again. The line opens focused with
-## a name already on it. An accepted name is sealed as the stamp lands; on a first launch the
+## a name already on it. The stamp is carried to an accepted name's line and leaves its seal
+## there; a refused name gets only a rap of the stamp on its pad. On a first launch the
 ## page then passes the name to the tutorial, which saves it with the profile, and from
 ## Settings it saves the profile and goes back. A refused name stays, with the reason written
 ## under the line. Works with keyboard, gamepad and mouse.
@@ -54,7 +55,7 @@ func open(app: App) -> void:
 	line.caret_column = line.text.length()
 
 
-## Accepts the surname on the line, sealing it as the stamp lands, or shows why it is refused.
+## Accepts the surname on the line and sends the stamp to seal it, or shows why it is refused.
 func confirm() -> void:
 	if _sealing:
 		return
@@ -62,20 +63,12 @@ func confirm() -> void:
 	var refusal_text: String = Surnames.refusal(surname)
 	_desk.book.note.text = refusal_text
 	_desk.book.refused = _family_holding(surname) if not refusal_text.is_empty() else -1
-	_desk.stamp.play(ThingMotion.Kind.STAMP)
 	if not refusal_text.is_empty():
+		_desk.stamp.play(ThingMotion.Kind.STAMP)
 		return
 	_sealing = true
-	if UiMotion.reduced():
-		_desk.book.sealed = true
-		_move_on(surname)
-		return
-	var stroke: float = ThingMotion.TIMES[ThingMotion.Kind.STAMP]
-	var tween: Tween = create_tween()
-	tween.tween_interval(stroke * ThingMotion.STRIKE)
-	tween.tween_callback(func() -> void: _desk.book.sealed = true)
-	tween.tween_interval(stroke * (1.0 - ThingMotion.STRIKE))
-	tween.tween_callback(_move_on.bind(surname))
+	_desk.carry.returned.connect(_move_on.bind(surname), CONNECT_ONE_SHOT)
+	_desk.seal_name()
 
 
 ## The surname field, for tests.

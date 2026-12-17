@@ -80,17 +80,29 @@ func test_the_cup_keeps_its_stick_drawn_until_the_name_changes() -> void:
 	assert_bool(cup.shows_open()).is_false()
 
 
-## With motion on, the page waits for the stamp to land, seals the line, then moves on.
-func test_the_stamp_seals_the_name_before_the_page_moves_on() -> void:
+## With motion on, the stamp leaves its pad for the line and comes down on the seal's place,
+## the seal shows as it lifts, and the page moves on once the stamp is back.
+func test_the_stamp_is_carried_to_the_line_before_the_page_moves_on() -> void:
 	Settings.set_value("reduced_motion", false)
 	await _launch()
 	var page: SurnameScreen = _page()
+	var desk: ArrivalDesk = page.desk()
 	page.confirm()
+	assert_bool(desk.carry.is_carrying()).is_true()
+	assert_bool(desk.stamp.thing_away).is_true()
+	assert_bool(desk.book.sealed).is_false()
+	page.confirm()
+	await await_signal_on(desk.carry, "struck", [], 3000)
+	assert_bool(desk.book.sealed).is_false()
+	var mark: Rect2 = desk.book.name_mark()
+	mark.position += desk.book.global_position
+	var foot: Rect2 = desk.carry.stamp_rect()
+	foot.position += desk.carry.global_position
+	assert_bool(foot.intersects(mark)).is_true()
+	await await_signal_on(desk.carry, "lifted", [], 3000)
+	assert_bool(desk.book.sealed).is_true()
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.SURNAME)
-	assert_bool(page.desk().book.sealed).is_false()
-	page.confirm()
-	# Timed: the page moves on only once the stamp's whole stroke has played.
-	await get_tree().create_timer(ThingMotion.TIMES[ThingMotion.Kind.STAMP] + 0.2).timeout
+	await await_signal_on(desk.carry, "returned", [], 3000)
 	assert_str(_app.switcher.current_id()).is_equal(ScreenId.ARRIVAL)
 
 

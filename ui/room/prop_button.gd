@@ -42,6 +42,11 @@ var kept_open: bool = false:
 	set(value):
 		kept_open = value
 		_show_state()
+## True to leave the prop's picture out while something else draws the prop elsewhere.
+var thing_away: bool = false:
+	set(value):
+		thing_away = value
+		_behind.queue_redraw()
 
 var _rest: Texture2D = null
 var _opened: Texture2D = null
@@ -349,7 +354,7 @@ func _draw_behind() -> void:
 	var plate: Rect2 = plate_rect()
 	plate.position.y += _pose.jolt
 	(_label_off if _drawn_spent else _label).draw(canvas_item, plate)
-	if _rest != null:
+	if _rest != null and not thing_away:
 		var box: Rect2 = _thing_box()
 		RoomShadow.draw(canvas_item, box, RoomShadow.Kind.STANDS)
 		RenderingServer.canvas_item_add_set_transform(canvas_item, _pose.transform_in(box))
@@ -370,12 +375,7 @@ func _draw_shape(canvas_item: RID, offset: Vector2, color: Color) -> void:
 		_posed().draw_rect(canvas_item, Rect2(box.position + offset, box.size), false, color)
 
 
-## The prop's face: the rest face in the first half of opening, the open face in the second.
-func _shown() -> Texture2D:
-	return _opened if _open > 0.5 else _rest
-
-
-## The face the pose asks for.
+## The face the pose asks for, or with no pose the open face once more than half open.
 func _posed() -> Texture2D:
 	match _pose.face:
 		ThingPose.Face.REST:
@@ -384,7 +384,7 @@ func _posed() -> Texture2D:
 			return _opened
 		ThingPose.Face.BEFORE:
 			return _before if _before != null else _rest
-	return _shown()
+	return _opened if _open > 0.5 else _rest
 
 
 ## Rectangle of the prop, with its foot on the floor or shelf, squashing as it opens.

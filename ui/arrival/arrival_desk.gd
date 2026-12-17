@@ -30,6 +30,8 @@ var stamp: PropButton = ArrivalDesk._thing(
 var slip: PropButton = ArrivalDesk._thing(
 	RoomParts.NOTICE_SLIP, RoomParts.NOTICE_SLIP, "note.title", PropButton.Opens.ON_HOVER
 )
+## The stamp while it is carried to the register's line and back.
+var carry: StampCarry = StampCarry.new()
 ## The content note, opened over the darkened desk.
 var notice: NoticeSheet = NoticeSheet.new()
 ## The paperweight and the pencil, which answer a touch.
@@ -64,6 +66,10 @@ func _init() -> void:
 	stamp.sets_down = true
 	toys.append(DeskToy.make(_weight, ThingMotion.Kind.ROCK))
 	_lay_pencil()
+	add_child(carry)
+	carry.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	carry.lifted.connect(func() -> void: book.sealed = true)
+	carry.returned.connect(func() -> void: stamp.thing_away = false)
 	add_child(notice)
 	notice.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for prop: PropButton in props():
@@ -100,6 +106,13 @@ func weight() -> Control:
 ## The pencil's holder in the register's gutter, for tests.
 func pencil() -> Control:
 	return _pencil
+
+
+## Carries the stamp to the name's line, which shows its seal as the stamp lifts, and back to
+## its pad.
+func seal_name() -> void:
+	stamp.thing_away = true
+	carry.carry()
 
 
 ## Shows the cup, the stamp and the folded notice as things with no labels that take no
@@ -147,10 +160,23 @@ func _lay() -> void:
 	_weight.size = _weight.custom_minimum_size
 	_weight.position = weight_at - _weight.size / 2.0
 	_pencil.position = Vector2(centre, LAYOUT.pencil.x)
+	_lay_carry()
 	for prop: PropButton in _stills:
 		var still_rect: Rect2 = prop.thing_rect()
 		_stills[prop].position = prop.position + still_rect.position
 		_stills[prop].size = still_rect.size
+
+
+## Tells the carry where the lifted stamp stands over its pad and where the name's mark is.
+func _lay_carry() -> void:
+	var lifted: Vector2 = RoomKit.art(RoomParts.STAMP_LIFTED).get_size()
+	var tall: float = stamp.thing_tall()
+	var wide: float = tall * lifted.x / lifted.y
+	var home: Rect2 = Rect2(
+		stamp.position.x + (stamp.size.x - wide) / 2.0, stamp.position.y, wide, tall
+	)
+	var mark: Rect2 = book.name_mark()
+	carry.lay(home, book.position + Vector2(mark.get_center().x, mark.end.y + LAYOUT.strike_under))
 
 
 ## Stands `prop` with its centre on column `centre` and its foot on row `foot`.

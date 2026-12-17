@@ -115,6 +115,8 @@ func _first_launch() -> void:
 		await _frames(20)
 	if _screen_id() == ScreenId.SURNAME:
 		await _press(_current().call("confirm_button"))
+		# The page moves on once the stamp is back on its pad.
+		await _until(func() -> bool: return _screen_id() != ScreenId.SURNAME)
 		await _frames(20)
 	if _screen_id() == ScreenId.ARRIVAL:
 		await _click_button_with_text(tr("tutorial.skip"))

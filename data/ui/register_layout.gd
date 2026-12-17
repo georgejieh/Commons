@@ -84,6 +84,15 @@ extends Resource
 @export var cup: Vector3 = Vector3(183.0, 620.0, 250.0)
 ## The row of the stamp's foot, as Play's stamp stands at the table.
 @export var stamp_foot: float = 740.0
+## Share of the lifted stamp's picture, from its top, that is the stamp; the rest is the pad.
+@export var stamp_share: float = 0.58
+## Seconds the stamp takes to reach the name's line, to rest on it, and to go back.
+@export var carry_times: Vector3 = Vector3(0.38, 0.14, 0.34)
+## How high the stamp's path arcs between its pad and the line.
+@export var carry_arc: float = 70.0
+## How far under the seal mark's lower edge the stamp's picture comes down, so its block covers
+## the mark.
+@export var strike_under: float = 5.0
 ## Least gap between the glass's right edge and anything lying on the wood beside it.
 @export var wood_clear: float = 8.0
 ## The folded notice: centre column, its foot's row and its height.

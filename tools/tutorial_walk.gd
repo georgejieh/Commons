@@ -109,7 +109,9 @@ func _surname_page() -> void:
 	_clicked(_surname == seal.get("surname"), "the seal left %s" % _surname)
 	await _stamp_held(page)
 	await _press(page.call("confirm_button"))
-	await _frames(20)
+	# The page moves on once the stamp is back on its pad.
+	await _until(func() -> bool: return _screen_id() == ScreenId.ARRIVAL)
+	await _frames(10)
 
 
 ## Puts `typed` on the register's line as the keyboard would, so the page answers it.
@@ -145,17 +147,23 @@ func _reopen_note(page: Node) -> void:
 	_clicked(not notice.visible, "Continue left the note open")
 
 
-## Holds the stamp where it lands with the name's seal mark on the line, takes a frame, then
-## lets it stand again.
+## Holds the stamp on its way to the line, where it strikes, and on its way back with the
+## name's seal mark left behind, takes a frame of each, then lets it stand again.
 func _stamp_held(page: Node) -> void:
 	var stamp: Object = page.call("confirm_button")
-	var mover: Object = stamp.get("mover")
 	var desk: Object = page.call("desk")
 	var book: Object = desk.get("book")
-	mover.call("at", ThingMotion.Kind.STAMP, ThingMotion.STRIKE)
-	book.set("sealed", true)
+	var carry: Object = desk.get("carry")
+	stamp.set("thing_away", true)
+	carry.call("hold_at", 0.5)
+	await _shot("surname_stamp_carried")
+	carry.call("hold_at", 1.0)
 	await _shot("surname_stamp_lands")
-	mover.call("at", ThingMotion.Kind.STAMP, 1.0)
+	carry.call("hold_at", 1.6)
+	book.set("sealed", true)
+	await _shot("surname_stamp_lifts")
+	carry.call("hold_at", 0.0)
+	stamp.set("thing_away", false)
 	book.set("sealed", false)
 
 
